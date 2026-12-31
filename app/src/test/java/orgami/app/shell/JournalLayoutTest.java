@@ -305,7 +305,8 @@ class JournalLayoutTest {
 
     run(CommandId.SHOW_WIKI);
     assertEquals(List.of("Wiki"), current());
-    assertTrue(fx(() -> isInSight(workbench.linkMap().node())), "no note yet");
+    assertTrue(fx(() -> workbench.wikiView().getScene() != null));
+    assertTrue(fx(() -> workbench.wikiView().file().isEmpty()), "no note yet");
 
     HeadlessFx.run(() -> workbench.openFile(files.root().resolve("notes/pond.org")));
     awaitOutline();
@@ -321,9 +322,16 @@ class JournalLayoutTest {
 
     run(CommandId.SHOW_AGENDA);
     awaitCalendar(Period.Kind.MONTH);
+    run(CommandId.SHOW_LINK_MAP);
+    assertEquals(List.of("Wiki"), current());
+    assertTrue(fx(() -> workbench.linkMap().node().getScene() != null));
     run(CommandId.SHOW_WIKI);
-    awaitOutline();
-    assertEquals("The pond", text(".page-title"));
+    HeadlessFx.waitUntil("page", () -> fx(() -> workbench.wikiView().isReady()));
+    assertEquals(
+        Optional.of(files.root().resolve("notes/pond.org")),
+        fx(() -> workbench.wikiView().file()),
+        "the note opened last");
+    assertEquals("pond.org", text(".status-file"));
 
     run(CommandId.SHOW_DIAGNOSTICS);
     assertEquals(List.of(), current());
@@ -522,12 +530,12 @@ class JournalLayoutTest {
     run(CommandId.SHOW_MONTH);
     awaitCalendar(Period.Kind.MONTH);
     Snapshots.save("journal-layout-agenda-month", scene);
-    run(CommandId.SHOW_WIKI);
+    run(CommandId.SHOW_LINK_MAP);
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("journal-layout-wiki-map", scene);
     HeadlessFx.run(() -> workbench.openFile(files.root().resolve("notes/pond.org")));
     awaitOutline();
-    Snapshots.save("journal-layout-wiki", scene);
+    Snapshots.save("journal-layout-note-outline", scene);
     run(CommandId.TOGGLE_SIDEBAR);
     Snapshots.save("journal-layout-sidebar", scene);
     run(CommandId.TOGGLE_SIDEBAR);

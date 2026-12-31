@@ -617,7 +617,10 @@ public final class Workbench {
     this.hosts =
         List.of(
             // The page of the tab Agenda (M12-T08).
-            wikiPage, journalPage);
+            // The page of the tab Wiki (M12-T09).
+            wikiPage,
+            // The page of the tab Journal.
+            journalPage);
     this.searchBox = new QueryBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -1859,7 +1862,7 @@ public final class Workbench {
     return new NotebookActions.Opener() {
       @Override
       public void open(Path file) {
-        if (hasPageInWiki(file)) {
+        if (hasPageInWiki(file) && state.content().outline(file).isPresent()) {
           editNote(file, OptionalInt.empty());
         } else {
           openWhole(file);

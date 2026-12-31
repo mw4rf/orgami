@@ -43,6 +43,7 @@ import orgami.app.journal.WikiPage;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarModel.Row;
+import orgami.app.note.NewNoteSheet;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
@@ -668,6 +669,74 @@ class WikiPageTest {
     type(KeyCode.ENTER);
     awaitShown(pond);
     assertEquals("Wiki", tab());
+  }
+
+  @Test
+  void aNewNoteIsWrittenOnItsPage() {
+    openWiki();
+    choose(birds);
+    run(CommandId.NEW_NOTE);
+    HeadlessFx.waitUntil("sheet", () -> fx(() -> scene.lookup(".note-sheet") != null));
+    HeadlessFx.run(() -> {
+      NewNoteSheet sheet = (NewNoteSheet) scene.lookup(".note-sheet");
+      sheet.title().setText("Hedge");
+      ((Button) sheet.lookup(".primary-button")).fire();
+    });
+    awaitEditor();
+    assertEquals("Wiki", tab());
+    HeadlessFx.run(() -> {
+      var editor = workbench.notes().editor();
+      editor.moveTo(editor.text().length());
+    });
+    write("Cut it in August.");
+    type(KeyCode.ESCAPE);
+    Path hedge = files.root().resolve("notes/hedge.org");
+    awaitText(hedge, "Cut it in August.");
+    awaitShown(hedge);
+    HeadlessFx.waitUntil("line", () -> labels().contains("Hedge"));
+    run(CommandId.GO_BACK);
+    awaitShown(birds);
+  }
+
+  @Test
+  void aLinkOfTheTextOpensTheTextOfTheNoteOnItsPage() {
+    openWiki();
+    choose(pond);
+    run(CommandId.OPEN_IN_EDITOR);
+    awaitEditor();
+    HeadlessFx.run(() -> {
+      var editor = workbench.notes().editor();
+      editor.moveTo(editor.text().indexOf("the north side"));
+    });
+    run(CommandId.FOLLOW_LINK);
+    HeadlessFx.waitUntil(
+        "other text",
+        () -> fx(() -> workbench.notes().file().equals(Optional.of(birds)) && isEditing()));
+    assertTrue(fx(() -> workbench.notes().editor().text()).startsWith("#+title: Birds"));
+    write("Here ");
+    assertTrue(fx(() -> workbench.notes().editor().text()).contains("Here * Herons"), "the cursor");
+    type(KeyCode.ESCAPE);
+    awaitShown(birds);
+  }
+
+  @Test
+  void aLinkOfTheJournalShowsItsNoteHere() {
+    files.write("days/2026-12-02.org", "Ice on [[file:../notes/birds.org::*Herons][the pond]].\n");
+    writeNotes();
+    open(1000, 700, "[notes.daily]\ndirectory = \"days\"\n");
+    HeadlessFx.waitUntil("journal", () -> fx(() -> workbench.journalView().isReady()));
+    HeadlessFx.waitUntil(
+        "text", () -> fx(() -> workbench.journalView().lookup(".page-run") != null));
+    HeadlessFx.click(
+        scene,
+        () ->
+            workbench.journalView().lookupAll(".page-run").stream()
+                .filter(node -> node instanceof Text run && run.getText().contains("the pond"))
+                .findFirst()
+                .orElseThrow());
+    awaitShown(birds);
+    assertEquals("Wiki", tab());
+    HeadlessFx.waitUntil("at the heading", () -> heading("Herons") < 60);
   }
 
   @Test
