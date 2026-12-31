@@ -10,5 +10,10 @@ public enum SearchKind {
   /** The files in the folders of the notes, and their headings. */
   NOTES,
   /** The entries and the files that have a link that matches. */
-  LINKS
+  LINKS,
+  /**
+   * The versions of the notes in which the words came or went. Git finds them, not the query: the
+   * words are taken as they are typed.
+   */
+  PAST
 }

@@ -41,7 +41,7 @@ final class MenuBars {
             List.of(CommandId.SAVE),
             FileActions.MAKING,
             FileActions.CHANGING,
-            List.of(CommandId.REVEAL_FILE, CommandId.SHOW_TRASH),
+            List.of(CommandId.REVEAL_FILE, CommandId.SHOW_TRASH, CommandId.SHOW_DELETED_NOTES),
             List.of(
                 CommandId.SYNC,
                 CommandId.SHOW_SYNC_LOG,
@@ -63,7 +63,8 @@ final class MenuBars {
                 CommandId.SEARCH_AGENDA,
                 CommandId.SEARCH_TASKS,
                 CommandId.SEARCH_NOTES,
-                CommandId.SEARCH_LINKS),
+                CommandId.SEARCH_LINKS,
+                CommandId.SEARCH_PAST),
             TagActions.ALL,
             List.of(CommandId.RENAME_KEYWORD));
     edit.getItems().addAll(2, menus.textItems(scene));

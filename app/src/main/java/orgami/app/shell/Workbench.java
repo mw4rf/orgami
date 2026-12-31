@@ -54,6 +54,10 @@ import orgami.app.controls.SideColumn;
 import orgami.app.controls.SidebarView;
 import orgami.app.editor.org.LinkText;
 import orgami.app.editor.text.TextPoint;
+import orgami.app.history.Against;
+import orgami.app.history.PastFolder;
+import orgami.app.history.PastResults;
+import orgami.app.history.PastTarget;
 import orgami.app.history.TimelineSource;
 import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
@@ -353,6 +357,8 @@ public final class Workbench {
   /** The search of the journal layout. */
   private final FoundPage foundPage;
 
+  private final PastResults pastResults;
+
   private final DiagnosticsPage diagnostics;
   private final LinkMapPage linkMap;
   private final CalendarPage calendar;
@@ -620,7 +626,9 @@ public final class Workbench {
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
     this.tabbed = window.hasTabs();
-    this.foundPage = new FoundPage(background, window.commands(), window.overlay(), messages);
+    this.pastResults = new PastResults(background, messages, session.clock(), this::pastFolder);
+    this.foundPage =
+        new FoundPage(background, window.commands(), window.overlay(), pastResults, messages);
     this.diagnostics = new DiagnosticsPage(background, messages, this::follow);
     WriterChanges changes = new WriterChanges(session.writer(), () -> state, messages);
     this.linkMap =
@@ -2629,6 +2637,56 @@ public final class Workbench {
             .and(window.sheets().openProperty().not())
             .and(Bindings.createBooleanBinding(() -> file.get().isPresent(), file)),
         messages.text("palette.reason.no-file"));
+    commands.on(
+        CommandId.SHOW_DELETED_NOTES,
+        () -> showDeleted(Optional.empty()),
+        ready.and(window.sheets().openProperty().not()),
+        messages.text("palette.reason.no-folder"));
+    pastResults.setOnOpen(this::openPast);
+    onFoundPage.subscribe(shown -> {
+      if (!shown) {
+        foundPage.leave();
+      }
+    });
+    window
+        .stage()
+        .showingProperty()
+        .addListener((_, _, showing) -> {
+          if (!showing) {
+            foundPage.leave();
+          }
+        });
+  }
+
+  /** What git is asked about; empty while no folder is open. */
+  private Optional<PastFolder> pastFolder(SessionState of) {
+    return of.phase() instanceof Ready
+        ? session.history().map(access -> PastFolder.of(access, of))
+        : Optional.empty();
+  }
+
+  /** Opens a version that the search has found, or the sheet of deleted notes if it is of one. */
+  private void openPast(PastTarget target) {
+    switch (target) {
+      case PastTarget.InNote found ->
+          notes.past().open(found.file(), found.version(), found.sight(), new Against.Before());
+      case PastTarget.Gone gone -> {
+        if (actions.available().get()) {
+          showDeleted(Optional.of(gone));
+        }
+      }
+    }
+  }
+
+  /**
+   * Shows the notes that were deleted, one of which may be made again; it is opened then.
+   *
+   * @param found what to show first
+   */
+  private void showDeleted(Optional<PastTarget.Gone> found) {
+    pastFolder(state)
+        .ifPresent(folder ->
+            actions.showDeleted(folder, session.home(), session.clock(), found, this::openText));
   }
 
   /**

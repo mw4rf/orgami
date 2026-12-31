@@ -92,3 +92,58 @@
     -fx-font-weight: bold;
     -fx-text-fill: -og-text;
 }
+
+/* The deleted notes: a list as that of the backups, and the note beside it */
+.deleted-notes .backup-list {
+    -fx-min-width: 16em;
+}
+
+.deleted-shown {
+    -fx-spacing: 6;
+}
+
+.deleted-about {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.deleted-note {
+    -fx-border-color: -og-line;
+    -fx-border-width: 1;
+}
+
+/* What the search page shows of the past: lines as those of the other kinds */
+.past-date {
+    -fx-pref-width: 7.4em;
+    -fx-min-width: 7.4em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.past-turn {
+    -fx-pref-width: 5em;
+    -fx-min-width: 5em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.past-text {
+    -fx-text-fill: -og-text;
+}
+
+.past-word {
+    -fx-text-fill: -og-text;
+    -fx-font-weight: bold;
+    -fx-background-color: -og-accent-text, -og-surface;
+    -fx-background-insets: 0, 0 0 2 0;
+}
+
+.found-row:filled:hover .past-word {
+    -fx-background-color: -og-accent-text, -og-hover;
+}
+
+.found-row:filled:selected .past-word {
+    -fx-background-color: -og-accent-text, -og-selected;
+}
+
+.past-limit {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 6 24 6 24;
+}

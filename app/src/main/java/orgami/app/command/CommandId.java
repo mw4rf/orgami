@@ -139,6 +139,9 @@ public enum CommandId {
   TRASH_FILE(""),
   REVEAL_FILE(""),
   SHOW_TRASH(""),
+  // What git still knows: the notes that are gone, and the kind Past of the search page
+  SHOW_DELETED_NOTES(""),
+  SEARCH_PAST(""),
   PIN(""),
   UNPIN(""),
   MOVE_PIN_UP(""),
@@ -282,6 +285,7 @@ public enum CommandId {
           TRASH_FILE,
           SHOW_BACKUPS,
           SHOW_TRASH,
+          SHOW_DELETED_NOTES,
           SHOW_REMINDERS ->
           true;
       case CHOOSE_WORKSPACE,
@@ -300,6 +304,7 @@ public enum CommandId {
           SEARCH_TASKS,
           SEARCH_NOTES,
           SEARCH_LINKS,
+          SEARCH_PAST,
           PALETTE,
           OPEN_IN_EDITOR,
           FOLLOW_LINK,
