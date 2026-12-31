@@ -62,7 +62,9 @@ import orgami.app.journal.DayStream;
 import orgami.app.journal.FoundPage;
 import orgami.app.journal.FoundRow;
 import orgami.app.journal.JournalLevel;
+import orgami.app.journal.JournalNote;
 import orgami.app.journal.JournalPage;
+import orgami.app.journal.PageContent;
 import orgami.app.journal.PagePane;
 import orgami.app.journal.PageRequest;
 import orgami.app.journal.PageRow;
@@ -137,6 +139,7 @@ import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.journal.JournalPeriod;
 import orgami.engine.links.Backlinks;
 import orgami.engine.links.FileMove;
 import orgami.engine.links.Resolution;
@@ -414,6 +417,7 @@ public final class Workbench {
   private final DayNotePane dayNote;
   private final SystemEventActions systemEvents;
   private final JournalPage journalPage;
+  private final JournalNote journalNote;
   private final WikiPage wikiPage;
   private final PageActions pageActions;
   private final JournalLines journalLines;
@@ -707,6 +711,10 @@ public final class Workbench {
             window.journalPartsProperty().get(),
             paneOwner(),
             journalOwner());
+    notes.editor().setOnMark(this::toggleLine);
+    this.journalNote =
+        new JournalNote(messages, journalPage, window.commands(), journalNoteOwner());
+    journalNote.setOnPeriod(this::openPeriodOf);
     window.journalPartsProperty().bind(journalPage.foldsProperty());
     JournalLevel.of(window.journalLevelProperty().get()).ifPresent(journalPage::setLevel);
     journalPage.setEvents(systemEvents);
@@ -1282,6 +1290,7 @@ public final class Workbench {
         Optional<Path> of = shownHost().flatMap(PaneHost::file);
         switch (request) {
           case PageRequest.Toggle(var box) -> of.ifPresent(path -> pageActions.toggle(path, box));
+          case PageRequest.Mark(EntryInfo entry) -> leavePane(() -> toggleLine(entry));
           case PageRequest.Follow link -> of.ifPresent(path -> pageActions.follow(path, link));
           case PageRequest.GoToDay(LocalDate day) -> openDayPage(day);
           case PageRequest.Edit(int offset) -> editPage(OptionalInt.of(offset));
@@ -1339,6 +1348,10 @@ public final class Workbench {
     if (shownHost().isEmpty()) {
       return;
     }
+    if (shownHost().get().pane().isDraft()) {
+      writeDraft();
+      return;
+    }
     PageView read = shownHost().get().pane().page();
     OptionalDouble y = at.isPresent() ? read.lineAt(at.getAsInt()) : OptionalDouble.empty();
     Set<Integer> folded = read.foldedInFile();
@@ -1387,6 +1400,24 @@ public final class Workbench {
     at.ifPresentOrElse(
         offset -> editor.moveTo(passage.offsetOf(offset + moved)), editor::moveToEnd);
     y.ifPresent(editor::showCaretAt);
+  }
+
+  /** Has the note of the day in sight written before there is one: what is typed creates it. */
+  private void writeDraft() {
+    if (!(place instanceof Journal(LocalDate day))
+        || !(notebook.ofDay(day, state).orElse(null)
+            instanceof NotebookActions.OfDay.Missing(Path missing))) {
+      return;
+    }
+    inPane = true;
+    wasInEditor = false;
+    saved = null;
+    searchBox.stop();
+    journalPage.pane().prepareWriter();
+    openMissingDay(day, missing);
+    place = new Editing(place);
+    showPage();
+    notes.editor().requestFocus();
   }
 
   /** Whether the pane of the page in sight is that of a text. */
@@ -1533,7 +1564,7 @@ public final class Workbench {
           case PageRequest.GoToDay(LocalDate named) -> openDayPage(named);
           case PageRequest.Edit(int offset) -> editNoteOf(day, OptionalInt.of(offset));
           case PageRequest.Write _ -> editNoteOf(day, OptionalInt.empty());
-          case PageRequest.Fold _ -> {}
+          case PageRequest.Mark _, PageRequest.Fold _ -> {}
         }
       }
     };
@@ -1574,17 +1605,6 @@ public final class Workbench {
       @Override
       public JournalPage.Note note(LocalDate day, SessionState now) {
         return noteOf(day, now);
-      }
-
-      @Override
-      public void createNote(LocalDate day) {
-        notebook.createDay(
-            day,
-            () -> {
-              if (place.equals(new Journal(day)) && !journalPage.isEntryOpen()) {
-                editPage(OptionalInt.empty());
-              }
-            });
       }
 
       @Override
@@ -1639,6 +1659,69 @@ public final class Workbench {
     }
   }
 
+  private JournalNote.Owner journalNoteOwner() {
+    return new JournalNote.Owner() {
+      @Override
+      public void leave(Runnable then) {
+        leavePane(then);
+      }
+
+      @Override
+      public Optional<PageContent> draft(LocalDate day, SessionState now) {
+        return notebook.draft(day, now);
+      }
+
+      @Override
+      public void add(LocalDate day, String text, Consumer<Boolean> done) {
+        notebook.addLine(day, text, done);
+      }
+
+      @Override
+      public void askAgain(LocalDate day, String text) {
+        notebook.askLine(day, text);
+      }
+
+      @Override
+      public void openInWiki(PageSubject note) {
+        leaveNote(() -> {
+          if (hasPageInWiki(note.file())) {
+            openNote(note.file(), note.ofEntry().map(Workbench::start).orElse(0));
+          } else {
+            Workbench.this.goTo(note.file(), note.ofEntry());
+          }
+        });
+      }
+
+      @Override
+      public void showSource(PageSubject note) {
+        leaveNote(() ->
+            state
+                .content()
+                .outline(note.file())
+                .ifPresent(file ->
+                    edit(
+                        note.ofEntry()
+                            .map(entry ->
+                                Passage.subtree(new SelectedEntry(entry).among(file.entries())))
+                            .orElseGet(() -> Passage.wholeFile(file)),
+                        false)));
+      }
+
+      @Override
+      public void showSetting(PreferencePath key) {
+        showPreferences();
+        preferences.show(key);
+      }
+    };
+  }
+
+  /** Opens the note of the week, the month or the year of a day of the Journal. */
+  private void openPeriodOf(NotePeriod period, LocalDate day) {
+    notebook.openPeriod(
+        period,
+        JournalPeriod.of(period, day, state.preferences().agenda().weekStart()).dayOfNote());
+  }
+
   /** Goes to the Journal on a day from a line of it in the Agenda. */
   private void goToLine(EntryInfo entry, LocalDate day) {
     CaptureForm.follow(new SelectedEntry(entry), state.content())
@@ -1667,6 +1750,10 @@ public final class Workbench {
       case NotebookActions.OfDay.Missing _ -> new JournalPage.Note.Missing();
       case NotebookActions.OfDay.Refused(String reason) -> new JournalPage.Note.Refused(reason);
     };
+  }
+
+  PreferencesWindow preferencesWindow() {
+    return preferences;
   }
 
   /** The page of the tab Journal. */
@@ -1956,7 +2043,8 @@ public final class Workbench {
           case PageRequest.GoToDay(LocalDate day) -> openDayPage(day);
           case PageRequest.Edit(int offset) -> editNoteOf(asking.day(), OptionalInt.of(offset));
           case PageRequest.Write _ -> editNoteOf(asking.day(), OptionalInt.empty());
-          case PageRequest.Fold _ -> {}
+          // The marks of headings are those of the Journal.
+          case PageRequest.Mark _, PageRequest.Fold _ -> {}
         }
       }
 
@@ -2691,6 +2779,15 @@ public final class Workbench {
       public void openPage(LocalDate day) {
         openDayPage(day);
       }
+
+      @Override
+      public void addToDay() {
+        if (shown != journalPage) {
+          notebook.addToDay(state.today());
+        } else if (!journalNote.startEntry()) {
+          notebook.addToDay(dayInSight());
+        }
+      }
     };
   }
 
@@ -3123,8 +3220,8 @@ public final class Workbench {
   private void updateSelected() {
     Optional<PaneHost> host = shownHost().filter(_ -> !inColumn);
     onNotePage.set(
-        host.filter(page -> page.selectedEntries().isEmpty() && page.file().isPresent())
-            .isPresent());
+        host.filter(page -> page.selectedEntries().isEmpty() && page.file().isPresent()).isPresent()
+            || host.filter(page -> page.pane().isDraft()).isPresent());
     if (host.isPresent() && !isInText()) {
       selected.set(host.get().selectedEntries());
       file.set(host.get().file());
@@ -4454,25 +4551,7 @@ public final class Workbench {
         notebook.tellOthers(there);
       }
       case NotebookActions.OfDay.Missing(Path missing) -> {
-        notes.openMissing(
-            missing,
-            new DateWords(messages, state.today()).full(day),
-            new NoteActions.Future() {
-              @Override
-              public Optional<Passage> in(SessionState now) {
-                return notebook
-                    .ofDay(day, now)
-                    .flatMap(found ->
-                        found instanceof NotebookActions.OfDay.There there
-                            ? Optional.of(there.passage())
-                            : Optional.empty());
-              }
-
-              @Override
-              public void create(Runnable done) {
-                notebook.createDay(day, done);
-              }
-            });
+        openMissingDay(day, missing);
         dayPage.setText(notes.node());
       }
       case NotebookActions.OfDay.Refused(String reason) -> {
@@ -4480,6 +4559,29 @@ public final class Workbench {
         dayPage.setText(new MessagePane(reason, ""));
       }
     }
+  }
+
+  /** Opens an empty text for the note of a day, which is created once something is typed. */
+  private void openMissingDay(LocalDate day, Path missing) {
+    notes.openMissing(
+        missing,
+        new DateWords(messages, state.today()).full(day),
+        new NoteActions.Future() {
+          @Override
+          public Optional<Passage> in(SessionState now) {
+            return notebook
+                .ofDay(day, now)
+                .flatMap(found ->
+                    found instanceof NotebookActions.OfDay.There there
+                        ? Optional.of(there.passage())
+                        : Optional.empty());
+          }
+
+          @Override
+          public void create(Runnable done) {
+            notebook.createDay(day, done);
+          }
+        });
   }
 
   private static boolean isTold(SessionState state, UUID open) {

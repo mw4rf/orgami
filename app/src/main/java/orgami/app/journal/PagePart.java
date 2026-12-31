@@ -7,6 +7,7 @@ import javafx.scene.Node;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Text;
 import orgami.app.controls.CheckMark;
+import orgami.app.controls.TaskMark;
 import orgami.orgcore.tree.CheckboxState;
 
 /**
@@ -39,6 +40,38 @@ record PagePart(Kind kind, Node node, Node ringed, Runnable act) {
       this.act = act;
       setAccessibleRole(AccessibleRole.HYPERLINK);
       setAccessibleText(spoken);
+    }
+
+    @Override
+    public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
+      if (action == AccessibleAction.FIRE) {
+        act.run();
+      } else {
+        super.executeAccessibleAction(action, parameters);
+      }
+    }
+  }
+
+  /** The state of a heading. */
+  static final class TaskBox extends StackPane {
+    private final boolean done;
+    private final Runnable act;
+
+    TaskBox(boolean round, boolean done, String spoken, Runnable act) {
+      this.done = done;
+      this.act = act;
+      getStyleClass().add("page-task");
+      TaskMark.draw(this, round, done);
+      setPickOnBounds(true);
+      setAccessibleRole(AccessibleRole.CHECK_BOX);
+      setAccessibleText(spoken);
+    }
+
+    @Override
+    public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+      return attribute == AccessibleAttribute.SELECTED
+          ? done
+          : super.queryAccessibleAttribute(attribute, parameters);
     }
 
     @Override

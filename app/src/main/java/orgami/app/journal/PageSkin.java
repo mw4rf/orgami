@@ -43,6 +43,9 @@ final class PageSkin extends SkinBase<PageView> {
   /** Under the last row. */
   private static final double END = 24;
 
+  /** Where the text of a row starts: the left padding of {@code .page-row}. */
+  private static final double TEXT_LEFT = 28;
+
   /** What an arrow scrolls by when no part is near. */
   private static final double SCROLL = 48;
 
@@ -60,6 +63,10 @@ final class PageSkin extends SkinBase<PageView> {
   private final Text unit = new Text(" ");
 
   private final Region ring = new Region();
+
+  /** Where the text of a draft is written. */
+  private final Region caret = new Region();
+
   private final EventHandler<KeyEvent> onKey = this::keyPressed;
 
   /** The rows that no fold hides, the title first. */
@@ -94,7 +101,11 @@ final class PageSkin extends SkinBase<PageView> {
     unit.setManaged(false);
     unit.setMouseTransparent(true);
     unit.layoutBoundsProperty().addListener((_, _, _) -> widthChanged());
-    viewport.getChildren().addAll(unit, ring);
+    caret.getStyleClass().add("page-caret");
+    caret.setManaged(false);
+    caret.setMouseTransparent(true);
+    caret.setVisible(false);
+    viewport.getChildren().addAll(unit, ring, caret);
     bar.setOrientation(Orientation.VERTICAL);
     bar.setFocusTraversable(false);
     getChildren().addAll(viewport, bar);
@@ -115,6 +126,8 @@ final class PageSkin extends SkinBase<PageView> {
             view.whenProperty().subscribe((_, _) -> remake()),
             view.lineForTitleProperty().subscribe((_, _) -> remake()),
             view.boxesDisabledProperty().subscribe((_, _) -> remake()),
+            view.marksTasksProperty().subscribe((_, _) -> remake()),
+            view.draftProperty().subscribe((_, _) -> remake()),
             view.editOfferedProperty().subscribe((_, _) -> remake()),
             view.textWidthProperty().subscribe((_, _) -> widthChanged()),
             view.focusedProperty()
@@ -192,6 +205,11 @@ final class PageSkin extends SkinBase<PageView> {
     return Math.floor((width - column(width)) / 2);
   }
 
+  /** What is free under the last row: a draft has its caret there. */
+  private double end() {
+    return view.draftProperty().get() ? END + PageMeasures.line(unit.getFont().getSize()) : END;
+  }
+
   private void forget() {
     viewport.getChildren().removeAll(nodes.values());
     nodes.clear();
@@ -243,6 +261,15 @@ final class PageSkin extends SkinBase<PageView> {
     return anchor <= 0 || anchor >= rows.size() ? Optional.empty() : Optional.of(rows.get(anchor));
   }
 
+  /** Scrolls to the last row. */
+  void showEnd() {
+    if (!rows.isEmpty()) {
+      anchor = rows.size() - 1;
+      offset = Double.MAX_VALUE;
+      viewport.requestLayout();
+    }
+  }
+
   void showAtTop(PageRow wanted) {
     anchor = nearest(wanted);
     offset = 0;
@@ -272,7 +299,7 @@ final class PageSkin extends SkinBase<PageView> {
     return links
         + switch (one) {
           case Title _ -> view.whereProperty().get().size() + 1;
-          case Heading _ -> 1;
+          case Heading heading -> PageRowNode.hasTask(view, heading) ? 2 : 1;
           case Body body -> body.box().isPresent() ? 1 : 0;
           default -> 0;
         };
@@ -472,6 +499,10 @@ final class PageSkin extends SkinBase<PageView> {
 
   private void enter() {
     PagePart one = current();
+    if (view.draftProperty().get() && (one == null || one.kind() != Kind.WHERE)) {
+      view.request(new PageRequest.Write());
+      return;
+    }
     if (one != null
         && (one.kind() == Kind.LINK || one.kind() == Kind.HEADING || one.kind() == Kind.WHERE)) {
       one.act().run();
@@ -520,9 +551,19 @@ final class PageSkin extends SkinBase<PageView> {
     Node picked = event.getPickResult().getIntersectedNode();
     PageRowNode node = rowOf(picked);
     if (node == null) {
+      if (view.draftProperty().get()) {
+        view.request(new PageRequest.Write());
+        event.consume();
+      }
       return;
     }
     OptionalInt which = node.partOf(picked);
+    if (view.draftProperty().get()
+        && which.stream().noneMatch(one -> node.parts().get(one).kind() == Kind.WHERE)) {
+      view.request(new PageRequest.Write());
+      event.consume();
+      return;
+    }
     Point2D point = node.sceneToLocal(event.getSceneX(), event.getSceneY());
     Optional<Kind> kind = which.stream().mapToObj(one -> node.parts().get(one).kind()).findFirst();
     boolean inText =
@@ -672,7 +713,7 @@ final class PageSkin extends SkinBase<PageView> {
       heights.clear();
       measuredWidth = width;
     }
-    double total = END;
+    double total = end();
     double measured = 0;
     for (PageRow one : rows) {
       Double known = heights.get(one);
@@ -764,11 +805,25 @@ final class PageSkin extends SkinBase<PageView> {
         nodes.values().removeIf(node -> !used.contains(node));
         getChildren().removeIf(node -> node instanceof PageRowNode one && !used.contains(one));
       }
-      return i == rows.size() ? y + END : Double.MAX_VALUE;
+      if (last) {
+        placeCaret(i == rows.size() ? y : height);
+      }
+      return i == rows.size() ? y + end() : Double.MAX_VALUE;
+    }
+
+    /** Puts the caret of a draft under its last row, where the text goes. */
+    private void placeCaret(double y) {
+      boolean there = view.draftProperty().get();
+      caret.setVisible(there);
+      if (there) {
+        double em = unit.getFont().getSize();
+        caret.resizeRelocate(
+            sideOf(getWidth()) + TEXT_LEFT, Math.round(y), 2, Math.round(PageMeasures.line(em)));
+      }
     }
 
     private void placeBar(double height) {
-      double total = END;
+      double total = end();
       double before = offset;
       for (int i = 0; i < rows.size(); i++) {
         double high = height(rows.get(i));
@@ -788,7 +843,12 @@ final class PageSkin extends SkinBase<PageView> {
 
     private void placeRing() {
       PagePart one = current();
-      boolean visible = view.isFocused() && byKeyboard && one != null;
+      // The caret says it for a draft.
+      boolean visible =
+          view.isFocused()
+              && byKeyboard
+              && one != null
+              && !(view.draftProperty().get() && one.kind() == Kind.TITLE);
       ring.setVisible(visible);
       if (visible) {
         nodes.get(rows.get(row)).layout();

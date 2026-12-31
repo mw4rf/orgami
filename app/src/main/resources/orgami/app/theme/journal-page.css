@@ -465,10 +465,85 @@
     -fx-alignment: center-left;
 }
 
+.journal-head-lines {
+    -fx-padding: 14px 28px 0 28px;
+    -fx-spacing: 4px;
+}
+
+.journal-head-first {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.journal-periods {
+    -fx-hgap: 7px;
+    -fx-vgap: 2px;
+    -fx-row-valignment: center;
+}
+
+.journal-period, .journal-period-off, .journal-period-between {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+.journal-period {
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: false;
+}
+
+.journal-period:hover {
+    -fx-underline: true;
+}
+
+.journal-period:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-style: solid;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 4px;
+}
+
+.journal-note-menu > .arrow-button, .journal-note-menu > .arrow-button > .arrow {
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+}
+
+.journal-note-menu:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
+}
+
+.journal-note-menu > .label {
+    -fx-padding: 0;
+}
+
 .journal-dates {
     -fx-font-style: italic;
     -fx-text-fill: -og-text-secondary;
-    -fx-padding: 10px 28px 0 28px;
+}
+
+/* The row is a line of the note until it has the keyboard. */
+.journal-add-row {
+    -fx-padding: 6px 20px 14px 20px;
+}
+
+.journal-add {
+    -fx-background-color: -og-text-secondary, -og-surface;
+    -fx-background-insets: 0 8px 0 8px, 0 8px 1px 8px;
+    -fx-background-radius: 0;
+    -fx-prompt-text-fill: -og-text-secondary;
+    -fx-padding: 6px 8px 6px 8px;
+}
+
+.journal-add:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
 }
 
 .day-column-nothing {

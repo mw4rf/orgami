@@ -425,6 +425,52 @@ class AgendaDayTest {
     }
   }
 
+  /** The task of a heading of the note writes the bytes of its box in the column. */
+  @ParameterizedTest
+  @ValueSource(strings = {"column", "panel", "written"})
+  void aHeadingOfTheNoteIsMarkedDone(String where) {
+    Path note = files.root().resolve("days/2027-02-03.org");
+    String before =
+        files.read(note) + "* TODO Mend the gate\nSCHEDULED: <2027-02-03 Wed>\nWith wire.\n";
+    files.write("days/2027-02-03.org", before);
+    open();
+    if (where.equals("column")) {
+      HeadlessFx.click(
+          scene,
+          () ->
+              workbench.journalView().lookupAll(".journal-row").stream()
+                  .filter(node -> title(node).equals("Mend the gate"))
+                  .findFirst()
+                  .orElseThrow()
+                  .lookup(".day-mark"));
+    } else {
+      show(CommandId.SHOW_AGENDA);
+      show(CommandId.SHOW_DAY);
+      if (where.equals("written")) {
+        HeadlessFx.run(workbench.agendaView().pane()::focusPage);
+        show(CommandId.OPEN_IN_EDITOR);
+        HeadlessFx.waitUntil("editor", () -> workbench.agendaView().pane().isEditor());
+        HeadlessFx.awaitLayout(scene);
+      } else {
+        // It is under the edge of the panel.
+        HeadlessFx.run(workbench.agendaView().pane().page()::requestFocus);
+        type(KeyCode.END);
+      }
+      Snapshots.save("agenda-day-note-" + where, scene);
+      HeadlessFx.click(scene, this::headingMark);
+    }
+    HeadlessFx.waitUntil("written", () -> !files.read(note).equals(before));
+    awaitPage();
+    assertEquals(before.replace("* TODO Mend the gate", "* DONE Mend the gate"), files.read(note));
+  }
+
+  private Node headingMark() {
+    return workbench.agendaView().node().lookupAll(".page-task").stream()
+        .filter(EntryWindow::isInSight)
+        .findFirst()
+        .orElseThrow();
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"band", "keys", "panel"})
   void aLineGoesToTheJournalOnThatDay(String where) {
