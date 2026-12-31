@@ -3,6 +3,7 @@ package orgami.engine.clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -103,6 +104,40 @@ public final class ClockedTime {
   }
 
   /**
+   * A clock line of which some time is in a period.
+   *
+   * @param start when the clock was started, which may be before the period
+   * @param minutes those in the period; 0 only for a clock that was stopped in the minute in which
+   *     it was started
+   */
+  public record Stretch(LocalDateTime start, long minutes) {}
+
+  /**
+   * Returns the clock lines of the own text of an entry that have a date and some time in a period,
+   * in text order. Their minutes add up to those of {@link #of(EntryInfo, Optional)}, without the
+   * lines that have a duration alone, which are of no day.
+   */
+  public static List<Stretch> stretches(EntryInfo entry, Period period) {
+    List<Stretch> found = new ArrayList<>();
+    for (Clock clock : RunningClocks.clocks(entry)) {
+      Optional<LocalDateTime> start = clock.start().flatMap(ClockedTime::time);
+      Optional<LocalDateTime> end = clock.end().flatMap(ClockedTime::time);
+      if (start.isEmpty() || end.isEmpty()) {
+        continue;
+      }
+      long minutes = minutes(start.get(), end.get(), Optional.of(period));
+      boolean empty =
+          start.get().equals(end.get())
+              && !start.get().isBefore(period.start())
+              && start.get().isBefore(period.end());
+      if (minutes > 0 || empty) {
+        found.add(new Stretch(start.get(), minutes));
+      }
+    }
+    return found;
+  }
+
+  /**
    * Returns the minutes of the own text of an entry.
    *
    * @param entry its place in {@code Document.allEntries}
@@ -134,9 +169,12 @@ public final class ClockedTime {
     if (start.isEmpty() || end.isEmpty()) {
       return 0;
     }
-    LocalDateTime from =
-        period.map(Period::start).filter(start.get()::isBefore).orElse(start.get());
-    LocalDateTime to = period.map(Period::end).filter(end.get()::isAfter).orElse(end.get());
+    return minutes(start.get(), end.get(), period);
+  }
+
+  private static long minutes(LocalDateTime start, LocalDateTime end, Optional<Period> period) {
+    LocalDateTime from = period.map(Period::start).filter(start::isBefore).orElse(start);
+    LocalDateTime to = period.map(Period::end).filter(end::isAfter).orElse(end);
     return Math.max(0, Duration.between(from, to).toMinutes());
   }
 
