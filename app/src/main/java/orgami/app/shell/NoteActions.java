@@ -424,9 +424,19 @@ final class NoteActions {
     }
     // It may be there since, and have waited for the end of a composed text.
     follow(state);
+    if (disk instanceof Missing) {
+      tellDryRun();
+    }
     if (disk instanceof Missing && editor.isModified() && mayCreateByItself()) {
       tried = true;
       create(() -> {});
+    }
+  }
+
+  /** Nothing that is typed on a page is written while nothing is to be. */
+  private void tellDryRun() {
+    if (editor.isOnPage() && editor.isModified() && state.preferences().safety().dryRun()) {
+      setReason(messages.text("note-editor.page.dry-run"));
     }
   }
 
@@ -746,8 +756,9 @@ final class NoteActions {
       quiet.playFromStart();
     } else if (isBusy()) {
       afterwards.add(quiet::playFromStart);
-    } else if (disk instanceof Known && state.preferences().safety().dryRun()) {
-      setReason(messages.text("note-editor.page.dry-run"));
+    } else if (!(disk instanceof Changed || disk instanceof Gone)
+        && state.preferences().safety().dryRun()) {
+      tellDryRun();
     } else if (!editor.isRefused()) {
       leaveWindow();
     }

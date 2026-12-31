@@ -18,6 +18,7 @@ import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.css.PseudoClass;
 import javafx.scene.AccessibleRole;
 import javafx.scene.control.Control;
 import javafx.scene.control.Skin;
@@ -74,6 +75,8 @@ public final class PageView extends Control {
    */
   public record Where(String text, Runnable action) {}
 
+  static final PseudoClass DRAFT = PseudoClass.getPseudoClass("draft");
+
   private final Messages messages;
   private final ObjectProperty<PageContent> content = new SimpleObjectProperty<>(this, "content");
   private final ObjectProperty<List<Where>> where =
@@ -84,6 +87,8 @@ public final class PageView extends Control {
   private final BooleanProperty boxesDisabled = new SimpleBooleanProperty(this, "boxesDisabled");
   private final BooleanProperty editOffered = new SimpleBooleanProperty(this, "editOffered", true);
   private final BooleanProperty editedOnClick = new SimpleBooleanProperty(this, "editedOnClick");
+  private final BooleanProperty marksTasks = new SimpleBooleanProperty(this, "marksTasks");
+  private final BooleanProperty draft = new SimpleBooleanProperty(this, "draft");
   private final Set<String> folded = new HashSet<>();
 
   /** What was folded of the pages that were opened as their files ask for, by their keys. */
@@ -98,6 +103,7 @@ public final class PageView extends Control {
     setFocusTraversable(true);
     setAccessibleRole(AccessibleRole.LIST_VIEW);
     setAccessibleHelp(messages.text("page.help"));
+    draft.subscribe(now -> pseudoClassStateChanged(DRAFT, now));
     content.subscribe(now ->
         setAccessibleText(
             messages.text("page.name", now == null ? "" : PageRuns.plain(now.title().runs()))));
@@ -153,6 +159,19 @@ public final class PageView extends Control {
   /** Whether a click in the text asks to edit it there; otherwise a double click does. */
   public BooleanProperty editedOnClickProperty() {
     return editedOnClick;
+  }
+
+  /** Whether a heading that has a state has the mark of a task, which marks it done. */
+  BooleanProperty marksTasksProperty() {
+    return marksTasks;
+  }
+
+  /**
+   * Whether the page is of a text that is not in the files yet: pale, with a caret after its last
+   * line. A click anywhere asks to write it.
+   */
+  public BooleanProperty draftProperty() {
+    return draft;
   }
 
   /** Sets what does what the user asks for. */
@@ -226,6 +245,13 @@ public final class PageView extends Control {
     }
     if (getSkin() instanceof PageSkin skin) {
       skin.showAtTop(found);
+    }
+  }
+
+  /** Scrolls to the end of the page, if it is higher than its place. */
+  void showEnd() {
+    if (getSkin() instanceof PageSkin skin) {
+      skin.showEnd();
     }
   }
 

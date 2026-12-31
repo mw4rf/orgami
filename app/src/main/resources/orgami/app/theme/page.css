@@ -180,6 +180,32 @@
     -fx-opacity: 0.6;
 }
 
+/* ---- The state of a heading -------------------------------------------------------------------- */
+
+.page-task {
+    -fx-min-width: 0;
+    -fx-min-height: 0;
+    -fx-padding: 0;
+}
+
+/* ---- A page that is not in the files yet --------------------------------------------------------- */
+
+.page-view:draft .page-row .page-run, .page-head:draft .page-row .page-run {
+    -fx-fill: -og-text-faint;
+}
+
+.page-view:draft .page-triangle, .page-head:draft .page-triangle {
+    -fx-background-color: -og-text-faint;
+}
+
+.page-caret {
+    -fx-background-color: -og-text-secondary;
+}
+
+.page-view:focused .page-caret {
+    -fx-background-color: -og-accent;
+}
+
 /* ---- Tables and blocks ---------------------------------------------------------------------------- */
 
 .page-fixed .page-run { -fx-font-size: 1em; }

@@ -10,14 +10,12 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
@@ -37,7 +35,6 @@ import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.journal.DayJournal.DayName;
 import orgami.engine.journal.DayJournal.EarlierTask;
 import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.store.Log;
@@ -101,8 +98,6 @@ public final class JournalPage extends Region implements PaneHost {
 
     Note note(LocalDate day, SessionState state);
 
-    void createNote(LocalDate day);
-
     /** Whether an entry marks the day it was closed too, as in the calendar. */
     boolean countsClosed();
   }
@@ -143,10 +138,9 @@ public final class JournalPage extends Region implements PaneHost {
   /** What is above the note. */
   private final StackPane noteHead = new StackPane();
 
-  /** The names of the day, as long as nothing else is above the note. */
-  private final Label dates = new Label();
+  /** Null until {@link #setJournalNote}. */
+  private JournalNote note;
 
-  private final DayNoteText note;
   private final Supplier<LocalDateTime> clock;
 
   /** For the size of the text. */
@@ -268,7 +262,6 @@ public final class JournalPage extends Region implements PaneHost {
               }
             });
     pane = new PagePane(background, messages, paneOwner);
-    note = new DayNoteText(messages, pane, owner::createNote);
     pane.setHome(new PageView.Where(messages.text("topbar.tab.show-journal"), this::showNote));
     line.getStyleClass().add("journal-line");
     unit.setVisible(false);
@@ -278,10 +271,7 @@ public final class JournalPage extends Region implements PaneHost {
     back.setOnAction(_ -> showNote());
     backRow.getStyleClass().add("journal-back-row");
     backRow.getChildren().add(back);
-    dates.getStyleClass().add("journal-dates");
-    dates.setWrapText(true);
     noteHead.getStyleClass().add("journal-note-head");
-    noteHead.getChildren().add(dates);
     pane.addEventHandler(
         KeyEvent.KEY_PRESSED,
         event -> {
@@ -336,9 +326,15 @@ public final class JournalPage extends Region implements PaneHost {
     column.showUnderLine();
   }
 
+  /** Sets what shows the note of the day, with its head and what is under it. */
+  void setJournalNote(JournalNote value) {
+    note = value;
+    setNoteHead(value.head());
+  }
+
   /**
-   * Puts something above the note of the day, in the place of the names of the day. It is not there
-   * while the page of an entry is, nor while it is invisible.
+   * Puts something above the note of the day. It is not there while the page of an entry is, nor
+   * while it is invisible.
    */
   public void setNoteHead(Node node) {
     noteHead.getChildren().setAll(node);
@@ -418,7 +414,6 @@ public final class JournalPage extends Region implements PaneHost {
       otherwise = null;
       // Those of another day are not left there.
       shown.set(Optional.empty());
-      showDates();
       column.clear();
     }
     if (!wanted.equals(asked) || stale) {
@@ -426,7 +421,13 @@ public final class JournalPage extends Region implements PaneHost {
       stale = false;
       load();
     }
-    editor.ifPresentOrElse(node -> pane.showEditor(node, state), this::showText);
+    if (editor.isEmpty()) {
+      showText();
+    } else if (opened) {
+      pane.showEditor(editor.get(), state);
+    } else {
+      note.show(day, owner.note(day, state), state, editor.get());
+    }
   }
 
   @Override
@@ -463,7 +464,6 @@ public final class JournalPage extends Region implements PaneHost {
           LOG.error("The lines of a day could not be made: {0}", LogValue.type(failure));
           shown.set(Optional.empty());
           column.clear();
-          showDates();
           Runnable missing = otherwise;
           otherwise = null;
           if (missing != null) {
@@ -513,7 +513,6 @@ public final class JournalPage extends Region implements PaneHost {
     if (!Optional.of(found).equals(shown.get())) {
       column.show(found, asked.state().preferences());
       shown.set(Optional.of(found));
-      showDates();
     }
     boolean there = false;
     if (otherwise != null) {
@@ -529,17 +528,6 @@ public final class JournalPage extends Region implements PaneHost {
       otherwise = null;
       (there ? onSelected : missing).run();
     }
-  }
-
-  private void showDates() {
-    String names =
-        shown.get().stream()
-            .flatMap(day -> day.journal().dates().stream())
-            .map(DayName::text)
-            .collect(Collectors.joining(" · "));
-    dates.setText(names);
-    dates.setVisible(!names.isEmpty());
-    showParts();
   }
 
   private void markSelected() {
@@ -580,15 +568,11 @@ public final class JournalPage extends Region implements PaneHost {
   private void showText() {
     showParts();
     if (opened) {
+      note.hide();
       pane.show(new PageSubject.OfEntry(selected.orElseThrow().entry()), asked.state());
       return;
     }
-    note.show(
-        asked.day(),
-        owner.note(asked.day(), asked.state()),
-        asked.state(),
-        messages.text("journal.note.or-line"),
-        messages.text("journal.no-line"));
+    note.show(asked.day(), owner.note(asked.day(), asked.state()), asked.state());
   }
 
   /** Draws the line of now where the clock says, as the end of a minute does. */
@@ -829,6 +813,9 @@ public final class JournalPage extends Region implements PaneHost {
       at += high;
     }
     if (noteHead.isVisible()) {
+      if (note != null) {
+        note.alignHead(pane.page().sideOf(width));
+      }
       double high = Math.ceil(noteHead.prefHeight(width));
       noteHead.resizeRelocate(x, at, width, high);
       at += high;

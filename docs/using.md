@@ -50,10 +50,22 @@ or its category. At the right stands why the line is there: how late it is, how 
 a range, the time clocked. A flag is for a deadline. A click on the mark of a task marks it done, or opens it
 again. An open task that is under way now has a ring with a dot. An entry that is no task has a dot instead.
 
-At the right is the note of the day, or an offer to create it, and under **Links to here** what links to it.
-It stays there while you select lines. A double click on a line, or Enter, opens the page of its entry in the
+At the right is the note of the day, and under **Links to here** what links to it. It stays there while you select lines. A double click on a line, or Enter, opens the page of its entry in the
 place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
 In a narrow window the page is under the lines, and only Schedule and To do are open.
+
+**The note of the day** is there to be written:
+
+- Above it are the week, the month and the year of the day. Each goes to its note, if the preferences want
+  such notes. The menu at the right opens the note in the Wiki, shows its Org text, or shows its file in the
+  folder. Under them are the holidays and the names of the day from your diary, if it has some.
+- **A day without a note** shows in pale what its note will begin with. Type, and the note is created with
+  what you type below that. In a dry run nothing is created, and the line at the bottom says so.
+- **A heading with a state** has the box or the ring of the lines at the left. A click marks it done, or
+  opens it again.
+- **Add an entry…**, under the note, adds what you type to the note of the day that is shown, with the time,
+  and is ready for the next entry. A keyword typed first, as in `TODO Call the plumber`, makes it a task.
+- If the preferences want no daily notes, the page says so and leads to the setting.
 
 ### Reading and editing a page
 
@@ -626,13 +638,15 @@ type, or with **Create the Note**. Looking at a day makes nothing.
 **Open Today's Note** goes to that page for today. The list of a day also shows the note of that day,
 above the entries. With `notes.daily.mode = "off"` there is no page, no command and no mark.
 
-**Add to Today's Note…** asks for a line and puts it in the note of the day as a heading with the time.
+**Add to the Note of the Day…** asks for a line and puts it in the note of today as a heading with the time.
+In the Journal it goes to **Add an entry…** instead, for the day that is shown. A keyword typed first, such as
+`TODO`, makes the heading a task.
 **Add…** above the list of a day, or above the calendar, does the same for that day. The note is made
 first if there is none.
 
 A task that you write in the note of a day without a date is on no day, as in Emacs. With
 `notes.daily.tasks = "schedule"`, the commands that make it a task also schedule it for the day of the
-note: **Next State of Heading**, **Add to Today's Note…** and the sheet of a new entry. With `"show"`,
+note: **Next State of Heading**, **Add to the Note of the Day…** and the sheet of a new entry. With `"show"`,
 orgami lists it on that day as long as it is open and has no date, and writes
 nothing: Emacs does not list it.
 

@@ -28,6 +28,7 @@ import orgami.app.controls.DateLabel;
 import orgami.app.controls.KeywordBadge;
 import orgami.app.controls.PageMeasures;
 import orgami.app.controls.TagPill;
+import orgami.app.controls.TaskMark;
 import orgami.app.controls.WordFlow;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.PageRow.Body;
@@ -41,6 +42,7 @@ import orgami.app.model.DateMark;
 import orgami.app.model.DateWords;
 import orgami.app.model.TitleRun.Style;
 import orgami.app.theme.Icon;
+import orgami.engine.index.EntryInfo;
 import orgami.orgcore.inline.InlineObject;
 import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
@@ -77,6 +79,10 @@ final class PageRowNode extends Region {
   private final List<Optional<InlineObject>> targets = new ArrayList<>();
 
   private Region leading;
+
+  /** The state of a heading. */
+  private StackPane task;
+
   private Label mark;
   private Region bullet;
   private Label caption;
@@ -185,6 +191,26 @@ final class PageRowNode extends Region {
     pseudoClassStateChanged(FOLDED, folded);
     Runnable fold = () -> view.setFolded(heading, !view.isFolded(heading));
     parts.add(new PagePart(PagePart.Kind.HEADING, this, flow, fold));
+    if (hasTask(view, heading)) {
+      EntryInfo entry = heading.entry().orElseThrow();
+      boolean done = entry.state().filter(EntryInfo.State.DONE::equals).isPresent();
+      Runnable toggle =
+          () -> {
+            if (!view.boxesDisabledProperty().get()) {
+              view.request(new PageRequest.Mark(entry));
+            }
+          };
+      task =
+          new PagePart.TaskBox(
+              TaskMark.isRound(entry.entry().planning()),
+              done,
+              messages.text(
+                  done ? "page.task.unmark" : "page.task.mark", PageRuns.plain(heading.runs())),
+              toggle);
+      task.setDisable(view.boxesDisabledProperty().get());
+      parts.add(new PagePart(PagePart.Kind.BOX, task, toggle));
+      getChildren().add(task);
+    }
     text(heading.runs());
     facts(view.contentProperty().get().shown(heading.facts()), false, "");
     String name =
@@ -195,6 +221,12 @@ final class PageRowNode extends Region {
             PageRuns.plain(heading.runs()),
             heading.depth());
     setAccessibleText(joined(name, spoken(heading.facts())));
+  }
+
+  /** Whether a heading has a state that the page marks. */
+  static boolean hasTask(PageView view, Heading heading) {
+    return view.marksTasksProperty().get()
+        && heading.entry().flatMap(EntryInfo::keyword).isPresent();
   }
 
   private void body(Body body) {
@@ -494,7 +526,8 @@ final class PageRowNode extends Region {
   private double textX() {
     return switch (row) {
       case Title _ -> 0;
-      case Heading heading -> margin(heading.depth());
+      case Heading heading ->
+          margin(heading.depth()) + (task == null ? 0 : PageMeasures.sign(em()));
       case Rule rule -> margin(rule.depth()) + listX(rule.indent() + 1);
       case Fixed fixed -> margin(fixed.depth()) + listX(fixed.indent() + 1);
       case Body body ->
@@ -607,7 +640,15 @@ final class PageRowNode extends Region {
     if (row instanceof Heading && leading != null) {
       double size = PageMeasures.triangle(em());
       leading.resizeRelocate(
-          x - PageMeasures.gutter(em()), Math.round(y + (line - size) / 2), size, size);
+          x - (task == null ? 0 : PageMeasures.sign(em())) - PageMeasures.gutter(em()),
+          Math.round(y + (line - size) / 2),
+          size,
+          size);
+    }
+    if (task != null) {
+      double size = PageMeasures.box(em());
+      task.resizeRelocate(
+          x - PageMeasures.sign(em()), Math.round(y + (line - size) / 2), size, size);
     }
     if (row instanceof Body body) {
       double at = left + margin(body.depth()) + listX(body.indent());

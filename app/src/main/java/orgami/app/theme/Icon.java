@@ -60,6 +60,9 @@ public enum Icon {
   WINDOW("M2.5 3h11v10h-11z M2.5 6h11"),
   KEYBOARD("M1.8 4.5h12.4v7.5h-12.4z M4.4 7h.2 M6.8 7h.2 M9.2 7h.2 M11.5 7h.2 M5.2 9.6h5.6"),
   FILTER("M2.5 3.5h11l-4.2 5.2v4.3l-2.6-1.4v-2.9z"),
+  MORE(
+      "M3.5 7.5a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z M8 7.5a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z"
+          + " M12.5 7.5a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z"),
   /** The mark of the application: a bird folded in paper. */
   BIRD(
       "M1.5 2.5L8.8 5.6L7.2 10.4z M8.8 5.6L11.4 3.2L14.8 4.8L12.2 5.3L10.6 10.6L7.2 10.4"

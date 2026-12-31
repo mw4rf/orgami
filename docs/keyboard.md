@@ -138,7 +138,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
 | Open Today’s Note | none | `open-daily-note` |
-| Add to Today’s Note… | none | `add-to-daily-note` |
+| Add to the Note of the Day… | none | `add-to-daily-note` |
 | Open This Week’s Note | none | `open-weekly-note` |
 | Open This Month’s Note | none | `open-monthly-note` |
 | Open This Year’s Note | none | `open-yearly-note` |
@@ -318,7 +318,8 @@ day. Escape goes back to the grid, and Escape there closes the day.
 
 ## In the Journal
 
-Tab goes from the week to the lines of the day, then to the page and to what links to it.
+Tab goes from the week to the lines of the day, then to the week, the month, the year and the menu above the
+note, to the note, to the field **Add an entry…** and to what links to the note.
 
 Show the Small Month opens a month beside the week, to go to any day. Go to Date… asks for a day, on
 every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
@@ -336,6 +337,9 @@ field, Enter goes there, and Escape changes nothing.
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
 | Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
 | Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
+| Enter, Space | On the box or the ring of a heading of the note: mark the task done, or open it again |
+| Any character | On the pale page of a day without a note: create the note and write in it |
+| Enter, Escape | In **Add an entry…**: add the text to the note; go back to the note |
 | Escape | On the page of a line: back to the note of the day. In the lines of the day: the same, then select no line. In the text: save, and go back to reading |
 
 ## In the Wiki

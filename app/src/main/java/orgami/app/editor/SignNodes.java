@@ -13,6 +13,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import orgami.app.controls.CheckMark;
 import orgami.app.controls.PageMeasures;
+import orgami.app.controls.TaskMark;
 import orgami.app.editor.LineFrame.Sign;
 import orgami.orgcore.tree.CheckboxState;
 
@@ -29,6 +30,9 @@ final class SignNodes {
 
     /** Checks the box of a line, or folds what is below its title. */
     void press(int line);
+
+    /** Marks the task of a title done, or opens it again. */
+    void mark(int line);
   }
 
   /** A sign that can be pressed. */
@@ -43,14 +47,19 @@ final class SignNodes {
       this.line = line;
       this.signs = signs;
       setAccessibleRole(
-          sign instanceof LineFrame.Box ? AccessibleRole.CHECK_BOX : AccessibleRole.BUTTON);
+          sign instanceof LineFrame.Box || sign instanceof LineFrame.Task
+              ? AccessibleRole.CHECK_BOX
+              : AccessibleRole.BUTTON);
     }
 
     @Override
     public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
       return switch (attribute) {
         case TEXT -> signs.describe(line.getAsInt(), sign);
-        case SELECTED -> sign instanceof LineFrame.Box box && box.state() == CheckboxState.CHECKED;
+        case SELECTED ->
+            sign instanceof LineFrame.Task task
+                ? task.done()
+                : sign instanceof LineFrame.Box box && box.state() == CheckboxState.CHECKED;
         case INDETERMINATE ->
             sign instanceof LineFrame.Box box && box.state() == CheckboxState.PARTIAL;
         case EXPANDED -> !folded;
@@ -61,7 +70,11 @@ final class SignNodes {
     @Override
     public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
       if (action == AccessibleAction.FIRE) {
-        signs.press(line.getAsInt());
+        if (sign instanceof LineFrame.Task) {
+          signs.mark(line.getAsInt());
+        } else {
+          signs.press(line.getAsInt());
+        }
       } else {
         super.executeAccessibleAction(action, parameters);
       }
@@ -76,6 +89,9 @@ final class SignNodes {
   private Region bullet;
   private Label number;
   private Mark mark;
+
+  /** The state of a title, beside the triangle that is its {@link #mark}. */
+  private Mark task;
 
   SignNodes(IntSupplier line, Signs signs) {
     this.line = line;
@@ -116,6 +132,15 @@ final class SignNodes {
       } else if (sign instanceof LineFrame.Triangle) {
         mark = new Mark(sign, line, signs);
         mark.getStyleClass().add("page-triangle");
+      } else if (sign instanceof LineFrame.Task(_, _, int triangle) && triangle > 0) {
+        mark = new Mark(new LineFrame.Triangle(triangle), line, signs);
+        mark.getStyleClass().add("page-triangle");
+      }
+      task = null;
+      if (sign instanceof LineFrame.Task(boolean done, boolean round, _)) {
+        task = new Mark(sign, line, signs);
+        TaskMark.draw(task, round, done);
+        task.setManaged(false);
       }
       if (mark != null) {
         mark.setManaged(false);
@@ -140,7 +165,7 @@ final class SignNodes {
 
   List<Node> nodes() {
     List<Node> nodes = new ArrayList<>();
-    for (Node node : new Node[] {ground, bullet, number, mark}) {
+    for (Node node : new Node[] {ground, bullet, number, mark, task}) {
       if (node != null) {
         nodes.add(node);
       }
@@ -151,7 +176,7 @@ final class SignNodes {
   /** The room that the signs before the text take. */
   double width(double em) {
     return switch (sign) {
-      case LineFrame.Bullet _ -> PageMeasures.sign(em);
+      case LineFrame.Bullet _, LineFrame.Task _ -> PageMeasures.sign(em);
       case LineFrame.Number _ -> PageMeasures.number(em, number.prefWidth(-1));
       case LineFrame.Box _ ->
           PageMeasures.sign(em)
@@ -187,13 +212,26 @@ final class SignNodes {
       boolean box = sign instanceof LineFrame.Box;
       double size = box ? PageMeasures.box(em) : PageMeasures.triangle(em);
       mark.resizeRelocate(
-          box ? at : text - PageMeasures.gutter(em), Math.round(middle - size / 2), size, size);
+          box ? at : at - PageMeasures.gutter(em), Math.round(middle - size / 2), size, size);
+    }
+    if (task != null) {
+      double size = PageMeasures.box(em);
+      task.resizeRelocate(at, Math.round(middle - size / 2), size, size);
     }
   }
 
   /** The sign that can be pressed, or null. */
   Node mark() {
     return mark;
+  }
+
+  /** The state of a title, which can be pressed too, or null. */
+  Node task() {
+    return task;
+  }
+
+  boolean isOnTask(double x, double y) {
+    return task != null && task.getBoundsInParent().contains(x, y);
   }
 
   /** Whether a point is on the sign that can be pressed. */

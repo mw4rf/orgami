@@ -3,11 +3,14 @@ package orgami.app.shell;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.function.BiFunction;
@@ -21,6 +24,7 @@ import javafx.beans.property.SimpleBooleanProperty;
 import orgami.app.command.CommandId;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.i18n.Messages;
+import orgami.app.journal.PageContent;
 import orgami.app.model.Banner;
 import orgami.app.model.DateWords;
 import orgami.app.model.FileNames;
@@ -37,6 +41,7 @@ import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
 import orgami.engine.index.NewIdentifiers;
 import orgami.engine.index.PlainText;
 import orgami.engine.links.LinkCompletion.Candidate;
@@ -47,6 +52,7 @@ import orgami.engine.notes.Note;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.CaptureEntry;
+import orgami.engine.operations.CreateDay;
 import orgami.engine.operations.Operation;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
@@ -75,6 +81,9 @@ final class NotebookActions {
 
     /** Shows the page of a day, which creates nothing by itself. */
     void openPage(LocalDate day);
+
+    /** Asks for an entry for the note of the day that is in sight, or of today. */
+    void addToDay();
   }
 
   /** What there is of the note of a day. */
@@ -101,6 +110,11 @@ final class NotebookActions {
   private final Opener opener;
   private final Background background;
   private final Background.Slot planning;
+
+  /** For the entries that are added without a question, one after another. */
+  private final Background.Slot adding;
+
+  private final Deque<Runnable> entries = new ArrayDeque<>();
 
   /** Whether the preferences name a folder for notes, or want notes for days. */
   private final BooleanProperty notes = new SimpleBooleanProperty();
@@ -129,6 +143,7 @@ final class NotebookActions {
     this.opener = opener;
     this.background = background;
     this.planning = background.slot();
+    this.adding = background.slot();
     for (NotePeriod period : NotePeriod.values()) {
       periods.put(period, new SimpleBooleanProperty());
     }
@@ -157,10 +172,7 @@ final class NotebookActions {
         reason);
     commands.presentWhile(CommandId.ADD_TO_DAILY_NOTE, daily);
     commands.on(
-        CommandId.ADD_TO_DAILY_NOTE,
-        () -> addToDay(state().today()),
-        actions.available().and(ready),
-        reason);
+        CommandId.ADD_TO_DAILY_NOTE, opener::addToDay, actions.available().and(ready), reason);
     periods.forEach((period, wanted) ->
         commands.on(
             command(period),
@@ -618,6 +630,45 @@ final class NotebookActions {
             });
   }
 
+  /**
+   * Makes the page that the note of a day would be if it was created now. It may be called on any
+   * thread, and writes nothing.
+   *
+   * @return nothing if there is a note, or if none can be made
+   */
+  Optional<PageContent> draft(LocalDate day, SessionState state) {
+    WorkspaceContent content = state.content();
+    if (content.roots().isEmpty()) {
+      return Optional.empty();
+    }
+    NoteWriter writer =
+        new NoteWriter(
+            state.preferences(),
+            () -> "none",
+            LocalDateTime.now(session.clock()),
+            DateWords.names(messages));
+    return daily(writer, content, day)
+        .map(Found::note)
+        .filter(DailyNote.Missing.class::isInstance)
+        .map(DailyNote.Missing.class::cast)
+        .map(missing -> {
+          FileOutline file = FileOutline.of(writer.with(missing, content.index()));
+          OptionalInt entry =
+              state.preferences().notes().daily().mode() == NotePreferences.DailyMode.DATETREE
+                  ? CreateDay.find(file.file(), day)
+                  : OptionalInt.empty();
+          return entry.isPresent()
+              ? PageContent.of(
+                  file,
+                  file.entries().get(entry.getAsInt()),
+                  state.preferences(),
+                  messages,
+                  state.today())
+              : PageContent.of(
+                  file, Notes.title(file), state.preferences(), messages, state.today());
+        });
+  }
+
   /** Says that a day has other files than the one that is shown, if it has. */
   void tellOthers(OfDay.There shown) {
     tellOthers(shown.passage().path(), shown.others(), state().content());
@@ -734,61 +785,20 @@ final class NotebookActions {
     askLine(day, "");
   }
 
-  private void askLine(LocalDate day, String text) {
+  /** Asks for the line, with a text that is there already. */
+  void askLine(LocalDate day, String text) {
     actions.<Optional<String>>open(
-        line -> line.ifPresent(typed -> add(typed, day, true)),
+        line -> line.ifPresent(typed -> askedLine(day, typed)),
         answer -> NewNoteSheet.ofLine(messages, text, answer));
   }
 
-  /**
-   * @param creates whether to create the note; it is not created twice
-   */
-  private void add(String line, LocalDate day, boolean creates) {
-    SessionState now = state();
-    // What was typed is not lost with a refusal; a dry run shows what it would do instead.
-    Runnable failed =
-        () -> {
-          if (!state().preferences().safety().dryRun()) {
-            askLine(day, line);
-          }
-        };
-    plan(
-        () -> daily(writer(now), now.content(), day),
-        found -> {
-          if (found.isEmpty()) {
-            return;
-          }
-          switch (found.get().note()) {
-            case DailyNote.InFile(Path file) -> {
-              addTo(file, line, day, failed);
-              tellOthers(file, found.get().others(), now.content());
-            }
-            case DailyNote.AtHeading(EntryInfo entry) ->
-                addTo(entry.file().path(), line, day, failed);
-            case DailyNote.Refused(var reason) -> {
-              refuse(messages.text("notes.refused", reason(reason)));
-              failed.run();
-            }
-            case DailyNote.Missing(Path file, Operation operation, boolean newFile) -> {
-              if (creates) {
-                write(file, operation, newFile, day, () -> add(line, day, false), failed);
-              } else {
-                tellNotRead(file);
-                failed.run();
-              }
-            }
-          }
-        });
-  }
-
-  private void addTo(Path file, String line, LocalDate day, Runnable failed) {
-    submit(
-        file,
-        entry(file, line, day),
-        false,
-        outcome -> {
-          actions.tell(outcome);
-          if (isWritten(outcome)) {
+  private void askedLine(LocalDate day, String line) {
+    add(
+        line,
+        day,
+        true,
+        planning,
+        file ->
             window
                 .banners()
                 .show(
@@ -800,7 +810,102 @@ final class NotebookActions {
                         "",
                         List.of(
                             new Banner.Action(
-                                messages.text("capture.show"), () -> opener.open(file)))));
+                                messages.text("capture.show"), () -> opener.open(file))))),
+        // What was typed is not lost with a refusal; a dry run shows what it would do instead.
+        () -> {
+          if (!state().preferences().safety().dryRun()) {
+            askLine(day, line);
+          }
+        });
+  }
+
+  /**
+   * Adds a line to the note of a day without a question, in the same way. Lines that come while
+   * another one is added wait for it.
+   *
+   * @param done gets whether the line is in the file; else the user knows why
+   */
+  void addLine(LocalDate day, String line, Consumer<Boolean> done) {
+    entries.add(
+        () -> add(line, day, true, adding, _ -> endLine(done, true), () -> endLine(done, false)));
+    if (entries.size() == 1) {
+      entries.peek().run();
+    }
+  }
+
+  private void endLine(Consumer<Boolean> done, boolean added) {
+    entries.remove();
+    done.accept(added);
+    if (!entries.isEmpty()) {
+      entries.peek().run();
+    }
+  }
+
+  /**
+   * @param creates whether to create the note; it is not created twice
+   * @param slot where it is planned
+   * @param written gets the file of the note
+   * @param failed runs if the line is not added
+   */
+  private void add(
+      String line,
+      LocalDate day,
+      boolean creates,
+      Background.Slot slot,
+      Consumer<Path> written,
+      Runnable failed) {
+    SessionState now = state();
+    slot.submit(
+        () -> daily(writer(now), now.content(), day),
+        found -> {
+          if (found.isEmpty()) {
+            // The preferences have changed meanwhile.
+            failed.run();
+            return;
+          }
+          switch (found.get().note()) {
+            case DailyNote.InFile(Path file) -> {
+              addTo(file, line, day, written, failed);
+              tellOthers(file, found.get().others(), now.content());
+            }
+            case DailyNote.AtHeading(EntryInfo entry) ->
+                addTo(entry.file().path(), line, day, written, failed);
+            case DailyNote.Refused(var reason) -> {
+              refuse(messages.text("notes.refused", reason(reason)));
+              failed.run();
+            }
+            case DailyNote.Missing(Path file, Operation operation, boolean newFile) -> {
+              if (creates) {
+                write(
+                    file,
+                    operation,
+                    newFile,
+                    day,
+                    () -> add(line, day, false, slot, written, failed),
+                    failed);
+              } else {
+                tellNotRead(file);
+                failed.run();
+              }
+            }
+          }
+        },
+        failure -> {
+          tellNotPlanned(failure);
+          failed.run();
+        });
+  }
+
+  private void addTo(
+      Path file, String line, LocalDate day, Consumer<Path> written, Runnable failed) {
+    submit(
+        file,
+        entry(file, line, day),
+        false,
+        outcome -> {
+          actions.tell(outcome);
+          if (isWritten(outcome)) {
+            written.accept(file);
           } else {
             failed.run();
           }
