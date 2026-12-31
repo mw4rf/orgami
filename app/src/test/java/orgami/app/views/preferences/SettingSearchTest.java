@@ -102,7 +102,7 @@ class SettingSearchTest {
             .filter(hit -> hit.setting().key().equals("log.clock_into_drawer"))
             .findFirst()
             .orElseThrow();
-    assertEquals("Choice: In another drawer", choice.excerpt().orElseThrow().text());
+    assertEquals("Choice: In another drawer, or a number", choice.excerpt().orElseThrow().text());
     Setting explained =
         SETTINGS.stream()
             .filter(setting -> setting.key().equals("log.into_drawer"))
