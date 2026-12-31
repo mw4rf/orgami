@@ -22,6 +22,7 @@ import orgami.app.i18n.Phrases;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
+import orgami.app.session.Palettes;
 import orgami.app.session.Session;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
@@ -53,6 +54,7 @@ public final class PreferencesWindow {
   private final VBox page = new VBox();
   private final ScrollPane scroll = new ScrollPane(page);
   private InterfacePreferences appearance;
+  private Palettes palettes;
   private List<Section> sections = List.of();
 
   private boolean opening;
@@ -80,6 +82,7 @@ public final class PreferencesWindow {
       OperatingSystem system) {
     this.session = session;
     this.messages = messages;
+    this.palettes = session.stateProperty().get().palettes();
     this.store = new PreferenceStore(session, this::refresh);
     this.context =
         new Context(
@@ -92,6 +95,7 @@ public final class PreferencesWindow {
             notifications,
             place,
             system,
+            () -> palettes.names(),
             commands.get(CommandId.RENAME_KEYWORD),
             () -> close(commands.get(CommandId.RENAME_KEYWORD)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());
@@ -209,8 +213,23 @@ public final class PreferencesWindow {
       appearance = asked;
       Theme.apply(scene, appearance);
     }
+    Palettes before = palettes;
+    palettes = state.palettes();
     if (usable.isEmpty() || usable.get() != isUsable()) {
       showPane();
+    } else if (!palettes.equals(before)) {
+      store.whenIdle(() -> showPalettes(before));
+    }
+  }
+
+  /** The same file says something else of a palette once the file of the palette is another one. */
+  private void showPalettes(Palettes before) {
+    session.documentProperty().get().ifPresent(store::follow);
+    if (!palettes.names().equals(before.names())
+        && navigation.getSelectionModel().getSelectedItem() == Panes.INTERFACE) {
+      showPane();
+    } else {
+      refresh();
     }
   }
 

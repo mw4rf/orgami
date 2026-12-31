@@ -81,11 +81,21 @@ record Field(
    * @param set the name of their texts, which are at {@code preferences.choice.}, this name, a dot
    *     and the value
    * @param values as the file writes them; an empty text is a missing key
+   * @param named values after these that the user has named, which are their own text
    * @param other what is offered beyond them
    * @param exclusive a key of the same table that only one of the values allows
    */
-  record Choice(String set, List<?> values, Optional<Other> other, Optional<Exclusive> exclusive)
-      implements Kind {}
+  record Choice(
+      String set,
+      List<?> values,
+      List<String> named,
+      Optional<Other> other,
+      Optional<Exclusive> exclusive)
+      implements Kind {
+    Choice(String set, List<?> values, Optional<Other> other, Optional<Exclusive> exclusive) {
+      this(set, values, List.of(), other, exclusive);
+    }
+  }
 
   /**
    * A value that the user writes.
@@ -161,7 +171,24 @@ record Field(
         id,
         name,
         new Choice(
-            choice.set(), choice.values(), Optional.of(new Other(text, value)), choice.exclusive()),
+            choice.set(),
+            choice.values(),
+            choice.named(),
+            Optional.of(new Other(text, value)),
+            choice.exclusive()),
+        fallback,
+        hint,
+        required,
+        available);
+  }
+
+  /** Offers what the user has named, too. */
+  Field orNamed(List<String> names) {
+    Choice choice = (Choice) kind;
+    return new Field(
+        id,
+        name,
+        new Choice(choice.set(), choice.values(), names, choice.other(), choice.exclusive()),
         fallback,
         hint,
         required,
@@ -175,7 +202,11 @@ record Field(
         id,
         name,
         new Choice(
-            choice.set(), choice.values(), choice.other(), Optional.of(new Exclusive(key, value))),
+            choice.set(),
+            choice.values(),
+            choice.named(),
+            choice.other(),
+            Optional.of(new Exclusive(key, value))),
         fallback,
         hint,
         required,

@@ -40,6 +40,7 @@ final class ChoiceEditor extends FieldEditor {
                         Optional.of(value),
                         messages.text(key + (value.equals("") ? "absent" : value))))
                 .toList());
+    choice.named().forEach(name -> list.getItems().add(new Option(Optional.of(name), name)));
     box.getStyleClass().add("preference-choice");
     other = choice.other().map(notation -> TextEditor.field(notation.text(), notation.value()));
     other.ifPresent(editor -> {

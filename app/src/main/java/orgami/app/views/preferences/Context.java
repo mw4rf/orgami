@@ -1,5 +1,6 @@
 package orgami.app.views.preferences;
 
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javafx.beans.value.ObservableValue;
@@ -18,6 +19,7 @@ import orgami.app.platform.SystemPresence.Place;
  * @param notifications what is to say of the notifications of the system; empty for nothing
  * @param place where the item in the menu bar is on this system
  * @param system the running one
+ * @param palettes the names of the palettes that the user has, asked when they are offered
  * @param renameKeyword the command that gives a keyword another name in the files
  * @param leaveForKeyword closes the window, then runs that command, which asks in the main window
  */
@@ -31,5 +33,6 @@ record Context(
     ObservableValue<String> notifications,
     Supplier<Place> place,
     OperatingSystem system,
+    Supplier<List<String>> palettes,
     Command renameKeyword,
     Runnable leaveForKeyword) {}

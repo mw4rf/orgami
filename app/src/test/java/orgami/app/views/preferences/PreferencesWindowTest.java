@@ -1,5 +1,6 @@
 package orgami.app.views.preferences;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -461,9 +462,7 @@ class PreferencesWindowTest {
   private static String everyKey() throws IOException {
     return Files.readString(
             Path.of("../engine/src/test/resources/orgami/engine/preferences/every-key.toml"))
-        .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"')
-        // The field for it comes with M12-T07, which takes this line away.
-        .replace("palette = \"moss\"\n", "");
+        .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"');
   }
 
   /**
@@ -476,6 +475,8 @@ class PreferencesWindowTest {
         PreferencesDocument.of(everyKey().getBytes(StandardCharsets.UTF_8));
     assertEquals(List.of(), byHand.result().problems());
     files.write(files.home().resolve("my.css"), new byte[0]);
+    files.write(
+        files.data().resolve("themes/moss.css"), TestWorkspace.palette("green").getBytes(UTF_8));
     files.write(files.home().resolve("calendars/home.ics"), new byte[0]);
     files.write(files.data().resolve("work.ics"), new byte[0]);
     show();
@@ -511,6 +512,69 @@ class PreferencesWindowTest {
 
     assertEquals(byHand.result().preferences(), written());
     assertEquals(List.of(), new PreferencesReader().read(text()).problems());
+  }
+
+  /** Under the appearance: that of the layout, those of orgami, those of the folder. */
+  @Test
+  void thePalettesOfTheFolderAreOffered() {
+    files.write(files.data().resolve("themes/moss.css"), new byte[0]);
+    files.write(files.data().resolve("themes/garnet.css"), new byte[0]);
+    files.write(files.data().resolve("themes/notes.txt"), new byte[0]);
+    files.preferences("[ui]\ntheme = \"dark\"\npalette = \"gone\"\n");
+    show();
+    pane(Panes.INTERFACE);
+    assertEquals(
+        List.of("Of the layout", "Garnet", "Slate", "Azure", "Lime", "Violet", "moss", "gone"),
+        palettes());
+    assertEquals(
+        List.of("ui.theme", "ui.palette", "ui.layout"),
+        HeadlessFx.call(() ->
+            window.form(path("ui.palette")).places().stream()
+                .limit(3)
+                .map(place -> place.path().toString())
+                .toList()));
+    assertEquals(
+        "there is no palette \"gone\" and no file themes/gone.css, the colours of the layout are"
+            + " used instead",
+        paletteMessage());
+
+    enter(path("ui.palette"), "azure");
+    assertEquals("[ui]\ntheme = \"dark\"\npalette = \"azure\"\n", text());
+    assertEquals("", paletteMessage());
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("preferences-palette", scene);
+    HeadlessFx.run(
+        () -> ((ChoiceEditor) window.editor(path("ui.palette")).orElseThrow()).choose("moss"));
+    settle();
+    assertEquals(
+        "the file themes/moss.css gives no colour for -og-window in the light appearance, the"
+            + " colours of the layout are used instead",
+        paletteMessage());
+
+    // The file of the palette changes, and that of the preferences does not.
+    files.write(
+        files.data().resolve("themes/moss.css"), ".root { -og-window: red }".getBytes(UTF_8));
+    files.write(files.data().resolve("themes/fern.css"), new byte[0]);
+    HeadlessFx.run(session::refresh);
+    HeadlessFx.waitUntil("palettes", () -> paletteMessageNow().contains("-og-surface"));
+    assertEquals(List.of("fern", "moss"), palettes().subList(6, 8));
+
+    enter(path("ui.palette"), "");
+    assertEquals("[ui]\ntheme = \"dark\"\n", text());
+  }
+
+  private List<String> palettes() {
+    return HeadlessFx.call(() ->
+        ((ChoiceEditor) window.editor(path("ui.palette")).orElseThrow())
+            .options().stream().map(Object::toString).toList());
+  }
+
+  private String paletteMessage() {
+    return HeadlessFx.call(this::paletteMessageNow);
+  }
+
+  private String paletteMessageNow() {
+    return window.form(path("ui.palette")).message(path("ui.palette")).orElseThrow();
   }
 
   /** Exactly one of three keys says when a holiday is: the one that is given takes the place. */

@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
 import orgami.app.platform.SystemWakeUps;
+import orgami.app.theme.Theme;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.CapturePreferences;
@@ -117,6 +118,21 @@ enum Panes {
     return Field.choice(
             id, "color", Stream.concat(Stream.of(ABSENT), Tint.hues().stream()).toList(), ABSENT)
         .orOther(Object::toString, text -> text);
+  }
+
+  private static Field palette(Context context) {
+    List<String> known = Stream.concat(Stream.of(ABSENT), Theme.palettes().stream()).toList();
+    // One that is written and not there any more is still what the file says.
+    Stream<String> written =
+        context.store().value(PreferencePath.of("ui", "palette")).stream()
+            .filter(String.class::isInstance)
+            .map(String.class::cast);
+    List<String> own =
+        Stream.concat(context.palettes().get().stream(), written)
+            .filter(name -> !known.contains(name))
+            .distinct()
+            .toList();
+    return Field.choice("ui.palette", "palette", known, ABSENT).orNamed(own).withHint();
   }
 
   private static Field span(String id, boolean optional, Object fallback) {
@@ -791,6 +807,7 @@ enum Panes {
             context,
             Field.choice(
                 "ui.theme", "theme", InterfacePreferences.Theme.values(), defaults.theme()),
+            palette(context),
             Field.choice(
                     "ui.layout", "layout", InterfacePreferences.Layout.values(), defaults.layout())
                 .withHint(),
