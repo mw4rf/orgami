@@ -245,8 +245,10 @@ public final class MiniMonth extends VBox {
 
     private void choose() {
       days.requestFocus();
-      move(day);
-      onDay.accept(day);
+      // This cell has another day as soon as another month is shown.
+      LocalDate chosen = day;
+      move(chosen);
+      onDay.accept(chosen);
     }
 
     @Override

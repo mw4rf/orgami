@@ -340,6 +340,7 @@ notes.daily.x = 1                   | 1:1: notes.daily.x: unknown key, ignored
 [[notes.kind]]/name = "V"/x = 1     | 3:1: notes.kind[0].x: unknown key, ignored
 refile.targets = [{ scope = "workspace", max_level = 1, x = 1 }] | 1:57: refile.targets[0].x: unknown key, ignored
 ui.tabs = ["wiki", "x", "wiki"]     | 1:20: ui.tabs[1]: expected "journal", "agenda" or "wiki", found the text "x", ignored; 1:25: ui.tabs[2]: "wiki" is in the list already, ignored
+calendar.weekend_days = ["sunday", "sun", "sunday"] | 1:36: calendar.weekend_days[1]: expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday", found the text "sun", ignored; 1:43: calendar.weekend_days[2]: "sunday" is in the list already, ignored
 ui.header_views = ["Day"]           | 1:20: ui.header_views[0]: expected "day", "week", "month", "year", "list" or "day-note", found the text "Day", ignored
 ui.status_items = ["safety"]        | 1:20: ui.status_items[0]: expected "file", "counts", "clock", "sync", "text-state" or "zoom", found the text "safety", ignored
 ui.sidebar.month_marks = [1]        | 1:27: ui.sidebar.month_marks[0]: expected "entries" or "notes", found 1, ignored
