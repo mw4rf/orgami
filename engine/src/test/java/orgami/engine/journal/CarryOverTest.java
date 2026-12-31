@@ -33,6 +33,7 @@ import orgami.engine.notes.NoteWriter;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.Situation;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
@@ -133,7 +134,7 @@ class CarryOverTest {
       WorkspaceIndex index, List<EarlierNotes.OpenTask> tasks, NoteInput note) {
     return CarryOver.of(
         preferences,
-        new NoteWriter(daily, () -> "none", NOW),
+        new NoteWriter(daily, () -> "none", NOW, DateNames.ENGLISH),
         index,
         List.of(root()),
         TODAY,

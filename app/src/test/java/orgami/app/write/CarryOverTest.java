@@ -24,6 +24,7 @@ import orgami.engine.journal.CarryOver;
 import orgami.engine.journal.EarlierNotes;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.settings.SettingsReader;
@@ -118,7 +119,7 @@ class CarryOverTest {
       CarryOver.Planned planned =
           CarryOver.of(
               preferences,
-              new NoteWriter(preferences, () -> "none", TODAY.atStartOfDay()),
+              new NoteWriter(preferences, () -> "none", TODAY.atStartOfDay(), DateNames.ENGLISH),
               index,
               List.of(FaultyDrive.ORG),
               TODAY,

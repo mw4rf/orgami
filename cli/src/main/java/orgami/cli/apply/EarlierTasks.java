@@ -14,6 +14,7 @@ import orgami.engine.journal.CarryOver;
 import orgami.engine.journal.EarlierNotes;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.write.OperationRequests;
@@ -31,10 +32,9 @@ final class EarlierTasks {
   static final String WORD = "carry-over";
   static final String USAGE =
       "(no reference) [--days N] [--note TEXT | --note-file FILE | --no-note]; moves the open"
-          + " tasks without a date of the notes of the N days before today (default: 30) to the"
-          + " note of today";
+          + " tasks without a date of the notes of the N days before today (default: notes.daily.carry_over_days)"
+          + " to the note of today";
 
-  private static final int DAYS = 30;
   private static final int MOST_DAYS = 3660;
 
   /** One write of the command, and what it is asked with. */
@@ -61,7 +61,10 @@ final class EarlierTasks {
       LocalDateTime now,
       boolean despiteLock,
       ApplyReport report) {
-    int days = arguments.option("--days", EarlierTasks::days).orElse(DAYS);
+    int days =
+        arguments
+            .option("--days", EarlierTasks::days)
+            .orElse(preferences.notes().daily().carryOverDays());
     NoteInput note = arguments.note();
     arguments.requireNone();
     if (preferences.notes().daily().mode() == NotePreferences.DailyMode.OFF) {
@@ -80,7 +83,8 @@ final class EarlierTasks {
       return Optional.empty();
     }
     NoteWriter writer =
-        new NoteWriter(preferences, () -> OperationTable.newIdentifier(preferences), now);
+        new NoteWriter(
+            preferences, () -> OperationTable.newIdentifier(preferences), now, DateNames.ENGLISH);
     CarryOver.Planned planned =
         CarryOver.of(preferences, writer, files.index(), roots, now.toLocalDate(), tasks, note);
     CarryOver command =

@@ -267,6 +267,48 @@ class ApplyCommandTest {
   }
 
   @Test
+  void aDayIsCreatedWithAProperty() throws IOException {
+    files.write("a.org", "* One\n");
+    String[] day = {
+      "create-day-with-property",
+      "a.org",
+      "--date",
+      "2024-03-01",
+      "--key",
+      "Mood",
+      "--value",
+      "calm"
+    };
+    files.assertDryRun(0, day);
+    assertEquals(0, files.runAndWrite(day), files.err);
+    String text = files.read("a.org");
+    assertTrue(text.startsWith("* One\n* 2024\n** 2024-03 March\n*** 2024-03-01 Friday\n"), text);
+    assertTrue(text.contains("Friday\n:PROPERTIES:\n:Mood:"), text);
+    assertTrue(text.endsWith("calm\n:END:\n"), text);
+
+    files.assertDryRun(
+        2,
+        "create-day-with-property",
+        "a.org:1",
+        "--date",
+        "2024-03-01",
+        "--key",
+        "K",
+        "--value",
+        "v");
+    files.assertDryRun(
+        2,
+        "create-day-with-property",
+        "a.org",
+        "--date",
+        "2024-03-02",
+        "--key",
+        "ID",
+        "--value",
+        "v");
+  }
+
+  @Test
   void aDayIsCreatedInAFileThatMayBeNew() throws IOException {
     String tree = "* 2024\n** 2024-02 February\n*** 2024-02-29 Thursday\n";
     files.write("a.org", "* One\n");
