@@ -551,6 +551,52 @@ class GitMergeTest {
     assertEquals(Set.of("index"), indexes());
   }
 
+  /** Git would move the branch all the same, and bring back what the user has just taken away. */
+  @ParameterizedTest
+  @ValueSource(strings = {"began", "commit-tree"})
+  void aCommitTakenBackAtTheLastMomentStaysAway(String moment) throws IOException {
+    repositories.pushFromThere("theirs.org", "* Theirs\n");
+    repositories.commitHere("mine.org", "* Mine\n");
+    repositories.commitHere("dropped.org", "* Dropped\n");
+    AtomicBoolean moved = new AtomicBoolean();
+    Runnable takeBack =
+        () -> {
+          if (!moved.getAndSet(true)) {
+            try {
+              repositories.git(here, "reset", "--quiet", "--hard", "HEAD~1");
+            } catch (IOException e) {
+              throw new UncheckedIOException(e);
+            }
+          }
+        };
+    GitSync sync =
+        new GitSync(
+            description -> {
+              if (description.command().contains(moment)) {
+                takeBack.run();
+              }
+              return repositories.start(description);
+            },
+            GitSync.Limits.DEFAULT);
+
+    SyncResult result =
+        sync.receive(
+            request(here),
+            new SyncListener() {
+              @Override
+              public void began(Path repository) {
+                if (moment.equals("began")) {
+                  takeBack.run();
+                }
+              }
+            });
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome(), result::toString);
+    assertFalse(Files.exists(here.resolve("dropped.org")));
+    assertEquals("* Mine\n", Repositories.read(here, "mine.org"));
+    assertEquals("* Theirs\n", Repositories.read(here, "theirs.org"));
+  }
+
   @Test
   void givesUpWhenTheBranchMovesEveryTime() throws IOException {
     repositories.pushFromThere("theirs.org", "* Theirs\n");
