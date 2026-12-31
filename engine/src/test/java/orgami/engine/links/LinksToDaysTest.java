@@ -2,10 +2,12 @@ package orgami.engine.links;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -56,6 +58,64 @@ class LinksToDaysTest {
           "journal.org",
           "* 2027\n** 2027-02 February\n*** 2027-02-03 Wednesday\n:PROPERTIES:\n:ID: note-1\n"
               + ":CUSTOM_ID: c\n:END:\n**** Walk\n:PROPERTIES:\n:ID: walk\n:END:\n");
+
+  /** What is found by the day is what {@link LinkResolver#day} says of each link. */
+  @Test
+  void theLinksToADayAreFoundWithTheOthers() {
+    String text = "* A\n[[2027-02-03]] [[2027-02-04]] https://example.org\n* B\n[[20270203][x]]\n";
+    for (Map<String, String> texts : List.of(NO_NOTE, WITH_FILE)) {
+      Backlinks found = Backlinks.of(resolver(FILES, with(texts, "a.org", text)));
+      assertEquals(
+          List.of("A", "B"),
+          found.toDay(DAY).stream().map(link -> link.entry().orElseThrow().title()).toList());
+      assertEquals(1, found.toDay(DAY.plusDays(1)).size());
+      assertEquals(List.of(), found.toDay(DAY.plusDays(2)));
+    }
+  }
+
+  /** 10,000 entries of 20 files with a link each, of which 5,000 name one of 100 days. */
+  @Test
+  void theDaysOfManyLinksAreFoundFast() {
+    Map<String, String> texts = new TreeMap<>(WITH_FILE);
+    for (int file = 0; file < 20; file++) {
+      StringBuilder text = new StringBuilder();
+      for (int entry = 0; entry < 500; entry++) {
+        LocalDate day = DAY.plusDays(entry / 5);
+        text.append("* Entry ").append(entry).append("\nSome words of a text, ");
+        text.append(
+            switch (entry % 4) {
+              case 0 -> "[[" + day + "]]";
+              case 1 -> "[[file:journal/" + day.toString().replace("-", "") + ".org][then]]";
+              case 2 -> "[[*Entry " + (entry - 1) + "]]";
+              default -> "[[https://example.org/" + entry + "][there]]";
+            });
+        text.append(".\n");
+      }
+      texts.put("large" + file + ".org", text.toString());
+    }
+    LinkResolver with = resolver(FILES, texts);
+    LinkResolver without =
+        new LinkResolver(with.index(), List.of(ROOT), ROOT.getParent(), _ -> false);
+    Backlinks known = Backlinks.of(with);
+    double all = 0;
+    double noDays = 0;
+    for (int round = 0; round < 15; round++) {
+      long start = System.nanoTime();
+      known = known.update(without);
+      noDays = (System.nanoTime() - start) / 1e6;
+      start = System.nanoTime();
+      known = known.update(with);
+      all = (System.nanoTime() - start) / 1e6;
+    }
+    assertEquals(60, known.toDay(DAY.plusDays(1)).size());
+    System.out.printf(
+        Locale.ROOT,
+        "MEASURE the links of 10,000 entries again: %.1f ms with those to days, %.1f ms where"
+            + " none is known%n",
+        all,
+        noDays);
+    assertTrue(all < 500, "" + all);
+  }
 
   // --- Where links lead -------------------------------------------------------
 

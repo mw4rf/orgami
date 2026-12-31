@@ -599,6 +599,13 @@ final class EntryActions {
             : entry.file().settings().tags().added(own, List.of(name)));
   }
 
+  /** Has the user choose a state for an entry, beside a node. */
+  void showStates(EntryInfo entry, Node place) {
+    if (available().get()) {
+      stateMenu(List.of(entry)).show(place, Side.BOTTOM, 0, 0);
+    }
+  }
+
   /** The states that one of the entries can have; where a file does not have it, that is said. */
   private ContextMenu stateMenu(List<EntryInfo> entries) {
     Map<String, KeywordMark> states = new LinkedHashMap<>();

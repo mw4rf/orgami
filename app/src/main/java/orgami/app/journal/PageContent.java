@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -213,8 +214,16 @@ public final class PageContent {
    * @param count how many lines at most
    */
   public List<String> firstLines(int count) {
+    return firstLines(count, _ -> true);
+  }
+
+  /** Does the same for some of the rows. */
+  List<String> firstLines(int count, Predicate<PageRow> wanted) {
     List<String> lines = new ArrayList<>();
     for (PageRow row : rows) {
+      if (!wanted.test(row)) {
+        continue;
+      }
       Map<Integer, StringBuilder> words = new LinkedHashMap<>();
       Link last = null;
       for (PageRun run : row.runs()) {

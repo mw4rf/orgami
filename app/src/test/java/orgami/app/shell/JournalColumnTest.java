@@ -451,12 +451,14 @@ class JournalColumnTest {
   }
 
   @Test
-  void theSelectedLineHasRoomForMoreAndTheNoteForAHead() {
+  void theOpenLineHasRoomForMoreAndTheNoteForAHead() {
     open();
     HeadlessFx.run(() ->
         page().setUnderLine(line -> Optional.of(new Label("Beneath " + line.entry().title()))));
     HeadlessFx.run(() -> page().focusLines());
     type(KeyCode.HOME, KeyCode.DOWN);
+    assertEquals(0, count("Beneath "), "a line that is only selected shows nothing more");
+    type(KeyCode.RIGHT);
     assertEquals(1, count("Beneath "));
     assertEquals(
         1,

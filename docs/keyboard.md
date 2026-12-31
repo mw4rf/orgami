@@ -73,6 +73,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | New Entry Under the Selection… | `Cmd-Shift-N` | `capture-here` |
 | Open in Editor | `Cmd-E` | `open-in-editor` |
 | Link to a Note… | none | `link-to-note` |
+| Link to the Note of the Day | none | `link-to-day-note` |
 | Clock In | none | `clock-in` |
 | Clock Out | none | `clock-out` |
 | Cancel Clock | none | `clock-cancel` |
@@ -140,6 +141,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show All Days of the Journal | none | `show-journal-all` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
+| Back | none | `place-back` |
+| Forward | none | `place-forward` |
 | Open Today’s Note | none | `open-daily-note` |
 | Add to Today’s Note… | none | `add-to-daily-note` |
 | Open This Week’s Note | none | `open-weekly-note` |
@@ -321,11 +324,15 @@ day. Escape goes back to the grid, and Escape there closes the day.
 
 ## In the Journal
 
-Tab goes from the week to the lines of the day, then to the page and to what links to it.
+Tab goes from the week to the lines of the day, then to the page and to the rows under it. Enter or Space
+opens a row.
 
 Show the Small Month opens a month beside the week, to go to any day. Go to Date… asks for a day, on
 every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
 field, Enter goes there, and Escape changes nothing.
+
+Back and Forward go through the days that you have seen here, however you came to them. They have no
+shortcut at first. You can give them one in the preferences, or run them from the command palette.
 
 | Key | Effect |
 |---|---|
@@ -334,12 +341,13 @@ field, Enter goes there, and Escape changes nothing.
 | Home | In the week: today |
 | Arrows, Page Up, Page Down, Home | In the small month: another day, another month, today. Enter shows the day, Escape closes the month |
 | Up, Down, Home, End | In the lines of the day: select a line, across the parts that are open. On the name of a part, Up and Down go to another part |
-| Left | On a line of the day: go to the name of its part. There: fold the part |
-| Right | On the name of a part: unfold the part, or go into it |
+| Right | On a line of the day: open it in its place, then go into what is under it. On the name of a part: unfold the part, or go into it |
+| Left | On a line that is open: close it. On another line of the day: go to the name of its part. There: fold the part |
+| Tab, Shift-Tab, Left, Right | Under a line that is open: the next or the previous box or button. After the last one, Tab goes to the next line; before the first one is the line |
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
 | Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
 | Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
-| Escape | On the page of a line: back to the note of the day. In the lines of the day: the same, then select no line. In the text: save, and go back to reading |
+| Escape | On the page of a line: back to the note of the day. In the lines of the day: close the line that is open, then the same, then select no line. In the text: save, and go back to reading |
 
 With **All**, which Show All Days of the Journal chooses, the days are one under another:
 
@@ -369,7 +377,8 @@ it and to what mentions it.
 | Shift-F10, or the menu key | In the notes: the menu of the line |
 | Escape | In the field or in the notes: empty the field. In the text: save, and go back to reading |
 
-Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that you have read here.
+Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that you have read here,
+and so do Back and Forward.
 
 ## Elsewhere in the window
 

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.OptionalInt;
+import orgami.app.session.WorkspaceContent;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.tree.Document;
@@ -59,6 +60,16 @@ public record SelectedEntry(EntryInfo info) {
                 now.title().equals(info.title()) && now.outlinePath().equals(info.outlinePath()))
             .toList();
     return namesakes.size() == 1 ? new SelectedEntry(namesakes.getFirst()) : this;
+  }
+
+  /**
+   * Returns an entry as a state of the files has it, or as it was if they do not say which it is.
+   */
+  public static EntryInfo now(EntryInfo entry, WorkspaceContent content) {
+    return content
+        .outline(entry.file().path())
+        .map(file -> new SelectedEntry(entry).among(file.entries()).info())
+        .orElse(entry);
   }
 
   OptionalInt place() {

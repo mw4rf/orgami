@@ -13,6 +13,8 @@ import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
@@ -27,6 +29,7 @@ import javafx.scene.text.Text;
 import orgami.app.calendar.DayMarker;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.RowDrag;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.model.EntryMatches;
@@ -114,6 +117,9 @@ public final class JournalPage extends Region implements PaneHost {
     default DayStream.Owner days() {
       return DayStream.Owner.NONE;
     }
+
+    /** Goes where something under the note leads, once the text that is edited may be left. */
+    void open(UnderNote.Target target);
   }
 
   /**
@@ -137,6 +143,10 @@ public final class JournalPage extends Region implements PaneHost {
     }
   }
 
+  private final JournalHistory history = new JournalHistory();
+  private final ReadOnlyBooleanWrapper canGoBack = new ReadOnlyBooleanWrapper(this, "canGoBack");
+  private final ReadOnlyBooleanWrapper canGoForward =
+      new ReadOnlyBooleanWrapper(this, "canGoForward");
   private final Messages messages;
   private final Owner owner;
   private final Background.Slot slot;
@@ -145,6 +155,9 @@ public final class JournalPage extends Region implements PaneHost {
   private final DayColumn column;
   private final Region line = new Region();
   private final PagePane pane;
+
+  /** What is linked to the day, and the same day of earlier years. */
+  private final UnderNotePane under;
 
   /** Above the page of an entry: goes back to the note. */
   private final StackPane backRow = new StackPane();
@@ -173,6 +186,9 @@ public final class JournalPage extends Region implements PaneHost {
 
   /** Whether the page of the selected entry is in the place of the note. */
   private boolean opened;
+
+  /** Whether the selected line is open in its place, with what is under it. */
+  private boolean unfolded;
 
   /** Whether the lines had the keyboard last, and not the text beside them. */
   private boolean inLines;
@@ -254,6 +270,11 @@ public final class JournalPage extends Region implements PaneHost {
               }
 
               @Override
+              public void unfold(int wanted, boolean open) {
+                JournalPage.this.unfold(wanted, open);
+              }
+
+              @Override
               public void open(EntryLine line) {
                 openEntry(line.entry());
               }
@@ -292,6 +313,8 @@ public final class JournalPage extends Region implements PaneHost {
             });
     pane = new PagePane(background, messages, paneOwner);
     note = new DayNoteText(messages, pane, owner::createNote);
+    under = new UnderNotePane(background, messages, paneOwner::backlinks, owner::open);
+    pane.setBelowAll(under);
     pane.setHome(new PageView.Where(messages.text("topbar.tab.show-journal"), this::showNote));
     line.getStyleClass().add("journal-line");
     unit.setVisible(false);
@@ -355,16 +378,57 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   /**
-   * Sets what is under the selected line, over the whole width of the column. It is asked when a
-   * line is selected and when the lines are made again, for that line; see {@link #showUnderLine}.
+   * Sets what is under the line that is open, over the whole width of the column. It is asked when
+   * a line is opened and when the lines are made again, for that line; see {@link #showUnderLine}.
    */
   public void setUnderLine(Function<EntryLine, Optional<Node>> value) {
     column.setUnderLine(value);
   }
 
-  /** Asks again for what is under the selected line. */
+  /** Asks again for what is under the line that is open. */
   public void showUnderLine() {
     column.showUnderLine();
+  }
+
+  /** Has a line, or something that is under it, in sight. */
+  public void reveal(Node node) {
+    column.reveal(node);
+  }
+
+  /** Leaves what is under the open line for the line, as the Tab key would. */
+  public void returnToLine() {
+    column.focusLines();
+  }
+
+  /** Closes the line that is open, and keeps it selected. */
+  public void closeLine() {
+    unfolded = false;
+    markSelected();
+  }
+
+  /** Leaves what is under the open line for the next line; false if there is none. */
+  public boolean goToNextLine() {
+    return column.goToNextLine();
+  }
+
+  /**
+   * Sets where the lines of the day can be dragged to, whatever their part. A target implements
+   * {@link RowDrag}; several are one with {@code RowDrags}.
+   *
+   * @param stays why a line is not dragged anywhere, in words for the user, whatever the places say
+   */
+  public void setRowDrag(RowDrag places, Function<EntryLine, Optional<String>> stays) {
+    column.setRowDrag(places, stays);
+  }
+
+  /** The day of the row of the week at a place of the scene. */
+  public Optional<LocalDate> weekDayAt(double sceneX, double sceneY) {
+    return level == null ? week.dayAt(sceneX, sceneY) : Optional.empty();
+  }
+
+  /** Marks the day of the row of the week that something would be dropped on; nothing for none. */
+  public void markWeekDay(Optional<LocalDate> day) {
+    week.setTarget(day);
   }
 
   /**
@@ -481,6 +545,7 @@ public final class JournalPage extends Region implements PaneHost {
       showDays(day, filter, state);
       return;
     }
+    visit(JournalLevel.DAY, day);
     Asked wanted = new Asked(day, filter, state);
     boolean otherDay = asked == null || !asked.day().equals(day);
     week.show(day, state.today(), state.preferences().agenda().weekStart());
@@ -493,6 +558,7 @@ public final class JournalPage extends Region implements PaneHost {
     if (otherDay) {
       selected = Optional.empty();
       opened = false;
+      unfolded = false;
       otherwise = null;
       // Those of another day are not left there.
       shown.set(Optional.empty());
@@ -505,6 +571,64 @@ public final class JournalPage extends Region implements PaneHost {
       load();
     }
     editor.ifPresentOrElse(node -> pane.showEditor(node, state), this::showText);
+    showUnder();
+  }
+
+  // --- The places that were shown ----------------------------------------------
+
+  /**
+   * Remembers what is shown now, however one came to it. After {@link #step} it is the current
+   * place already.
+   */
+  private void visit(JournalLevel level, LocalDate date) {
+    history.visit(new JournalHistory.JournalPlace(level, date));
+    followHistory();
+  }
+
+  private void followHistory() {
+    canGoBack.set(history.canStep(-1));
+    canGoForward.set(history.canStep(1));
+  }
+
+  public ReadOnlyBooleanProperty canGoBackProperty() {
+    return canGoBack.getReadOnlyProperty();
+  }
+
+  public ReadOnlyBooleanProperty canGoForwardProperty() {
+    return canGoForward.getReadOnlyProperty();
+  }
+
+  /**
+   * Makes the place before or after the current one the current one, whose day {@link #show} is
+   * then to be given. The text must have been left.
+   */
+  public Optional<LocalDate> step(int direction) {
+    Optional<LocalDate> found = history.step(direction).map(JournalHistory.JournalPlace::date);
+    followHistory();
+    return found;
+  }
+
+  // --- Under the note ----------------------------------------------------------
+
+  /** The page of an entry has what links to the entry under it. */
+  private void showUnder() {
+    if (opened) {
+      under.hide();
+    } else {
+      under.show(asked.day(), asked.state());
+    }
+    pane.setLinksListed(opened);
+  }
+
+  @Override
+  public void showLinks() {
+    pane.showLinks();
+    under.showLinks();
+  }
+
+  /** What is under the note of the day. */
+  public UnderNotePane under() {
+    return under;
   }
 
   @Override
@@ -600,6 +724,8 @@ public final class JournalPage extends Region implements PaneHost {
       first.ifPresent(column::unfold);
       there = first.isPresent();
     }
+    // An entry that has left the day takes with it what was under its line.
+    unfolded = unfolded && selected.filter(one -> indexOf(one).isPresent()).isPresent();
     markSelected();
     owner.selected();
     if (otherwise != null) {
@@ -621,7 +747,7 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   private void markSelected() {
-    column.select(selected.map(this::indexOf).orElse(OptionalInt.empty()));
+    column.select(selected.map(this::indexOf).orElse(OptionalInt.empty()), unfolded);
   }
 
   private List<EntryLine> entries() {
@@ -659,6 +785,7 @@ public final class JournalPage extends Region implements PaneHost {
     showParts();
     if (opened) {
       pane.show(new PageSubject.OfEntry(selected.orElseThrow().entry()), asked.state());
+      showUnder();
       return;
     }
     note.show(
@@ -667,6 +794,7 @@ public final class JournalPage extends Region implements PaneHost {
         asked.state(),
         messages.text("journal.note.or-line"),
         messages.text("journal.no-line"));
+    showUnder();
   }
 
   /** Draws the line of now where the clock says, as the end of a minute does. */
@@ -682,7 +810,29 @@ public final class JournalPage extends Region implements PaneHost {
       markSelected();
       return;
     }
-    leave(() -> selected = value);
+    leave(() -> {
+      unfolded = unfolded && value.equals(selected);
+      selected = value;
+    });
+  }
+
+  /** Selects a line and opens it in its place, or closes it. */
+  private void unfold(int index, boolean open) {
+    Optional<Selected> value = Optional.of(selectedAt(index));
+    if (value.equals(selected) && !pane.isEditor()) {
+      unfolded = open;
+      markSelected();
+      return;
+    }
+    leave(() -> {
+      selected = value;
+      unfolded = open;
+    });
+  }
+
+  /** Whether the selected line is open in its place. */
+  public boolean isLineOpen() {
+    return unfolded;
   }
 
   /** Changes what is selected or open, once the text may be left. */
@@ -713,6 +863,7 @@ public final class JournalPage extends Region implements PaneHost {
   /** The text that is written beside the lines is not left for this. */
   private void dropSelected() {
     selected = Optional.empty();
+    unfolded = false;
     otherwise = null;
     markSelected();
     owner.selected();
@@ -729,6 +880,7 @@ public final class JournalPage extends Region implements PaneHost {
     leave(() -> {
       if (selected.filter(one -> one.entry() == entry).isEmpty()) {
         selected = Optional.of(new Selected(entry, Optional.empty(), 0));
+        unfolded = false;
       }
       opened = true;
       showText();
@@ -770,8 +922,13 @@ public final class JournalPage extends Region implements PaneHost {
     return opened;
   }
 
-  /** Goes back from the page of an entry, else from the selected line. */
+  /** Closes the open line, else goes back from the page of an entry, else from the line. */
   private boolean goBack() {
+    if (unfolded) {
+      unfolded = false;
+      markSelected();
+      return true;
+    }
     if (opened) {
       showNote();
       return true;
@@ -793,6 +950,7 @@ public final class JournalPage extends Region implements PaneHost {
    */
   public void select(EntryInfo entry, Runnable there, Runnable missing) {
     selected = Optional.of(new Selected(entry, Optional.empty(), 0));
+    unfolded = false;
     opened = true;
     onSelected = there;
     otherwise = missing;
@@ -808,6 +966,7 @@ public final class JournalPage extends Region implements PaneHost {
    */
   public void selectNone() {
     selected = Optional.empty();
+    unfolded = false;
     opened = false;
     otherwise = null;
     markSelected();
@@ -884,7 +1043,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public boolean hasFailed() {
-    return failed || unmarked || pane.hasFailed() || days.hasFailed();
+    return failed || unmarked || pane.hasFailed() || days.hasFailed() || under.hasFailed();
   }
 
   // --- Layout ----------------------------------------------------------------

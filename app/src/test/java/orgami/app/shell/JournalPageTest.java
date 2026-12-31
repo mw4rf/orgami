@@ -282,6 +282,8 @@ class JournalPageTest {
     HeadlessFx.click(scene, () -> page().lookup(".day-column-number"));
     HeadlessFx.click(scene, () -> line(title).lookup(".journal-row-title"));
     HeadlessFx.waitUntil("selected", () -> title.equals(chosen()));
+    // The click has opened it in its place too: JournalLineTest is about that.
+    HeadlessFx.run(() -> page().closeLine());
     awaitPage();
   }
 
@@ -835,9 +837,13 @@ class JournalPageTest {
     files.write("days/2026-01-12.org", "#+title: 2026-01-12\nMore on [[file:2026-12-02.org]].\n");
     files.write("notes/plan.org", PLAN + "And [[file:../days/2026-12-02.org][the day]].\n");
     open();
-    HeadlessFx.waitUntil("links", () -> page().pane().links().size() >= 2);
+    HeadlessFx.waitUntil("links", () -> page().under().stops().size() >= 2);
     HeadlessFx.awaitLayout(scene);
-    List<String> names = fx(() -> page().pane().links().stream().map(Hyperlink::getText).toList());
+    List<String> names =
+        fx(() ->
+            page().under().lookupAll(".under-note-name").stream()
+                .map(node -> ((Label) node).getText())
+                .toList());
     assertTrue(names.contains(name), () -> "" + names);
     Snapshots.save("journal-names-" + language.name().toLowerCase(Locale.ROOT), scene);
   }

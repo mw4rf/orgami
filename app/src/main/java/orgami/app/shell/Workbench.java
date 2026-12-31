@@ -70,6 +70,7 @@ import orgami.app.journal.PageSubject;
 import orgami.app.journal.PageView;
 import orgami.app.journal.PaneHost;
 import orgami.app.journal.SearchKind;
+import orgami.app.journal.UnderNote;
 import orgami.app.journal.WikiPage;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
@@ -415,6 +416,7 @@ public final class Workbench {
   private final JournalPage journalPage;
   private final WikiPage wikiPage;
   private final PageActions pageActions;
+  private final JournalLines journalLines;
 
   /**
    * The pages of the journal layout that have a pane. A page is added here, with a {@link
@@ -932,7 +934,8 @@ public final class Workbench {
             editing.not(),
             this::listInSight,
             this::follow);
-    new OverdueActions(window, session, messages, actions, editing, this::listInSight);
+    OverdueActions overdue =
+        new OverdueActions(window, session, messages, actions, editing, this::listInSight);
     TagActions tags =
         new TagActions(window, session, background, messages, actions, structure, editing);
     new KeywordActions(window, session, background, messages, actions, structure, editing);
@@ -997,6 +1000,17 @@ public final class Workbench {
             new RowDrags(
                 List.of(new TimeBlocks(calendar, changes, actions, messages), drags.ofEntries())));
 
+    this.journalLines =
+        new JournalLines(
+            journalPage,
+            background,
+            messages,
+            commands,
+            new JournalLines.Actions(actions, pageActions, notebook, clocks, overdue, changes),
+            () -> state,
+            new JournalLines.Surroundings(
+                this::leavePane, inJournal, ready, selected.getReadOnlyProperty()));
+
     commands.on(
         CommandId.SHOW_LAST_CHANGE,
         actions::showLast,
@@ -1043,6 +1057,7 @@ public final class Workbench {
         CommandId.GO_FORWARD,
         () -> step(1),
         stepping(wikiPage.canGoForwardProperty(), "palette.reason.no-page-after"));
+    implementPlaces(commands);
     BooleanProperty closed = window.closedEntriesProperty();
     commands.on(
         CommandId.TOGGLE_CLOSED_ENTRIES,
@@ -1094,6 +1109,58 @@ public final class Workbench {
         inWiki,
         page,
         dated);
+  }
+
+  /** Back and Forward, between the places that were shown in the Journal or in the Wiki. */
+  private void implementPlaces(Commands commands) {
+    commands.on(
+        CommandId.PLACE_BACK,
+        () -> stepInPlaces(-1),
+        placeThere(
+            journalPage.canGoBackProperty(),
+            wikiPage.canGoBackProperty(),
+            "palette.reason.no-page-before"));
+    commands.on(
+        CommandId.PLACE_FORWARD,
+        () -> stepInPlaces(1),
+        placeThere(
+            journalPage.canGoForwardProperty(),
+            wikiPage.canGoForwardProperty(),
+            "palette.reason.no-page-after"));
+  }
+
+  private ObjectBinding<Optional<String>> placeThere(
+      ObservableBooleanValue ofJournal, ObservableBooleanValue ofWiki, String none) {
+    return Bindings.createObjectBinding(
+        () -> {
+          if (!inJournal.get() && !inWiki.get()) {
+            return Optional.of(messages.text("palette.reason.no-places"));
+          }
+          boolean isThere = (inWiki.get() ? ofWiki : ofJournal).get();
+          return isThere ? Optional.empty() : Optional.of(messages.text(none));
+        },
+        inJournal,
+        inWiki,
+        ofJournal,
+        ofWiki);
+  }
+
+  private void stepInPlaces(int direction) {
+    if (inWiki.get()) {
+      stepInWiki(direction);
+      return;
+    }
+    // What had the keyboard may be of the day that is left.
+    boolean inPage = journalPage.pane().isFocusWithin();
+    leaveNote(() ->
+        journalPage
+            .step(direction)
+            .ifPresent(day -> {
+              go(new Journal(day));
+              if (inPage) {
+                journalPage.pane().focusPage();
+              }
+            }));
   }
 
   // --- The tabs of the journal layout ----------------------------------------
@@ -1485,12 +1552,7 @@ public final class Workbench {
       @Override
       public void toggle(EntryInfo entry) {
         // The files may have been read again since the line was made.
-        EntryInfo now =
-            state
-                .content()
-                .outline(entry.file().path())
-                .map(file -> new SelectedEntry(entry).among(file.entries()).info())
-                .orElse(entry);
+        EntryInfo now = SelectedEntry.now(entry, state.content());
         // One that has changed its state meanwhile is not changed back.
         if (now.keyword().equals(entry.keyword())) {
           actions.toggle(List.of(now));
@@ -1537,6 +1599,31 @@ public final class Workbench {
       public DayStream.Owner days() {
         return streamOwner();
       }
+
+      @Override
+      public void open(UnderNote.Target target) {
+        switch (target) {
+          case UnderNote.Target.ToDay(LocalDate day, OptionalInt offset) ->
+              leaveNote(() -> {
+                openDayPage(day);
+                if (place.equals(new Journal(day))) {
+                  offset.ifPresent(journalPage.pane()::reveal);
+                }
+              });
+          case UnderNote.Target.ToEntry(EntryInfo entry, LocalDate day) ->
+              leaveNote(() ->
+                  CaptureForm.follow(new SelectedEntry(entry), state.content())
+                      .ifPresentOrElse(
+                          now -> showOnDay(now.info(), day), Workbench.this::showPage));
+          case UnderNote.Target.ToPlace(Path file, Optional<EntryInfo> entry, int offset) -> {
+            if (entry.isEmpty() && hasPageInWiki(file)) {
+              leaveNote(() -> openNote(file, offset));
+            } else {
+              Workbench.this.goTo(file, entry);
+            }
+          }
+        }
+      }
     };
   }
 
@@ -1567,6 +1654,11 @@ public final class Workbench {
   /** The page of the tab Journal. */
   JournalPage journalView() {
     return journalPage;
+  }
+
+  /** What can be done with the lines of that page. */
+  JournalLines journalLines() {
+    return journalLines;
   }
 
   // The tab Agenda: the calendar of every layout, which has a panel here for the week and the day,

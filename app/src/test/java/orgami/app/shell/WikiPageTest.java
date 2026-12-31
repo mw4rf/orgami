@@ -457,6 +457,15 @@ class WikiPageTest {
     HeadlessFx.waitUntil("where it was", () -> heading("Herons") < 60);
     assertFalse(isEnabled(CommandId.GO_FORWARD));
 
+    // Back and Forward are the same here.
+    assertFalse(isEnabled(CommandId.PLACE_FORWARD));
+    run(CommandId.PLACE_BACK);
+    awaitShown(pond);
+    assertFalse(isEnabled(CommandId.PLACE_BACK));
+    run(CommandId.PLACE_FORWARD);
+    awaitShown(birds);
+    HeadlessFx.waitUntil("where it was", () -> heading("Herons") < 60);
+
     // What links to it, then a link to what is no note.
     HeadlessFx.waitUntil("links", () -> fx(() -> !page().pane().links().isEmpty()));
     HeadlessFx.run(() -> page().pane().links().getFirst().fire());

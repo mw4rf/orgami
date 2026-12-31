@@ -116,6 +116,8 @@ class CommandsTest {
           CommandId.SHOW_SMALL_MONTH,
           CommandId.SHOW_JOURNAL_DAY,
           CommandId.SHOW_JOURNAL_ALL,
+          CommandId.PLACE_BACK,
+          CommandId.PLACE_FORWARD,
           CommandId.SHOW_JOURNAL,
           CommandId.SHOW_AGENDA,
           CommandId.SHOW_WIKI);
