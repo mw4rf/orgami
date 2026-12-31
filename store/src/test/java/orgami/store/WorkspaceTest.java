@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -573,7 +574,7 @@ class WorkspaceTest {
   // On real threads and files.
 
   @Test
-  void loadingInParallelLeavesTheCallersThreadAndFindsEveryFile() {
+  void loadingInParallelLeavesTheCallersThreadAndFindsEveryFile() throws Exception {
     for (int i = 0; i < 200; i++) {
       put("d" + i % 7 + "/" + i + ".org", "* " + i);
     }
@@ -592,8 +593,16 @@ class WorkspaceTest {
     assertEquals(200, snapshot.files().size());
     snapshot.files().forEach((path, file) -> assertTrue(file.writable().isPresent()));
     assertFalse(parsing.contains(caller));
-    // The workspace has no thread of its own: they ended with the executor.
-    assertTrue(parsing.stream().noneMatch(Thread::isAlive));
+    // The workspace has no thread of its own: they end with the executor, which is
+    // closed once the last of them has said that it ends, a moment before it has.
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+    int alive = 0;
+    for (Thread thread : parsing) {
+      if (!thread.join(Duration.ofNanos(Math.max(0, deadline - System.nanoTime())))) {
+        alive++;
+      }
+    }
+    assertEquals(0, alive, "threads that still live");
   }
 
   @Test
