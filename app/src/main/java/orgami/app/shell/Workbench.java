@@ -1152,13 +1152,18 @@ public final class Workbench {
     }
     // What had the keyboard may be of the day that is left.
     boolean inPage = journalPage.pane().isFocusWithin();
+    boolean inJournalPage = journalPage.isFocusWithin();
     leaveNote(() ->
         journalPage
             .step(direction)
-            .ifPresent(day -> {
-              go(new Journal(day));
-              if (inPage) {
+            .ifPresent(to -> {
+              setLevel(to.level());
+              go(new Journal(to.date()));
+              if (inPage && journalPage.hasPane()) {
                 journalPage.pane().focusPage();
+              } else if (inJournalPage && !journalPage.isFocusWithin()) {
+                // It was in what the other level has shown.
+                journalPage.focusContent();
               }
             }));
   }
@@ -2363,7 +2368,7 @@ public final class Workbench {
   /** Goes to a day in the calendar or on the page of notes if it is shown, else to its list. */
   private void goToDay(LocalDate day) {
     if (isAmongDays()) {
-      journalPage.stream().scrollTo(day);
+      journalPage.scrollTo(day);
       month.goTo(day);
     } else if (place.equals(new DayNote(day)) || place.equals(new Journal(day))) {
       month.goTo(day);
@@ -3937,7 +3942,13 @@ public final class Workbench {
     });
     foundPage.setOnSave(this::saveSearch);
     foundPage.setOnOpen(row -> openFound(row, () -> {}));
-    foundPage.setOnEdit((row, at) -> openFound(row, () -> editFound(row, at)));
+    foundPage.setOnEdit((row, at) -> {
+      if (isFoundInJournal(row) && row.journal().orElseThrow().period().isPresent()) {
+        editPeriodNote(row, at);
+      } else {
+        openFound(row, () -> editFound(row, at));
+      }
+    });
     foundPage.setOnFile(file -> goTo(file, Optional.empty()));
     foundPage.setOnGo(this::goToPlace);
     foundPage.setOnDay(this::openDayPage);
@@ -3972,7 +3983,7 @@ public final class Workbench {
         row.entry()
             .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), state.content()))
             .map(SelectedEntry::info);
-    if (foundPage.kindProperty().get() == SearchKind.JOURNAL && row.journal().isPresent()) {
+    if (isFoundInJournal(row)) {
       openInJournal(row.journal().get(), row.file().file().path(), entry, then);
     } else if (entry.isPresent() && row.day().isPresent()) {
       showOnDay(entry.get(), row.day().get(), then);
@@ -3980,6 +3991,39 @@ public final class Workbench {
       goTo(row.file().file().path(), entry);
       then.run();
     }
+  }
+
+  private boolean isFoundInJournal(FoundRow row) {
+    return foundPage.kindProperty().get() == SearchKind.JOURNAL && row.journal().isPresent();
+  }
+
+  /** Writes in the note of a period, or in what was found in it if that is in a date tree. */
+  private void editPeriodNote(FoundRow row, OptionalInt at) {
+    Path path = row.file().file().path();
+    boolean ownFile =
+        JournalNotes.of(state.preferences().notes(), state.content().roots())
+            .file(path)
+            .isPresent();
+    if (ownFile && hasPageInWiki(path)) {
+      editNote(path, at);
+      return;
+    }
+    leaveNote(() -> {
+      Optional<SelectedEntry> entry =
+          row.entry()
+              .filter(_ -> !ownFile)
+              .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), state.content()));
+      entry
+          .map(Passage::subtree)
+          .or(() -> state.content().outline(path).map(Passage::wholeFile))
+          .ifPresent(passage -> {
+            edit(passage);
+            // The entry may have moved in its file since it was found.
+            int moved =
+                entry.map(now -> start(now.info()) - start(row.entry().orElseThrow())).orElse(0);
+            startOnPage(passage, moved, at, OptionalDouble.empty(), Set.of());
+          });
+    });
   }
 
   /** Goes to the note of the journal that something is in, at its place. */

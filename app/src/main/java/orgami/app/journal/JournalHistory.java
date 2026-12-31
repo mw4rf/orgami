@@ -10,7 +10,7 @@ import java.util.Optional;
  * A place that is gone to while others are ahead takes their place, as in a browser. It is of one
  * window and ends with it.
  */
-final class JournalHistory {
+public final class JournalHistory {
   /** The first ones are forgotten beyond this. */
   static final int MOST = 200;
 
@@ -19,7 +19,7 @@ final class JournalHistory {
    *
    * @param date the day, or one of the days of a longer time
    */
-  record JournalPlace(JournalLevel level, LocalDate date) {}
+  public record JournalPlace(JournalLevel level, LocalDate date) {}
 
   private final List<JournalPlace> visits = new ArrayList<>();
   private int at = -1;
@@ -35,6 +35,13 @@ final class JournalHistory {
       visits.removeFirst();
     }
     at = visits.size() - 1;
+  }
+
+  /** The current place has gone on to another date by itself, as days that scroll do. */
+  void follow(LocalDate date) {
+    if (at >= 0) {
+      visits.set(at, new JournalPlace(visits.get(at).level(), date));
+    }
   }
 
   /** The place that is shown, or was last. */

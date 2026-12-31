@@ -80,8 +80,9 @@ date, how many of its tasks are done, the time that was clocked, and its note. T
 note as well. `ui.journal.stream_order` says whether the newest or the oldest day comes first. Boxes are
 checked there and links followed. A click in a text opens the day with the caret at that place, the pencil at
 the end of its note, and a click on a date only goes to the day. The row at the top then has the months with
-notes: a click goes to a month, **Previous** and **Next** to the one before or after. **Day** comes back to one day; **All** again finds
-the place where you were, and the window keeps the choice for the next start.
+notes: a click goes to a month, **Previous** and **Next** to the one before or after. From a day that you opened there,
+**View > Back** returns to the days at the place where you were, and **Forward** goes to the day again. **Day** comes back to one day, and
+the window keeps the choice for the next start.
 
 **Search the Journal**, in the menu Edit, looks in the notes of the days, weeks, months and years only.
 

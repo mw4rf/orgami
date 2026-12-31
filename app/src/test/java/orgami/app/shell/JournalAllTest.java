@@ -433,9 +433,16 @@ class JournalAllTest {
     assertEquals("The ice holds.", caretLine());
     assertFalse(caretText().startsWith("The ice"), "in the middle of the text");
 
-    run(CommandId.SHOW_JOURNAL_ALL);
+    run(CommandId.PLACE_BACK);
     awaitPage();
     assertEquals(JournalLevel.ALL, fx(() -> page().level()));
+    assertEquals(before, top(LocalDate.of(2027, 1, 15)));
+    run(CommandId.PLACE_FORWARD);
+    awaitPage();
+    assertEquals(JournalLevel.DAY, fx(() -> page().level()));
+    assertEquals(day, fx(() -> page().day().orElseThrow().day()));
+    run(CommandId.SHOW_JOURNAL_ALL);
+    awaitPage();
     assertEquals(before, top(LocalDate.of(2027, 1, 15)));
 
     // The tab of the Journal keeps the level too.
@@ -443,6 +450,65 @@ class JournalAllTest {
     run(CommandId.SHOW_JOURNAL);
     awaitPage();
     assertEquals(before, top(LocalDate.of(2027, 1, 15)));
+  }
+
+  private boolean isEnabled(CommandId id) {
+    return fx(() -> !window.commands().get(id).disabled().get());
+  }
+
+  private void assertAt(JournalLevel level, LocalDate day) {
+    awaitPage();
+    assertEquals(level, fx(() -> page().level()));
+    assertEquals(
+        day,
+        level == JournalLevel.ALL
+            ? inSight().orElseThrow()
+            : fx(() -> page().day().orElseThrow().day()));
+  }
+
+  @Test
+  void backAndForwardGoThroughTheLevels() {
+    writeNotes(true);
+    open(FILES, 1000, WindowState.DEFAULT);
+    assertFalse(isEnabled(CommandId.PLACE_BACK));
+    run(CommandId.SHOW_JOURNAL_ALL);
+    assertAt(JournalLevel.ALL, TODAY);
+    // To scroll is no step, and the place goes along.
+    HeadlessFx.type(KeyCode.END);
+    awaitPage();
+    LocalDate scrolled = inSight().orElseThrow();
+    assertTrue(scrolled.isBefore(TODAY));
+    // To go to a day is one.
+    LocalDate asked = LocalDate.of(2027, 2, 1);
+    HeadlessFx.run(() -> page().scrollTo(asked));
+    assertAt(JournalLevel.ALL, asked);
+    HeadlessFx.click(scene, () -> head(asked).lookup(".stream-day-date"));
+    assertAt(JournalLevel.DAY, asked);
+    assertFalse(isEnabled(CommandId.PLACE_FORWARD));
+
+    run(CommandId.PLACE_BACK);
+    assertAt(JournalLevel.ALL, asked);
+    assertTrue(fx(() -> stream().isFocused()), "the keyboard is in what is shown");
+    // Another state of the files is no place.
+    note("2027-01-20", "One more day.\n");
+    session.refresh();
+    HeadlessFx.waitUntil("another day", () -> stream().datesProperty().get().size() == 9);
+    awaitPage();
+    assertTrue(isEnabled(CommandId.PLACE_FORWARD));
+    run(CommandId.PLACE_BACK);
+    assertAt(JournalLevel.ALL, scrolled);
+    run(CommandId.PLACE_BACK);
+    assertAt(JournalLevel.DAY, TODAY);
+    assertFalse(isEnabled(CommandId.PLACE_BACK));
+    assertEquals("day", fx(() -> window.state()).journal().level());
+
+    run(CommandId.PLACE_FORWARD);
+    assertAt(JournalLevel.ALL, scrolled);
+    run(CommandId.PLACE_FORWARD);
+    assertAt(JournalLevel.ALL, asked);
+    run(CommandId.PLACE_FORWARD);
+    assertAt(JournalLevel.DAY, asked);
+    assertFalse(isEnabled(CommandId.PLACE_FORWARD));
   }
 
   @Test
@@ -642,6 +708,14 @@ class JournalAllTest {
             .toList());
   }
 
+  /** That of the preview, once it has a text. */
+  private void clickPencil(String text) {
+    HeadlessFx.waitUntil("preview", () -> says(workbench.foundPage().node(), text));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.click(
+        scene, () -> workbench.foundPage().node().lookup(".found-preview .page-pencil"));
+  }
+
   private void openFirst() {
     HeadlessFx.run(() -> workbench.foundPage().field().requestFocus());
     HeadlessFx.type(KeyCode.ENTER);
@@ -657,7 +731,7 @@ class JournalAllTest {
         "[notes]\nroots = [\"notes\"]\n"
             + FILES
             + "[notes.weekly]\nmode = \"file\"\ndirectory = \"weeks\"\n"
-            + "file = \"{xxxx}-W{ww}.org\"\n";
+            + "file_name = \"{xxxx}-W{ww}.org\"\n";
     open(notes, 1000, WindowState.DEFAULT);
     assertEquals(
         List.of("2027-02-02.org", "2027-02-03.org", "2027-W05.org"),
@@ -672,6 +746,47 @@ class JournalAllTest {
     awaitPage();
     assertEquals(JournalLevel.DAY, fx(() -> page().level()));
     assertEquals(TODAY.minusDays(1), fx(() -> page().day().orElseThrow().day()));
+  }
+
+  /** In the folders of the notes the page is that of the Wiki, elsewhere the text by itself. */
+  @ParameterizedTest
+  @ValueSource(strings = {"weeks", "notes/weeks"})
+  void thePencilOfAPeriodThatIsFoundWritesInItsNote(String folder) {
+    Path week =
+        files.write(
+            folder + "/2027-W05.org", "#+title: Week 5\nThe week of the lantern.\n\nThe end.\n");
+    open(
+        "[notes]\nroots = [\"notes\"]\n"
+            + FILES
+            + "[notes.weekly]\nmode = \"file\"\ndirectory = \""
+            + folder
+            + "\"\nfile_name = \"{xxxx}-W{ww}.org\"\n",
+        1000,
+        WindowState.DEFAULT);
+    assertEquals(List.of("2027-W05.org"), search("lantern"));
+    clickPencil("The week of the");
+    HeadlessFx.waitUntil("editor", () -> workbench.notes().isOpen());
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(Optional.of(week), fx(() -> workbench.notes().file()));
+    assertTrue(caretText().isBlank());
+  }
+
+  /** Of a date tree, only what was found is opened. */
+  @Test
+  void thePencilOfAPeriodInADateTreeWritesThere() {
+    files.write(
+        "journal.org",
+        "* 2027\n** 2027-W05\nThe week of the lantern.\n*** 2027-02-02 Tuesday\nRain.\n");
+    open(
+        TREE + "[notes.weekly]\nmode = \"datetree\"\ndatetree_file = \"journal.org\"\n",
+        1000,
+        WindowState.DEFAULT);
+    assertEquals(List.of("2027-W05"), search("lantern"));
+    clickPencil("The week of the");
+    HeadlessFx.waitUntil("editor", () -> workbench.notes().isOpen());
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(caretText().isBlank());
+    assertFalse(fx(() -> workbench.notes().editor().text()).contains("* 2027\n"));
   }
 
   @Test

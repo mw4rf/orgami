@@ -216,6 +216,9 @@ public final class JournalPage extends Region implements PaneHost {
   /** The months of these days. */
   private MonthCells months;
 
+  /** The date of the place that {@link #step} has gone to, until it is shown. */
+  private Optional<LocalDate> returning = Optional.empty();
+
   private LocalDate today = LocalDate.EPOCH;
 
   private boolean busy;
@@ -357,7 +360,14 @@ public final class JournalPage extends Region implements PaneHost {
           months = new MonthCells(messages, now);
           showMonths();
         });
-    days.dayProperty().addListener((_, _, _) -> showMonths());
+    days.dayProperty()
+        .addListener((_, _, now) -> {
+          // To scroll is no step: the place of these days goes with them.
+          if (chosen == JournalLevel.ALL) {
+            now.ifPresent(history::follow);
+          }
+          showMonths();
+        });
     getChildren().addAll(week, column, line, backRow, noteHead, pane, unit);
     showParts();
   }
@@ -500,16 +510,32 @@ public final class JournalPage extends Region implements PaneHost {
     return days;
   }
 
-  /** Goes to the days of another month, before or after the one in sight. */
-  public void stepMonths(int count) {
-    days.dayProperty().get().ifPresent(day -> days.scrollTo(months.step(day, count)));
+  /** Goes to a day among those one under another, which is a place of its own to come back to. */
+  public void scrollTo(LocalDate day) {
+    visit(chosen, days.nearestTo(day).orElse(day));
+    days.scrollTo(day);
   }
 
-  private void showDays(LocalDate day, Filter filter, SessionState state) {
+  /** Goes to the days of another month, before or after the one in sight. */
+  public void stepMonths(int count) {
+    days.dayProperty().get().ifPresent(day -> scrollTo(months.step(day, count)));
+  }
+
+  /**
+   * @param back the day of the place that one comes back to. The days are there already if they
+   *     were not scrolled since, and then nothing moves.
+   */
+  private void showDays(
+      LocalDate day, Optional<LocalDate> back, Filter filter, SessionState state) {
     today = state.today();
-    if (!placed) {
+    Optional<LocalDate> there = days.dayProperty().get();
+    if (!placed || back.isPresent() && !back.equals(there)) {
       placed = true;
-      days.scrollTo(day);
+      days.scrollTo(back.orElse(day));
+    }
+    // Another state of the files is no place.
+    if (history.current().filter(place -> place.level() == chosen).isEmpty()) {
+      visit(chosen, there.orElse(day));
     }
     days.show(state, filter);
     showMonths();
@@ -541,11 +567,16 @@ public final class JournalPage extends Region implements PaneHost {
    * @param editor what is in the place of the page while a text is edited
    */
   public void show(LocalDate day, Filter filter, SessionState state, Optional<Node> editor) {
-    if (chosen == JournalLevel.ALL) {
-      showDays(day, filter, state);
-      return;
+    Optional<LocalDate> back = returning;
+    returning = Optional.empty();
+    switch (chosen) {
+      case DAY -> showDay(day, filter, state, editor);
+      case ALL -> showDays(day, back, filter, state);
     }
-    visit(JournalLevel.DAY, day);
+  }
+
+  private void showDay(LocalDate day, Filter filter, SessionState state, Optional<Node> editor) {
+    visit(chosen, day);
     Asked wanted = new Asked(day, filter, state);
     boolean otherDay = asked == null || !asked.day().equals(day);
     week.show(day, state.today(), state.preferences().agenda().weekStart());
@@ -599,11 +630,12 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   /**
-   * Makes the place before or after the current one the current one, whose day {@link #show} is
-   * then to be given. The text must have been left.
+   * Makes the place before or after the current one the current one. Its level is then to be set,
+   * and its date to be given to {@link #show}. The text must have been left.
    */
-  public Optional<LocalDate> step(int direction) {
-    Optional<LocalDate> found = history.step(direction).map(JournalHistory.JournalPlace::date);
+  public Optional<JournalHistory.JournalPlace> step(int direction) {
+    Optional<JournalHistory.JournalPlace> found = history.step(direction);
+    returning = found.map(JournalHistory.JournalPlace::date);
     followHistory();
     return found;
   }

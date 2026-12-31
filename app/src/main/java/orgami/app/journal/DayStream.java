@@ -389,6 +389,11 @@ public final class DayStream extends Region {
         .orElse(0);
   }
 
+  /** The day that {@link #scrollTo} would bring to the top now. */
+  Optional<LocalDate> nearestTo(LocalDate wantedDay) {
+    return days.isEmpty() ? Optional.empty() : Optional.of(days.get(nearest(wantedDay)).day);
+  }
+
   /** Brings a day to the top, or else the one with a note that is the nearest to it. */
   public void scrollTo(LocalDate wantedDay) {
     if (busy && days.isEmpty() || asked == null) {

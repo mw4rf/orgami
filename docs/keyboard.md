@@ -331,7 +331,8 @@ Show the Small Month opens a month beside the week, to go to any day. Go to Date
 every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
 field, Enter goes there, and Escape changes nothing.
 
-Back and Forward go through the days that you have seen here, however you came to them. They have no
+Back and Forward go through the days that you have seen here, however you came to them. With **All**, below,
+they come back to the days one under another where you left them; to scroll is no step. They have no
 shortcut at first. You can give them one in the preferences, or run them from the command palette.
 
 | Key | Effect |
