@@ -381,6 +381,15 @@ public final class WriteCoordinator {
   }
 
   /**
+   * Lists the writes that began at an instant or after it, in their order, by the names of their
+   * operations and their files, without anything of what they wrote. Writes nothing. Empty if the
+   * journal cannot be read, which is not the same as no write.
+   */
+  public CompletableFuture<Optional<List<JournaledWrite>>> writesSince(Instant since) {
+    return submit(() -> listWritesSince(since), reason -> Optional.empty());
+  }
+
+  /**
    * Records that the user has dealt with a case that is otherwise reported at each start. No Org
    * file is read or written.
    *
@@ -1006,6 +1015,17 @@ public final class WriteCoordinator {
     }
     try {
       return backups.details(write.transaction());
+    } catch (FileOpsException e) {
+      return Optional.empty();
+    }
+  }
+
+  private Optional<List<JournaledWrite>> listWritesSince(Instant since) {
+    if (backups == null) {
+      return Optional.empty();
+    }
+    try {
+      return Optional.of(backups.writesSince(since));
     } catch (FileOpsException e) {
       return Optional.empty();
     }

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -133,6 +134,38 @@ class JournalTest {
     assertEquals(2, reader.journal.read().transactions().size());
     assertEquals(List.of(new Journal.Damage(torn, intact, 7)), reader.journal.damage());
     assertEquals(Optional.empty(), reader.directory.readOnly());
+  }
+
+  @Test
+  void readingBackToAnInstantLeavesOlderSegments() throws FileOpsException {
+    Instant start = WriteSequence.CLOCK.instant();
+    for (int hour = 0; hour < 4; hour++) {
+      Instant now = start.plusSeconds(3600L * hour);
+      WriteSequence session =
+          new WriteSequence(memory, APPLICATION, () -> now, Journal.SEGMENT_LIMIT);
+      assertEquals(Result.COMMITTED, session.write(FILE, hour % 2 == 0 ? NEW : OLD));
+    }
+    List<Path> read = new ArrayList<>();
+    FileOps watched =
+        new FaultyFileOps(
+            memory,
+            call -> {
+              if (call.kind() == Kind.READ) {
+                read.add(call.path());
+              }
+              return Action.PASS;
+            });
+    Journal journal = new WriteSequence(watched, APPLICATION).journal;
+    read.clear();
+
+    List<Journal.Transaction> found =
+        journal.readBackTo(start.plusSeconds(2 * 3600)).transactions();
+    assertEquals(
+        List.of(1, 2, 3),
+        found.stream().map(one -> (int) start.until(one.begin().time()).toHours()).toList());
+    assertTrue(found.stream().allMatch(Journal.Transaction::committed));
+    assertFalse(read.contains(SEGMENTS.resolve("0000000001.journal")));
+    assertEquals(4, journal.readBackTo(Instant.EPOCH).transactions().size());
   }
 
   // Order.
