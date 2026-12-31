@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -28,7 +29,11 @@ import orgami.store.LogValue;
  * <p>The command is a list of arguments, never a line for a shell. Nothing can be asked: the
  * standard input holds what the caller gives and then ends, git does not turn to the terminal, ssh
  * asks through the user's own {@code SSH_ASKPASS} or not at all, and an editor leaves every text as
- * it is. For the rest, the user's environment, configuration and credential helpers apply.
+ * it is. For the rest, the user's environment ({@link GitEnvironment}), configuration and
+ * credential helpers apply.
+ *
+ * <p>Only the commands of {@link GitCommand} run. Every method that starts git throws an {@link
+ * IllegalArgumentException} for another one, before anything is started.
  */
 public final class GitProcess {
   private static final Log LOG = Log.of(GitProcess.class);
@@ -147,12 +152,44 @@ public final class GitProcess {
 
   private final ProcessStarter starter;
   private final Path directory;
+  private final GitEnvironment environment;
+  private final Optional<Path> index;
   private Optional<GitIndexLock> lock = Optional.empty();
   private Optional<GitIndexLock.Removal> removal = Optional.empty();
 
+  /** Runs the git of the search path with the environment of orgami. */
   public GitProcess(ProcessStarter starter, Path directory) {
-    this.starter = starter;
-    this.directory = directory;
+    this(starter, directory, GitEnvironment.inherited());
+  }
+
+  /**
+   * @param environment asked at the first run, on the thread of the caller; the time that this
+   *     takes is not in the limit of the run
+   */
+  public GitProcess(ProcessStarter starter, Path directory, GitEnvironment environment) {
+    this(starter, directory, environment, Optional.empty());
+  }
+
+  private GitProcess(
+      ProcessStarter starter, Path directory, GitEnvironment environment, Optional<Path> index) {
+    this.starter = Objects.requireNonNull(starter);
+    this.directory = Objects.requireNonNull(directory);
+    this.environment = Objects.requireNonNull(environment);
+    this.index = index;
+  }
+
+  /**
+   * The same git with an index file of orgami's own in place of that of the repository, which its
+   * commands then neither read nor change. The view removes no lock.
+   *
+   * @param file an absolute path; git makes the file when it writes to it
+   * @throws IllegalArgumentException if the path is not absolute
+   */
+  public GitProcess withIndex(Path file) {
+    if (!file.isAbsolute()) {
+      throw new IllegalArgumentException("not a whole path");
+    }
+    return new GitProcess(starter, directory, environment, Optional.of(file));
   }
 
   /**
@@ -216,11 +253,14 @@ public final class GitProcess {
   }
 
   private Process launch(List<String> arguments) throws GitException {
-    List<String> command = new ArrayList<>(List.of("git", "--no-pager"));
+    GitCommand.of(arguments);
+    List<String> command = new ArrayList<>(List.of(environment.word(), "--no-pager"));
     command.addAll(arguments);
     ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());
     REMOVED.forEach(builder.environment()::remove);
+    environment.addTo(builder.environment());
     builder.environment().putAll(ENVIRONMENT);
+    index.ifPresent(file -> builder.environment().put("GIT_INDEX_FILE", file.toString()));
     try {
       return starter.start(builder);
     } catch (IOException e) {

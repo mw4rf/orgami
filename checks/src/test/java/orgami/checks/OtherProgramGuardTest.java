@@ -36,6 +36,10 @@ class OtherProgramGuardTest {
               "shows a file or a folder in the file manager, which opens nothing of it:"
                   + " FileRevealer.checked looks that the folder is one"),
           new Allowed(
+              "engine/src/main/java/orgami/engine/git/GitEnvironment.java",
+              Way.PROCESS_BUILDER,
+              "asks the user's login shell for ten variables, with a line of the code"),
+          new Allowed(
               "engine/src/main/java/orgami/engine/git/GitProcess.java",
               Way.PROCESS_BUILDER,
               "describes a run of git, with the arguments of the code"),

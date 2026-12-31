@@ -29,6 +29,7 @@ class SearchPathTest {
     assertEquals(Optional.empty(), SearchPath.find("git", null, ":", _ -> true));
     assertEquals(Optional.empty(), SearchPath.find("git", ":", ":", _ -> true));
     assertEquals(Optional.empty(), SearchPath.find("git", "/bin:/usr/bin", ":", _ -> false));
-    assertEquals(Optional.empty(), SearchPath.find("orgami-has-no-such-program"));
+    assertEquals(
+        Optional.empty(), SearchPath.find("orgami-has-no-such-program", System.getenv("PATH")));
   }
 }

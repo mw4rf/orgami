@@ -17,21 +17,24 @@ import java.util.regex.Pattern;
 final class SearchPath {
   private SearchPath() {}
 
-  /** Returns the program of this machine that a name stands for. */
-  static Optional<String> find(String name) {
-    return find(
-        name,
-        System.getenv("PATH"),
-        File.pathSeparator,
-        file -> {
-          try {
-            Path path = Path.of(file);
-            // An entry that is not absolute depends on the directory.
-            return path.isAbsolute() && Files.isRegularFile(path) && Files.isExecutable(path);
-          } catch (InvalidPathException e) {
-            return false;
-          }
-        });
+  /**
+   * Returns the program of this machine that a name stands for.
+   *
+   * @param path directories, or null for none
+   */
+  static Optional<String> find(String name, String path) {
+    return find(name, path, File.pathSeparator, SearchPath::isProgram);
+  }
+
+  /** Whether a text is the whole path of a program. */
+  static boolean isProgram(String file) {
+    try {
+      Path path = Path.of(file);
+      // What is not absolute depends on the directory.
+      return path.isAbsolute() && Files.isRegularFile(path) && Files.isExecutable(path);
+    } catch (InvalidPathException e) {
+      return false;
+    }
   }
 
   /**

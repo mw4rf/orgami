@@ -131,8 +131,10 @@ public final class Repositories {
             "SSH_ASKPASS_REQUIRE",
             "GIT_MERGE_AUTOEDIT",
             "GIT_EDITOR",
-            "GIT_SEQUENCE_EDITOR")) {
-      own.put(variable, builder.environment().get(variable));
+            "GIT_SEQUENCE_EDITOR",
+            "GIT_INDEX_FILE")) {
+      Optional.ofNullable(builder.environment().get(variable))
+          .ifPresent(value -> own.put(variable, value));
     }
     isolate(builder);
     builder.environment().putAll(own);

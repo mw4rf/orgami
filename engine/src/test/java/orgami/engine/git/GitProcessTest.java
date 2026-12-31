@@ -67,6 +67,22 @@ class GitProcessTest {
   }
 
   @Test
+  void startsNothingOutsideTheList() {
+    GitProcess git =
+        new GitProcess(
+            _ -> {
+              throw new AssertionError("started");
+            },
+            directory);
+    List<String> reset = List.of("reset", "HEAD");
+
+    assertThrows(IllegalArgumentException.class, () -> git.run(LIMIT, reset));
+    assertThrows(IllegalArgumentException.class, () -> git.run(LIMIT, reset, List.of("a")));
+    assertThrows(IllegalArgumentException.class, () -> git.runBytes(LIMIT, reset));
+    assertThrows(IllegalArgumentException.class, () -> git.start(reset));
+  }
+
+  @Test
   void givesTheBytesOfAFileAsTheyAre() throws Exception {
     Repositories repositories = new Repositories(directory);
     byte[] content = {'a', '\r', '\n', 0, (byte) 0xff, (byte) 0xc3, '\n'};
