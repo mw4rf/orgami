@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -85,6 +86,12 @@ class VersionsTest {
 
   private final AtomicInteger most = new AtomicInteger();
 
+  /**
+   * The processes of git that were started. Whether one still runs is asked of the process itself:
+   * the count above goes down a moment after the end, when the next one may have begun.
+   */
+  private final Set<Process> started = ConcurrentHashMap.newKeySet();
+
   @BeforeEach
   void prepare() {
     files = new TestWorkspace(directory);
@@ -106,7 +113,9 @@ class VersionsTest {
     files.git =
         new GitSync(
             builder -> {
-              most.accumulateAndGet(together.incrementAndGet(), Math::max);
+              together.incrementAndGet();
+              started.removeIf(earlier -> !earlier.isAlive());
+              most.accumulateAndGet(started.size() + 1, Math::max);
               Process process;
               try {
                 process = starter.start(builder);
@@ -114,6 +123,7 @@ class VersionsTest {
                 together.decrementAndGet();
                 throw e;
               }
+              started.add(process);
               process.onExit().thenRun(together::decrementAndGet);
               return process;
             },
