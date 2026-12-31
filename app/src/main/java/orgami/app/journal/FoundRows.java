@@ -169,7 +169,12 @@ record FoundRows(
   private static final class Finder {
     /** What may give an entry its day, if the query does not ask for another date. */
     private static final List<DateField> FIELDS =
-        List.of(DateField.SCHEDULED, DateField.DEADLINE, DateField.ACTIVE, DateField.CLOSED);
+        List.of(
+            DateField.SCHEDULED,
+            DateField.DEADLINE,
+            DateField.ACTIVE,
+            DateField.CLOSED,
+            DateField.INACTIVE);
 
     private final QueryMatcher headings;
     private final FileMatcher files;

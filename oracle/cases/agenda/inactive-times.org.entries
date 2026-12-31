@@ -1,0 +1,104 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-times.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: inactive-times
+priority: 1000
+
+entry: 3
+category: inactive-times
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: inactive-times
+priority: 2000
+
+entry: 7
+keyword: DONE
+state: done
+category: inactive-times
+priority: 1000
+
+entry: 9
+keyword: DONE
+state: done
+category: inactive-times
+priority: 1000
+
+entry: 11
+category: inactive-times
+priority: 1000
+
+entry: 13
+category: inactive-times
+priority: 1000
+
+entry: 15
+category: inactive-times
+priority: 1000
+
+entry: 16
+category: inactive-times
+priority: 1000
+
+entry: 18
+category: inactive-times
+priority: 1000
+
+entry: 21
+category: inactive-times
+priority: 1000
+
+entry: 23
+category: inactive-times
+priority: 1000
+
+entry: 25
+category: inactive-times
+priority: 1000
+
+entry: 27
+category: inactive-times
+priority: 1000
+
+entry: 29
+category: inactive-times
+priority: 1000
+
+entry: 31
+category: inactive-times
+priority: 1000
+
+entry: 33
+keyword: TODO
+state: active
+category: inactive-times
+priority: 1000
+
+entry: 36
+keyword: TODO
+state: active
+category: inactive-times
+priority: 1000
+
+entry: 38
+keyword: TODO
+state: active
+category: inactive-times
+priority: 1000
+
+entry: 40
+keyword: TODO
+state: active
+category: inactive-times
+priority: 1000
+
+entry: 43
+category: inactive-times
+priority: 1000

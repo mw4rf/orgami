@@ -51,4 +51,13 @@ public interface AgendaSource {
   default AgendaSource withScheduledBesideDeadline() {
     return this;
   }
+
+  /**
+   * Returns the same agenda without the inactive timestamps, whatever the preferences say. To leave
+   * their lines out would not do: beside one, Emacs may take an active range for another. A source
+   * that has none returns itself.
+   */
+  default AgendaSource withoutInactive() {
+    return this;
+  }
 }

@@ -289,8 +289,8 @@ these English names replaces it.
 A total uses the values written in the entries themselves, not inherited ones. Values that are
 missing or cannot be read are counted beside it.
 
-A `period` is `closed:`, `sched:`, `dead:`, `date:` or `clocked:`, then a [date of the
-queries](#queries) other than `any` and `none`: `"closed:last-month"`. With `clocked:`, only the time
+A `period` is `closed:`, `sched:`, `dead:`, `date:`, `inactive:` or `clocked:`, then a
+[date of the queries](#queries) other than `any` and `none`: `"closed:last-month"`. With `clocked:`, only the time
 clocked in the period counts:
 
 ```toml
@@ -324,6 +324,7 @@ with `and`. `or`, `not` and parentheses work as usual. Put quotes around a value
 | `prop:Effort>=1:30`, `prop:Place~shed` | A property, with `=`, `!=`, `<`, `<=`, `>`, `>=`, or `~` for "contains" |
 | `sched:today`, `dead:<+7d`, `closed:this-week` | A scheduled date, a deadline, a closing date |
 | `date:2026-12` | Any active date |
+| `inactive:today`, `inactive:2026-12` | Any inactive date, such as `[2026-12-02 Wed]`, of the title, the text or the properties. Dates in a logbook count, but not clock lines nor closing dates (`closed:`) |
 | `file:garden` | A file |
 
 A date is a day, a month, a year, `today`, `+7d`, `this-week`, `last-month`, a range such as
@@ -980,7 +981,8 @@ of days and the calendar. The two others follow `skip_scheduled_if_done` and its
   `skip_scheduled_if_deadline_is_shown`, `skip_deadline_warning_if_scheduled`, `untimed_last`,
   `time_in_headline`, `inactive_timestamps` and `agenda.habit.past_days`, as the export of Org reads none of these variables.
 - **The reminders** follow, of these, `scheduled_past_days`, `agenda.habit.past_days` and `time_in_headline`. They
-  keep every repeat, and both the scheduled date and the deadline of a task, so that none is missed.
+  keep every repeat, and both the scheduled date and the deadline of a task, so that none is missed. An
+  inactive date is never announced.
 - In the calendar, a deadline that is only announced hides no scheduled date: the calendar shows no
   announcements. The lists of days do as Org does.
 

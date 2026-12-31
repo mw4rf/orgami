@@ -349,6 +349,7 @@ public final class ViewRows {
         switch (item.kind()) {
           case TIMESTAMP, SEXP -> "date.timestamp";
           case RANGE -> "date.range";
+          case INACTIVE -> item.date().isPresent() ? "date.timestamp" : "date.range";
           case CLOSED -> "date.closed";
           case CLOCK -> "date.clock";
           case STATE -> "date.state";

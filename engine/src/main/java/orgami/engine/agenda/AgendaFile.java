@@ -19,16 +19,28 @@ public final class AgendaFile {
   private final FileOutline outline;
   private final List<DateSource> sources;
 
-  private AgendaFile(FileOutline outline, DateFinder dates) {
+  /** The dates with the inactive ones, which may change what is a range. */
+  private final List<DateSource> withInactive;
+
+  private AgendaFile(FileOutline outline, List<DateSource> sources, List<DateSource> withInactive) {
     this.outline = outline;
-    this.sources = dates.sources();
+    this.sources = sources;
+    this.withInactive = withInactive;
   }
 
   /**
-   * @param preferences those of the agendas made of it; they say whether a title may give a time
+   * @param preferences those of the agendas made of it, which may leave the inactive timestamps
+   *     out: they say whether a title may give a time, and whether inactive timestamps are dates
    */
   public static AgendaFile of(FileOutline outline, AgendaPreferences preferences) {
-    return new AgendaFile(outline, new DateFinder(outline, preferences.timeInHeadline()));
+    boolean headline = preferences.timeInHeadline();
+    List<DateSource> sources = new DateFinder(outline, headline, false).sources();
+    return new AgendaFile(
+        outline,
+        sources,
+        preferences.inactiveTimestamps()
+            ? new DateFinder(outline, headline, true).sources()
+            : sources);
   }
 
   public FileOutline outline() {
@@ -38,9 +50,11 @@ public final class AgendaFile {
   /**
    * Returns the dates in the order in which Emacs collects them: deadlines, log records, scheduled
    * dates, ranges, timestamps, lines of the diary, each in text order.
+   *
+   * @param inactive whether inactive timestamps are among them, if the object was made with them
    */
-  List<DateSource> sources() {
-    return sources;
+  List<DateSource> sources(boolean inactive) {
+    return inactive ? withInactive : sources;
   }
 
   /** Returns how many expressions of the diary the agenda finds, read or not. */

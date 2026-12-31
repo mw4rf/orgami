@@ -130,6 +130,26 @@ class ReminderPlannerTest {
                 text)));
   }
 
+  /** Nor does the key change the dates that are announced, as it does the days of a range. */
+  @Test
+  void anInactiveDateIsNeverAnnounced() {
+    String rule = rule("date:any or inactive:any", "\"1h\"", "09:00");
+    String text =
+        "* a [2026-12-08 Tue 10:00]\n<2026-12-09 Wed 10:00>\n"
+            + "* b\n[2026-12-10 Thu] <2026-12-09 Wed>--<2026-12-11 Fri>\n";
+    String off = lines(between(rule, text, "2026-12-01T00:00", "2027-01-01T00:00"));
+
+    assertTrue(off.startsWith("2026-12-09T09:00 "), off);
+    assertEquals(
+        off,
+        lines(
+            between(
+                "agenda.inactive_timestamps = true\n" + rule,
+                text,
+                "2026-12-01T00:00",
+                "2027-01-01T00:00")));
+  }
+
   @Test
   void everyUnitOfLeadTimeIsSubtracted() {
     assertEquals(

@@ -18,6 +18,12 @@ public enum OccurrenceKind {
   RANGE,
   /** The date of an active timestamp of the title or the body, or a repeat of it. */
   TIMESTAMP,
+  /**
+   * The date of an inactive timestamp, or a day of a range that starts with one, if the preferences
+   * ask for them. Emacs calls them as the active ones, and puts a bracket before the line. Only a
+   * timestamp has a date.
+   */
+  INACTIVE,
   /** Log mode: {@link LogRecordKind#CLOSED}. */
   CLOSED,
   /** Log mode: {@link LogRecordKind#CLOCK}. */

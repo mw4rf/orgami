@@ -50,6 +50,7 @@ sealed interface DateSource {
    *
    * @param written the date as written; nothing if it is not in the calendar
    * @param day the date that Emacs gives for its repeats
+   * @param inactive whether it is in square brackets; it has no repeats then
    */
   record Plain(
       DatedEntry entry,
@@ -57,17 +58,23 @@ sealed interface DateSource {
       Optional<LocalDate> written,
       long day,
       Optional<Repetition> repetition,
-      Optional<TimeOfDay> time)
+      Optional<TimeOfDay> time,
+      boolean inactive)
       implements DateSource {}
 
-  /** Two dates joined by dashes. */
+  /**
+   * Two dates joined by dashes.
+   *
+   * @param inactive whether the first one is in square brackets
+   */
   record Range(
       DatedEntry entry,
       Span span,
       long first,
       long last,
       Optional<TimeOfDay> firstTime,
-      Optional<TimeOfDay> lastTime)
+      Optional<TimeOfDay> lastTime,
+      boolean inactive)
       implements DateSource {}
 
   /** A record of what was done on a day. */

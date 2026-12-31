@@ -1,6 +1,7 @@
 package orgami.engine.index;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -157,6 +158,14 @@ public final class WorkspaceIndex {
     return files.values().stream()
         .flatMap(file -> file.entries(facet).getOrDefault(key, List.of()).stream())
         .toList();
+  }
+
+  /**
+   * Returns the inactive timestamps that name a day, those before the first headline of a file
+   * included. Archived and commented entries are not left out.
+   */
+  public List<NamedDay> naming(LocalDate day) {
+    return files.values().stream().flatMap(file -> file.naming(day).stream()).toList();
   }
 
   /** Returns every key, sorted, with the number of entries that have it. */

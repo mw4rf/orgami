@@ -40,13 +40,17 @@ import orgami.orgcore.tree.PlanningLine;
  *       takes the range to start there, and so does this class;
  *   <li>a log record counts like a range, in the planning line or not.
  * </ul>
+ *
+ * <p>With inactive timestamps the same rules hold for both kinds of brackets (oracle {@code
+ * agenda/inactive-*.org}): a range may start with one kind and end with the other, that of a clock
+ * line is a range like another, and only an active timestamp is repeated.
  */
 final class DateFinder {
   private static final String DATE = "[0-9]{4}-[0-9]{2}-[0-9]{2}(?: [^\\n]*?)?";
   private static final Pattern ACTIVE_RANGE =
       Pattern.compile("<(" + DATE + ")>--?-?<(" + DATE + ")>");
   private static final Pattern ANY_RANGE =
-      Pattern.compile("[<\\[]" + DATE + "[>\\]]--?-?[<\\[]" + DATE + "[>\\]]");
+      Pattern.compile("[<\\[](" + DATE + ")[>\\]]--?-?[<\\[](" + DATE + ")[>\\]]");
   private static final Pattern PLANNING_START =
       Pattern.compile("[ \\t]*(?:SCHEDULED|DEADLINE|CLOSED):", Pattern.CASE_INSENSITIVE);
   private static final Pattern COMMENT = Pattern.compile("[ \\t]*#(?: |$)");
@@ -60,6 +64,7 @@ final class DateFinder {
   private final String text;
   private final LogRecords logRecords;
   private final boolean timeInHeadline;
+  private final boolean inactive;
 
   private final List<DateSource> deadlines = new ArrayList<>();
   private final List<DateSource> logs = new ArrayList<>();
@@ -70,9 +75,11 @@ final class DateFinder {
 
   /**
    * @param timeInHeadline whether a time in a title counts for a date without one
+   * @param inactive whether inactive timestamps are dates too
    */
-  DateFinder(FileOutline outline, boolean timeInHeadline) {
+  DateFinder(FileOutline outline, boolean timeInHeadline, boolean inactive) {
     this.timeInHeadline = timeInHeadline;
+    this.inactive = inactive;
     this.source = outline.file().document().source();
     this.text = source.text();
     this.logRecords = new LogRecords(outline.file().settings().keywords().words());
@@ -86,6 +93,7 @@ final class DateFinder {
   /** Finds the dates of one entry, without its children. */
   DateFinder(EntryInfo entry) {
     this.timeInHeadline = true;
+    this.inactive = false;
     this.source = entry.file().document().source();
     this.text = source.text();
     this.logRecords = new LogRecords(entry.file().settings().keywords().words());
@@ -231,9 +239,7 @@ final class DateFinder {
 
     /** An entry that Org refuses as a habit has its dates as any other entry. */
     private Optional<Habit> habit() {
-      return Habit.of(info)
-          .flatMap(reading ->
-              reading instanceof Habit.Read(Habit habit) ? Optional.of(habit) : Optional.empty());
+      return Habit.readable(info);
     }
 
     /** Returns the offsets at which a date, an expression or a log record may start. */
@@ -242,6 +248,13 @@ final class DateFinder {
       for (int at = next("<", span.start()); at >= 0; at = next("<", at + 1)) {
         if (isDate(at) || text.startsWith(DIARY, at + 1)) {
           found.add(at);
+        }
+      }
+      if (inactive) {
+        for (int at = next("[", span.start()); at >= 0; at = next("[", at + 1)) {
+          if (isDate(at)) {
+            found.add(at);
+          }
         }
       }
       for (String mark : List.of(DIARY, CLOSED, CLOCK, STATE)) {
@@ -290,7 +303,7 @@ final class DateFinder {
                       record.kind(),
                       record.day(),
                       record.time())));
-      Matcher range = ACTIVE_RANGE.matcher(line);
+      Matcher range = (inactive ? ANY_RANGE : ACTIVE_RANGE).matcher(line);
       while (range.find()) {
         addRange(new Span(start + range.start(), start + range.end()), range);
       }
@@ -299,7 +312,7 @@ final class DateFinder {
         diaryLines.add(diaryLine(new Span(start, start + line.length())));
       } else if (!isPlanning(number, line)) {
         for (int i = from; i < to; i++) {
-          if (text.charAt(places[i]) == '<'
+          if (isOpening(text.charAt(places[i]))
               && contexts.isTimestamp(places[i])
               && !isInRange(line, places[i] - start)) {
             addPlain(places[i], start + line.length());
@@ -322,7 +335,8 @@ final class DateFinder {
               first.dayWithTime(),
               last.dayWithTime(),
               TimeText.find(sameDay ? firstText + "--" + lastText : firstText, headline),
-              TimeText.find(lastText, headline)));
+              TimeText.find(lastText, headline),
+              isInactive(place)));
     }
 
     private void addPlain(int place, int lineEnd) {
@@ -351,8 +365,14 @@ final class DateFinder {
               stamp,
               date.inCalendar() ? Optional.of(LocalDate.ofEpochDay(date.day())) : Optional.empty(),
               date.dayWithTime(),
-              Cookies.plainRepetition(date, content),
-              TimeText.find(content, headline())));
+              isInactive(stamp) ? Optional.empty() : Cookies.plainRepetition(date, content),
+              TimeText.find(content, headline()),
+              isInactive(stamp)));
+    }
+
+    /** The first bracket says it, also for a range that ends with another one. */
+    private boolean isInactive(Span place) {
+      return text.charAt(place.start()) == '[';
     }
 
     /** The line after the headline, if it starts with a planning keyword in any letter case. */
