@@ -253,12 +253,17 @@ class StateFileTest {
     assertEquals(JournalChoices.NONE, open(NEVER).read().journal());
 
     // A part of the user has any name.
-    WindowState folded = with(new JournalChoices(Set.of("late", "done/past", "To \"wait\" for")));
+    WindowState folded =
+        with(new JournalChoices(Set.of("late", "done/past", "To \"wait\" for"), true));
     save(folded);
     assertEquals(folded, open(NEVER).read());
     assertFalse(folded.journal().toString().contains("wait"));
 
-    write("[journal]\nparts = 3\n");
+    WindowState listed = with(new JournalChoices(Set.of("late"), false));
+    save(listed);
+    assertEquals(listed, open(NEVER).read(), "a list again");
+
+    write("[journal]\nparts = 3\nhours = \"yes\"\n");
     assertEquals(JournalChoices.NONE, open(NEVER).read().journal());
   }
 

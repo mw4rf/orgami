@@ -96,6 +96,7 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath REFILED = PreferencePath.of("refile", "recent");
 
   private static final PreferencePath JOURNAL_PARTS = PreferencePath.of("journal", "parts");
+  private static final PreferencePath JOURNAL_HOURS = PreferencePath.of("journal", "hours");
 
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
   private static final PreferencePath WAITING = PreferencePath.of("reminders", "waiting");
@@ -179,7 +180,9 @@ final class StateFile implements AutoCloseable {
             size(document, HOURS_ZOOM).orElse(defaults.calendar().hours()),
             size(document, LINES_ZOOM).orElse(defaults.calendar().lines())),
         places(document, REFILED),
-        new JournalChoices(Set.copyOf(texts(document, JOURNAL_PARTS))));
+        new JournalChoices(
+            Set.copyOf(texts(document, JOURNAL_PARTS)),
+            flag(document, JOURNAL_HOURS).orElse(false)));
   }
 
   private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
@@ -512,7 +515,11 @@ final class StateFile implements AutoCloseable {
     }
     after = withPlaces(after, CAPTURED, state.captured());
     after = withPlaces(after, REFILED, state.refiled());
-    return withTexts(after, JOURNAL_PARTS, state.journal().parts().stream().sorted().toList());
+    after = withTexts(after, JOURNAL_PARTS, state.journal().parts().stream().sorted().toList());
+    if (state.journal().hours() || after.value(JOURNAL_HOURS).isPresent()) {
+      after = set(after, JOURNAL_HOURS, state.journal().hours());
+    }
+    return after;
   }
 
   private static StateDocument withPlaces(

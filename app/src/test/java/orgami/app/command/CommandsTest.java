@@ -113,6 +113,7 @@ class CommandsTest {
           CommandId.RESET_ZOOM,
           CommandId.GO_TO_DATE,
           CommandId.SHOW_SMALL_MONTH,
+          CommandId.TOGGLE_JOURNAL_HOURS,
           CommandId.PLACE_BACK,
           CommandId.PLACE_FORWARD,
           CommandId.SHOW_JOURNAL,

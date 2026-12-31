@@ -120,6 +120,7 @@ public enum CommandId {
   GO_TODAY("Cmd-T"),
   GO_TO_DATE(""),
   SHOW_SMALL_MONTH(""),
+  TOGGLE_JOURNAL_HOURS(""),
   GO_BACK("Cmd-Alt-Left", "F7"),
   GO_FORWARD("Cmd-Alt-Right", "F8"),
   // Between the places that were shown. Cmd-[ and Cmd-] would take Control-[, which is Escape in
@@ -217,6 +218,7 @@ public enum CommandId {
     return switch (this) {
       case TOGGLE_IMAGES, TOGGLE_CLOSED_ENTRIES, TOGGLE_ENTRIES_COLUMN, TOGGLE_SYSTEM_EVENTS ->
           true;
+      case TOGGLE_JOURNAL_HOURS -> true;
       case LAYOUT_JOURNAL, LAYOUT_PANES, LAYOUT_FOCUS, LAYOUT_PLANNER, LAYOUT_STRIP -> true;
       default -> false;
     };

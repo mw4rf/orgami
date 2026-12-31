@@ -52,6 +52,13 @@ or its category. At the right stands why the line is there: how late it is, how 
 a range, the time clocked. A flag is for a deadline. A click on the mark of a task marks it done, or opens it
 again. An open task that is under way now has a ring with a dot. An entry that is no task has a dot instead.
 
+The button with a clock, at the right of **Schedule**, shows that part as hours, as the calendar has them: today
+with now in sight, another day from its first entry on. The choice stays when you quit. Drag a line of another part
+onto the hours to give it that time on the day shown. Drag an entry there to move it, or its end to make it
+longer. At the top or the bottom edge of the lines, a line that you hold brings the hours into sight. A click
+selects an entry, and a double click, or Enter, opens its page. The changes of state and the clocks that
+`agenda.log_mode` can add to the list are not in the hours, as they are not in the calendar.
+
 At the right is the note of the day, or an offer to create it, and under it two lists.
 **Linked to this day** has the links that name the day, the inactive dates of the day, and the places that name
 the note without a link, each with its line. A day without a note has its links and its dates too. Ten of each

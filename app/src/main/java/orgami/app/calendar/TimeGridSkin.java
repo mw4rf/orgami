@@ -308,6 +308,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     registerChangeListener(messages.datesProperty(), _ -> datesChanged());
     registerChangeListener(view.zoomProperty(), _ -> changed(Change.ARRANGEMENT));
     registerChangeListener(view.dayNamedAboveProperty(), _ -> changed(Change.ARRANGEMENT));
+    registerChangeListener(view.amongLinesProperty(), _ -> changed(Change.ARRANGEMENT));
     registerChangeListener(view.nowProperty(), _ -> changed(Change.NOW));
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> changed(Change.SCROLL));
@@ -501,7 +502,16 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
     double name = 0;
     for (Label label : List.of(allDayName, deadlinesName, widestHour)) {
-      name = Math.max(name, Math.ceil(label.prefWidth(-1)));
+      // In a narrow column each point counts: a name that is not there takes none.
+      boolean absent =
+          isAmongLines()
+              && (label == allDayName
+                      && model.days().stream().allMatch(day -> day.allDay().isEmpty())
+                  || label == deadlinesName
+                      && model.days().stream().allMatch(day -> day.deadlines().isEmpty()));
+      if (!absent) {
+        name = Math.max(name, Math.ceil(label.prefWidth(-1)));
+      }
     }
     gutter = name + 14;
     double barWidth = scrollBar.prefWidth(-1);
@@ -543,6 +553,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
           present.isPresent()
               ? geometry.y(present.getAsInt()) - viewHeight / 3
               : geometry.y(model.hours().start() * 60) - Math.ceil(em));
+      if (isAmongLines()) {
+        openWhereSomethingIs();
+      }
     } else if (before != hourHeight) {
       scrollTo(geometry.y(middle) - viewHeight / 2);
     } else {
@@ -563,6 +576,29 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     if (cursor.more() && stop().filter(Stop::more).isEmpty()) {
       // There is room now for what the "+N" stood for.
       getSkinnable().follow(GridCursor.on(cursor.day().get(), cursor.item().get()));
+    }
+  }
+
+  /**
+   * Scrolls on if now is not in the first two thirds of what is in sight, or the first entry of a
+   * day that is not today: what comes after it is what one looks for.
+   */
+  private void openWhereSomethingIs() {
+    LocalDateTime now = getSkinnable().nowProperty().get();
+    boolean isToday = dayOf(now.toLocalDate()) >= 0;
+    OptionalInt minute =
+        isToday
+            ? OptionalInt.of(now.getHour() * 60 + now.getMinute())
+            : arrangements.stream()
+                .flatMap(day -> day.timed().placements().stream())
+                .mapToInt(placed -> placed.from())
+                .min();
+    if (minute.isEmpty()) {
+      return;
+    }
+    double y = geometry.y(minute.getAsInt());
+    if (y < scrolled() || y > scrolled() + viewHeight * 2 / 3) {
+      scrollTo(y - (isToday ? viewHeight / 3 : Math.min(em, viewHeight / 3)));
     }
   }
 
@@ -610,15 +646,24 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   /** Whether the day has no heading, as its name is over the grid. */
   private boolean isUnnamed() {
-    return getSkinnable().dayNamedAboveProperty().get() && model.days().size() == 1;
+    return (getSkinnable().dayNamedAboveProperty().get() || isAmongLines())
+        && model.days().size() == 1;
   }
 
-  /** As many as there are. Without a heading, something always stands for the day alone. */
+  private boolean isAmongLines() {
+    return getSkinnable().amongLinesProperty().get();
+  }
+
+  /**
+   * As many as there are. Without a heading, something always stands for the day alone, unless the
+   * page has another place for it.
+   */
   private int lines(Place place) {
     int lines = lines(day -> lane(day, place));
     return lines == 0
             && place == Place.ALL_DAY
             && isUnnamed()
+            && !isAmongLines()
             && lines(DayArrangement::deadlines) == 0
         ? 1
         : lines;
@@ -1010,7 +1055,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private void modelChanged() {
     TimeGridModel.Hours before = model.hours();
+    List<LocalDate> shown = model.days().stream().map(GridDay::date).toList();
     model = getSkinnable().modelProperty().get();
+    opened &= !isAmongLines() || shown.equals(model.days().stream().map(GridDay::date).toList());
     // Who chooses another place to open at, or other hours, sees it at once.
     opened &=
         model.hours().look().openAt() == before.look().openAt()
@@ -1690,6 +1737,13 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   private void scrolled(ScrollEvent event) {
+    boolean atTheEnd =
+        event.getDeltaY() > 0
+            ? scrollBar.getValue() <= 0
+            : scrollBar.getValue() >= scrollBar.getMax();
+    if (isAmongLines() && atTheEnd) {
+      return;
+    }
     if (event.getDeltaY() != 0 && scrollBar.isVisible()) {
       scrollTo(scrollBar.getValue() - event.getDeltaY());
       followPointer();

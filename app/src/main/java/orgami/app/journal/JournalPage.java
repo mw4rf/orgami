@@ -34,6 +34,7 @@ import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
@@ -42,6 +43,7 @@ import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.journal.DayJournal.DayName;
 import orgami.engine.journal.DayJournal.EarlierTask;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -144,6 +146,7 @@ public final class JournalPage extends Region implements PaneHost {
   private final WeekRow week;
   private final DayMarker marker;
   private final DayColumn column;
+  private final DayHours hours;
   private final Region line = new Region();
   private final PagePane pane;
 
@@ -235,11 +238,13 @@ public final class JournalPage extends Region implements PaneHost {
               unmarked = true;
               LOG.error("The marks of a week could not be found: {0}", LogValue.type(failure));
             });
+    hours = new DayHours(background, messages, clock, new HoursOwner());
     column =
         new DayColumn(
             messages,
             clock,
             folds,
+            hours,
             new DayColumn.Requests() {
               @Override
               public void select(int wanted) {
@@ -327,6 +332,15 @@ public final class JournalPage extends Region implements PaneHost {
             inLines = false;
           }
         });
+    hours
+        .grid()
+        .focusedProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            inLines = true;
+          }
+        });
+    hours.onProperty().subscribe(this::showHours);
     getChildren().addAll(week, column, line, backRow, noteHead, pane, unit);
     showParts();
   }
@@ -560,13 +574,14 @@ public final class JournalPage extends Region implements PaneHost {
     }
   }
 
+  /** The holidays are among the names of the day. */
+  private List<SystemEvent> eventsOf(LocalDate day) {
+    return events.between(day, day).stream().filter(event -> !event.holiday()).toList();
+  }
+
   private void load() {
     Asked wanted = asked;
-    // The holidays are among the names of the day.
-    List<SystemEvent> known =
-        events.between(wanted.day(), wanted.day()).stream()
-            .filter(event -> !event.holiday())
-            .toList();
+    List<SystemEvent> known = eventsOf(wanted.day());
     busy = true;
     BiFunction<LocalDate, SessionState, List<EarlierTask>> left = earlier;
     JournalDay.Request request =
@@ -639,6 +654,7 @@ public final class JournalPage extends Region implements PaneHost {
       shown.set(Optional.of(found));
       showDates();
     }
+    hours.show(found, asked.state(), eventsOf(asked.day()));
     boolean there = false;
     if (otherwise != null) {
       OptionalInt first = first(selected.map(Selected::entry), _ -> true);
@@ -670,6 +686,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   private void markSelected() {
     column.select(selected.map(this::indexOf).orElse(OptionalInt.empty()), unfolded);
+    hours.select();
   }
 
   private List<EntryLine> entries() {
@@ -942,12 +959,92 @@ public final class JournalPage extends Region implements PaneHost {
   /** Whether the lines and the page that were asked for are in sight. */
   @Override
   public boolean isReady() {
-    return !busy && (shown.get().isPresent() || failed) && marker.isReady() && pane.isReady();
+    return !busy
+        && hours.isReady()
+        && (shown.get().isPresent() || failed)
+        && marker.isReady()
+        && pane.isReady();
   }
 
   @Override
   public boolean hasFailed() {
-    return failed || unmarked || pane.hasFailed() || under.hasFailed();
+    return failed || hours.hasFailed() || unmarked || pane.hasFailed() || under.hasFailed();
+  }
+
+  // --- The hours of the day ----------------------------------------------------
+
+  /** The hours that Schedule is shown as, if the user wants them. */
+  public DayHours hours() {
+    return hours;
+  }
+
+  /**
+   * Shows where lines would be in the hours if the user let go of them now, for {@link
+   * DayHours#takeIn}.
+   *
+   * @param fine whether to take the finer steps
+   */
+  public void bringToHours(List<EntryRow> rows, double sceneX, double sceneY, boolean fine) {
+    column.bringToHours(rows, sceneX, sceneY, fine);
+  }
+
+  /** Whether the day has a place for Schedule, which the preferences may leave out. */
+  public boolean hasSchedule() {
+    return shown.get().stream()
+        .flatMap(day -> day.journal().partsWith(NamedPart.SCHEDULE).stream())
+        .anyMatch(part -> part.part() == NamedPart.SCHEDULE);
+  }
+
+  /** The hours have come in the place of the lines, or the lines in theirs. */
+  private void showHours() {
+    if (asked != null && shown.get().isPresent()) {
+      // The hours have no room under an entry.
+      unfolded = false;
+      column.show(shown.get().get(), asked.state().preferences());
+      hours.show(shown.get().get(), asked.state(), eventsOf(asked.day()));
+      markSelected();
+    }
+  }
+
+  private final class HoursOwner implements DayHours.Owner {
+    @Override
+    public Optional<EntryLine> selected() {
+      return selected.stream()
+          .flatMap(one -> indexOf(one).stream().boxed())
+          .map(index -> entries().get(index))
+          .filter(line -> line.part() == NamedPart.SCHEDULE)
+          .findFirst();
+    }
+
+    @Override
+    public void select(EntryLine line) {
+      int index = entries().indexOf(line);
+      if (index >= 0) {
+        JournalPage.this.select(index);
+      }
+    }
+
+    @Override
+    public void leave() {
+      if (!opened) {
+        dropSelected();
+      }
+    }
+
+    @Override
+    public void open(EntryInfo entry) {
+      openEntry(entry);
+    }
+
+    @Override
+    public void showMenu(EntryInfo entry, Node place) {
+      owner.showMenu(entry, place);
+    }
+
+    @Override
+    public void showEvent(SystemEvent event, Node place) {
+      owner.showEvent(event, place);
+    }
   }
 
   // --- Layout ----------------------------------------------------------------

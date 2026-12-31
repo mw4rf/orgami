@@ -10,9 +10,14 @@ import orgami.app.model.ListItem.EntryRow;
 
 /** Entries moved and resized in the time grid. */
 class TimeGridMoveTest extends MoveScenarios {
+  /** Makes the grid that the cases run on. */
+  TimeGridView grid(Messages messages, Supplier<LocalDateTime> clock) {
+    return new TimeGridView(messages, clock);
+  }
+
   @Override
   Hours make(Messages messages, Supplier<LocalDateTime> clock) {
-    TimeGridView view = new TimeGridView(messages, clock);
+    TimeGridView view = grid(messages, clock);
     return new Hours() {
       @Override
       public Control control() {

@@ -11,6 +11,7 @@ import orgami.app.theme.Tint;
 import orgami.app.write.DateDraft.Times;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.TimeBlock;
+import orgami.engine.preferences.Preferences;
 import orgami.orgcore.timestamp.ClockTime;
 
 /**
@@ -24,6 +25,14 @@ import orgami.orgcore.timestamp.ClockTime;
 public record ComingEntries(List<EntryRow> rows, Tint tint, int defaultLength) {
   public ComingEntries {
     rows = List.copyOf(rows);
+  }
+
+  /** Returns rows that are held, as the preferences have them. */
+  public static ComingEntries of(List<EntryRow> rows, Preferences preferences) {
+    return new ComingEntries(
+        rows,
+        rows.size() == 1 ? EntryColors.of(preferences).of(rows.getFirst().entry()) : Tint.NEUTRAL,
+        TimeBlock.addedMinutes(preferences));
   }
 
   /** Returns the item to draw at a place. */
