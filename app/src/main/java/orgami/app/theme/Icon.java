@@ -44,6 +44,7 @@ public enum Icon {
   LINK(
       "M6.8 9.2a2.5 2.5 0 0 0 3.6 0l2.2-2.2a2.5 2.5 0 0 0-3.6-3.6l-1 1"
           + " M9.2 6.8a2.5 2.5 0 0 0-3.6 0l-2.2 2.2a2.5 2.5 0 0 0 3.6 3.6l1-1"),
+  /** A clock with its hands: the time of now, and time that is measured. */
   CLOCK("M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z M8 5v3.2l2.3 1.4"),
   /** A sheet with lines: a note. */
   NOTE("M3.5 2.5h9v11h-9z M6 5.5h4 M6 8h4 M6 10.5h2"),
@@ -51,8 +52,6 @@ public enum Icon {
   TRAY("M8 2.5v6 M5.3 6l2.7 2.7l2.7-2.7 M2.5 9.5v4h11v-4"),
   /** The mark of a heading of Org. */
   STAR("M8 3.2v9.6 M3.85 5.6l8.3 4.8 M12.15 5.6l-8.3 4.8"),
-  /** A clock with its hands: time that is measured. */
-  CLOCK("M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z M8 4.9v3.3l2.2 1.4"),
   BELL(
       "M3.2 11.5h9.6c-1.1-1.1-1.3-2.4-1.3-4.7a3.5 3.5 0 0 0-7 0c0 2.3-.2 3.6-1.3 4.7z M6.8 13.6h2.4"),
   SYNC(
