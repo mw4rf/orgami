@@ -30,7 +30,6 @@ import orgami.app.note.Passage;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.git.TextContent;
-import orgami.engine.history.NoteChanges;
 import orgami.engine.history.Version;
 import orgami.engine.history.VersionId;
 import orgami.engine.index.EntryInfo;
@@ -97,6 +96,8 @@ public final class PastView {
    */
   private record Read(TextContent content, Optional<Passage> passage, Optional<Span> span) {}
 
+  private record Compared(Comparison comparison, String said) {}
+
   private final OrgEditor today;
   private final OrgEditor reader;
   private final Messages messages;
@@ -121,6 +122,8 @@ public final class PastView {
   private final ReadOnlyBooleanWrapper past = new ReadOnlyBooleanWrapper(this, "past");
   private final ReadOnlyObjectWrapper<Against> against =
       new ReadOnlyObjectWrapper<>(this, "against", new Against.Before());
+  private final ReadOnlyObjectWrapper<Optional<Comparison>> comparison =
+      new ReadOnlyObjectWrapper<>(this, "comparison", Optional.empty());
   private final ReadOnlyBooleanWrapper loading = new ReadOnlyBooleanWrapper(this, "loading");
   private final ReadOnlyObjectWrapper<Optional<SourceText>> text =
       new ReadOnlyObjectWrapper<>(this, "text", Optional.empty());
@@ -186,6 +189,7 @@ public final class PastView {
     reader.setOnClose(this::backToNow);
     reader.setOnSave(this::sayReadOnly);
     past.bind(Bindings.createBooleanBinding(() -> shown.get().isPresent(), shown));
+    against.addListener((_, _, _) -> showChanges());
     bar.addEventHandler(KeyEvent.KEY_PRESSED, this::leaveOnEscape);
     VBox.setVgrow(today.node(), Priority.ALWAYS);
     VBox.setVgrow(reader.node(), Priority.ALWAYS);
@@ -280,6 +284,10 @@ public final class PastView {
     }
     if (wanted.isPresent()) {
       stale = true;
+      if (!(against.get() instanceof Against.Before)) {
+        // It may be compared with the text that has changed.
+        showChanges();
+      }
       return;
     }
     stale = false;
@@ -464,6 +472,29 @@ public final class PastView {
   /** Compares with something else, until the bar is closed or goes back to now. */
   public void setAgainst(Against value) {
     against.set(Objects.requireNonNull(value));
+  }
+
+  /**
+   * What changed between the version shown and what {@link #againstProperty} says; empty while it
+   * is not known, for the first version, and for the note as it is now.
+   */
+  ReadOnlyObjectProperty<Optional<Comparison>> comparisonProperty() {
+    return comparison.getReadOnlyProperty();
+  }
+
+  /** Has a node above the text of today, out of sight while a version is shown. */
+  void setAboveToday(Region node) {
+    node.visibleProperty().bind(past.not());
+    node.managedProperty().bind(past.not());
+    frame.getChildren().add(frame.getChildren().indexOf(today.node()), node);
+  }
+
+  void removeAboveToday(Region node) {
+    frame.getChildren().remove(node);
+  }
+
+  Host host() {
+    return host;
   }
 
   /** Whether the list of the versions is still growing. */
@@ -835,9 +866,13 @@ public final class PastView {
         wanted.map(words::whole).orElse(any ? messages.text("history.now.mark") : ""));
   }
 
-  /** Counts what the version shown has changed since the one before, in the background. */
+  /**
+   * Finds in the background what changed between the version shown and what it is compared with;
+   * for the note as it is now, only counts what it has changed since its last version.
+   */
   private void showChanges() {
     changes.cancel();
+    comparison.set(Optional.empty());
     bar.showChanges("");
     List<Version> versions = loader.versions();
     VersionLoader.Texts source = loader.texts().orElse(null);
@@ -850,7 +885,8 @@ public final class PastView {
       return;
     }
     int before = at.getAsInt() + 1;
-    if (before == versions.size()) {
+    Against with = wanted.isEmpty() ? new Against.Before() : against.get();
+    if (with instanceof Against.Before && before == versions.size()) {
       if (loader.state() == VersionLoader.State.COMPLETE) {
         bar.showChanges(messages.text("history.changes.first"));
       }
@@ -864,22 +900,43 @@ public final class PastView {
       return;
     }
     Path path = note.get().orElseThrow();
-    VersionId earlier = versions.get(before).id();
+    VersionId earlier =
+        switch (with) {
+          case Against.Before _ -> versions.get(before).id();
+          case Against.Now _ -> new VersionId.Now();
+          case Against.Given(VersionId version) -> version;
+        };
+    Optional<SourceText> now =
+        Optional.ofNullable(known).map(outline -> outline.file().document().source());
+    if (earlier instanceof VersionId.Now && now.isEmpty()) {
+      return;
+    }
+    boolean isPast = wanted.isPresent();
     SettingsReader settings = new SettingsReader(host.state().preferences());
     VersionWords words = words();
     VersionLoader.submit(
         changes,
         () -> {
-          if (!(source.text(earlier) instanceof TextContent.Found(SourceText found))) {
-            return "";
-          }
-          if (found.text().equals(later.text())) {
-            return messages.text("history.changes.none");
+          TextContent content =
+              earlier instanceof VersionId.Now
+                  ? new TextContent.Found(now.orElseThrow())
+                  : source.text(earlier);
+          if (!(content instanceof TextContent.Found(SourceText found))) {
+            return Optional.<Compared>empty();
           }
           OrgFile old = settings.read(path, found);
-          return words.changes(NoteChanges.between(old, settings.read(path, later)).summary());
+          Comparison made =
+              Comparison.between(old, later == found ? old : settings.read(path, later));
+          String said =
+              made.changes().isEmpty()
+                  ? messages.text("history.changes.none")
+                  : words.changes(made.changes().summary());
+          return Optional.of(new Compared(made, said));
         },
-        bar::showChanges,
+        made -> {
+          bar.showChanges(made.map(Compared::said).orElse(""));
+          comparison.set(made.filter(_ -> isPast).map(Compared::comparison));
+        },
         () -> {});
   }
 }

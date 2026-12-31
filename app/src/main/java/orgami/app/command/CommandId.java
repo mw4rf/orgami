@@ -132,6 +132,10 @@ public enum CommandId {
   SHOW_BACKUPS(""),
   // Where Command is Control, the plain key is one of the text
   SHOW_HISTORY("Cmd-Y", "Cmd-Shift-Y"),
+  // The changes that are marked in a note
+  SHOW_CHANGES_SINCE(""),
+  NEXT_CHANGE(""),
+  PREVIOUS_CHANGE(""),
   NEW_NOTE_HERE(""),
   NEW_FOLDER(""),
   RENAME_FILE(""),
@@ -337,6 +341,9 @@ public enum CommandId {
           SHOW_DIAGNOSTICS,
           SHOW_LAST_CHANGE,
           SHOW_HISTORY,
+          SHOW_CHANGES_SINCE,
+          NEXT_CHANGE,
+          PREVIOUS_CHANGE,
           REVEAL_FILE,
           PIN,
           UNPIN,

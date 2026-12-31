@@ -1,6 +1,8 @@
 package orgami.app.history;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.IntConsumer;
@@ -11,10 +13,11 @@ import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.theme.Icon;
@@ -60,11 +63,14 @@ final class TimeBar extends VBox {
   private final Label trouble = new Label();
   private final Button retry;
   private final HBox line;
-  private final HBox below;
+  private final TimeBelow below;
   private final BarActions actions;
 
   /** Why there may be more versions than the list has. */
   private final Label limit = new Label();
+
+  /** What letters do while the keyboard is in the bar. */
+  private final Map<KeyCode, Runnable> letters = new EnumMap<>(KeyCode.class);
 
   private int versions;
 
@@ -111,11 +117,12 @@ final class TimeBar extends VBox {
     retry = new Button(messages.text("history.try-again"));
     retry.setMinWidth(USE_PREF_SIZE);
     retry.setOnAction(_ -> owner.tryAgain());
-    Region between = new Region();
-    HBox.setHgrow(between, Priority.ALWAYS);
     actions = new BarActions(messages);
-    below = new HBox(readOnly, changes, trouble, retry, between, actions);
-    below.getStyleClass().add("time-below");
+    FlowPane said = new FlowPane(8, 0, readOnly, changes, trouble, retry);
+    changes.maxWidthProperty().bind(said.widthProperty());
+    trouble.maxWidthProperty().bind(said.widthProperty());
+    said.getStyleClass().add("time-below");
+    below = new TimeBelow(said, actions);
     limit.getStyleClass().add("time-limit");
     limit.setWrapText(true);
     limit.setMinHeight(USE_PREF_SIZE);
@@ -194,7 +201,11 @@ final class TimeBar extends VBox {
       }
       case END -> go(VersionStrip.NOW);
       default -> {
-        return;
+        Runnable letter = letters.get(event.getCode());
+        if (letter == null) {
+          return;
+        }
+        letter.run();
       }
     }
     event.consume();
@@ -292,6 +303,11 @@ final class TimeBar extends VBox {
   /** Gives the keyboard to the line of time, or to what is there without one. */
   void focus() {
     (strip.isVisible() ? strip : close).requestFocus();
+  }
+
+  /** Has a letter do something while the keyboard is in the bar, wherever the button for it is. */
+  void onLetter(KeyCode letter, Runnable action) {
+    letters.put(letter, action);
   }
 
   BarActions actions() {

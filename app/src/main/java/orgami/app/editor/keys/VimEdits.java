@@ -57,9 +57,9 @@ final class VimEdits {
       int last = range.end().line();
       boolean ends = last < document.lineCount() - 1;
       TextPoint end = ends ? new TextPoint(last + 1, 0) : document.endOf(last);
-      register.add(new Clip(document.text(range.start(), end) + (ends ? "" : "\n"), true));
+      register.add(new Clip(editor.textAsShown(range.start(), end) + (ends ? "" : "\n"), true));
     } else if (!range.isEmpty()) {
-      register.add(new Clip(document.text(range.start(), range.end()), false));
+      register.add(new Clip(editor.textAsShown(range.start(), range.end()), false));
     }
     editor.tellHidden(range.start(), range.end(), false);
   }

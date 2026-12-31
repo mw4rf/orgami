@@ -3,10 +3,13 @@ package orgami.app.editor;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NavigableMap;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.IntFunction;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
@@ -244,6 +247,21 @@ public final class EditorControl extends Region {
     public void open(int line) {
       unfold(line);
     }
+
+    @Override
+    public void showGap(int header) {
+      unfold(header);
+    }
+
+    @Override
+    public String text(String key, Object... arguments) {
+      return messages.text(key, arguments);
+    }
+
+    @Override
+    public String count(String key, long number) {
+      return messages.count(key, number);
+    }
   }
 
   // The document
@@ -260,6 +278,7 @@ public final class EditorControl extends Region {
    */
   public void load(String text, String newLine) {
     forgetComposition();
+    viewport.setMarks(LineMarks.NONE);
     document.load(text, newLine);
     choose(Selection.START, false);
     viewport.scrollToTop();
@@ -369,6 +388,119 @@ public final class EditorControl extends Region {
       foldAtCaret = text;
       announcer.accept(AccessibleAttribute.HELP);
     }
+  }
+
+  // The marks of changes
+
+  /**
+   * Shows what changed in the text, or nothing with {@link LineMarks#NONE}. The marks follow the
+   * lines while the text is written, until others are given; another text has none.
+   *
+   * @param marks made for the text as it is now
+   */
+  public void setMarks(LineMarks marks) {
+    viewport.setMarks(marks);
+  }
+
+  public LineMarks marks() {
+    return viewport.marks();
+  }
+
+  /**
+   * Hides long stretches of lines without change, with a few words in their place.
+   *
+   * @param stretches the last hidden line by the header, the line before the first hidden one
+   * @param words says how many lines are hidden
+   */
+  public void foldUnchanged(NavigableMap<Integer, Integer> stretches, IntFunction<String> words) {
+    TreeMap<Integer, LineMarks.Gap> gaps = new TreeMap<>();
+    stretches.forEach((header, last) -> {
+      document.fold(header, last);
+      gaps.put(header, new LineMarks.Gap(last, words.apply(last - header)));
+    });
+    viewport.setMarks(viewport.marks().with(gaps));
+    Selection old = selection.get();
+    if (document.isHidden(old.anchor().line()) || document.isHidden(old.caret().line())) {
+      setSelection(new Selection(outOfFolds(old.anchor()), outOfFolds(old.caret())));
+      upstream = false;
+    }
+    viewport.followCaret();
+    tellFold();
+  }
+
+  /** Shows the stretches again that {@link #foldUnchanged} has hidden. */
+  public void unfoldUnchanged() {
+    if (viewport.marks().gapHeaders().isEmpty()) {
+      return;
+    }
+    for (int header : viewport.marks().gapHeaders()) {
+      document.unfold(header);
+    }
+    viewport.setMarks(viewport.marks().with(new TreeMap<>()));
+    viewport.followCaret();
+    tellFold();
+  }
+
+  /** Has the caret at the start of a changed line, in sight with what was removed before it. */
+  public void goToChange(int line) {
+    choose(Selection.at(new TextPoint(line, 0)), false);
+    viewport.showChange(line);
+  }
+
+  /** The passage that is displayed at a point of this node, if there is one. */
+  public Optional<LineMarks.Removed> removedAt(double x, double y) {
+    return viewport.removedAt(x, y);
+  }
+
+  /** The passages that are displayed before the line of the caret, or after the last one. */
+  public List<LineMarks.Removed> removedAtCaret() {
+    int line = selection.get().caret().line();
+    List<LineMarks.Removed> before = viewport.marks().at(line).removed();
+    return before.isEmpty() && line == document.lineCount() - 1
+        ? viewport.marks().at(line + 1).removed()
+        : before;
+  }
+
+  /** Opens the passages at the line of the caret, or closes them; false if none of them opens. */
+  public boolean openRemovedAtCaret() {
+    int line = selection.get().caret().line();
+    return viewport.pressRemovedAt(line)
+        || line == document.lineCount() - 1 && viewport.pressRemovedAt(line + 1);
+  }
+
+  /**
+   * A range as it is displayed: with the lines that were removed inside it, each with its sign, and
+   * for the whole text also those before its first line and after its last one. The lines of the
+   * text that a fold hides are in it, but not what was removed among them. Without marks it is the
+   * text of the range.
+   */
+  public String textAsShown(TextPoint start, TextPoint end) {
+    if (!viewport.marks().isBetween()) {
+      return document.text(start, end);
+    }
+    boolean whole = start.equals(TextPoint.START) && end.equals(document.end());
+    StringBuilder text = new StringBuilder();
+    TextPoint from = start;
+    for (int line = start.line() + (whole ? 0 : 1); line <= end.line(); line++) {
+      // A line whose first character is not in the range is not on the other side of them.
+      boolean inside = whole || line < end.line() || end.column() > 0;
+      List<String> removed = inside ? viewport.removedLinesBefore(line) : List.of();
+      if (!removed.isEmpty()) {
+        TextPoint here = new TextPoint(line, 0);
+        text.append(document.text(from, here));
+        removed.forEach(one -> text.append(one).append('\n'));
+        from = here;
+      }
+    }
+    text.append(document.text(from, end));
+    List<String> after = whole ? viewport.removedLinesBefore(document.lineCount()) : List.of();
+    for (String one : after) {
+      if (!text.isEmpty() && text.charAt(text.length() - 1) != '\n') {
+        text.append('\n');
+      }
+      text.append(one).append('\n');
+    }
+    return text.toString();
   }
 
   // Appearance and behaviour
@@ -1003,7 +1135,7 @@ public final class EditorControl extends Region {
       return false;
     }
     tellHidden(selected.start(), selected.end(), false);
-    return TextClipboard.put(document.text(selected.start(), selected.end()));
+    return TextClipboard.put(textAsShown(selected.start(), selected.end()));
   }
 
   /** Does nothing if the text could not be copied. */

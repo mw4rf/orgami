@@ -31,7 +31,8 @@ final class BarActions extends Region {
   BarActions(Messages messages) {
     getStyleClass().add("time-actions");
     more.setText("…");
-    more.setAccessibleText(messages.text("history.more"));
+    // With what it shows, for who speaks to the computer.
+    more.setAccessibleText(messages.text("history.more") + "…");
     more.setTooltip(new Tooltip(messages.text("history.more")));
     more.getStyleClass().add("time-more");
     more.setVisible(false);
@@ -97,6 +98,11 @@ final class BarActions extends Region {
       more.getItems().setAll(hidden);
     }
     more.setVisible(!hidden.isEmpty());
+    for (Part part : parts) {
+      if (part.item() != null && !part.node().isManaged()) {
+        part.node().setVisible(false);
+      }
+    }
     double x = getWidth() - sum(inRow) + GAP - (hidden.isEmpty() ? 0 : width(more) + GAP);
     for (Part part : shown) {
       boolean there = inRow.contains(part);

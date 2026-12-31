@@ -1,12 +1,16 @@
 package orgami.app.editor;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -30,8 +34,13 @@ import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.VLineTo;
 import javafx.scene.text.Text;
 import orgami.app.controls.PageMeasures;
+import orgami.app.editor.LineMarks.Kind;
+import orgami.app.editor.LineMarks.Removed;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.Touch;
+import orgami.app.editor.MarkNodes.Beside;
+import orgami.app.editor.MarkNodes.Between;
+import orgami.app.editor.MarkNodes.Labels;
 import orgami.app.editor.text.Boundaries;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextChange;
@@ -70,6 +79,12 @@ final class Viewport extends Region {
 
   private static final int LEAST_DIGITS = 2;
 
+  /** Between the end of a line and its labels. */
+  private static final double LABEL_GAP = 12;
+
+  /** The height of the sign of a place where something was removed. */
+  private static final double GONE = 9;
+
   /** The digits that the width of a character is taken from. */
   private static final String UNIT = "0000000000";
 
@@ -77,7 +92,7 @@ final class Viewport extends Region {
   private static final PseudoClass BLOCK = PseudoClass.getPseudoClass("block");
 
   /** What the control knows and this draws. */
-  interface Model extends FoldMark.Folds, SignNodes.Signs {
+  interface Model extends FoldMark.Folds, SignNodes.Signs, MarkNodes.Words {
     Selection selection();
 
     /** What the caret and the selection have of a line, for its style. */
@@ -91,6 +106,9 @@ final class Viewport extends Region {
 
     /** Whether the keyboard writes here. */
     boolean focused();
+
+    /** Shows the lines without change that a fold hides. */
+    void showGap(int header);
   }
 
   /**
@@ -170,6 +188,28 @@ final class Viewport extends Region {
   /** Where the caret is to be on the screen, once that can be done; NaN for nowhere. */
   private double caretWanted = Double.NaN;
 
+  private LineMarks marks = LineMarks.NONE;
+
+  /** What stands between the lines, by the line below it, while the marks are the same. */
+  private final Map<Integer, Between> betweens = new HashMap<>();
+
+  /** The heights of these for the width that the text has. */
+  private final Map<Integer, Double> betweenHeights = new HashMap<>();
+
+  /** Those in use, from the top, each at its place. */
+  private final Set<Between> betweenShown = new HashSet<>();
+
+  private final Map<Integer, Labels> labels = new HashMap<>();
+
+  /** How many lines the passages have that were opened. */
+  private final Map<Removed, Integer> opened = new IdentityHashMap<>();
+
+  /** What is beside the text: a lane for the changes, and room for others. */
+  private final Pane margin = new Pane();
+
+  private final Path addedShape = shape("change-added");
+  private final Path addedLine = shape("change-added-line");
+
   /** Counts for the tests. */
   int layouts;
 
@@ -183,6 +223,11 @@ final class Viewport extends Region {
     rows.setManaged(false);
     selectionShape.setViewOrder(1);
     caretShape.setViewOrder(-1);
+    // The tint is behind what is selected, and the line that says the same is over all of it.
+    addedShape.setViewOrder(1.5);
+    addedLine.setViewOrder(-0.5);
+    margin.setManaged(false);
+    margin.setMouseTransparent(true);
     pageUnit.getStyleClass().add("page-unit");
     pageUnit.setManaged(false);
     pageUnit.setVisible(false);
@@ -203,7 +248,18 @@ final class Viewport extends Region {
           }
         });
     getChildren()
-        .addAll(currentLine, selectionShape, rows, gutter, caretShape, unit, vertical, horizontal);
+        .addAll(
+            currentLine,
+            addedShape,
+            selectionShape,
+            rows,
+            addedLine,
+            margin,
+            gutter,
+            caretShape,
+            unit,
+            vertical,
+            horizontal);
     // Not subscribe, which calls at once: the control is still being made.
     vertical.valueProperty().addListener((bar, old, now) -> scrollToFraction(now.doubleValue()));
     horizontal.valueProperty().addListener((bar, old, now) -> scrollToX(now.doubleValue()));
@@ -375,7 +431,460 @@ final class Viewport extends Region {
     invalidate();
   }
 
+  // Marks
+
+  /** Shows other marks. What is in sight stays where it is as far as it can. */
+  void setMarks(LineMarks newMarks) {
+    if (newMarks == marks) {
+      return;
+    }
+    keepingInPlace(() -> {
+      marks = newMarks;
+      opened.clear();
+      forgetNodes();
+    });
+  }
+
+  LineMarks marks() {
+    return marks;
+  }
+
+  /** Changes what stands between the lines, with the line of the caret where it was. */
+  private void keepingInPlace(Runnable change) {
+    refresh();
+    boolean atTop = top.line() == 0 && topOffset <= -headHeight;
+    RowView kept = shown.isEmpty() ? null : shownAt(model.selection().caret().line());
+    if (kept == null || kept.getLayoutY() < 0 || kept.getLayoutY() >= textHeight()) {
+      kept = shown.stream().filter(view -> view.getLayoutY() >= 0).findFirst().orElse(kept);
+    }
+    int line = kept == null ? -1 : kept.line();
+    double y = kept == null ? 0 : kept.getLayoutY();
+    change.run();
+    if (line >= 0 && !atTop) {
+      int row = rowOf(line);
+      setTop(row, viewOf(row).above() - y);
+    }
+    invalidate();
+  }
+
+  private void forgetNodes() {
+    for (Between between : betweens.values()) {
+      rows.getChildren().remove(between);
+    }
+    for (Labels one : labels.values()) {
+      rows.getChildren().remove(one);
+    }
+    betweens.clear();
+    labels.clear();
+    forgetHeights();
+  }
+
+  private void forgetHeights() {
+    betweenHeights.clear();
+    heights.clear();
+  }
+
+  private final class Openings implements MarkNodes.Opened {
+    @Override
+    public int lines(Removed removed) {
+      return opened.getOrDefault(removed, removed.first());
+    }
+
+    @Override
+    public void show(Removed removed, int lines) {
+      keepingInPlace(() -> {
+        opened.put(removed, lines);
+        for (int line : List.copyOf(betweens.keySet())) {
+          if (marks.at(line).removed().stream().anyMatch(one -> one == removed)) {
+            rows.getChildren().remove(betweens.remove(line));
+            betweenHeights.remove(line);
+          }
+        }
+      });
+    }
+  }
+
+  private final Openings openings = new Openings();
+
+  /** The header of the hidden lines whose words stand before a line, or -1. */
+  private int gapBefore(int line) {
+    int header = marks.gapBefore(line);
+    return header >= 0
+            && !document.isHidden(header)
+            && document.foldOf(header).equals(OptionalInt.of(line - 1))
+        ? header
+        : -1;
+  }
+
+  private boolean isGap(int header) {
+    return marks
+        .gapOf(header)
+        .filter(gap -> document.foldOf(header).equals(OptionalInt.of(gap.last())))
+        .isPresent();
+  }
+
+  /**
+   * What stands before a line, laid out, or null.
+   *
+   * @param line the number of lines for what stands after the last one
+   */
+  private Between betweenAt(int line) {
+    int gap = gapBefore(line);
+    List<Removed> removed = marks.at(line).removed();
+    if (gap < 0 && removed.isEmpty()) {
+      drop(line);
+      return null;
+    }
+    Between between = betweens.get(line);
+    if (between != null && between.gap != gap >= 0) {
+      drop(line);
+      between = null;
+    }
+    if (between == null) {
+      between =
+          new Between(
+              removed,
+              openings,
+              gap < 0 ? null : marks.gapOf(gap).orElseThrow().words(),
+              () -> model.showGap(gap),
+              model,
+              () -> {
+                betweenHeights.remove(line);
+                invalidate();
+              });
+      betweens.put(line, between);
+      rows.getChildren().add(between);
+      // Visible, or JavaFX would not style it, but away until it is placed.
+      between.relocate(0, -100_000);
+    }
+    between.measure(betweenWidth(line));
+    betweenHeights.put(line, between.getHeight());
+    return between;
+  }
+
+  private void drop(int line) {
+    Between old = betweens.remove(line);
+    if (old != null) {
+      rows.getChildren().remove(old);
+    }
+    betweenHeights.remove(line);
+  }
+
+  private double betweenHeight(int line) {
+    Between between = betweenAt(line);
+    return between == null ? 0 : between.getHeight();
+  }
+
+  /** The height of what stands before a line as it was laid out, or else a guess. */
+  private double guessedBetween(int line) {
+    if (gapBefore(line) < 0 && marks.at(line).removed().isEmpty()) {
+      return 0;
+    }
+    Double known = betweenHeights.get(line);
+    if (known != null) {
+      return known;
+    }
+    int lines = gapBefore(line) < 0 ? 0 : 1;
+    for (Removed removed : marks.at(line).removed()) {
+      lines += openings.lines(removed);
+    }
+    return lines * 1.4 * em();
+  }
+
+  /** Where what stands before a line starts: on a page with the text of its section. */
+  private double betweenLeft(int line) {
+    if (!page) {
+      return 0;
+    }
+    int beside = Math.min(line, document.lineCount() - 1);
+    int depth = styler.style(document, beside, Touch.NONE).frame().map(LineFrame::depth).orElse(0);
+    return PageMeasures.margin(em(), depth) + PageMeasures.side();
+  }
+
+  private double betweenWidth(int line) {
+    double left = betweenLeft(line);
+    return Math.max(MIN_WRAP_WIDTH, textWidth() - left - (page ? PageMeasures.side() : 0));
+  }
+
+  /** Lays out what stands above a row, below it and at its end. */
+  private void measureMarks(RowView view, int next) {
+    int line = view.line();
+    boolean between = marks.isBetween();
+    double above = between ? betweenHeight(line) : 0;
+    double below = 0;
+    List<LineMarks.Label> texts = marks.at(line).labels();
+    if (texts.isEmpty() || view.isAway()) {
+      Labels old = labels.remove(line);
+      if (old != null) {
+        rows.getChildren().remove(old);
+      }
+    } else {
+      Labels own =
+          labels.computeIfAbsent(
+              line,
+              _ -> {
+                Labels made = new Labels(texts, model, () -> keepingInPlace(this::forgetHeights));
+                rows.getChildren().add(made);
+                made.relocate(0, -100_000);
+                return made;
+              });
+      double room = textWidth() - (page ? view.pageX() + PageMeasures.side() : 0);
+      double left = room - view.endOfText() - LABEL_GAP;
+      if (!own.fit(left)) {
+        if (marks.isWriting()) {
+          own.squeeze(left);
+        } else {
+          own.wrap(room);
+          below = own.getHeight() + 2;
+        }
+      }
+    }
+    double tail = between && next == document.rowCount() ? betweenHeight(document.lineCount()) : 0;
+    view.setAround(above, below, tail);
+  }
+
+  /** Places what goes with a row that was placed. */
+  private void placeMarks(RowView view) {
+    double y = Math.round(view.getLayoutY());
+    int line = view.line();
+    if (view.above() > 0) {
+      placeBetween(line, y - view.above());
+    }
+    if (view.tail() > 0) {
+      placeBetween(document.lineCount(), y + view.getHeight() + view.labelsBelow());
+    }
+    Labels own = labels.get(line);
+    if (own != null) {
+      boolean below = view.labelsBelow() > 0;
+      double x = below ? view.startOfText() : view.endOfText() + LABEL_GAP;
+      double middle = view.middleOfVisualLine(view.visualLineCount() - 1);
+      own.relocate(
+          Math.round(view.getLayoutX() + x),
+          Math.round(y + (below ? view.getHeight() : middle - own.getHeight() / 2)));
+    }
+  }
+
+  private void placeBetween(int line, double y) {
+    Between between = betweens.get(line);
+    double left = page ? pageSide() + betweenLeft(line) : textLeft() - scrollX;
+    between.relocate(left, y);
+    betweenShown.add(between);
+  }
+
+  /** Draws the added text of the lines in sight, and the signs beside them. */
+  private void drawMarks() {
+    List<PathElement> tint = new ArrayList<>();
+    List<PathElement> under = new ArrayList<>();
+    List<Beside> signs = new ArrayList<>();
+    if (!marks.isEmpty()) {
+      for (RowView view : shown) {
+        drawAdded(view, tint, under);
+        drawBeside(view, signs);
+      }
+    }
+    addedShape.getElements().setAll(tint);
+    addedLine.getElements().setAll(under);
+    List<Node> nodes = margin.getChildren();
+    if (nodes.size() > signs.size()) {
+      nodes.subList(signs.size(), nodes.size()).clear();
+    }
+  }
+
+  private void drawAdded(RowView view, List<PathElement> tint, List<PathElement> under) {
+    if (view.isAway()) {
+      return;
+    }
+    RowText text = view.text();
+    for (int line = text.firstLine(); line <= text.lastLine(); line++) {
+      for (LineMarks.Range range : marks.at(line).added()) {
+        int length = text.content(line).length();
+        int from = text.start(line) + Math.min(range.start(), length);
+        int to = text.start(line) + Math.min(range.end(), length);
+        translate(view, view.range(from, to), tint);
+        translate(view, view.underline(from, to), under);
+      }
+    }
+  }
+
+  private void drawBeside(RowView view, List<Beside> signs) {
+    int first = view.line();
+    double y = view.getLayoutY();
+    if (marks.at(first).gone()) {
+      double at = view.above() > 0 ? y - view.above() + 2 : y - GONE / 2;
+      sign(signs, null, at, GONE, saidOfGone(first));
+    }
+    int lines = document.lineCount();
+    if (view.text().has(lines - 1) || next(rowOf(view.line())) == document.rowCount()) {
+      if (marks.at(lines).gone()) {
+        double end = y + view.getHeight() + view.labelsBelow();
+        sign(signs, null, view.tail() > 0 ? end + 2 : end - GONE, GONE, saidOfGone(lines));
+      }
+    }
+    int last = isGap(first) ? view.text().lastLine() : lastBehind(view);
+    boolean any = false;
+    boolean all = true;
+    for (int line = first; line <= last; line++) {
+      boolean inRow = view.text().has(line);
+      LineMarks.Mark mark = marks.at(line);
+      any |= mark.kind().isPresent() || !inRow && mark.gone();
+      all &= mark.kind().equals(Optional.of(Kind.ADDED)) && inRow;
+    }
+    if (any) {
+      double height = Math.max(3, view.getHeight() + view.labelsBelow());
+      sign(signs, all ? Kind.ADDED : Kind.CHANGED, y, height, said(view, all));
+    }
+  }
+
+  /** The last line that the fold of a row hides, or the last one of the row. */
+  private int lastBehind(RowView view) {
+    return document.foldOf(view.line()).orElse(view.text().lastLine());
+  }
+
+  private String said(RowView view, boolean all) {
+    StringBuilder text = new StringBuilder();
+    for (int line = view.line(); line <= view.text().lastLine() && text.length() < 1_000; line++) {
+      text.append(view.text().content(line), 0, Math.min(1_000, view.text().content(line).length()))
+          .append(' ');
+    }
+    String said =
+        model.text(
+            all ? "editor.marks.added" : "editor.marks.changed", MarkNodes.spoken(text.toString()));
+    // There may be no room for them at the end of the line.
+    return Stream.concat(
+            Stream.of(said),
+            marks.isWriting()
+                ? marks.at(view.line()).labels().stream().map(LineMarks.Label::spoken)
+                : Stream.empty())
+        .collect(Collectors.joining(", "));
+  }
+
+  /** What is displayed there says itself what it was. */
+  private String saidOfGone(int line) {
+    return model.text(
+        marks.at(line).removed().isEmpty() ? "editor.marks.gone" : "editor.marks.gone.here");
+  }
+
+  private void sign(List<Beside> signs, Kind kind, double y, double height, String said) {
+    List<Node> nodes = margin.getChildren();
+    if (signs.size() == nodes.size()) {
+      nodes.add(new Beside());
+    }
+    Beside sign = (Beside) nodes.get(signs.size());
+    sign.show(kind, said);
+    // On a page in the margin that its lines have; else between the numbers and the text.
+    double x = page ? pageSide() + 8 : textLeft() - Beside.WIDTH - 2;
+    sign.resizeRelocate(x, Math.round(y), Beside.WIDTH, Math.round(height));
+    signs.add(sign);
+  }
+
+  /** The signs in the margin, for the tests. */
+  List<Beside> besides() {
+    return margin.getChildren().stream().map(Beside.class::cast).toList();
+  }
+
+  /** What stands between the lines in sight, from the top. */
+  List<Between> betweenShown() {
+    return betweenShown.stream().sorted(Comparator.comparingDouble(Node::getLayoutY)).toList();
+  }
+
+  /** The labels of a line in sight, or null. */
+  Labels labelsOf(int line) {
+    return labels.get(line);
+  }
+
+  /** The passage under a point, if one is displayed there. */
+  Optional<Removed> removedAt(double x, double y) {
+    refresh();
+    return partAt(x, y)
+        .filter(MarkNodes.Block.class::isInstance)
+        .map(MarkNodes.Block.class::cast)
+        .map(MarkNodes.Block::removed);
+  }
+
+  private Optional<Node> partAt(double x, double y) {
+    for (Between between : betweenShown) {
+      if (between.getBoundsInParent().contains(x, y)) {
+        double inX = x - between.getLayoutX();
+        double inY = y - between.getLayoutY();
+        return between.parts().stream()
+            .filter(part -> part.getBoundsInParent().contains(inX, inY))
+            .findFirst();
+      }
+    }
+    for (RowView view : shown) {
+      Labels own = labels.get(view.line());
+      if (own != null) {
+        double inX = x - own.getLayoutX();
+        double inY = y - own.getLayoutY();
+        Optional<Node> label =
+            own.nodes().stream()
+                .filter(node -> node.getBoundsInParent().contains(inX, inY))
+                .findFirst();
+        if (label.isPresent()) {
+          return label;
+        }
+      }
+    }
+    return Optional.empty();
+  }
+
+  /** Does what a mark under a point does when it is pressed; false if there is none. */
+  boolean pressMark(double x, double y) {
+    refresh();
+    Optional<Node> part = partAt(x, y);
+    if (part.isPresent() && part.get() instanceof MarkNodes.Pressed pressed) {
+      if (pressed instanceof MarkNodes.Block block && !block.removed().opens()) {
+        return false;
+      }
+      pressed.press();
+      return true;
+    }
+    return false;
+  }
+
+  /** The lines that are displayed before a line, as they are copied; none if it is hidden. */
+  List<String> removedLinesBefore(int line) {
+    if (line < document.lineCount() && document.isHidden(line)
+        || line == document.lineCount() && document.isHidden(line - 1)) {
+      return List.of();
+    }
+    return marks.at(line).removed().stream()
+        .flatMap(one -> one.lines().stream().limit(openings.lines(one)))
+        .map(LineMarks.Former::text)
+        .toList();
+  }
+
+  /** Opens or closes the passages before a line that open; false if there is none. */
+  boolean pressRemovedAt(int line) {
+    List<Removed> opening = marks.at(line).removed().stream().filter(Removed::opens).toList();
+    for (Removed removed : opening) {
+      boolean closes = openings.lines(removed) > removed.first();
+      openings.show(removed, closes ? removed.first() : removed.lines().size());
+    }
+    return !opening.isEmpty();
+  }
+
+  /** Brings a line in view with what stands before it, away from the edges if it was not there. */
+  void showChange(int line) {
+    refresh();
+    document.reveal(line);
+    int row = rowOf(line);
+    RowView view = viewOf(row);
+    RowView there = shownAt(line);
+    double begin = there == null ? -1 : there.getLayoutY() - there.above();
+    double end = begin + view.unitHeight();
+    if (there == null || begin < 0 || end > textHeight()) {
+      setTop(row, -Math.min(textHeight() / 4, Math.max(0, textHeight() - view.unitHeight())));
+    }
+    invalidate();
+  }
+
   private void follow(TextChange change) {
+    marks = marks.follow(change.start().line(), change.oldEnd().line(), change.newEnd().line());
+    if (change.addedLines() != 0 && !labels.isEmpty()) {
+      labels.values().forEach(rows.getChildren()::remove);
+      labels.clear();
+    }
     if (change.start().equals(TextPoint.START) && document.end().equals(change.newEnd())) {
       widest = 0;
     }
@@ -427,7 +936,8 @@ final class Viewport extends Region {
     return styler.joins(document, line)
         && document.lineOfRow(row - 1) == line - 1
         && document.foldOf(line - 1).isEmpty()
-        && document.foldOf(line).isEmpty();
+        && document.foldOf(line).isEmpty()
+        && (!marks.isBetween() || marks.at(line).removed().isEmpty());
   }
 
   private int startOf(int row) {
@@ -469,7 +979,8 @@ final class Viewport extends Region {
     refresh();
     if (document.reveal(point.line()) || !isInSight(point.line())) {
       int row = rowOf(point.line());
-      setTop(row, viewOf(row).topOf(new TextPoint(point.line(), 0)));
+      RowView view = viewOf(row);
+      setTop(row, view.above() + view.topOf(new TextPoint(point.line(), 0)));
     }
     invalidate();
   }
@@ -479,7 +990,7 @@ final class Viewport extends Region {
    */
   private boolean isInSight(int line) {
     RowView view = shownAt(line);
-    if (view == null || line == view.line()) {
+    if (view == null || line == view.line() && view.above() == 0) {
       return view != null;
     }
     double y = view.getLayoutY() + view.topOf(new TextPoint(line, 0));
@@ -513,7 +1024,7 @@ final class Viewport extends Region {
     double y = -topOffset;
     int from = rowOf(top.line());
     y += heightOf(from, row) - heightOf(row, from);
-    return y + caretIn(viewOf(row)).getMinY();
+    return y + caretInUnit(viewOf(row)).getMinY();
   }
 
   void scrollToX(double x) {
@@ -550,7 +1061,7 @@ final class Viewport extends Region {
     }
     double line = fraction * document.rowCount();
     int row = Math.clamp((long) line, 0, document.rowCount() - 1);
-    setTop(row, (line - row) * viewOf(row).getHeight() - fraction * textHeight());
+    setTop(row, (line - row) * viewOf(row).unitHeight() - fraction * textHeight());
     if (fraction == 0) {
       topOffset = -before();
     }
@@ -563,7 +1074,7 @@ final class Viewport extends Region {
     int row = document.rowOfLine(shown.getFirst().line());
     double y = -topOffset;
     for (RowView view : shown) {
-      double height = view.getHeight();
+      double height = view.unitHeight();
       double found = (row - y / height) / (linesPerPixel - 1 / height);
       if (found <= y + height) {
         return Math.clamp(found / textHeight(), 0, 1);
@@ -708,6 +1219,18 @@ final class Viewport extends Region {
 
   /** The height of a row of a page as it was laid out, or else as its text lets expect it. */
   private double heightOfRow(int row, int next) {
+    double height = heightOfText(row, next);
+    if (marks.isBetween()) {
+      height += guessedBetween(document.lineOfRow(row));
+      if (next == document.rowCount()) {
+        height += guessedBetween(document.lineCount());
+      }
+    }
+    return height;
+  }
+
+  /** The same without what stands above the row and below the last one. */
+  private double heightOfText(int row, int next) {
     double known = knownHeight(row, next);
     if (known >= 0) {
       return known;
@@ -723,7 +1246,7 @@ final class Viewport extends Region {
 
   private void remember(RowText text, double height) {
     if (heightsFor != textWidth()) {
-      heights.clear();
+      forgetHeights();
       heightsFor = textWidth();
     }
     if (heights.size() > 2 * document.lineCount() + 100) {
@@ -768,7 +1291,7 @@ final class Viewport extends Region {
       double y = caretWanted;
       caretWanted = Double.NaN;
       int row = rowOf(model.selection().caret().line());
-      setTop(row, caretIn(viewOf(row)).getMinY() - y);
+      setTop(row, caretInUnit(viewOf(row)).getMinY() - y);
       placeRows();
     }
     if (followCaret) {
@@ -784,10 +1307,11 @@ final class Viewport extends Region {
       return;
     }
     RowView first = shown.getFirst();
-    boolean inSight = first.line() == 0 && first.getLayoutY() > 0;
+    double start = first.getLayoutY() - first.above();
+    boolean inSight = first.line() == 0 && start > 0;
     head.setVisible(inSight);
     if (inSight) {
-      head.resizeRelocate(pageSide(), first.getLayoutY() - headHeight, textWidth(), headHeight);
+      head.resizeRelocate(pageSide(), start - headHeight, textWidth(), headHeight);
       head.layout();
     }
   }
@@ -815,20 +1339,22 @@ final class Viewport extends Region {
     view.fill(
         text,
         stylesOf(text),
-        document.foldOf(line).isPresent(),
+        document.foldOf(line).isPresent() && !isGap(line),
         picturesOf(text),
         pictureWidth(),
         composing ? model.composition() : Composition.NONE,
         composing ? text.place(end) : 0);
     if (page) {
       view.measurePage(textWidth(), em());
-      remember(text, view.getHeight());
+      measureMarks(view, row + view.text().lastLine() - line + 1);
+      remember(text, view.getHeight() + view.labelsBelow());
       return view;
     }
     if (!view.isVisible()) {
       view.setVisible(true);
     }
     view.measure(isWrapping() ? textWidth() : RowView.NO_WRAP);
+    measureMarks(view, row + 1);
     return view;
   }
 
@@ -881,6 +1407,22 @@ final class Viewport extends Region {
           }
           return unused;
         });
+    if (!betweens.isEmpty() || !labels.isEmpty()) {
+      keepShownMarks();
+    }
+  }
+
+  /** Gives up the nodes of the marks that are out of sight; their heights stay known. */
+  private void keepShownMarks() {
+    betweens
+        .values()
+        .removeIf(between -> !betweenShown.contains(between) && rows.getChildren().remove(between));
+    Set<Integer> lines = new HashSet<>();
+    shown.forEach(view -> lines.add(view.line()));
+    labels
+        .entrySet()
+        .removeIf(entry ->
+            !lines.contains(entry.getKey()) && rows.getChildren().remove(entry.getValue()));
   }
 
   /** Moves the reference to the line that is at the top, and returns its row. */
@@ -891,22 +1433,22 @@ final class Viewport extends Region {
     } else if (page && (top.column() > 0 || joins(row))) {
       // An edit has made it a part of the paragraph above.
       row = startOf(row);
-      topOffset += viewOf(row).topOf(top);
+      topOffset += viewOf(row).above() + viewOf(row).topOf(top);
     }
     int last = startOf(document.rowCount() - 1);
     while (topOffset < 0 && row > 0) {
       row = startOf(row - 1);
-      topOffset += viewOf(row).getHeight();
+      topOffset += viewOf(row).unitHeight();
     }
-    while (row < last && topOffset >= viewOf(row).getHeight()) {
-      topOffset -= viewOf(row).getHeight();
+    while (row < last && topOffset >= viewOf(row).unitHeight()) {
+      topOffset -= viewOf(row).unitHeight();
       row = next(row);
     }
     if (row == 0) {
       topOffset = Math.max(topOffset, -headHeight);
     }
     if (row == last) {
-      topOffset = Math.min(topOffset, viewOf(row).getHeight());
+      topOffset = Math.min(topOffset, viewOf(row).unitHeight());
     }
     top = new TextPoint(document.lineOfRow(row), 0);
     return row;
@@ -915,6 +1457,7 @@ final class Viewport extends Region {
   /** Places the lines from a row down to the bottom and returns where the last one ends. */
   private double fill(int first) {
     shown.clear();
+    betweenShown.clear();
     double y = -topOffset;
     double bottom = textHeight();
     double left = textLeft() - scrollX;
@@ -922,9 +1465,10 @@ final class Viewport extends Region {
         row < document.rowCount() && (y < bottom || shown.isEmpty());
         row = next(row)) {
       RowView view = viewOf(row);
-      view.relocate(page ? pageSide() + view.pageX() : left, Math.round(y));
+      view.relocate(page ? pageSide() + view.pageX() : left, Math.round(y + view.above()));
+      placeMarks(view);
       shown.add(view);
-      y += view.getHeight();
+      y += view.unitHeight();
       if (!isWrapping()) {
         widest = Math.max(widest, view.getWidth());
       }
@@ -937,7 +1481,7 @@ final class Viewport extends Region {
     int row = rowOf(caret.line());
     int first = document.rowOfLine(shown.getFirst().line());
     int last = document.rowOfLine(shown.getLast().line());
-    Rectangle2D bar = caretIn(viewOf(row));
+    Rectangle2D bar = caretInUnit(viewOf(row));
     double height = textHeight();
     if (row < first || row > last) {
       boolean near = row >= first - shown.size() && row <= last + shown.size();
@@ -949,7 +1493,7 @@ final class Viewport extends Region {
         if (view.text().has(caret.line())) {
           break;
         }
-        y += view.getHeight();
+        y += view.unitHeight();
       }
       if (y + bar.getMinY() < 0) {
         topOffset += y + bar.getMinY();
@@ -1027,8 +1571,8 @@ final class Viewport extends Region {
     double visible = 0;
     double y = -topOffset;
     for (RowView view : shown) {
-      double end = y + view.getHeight();
-      visible += (Math.min(end, height) - Math.max(y, 0)) / view.getHeight();
+      double end = y + view.unitHeight();
+      visible += (Math.min(end, height) - Math.max(y, 0)) / view.unitHeight();
       y = end;
     }
     return visible;
@@ -1040,6 +1584,13 @@ final class Viewport extends Region {
     return view.caret(
             view.text().place(model.selection().caret()), model.caretUpstream(), composing())
         .getFirst();
+  }
+
+  /** The same from the top of what stands before the row. */
+  private Rectangle2D caretInUnit(RowView view) {
+    Rectangle2D bar = caretIn(view);
+    return new Rectangle2D(
+        bar.getMinX(), bar.getMinY() + view.above(), bar.getWidth(), bar.getHeight());
   }
 
   private boolean composing() {
@@ -1097,6 +1648,7 @@ final class Viewport extends Region {
     }
     selectionShape.getElements().setAll(outline);
     drawCurrentLine(view, selection);
+    drawMarks();
     drawNumbers(caret.line());
   }
 
@@ -1116,7 +1668,7 @@ final class Viewport extends Region {
     boolean on = numbers() != LineNumbers.OFF;
     // Text that is scrolled sideways goes behind the numbers.
     double edge = textLeft() - GUTTER_GAP / 4;
-    for (Node node : List.of(rows, selectionShape, caretShape)) {
+    for (Node node : List.of(rows, selectionShape, caretShape, addedShape, addedLine)) {
       if (on && !isWrapping()) {
         Rectangle clip = node.getClip() instanceof Rectangle old ? old : new Rectangle();
         clip.setX(edge);
@@ -1373,7 +1925,13 @@ final class Viewport extends Region {
         children.add(view.sign());
       }
       children.addAll(view.pictureNodes());
+      Labels own = labels.get(view.line());
+      if (own != null) {
+        children.addAll(own.nodes());
+      }
     }
+    betweenShown().forEach(between -> children.addAll(between.parts()));
+    children.addAll(margin.getChildren());
     return children;
   }
 }

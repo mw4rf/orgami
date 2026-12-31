@@ -146,7 +146,11 @@ final class MenuBars {
                 CommandId.FILTER_BY_TAG,
                 CommandId.FILTER_BY_TEXT),
             List.of(CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),
-            List.of(CommandId.SHOW_HISTORY),
+            List.of(
+                CommandId.SHOW_HISTORY,
+                CommandId.SHOW_CHANGES_SINCE,
+                CommandId.NEXT_CHANGE,
+                CommandId.PREVIOUS_CHANGE),
             List.of(CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),
             TagFilterActions.ALL,
             Stream.concat(

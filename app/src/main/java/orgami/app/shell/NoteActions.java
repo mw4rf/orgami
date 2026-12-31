@@ -21,6 +21,7 @@ import javafx.scene.Node;
 import javafx.util.Duration;
 import orgami.app.command.CommandId;
 import orgami.app.controls.DateTimePopover;
+import orgami.app.history.ChangeMarks;
 import orgami.app.history.PastView;
 import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
@@ -149,6 +150,8 @@ final class NoteActions {
   /** The earlier versions of the note, which stand where the editor does. */
   private final PastView past;
 
+  private final ChangeMarks marks;
+
   private final Runnable close;
   private SessionState state;
 
@@ -230,6 +233,7 @@ final class NoteActions {
 
   /**
    * @param versions finds the versions of a note
+   * @param changes what the marks of its changes need of the window
    * @param edit opens a note in the editor, then does something if it is there
    * @param close shows again what was shown before the editor
    */
@@ -244,6 +248,7 @@ final class NoteActions {
       Background background,
       Path home,
       VersionSource.Finder versions,
+      ChangeMarks.Host changes,
       BiConsumer<Path, Runnable> edit,
       Runnable close) {
     this.window = window;
@@ -279,6 +284,7 @@ final class NoteActions {
               }
             });
     past.reader().setImages(background, home);
+    this.marks = new ChangeMarks(past, editor, versions, background, messages, clock, changes);
     keepThePast();
     implementTextCommands();
     editor
@@ -305,6 +311,7 @@ final class NoteActions {
           if (!showing) {
             // Nothing goes on reading for a window that is not there.
             past.forget();
+            marks.forget();
           }
         });
     quiet.setOnFinished(_ -> saveByItself());
@@ -322,6 +329,7 @@ final class NoteActions {
       if (before.running().isPresent() && after.running().isEmpty()) {
         // There may be a new version, or the names of others.
         past.refresh();
+        marks.refresh();
       }
     });
     // The answer of a sheet comes after its end, and may be to give up the text.
@@ -369,6 +377,11 @@ final class NoteActions {
   /** The earlier versions of the note that is open. */
   PastView past() {
     return past;
+  }
+
+  /** What changed, marked in the text in sight. */
+  ChangeMarks marks() {
+    return marks;
   }
 
   /** The commands of the menu that change the text, while it has the keyboard. */
