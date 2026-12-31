@@ -66,7 +66,11 @@ final class SyncPages {
                         "ical-category", Field.words(IcalPreferences.Category.values())),
                     defaults.categories().stream().map(IcalPreferences.Category::word).toList())
                 .withOrg("org-icalendar-categories"),
-            Field.whole("ical.horizon_days", defaults.horizonDays())));
+            Field.whole("ical.horizon_days", defaults.horizonDays()),
+            Field.whole("ical.alarm_minutes", defaults.alarmMinutes())
+                .withOrg("org-icalendar-alarm-time"),
+            Field.flag("ical.description", defaults.description())
+                .withOrg("org-icalendar-include-body")));
   }
 
   private static Page reports() {

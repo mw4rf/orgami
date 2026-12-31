@@ -145,7 +145,11 @@ final class AppearancePages {
             Field.flag("dates.prefer_future", DATES.preferFuture())
                 .withOrg("org-read-date-prefer-future"),
             Field.choice(
-                "dates.start_on", "start-on", DatePreferences.StartOn.values(), DATES.startOn())));
+                "dates.start_on", "start-on", DatePreferences.StartOn.values(), DATES.startOn()),
+            Field.of(
+                "dates.shortcuts",
+                new Field.Order("date-shortcut", Field.words(DatePreferences.Shortcut.values())),
+                List.of())));
   }
 
   private static Page sidebar() {

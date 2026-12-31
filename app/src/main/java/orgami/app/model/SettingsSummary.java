@@ -97,7 +97,11 @@ public final class SettingsSummary {
             STANDARD.clock(),
             code("when_another_runs", given.clock().whenAnotherRuns()),
             flag("remove_zero", given.clock().removeZero()),
-            flag("out_when_done", given.clock().outWhenDone())),
+            flag("out_when_done", given.clock().outWhenDone()),
+            // A keyword is a word of the user.
+            given("in_state", given.clock().inState(), STANDARD.clock().inState()),
+            given("out_state", given.clock().outState(), STANDARD.clock().outState()),
+            code("at_quit", given.clock().atQuit())),
         section(
             "format",
             given.format(),
@@ -131,7 +135,8 @@ public final class SettingsSummary {
             code("clock", given.dates().clock()),
             flag("relative", given.dates().relative()),
             flag("prefer_future", given.dates().preferFuture()),
-            code("start_on", given.dates().startOn())),
+            code("start_on", given.dates().startOn()),
+            count("shortcuts", given.dates().shortcuts())),
         section(
             "property",
             given.properties(),
@@ -167,7 +172,9 @@ public final class SettingsSummary {
             STANDARD.search(),
             given("group_by", given.search().groupBy(), STANDARD.search().groupBy()),
             code("kind", given.search().kind()),
-            flag("preview", given.search().preview())),
+            flag("preview", given.search().preview()),
+            code("case", given.search().letterCase()),
+            flag("ignore_accents", given.search().ignoreAccents())),
         section(
             "command_palette",
             given.commandPalette(),
@@ -215,7 +222,8 @@ public final class SettingsSummary {
             count("targets", given.refile().targets()),
             code("position", given.refile().position()),
             code("show_path", given.refile().showPath()),
-            flag("done_headings", given.refile().doneHeadings())),
+            flag("done_headings", given.refile().doneHeadings()),
+            flag("remember_recent", given.refile().rememberRecent())),
         section(
             "archive",
             given.archive(),
@@ -265,7 +273,12 @@ public final class SettingsSummary {
             flag("sound", given.notifications().sound()),
             flag("banner", given.notifications().banner()),
             Fact.of("missed_days", given.notifications().missedDays()),
-            Fact.of("most_at_once", given.notifications().mostAtOnce())),
+            Fact.of("most_at_once", given.notifications().mostAtOnce()),
+            given(
+                "quiet_hours",
+                given.notifications().quietHours(),
+                STANDARD.notifications().quietHours()),
+            count("snooze", given.notifications().snooze())),
         section(
             "menu_bar",
             given.menuBar(),
@@ -293,7 +306,9 @@ public final class SettingsSummary {
             flag("include_holidays", given.ical().includeHolidays()),
             count("dates", given.ical().dates()),
             count("categories", given.ical().categories()),
-            Fact.of("horizon_days", given.ical().horizonDays())),
+            Fact.of("horizon_days", given.ical().horizonDays()),
+            Fact.of("alarm_minutes", given.ical().alarmMinutes()),
+            flag("description", given.ical().description())),
         section(
             "report",
             given.report(),
