@@ -1,6 +1,5 @@
 package orgami.app.journal;
 
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,7 +37,7 @@ import orgami.store.LogValue;
  * <p>It shows what {@link #show} gives it and writes nothing. The day, and what may happen while a
  * text is edited, belong to its {@link Owner}. Used on the JavaFX Application Thread.
  */
-public final class JournalPage extends Region {
+public final class JournalPage extends Region implements PaneHost {
   private static final Log LOG = Log.of(JournalPage.class);
   private static final PseudoClass STACKED = PseudoClass.getPseudoClass("stacked");
 
@@ -65,7 +64,7 @@ public final class JournalPage extends Region {
   }
 
   /** What the page asks of the window. */
-  public interface Owner extends PagePane.Owner {
+  public interface Owner {
     /** Goes to a day, once the text that is edited may be left. */
     void goTo(LocalDate day);
 
@@ -143,6 +142,7 @@ public final class JournalPage extends Region {
       Messages messages,
       Commands commands,
       Supplier<LocalDateTime> clock,
+      PagePane.Owner paneOwner,
       Owner owner) {
     this.messages = messages;
     this.owner = owner;
@@ -190,7 +190,7 @@ public final class JournalPage extends Region {
                 owner.showEvent(event.event(), place);
               }
             });
-    pane = new PagePane(background, messages, owner);
+    pane = new PagePane(background, messages, paneOwner);
     pane.setHome(
         new PageView.Where(
             messages.text("topbar.tab.show-journal"), () -> select(OptionalInt.empty())));
@@ -233,7 +233,7 @@ public final class JournalPage extends Region {
     editor.ifPresentOrElse(pane::showEditor, this::showText);
   }
 
-  /** The events have changed. */
+  @Override
   public void showEvents() {
     if (asked != null) {
       load();
@@ -367,11 +367,6 @@ public final class JournalPage extends Region {
     column.tick();
   }
 
-  /** What links to what has been found for the state that is shown. */
-  public void showLinks() {
-    pane.showLinks();
-  }
-
   // --- The selected line -----------------------------------------------------
 
   private void select(OptionalInt wanted) {
@@ -428,12 +423,12 @@ public final class JournalPage extends Region {
     return selected.map(Selected::entry);
   }
 
-  /** The file of the page; nothing if there is no page. */
-  public Optional<Path> file() {
-    return pane.asked().map(PageSubject::file);
+  @Override
+  public List<EntryInfo> selectedEntries() {
+    return entry().stream().toList();
   }
 
-  /** What a popover about the selection is shown beside. */
+  @Override
   public Node selectedNode() {
     return column.selectedNode();
   }
@@ -443,6 +438,12 @@ public final class JournalPage extends Region {
     return Optional.ofNullable(lines);
   }
 
+  @Override
+  public Node node() {
+    return this;
+  }
+
+  @Override
   public PagePane pane() {
     return pane;
   }
@@ -457,11 +458,18 @@ public final class JournalPage extends Region {
     column.list().requestFocus();
   }
 
+  @Override
+  public void focusContent() {
+    focusLines();
+  }
+
   /** Whether the lines and the page that were asked for are in sight. */
+  @Override
   public boolean isReady() {
     return !busy && lines != null && pane.isReady();
   }
 
+  @Override
   public boolean hasFailed() {
     return failed || pane.hasFailed();
   }
