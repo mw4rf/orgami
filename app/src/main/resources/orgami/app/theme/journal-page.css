@@ -527,6 +527,73 @@
     -fx-text-fill: -og-text-secondary;
 }
 
+/* The properties of the day: words until one is changed. */
+.journal-properties {
+    -fx-hgap: 12px;
+    -fx-vgap: 0;
+    -fx-row-valignment: baseline;
+}
+
+.journal-property {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 4px;
+}
+
+.journal-property-place {
+    -fx-alignment: baseline-left;
+}
+
+.journal-property-name {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.journal-property-value {
+    -fx-alignment: baseline-left;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5px;
+    -fx-text-fill: -og-text;
+    -fx-padding: 2px 5px 2px 4px;
+}
+
+.journal-property-value:missing {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.journal-property-value:invalid {
+    -fx-text-fill: -og-notice;
+}
+
+.journal-property-value:waiting {
+    -fx-opacity: 0.6;
+}
+
+.button.journal-property-value:hover {
+    -fx-background-color: -og-hover;
+}
+
+.button.journal-property-value:disabled {
+    -fx-opacity: 1;
+}
+
+.button.journal-property-value:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -1px;
+    -fx-border-radius: 6px;
+}
+
+.journal-property-place > .property-editor {
+    -fx-alignment: baseline-left;
+    -fx-pref-width: 11em;
+    -fx-padding: 2px;
+}
+
+.journal-property-place > .property-editor:long {
+    -fx-pref-width: 24em;
+}
+
 /* The row is a line of the note until it has the keyboard. */
 .journal-add-row {
     -fx-padding: 6px 20px 14px 20px;

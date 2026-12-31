@@ -83,6 +83,7 @@ public enum CommandId {
   TOGGLE_IMAGES(""),
   LINK_TO_NOTE(""),
   LINK_TO_DAY_NOTE(""),
+  EDIT_DAY_PROPERTIES(""),
   NEW_NOTE(""),
   OPEN_DAILY_NOTE(""),
   ADD_TO_DAILY_NOTE(""),

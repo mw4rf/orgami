@@ -74,6 +74,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Open in Editor | `Cmd-E` | `open-in-editor` |
 | Link to a Note… | none | `link-to-note` |
 | Link to the Note of the Day | none | `link-to-day-note` |
+| Edit the Properties of the Day | none | `edit-day-properties` |
 | Clock In | none | `clock-in` |
 | Clock Out | none | `clock-out` |
 | Cancel Clock | none | `clock-cancel` |
@@ -86,6 +87,10 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Promote | none | `promote` |
 | Demote | none | `demote` |
 | Delete Entry… | none | `delete-entry` |
+
+At the head of the note of a day, Tab goes from one of the properties of the day to the next, after the links and
+the menu of the note and before its text. Enter or Space opens the editor of the value; there Enter writes, Tab
+writes and goes on, and Escape gives the change up.
 
 **Format**, in the note editor and in a page that is being written
 

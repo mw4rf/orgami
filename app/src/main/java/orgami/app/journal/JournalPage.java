@@ -1059,12 +1059,21 @@ public final class JournalPage extends Region implements PaneHost {
     if (chosen == JournalLevel.ALL) {
       return days.isReady();
     }
-    return !busy && (shown.get().isPresent() || failed) && marker.isReady() && pane.isReady();
+    return !busy
+        && (shown.get().isPresent() || failed)
+        && marker.isReady()
+        && pane.isReady()
+        && (note == null || note.isReady());
   }
 
   @Override
   public boolean hasFailed() {
-    return failed || unmarked || pane.hasFailed() || days.hasFailed() || under.hasFailed();
+    return failed
+        || unmarked
+        || pane.hasFailed()
+        || days.hasFailed()
+        || under.hasFailed()
+        || note != null && note.hasFailed();
   }
 
   // --- Layout ----------------------------------------------------------------

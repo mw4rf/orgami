@@ -1020,6 +1020,16 @@ public final class Workbench {
             () -> state,
             new JournalLines.Surroundings(
                 this::leavePane, inJournal, ready, selected.getReadOnlyProperty()));
+    new JournalProperties(
+        journalPage,
+        journalNote,
+        background,
+        messages,
+        commands,
+        notebook,
+        session,
+        new JournalProperties.Surroundings(
+            this::leavePane, notes::saveBefore, inJournal, ready, window.journalLevelProperty()));
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,

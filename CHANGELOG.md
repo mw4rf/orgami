@@ -12,6 +12,8 @@ until you change it.
 
 - **The Journal layout.** One page at a time under three tabs: the journal of a day with its lines and its note,
   the agenda, and a wiki of the notes. It is the layout at first (`ui.layout = "journal"`).
+- **Properties of the day.** The values that you name in `notes.daily.properties` stand at the head of the note of
+  each day, and are filled in there. They are Org properties of the note.
 - **Pages.** An entry or a note is shown as a text to read, whose boxes can be checked and whose links can be
   followed. It is written where it is read: a click in the text puts the caret there, and the page saves by
   itself. What is written is the Org text, and the file keeps its lines.
