@@ -597,12 +597,18 @@ class PageChangesTest {
     Node bar = fx(() -> scene.getRoot().lookup(style));
     fx(() -> {
       double end = scene.getWidth();
-      for (Node node : bar.lookupAll(".button, .toggle-button, .label, .choice-button")) {
-        if (NoteWindow.isInSight(node)) {
-          double right = node.localToScene(node.getLayoutBounds()).getMaxX();
-          assertTrue(right <= end + 0.5, node + " ends at " + right + " of " + end);
+      int seen = 0;
+      // One class at a time: a lookup takes no list of selectors, and finds nothing with one.
+      for (String kind : List.of(".button", ".toggle-button", ".label", ".choice-button")) {
+        for (Node node : bar.lookupAll(kind)) {
+          if (NoteWindow.isInSight(node)) {
+            seen++;
+            double right = node.localToScene(node.getLayoutBounds()).getMaxX();
+            assertTrue(right <= end + 0.5, node + " ends at " + right + " of " + end);
+          }
         }
       }
+      assertTrue(seen > 2, style + " has " + seen + " parts in sight");
       return null;
     });
   }
