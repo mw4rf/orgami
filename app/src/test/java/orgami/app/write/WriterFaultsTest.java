@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,8 +34,11 @@ import orgami.engine.preferences.Preferences;
 import orgami.store.FaultyDrive;
 import orgami.store.FaultyDrive.Fault;
 import orgami.store.FaultyDrive.Trouble;
+import orgami.store.FileSnapshot;
 import orgami.store.Refusal;
+import orgami.store.VersionRequests;
 import orgami.store.WriteCoordinator;
+import orgami.store.WriteRequest;
 import orgami.store.WriteResult;
 import orgami.store.WriteResult.Holds;
 
@@ -84,6 +88,26 @@ class WriterFaultsTest {
         }
         Capture.Ready ready = rehearsal.ready().orElseThrow();
         return Told.of(desk.<Outcome>ask(done -> desk.writer.write(ready, done)));
+      }
+    },
+    RESTORE_VERSION {
+      @Override
+      Told run(WriterDesk desk) {
+        FileSnapshot shown = desk.current(FaultyDrive.ORG.resolve("a.org"));
+        WriteRequest request =
+            VersionRequests.wholeFile(
+                shown.path(),
+                "intro\n* Keep\n* A2\nBefore.\n* A1\n".getBytes(StandardCharsets.UTF_8),
+                shown.content().fingerprint().orElseThrow());
+        return Told.of(desk.<Outcome>ask(done -> desk.writer.restore(shown.path(), request, done)));
+      }
+    },
+    RESTORE_ENTRY {
+      @Override
+      Told run(WriterDesk desk) {
+        WriteRequest request = desk.restoring("a.org", "* Keep\n* A2\nBefore.\n** Child\n", 1);
+        return Told.of(
+            desk.<Outcome>ask(done -> desk.writer.restore(request.file(), request, done)));
       }
     },
     /** A pair by itself. */

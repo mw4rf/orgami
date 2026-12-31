@@ -1,11 +1,14 @@
 package orgami.app.write;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -28,7 +31,16 @@ import orgami.app.write.Outcome.Blocked;
 import orgami.app.write.Outcome.Obstacle;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NewEntry;
+import orgami.engine.operations.RestoreEntry;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.settings.SettingsReader;
+import orgami.engine.write.OperationRequests;
+import orgami.orgcore.text.SourceText;
+import orgami.store.Fingerprint;
+import orgami.store.Preview;
+import orgami.store.VersionRequests;
+import orgami.store.WriteRequest;
 
 /**
  * How long a capture or a change that was rehearsed may be written: as long as what it was made
@@ -90,6 +102,31 @@ class RehearsalTest {
     preferences(settings);
     session.refresh();
     TestWorkspace.await(session, state -> state.phase() instanceof Ready && followed.test(state));
+  }
+
+  @Test
+  void aVersionIsOnlyShownUnderADryRun() {
+    change("[safety]\ndry_run = true\n", state -> state.preferences().safety().dryRun());
+    byte[] version = "* Before\n".getBytes(StandardCharsets.UTF_8);
+    Fingerprint compared = Fingerprint.of(BEFORE.getBytes(StandardCharsets.UTF_8));
+    SettingsReader reader = new SettingsReader(Preferences.DEFAULTS);
+    RestoreEntry entry =
+        new RestoreEntry(
+            reader.read(file, SourceText.of("* Before\n")).document(),
+            0,
+            reader.read(file, SourceText.of(BEFORE)).document());
+    Path deleted = file.resolveSibling("deleted.org");
+    for (WriteRequest request :
+        List.of(
+            VersionRequests.wholeFile(file, version, compared),
+            new OperationRequests(Preferences.DEFAULTS, Clock.systemUTC()).onFile(entry, file),
+            VersionRequests.deletedFile(deleted, version))) {
+      Outcome outcome = ask(done -> session.writer().restore(request.file(), request, done));
+      Outcome.Rehearsed rehearsed = assertInstanceOf(Outcome.Rehearsed.class, outcome);
+      assertInstanceOf(Preview.Change.class, rehearsed.preview());
+      assertEquals(BEFORE, files.read(file));
+      assertFalse(Files.exists(deleted));
+    }
   }
 
   private void assertRefused(Capture.Ready old) {
