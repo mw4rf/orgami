@@ -40,6 +40,11 @@ public enum Icon {
       "M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z M8 2.5v11 M8 5.2h4.7 M8 8h5.4"
           + " M8 10.8h4.7"),
   LIST("M3 4.5h.4 M6 4.5h7 M3 8h.4 M6 8h7 M3 11.5h.4 M6 11.5h7"),
+  /** Two links of a chain. */
+  LINK(
+      "M6.8 9.2a2.5 2.5 0 0 0 3.6 0l2.2-2.2a2.5 2.5 0 0 0-3.6-3.6l-1 1"
+          + " M9.2 6.8a2.5 2.5 0 0 0-3.6 0l-2.2 2.2a2.5 2.5 0 0 0 3.6 3.6l1-1"),
+  CLOCK("M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z M8 5v3.2l2.3 1.4"),
   /** A sheet with lines: a note. */
   NOTE("M3.5 2.5h9v11h-9z M6 5.5h4 M6 8h4 M6 10.5h2"),
   /** An arrow that goes down into a tray: what is captured. */

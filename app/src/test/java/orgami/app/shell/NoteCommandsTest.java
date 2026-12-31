@@ -1339,7 +1339,7 @@ class NoteCommandsTest {
     note = new NoteWindow(files, "* a\n| x | y |\n", "");
     assertTrue(NoteWindow.fx(() -> format().stream().allMatch(MenuItem::isDisable)));
     openPassage(Extent.SECTION);
-    assertEquals(14, format().size());
+    assertEquals(17, format().size());
     assertTrue(NoteWindow.fx(() -> format().stream().noneMatch(MenuItem::isDisable)));
     put("| x | y|> |\n");
     for (var step :
@@ -1515,6 +1515,6 @@ class NoteCommandsTest {
     note = new NoteWindow(files, "* a\nx\n".getBytes(StandardCharsets.UTF_8), "", language);
     Set<String> names =
         NoteWindow.fx(() -> format().stream().map(MenuItem::getText).collect(Collectors.toSet()));
-    assertEquals(14, names.size());
+    assertEquals(17, names.size());
   }
 }
