@@ -404,7 +404,14 @@ final class PreferencesDecoder {
   }
 
   private static DatePreferences dates(TableReader in) {
-    return new DatePreferences();
+    DatePreferences defaults = DatePreferences.DEFAULTS;
+    return new DatePreferences(
+        in.word("format", defaults.format(), DatePreferences.Format.values()),
+        in.word("clock", defaults.clock(), DatePreferences.Clock.values()),
+        in.flag("relative", defaults.relative()),
+        in.whole("past_days_counted", defaults.pastDaysCounted(), 0, 365),
+        in.flag("prefer_future", defaults.preferFuture()),
+        in.word("start_on", defaults.startOn(), DatePreferences.StartOn.values()));
   }
 
   private static List<TypedProperty> properties(TableReader root) {
@@ -984,7 +991,14 @@ final class PreferencesDecoder {
   }
 
   private static FontPreferences fonts(TableReader in) {
-    return new FontPreferences();
+    FontPreferences defaults = FontPreferences.DEFAULTS;
+    return new FontPreferences(
+        in.text("interface", defaults.text(), TextRule.ANY),
+        in.text("monospace", defaults.monospace(), TextRule.ANY),
+        in.text("editor", defaults.editor(), TextRule.ANY),
+        in.decimal("editor_scale", defaults.editorScale(), 0.5, 3),
+        in.decimal("editor_line_spacing", defaults.editorLineSpacing(), 0, 2),
+        in.decimal("page_line_spacing", defaults.pageLineSpacing(), 0, 2));
   }
 
   private static SidebarPreferences sidebar(TableReader in) {

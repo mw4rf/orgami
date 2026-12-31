@@ -98,6 +98,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     WHOLE_NUMBER_FROM("a whole number, at least {0}"),
     WHOLE_NUMBER_BETWEEN("a whole number from {0} to {1}"),
     POSITIVE_NUMBER("a number greater than 0"),
+    NUMBER_BETWEEN("a number from {0} to {1}"),
     TEXT("a text"),
     TEXT_NOT_EMPTY("a text that is not empty"),
     ONE_CHARACTER("one character"),
@@ -152,6 +153,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     TRUE_ONLY("expected true; leave the key out otherwise"),
     NO_OUTLINE("only a file and a date tree have an outline"),
     NO_STYLESHEET("there is no such file, nothing is read from it"),
+    NO_FONT("orgami cannot use the font {0} here, the built-in one is used instead"),
     NO_PALETTE(
         "there is no palette {0} and no file {1}, the colours of the layout are used instead"),
     PALETTE_UNREADABLE("the file {0} cannot be read, the colours of the layout are used instead"),

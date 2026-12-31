@@ -286,6 +286,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `schedule-startup-logreschedule` | F05 | Date given: #+STARTUP: logreschedule. |
 | `schedule-twice` | F05 | Date given twice: the second record goes above the first. |
 | `schedule-typed-duration` | F05 | Prompt: a range typed as 23:00+2, which passes midnight, gives 25:00. |
+| `schedule-typed-future-day` | F05 | Prompt: a month and a day that are past: those of next year. |
+| `schedule-typed-past-day` | F05 | Prompt: the same with `dates.prefer_future = false`: those of this year. |
 | `schedule-typed-keeps-range` | F05 | Prompt: the same with a time range. |
 | `schedule-typed-keeps-time` | F05 | Prompt: the prompt proposes the old time, and a day chosen in the calendar keeps it. |
 | `schedule-typed-range` | F05 | Prompt: a range typed as 9:00-10:30. |

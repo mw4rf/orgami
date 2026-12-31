@@ -41,6 +41,8 @@
     (org-id-method)
     (org-id-link-to-org-use-id orgami-oracle--boolean "ids.link_with_id")
     (org-startup-folded)
+    (org-read-date-prefer-future orgami-oracle--boolean "dates.prefer_future")
+    (org-agenda-timegrid-use-ampm)
     (org-global-properties)
     (org-use-property-inheritance)
     (org-deadline-warning-days)

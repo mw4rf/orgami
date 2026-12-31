@@ -107,6 +107,24 @@ final class TableReader {
         .orElse(fallback);
   }
 
+  /** Reads a number with or without decimals, between two limits that are allowed too. */
+  double decimal(String key, double fallback, double min, double max) {
+    Phrase expected = Phrase.of(Kind.NUMBER_BETWEEN, plain(min), plain(max));
+    return node(key)
+        .flatMap(node ->
+            node.plain() instanceof Number number
+                    && number.doubleValue() >= min
+                    && number.doubleValue() <= max
+                ? Optional.of(number.doubleValue())
+                : this.<Double>mismatch(path.key(key), node, expected))
+        .orElse(fallback);
+  }
+
+  /** Returns a limit as a user writes it: 3 and not 3.0. */
+  private static String plain(double number) {
+    return number == Math.rint(number) ? Long.toString((long) number) : Double.toString(number);
+  }
+
   String text(String key, String fallback, TextRule rule) {
     return text(key, rule).orElse(fallback);
   }

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.DatePreferences;
 import orgami.engine.preferences.FormatPreferences;
 import orgami.engine.preferences.HabitPreferences;
 import orgami.engine.preferences.LogMode;
@@ -137,6 +138,10 @@ class OrgDefaultsTest {
 
     org.put("org-id-link-to-org-use-id", flag(preferences.ids().linkWithId()));
     org.put("org-startup-folded", new Symbol(preferences.startup().folded().word()));
+    org.put("org-read-date-prefer-future", flag(preferences.dates().preferFuture()));
+    org.put(
+        "org-agenda-timegrid-use-ampm",
+        flag(preferences.dates().clock() == DatePreferences.Clock.HOURS_12));
     org.put("org-global-properties", list(preferences.properties()));
     org.put("org-use-property-inheritance", list(preferences.properties()));
 

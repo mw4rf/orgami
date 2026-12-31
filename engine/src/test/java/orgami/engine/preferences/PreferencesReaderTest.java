@@ -167,7 +167,13 @@ class PreferencesReaderTest {
             DurationPreferences.DEFAULTS,
             new IdPreferences(IdPreferences.Ensure.TOUCHED, IdPreferences.LetterCase.UPPER, true),
             new StartupPreferences(StartupPreferences.Folding.CONTENT),
-            DatePreferences.DEFAULTS,
+            new DatePreferences(
+                DatePreferences.Format.ISO,
+                DatePreferences.Clock.HOURS_12,
+                false,
+                0,
+                false,
+                DatePreferences.StartOn.TOMORROW),
             List.of(
                 new TypedProperty(
                     "Area", "Surface", TypedProperty.Type.DECIMAL, List.of(), true, true),
@@ -321,7 +327,7 @@ class PreferencesReaderTest {
                 "moss",
                 InterfacePreferences.Layout.PLANNER,
                 2.0,
-                FontPreferences.DEFAULTS,
+                new FontPreferences("Serif", "SansSerif", "Monospaced", 1.5, 0.5, 2),
                 false,
                 false,
                 Optional.of("Cmd-Shift-N"),

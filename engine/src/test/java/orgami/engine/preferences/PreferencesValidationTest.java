@@ -164,6 +164,17 @@ safety.backup_keep_days = 0         | 1:27: safety.backup_keep_days: expected a 
 safety.backup_keep_count = 0        | 1:28: safety.backup_keep_count: expected a whole number, at least 1, found 0
 ui.font_scale = 0                   | 1:17: ui.font_scale: expected a number greater than 0, found 0
 ui.font_scale = inf                 | 1:17: ui.font_scale: expected a number greater than 0, found Infinity
+dates.format = "long"               | 1:16: dates.format: expected "text", "iso" or "numeric", found the text "long"
+dates.clock = "12"                  | 1:15: dates.clock: expected "24h" or "12h", found the text "12"
+dates.relative = "no"               | 1:18: dates.relative: expected true or false, found the text "no"
+dates.past_days_counted = 366       | 1:27: dates.past_days_counted: expected a whole number from 0 to 365, found 366
+dates.prefer_future = "time"        | 1:23: dates.prefer_future: expected true or false, found the text "time"
+dates.start_on = "monday"           | 1:18: dates.start_on: expected "today" or "tomorrow", found the text "monday"
+ui.fonts.interface = 1              | 1:22: ui.fonts.interface: expected a text, found 1
+ui.fonts.editor_scale = 0.4         | 1:25: ui.fonts.editor_scale: expected a number from 0.5 to 3, found 0.4
+ui.fonts.editor_scale = nan         | 1:25: ui.fonts.editor_scale: expected a number from 0.5 to 3, found NaN
+ui.fonts.editor_line_spacing = -1   | 1:32: ui.fonts.editor_line_spacing: expected a number from 0 to 2, found -1
+ui.fonts.page_line_spacing = 2.1    | 1:30: ui.fonts.page_line_spacing: expected a number from 0 to 2, found 2.1
 shortcuts."" = "x"                  | 1:1: shortcuts."": expected as key a text that is not empty
 refile.targets = [{ scope = "workspace", max_level = 0 }] | 1:54: refile.targets[0].max_level: expected a whole number, at least 1, found 0
 view = [{ name = "V", key = "a b", block = [{ query = "q" }] }] | 1:29: view[0].key: expected one character or more, without space, found the text "a b"
