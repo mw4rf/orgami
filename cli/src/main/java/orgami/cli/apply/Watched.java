@@ -12,7 +12,7 @@ import orgami.orgcore.text.SourceText;
  *
  * <p>For one request, which is planned and looked at by one thread.
  */
-final class Watched implements Operation {
+final class Watched implements Operation, Watch {
   /** What the operation answered to a text. */
   record Answer(SourceText text, Outcome outcome) {}
 
@@ -23,8 +23,8 @@ final class Watched implements Operation {
     this.operation = operation;
   }
 
-  /** Empty if the operation was not asked: the file or the entry was the obstacle. */
-  Optional<Answer> last() {
+  @Override
+  public Optional<Answer> last() {
     return last;
   }
 

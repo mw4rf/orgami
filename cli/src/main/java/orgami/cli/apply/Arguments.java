@@ -173,8 +173,23 @@ final class Arguments {
     return text.or(() -> file.map(path -> read(name + "-file", path)));
   }
 
+  /** Returns the content of the file that an option names, as it is. */
+  byte[] requiredBytes(String name) {
+    Path file = path(name).orElseThrow(() -> Stopped.wrong(name + " is expected"));
+    try {
+      return Files.readAllBytes(file);
+    } catch (IOException e) {
+      throw unreadable(name, e);
+    }
+  }
+
   String requiredText(String name) {
     return text(name).orElseThrow(() -> Stopped.wrong(name + " or " + name + "-file is expected"));
+  }
+
+  private static Stopped unreadable(String option, IOException e) {
+    return Stopped.wrong(
+        "the file of " + option + " cannot be read: " + e.getClass().getSimpleName());
   }
 
   private static String read(String option, Path file) {
@@ -186,8 +201,7 @@ final class Arguments {
     } catch (CharacterCodingException e) {
       throw Stopped.wrong("the file of " + option + " is not valid UTF-8");
     } catch (IOException e) {
-      throw Stopped.wrong(
-          "the file of " + option + " cannot be read: " + e.getClass().getSimpleName());
+      throw unreadable(option, e);
     }
   }
 
