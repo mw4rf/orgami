@@ -163,6 +163,8 @@ class PageAidsTest {
 
   private void select(String title) {
     HeadlessFx.click(scene, () -> line(title));
+    // A selected line keeps the note of the day; Enter opens its page (M14-T08).
+    HeadlessFx.type(KeyCode.ENTER);
     HeadlessFx.waitUntil(
         "selected",
         () ->
