@@ -1151,3 +1151,35 @@ preview_lines = 4                            # 1 to 20
   colours of `tags.color`.
 - `calendar.default_view`, once in the file, wins over `agenda.default_span`; the layouts
   `journal` and `planner` open on today and use neither at the start.
+
+### 15.10 Weekends and the working day of the calendar (M13-T13)
+
+```toml
+[calendar]
+weekend_days = ["saturday", "sunday"] # "monday" … "sunday"; [] = none (org-agenda-weekend-days)
+shade_weekends = false                # light tint on those days: hours, month, year, small month
+
+[calendar.hours]
+only_working_day = false              # only agenda.day_start_hour to agenda.day_end_hour
+
+[calendar.week]
+show_weekends = true                  # false: the week leaves out weekend_days
+
+[calendar.month]
+show_weekends = true                  # false: the month has no column for weekend_days
+```
+
+- If all seven days are weekend days, `show_weekends = false` hides nothing. The view of a
+  few days never leaves out a day. The list view has no shade.
+- Entries on a hidden day stay reachable in the day view and the list, and in the month if
+  the month shows weekends. Previous and next still move by seven days, and the title names
+  the whole week. A date on a hidden day keeps its week on screen, with nothing selected.
+  The keys pass over hidden days; no entry can be dropped on one.
+- With `calendar.month.weeks = "needed"`, a week whose only days of the month are hidden is
+  dropped.
+- With `only_working_day`, the hours stretch to fill the height; an entry that begins
+  earlier or ends later is cut at the edge with a mark, and those wholly outside are counted
+  at that edge ("2 earlier", "1 later"); an entry already beyond an edge can come back but
+  goes no further out. The line of now is not drawn outside the shown hours.
+- The shade is no new token of the theme (a user palette that lacks a token is refused as a
+  whole): the yellow of the theme at a low opacity. None of these keys writes to an Org file.
