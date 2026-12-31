@@ -33,6 +33,7 @@ import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.Situation;
 import orgami.engine.operations.Stamps;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.IdPreferences;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
@@ -61,20 +62,28 @@ public final class NoteWriter {
   private final Preferences preferences;
   private final Supplier<String> ids;
   private final LocalDateTime now;
+  private final DateNames names;
 
-  /** For looking only: a time that a template wants would be that of 1970. */
+  /**
+   * For looking only: a time that a template wants would be that of 1970, and the name of a day
+   * would be in English.
+   */
   public NoteWriter(Preferences preferences, Supplier<String> ids) {
-    this(preferences, ids, LocalDate.EPOCH.atStartOfDay());
+    this(preferences, ids, LocalDate.EPOCH.atStartOfDay(), DateNames.ENGLISH);
   }
 
   /**
    * @param ids gives the identifiers of new files, such as {@code NewIdentifiers}
    * @param now for the time in the names and templates
+   * @param names for the names of days and months in the templates, in the language in which the
+   *     dates are shown
    */
-  public NoteWriter(Preferences preferences, Supplier<String> ids, LocalDateTime now) {
+  public NoteWriter(
+      Preferences preferences, Supplier<String> ids, LocalDateTime now, DateNames names) {
     this.preferences = Objects.requireNonNull(preferences);
     this.ids = Objects.requireNonNull(ids);
     this.now = Objects.requireNonNull(now);
+    this.names = Objects.requireNonNull(names);
   }
 
   /**
@@ -459,7 +468,7 @@ public final class NoteWriter {
     return switch (word) {
       case "id" -> ids.get();
       case "now" -> new Stamps(preferences.format()).inactive(now).format();
-      default -> Placeholders.ofTime(word, day, now);
+      default -> Placeholders.inWords(word, day, now, names);
     };
   }
 

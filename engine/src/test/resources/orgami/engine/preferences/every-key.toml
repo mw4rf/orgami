@@ -147,6 +147,7 @@ color_by = "tag"
 category_color = { garden = "green", "at home" = "#2f7f5f" }
 dim_blocked = "hide"
 diary_date_style = "iso"
+inactive_timestamps = true
 
   [[agenda.holiday]]
   name = "Midsummer"
@@ -301,6 +302,9 @@ entry = "** {text}"
 entry_under = "first-heading"
 tasks = "show"
 preview_lines = 9
+carry_over = "off"
+carry_over_days = 7
+properties = ["Depth", "Area"]
 
 [notes.weekly]
 mode = "file"
@@ -499,8 +503,19 @@ keep_line_breaks = true
 text_width = 45
 
 [ui.journal]
-parts = ["to-do", "schedule"]
+parts = ["to-do", "schedule", "Phone"]
 line_detail = "category"
+under_way = "todo:GROW"
+scheduled_before_deadline = "late"
+done = ["closed", "note"]
+linked = ["dates"]
+on_this_day = false
+stream_order = "oldest-first"
+
+  [[ui.journal.section]]
+  name = "Phone"
+  query = "tag:phone"
+  on = "every-day"
 
 [editor]
 keymap = "vim"

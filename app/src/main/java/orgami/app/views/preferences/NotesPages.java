@@ -6,6 +6,7 @@ import static orgami.app.views.preferences.Declaring.table;
 import static orgami.app.views.preferences.Declaring.text;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import orgami.engine.preferences.JournalPreferences;
 import orgami.engine.preferences.LinkPreferences;
@@ -13,10 +14,13 @@ import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PagePreferences;
 import orgami.engine.preferences.PreferencePath;
+import orgami.engine.preferences.PreferenceWord;
 
 /**
  * Notes: the table {@code [notes]} with those of the periods and {@code [[notes.kind]]}, and the
- * key of {@code [ids]} on links; {@code [links]}, {@code [ui.page]} and {@code [ui.journal]}.
+ * key of {@code [ids]} on links; {@code [links]}, {@code [ui.page]} and {@code [ui.journal]} with
+ * {@code [[ui.journal.section]]}. What the Journal alone does with the notes of the days is on its
+ * page.
  */
 final class NotesPages {
   private static final NotePreferences NOTES = NONE.notes();
@@ -24,7 +28,7 @@ final class NotesPages {
   private NotesPages() {}
 
   static List<Page> pages() {
-    return List.of(notes(), daily(), periodic(), kinds(), shown(), links());
+    return List.of(notes(), daily(), journal(), periodic(), kinds(), shown(), links());
   }
 
   private static Page notes() {
@@ -125,7 +129,6 @@ final class NotesPages {
 
   private static Page shown() {
     PagePreferences page = NONE.ui().page();
-    JournalPreferences journal = NONE.ui().journal();
     return Page.of(
         Category.NOTES,
         "notes/pages",
@@ -143,18 +146,94 @@ final class NotesPages {
                 .withOrg("org-startup-folded"),
             Field.flag("ui.page.keep_line_breaks", page.keepLineBreaks()),
             Field.whole("ui.page.text_width", page.textWidth()),
-            Field.flag("ui.page.links_here", page.linksHere())),
+            Field.flag("ui.page.links_here", page.linksHere())));
+  }
+
+  private static Page journal() {
+    JournalPreferences journal = NONE.ui().journal();
+    NotePreferences.Daily daily = NOTES.daily();
+    return Page.of(
+        Category.NOTES,
+        "notes/journal",
         Block.of(
             "day",
             Field.of(
                 "ui.journal.parts",
-                new Field.Order("journal-parts", Field.words(JournalPreferences.Part.values())),
-                journal.parts().stream().map(JournalPreferences.Part::word).toList()),
+                new Field.Order(
+                    "journal-parts",
+                    Field.words(JournalPreferences.NamedPart.values()),
+                    NotesPages::sections),
+                journal.parts().stream().map(PreferenceWord::word).toList()),
+            Field.text("ui.journal.under_way", journal.underWay().orElse("")),
+            Field.choice(
+                "ui.journal.scheduled_before_deadline",
+                "scheduled-before-deadline",
+                JournalPreferences.ScheduledBeforeDeadline.values(),
+                journal.scheduledBeforeDeadline()),
+            Field.of(
+                "ui.journal.done",
+                new Field.Checks("journal-done", Field.words(JournalPreferences.Done.values())),
+                journal.done().stream().map(PreferenceWord::word).toList()),
             Field.choice(
                 "ui.journal.line_detail",
                 "line-detail",
                 JournalPreferences.LineDetail.values(),
-                journal.lineDetail())));
+                journal.lineDetail())),
+        Block.of(
+            "sections",
+            ItemList.Kind.of(
+                "journal-section",
+                "ui.journal.section",
+                (item, _) -> text(item, "name"),
+                context ->
+                    table(
+                        "name",
+                        free(
+                            context.messages().text("preferences.new.journal-section"),
+                            Set.copyOf(sections(context))),
+                        "query",
+                        "todo:active"),
+                Field.text("journal-section.name", "").asRequired(),
+                Field.text("journal-section.query", "").asRequired(),
+                Field.choice(
+                    "journal-section.on",
+                    "journal-section-on",
+                    JournalPreferences.On.values(),
+                    JournalPreferences.On.TODAY))),
+        Block.of(
+            "note",
+            Field.choice(
+                "notes.daily.carry_over",
+                "carry-over",
+                NotePreferences.CarryOver.values(),
+                daily.carryOver()),
+            Field.whole("notes.daily.carry_over_days", daily.carryOverDays()),
+            Field.words("notes.daily.properties", daily.properties())),
+        Block.of(
+            "under",
+            Field.of(
+                "ui.journal.linked",
+                new Field.Checks("journal-linked", Field.words(JournalPreferences.Linked.values())),
+                journal.linked().stream().map(PreferenceWord::word).toList()),
+            Field.flag("ui.journal.on_this_day", journal.onThisDay())),
+        Block.of(
+            "reading",
+            Field.choice(
+                "ui.journal.stream_order",
+                "stream-order",
+                JournalPreferences.StreamOrder.values(),
+                journal.streamOrder())));
+  }
+
+  /** Returns the names of the parts that the user has declared. */
+  private static List<String> sections(Context context) {
+    List<String> ofOrgami = Field.words(JournalPreferences.NamedPart.values());
+    return context.store().items(PreferencePath.of("ui", "journal", "section")).stream()
+        .map(item -> text(item, "name"))
+        // A file with problems is shown too.
+        .filter(name -> !name.isBlank() && !ofOrgami.contains(name))
+        .distinct()
+        .toList();
   }
 
   private static Page links() {

@@ -117,6 +117,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     EXPORT_FILE("a file that is not an Org file"),
     LOCAL_PATH("a file or a folder of this computer, not an address"),
     LEAD_TIME("a duration such as 30min, 2h, 1d or 1w"),
+    QUERY("a query as in the search field, such as todo:active"),
     TIME_OF_DAY("a time such as 09:00"),
     HOURS("two different times such as 22:00-07:00"),
     LANGUAGE("a language such as en or fr"),
@@ -145,6 +146,8 @@ public record Phrase(Kind kind, List<Object> arguments) {
     WORD_TWICE("{0} is in the list already, ignored"),
     EXPECTED_FOUND_IGNORED("expected {0}, found {1}, ignored"),
     PART_TWICE("the part {0} is named twice"),
+    PART_NAME_TAKEN("{0} is the name of a part of orgami"),
+    PART_NAME_TWICE("two parts have the name {0}"),
     NOTE_KIND_TWICE("the kind of notes {0} is declared twice"),
     NO_PLACE_FOR_FILE_ID(
         "with notes.file_id = true, the template needs a line above its first heading"),

@@ -19,8 +19,9 @@ import java.util.stream.Stream;
 /**
  * The words in braces that a text of the preferences may have, such as {@code {yyyy}}. Two braces
  * stand for one; one that is not part of a word in braces stays as it is. {@link #ofDay} and {@link
- * #ofTime} say what the words for a day and for a time are; {@code {title}}, {@code {slug}}, {@code
- * {id}}, {@code {now}} and {@code {text}} are given by whoever fills the text.
+ * #ofTime} say what the words for a day and for a time are, {@link #inWords} those with names;
+ * {@code {title}}, {@code {slug}}, {@code {id}}, {@code {now}} and {@code {text}} are given by
+ * whoever fills the text.
  */
 public final class Placeholders {
   /** Those of the name of a file for a day, a month or a year. */
@@ -28,12 +29,15 @@ public final class Placeholders {
 
   static final List<String> OF_WEEKS = and(OF_DAYS, "xxxx", "ww");
 
-  /** Those of the first lines of a file for a day, a month or a year. */
-  static final List<String> OF_DAY_LINES = and(OF_DAYS, "HH", "mm", "now", "id");
+  /** What a text says of a day. No name of a file has a name of a day or month. */
+  private static final List<String> IN_WORDS =
+      and(OF_WEEKS, "d", "EEEE", "MMMM", "HH", "mm", "now");
 
-  static final List<String> OF_WEEK_LINES = and(OF_WEEKS, "HH", "mm", "now", "id");
+  /** Those of the first lines of a file for a day, a week, a month or a year. */
+  static final List<String> OF_LINES = and(IN_WORDS, "id");
+
   static final List<String> OF_ENTRIES =
-      and(List.of("text"), "yyyy", "MM", "dd", "HH", "mm", "now");
+      Stream.concat(Stream.of("text"), IN_WORDS.stream()).toList();
   static final List<String> OF_NOTES =
       and(List.of("title"), "yyyy", "MM", "dd", "HH", "mm", "now", "id");
 
@@ -96,6 +100,19 @@ public final class Placeholders {
       case "mm" -> digits(2, now.getMinute());
       case "ss" -> digits(2, now.getSecond());
       default -> ofDay(word, day);
+    };
+  }
+
+  /**
+   * The same with {@code EEEE} and {@code MMMM} for the names of the day and of its month, and
+   * {@code d} for the day of the month without a zero before it.
+   */
+  public static String inWords(String word, LocalDate day, LocalDateTime now, DateNames names) {
+    return switch (word) {
+      case "EEEE" -> names.of(day.getDayOfWeek());
+      case "MMMM" -> names.of(day.getMonth());
+      case "d" -> Integer.toString(day.getDayOfMonth());
+      default -> ofTime(word, day, now);
     };
   }
 

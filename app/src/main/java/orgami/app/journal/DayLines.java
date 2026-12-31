@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
 import orgami.app.model.DateMark;
@@ -23,6 +24,7 @@ import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.JournalPreferences;
 import orgami.engine.preferences.JournalPreferences.LineDetail;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.ViewEvaluator;
@@ -37,7 +39,8 @@ import orgami.engine.view.ViewResult;
  *     order of the agenda
  * @param parts which of the two are shown, in this order; the other one is empty
  */
-public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, List<Part> parts) {
+public record DayLines(
+    LocalDate day, List<Line> timed, List<EntryLine> others, List<NamedPart> parts) {
   private static final int DAY = 24 * 60;
 
   /** A line of the day. */
@@ -87,18 +90,26 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
 
   public DayLines {
     parts = List.copyOf(parts);
-    timed = parts.contains(Part.SCHEDULE) ? List.copyOf(timed) : List.of();
-    others = parts.contains(Part.TO_DO) ? List.copyOf(others) : List.of();
+    timed = parts.contains(NamedPart.SCHEDULE) ? List.copyOf(timed) : List.of();
+    others = parts.contains(NamedPart.TO_DO) ? List.copyOf(others) : List.of();
   }
 
   static DayLines none(LocalDate day) {
-    return new DayLines(day, List.of(), List.of(), JournalPreferences.DEFAULTS.parts());
+    return new DayLines(day, List.of(), List.of(), shown(JournalPreferences.DEFAULTS.parts()));
+  }
+
+  /** Returns the parts that these lines can have, in their order; the others are left out. */
+  private static List<NamedPart> shown(List<Part> parts) {
+    return Stream.of(NamedPart.SCHEDULE, NamedPart.TO_DO)
+        .filter(parts::contains)
+        .sorted(Comparator.comparingInt(parts::indexOf))
+        .toList();
   }
 
   /** The entries, in the order in which they are shown. The same one may be there twice. */
   public List<EntryLine> entries() {
     List<EntryLine> all = new ArrayList<>();
-    for (Part part : parts) {
+    for (NamedPart part : parts) {
       switch (part) {
         case SCHEDULE ->
             timed.stream()
@@ -106,6 +117,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
                 .map(EntryLine.class::cast)
                 .forEach(all::add);
         case TO_DO -> all.addAll(others);
+        default -> {}
       }
     }
     return all;
@@ -177,7 +189,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
       }
     }
     timed.sort(Comparator.comparingInt(line -> line.start().orElse(-1)));
-    return new DayLines(request.day(), timed, others, shown.parts());
+    return new DayLines(request.day(), timed, others, shown(shown.parts()));
   }
 
   private static OptionalInt start(SystemEvent event, LocalDate day) {

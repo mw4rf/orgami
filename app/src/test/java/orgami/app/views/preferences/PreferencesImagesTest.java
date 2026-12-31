@@ -38,7 +38,8 @@ import orgami.app.testing.Typeface;
 @ExtendWith(HeadlessFx.class)
 class PreferencesImagesTest {
   private static final List<String> SAVED =
-      List.of("appearance/theme", "agenda/views", "notes/daily", "org-text/logging");
+      List.of(
+          "appearance/theme", "agenda/views", "notes/daily", "notes/journal", "org-text/logging");
 
   @TempDir private Path directory;
   private TestWorkspace files;

@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.engine.diagnostics.Diagnostic;
@@ -32,6 +33,7 @@ import orgami.engine.preferences.AgendaPreferences.WarningIfScheduled;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
 import orgami.engine.preferences.CapturePreferences.Position;
 import orgami.engine.preferences.CapturePreferences.Target;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.LogPreferences.ClockDrawer;
 import orgami.engine.preferences.PriorityPreferences.Priority;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
@@ -40,6 +42,8 @@ import orgami.engine.preferences.TodoPreferences.Keyword;
 import orgami.engine.preferences.TodoPreferences.RepeatToState;
 import orgami.engine.preferences.TodoPreferences.Sequence;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
+import orgami.engine.query.ParsedQuery;
+import orgami.engine.query.QueryParser;
 import orgami.engine.toml.TomlNode;
 
 /**
@@ -97,7 +101,7 @@ final class PreferencesDecoder {
             refile(section(root, "refile")),
             archive(section(root, "archive")),
             attach(section(root, "attach")),
-            notes(section(root, "notes")),
+            notes(section(root, "notes"), properties),
             links(section(root, "links")),
             root.tables("reminder", List.of(), this::reminder),
             notifications(section(root, "notifications")),
@@ -108,7 +112,7 @@ final class PreferencesDecoder {
             calendar(section(root, "calendar")),
             safety(section(root, "safety")),
             emacs(section(root, "emacs")),
-            userInterface(section(root, "ui")),
+            userInterface(section(root, "ui"), properties),
             editor(section(root, "editor")),
             diagnostics(section(root, "diagnostics")),
             root.textByKey("shortcuts", TextRule.NOT_BLANK, TextRule.ANY));
@@ -559,6 +563,7 @@ final class PreferencesDecoder {
             warningIfScheduled(in),
             in.flag("untimed_last", defaults.untimedLast()),
             in.flag("time_in_headline", defaults.timeInHeadline()),
+            in.flag("inactive_timestamps", defaults.inactiveTimestamps()),
             weekStart(in),
             span(in, "default_span").orElse(defaults.defaultSpan()),
             in.whole("day_start_hour", defaults.dayStartHour(), 0, 23),
@@ -972,7 +977,7 @@ final class PreferencesDecoder {
         in.flag("file_header", defaults.fileHeader()));
   }
 
-  private NotePreferences notes(TableReader in) {
+  private NotePreferences notes(TableReader in, List<TypedProperty> properties) {
     NotePreferences defaults = NotePreferences.DEFAULTS;
     TableReader daily = section(in, "daily");
     NotePreferences.Daily day = defaults.daily();
@@ -1001,10 +1006,34 @@ final class PreferencesDecoder {
             daily.text("entry", day.entry(), TextRule.NOTE_ENTRY),
             daily.word("entry_under", day.entryUnder(), NotePreferences.EntryUnder.values()),
             daily.word("tasks", day.tasks(), NotePreferences.DayTasks.values()),
-            daily.whole("preview_lines", day.previewLines(), 1, 20)),
-        periodic(in, NotePeriod.WEEK, TextRule.WEEK_FILE, TextRule.WEEK_LINE),
-        periodic(in, NotePeriod.MONTH, TextRule.DAY_FILE, TextRule.DAY_LINE),
-        periodic(in, NotePeriod.YEAR, TextRule.DAY_FILE, TextRule.DAY_LINE));
+            daily.whole("preview_lines", day.previewLines(), 1, 20),
+            daily.word("carry_over", day.carryOver(), NotePreferences.CarryOver.values()),
+            daily.whole("carry_over_days", day.carryOverDays(), 1, 3660),
+            shownProperties(daily, properties)),
+        periodic(in, NotePeriod.WEEK, TextRule.WEEK_FILE),
+        periodic(in, NotePeriod.MONTH, TextRule.DAY_FILE),
+        periodic(in, NotePeriod.YEAR, TextRule.DAY_FILE));
+  }
+
+  private static List<String> shownProperties(TableReader daily, List<TypedProperty> properties) {
+    String key = "properties";
+    daily.errorItems(
+        key,
+        name ->
+            find(properties, name).isPresent()
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.PROPERTY_NOT_DECLARED)));
+    Set<String> seen = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    daily.warnItems(
+        key,
+        name ->
+            seen.add(name)
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.WORD_TWICE, Phrase.quoted(name))));
+    List<String> names =
+        daily.texts(key, NotePreferences.DEFAULTS.daily().properties(), TextRule.PROPERTY);
+    Set<String> kept = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    return names.stream().filter(kept::add).toList();
   }
 
   /**
@@ -1036,8 +1065,7 @@ final class PreferencesDecoder {
         || lines.stream().anyMatch(line -> line.matches("(?i)\\s*:ID:\\s+\\S.*"));
   }
 
-  private NotePreferences.Periodic periodic(
-      TableReader notes, NotePeriod period, TextRule name, TextRule line) {
+  private NotePreferences.Periodic periodic(TableReader notes, NotePeriod period, TextRule name) {
     TableReader in = section(notes, period.word());
     NotePreferences.Periodic defaults = NotePreferences.DEFAULTS.of(period);
     in.warnText("file_name", name, WrittenNames::ofPattern);
@@ -1046,7 +1074,7 @@ final class PreferencesDecoder {
         in.word("mode", defaults.mode(), NotePreferences.PeriodMode.values()),
         in.text("directory", defaults.directory(), TextRule.ANY),
         in.text("file_name", defaults.fileName(), name),
-        in.texts("template", defaults.template(), line),
+        in.texts("template", defaults.template(), TextRule.DAY_LINE),
         in.text("datetree_file", defaults.datetreeFile(), TextRule.NOT_BLANK),
         in.texts("also_named", defaults.alsoNamed(), name));
   }
@@ -1318,7 +1346,7 @@ final class PreferencesDecoder {
             EmacsPreferences.LockFiles.values()));
   }
 
-  private InterfacePreferences userInterface(TableReader in) {
+  private InterfacePreferences userInterface(TableReader in, List<TypedProperty> properties) {
     InterfacePreferences defaults = InterfacePreferences.DEFAULTS;
     in.checkNotEmpty("tabs");
     List<InterfacePreferences.Tab> tabs =
@@ -1348,7 +1376,7 @@ final class PreferencesDecoder {
         outline(section(in, "outline")),
         strip(section(in, "strip")),
         page(section(in, "page")),
-        journal(section(in, "journal")));
+        journal(section(in, "journal"), properties));
   }
 
   private static FontPreferences fonts(TableReader in) {
@@ -1417,8 +1445,54 @@ final class PreferencesDecoder {
         in.whole("text_width", defaults.textWidth(), 0, 200));
   }
 
-  private static JournalPreferences journal(TableReader in) {
+  private static JournalPreferences journal(TableReader in, List<TypedProperty> properties) {
     JournalPreferences defaults = JournalPreferences.DEFAULTS;
+    Set<String> names = new HashSet<>();
+    List<JournalPreferences.Section> sections =
+        in.tables("section", defaults.sections(), item -> journalSection(item, properties, names));
+    return new JournalPreferences(
+        journalParts(in, sections),
+        in.word("line_detail", defaults.lineDetail(), JournalPreferences.LineDetail.values()),
+        in.textOrNone("under_way", defaults.underWay(), query(properties)),
+        in.word(
+            "scheduled_before_deadline",
+            defaults.scheduledBeforeDeadline(),
+            JournalPreferences.ScheduledBeforeDeadline.values()),
+        in.someOf("done", defaults.done(), JournalPreferences.Done.values()),
+        in.someOf("linked", defaults.linked(), JournalPreferences.Linked.values()),
+        in.flag("on_this_day", defaults.onThisDay()),
+        in.word("stream_order", defaults.streamOrder(), JournalPreferences.StreamOrder.values()));
+  }
+
+  /** What is wrong with a query is told here, and not first when a day is shown. */
+  private static TextRule query(List<TypedProperty> properties) {
+    return new TextRule(
+        Kind.QUERY, text -> QueryParser.parse(text, properties) instanceof ParsedQuery.Valid);
+  }
+
+  /**
+   * @param names those of the sections read so far, completed here
+   */
+  private static JournalPreferences.Section journalSection(
+      TableReader in, List<TypedProperty> properties, Set<String> names) {
+    String name = in.required("name", TextRule.NOT_BLANK);
+    if (Stream.of(NamedPart.values()).anyMatch(part -> part.word().equals(name))) {
+      in.error("name", Phrase.of(Kind.PART_NAME_TAKEN, Phrase.quoted(name)));
+    } else if (!name.isEmpty() && !names.add(name)) {
+      in.error("name", Phrase.of(Kind.PART_NAME_TWICE, Phrase.quoted(name)));
+    }
+    return new JournalPreferences.Section(
+        name,
+        in.required("query", query(properties)),
+        in.word("on", JournalPreferences.On.TODAY, JournalPreferences.On.values()));
+  }
+
+  /** Returns the parts that the file names, then the sections that it does not. */
+  private static List<JournalPreferences.Part> journalParts(
+      TableReader in, List<JournalPreferences.Section> sections) {
+    Map<String, JournalPreferences.Part> known = new LinkedHashMap<>();
+    Stream.concat(Stream.of(NamedPart.values()), sections.stream())
+        .forEach(part -> known.putIfAbsent(part.word(), part));
     Set<String> seen = new HashSet<>();
     in.checkNotEmpty("parts");
     in.errorItems(
@@ -1427,9 +1501,14 @@ final class PreferencesDecoder {
             seen.add(word)
                 ? Optional.empty()
                 : Optional.of(Phrase.of(Kind.PART_TWICE, Phrase.quoted(word))));
-    return new JournalPreferences(
-        in.has("parts") ? in.words("parts", JournalPreferences.Part.values()) : defaults.parts(),
-        in.word("line_detail", defaults.lineDetail(), JournalPreferences.LineDetail.values()));
+    List<String> defaults =
+        JournalPreferences.DEFAULTS.parts().stream().map(PreferenceWord::word).toList();
+    TextRule rule =
+        new TextRule(TableReader.oneOf(List.copyOf(known.keySet())), known::containsKey);
+    return Stream.concat(
+            in.texts("parts", defaults, rule).stream().map(known::get), sections.stream())
+        .distinct()
+        .toList();
   }
 
   private static EditorPreferences editor(TableReader in) {

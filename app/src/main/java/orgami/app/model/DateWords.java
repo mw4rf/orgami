@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.DatePreferences;
 import orgami.orgcore.timestamp.ClockTime;
 
@@ -36,6 +37,18 @@ public final class DateWords {
     this.messages = messages;
     this.today = today;
     this.asked = messages.dates();
+  }
+
+  /**
+   * Returns the names of the days and months in the language of the interface, as they stand within
+   * a sentence, for the templates of notes.
+   */
+  public static DateNames names(Messages messages) {
+    return new DateNames(names(messages, "day.", 7), names(messages, "month.", 12));
+  }
+
+  private static List<String> names(Messages messages, String key, int count) {
+    return IntStream.rangeClosed(1, count).mapToObj(one -> messages.text(key + one)).toList();
   }
 
   /**

@@ -67,6 +67,7 @@ org-agenda-skip-scheduled-if-deadline-is-shown nil
 org-agenda-skip-deadline-prewarning-if-scheduled nil
 org-agenda-sort-notime-is-late t
 org-agenda-search-headline-for-time t
+org-agenda-include-inactive-timestamps nil
 org-agenda-start-on-weekday 1
 org-agenda-weekend-days (6 0)
 org-agenda-span week

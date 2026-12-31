@@ -36,6 +36,8 @@
      orgami-oracle-agenda--flag-or "agenda.skip_deadline_warning_if_scheduled")
     (org-agenda-sort-notime-is-late orgami-oracle--boolean "agenda.untimed_last")
     (org-agenda-search-headline-for-time orgami-oracle--boolean "agenda.time_in_headline")
+    (org-agenda-include-inactive-timestamps
+     orgami-oracle--boolean "agenda.inactive_timestamps")
     (calendar-date-style orgami-oracle-agenda--date-style "agenda.diary_date_style")
     (org-habit-preceding-days orgami-oracle--integer "agenda.habit.preceding_days")
     (org-habit-following-days orgami-oracle--integer "agenda.habit.following_days")
