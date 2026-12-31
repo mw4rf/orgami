@@ -883,7 +883,8 @@ class RestoreFromPastTest {
     holdCommits();
     files.git = new GitSync(repositories.starter(), GitSync.Limits.DEFAULT);
     more =
-        "[git]\nenabled = true\ncommit_message = \"x\"\nrepository = "
+        // On demand: a version made by itself holds no write, and the Sync that is asked does.
+        "[git]\nenabled = true\ncommit = \"manual\"\nsync = \"manual\"\ncommit_message = \"x\"\nrepository = "
             + TestWorkspace.quoted(files.root())
             + "\n";
     open(1000);
