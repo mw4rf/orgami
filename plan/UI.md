@@ -231,6 +231,12 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   **Links to here**, the entries and files that link to it (M8-T07). The pencil, Enter or
   a double click puts the note editor in the place of the page, on the text of the entry
   with its children; Escape or Close saves and shows the page again (`UI.md` §8).
+- As built (M12-T05): Today is at the right of the week. A task without an end counts as
+  under way for 30 minutes. An entry without a state has a dot and no box. A link of the
+  page, or a row of Links to here, goes to the entry in its outline, to be read. In a file
+  that cannot be written the boxes are disabled and the pencil is not offered. When the
+  window is narrower than 40 times the size of the text, the page goes under the lines.
+  With tabs, the list of a day and the note of a day are this one page.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the
@@ -313,6 +319,14 @@ the Links are at the top of the column.
   here; Tab goes into it, Enter opens the result where it lives (an entry in the Journal
   on its day, or in the outline of its file when it has no date; a note in the Wiki),
   Escape empties the field, then leaves the page. The last line names these keys.
+- As built (M12-T06): the field stays text; a condition is drawn as a token once the
+  caret is past it, and is text again when the caret comes back into it. The words of a
+  period are those of the language of the interface and always the English ones (today,
+  tomorrow, yesterday, this, next and last week, month and year), whatever their case and
+  accents; they and `:tag:` are read on this page only. An entry with only a CLOSED date
+  is under No date. The kinds are commands (Search All, Agenda, Tasks, Notes, Links). An
+  error leaves the last results, faded. Links cannot be written as a query: a view saved
+  from it holds what was found, and its row says so.
 
 As in every layout, every text is in English and in French, every action is a command,
 and the accessibility audit passes (§11).
