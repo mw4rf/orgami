@@ -9,8 +9,10 @@ import static orgami.engine.history.VersionsStory.write;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,12 +47,17 @@ class PastSearchTest {
   }
 
   private PastSearch search(String words, LetterCase letterCase, Limits limits) throws Exception {
+    return search(words, letterCase, false, limits);
+  }
+
+  private PastSearch search(
+      String words, LetterCase letterCase, boolean ignoreAccents, Limits limits) throws Exception {
     SearchPreferences defaults = SearchPreferences.DEFAULTS;
     return PastSearch.of(
         story.open(here),
         words,
         new SearchPreferences(
-            defaults.groupBy(), defaults.kind(), defaults.preview(), letterCase, true),
+            defaults.groupBy(), defaults.kind(), defaults.preview(), letterCase, ignoreAccents),
         VersionsStory.workspace(here),
         limits);
   }
@@ -137,19 +144,77 @@ class PastSearchTest {
   }
 
   @Test
-  void capitalsCountAsOnTheSearchPageAndAccentsAlways() throws Exception {
+  void capitalsCountAsOnTheSearchPage() throws Exception {
     assertEquals(2, all("WheelBarrow").size());
     assertEquals(0, all("WheelBarrow", LetterCase.SMART).size());
     assertEquals(2, all("wheelbarrow", LetterCase.SMART).size());
     assertEquals(0, all("Wheelbarrow", LetterCase.EXACT).size());
-
-    write(here, "notes/garden.org", VersionsStory.GARDEN + "Un ÉTÉ, un \u00e9t\u00e9.\n");
-    story.commit(here, at(5, 8), "summer");
-    assertEquals(
-        List.of(new Span(11, 14)), all("\u00e9t\u00e9").getFirst().passages().getFirst().words());
-    assertEquals(0, all("ete").size());
     // Nothing in it is a pattern.
     assertEquals(0, all("wheel.arrow").size());
+  }
+
+  /** The words marked in each line; empty if the version is not found. */
+  private List<String> marked(String words, LetterCase letterCase, boolean ignoreAccents)
+      throws Exception {
+    try (PastSearch search = search(words, letterCase, ignoreAccents, MANY)) {
+      List<String> marked = new ArrayList<>();
+      for (Found found : search.rest()) {
+        for (Passage passage : found.passages()) {
+          assertFalse(passage.words().isEmpty());
+          for (Span span : passage.words()) {
+            marked.add(passage.line().substring(span.start(), span.end()));
+          }
+        }
+      }
+      return marked;
+    }
+  }
+
+  @Test
+  void capitalsAndAccentsAreFoldedAndMarkedInTheFourWays() throws Exception {
+    String small = "\u00e9tat";
+    String capital = "\u00c9TAT";
+    String apart = "e\u0301tat";
+    String capitalApart = "E\u0301TAT";
+    String bare = "etat";
+    int day = 5;
+    for (String form : List.of(small, capital, apart, capitalApart, bare)) {
+      write(here, "notes/form.org", "Un " + form + ".\n");
+      story.commit(here, at(day, 8), "a form");
+      Files.delete(here.resolve("notes/form.org"));
+      story.commit(here, at(day, 9), "none");
+      day++;
+    }
+
+    assertEquals(twice(small), marked(small, LetterCase.EXACT, false));
+    assertEquals(twice(apart), marked(apart, LetterCase.EXACT, false));
+    assertEquals(twice(capital, small), marked(small, LetterCase.IGNORE, false));
+    assertEquals(twice(capitalApart, apart), marked(apart, LetterCase.IGNORE, false));
+    assertEquals(twice(bare), marked(bare, LetterCase.IGNORE, false));
+    for (String typed : List.of(small, apart, bare)) {
+      assertEquals(twice(bare, apart, small), marked(typed, LetterCase.EXACT, true));
+      assertEquals(
+          twice(bare, capitalApart, apart, capital, small), marked(typed, LetterCase.IGNORE, true));
+    }
+    assertEquals(twice(capitalApart, capital), marked("\u00c9TAT", LetterCase.SMART, true));
+  }
+
+  /** Each came and went, the last one first. */
+  private static List<String> twice(String... forms) {
+    return Stream.of(forms).flatMap(form -> Stream.of(form, form)).toList();
+  }
+
+  @Test
+  void otherAccentsAloneAreNoTurn() throws Exception {
+    write(here, "notes/form.org", "Un etat.\n");
+    String made = story.commit(here, at(5, 8), "made");
+    write(here, "notes/form.org", "Un \u00e9tat.\n");
+    story.commit(here, at(5, 9), "with its accent");
+    try (PastSearch search = search("etat", LetterCase.IGNORE, true, MANY)) {
+      assertEquals(
+          List.of(made), search.rest().stream().map(found -> found.commit().id()).toList());
+    }
+    assertEquals(List.of("etat", "etat"), marked("etat", LetterCase.IGNORE, false));
   }
 
   @Test

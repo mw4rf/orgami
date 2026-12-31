@@ -10,7 +10,13 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 import orgami.engine.git.GitException;
 import orgami.engine.git.GitProcess;
 import orgami.engine.git.Repository;
@@ -44,21 +50,23 @@ import orgami.store.WorkspaceSnapshot;
  *
  * <p>In the end {@code here} and the remote are at 12, and {@code there} is still at 9. All notes
  * but the agenda and the archive are in {@code notes/}.
+ *
+ * <p>It is told once in a run of the tests. Each test has a copy of its own, which it may change.
  */
-final class VersionsStory {
-  static final LocalDate FIRST_DAY = LocalDate.of(2026, 3, 2);
+public final class VersionsStory implements AutoCloseable {
+  public static final LocalDate FIRST_DAY = LocalDate.of(2026, 3, 2);
 
-  static final String WORD = "wheelbarrow";
+  public static final String WORD = "wheelbarrow";
 
-  static final String PASSAGE = "The wheelbarrow is in the shed.";
+  public static final String PASSAGE = "The wheelbarrow is in the shed.";
 
-  static final String GARDEN = "#+TITLE: Garden\n\nTwo beds and a hedge.\n";
+  public static final String GARDEN = "#+TITLE: Garden\n\nTwo beds and a hedge.\n";
 
-  static final String GARDEN_WITH_PASSAGE = GARDEN + "\n" + PASSAGE + "\n";
+  public static final String GARDEN_WITH_PASSAGE = GARDEN + "\n" + PASSAGE + "\n";
 
-  static final String LOST = "#+TITLE: Lost\n\nA note that will not stay.\n";
+  public static final String LOST = "#+TITLE: Lost\n\nA note that will not stay.\n";
 
-  static final String AGENDA =
+  public static final String AGENDA =
       """
       * TODO Water the plants
       * TODO Call the plumber
@@ -66,22 +74,86 @@ final class VersionsStory {
 
   private static final String PLAN = "#+TITLE: Plan\n\nFirst the fence.\nThen the gate.\n";
 
+  /**
+   * What the telling left: each file and directory by its place, and the commits.
+   *
+   * @param files empty for a directory
+   */
+  private record Told(SortedMap<String, Optional<byte[]>> files, List<String> commits) {}
+
+  private static Optional<Told> told = Optional.empty();
+
   private final Repositories repositories;
-  final Path remote;
-  final Path here;
-  final Path there;
+  public final Path remote;
+  public final Path here;
+  public final Path there;
   private final List<String> commits = new ArrayList<>();
   private final List<Repository> opened = new ArrayList<>();
 
   /**
    * @param temporary an empty directory
    */
-  VersionsStory(Path temporary) throws IOException {
-    repositories = new Repositories(temporary);
-    // Those of Repositories begin with a commit of today.
+  public VersionsStory(Path temporary) throws IOException {
+    this(Repositories.empty(temporary));
+    Told all = told();
+    for (Map.Entry<String, Optional<byte[]>> file : all.files().entrySet()) {
+      Path place = repositories.directory.resolve(file.getKey());
+      if (file.getValue().isPresent()) {
+        Files.write(place, file.getValue().get());
+      } else {
+        Files.createDirectories(place);
+      }
+    }
+    commits.addAll(all.commits());
+  }
+
+  private VersionsStory(Repositories repositories) {
+    this.repositories = repositories;
     remote = repositories.directory.resolve("story.git");
     here = repositories.directory.resolve("story-here");
     there = repositories.directory.resolve("story-there");
+  }
+
+  private static synchronized Told told() throws IOException {
+    if (told.isEmpty()) {
+      Path directory = Files.createTempDirectory("orgami-story");
+      try {
+        VersionsStory story = new VersionsStory(Repositories.empty(directory));
+        story.tell();
+        told = Optional.of(new Told(story.read(), List.copyOf(story.commits)));
+      } finally {
+        delete(directory);
+      }
+    }
+    return told.get();
+  }
+
+  /** A directory comes before what is in it. */
+  private SortedMap<String, Optional<byte[]>> read() throws IOException {
+    SortedMap<String, Optional<byte[]>> files = new TreeMap<>();
+    for (Path root : List.of(remote, here, there)) {
+      try (Stream<Path> all = Files.walk(root)) {
+        for (Path one : all.toList()) {
+          files.put(
+              repositories.directory.relativize(one).toString(),
+              Files.isDirectory(one) ? Optional.empty() : Optional.of(Files.readAllBytes(one)));
+        }
+      }
+    }
+    return files;
+  }
+
+  private static void delete(Path directory) throws IOException {
+    try (Stream<Path> all = Files.walk(directory)) {
+      for (Path one : all.sorted(Comparator.reverseOrder()).toList()) {
+        // Windows deletes no file that is read only, as those of git are.
+        one.toFile().setWritable(true);
+        Files.delete(one);
+      }
+    }
+  }
+
+  private void tell() throws IOException {
     git(
         repositories.directory,
         "init",
@@ -145,6 +217,8 @@ final class VersionsStory {
     git(clone, "config", "user.name", clone.equals(here) ? "Here" : "There");
     git(clone, "config", "user.email", "test@example.invalid");
     git(clone, "config", "commit.gpgSign", "false");
+    // Not where it is now: the clones are copied together.
+    git(clone, "config", "remote.origin.url", "../" + remote.getFileName());
   }
 
   private void tell(Path clone, Instant instant, String subject) throws IOException {
@@ -154,24 +228,24 @@ final class VersionsStory {
   /**
    * @param day 0 for {@link #FIRST_DAY}
    */
-  static Instant at(int day, int hour) {
+  public static Instant at(int day, int hour) {
     return Instant.parse(FIRST_DAY.plusDays(day) + "T00:00:00Z").plusSeconds(hour * 3600L);
   }
 
   /** The identifier of a commit, by its number in the story, from 1. */
-  String id(int number) {
+  public String id(int number) {
     return commits.get(number - 1);
   }
 
   /** Commits all that changed in a clone, and gives the identifier. */
-  String commit(Path clone, Instant instant, String subject) throws IOException {
+  public String commit(Path clone, Instant instant, String subject) throws IOException {
     git(clone, "add", "--all");
     dated(clone, instant, "commit", "--quiet", "-m", subject);
     return git(clone, "rev-parse", "HEAD");
   }
 
   /** Runs a git that makes a commit, as if it was that time. */
-  void dated(Path clone, Instant instant, String... arguments) throws IOException {
+  public void dated(Path clone, Instant instant, String... arguments) throws IOException {
     List<String> command = new ArrayList<>(List.of("git"));
     command.addAll(List.of(arguments));
     ProcessBuilder builder =
@@ -189,16 +263,16 @@ final class VersionsStory {
     }
   }
 
-  String git(Path where, String... arguments) throws IOException {
+  public String git(Path where, String... arguments) throws IOException {
     return repositories.git(where, arguments);
   }
 
-  static void write(Path clone, String file, String text) throws IOException {
+  public static void write(Path clone, String file, String text) throws IOException {
     Repositories.write(clone, file, text);
   }
 
   /** Reads a clone; {@link #close} closes it. */
-  Repository open(Path clone) throws GitException {
+  public Repository open(Path clone) throws GitException {
     Repository repository =
         assertInstanceOf(
                 Repository.Search.Found.class,
@@ -208,12 +282,13 @@ final class VersionsStory {
     return repository;
   }
 
-  void close() {
+  @Override
+  public void close() {
     opened.forEach(Repository::close);
   }
 
   /** The workspace that a clone is: its Org files and its archives. */
-  static WorkspaceSettings workspace(Path clone) {
+  public static WorkspaceSettings workspace(Path clone) {
     return new WorkspaceSettings(
         List.of(clone),
         List.of("**/*.org"),
@@ -223,13 +298,13 @@ final class VersionsStory {
   }
 
   /** The files of a clone as they are now. */
-  static WorkspaceSnapshot files(Path clone) {
+  public static WorkspaceSnapshot files(Path clone) {
     return Workspace.open(workspace(clone), SyntaxResolver.DEFAULTS, Runnable::run)
         .refresh()
         .join();
   }
 
-  static SettingsReader settings() {
+  public static SettingsReader settings() {
     return new SettingsReader(Preferences.DEFAULTS);
   }
 }

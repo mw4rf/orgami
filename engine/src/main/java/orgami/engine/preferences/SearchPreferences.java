@@ -19,6 +19,15 @@ public record SearchPreferences(
       new SearchPreferences(
           ViewPreferences.NamedGroup.NONE, Kind.ALL, true, LetterCase.IGNORE, false);
 
+  /** Returns whether the capitals of a text do not count when it is looked for. */
+  public boolean ignoresCaseOf(String wanted) {
+    return switch (letterCase) {
+      case IGNORE -> true;
+      case SMART -> wanted.codePoints().noneMatch(Character::isUpperCase);
+      case EXACT -> false;
+    };
+  }
+
   /** What is shown of what is found. */
   public enum Kind implements PreferenceWord {
     ALL("all"),

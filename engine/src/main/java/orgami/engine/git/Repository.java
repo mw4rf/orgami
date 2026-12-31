@@ -19,6 +19,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
+import orgami.engine.query.LetterForms;
 import orgami.orgcore.text.Utf8;
 
 /**
@@ -79,9 +80,29 @@ public final class Repository implements AutoCloseable {
 
   /** How {@link #mentions} compares letters. */
   public enum Letters {
+    /** The bytes of the text, as an identifier wants it. */
     EXACT,
-    /** {@code A} is {@code a}. Git knows this of the letters of ASCII only. */
-    ANY_CASE
+    /** {@code É} is {@code é}. */
+    ANY_CASE,
+    /** {@code é} is {@code e}. */
+    ANY_ACCENT,
+    /** {@code É} is {@code e}. */
+    ANY_CASE_OR_ACCENT;
+
+    public static Letters of(boolean ignoreCase, boolean ignoreAccents) {
+      if (ignoreAccents) {
+        return ignoreCase ? ANY_CASE_OR_ACCENT : ANY_ACCENT;
+      }
+      return ignoreCase ? ANY_CASE : EXACT;
+    }
+
+    /** The forms that a text is looked for in. */
+    public LetterForms forms(String text) {
+      return LetterForms.of(
+          text,
+          this == ANY_CASE || this == ANY_CASE_OR_ACCENT,
+          this == ANY_ACCENT || this == ANY_CASE_OR_ACCENT);
+    }
   }
 
   /** What stays in the directory of git while something waits for its end. */
@@ -524,6 +545,15 @@ public final class Repository implements AutoCloseable {
    * The commits in which a file got more or fewer occurrences of a text, newest first, each with
    * these files only. A rename alone is none.
    *
+   * <p>Git compares bytes and folds nothing: unless the letters are {@code EXACT} it is given an
+   * expression with every form of each letter ({@link LetterForms}, which says what the forms are).
+   * What is typed is never an expression itself. A text over {@link LetterForms#MAX_TEXT}
+   * characters is looked for exactly as it is. A file where one form took the place of another has
+   * as many as before, and is not found.
+   *
+   * <p>Leaving accents out is slow where git uses the expressions of the system, as on a Mac: two
+   * or three megabytes of text in a second, less for a long text.
+   *
    * @param text not empty
    * @param under a file or a directory, the only one to look at
    * @param count at most so many; the listing says that it stopped there
@@ -536,9 +566,10 @@ public final class Repository implements AutoCloseable {
       throw new IllegalArgumentException("not a text to look for");
     }
     List<String> arguments = new ArrayList<>(FILES);
-    arguments.add("-S" + text);
-    if (letters == Letters.ANY_CASE) {
-      arguments.add("--regexp-ignore-case");
+    Optional<String> expression = letters.forms(text).expression();
+    arguments.add("-S" + expression.orElse(text));
+    if (expression.isPresent()) {
+      arguments.add("--pickaxe-regex");
     }
     arguments.addAll(List.of("--full-history", "HEAD", "--"));
     if (under.isPresent()) {

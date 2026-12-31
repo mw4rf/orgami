@@ -74,6 +74,8 @@ dependencies {
     add(spike.implementationConfigurationName, libs.richtextfx)
     add(spike.runtimeOnlyConfigurationName, sourceSets.main.get().output)
     testImplementation(spike.output)
+    // The repositories that the tests of the engine make (VersionsStory), for those of the windows.
+    testImplementation(files("../engine/build/classes/java/test") { builtBy(":engine:compileTestJava") })
 }
 
 val spikeModules = "javafx.controls,jfx.incubator.richtext"

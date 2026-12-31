@@ -1,17 +1,14 @@
 package orgami.engine.query;
 
-import java.text.Normalizer;
-import java.util.regex.Pattern;
+import static orgami.engine.query.LetterForms.withoutAccents;
+
 import orgami.engine.preferences.SearchPreferences;
-import orgami.engine.preferences.SearchPreferences.LetterCase;
 
 /**
  * Looks for a text of a query, as the preferences want capitals and accents to count. A text that
  * the search does not have to read without its accents is not copied. Immutable.
  */
 final class TextSearch {
-  private static final Pattern MARKS = Pattern.compile("\\p{M}+");
-
   private final String wanted;
   private final boolean ignoreCase;
   private final boolean ignoreAccents;
@@ -21,10 +18,7 @@ final class TextSearch {
     // Accents alone are what is sought.
     this.ignoreAccents = preferences.ignoreAccents() && !bare.isEmpty();
     this.wanted = ignoreAccents ? bare : wanted;
-    this.ignoreCase =
-        preferences.letterCase() == LetterCase.IGNORE
-            || preferences.letterCase() == LetterCase.SMART
-                && wanted.codePoints().noneMatch(Character::isUpperCase);
+    this.ignoreCase = preferences.ignoresCaseOf(wanted);
   }
 
   /** Returns whether a text contains the one that is sought, which is not empty or is in all. */
@@ -73,9 +67,5 @@ final class TextSearch {
       }
     }
     return true;
-  }
-
-  private static String withoutAccents(String text) {
-    return MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD)).replaceAll("");
   }
 }

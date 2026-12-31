@@ -58,6 +58,10 @@ public final class Repositories {
   final List<List<String>> commands = new CopyOnWriteArrayList<>();
 
   public Repositories(Path temporary) throws IOException {
+    this(temporary, true);
+  }
+
+  private Repositories(Path temporary, boolean made) throws IOException {
     directory = temporary.toRealPath();
     remote = directory.resolve("remote.git");
     here = directory.resolve("here");
@@ -65,6 +69,9 @@ public final class Repositories {
     Files.createDirectories(directory.resolve("home"));
     Files.createFile(directory.resolve("empty-config"));
     assumeTrue(gitIsInstalled(), "git is not installed");
+    if (!made) {
+      return;
+    }
     git(directory, "init", "--quiet", "--bare", "--initial-branch=main", remote.toString());
     cloneTo(there);
     write(there, "agenda.org", "* First\n");
@@ -73,6 +80,11 @@ public final class Repositories {
     git(there, "commit", "--quiet", "-m", "start");
     git(there, "push", "--quiet", "-u", "origin", "main");
     cloneTo(here);
+  }
+
+  /** Runs git in an empty directory where a test makes its own repositories: none is there. */
+  public static Repositories empty(Path temporary) throws IOException {
+    return new Repositories(temporary, false);
   }
 
   void cloneTo(Path clone) throws IOException {
