@@ -15,6 +15,7 @@ module orgami.engine {
   exports orgami.engine.editing.tables;
   exports orgami.engine.ical;
   exports orgami.engine.index;
+  exports orgami.engine.journal;
   exports orgami.engine.links;
   exports orgami.engine.notes;
   exports orgami.engine.operations;

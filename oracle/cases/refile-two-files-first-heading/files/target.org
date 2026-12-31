@@ -1,0 +1,7 @@
+* Day
+:PROPERTIES:
+:CREATED: x
+:END:
+** 07:30 Notes
+Text.
+* Other

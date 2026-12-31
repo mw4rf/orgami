@@ -16,8 +16,15 @@ import orgami.store.WriteRequest;
  * @param file that of the entries
  * @param entries how many the user has selected in it that this part is for
  * @param obstacle why nothing may be done with one of them, if that is known
+ * @param stays whether this only makes what the parts after it need, a file that does not exist: an
+ *     undo of the command leaves it, as the store deletes no Org file
  */
-public record Part(Path file, int entries, Optional<Outcome.Finished> obstacle, Maker maker) {
+public record Part(
+    Path file, int entries, Optional<Outcome.Finished> obstacle, boolean stays, Maker maker) {
+  public Part(Path file, int entries, Optional<Outcome.Finished> obstacle, Maker maker) {
+    this(file, entries, obstacle, false, maker);
+  }
+
   /** Makes the changes of a part. */
   @FunctionalInterface
   public interface Maker {

@@ -821,6 +821,12 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `refile-file-empty` | F12 | An empty target file. |
 | `refile-file-new` | F12 | A target file that does not exist is created with the entry alone. |
 | `refile-file-id-links` | F12 | The ID and the links are moved as they are. |
+| `refile-file-day` | F12 | To the heading of a day in the date tree of another file: the entry is the last one of the day. |
+| `refile-two-files-top-level-last` | F12 | An entry of each of two files, one after the other, to the end of a third one. |
+| `refile-two-files-first-heading` | F12 | An entry of each of two files, one after the other, under the first heading of a third one. |
+| `refile-two-files-day-created` | F12 | The day is created in the date tree of a third file, then an entry of each of two files goes there. |
+| `refile-two-files-day-created-between` | F12 | The day is created before a later one in the date tree of a third file, then an entry of each of two files goes there. |
+| `refile-two-days-day-created` | F12 | The day is created in a date tree, then an entry of each of two earlier days of the tree goes there. |
 | `refile-top-level-first-headline-first` | F12 | The file starts with a headline: org-refile inserts before the second headline of the file, here the entry itself. |
 | `refile-log-time-in-children` | F12 | The record goes to the refiled entry, after the blank line that follows its drawer; with a logbook drawer, before it. |
 | `refile-top-level-first-steals-children` | F12 | The file starts with a headline that has children: the entry is inserted between that headline and its children, which become children of the entry. |

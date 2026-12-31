@@ -16,6 +16,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.journal.CarryOver;
 import orgami.engine.operations.ArchiveInFile;
 import orgami.engine.operations.Archiving;
 import orgami.engine.operations.DeleteSubtree;
@@ -318,6 +319,25 @@ public final class StructureChanges {
               }));
     }
     return parts;
+  }
+
+  /**
+   * Moves tasks of earlier notes to the note of today, as {@link CarryOver} says. If the file of
+   * the note does not exist, the first part creates it, and an undo leaves it as it was created.
+   */
+  public static List<Part> carryOver(CarryOver command) {
+    return command.steps().stream()
+        .map(step ->
+            new Part(
+                step.file(),
+                step.entries(),
+                Optional.empty(),
+                step.createsNote(),
+                (requests, written) ->
+                    step.writes(written.keySet()).stream()
+                        .map(write -> write.request(requests))
+                        .toList()))
+        .toList();
   }
 
   /** Returns the first half of a move to another file, to ask what it wants to know. */
