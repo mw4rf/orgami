@@ -2691,6 +2691,7 @@ public final class Workbench {
                 && (band == null || band.isReady())
                 && (!column.node().isVisible()
                     || column.page().list().statusProperty().get() == AgendaListView.Status.READY)
+            || shown == foundPage.node() && foundPage.isReady()
             || shown == outline.node()
                 && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
   }

@@ -504,6 +504,22 @@ class FoundPageTest {
     assertEquals(before, onDisk());
   }
 
+  /** What the smoke check waits for. */
+  @Test
+  void theWindowIsCompleteWithTheResultsOrBlank() {
+    withPond();
+    open(1000, 700);
+    run(CommandId.SEARCH);
+    HeadlessFx.waitUntil("blank", () -> workbench.isComplete());
+    assertTrue(fx(() -> isInSight(page().node())));
+    HeadlessFx.run(() -> {
+      field().setText("pond");
+      assertFalse(workbench.isComplete(), "it is being searched");
+    });
+    HeadlessFx.waitUntil("results", () -> workbench.isComplete());
+    assertEquals(9, titles().size());
+  }
+
   @Test
   void theSelectionStaysWhenTheFilesChange() {
     withPond();
