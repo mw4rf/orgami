@@ -742,3 +742,13 @@ Sorting entries, aligning tags across a file, re-indenting, converting timestamp
 normalisation. Each would rewrite text the user did not act on. Completing IDs across a
 file exists only as an explicit command or under `ids.ensure = "file"`, always as its own
 transaction.
+
+## Links to a day (M14-T04)
+
+Not a write of its own: what Insert Link and the completion write for a day. When the note
+of the day exists, the link that Link to Note writes; else, with a file for each day, a
+`file:` link to the file it will have, which `org-open-at-point` visits; else an inactive
+date, on which `org-open-at-point` shows the agenda of that day (seen with the reference
+Emacs in batch). `[[2027-02-03]]`: Emacs looks for a heading or a target and offers to
+create one; orgami makes the same search first, then looks for a note of that name, then
+goes to the day. On a range Emacs shows all its days; orgami goes to the first.

@@ -364,6 +364,11 @@ and the one above disagree, this one holds.
   a day has, leads to the Journal on that day, in both modes of the daily notes, whether
   the note exists or not; it never offers to create a note of the Wiki. A click on a date
   of a page (active or inactive) goes to the Journal on that day.
+  As built (M14-T04): in the layouts without tabs both go to the page of the day. A date
+  is underlined in the secondary colour of the text, is a stop of the keyboard, and is
+  said with the day it goes to. In the text that is written, Open Link and a click with
+  the command key work on a date; a plain click and Return do nothing new there. A name
+  that is also the title of a note that is no daily note leads to that note.
 - **Week, Month, Year.** The same page for a period: the cells of the row are the weeks
   of the month, the months of the year, the years; the column lists the days of the week
   (or the weeks, or the months) with, for each, the mark of a note, the tasks done and the

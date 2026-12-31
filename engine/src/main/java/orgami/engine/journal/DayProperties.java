@@ -27,6 +27,7 @@ import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.SetProperty;
 import orgami.engine.operations.Situation;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.TypedProperty.Type;
@@ -176,6 +177,7 @@ public final class DayProperties {
   /**
    * @param ids gives the identifiers of new files
    * @param now for the time that a template wants
+   * @param names the names of days and months that a template wants
    * @param roots the folders of the workspace, in the form of the paths of the index
    * @throws IllegalArgumentException if there is no folder
    */
@@ -183,10 +185,11 @@ public final class DayProperties {
       Preferences preferences,
       Supplier<String> ids,
       LocalDateTime now,
+      DateNames names,
       WorkspaceIndex index,
       List<Path> roots) {
     this.preferences = Objects.requireNonNull(preferences);
-    this.notes = new NoteWriter(preferences, ids, now);
+    this.notes = new NoteWriter(preferences, ids, now, names);
     this.index = Objects.requireNonNull(index);
     this.roots = List.copyOf(roots);
     if (roots.isEmpty()) {

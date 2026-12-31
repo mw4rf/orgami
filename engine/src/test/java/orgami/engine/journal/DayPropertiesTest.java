@@ -28,6 +28,7 @@ import orgami.engine.operations.DeleteProperty;
 import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.SetProperty;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.TypedProperty.Type;
 import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.properties.TypedValue;
@@ -84,7 +85,12 @@ class DayPropertiesTest {
                             file.getValue())))
                 .toList());
     return new DayProperties(
-        Files.preferences(preferences + TYPES), () -> ID, DAY.atTime(9, 5), index, List.of(ROOT));
+        Files.preferences(preferences + TYPES),
+        () -> ID,
+        DAY.atTime(9, 5),
+        DateNames.ENGLISH,
+        index,
+        List.of(ROOT));
   }
 
   private static Map<String, String> file(String text) {

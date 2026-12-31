@@ -18,6 +18,7 @@ import orgami.engine.index.FileIndex;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.journal.DayProperties;
 import orgami.engine.journal.DayProperties.Change;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.Preferences;
 import orgami.store.EntryRef;
 import orgami.store.UndoToken;
@@ -53,7 +54,12 @@ class DayPropertyFilesTest {
             .map(file -> FileIndex.of(session.displayed(file)))
             .toList();
     return new DayProperties(
-        session.preferences, () -> ID, NOW, WorkspaceIndex.of(files), List.of(session.org));
+        session.preferences,
+        () -> ID,
+        NOW,
+        DateNames.ENGLISH,
+        WorkspaceIndex.of(files),
+        List.of(session.org));
   }
 
   private static UndoToken written(Session session, Change change) {
