@@ -281,7 +281,7 @@ final class PageRowNode extends Region {
         String words =
             runs.stream()
                 .filter(one -> one.link().filter(link::equals).isPresent())
-                .map(PageRun::text)
+                .map(PageRuns::words)
                 .collect(Collectors.joining())
                 .replace('\n', ' ');
         piece =

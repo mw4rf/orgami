@@ -90,6 +90,20 @@ class PageContentTest {
         with(SamplePage.garden(), Style.LINK));
   }
 
+  /** What is read aloud of a link by a name is the name; what is drawn keeps the brackets. */
+  @Test
+  void theBracketsOfALinkAreNotSaid() {
+    PageContent page = SamplePage.whole("See [[Garden]], [[Garden][it]] and [[file:a.org]].\n");
+    List<PageRun> runs =
+        page.rows().stream()
+            .filter(PageRow.Body.class::isInstance)
+            .map(row -> ((PageRow.Body) row).runs())
+            .findFirst()
+            .orElseThrow();
+    assertEquals("See Garden, it and file:a.org.", PageRuns.plain(runs));
+    assertEquals("See [[Garden]], it and file:a.org.", PageRuns.shown(runs));
+  }
+
   @Test
   void theFirstLinesArePlainWords() {
     PageContent page =

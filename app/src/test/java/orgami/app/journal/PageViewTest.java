@@ -220,7 +220,7 @@ class PageViewTest {
     assertEquals(
         List.of(
             "Visit of the orchard [1/3], title",
-            "[[Plan of the beds]], link to Plan of the beds",
+            "Plan of the beds, link to Plan of the beds",
             "To check, heading of level 1, unfolded",
             "Access to the yard, checked",
             "Height of the trellis, not checked",
