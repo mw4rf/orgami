@@ -24,6 +24,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
@@ -554,6 +555,60 @@ class FoundPageTest {
                 < 60));
   }
 
+  @Test
+  void theSelectedResultHasAnArrowAndADayWithoutATimeADash() {
+    withPond();
+    files.write("fence.org", "* TODO Paint the pond fence\nSCHEDULED: <2026-12-02 Wed>\n");
+    open(1000, 700);
+    write("pond");
+    for (String title : List.of("Paint the pond fence", "Order pond liner", "pond.org")) {
+      choose(title);
+      HeadlessFx.awaitLayout(scene);
+      HeadlessFx.run(() -> {
+        List<Node> arrows = inSight(".found-arrow");
+        assertEquals(1, arrows.size(), "on the selected line only");
+        Node line = arrows.getFirst().getParent();
+        assertTrue(isIn(page().selectedNode(), line));
+        Node file = line.lookup(".found-file");
+        assertTrue(
+            arrows.getFirst().getBoundsInParent().getMinX() >= file.getBoundsInParent().getMaxX());
+      });
+    }
+    HeadlessFx.run(() -> {
+      for (Node row : inSight(".found-row")) {
+        if (((ListCell<?>) row).getItem() instanceof FoundRow found) {
+          String time = ((Labeled) row.lookup(".found-time")).getText();
+          assertEquals(found.day().isEmpty(), time.isEmpty(), "nothing where no result has a time");
+          assertEquals(found.day().isPresent() && found.time().isEmpty(), time.equals("—"));
+        }
+      }
+    });
+  }
+
+  /** The place of the arrow comes from the name of the file, not from a title that is cut. */
+  @Test
+  void theArrowTakesNoRoomFromALongTitle() {
+    withPond();
+    String title = "Quince " + "and pear and apple and plum ".repeat(5).strip();
+    files.write("a-file-with-a-name-of-its-own.org", "* " + title + "\n");
+    open(640, 700);
+    write("quince");
+    HeadlessFx.run(() -> {
+      Node line = inSight(".found-arrow").getFirst().getParent();
+      Labeled file = (Labeled) line.lookup(".found-file");
+      Node drawn = line.lookup(".found-title");
+      double room = line.getLayoutBounds().getWidth() - drawn.getLayoutX();
+      double end = room - drawn.getLayoutBounds().getWidth();
+      assertTrue(file.getWidth() < file.prefWidth(-1), "the name is cut");
+      // What is after the title is no wider than the name was with the margin of the line.
+      assertTrue(end <= file.prefWidth(-1) + 22, end + " after a name of " + file.prefWidth(-1));
+    });
+  }
+
+  private List<Node> inSight(String selector) {
+    return page().node().lookupAll(selector).stream().filter(EntryWindow::isInSight).toList();
+  }
+
   // --- The preview ------------------------------------------------------------------
 
   @Test
@@ -584,6 +639,72 @@ class FoundPageTest {
     assertEquals(before, onDisk());
   }
 
+  private void clickPencil() {
+    awaitPreview();
+    HeadlessFx.awaitLayout(scene);
+    Node pencil = fx(() -> page().node().lookup(".found-preview .page-pencil"));
+    assertEquals(messages.text("page.edit"), fx(pencil::getAccessibleText));
+    HeadlessFx.click(scene, () -> pencil);
+  }
+
+  /** The editor is open on a text, with the keyboard. */
+  private void awaitEditor(String start) {
+    HeadlessFx.waitUntil(
+        "editor",
+        () ->
+            fx(() ->
+                workbench.notes().isOpen()
+                    && workbench.notes().editor().focusedProperty().get()
+                    && workbench.notes().editor().text().startsWith(start)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** The pencil goes where Enter goes, and does there what the pencil of the page does. */
+  @Test
+  void thePencilOfThePreviewOpensTheResultToBeWritten() {
+    withPond();
+    Path shop = files.write("shop.org", "* TODO Order a hose\nThirty metres.\n");
+    open(1000, 700);
+    List<String> before = onDisk();
+
+    write("pond");
+    choose("Visit of the pond with the neighbours");
+    clickPencil();
+    awaitEditor("<2026-12-02 Wed 14:00-15:30>\nSee");
+    assertTrue(fx(() -> workbench.journalView().pane().isEditor()), "in the page of the Journal");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitLine("Visit of the pond with the neighbours");
+
+    write("file:pond");
+    run(CommandId.SEARCH_NOTES);
+    choose("pond.org");
+    clickPencil();
+    awaitEditor("#+title: The pond");
+    assertTrue(fx(() -> workbench.wikiView().pane().isEditor()), "in the page of the Wiki");
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    // Without a date and out of the notes, a result is in the outline of its file.
+    write("hose");
+    clickPencil();
+    awaitEditor("Thirty metres.");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOutlineOf(shop);
+    assertEquals(before, onDisk());
+  }
+
+  /** What the agenda of the day leaves out is edited in its file. */
+  @Test
+  void thePencilOfWhatItsDayLeavesOut() {
+    withPond();
+    files.write(
+        "past.org", "* DONE Rake the leaves\nCLOSED: [2026-11-30 Mon 10:00]\nUnder the oak.\n");
+    open(1000, 700);
+    write("closed:any and rake");
+    clickPencil();
+    awaitEditor("Under the oak.");
+    assertFalse(fx(() -> workbench.journalView().pane().isEditor()));
+  }
+
   /** The preview is only read: a link to a note that is not there says so, and makes none. */
   @Test
   void aLinkOfThePreviewOffersNoNote() {
@@ -606,6 +727,26 @@ class FoundPageTest {
         messages.text(
             "editor.link.not-a-workspace-file.named", files.root().resolve("notes/hedge.org")),
         told.title());
+  }
+
+  @Test
+  void aNameOfNoNoteIsToldInThePreview() {
+    withPond();
+    files.write("ask.org", "* Quince tree\nAsk [[Hedge row]] first.\n");
+    open(1000, 700);
+    write("quince");
+    awaitPreview();
+    HeadlessFx.click(
+        scene,
+        () ->
+            page().node().lookupAll(".found-preview .page-run").stream()
+                .filter(node -> node instanceof Text run && run.getText().contains("Hedge"))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.waitUntil("told", () -> fx(() -> window.banners().banners().size() == 1));
+    Banner told = fx(() -> window.banners().banners().getFirst());
+    assertEquals(List.of(), told.actions());
+    assertEquals(messages.text("editor.link.no-note", "Hedge row"), told.title());
   }
 
   private static boolean isIn(Node node, Node one) {

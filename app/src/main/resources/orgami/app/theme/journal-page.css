@@ -225,11 +225,20 @@
     -fx-background-color: -og-accent-text, -og-surface;
 }
 
-.journal-row:under-way > .day-mark-round {
-    -fx-background-color: -og-accent, -og-accent;
+.day-mark-round:under-way {
+    -fx-background-color: -og-accent, -og-surface;
 }
 
-.day-mark.day-mark-done, .journal-row:under-way > .day-mark-done {
+.day-mark-now {
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 999px;
+    -fx-min-width: 0.6em;
+    -fx-max-width: 0.6em;
+    -fx-min-height: 0.6em;
+    -fx-max-height: 0.6em;
+}
+
+.day-mark.day-mark-done {
     -og-icon: -og-text-on-accent;
     -fx-background-color: -og-accent, -og-accent;
 }

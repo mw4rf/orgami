@@ -48,6 +48,7 @@ import orgami.app.testing.FakeSystemCalendar;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.store.ChangeDetector;
+import orgami.store.FileLook;
 import orgami.store.Log;
 import orgami.store.LogFile;
 
@@ -310,7 +311,7 @@ class CalendarFilesTest {
     awaitEvents(2);
 
     run(CommandId.EXPORT_CALENDAR);
-    HeadlessFx.waitUntil("export", () -> Files.exists(files.root().resolve("orgami.ics")));
+    HeadlessFx.waitUntil("export", () -> FileLook.isThere(files.root().resolve("orgami.ics")));
     run(CommandId.COPY_DIAGNOSTICS);
     HeadlessFx.waitUntil("report", () -> Clipboard.getSystemClipboard().hasString());
     String report = HeadlessFx.call(() -> Clipboard.getSystemClipboard().getString());

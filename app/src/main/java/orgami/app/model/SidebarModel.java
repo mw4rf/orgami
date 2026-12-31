@@ -38,6 +38,7 @@ import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.Facet;
+import orgami.engine.index.FileOutline;
 import orgami.engine.index.WrittenPath;
 import orgami.engine.notes.Note;
 import orgami.engine.notes.NoteTree;
@@ -124,11 +125,16 @@ public record SidebarModel(List<SidebarItem> sections) {
    * the user has pinned or opened are not in it yet; see {@link #with}.
    *
    * @param disk what was found on the disk for this state
+   * @param names what a note is called, such as {@link Notes#title}
    */
   public static SidebarModel of(
-      SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
+      SessionState state,
+      FilesOnDisk disk,
+      SidebarOrders orders,
+      Function<FileOutline, String> names,
+      Messages messages) {
     Background.requireBackground();
-    Maker maker = new Maker(state, disk, orders, messages);
+    Maker maker = new Maker(state, disk, orders, names, messages);
     List<SidebarItem> sections = new ArrayList<>();
     for (Group group : state.preferences().ui().sidebar().groups()) {
       List<SidebarItem> items =
@@ -151,18 +157,26 @@ public record SidebarModel(List<SidebarItem> sections) {
    *
    * @param state the one that this sidebar was made of
    */
-  public SidebarModel with(KeptPlaces places, SessionState state, Messages messages) {
+  public SidebarModel with(
+      KeptPlaces places,
+      SessionState state,
+      Function<FileOutline, String> names,
+      Messages messages) {
     List<SidebarItem> all = new ArrayList<>();
     for (Group group : state.preferences().ui().sidebar().groups()) {
       Section section = Section.of(group);
       switch (group) {
         case PINNED ->
-            add(all, section, items(places.pinned(), SidebarItem.Pinned::new, state), messages);
+            add(
+                all,
+                section,
+                items(places.pinned(), SidebarItem.Pinned::new, state, names),
+                messages);
         case RECENT ->
             add(
                 all,
                 section,
-                items(places.recent(), SidebarItem.Recent::new, state).stream()
+                items(places.recent(), SidebarItem.Recent::new, state, names).stream()
                     .limit(state.preferences().ui().sidebar().recentCount())
                     .toList(),
                 messages);
@@ -177,10 +191,14 @@ public record SidebarModel(List<SidebarItem> sections) {
    * on the JavaFX Application Thread.
    */
   public static SidebarModel ofNotes(
-      SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
+      SessionState state,
+      FilesOnDisk disk,
+      SidebarOrders orders,
+      Function<FileOutline, String> names,
+      Messages messages) {
     Background.requireBackground();
     List<SidebarItem> sections = new ArrayList<>();
-    add(sections, Section.NOTES, new Maker(state, disk, orders, messages).notes(), messages);
+    add(sections, Section.NOTES, new Maker(state, disk, orders, names, messages).notes(), messages);
     return new SidebarModel(sections);
   }
 
@@ -264,20 +282,24 @@ public record SidebarModel(List<SidebarItem> sections) {
   }
 
   private static List<SidebarItem> items(
-      List<KeptPlaces.Place> places, Function<KeptPlaces.Place, Key> key, SessionState state) {
+      List<KeptPlaces.Place> places,
+      Function<KeptPlaces.Place, Key> key,
+      SessionState state,
+      Function<FileOutline, String> names) {
     WorkspaceContent content = state.content();
     return places.stream()
         .filter(place -> content.files().containsKey(place.file()))
-        .map(place -> new SidebarItem(key.apply(place), label(place, content), ""))
+        .map(place -> new SidebarItem(key.apply(place), label(place, content, names), ""))
         .toList();
   }
 
-  /** A note has the title that it has among the notes. */
-  private static String label(KeptPlaces.Place place, WorkspaceContent content) {
+  /** A note has the name that it has among the notes. */
+  private static String label(
+      KeptPlaces.Place place, WorkspaceContent content, Function<FileOutline, String> names) {
     return Optional.of(place)
         .filter(one -> one.opening() == KeptPlaces.Opening.EDITOR)
         .flatMap(one -> content.outline(one.file()))
-        .map(Notes::title)
+        .map(names)
         .orElseGet(() -> name(place.file()));
   }
 
@@ -323,7 +345,11 @@ public record SidebarModel(List<SidebarItem> sections) {
   }
 
   private record Maker(
-      SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
+      SessionState state,
+      FilesOnDisk disk,
+      SidebarOrders orders,
+      Function<FileOutline, String> names,
+      Messages messages) {
     private List<SidebarItem> views() {
       Preferences preferences = state.preferences();
       boolean counted = preferences.ui().sidebar().showCounts();
@@ -406,8 +432,12 @@ public record SidebarModel(List<SidebarItem> sections) {
      */
     private List<SidebarItem> notes(List<Note> notes) {
       return orders.notes().files(notes, Note::file, disk).stream()
-          .map(note -> new SidebarItem(new SidebarItem.Note(note.file()), note.title(), ""))
+          .map(note -> new SidebarItem(new SidebarItem.Note(note.file()), noteName(note), ""))
           .toList();
+    }
+
+    private String noteName(Note note) {
+      return state.content().outline(note.file()).map(names).orElse(note.title());
     }
 
     private SidebarItem folder(NoteTree.Folder folder, String name, boolean openAtFirst) {

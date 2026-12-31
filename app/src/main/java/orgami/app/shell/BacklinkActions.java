@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import orgami.app.i18n.Messages;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.Mentioned;
@@ -45,6 +46,7 @@ final class BacklinkActions {
       Optional<Mentioned.Target> target) {}
 
   private final WorkspaceLinks links;
+  private final Function<WorkspaceContent, PlaceNames> names;
   private final Background.Slot finding;
   private final Background.Slot listing;
   private final Background.Slot searching;
@@ -68,6 +70,9 @@ final class BacklinkActions {
   /** The index that something is sought in or was found in. */
   private WorkspaceIndex sought;
 
+  /** The folders whose notes the links could name then. */
+  private List<Path> soughtNotes = List.of();
+
   /** The state that the links are of. */
   private WorkspaceContent content;
 
@@ -75,6 +80,7 @@ final class BacklinkActions {
   private Backlinks backlinks = Backlinks.EMPTY;
 
   /**
+   * @param names what the pages of a state are called where they are listed
    * @param open goes to an entry or a file that has a link or a mention
    * @param link makes a mention a link
    */
@@ -82,9 +88,11 @@ final class BacklinkActions {
       Background background,
       Messages messages,
       WorkspaceLinks links,
+      Function<WorkspaceContent, PlaceNames> names,
       BiConsumer<Path, Optional<EntryInfo>> open,
       BiConsumer<Mentioned.Target, Mentioned.Row> link) {
     this.links = links;
+    this.names = names;
     this.finding = background.slot();
     this.listing = background.slot();
     this.searching = background.slot();
@@ -122,17 +130,24 @@ final class BacklinkActions {
     onMentions = action;
   }
 
+  /** Lists them again, as the pages are called otherwise now. */
+  void namesChanged() {
+    list();
+  }
+
   /** Follows the files, and what the preferences say of the lists. */
   void follow(WorkspaceContent now, LinkPreferences wanted) {
     boolean others = !wanted.equals(preferences);
     preferences = wanted;
-    if (now.index() == sought) {
+    List<Path> notes = links.noteFolders(now);
+    if (now.index() == sought && notes.equals(soughtNotes)) {
       if (others) {
         list();
       }
       return;
     }
     sought = now.index();
+    soughtNotes = notes;
     links.find(
         finding,
         now,
@@ -180,8 +195,9 @@ final class BacklinkActions {
     WorkspaceContent state = content;
     Backlinks known = backlinks;
     LinkPreferences wanted = preferences;
+    PlaceNames named = names.apply(state);
     listing.submit(
-        () -> listed(asked, state, known, wanted.shown()),
+        () -> listed(asked, state, named, known, wanted.shown()),
         found -> {
           if (!wanted.mentions() || !isSame(shown.flatMap(Listed::target), found.target())) {
             mentions = Mentioned.NONE;
@@ -210,8 +226,9 @@ final class BacklinkActions {
   /** Looks for the mentions once the links are in sight: every file is read for them. */
   private void search(Mentioned.Target target, WorkspaceContent state, int limit) {
     long search = searches;
+    PlaceNames named = names.apply(state);
     searching.submit(
-        () -> Mentioned.of(target, state, limit, () -> search != searches),
+        () -> Mentioned.of(target, state, named, limit, () -> search != searches),
         found -> {
           mentions = found;
           display();
@@ -236,7 +253,7 @@ final class BacklinkActions {
   }
 
   private static Listed listed(
-      Subject subject, WorkspaceContent content, Backlinks backlinks, int limit) {
+      Subject subject, WorkspaceContent content, PlaceNames names, Backlinks backlinks, int limit) {
     return switch (subject) {
       case OfEntry(EntryInfo entry) -> {
         Optional<EntryInfo> now =
@@ -246,7 +263,7 @@ final class BacklinkActions {
         yield new Listed(
             subject,
             Optional.empty(),
-            now.map(one -> LinkedFrom.of(backlinks.to(one), content, limit))
+            now.map(one -> LinkedFrom.of(backlinks.to(one), content, names, limit))
                 .orElse(LinkedFrom.NONE),
             now.map(one -> new Mentioned.Target(one.file().path(), now)));
       }
@@ -254,7 +271,7 @@ final class BacklinkActions {
           new Listed(
               subject,
               Optional.of(PlaceNames.name(file, Optional.empty(), content)),
-              LinkedFrom.of(backlinks.to(file), content, limit),
+              LinkedFrom.of(backlinks.to(file), content, names, limit),
               Optional.of(new Mentioned.Target(file, Optional.empty())));
     };
   }

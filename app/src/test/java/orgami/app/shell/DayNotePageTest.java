@@ -38,6 +38,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.EditorPreferences.Keymap;
+import orgami.store.FileLook;
 
 /** The page of the note of a day: its note, its agenda, and the way from day to day. */
 @ExtendWith(HeadlessFx.class)
@@ -224,7 +225,7 @@ class DayNotePageTest {
     // To save it is to ask for the note.
     note.run(CommandId.SAVE);
     note.press("notes.folder.yes");
-    HeadlessFx.waitUntil("file", () -> Files.exists(file(TODAY)));
+    HeadlessFx.waitUntil("file", () -> FileLook.isThere(file(TODAY)));
     note.awaitSaved();
     assertEquals("#+title: 2026-12-02\nRainy\n", files.read(file(TODAY)));
 

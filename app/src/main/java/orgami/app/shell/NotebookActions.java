@@ -123,6 +123,7 @@ final class NotebookActions {
     this.actions = actions;
     this.links = links;
     links.setOnMissingNote(this::offer);
+    links.setOnMissingName(this::offerName);
     this.opener = opener;
     this.background = background;
     this.planning = background.slot();
@@ -346,17 +347,57 @@ final class NotebookActions {
    * @param shown what the link shows
    */
   private void offer(Path file, Optional<String> shown) {
+    offer(FileNames.of(state().content().roots(), file), () -> createOfLink(file, shown));
+  }
+
+  /**
+   * Does the same for a link that has only the name of the note, which is then its title.
+   *
+   * @param from the file that has the link
+   */
+  private void offerName(Path from, String name) {
+    offer(name, () -> createOfName(from, name));
+  }
+
+  private void offer(String name, Runnable create) {
     window
         .banners()
         .show(
             new Banner(
                 Banner.Tone.INFORMATION,
                 OFFER,
-                messages.text("notes.offer", FileNames.of(state().content().roots(), file)),
+                messages.text("notes.offer", name),
                 "",
-                List.of(
-                    new Banner.Action(
-                        messages.text("notes.offer.create"), () -> createOfLink(file, shown)))));
+                List.of(new Banner.Action(messages.text("notes.offer.create"), create))));
+  }
+
+  /** Makes the note that New Note makes of a title in the first folder, unless one has the name. */
+  private void createOfName(Path from, String name) {
+    SessionState now = state();
+    List<Path> folders = folders(now);
+    if (folders.isEmpty()) {
+      return;
+    }
+    links
+        .workspace()
+        .ask(
+            planning,
+            now.content(),
+            resolver -> resolver.notesNamed(from, name),
+            // It may have been made since the offer.
+            notes ->
+                notes.stream()
+                    .findFirst()
+                    .ifPresentOrElse(
+                        opener::open,
+                        () ->
+                            create(
+                                name,
+                                now.preferences().notes().plain(),
+                                folders.getFirst(),
+                                opener::open,
+                                this::refuseIfTold)),
+            this::tellNotPlanned);
   }
 
   /** Makes the note that a link names as New Note makes one, and opens it as this does. */

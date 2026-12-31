@@ -43,6 +43,7 @@ import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.WrittenPath;
 import orgami.engine.notes.Note;
+import orgami.store.FileLook;
 
 /** Notes, the note of a day, the folder they need and links to them, in the window. */
 @ExtendWith(HeadlessFx.class)
@@ -372,7 +373,7 @@ class NotebookTest {
     create("Walk");
     awaitQuestion("first");
     note.press("notes.folder.yes");
-    HeadlessFx.waitUntil("made", () -> Files.exists(path("first")));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(path("first")));
     HeadlessFx.waitUntil(
         "settled", () -> NoteWindow.fx(() -> note.window.banners().banners().isEmpty()));
   }
@@ -589,7 +590,7 @@ class NotebookTest {
   }
 
   private void awaitText(Path file, String expected) {
-    HeadlessFx.waitUntil("text", () -> Files.exists(file) && files.read(file).equals(expected));
+    HeadlessFx.waitUntil("text", () -> FileLook.isThere(file) && files.read(file).equals(expected));
   }
 
   @Test
@@ -1008,5 +1009,78 @@ class NotebookTest {
     Path dam = path("notes/walks/long/dam.org");
     awaitEdited(dam);
     assertEquals(ID + "#+title: To dam\n* Birds\n", files.read(dam));
+  }
+
+  // --- A link that has only the name of a note -----------------------------------------------
+
+  @Test
+  void aNameLeadsToItsNoteAndToTheFileFirst() {
+    Path walk = files.write("notes/walk.org", "#+title: The long walk\n");
+    openWithLink("[[The long walk]]", "");
+    followFirstLink();
+    awaitEdited(walk);
+    assertTrue(note.banners().isEmpty());
+    note.close();
+
+    open("* One\nSee [[Known]] now.\n* Known\nHere.\n", "");
+    note.edit("One");
+    followFirstLink();
+    HeadlessFx.waitUntil(
+        "the heading",
+        () ->
+            note.editor()
+                .passage()
+                .filter(one -> one.path().equals(note.file))
+                .flatMap(Passage::entry)
+                .filter(entry -> entry.title().equals("Known"))
+                .isPresent());
+  }
+
+  @Test
+  void ofSeveralNotesTheOneThatIsTakenIsTold() {
+    files.write("notes/a/walk.org", "One.\n");
+    files.write("notes/b/walk.org", "Another.\n");
+    openWithLink("[[walk]]", "");
+    followFirstLink();
+    awaitEdited(path("notes/a/walk.org"));
+    String told =
+        note.messages.text(
+            "editor.link.several-notes", "2", "walk", TestWorkspace.shown("notes/a/walk.org"));
+    HeadlessFx.waitUntil(
+        "told",
+        () ->
+            NoteWindow.fx(() ->
+                note.control().lookup(".editor-prompt") instanceof Label label
+                    && told.equals(label.getText())));
+  }
+
+  @Test
+  void theOfferOfANameMakesTheNoteOfNewNoteAndTheLinkLeadsThere() {
+    openWithLink("[[The long walk]]", "[notes]\nfile_id = false\n");
+    final String before = files.read(note.file);
+    followFirstLink();
+    note.awaitSaid("notes.offer", "The long walk");
+    Path walk = path("notes/the-long-walk.org");
+    assertFalse(Files.exists(walk));
+    note.press("notes.offer.create");
+    awaitEdited(walk);
+    assertEquals("#+title: The long walk\n", files.read(walk));
+    assertEquals(before, files.read(note.file));
+    note.press("note-editor.close");
+    note.edit("One");
+    followFirstLink();
+    awaitEdited(walk);
+    assertFalse(NoteWindow.fx(() -> note.says(text("notes.offer.create"))));
+  }
+
+  @Test
+  void aDryRunMakesNoNoteOfAName() {
+    openWithLink("[[The long walk]]", "[safety]\ndry_run = true\n");
+    Map<Path, String> before = files.disk();
+    followFirstLink();
+    note.awaitSaid("notes.offer", "The long walk");
+    note.press("notes.offer.create");
+    note.awaitSaid("write.dry-run.title");
+    assertEquals(before, files.disk());
   }
 }

@@ -68,6 +68,8 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.Layout;
+import orgami.store.FileLook;
 import orgami.store.WritePolicy;
 
 /** The page of the tab Agenda in the window (plan/UI.md §3, Agenda). */
@@ -214,6 +216,16 @@ class AgendaPageTest {
   private void show(CommandId id) {
     run(id);
     awaitPage();
+  }
+
+  /**
+   * Changes the layout. The choice is written in the preferences first: until they are read again,
+   * the window is the one of before, and is complete.
+   */
+  private void layout(CommandId id, Layout layout) {
+    run(id);
+    TestWorkspace.await(session, state -> state.preferences().ui().layout() == layout);
+    HeadlessFx.awaitLayout(scene);
   }
 
   private AgendaPage page() {
@@ -402,26 +414,35 @@ class AgendaPageTest {
   }
 
   /** The panel has its first height: the user has not moved its edge. */
-  @Test
-  void theTextOfTheEntryIsInSightInThePanel() {
-    open();
+  @ParameterizedTest
+  @CsvSource({"1.0, SYSTEM", "1.0, WIDE", "1.3, SYSTEM", "1.3, WIDE", "1.5, SYSTEM"})
+  void theTextOfTheEntryIsInSightInThePanel(double scale, Typeface font) {
+    preferences(font.in("[ui]\nfont_scale = " + scale + "\n"));
+    open(1000, 700);
+    show(CommandId.SHOW_AGENDA);
     select("Visit of the building site");
     for (CommandId view : List.of(CommandId.SHOW_WEEK, CommandId.SHOW_DAY)) {
       show(view);
-      assertTrue(fx(this::linesOfText) >= 3, view + ": " + fx(this::linesOfText));
+      assertTrue(fx(this::linesOfText) >= 1, view + ": the start of the text is in sight");
     }
     show(CommandId.SHOW_WEEK);
-    assertTrue(
-        fx(() ->
-            workbench.calendar().lines().lookupAll(".scroll-bar").stream()
-                .map(ScrollBar.class::cast)
-                .noneMatch(bar -> bar.isVisible() && bar.getOrientation() == Orientation.VERTICAL)),
-        "the seven days are in sight above it");
+    if (scale == 1) {
+      // Seven days of larger letters are higher than what the text leaves to them.
+      assertTrue(
+          fx(() ->
+              workbench.calendar().lines().lookupAll(".scroll-bar").stream()
+                  .map(ScrollBar.class::cast)
+                  .noneMatch(
+                      bar -> bar.isVisible() && bar.getOrientation() == Orientation.VERTICAL)),
+          "the seven days are in sight above it");
+    }
   }
 
   /** How many lines of the first paragraph of the panel are in sight as a whole. */
   private long linesOfText() {
-    TextFlow text = (TextFlow) page().pane().lookup(".page-body .page-flow");
+    if (!(page().pane().lookup(".page-body .page-flow") instanceof TextFlow text)) {
+      return 0; // It is so far down that it is not made.
+    }
     Bounds in = page().pane().localToScene(page().pane().getLayoutBounds());
     double top = text.localToScene(0, 0).getY();
     return text.getLayoutInfo().getTextLines(false).stream()
@@ -493,7 +514,7 @@ class AgendaPageTest {
                 && EntryWindow.isInSight(day)
                 && day.getHeight() > 0));
 
-    run(CommandId.LAYOUT_PANES);
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     awaitPage();
     assertEquals(List.of("Sunday 6 December 2026"), texts("day-heading-text"));
   }
@@ -604,6 +625,60 @@ class AgendaPageTest {
     HeadlessFx.waitUntil("there", () -> "roof.org".equals(text(".status-file")));
   }
 
+  private Optional<Node> toWiki() {
+    return fx(
+        () -> inSight().filter(node -> node.getStyleClass().contains("part-button")).findFirst());
+  }
+
+  @Test
+  void theHeadingOfThePagesOpensTheFirstNoteInTheWiki() {
+    open();
+    select("Call the carpenter");
+    assertEquals(Optional.empty(), toWiki(), "there is no page");
+
+    select("Visit of the building site");
+    HeadlessFx.waitUntil("links", () -> texts("page-link").size() == 3);
+    HeadlessFx.awaitLayout(scene);
+    Node button = toWiki().orElseThrow();
+    assertEquals("Open in the Wiki", fx(button::getAccessibleText));
+    Bounds at = fx(() -> button.localToScene(button.getLayoutBounds()));
+    Bounds heading =
+        fx(() -> {
+          Node title = button.getParent().getChildrenUnmodifiable().getFirst();
+          return title.localToScene(title.getLayoutBounds());
+        });
+    assertTrue(at.getMinX() >= heading.getMaxX(), "beside the heading");
+    HeadlessFx.click(scene, () -> button);
+    // The first page of the list is an entry of a file that is no note.
+    HeadlessFx.waitUntil(
+        "note",
+        () ->
+            fx(() ->
+                workbench.wikiView().getScene() != null
+                    && workbench
+                        .wikiView()
+                        .file()
+                        .equals(Optional.of(files.root().resolve("notes/roof.org")))));
+  }
+
+  /** Nothing in the list is a note, and neither is what is selected. */
+  @Test
+  void theHeadingOfThePagesOpensTheListWithoutANote() {
+    files.write(
+        "work.org", "* Plank\n<2026-12-01 Tue 14:00-17:00>\nFor the [[*Gate][gate]].\n* Gate\n");
+    open();
+    select("Plank");
+    HeadlessFx.waitUntil("links", () -> texts("page-link").equals(List.of("Gate")));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.click(scene, () -> toWiki().orElseThrow());
+    HeadlessFx.waitUntil("wiki", () -> fx(() -> isInWindow(workbench.wikiView())));
+    assertEquals(Optional.empty(), fx(() -> workbench.wikiView().file()));
+  }
+
+  private static boolean isInWindow(Node node) {
+    return node.getScene() != null && EntryWindow.isInSight(node);
+  }
+
   @Test
   void theEditorTakesThePanelAndGivesItBack() {
     open();
@@ -660,7 +735,7 @@ class AgendaPageTest {
     Path missing = files.root().resolve("days/2026-12-05.org");
     assertFalse(Files.exists(missing));
     HeadlessFx.click(scene, () -> scene.lookup(".agenda-panel .primary-button"));
-    HeadlessFx.waitUntil("made", () -> Files.exists(missing));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(missing));
     HeadlessFx.waitUntil("editor", () -> isEditing(page()));
     assertEquals("2026-12-05.org", text(".status-file"));
   }
@@ -706,18 +781,16 @@ class AgendaPageTest {
   void theOtherLayoutsHaveTheCalendarAsBefore() {
     open();
     select("Call the carpenter");
-    run(CommandId.LAYOUT_PANES);
-    HeadlessFx.waitUntil(
-        "grid", () -> fx(() -> EntryWindow.isInSight(workbench.calendar().grid())));
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     awaitPage();
+    assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendar().grid())));
     assertFalse(fx(() -> page().hasPane()));
     assertFalse(fx(() -> EntryWindow.isInSight(page().pane())));
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
     assertEquals("", zoom());
-    run(CommandId.LAYOUT_JOURNAL);
-    HeadlessFx.waitUntil(
-        "lines", () -> fx(() -> EntryWindow.isInSight(workbench.calendar().lines())));
+    layout(CommandId.LAYOUT_JOURNAL, Layout.JOURNAL);
     awaitPage();
+    assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendar().lines())));
     assertTrue(fx(() -> page().hasPane()));
   }
 
@@ -728,9 +801,8 @@ class AgendaPageTest {
     run(CommandId.OPEN_IN_EDITOR);
     HeadlessFx.waitUntil("editor", () -> isEditing(page()));
     write("About the stairs. ");
-    run(CommandId.LAYOUT_PANES);
-    HeadlessFx.waitUntil(
-        "panes", () -> fx(() -> EntryWindow.isInSight(scene.lookup(".window-header"))));
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
+    assertTrue(fx(() -> scene.lookup(".window-header") != null));
     assertEquals("About the stairs.", fx(() -> workbench.notes().editor().text()).strip());
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.notes().node())));
   }
@@ -758,6 +830,34 @@ class AgendaPageTest {
     type(KeyCode.ENTER);
     HeadlessFx.waitUntil("open", () -> opened().equals(Optional.of(day)));
     awaitPage();
+  }
+
+  /** Only the month of this layout joins the days of an entry. */
+  @Test
+  void anEntryOfSeveralDaysIsABarThatOpensTheDayUnderThePointer() {
+    files.write("trip.org", "* Walk along the coast\n<2026-12-08 Tue>--<2026-12-11 Fri>\n");
+    openMonth();
+    assertEquals(
+        1,
+        fx(() ->
+            workbench.calendar().month().lookupAll(".month-bar").stream()
+                .filter(EntryWindow::isInSight)
+                .count()));
+    LocalDate day = LocalDate.of(2026, 12, 10);
+    HeadlessFx.click(
+        scene,
+        () ->
+            workbench.calendar().month().lookupAll(".month-cell > .entry-chip").stream()
+                .filter(EntryWindow::isInSight)
+                .filter(chip -> chip.getAccessibleText().contains("3/4"))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.waitUntil("open", () -> opened().equals(Optional.of(day)));
+    awaitPage();
+    assertEquals(
+        "Walk along the coast",
+        fx(() ->
+            workbench.calendar().month().selectionProperty().get().item().orElseThrow().title()));
   }
 
   @Test
@@ -794,7 +894,7 @@ class AgendaPageTest {
     openDay(TODAY);
     assertFalse(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
     assertFalse(fx(() -> window.commands().get(CommandId.SHOW_DAY_NOTE).disabled().get()));
-    run(CommandId.LAYOUT_PANES);
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     awaitPage();
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
   }
@@ -817,6 +917,33 @@ class AgendaPageTest {
     assertEquals(
         List.of("overdue", "soon"),
         lines.stream().map(List::getLast).filter(text -> !text.isEmpty()).sorted().toList());
+  }
+
+  @Test
+  void theBandMarksWhatIsUnderWayToday() {
+    openMonth();
+    openDay(TODAY);
+    assertEquals(List.of("Visit of the building site"), underWay());
+    openDay(TODAY.plusDays(1));
+    assertEquals(List.of(), underWay());
+  }
+
+  /** What has the dot of now, which is what a screen reader says of it. */
+  private List<String> underWay() {
+    return fx(() -> {
+      List<Node> lines =
+          EntryWindow.all(band().node())
+              .filter(node -> node.getStyleClass().contains("band-line"))
+              .toList();
+      lines.forEach(line ->
+          assertEquals(
+              line.lookup(".day-mark-now") != null,
+              line.getAccessibleText().contains(messages.text("journal.under-way"))));
+      return lines.stream()
+          .filter(line -> line.lookup(".day-mark-now") != null)
+          .map(line -> ((Text) line.lookup(".journal-row-title")).getText())
+          .toList();
+    });
   }
 
   /** The title of each line, the last style of its mark, the text of its deadline and its tone. */

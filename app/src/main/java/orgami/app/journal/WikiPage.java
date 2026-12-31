@@ -143,6 +143,8 @@ public final class WikiPage extends Region implements PaneHost {
   private static Button iconButton(Command command, Icon icon) {
     Button button = new Button("", icon.node());
     button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    button.setMinHeight(USE_PREF_SIZE);
     button.getStyleClass().add("icon-button");
     button.setAccessibleText(command.title());
     bind(button, command);
@@ -187,7 +189,7 @@ public final class WikiPage extends Region implements PaneHost {
     }
     followHistory();
     if (editor.isPresent()) {
-      pane.showEditor(editor.get());
+      pane.showEditor(editor.get(), state);
     } else if (note.isPresent()) {
       pane.show(new PageSubject.OfFile(note.get()), state);
       if (staying) {

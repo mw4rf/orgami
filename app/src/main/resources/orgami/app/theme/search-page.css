@@ -169,6 +169,10 @@
     -fx-text-fill: -og-text-secondary;
 }
 
+.found-arrow {
+    -og-icon: -og-text;
+}
+
 /* ---- The preview ------------------------------------------------------------------------- */
 
 .found-preview {

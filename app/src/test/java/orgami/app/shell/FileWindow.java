@@ -117,7 +117,7 @@ abstract class FileWindow {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes)
                 throws IOException {
               if (!isTemporary(file)) {
-                tree.put(name(file), Files.readString(file));
+                tree.put(name(file), files.read(file));
               }
               return FileVisitResult.CONTINUE;
             }

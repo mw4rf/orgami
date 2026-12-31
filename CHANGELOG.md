@@ -23,6 +23,8 @@ until you change it.
   and a period in words, such as `next week`.
 - **Colours.** Five palettes, each light and dark, and those that you write yourself in the folder `themes`
   (`ui.palette`).
+- **An icon.** A bird of folded paper: in the Finder and the Dock on macOS, and on Windows and Linux in the menu of
+  the system, on the windows and in the tray.
 - **Preferences.** A new window: fourteen categories, an explanation under every setting, a search by name, by key
   or by the Org variable, a button at each setting that brings its default back, and "Changed settings only".
   Every key of `preferences.toml` has a field there. See [Preferences](docs/using.md#preferences).

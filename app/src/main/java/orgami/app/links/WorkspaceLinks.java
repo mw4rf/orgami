@@ -1,13 +1,17 @@
 package orgami.app.links;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.engine.links.Backlinks;
 import orgami.engine.links.LinkIndex;
 import orgami.engine.links.LinkResolver;
+import orgami.engine.notes.Notes;
+import orgami.engine.preferences.NotePreferences;
 
 /**
  * What the links of a workspace can lead to, as the window needs it. It is made in the background
@@ -16,6 +20,7 @@ import orgami.engine.links.LinkResolver;
  */
 public final class WorkspaceLinks {
   private final Path home;
+  private final Supplier<NotePreferences> preferences;
 
   /** The last index that was made. */
   private LinkIndex index = LinkIndex.EMPTY;
@@ -32,9 +37,24 @@ public final class WorkspaceLinks {
 
   /**
    * @param home what {@code ~} stands for in the path of a link
+   * @param preferences say where the notes are that links can name
    */
-  public WorkspaceLinks(Path home) {
+  public WorkspaceLinks(Path home, Supplier<NotePreferences> preferences) {
     this.home = home;
+    this.preferences = preferences;
+  }
+
+  /** Returns the folders whose files links can name, as the preferences are now. */
+  public List<Path> noteFolders(WorkspaceContent content) {
+    return Notes.folders(content.roots(), preferences.get());
+  }
+
+  private LinkResolver resolver(LinkIndex of, WorkspaceContent content, List<Path> folders) {
+    return new LinkResolver(
+        of,
+        content.roots(),
+        home,
+        file -> folders.stream().anyMatch(file::startsWith) && !content.isArchive(file));
   }
 
   /**
@@ -50,11 +70,12 @@ public final class WorkspaceLinks {
       Consumer<T> then,
       Consumer<Throwable> failed) {
     LinkIndex before = index;
+    List<Path> folders = noteFolders(content);
     slot.submit(
         () -> {
           LinkIndex now =
               before.workspace() == content.index() ? before : before.update(content.index());
-          return new Answered<>(now, work.apply(new LinkResolver(now, content.roots(), home)));
+          return new Answered<>(now, work.apply(resolver(now, content, folders)));
         },
         found -> {
           index = found.index();
@@ -77,8 +98,9 @@ public final class WorkspaceLinks {
     LinkIndex before = index;
     Backlinks known = backlinks;
     InnerLinks looked = inner;
+    List<Path> folders = noteFolders(content);
     slot.submit(
-        () -> find(content, before, known, looked),
+        () -> find(content, folders, before, known, looked),
         found -> {
           index = found.index();
           backlinks = found.backlinks();
@@ -89,13 +111,17 @@ public final class WorkspaceLinks {
   }
 
   private Linked find(
-      WorkspaceContent content, LinkIndex before, Backlinks known, InnerLinks looked) {
+      WorkspaceContent content,
+      List<Path> folders,
+      LinkIndex before,
+      Backlinks known,
+      InnerLinks looked) {
     InnerLinks now = looked.update(content.index().files());
     if (!now.any()) {
       return new Linked(before, Backlinks.EMPTY, now);
     }
     LinkIndex changed =
         before.workspace() == content.index() ? before : before.update(content.index());
-    return new Linked(changed, known.update(new LinkResolver(changed, content.roots(), home)), now);
+    return new Linked(changed, known.update(resolver(changed, content, folders)), now);
   }
 }

@@ -253,10 +253,10 @@ class PageViewTest {
   }
 
   @Test
-  void thePencilAndADoubleClickAskToEditAtThePlace() {
+  void thePencilAsksToWriteAndADoubleClickToEditAtThePlace() {
     show(SamplePage.garden(), 640, 900);
     HeadlessFx.click(scene, () -> view.lookup(".page-pencil"));
-    assertEquals(List.of(new Edit(SamplePage.GARDEN.indexOf("** TODO [#A] Visit"))), asked);
+    assertEquals(List.of(new PageRequest.Write()), asked);
     asked.clear();
     run(() -> {
       Node word = words("north");
@@ -267,6 +267,20 @@ class PageViewTest {
       robot.mouseClick(MouseButton.PRIMARY);
     });
     assertEquals(List.of(new Edit(SamplePage.GARDEN.indexOf("north_"))), asked);
+  }
+
+  @Test
+  void whereAClickEditsATitleIsEditedAndItsTriangleFolds() {
+    show(SamplePage.garden(), 640, 900);
+    run(() -> view.editedOnClickProperty().set(true));
+    HeadlessFx.click(scene, () -> words("north"));
+    assertEquals(1, asked.size());
+    int at = ((Edit) asked.getFirst()).offset();
+    int word = SamplePage.GARDEN.indexOf("north_");
+    assertTrue(word <= at && at <= word + "north".length(), "at " + at);
+    asked.clear();
+    HeadlessFx.click(scene, () -> view.lookup(".page-triangle"));
+    assertTrue(asked.getFirst() instanceof PageRequest.Fold, asked.toString());
   }
 
   @Test
@@ -300,7 +314,7 @@ class PageViewTest {
     assertEquals(
         List.of(
             "Visit of the orchard [1/3], title",
-            "[[Plan of the beds]], link to Plan of the beds",
+            "Plan of the beds, link to Plan of the beds",
             "To check, heading of level 1, unfolded",
             "Access to the yard, checked",
             "Height of the trellis, not checked",

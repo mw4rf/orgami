@@ -7,25 +7,28 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
+import orgami.app.links.PlaceNames;
 import orgami.app.model.DateWords;
 import orgami.app.model.FileNames;
 import orgami.app.model.TitleRuns;
+import orgami.app.session.SessionState;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.notes.Notes;
 
 /** What the search page says of a result. Immutable. */
 final class FoundWords {
   private final Messages messages;
   private final DateWords dates;
   private final List<Path> roots;
+  private final PlaceNames names;
 
   /**
-   * @param roots the folders of the workspace
+   * @param state that of the results
    */
-  FoundWords(Messages messages, LocalDate today, List<Path> roots) {
+  FoundWords(Messages messages, SessionState state) {
     this.messages = messages;
-    this.dates = new DateWords(messages, today);
-    this.roots = List.copyOf(roots);
+    this.dates = new DateWords(messages, state.today());
+    this.roots = state.content().roots();
+    this.names = PlaceNames.ofDays(state, messages);
   }
 
   /** Returns what a group is called at the left of its first line. */
@@ -52,7 +55,7 @@ final class FoundWords {
         row.entry()
             .map(TitleRuns::of)
             .map(TitleRuns::plain)
-            .orElseGet(() -> Notes.title(row.file()));
+            .orElseGet(() -> names.name(row.file()));
     return title.isBlank() ? messages.text("list.untitled") : title;
   }
 

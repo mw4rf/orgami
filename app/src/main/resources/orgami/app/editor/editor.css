@@ -5,8 +5,10 @@
  * .picture and .picture-told (below a line), .line-number (:current for that of the caret),
  * .current-line (behind it). Those of Org text are below.
  */
+/* A text that is written as on a page (EditorControl.setPage) has the face of the page. */
+.org-editor:fixed-width { -fx-font-family: "Monospaced"; }
+
 .org-editor {
-    -fx-font-family: "Monospaced";
     -fx-background-color: -og-surface;
 }
 

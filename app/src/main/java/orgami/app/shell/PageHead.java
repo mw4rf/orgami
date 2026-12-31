@@ -170,6 +170,8 @@ final class PageHead extends HBox {
     Node drawing = icon.node();
     Button button = new Button(command.title(), drawing);
     button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    button.setMinHeight(USE_PREF_SIZE);
     button.getStyleClass().add("icon-button");
     bind(button, command);
     return button;

@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -103,6 +102,7 @@ import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Document;
 import orgami.store.EntryRef;
+import orgami.store.OrderedFiles;
 import orgami.store.OrgText;
 import orgami.store.Retention;
 import orgami.store.UndoToken;
@@ -313,11 +313,7 @@ class ChangesTest {
   }
 
   private static byte[] bytes(Path file) {
-    try {
-      return Files.readAllBytes(file);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    return OrderedFiles.read(file);
   }
 
   private void awaitFile(String text) {

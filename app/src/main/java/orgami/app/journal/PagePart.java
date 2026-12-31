@@ -6,7 +6,7 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Text;
-import orgami.app.theme.Icon;
+import orgami.app.controls.CheckMark;
 import orgami.orgcore.tree.CheckboxState;
 
 /**
@@ -67,19 +67,7 @@ record PagePart(Kind kind, Node node, Node ringed, Runnable act) {
 
     /** Draws a box in a state, in place of what it had. */
     static void draw(StackPane box, CheckboxState state) {
-      box.getStyleClass().removeAll("page-box", "page-box-checked", "page-box-partial");
-      box.getStyleClass().add("page-box");
-      switch (state) {
-        case EMPTY -> box.getChildren().clear();
-        case CHECKED -> {
-          box.getStyleClass().add("page-box-checked");
-          box.getChildren().setAll(Icon.CHECK.node());
-        }
-        case PARTIAL -> {
-          box.getStyleClass().add("page-box-partial");
-          box.getChildren().setAll(Icon.REMOVE.node());
-        }
-      }
+      CheckMark.draw(box, state);
     }
 
     @Override

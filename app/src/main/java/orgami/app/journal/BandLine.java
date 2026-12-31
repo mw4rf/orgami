@@ -20,6 +20,8 @@ import orgami.app.model.DateMark;
  */
 final class BandLine extends Button {
   private final HBox parts;
+  private final String time;
+  private final String description;
 
   /**
    * @param time empty if it has none
@@ -29,6 +31,8 @@ final class BandLine extends Button {
       String time, Region mark, String title, String description, Optional<DateMark> deadline) {
     // Shown by the parts.
     super(title);
+    this.time = time;
+    this.description = description;
     Label at = new Time(time);
     at.getStyleClass().add(time.isEmpty() ? "band-no-time" : "band-time");
     at.setMinWidth(USE_PREF_SIZE);
@@ -48,8 +52,17 @@ final class BandLine extends Button {
     setWrapText(true);
     setMinWidth(0);
     setMaxWidth(Double.MAX_VALUE);
+    say("");
+  }
+
+  /**
+   * Says what the line has.
+   *
+   * @param state what is said after the time; may be empty
+   */
+  void say(String state) {
     setAccessibleText(
-        Stream.of(time, description)
+        Stream.of(time, state, description)
             .filter(text -> !text.isEmpty())
             .distinct()
             .reduce((one, other) -> one + ", " + other)

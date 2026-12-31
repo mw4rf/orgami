@@ -53,6 +53,7 @@ import orgami.app.model.SidebarModel.Row;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.store.FileLook;
 
 /**
  * Files, entries and pinned lines are dragged onto the lines of the sidebar. What a drop writes is
@@ -391,7 +392,7 @@ class SidebarDragTest extends FileWindow {
     // Its link to a note is a shorter one from there.
     HeadlessFx.waitUntil(
         "moved or asked",
-        () -> find(FileChangeSheet.class).isPresent() || Files.exists(path("notes/plan.org")));
+        () -> find(FileChangeSheet.class).isPresent() || FileLook.isThere(path("notes/plan.org")));
     boolean asked = find(FileChangeSheet.class).isPresent();
     if (asked) {
       HeadlessFx.awaitLayout(window.scene);

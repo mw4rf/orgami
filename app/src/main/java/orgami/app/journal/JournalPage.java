@@ -132,6 +132,9 @@ public final class JournalPage extends Region implements PaneHost {
   /** What is done if the lines that are awaited do not have the selected entry; else null. */
   private Runnable otherwise;
 
+  /** What is done if it has, together with {@link #otherwise}. */
+  private Runnable onSelected = () -> {};
+
   private boolean busy;
   private boolean failed;
 
@@ -230,7 +233,7 @@ public final class JournalPage extends Region implements PaneHost {
       stale = false;
       load();
     }
-    editor.ifPresentOrElse(pane::showEditor, this::showText);
+    editor.ifPresentOrElse(node -> pane.showEditor(node, state), this::showText);
   }
 
   @Override
@@ -306,9 +309,8 @@ public final class JournalPage extends Region implements PaneHost {
     if (otherwise != null) {
       Runnable missing = otherwise;
       otherwise = null;
-      if (selected.map(this::indexOf).orElse(OptionalInt.empty()).isEmpty()) {
-        missing.run();
-      }
+      boolean there = selected.map(this::indexOf).orElse(OptionalInt.empty()).isPresent();
+      (there ? onSelected : missing).run();
     }
   }
 
@@ -381,11 +383,13 @@ public final class JournalPage extends Region implements PaneHost {
    * Selects the first line of an entry of the state that is shown, once the lines of the day are
    * made. The text must have been left.
    *
+   * @param there what is done once the line is selected
    * @param missing what is done if the day has no line of the entry, unless another line or another
    *     day was chosen before that was known
    */
-  public void select(EntryInfo entry, Runnable missing) {
+  public void select(EntryInfo entry, Runnable there, Runnable missing) {
     selected = Optional.of(new Selected(entry, 0));
+    onSelected = there;
     otherwise = missing;
     showText();
     if (!busy) {

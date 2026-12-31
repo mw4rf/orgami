@@ -29,6 +29,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.links.LinkedFrom;
+import orgami.app.links.PlaceNames;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
 import orgami.app.note.OrgEditor;
@@ -231,6 +232,7 @@ class SampleNotesTest {
                 LinkedFrom.of(
                     target.entry().map(rebuilt::to).orElseGet(() -> rebuilt.to(target.file())),
                     content,
+                    PlaceNames.titles(content),
                     LinkPreferences.DEFAULTS.shown());
             assertTrue(expected.total() > 0);
             HeadlessFx.waitUntil(
@@ -248,7 +250,10 @@ class SampleNotesTest {
           case Resolution.External _, Resolution.Unresolved _ -> {
             refused++;
             HeadlessFx.waitUntil(
-                "told", () -> window.stage().getScene().getRoot().lookup(".editor-prompt") != null);
+                "told or offered",
+                () ->
+                    window.stage().getScene().getRoot().lookup(".editor-prompt") != null
+                        || !window.banners().banners().isEmpty());
             assertEquals(before, opened.size());
           }
         }

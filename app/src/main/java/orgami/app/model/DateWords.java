@@ -94,6 +94,14 @@ public final class DateWords {
     return messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));
   }
 
+  /** Names the note of a day: with the month in full, and the year if it is not the present one. */
+  public String journal(LocalDate day) {
+    String month = messages.text("month." + day.getMonthValue());
+    return day.getYear() == today.getYear()
+        ? messages.text("date.journal", number(day), month)
+        : messages.text("date.journal-year", number(day), month, year(day));
+  }
+
   /** Returns the title of a day: its name and date, after today, tomorrow or yesterday. */
   public String title(LocalDate day) {
     String full = full(day);
@@ -150,14 +158,10 @@ public final class DateWords {
   }
 
   private String fullText(LocalDate day) {
-    String number =
-        day.getDayOfMonth() == 1
-            ? messages.text("date.first")
-            : Integer.toString(day.getDayOfMonth());
     return messages.text(
         "date.full",
         messages.text("day." + day.getDayOfWeek().getValue()),
-        number,
+        number(day),
         messages.text("month." + day.getMonthValue()),
         year(day));
   }
@@ -249,6 +253,12 @@ public final class DateWords {
 
   private String shortMonth(LocalDate day) {
     return messages.text("month.short." + day.getMonthValue());
+  }
+
+  private String number(LocalDate day) {
+    return day.getDayOfMonth() == 1
+        ? messages.text("date.first")
+        : Integer.toString(day.getDayOfMonth());
   }
 
   /** Not a quantity: no separator in it. */

@@ -18,11 +18,14 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.shape.PathElement;
 import javafx.scene.text.HitInfo;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import orgami.app.controls.DateLabel;
 import orgami.app.controls.KeywordBadge;
+import orgami.app.controls.PageMeasures;
 import orgami.app.controls.TagPill;
 import orgami.app.controls.WordFlow;
 import orgami.app.i18n.Messages;
@@ -51,15 +54,7 @@ final class PageRowNode extends Region {
   private static final PseudoClass LATE = PseudoClass.getPseudoClass("late");
   private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
 
-  /** Deeper sections have the margin of these. */
-  private static final int MAX_STEPS = 4;
-
-  // In units of the size of the text.
-  private static final double STEP = 1.3;
-  private static final double GUTTER = 1.6;
-  private static final double LIST_STEP = 1.75;
-  private static final double MARK = LIST_STEP;
-  private static final double BOX = LIST_STEP;
+  /** In units of the size of the text. */
   private static final double GAP = 0.45;
 
   private final PageView view;
@@ -108,6 +103,10 @@ final class PageRowNode extends Region {
         setAccessibleText(messages.text("page.rule"));
       }
     }
+  }
+
+  PageRow row() {
+    return row;
   }
 
   List<PagePart> parts() {
@@ -159,7 +158,7 @@ final class PageRowNode extends Region {
       pencil.setAccessibleRole(AccessibleRole.BUTTON);
       pencil.setAccessibleText(messages.text("page.edit"));
       pencil.setOnMouseClicked(event -> {
-        edit(title.start());
+        view.request(new PageRequest.Write());
         event.consume();
       });
       getChildren().add(pencil);
@@ -281,7 +280,7 @@ final class PageRowNode extends Region {
         String words =
             runs.stream()
                 .filter(one -> one.link().filter(link::equals).isPresent())
-                .map(PageRun::text)
+                .map(PageRuns::words)
                 .collect(Collectors.joining())
                 .replace('\n', ' ');
         piece =
@@ -426,6 +425,30 @@ final class PageRowNode extends Region {
     return last.start() + last.text().length();
   }
 
+  /** Whether a point is before the text of the row, where the signs are. */
+  boolean isBeforeText(double x) {
+    return x < flow.getLayoutX();
+  }
+
+  /** Where in the row the line of the screen is that has a place of the text of the file. */
+  double lineAt(int offset) {
+    int at = 0;
+    for (PageRun run : shown) {
+      if (offset < run.start() + run.text().length()) {
+        at += Math.max(0, offset - run.start());
+        break;
+      }
+      at += run.text().length();
+    }
+    layout();
+    for (PathElement element : flow.getCaretShape(at, true)) {
+      if (element instanceof MoveTo top) {
+        return flow.getLayoutY() + top.getY();
+      }
+    }
+    return flow.getLayoutY();
+  }
+
   void edit(int offset) {
     if (view.editOfferedProperty().get()) {
       view.request(new PageRequest.Edit(offset));
@@ -440,7 +463,7 @@ final class PageRowNode extends Region {
 
   /** Where the text of the sections of a depth starts. */
   private double margin(int depth) {
-    return depth == 0 ? 0 : Math.round(em() * (GUTTER + STEP * (Math.min(depth, MAX_STEPS) - 1)));
+    return PageMeasures.margin(em(), depth);
   }
 
   /** Where the text of the row starts, from its left inset. */
@@ -459,18 +482,18 @@ final class PageRowNode extends Region {
   }
 
   private double listX(int indent) {
-    return Math.round(em() * LIST_STEP * Math.max(0, indent - 1));
+    return PageMeasures.list(em(), indent);
   }
 
   private double markWidth() {
     if (bullet != null) {
-      return Math.round(em() * MARK);
+      return PageMeasures.sign(em());
     }
-    return mark == null ? 0 : Math.ceil(Math.max(em() * MARK, mark.prefWidth(-1) + em() * GAP));
+    return mark == null ? 0 : PageMeasures.number(em(), mark.prefWidth(-1));
   }
 
   private double boxWidth() {
-    return row instanceof Body && leading != null ? Math.round(em() * BOX) : 0;
+    return row instanceof Body && leading != null ? PageMeasures.sign(em()) : 0;
   }
 
   private double pencilWidth() {
@@ -486,7 +509,7 @@ final class PageRowNode extends Region {
   }
 
   private double blockPadding() {
-    return row instanceof Fixed ? Math.round(em() * 0.8) : 0;
+    return row instanceof Fixed ? PageMeasures.block(em()) : 0;
   }
 
   @Override
@@ -558,16 +581,16 @@ final class PageRowNode extends Region {
           left + width - size, Math.round(y + (line - size) / 2), size, pencil.prefHeight(-1));
     }
     if (row instanceof Heading && leading != null) {
-      double size = Math.round(em() * 0.75);
+      double size = PageMeasures.triangle(em());
       leading.resizeRelocate(
-          x - Math.round(em() * GUTTER), Math.round(y + (line - size) / 2), size, size);
+          x - PageMeasures.gutter(em()), Math.round(y + (line - size) / 2), size, size);
     }
     if (row instanceof Body body) {
       double at = left + margin(body.depth()) + listX(body.indent());
       if (bullet != null) {
-        double size = Math.round(em() * 0.35);
+        double size = PageMeasures.bullet(em());
         bullet.resizeRelocate(
-            at + Math.round(em() * 0.4), Math.round(y + (line - size) / 2), size, size);
+            at + PageMeasures.beforeBullet(em()), Math.round(y + (line - size) / 2), size, size);
         at += markWidth();
       }
       if (mark != null) {
@@ -576,7 +599,7 @@ final class PageRowNode extends Region {
         at += markWidth();
       }
       if (leading != null) {
-        double size = Math.round(em() * 1.15);
+        double size = PageMeasures.box(em());
         leading.resizeRelocate(at, Math.round(y + (line - size) / 2), size, size);
       }
     }
@@ -590,7 +613,7 @@ final class PageRowNode extends Region {
     return flow.getChildren().isEmpty()
         ? unit.getLayoutBounds().getHeight()
         : flow.getChildren().getFirst() instanceof Text first
-            ? first.getFont().getSize() * 1.28
+            ? PageMeasures.line(first.getFont().getSize())
             : em();
   }
 

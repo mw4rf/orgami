@@ -23,6 +23,7 @@ import orgami.app.links.LinkedFiles;
 import orgami.app.links.PlaceNames;
 import orgami.app.links.WebAddress;
 import orgami.app.links.WorkspaceLinks;
+import orgami.app.model.FileNames;
 import orgami.app.note.LinkCommands;
 import orgami.app.note.LinkSheet;
 import orgami.app.note.Passage;
@@ -40,6 +41,7 @@ import orgami.engine.index.NewIdentifiers;
 import orgami.engine.links.LinkCompletion;
 import orgami.engine.links.LinkCompletion.Candidate;
 import orgami.engine.links.LinkResolver;
+import orgami.engine.links.LinkResolver.NoteName;
 import orgami.engine.links.LinkWriter;
 import orgami.engine.links.LinkWriter.Written;
 import orgami.engine.links.Resolution;
@@ -88,6 +90,7 @@ final class LinkActions implements LinkCommands {
   private final Background.Slot writing;
   private LinkOpener opener = LinkOpener.NONE;
   private BiConsumer<Path, Optional<String>> onMissingNote = (_, _) -> {};
+  private BiConsumer<Path, String> onMissingName = (_, _) -> {};
   private Supplier<UUID> identifiers = UUID::randomUUID;
 
   /**
@@ -109,7 +112,7 @@ final class LinkActions implements LinkCommands {
     this.actions = actions;
     actions.setOnWritten(this::written);
     this.goTo = goTo;
-    this.links = new WorkspaceLinks(session.home());
+    this.links = new WorkspaceLinks(session.home(), () -> state().preferences().notes());
     this.following = background.slot();
     this.writing = background.slot();
   }
@@ -127,6 +130,15 @@ final class LinkActions implements LinkCommands {
    */
   void setOnMissingNote(BiConsumer<Path, Optional<String>> action) {
     onMissingNote = action;
+  }
+
+  /**
+   * Sets what is done when a link names a note only, and no note has the name.
+   *
+   * @param action gets the file that has the link, and the name
+   */
+  void setOnMissingName(BiConsumer<Path, String> action) {
+    onMissingName = action;
   }
 
   /** What the links of the files lead to. */
@@ -157,15 +169,22 @@ final class LinkActions implements LinkCommands {
    * Where a link leads.
    *
    * @param other the file that was taken for the one that the link names
-   * @param missing the note that the link names, if it could be made
+   * @param missing the note that the link names by its path, if it could be made
+   * @param name what the link means by its name only, if it is one
    */
   private record Followed(
       Resolution resolution,
       Optional<Path> other,
       Optional<Attached> attached,
-      Optional<Path> missing) {
-    Followed(Resolution resolution, Optional<Path> other) {
-      this(resolution, other, Optional.empty(), Optional.empty());
+      Optional<Path> missing,
+      Optional<NoteName> name) {
+    Followed(Resolution resolution, Optional<Path> other, Optional<NoteName> name) {
+      this(resolution, other, Optional.empty(), Optional.empty(), name);
+    }
+
+    /** The name of a note that could be made. */
+    Optional<String> missingName() {
+      return name.filter(one -> one.notes().isEmpty()).map(NoteName::name);
     }
   }
 
@@ -226,7 +245,10 @@ final class LinkActions implements LinkCommands {
     return resolution instanceof Resolution.External(String type, String path)
             && type.equals(ATTACHMENT)
         ? attached(resolver, files, rule, passage, link, path)
-        : new Followed(resolution, resolver.otherName(from, link.source(), link.link()));
+        : new Followed(
+            resolution,
+            resolver.otherName(from, link.source(), link.link()),
+            resolver.noteName(from, link.source(), link.link()));
   }
 
   /** An Org file is opened here, at the place that follows {@code ::}, and any other elsewhere. */
@@ -251,7 +273,7 @@ final class LinkActions implements LinkCommands {
               .findFirst()
               .map(one -> resolver.resolve(passage.path(), text, (Link) one));
       if (inside.isPresent()) {
-        return new Followed(inside.get(), Optional.empty());
+        return new Followed(inside.get(), Optional.empty(), Optional.empty());
       }
     }
     Optional<AttachedFile.Look> look =
@@ -262,6 +284,7 @@ final class LinkActions implements LinkCommands {
         new Resolution.External(ATTACHMENT, name),
         Optional.empty(),
         Optional.of(new Attached(place, look)),
+        Optional.empty(),
         Optional.empty());
   }
 
@@ -322,32 +345,55 @@ final class LinkActions implements LinkCommands {
                   found.resolution(),
                   found.other(),
                   found.attached(),
-                  missingNote(found.resolution(), now))
+                  missingNote(found.resolution(), now),
+                  found.name())
               : found;
         },
         followed -> {
           switch (followed.resolution()) {
-            case Found place ->
-                destination.accept(
-                    place,
-                    followed
-                        .other()
-                        .map(file -> messages.text("editor.link.other-name", file.getFileName()))
-                        .orElse(""));
+            case Found place -> destination.accept(place, taken(followed, now.content()));
             case Resolution.External(String type, String path) ->
                 followed
                     .attached()
                     .ifPresentOrElse(
                         file -> openFile(file, path, tell), () -> open(type, path, tell));
-            case Resolution.Unresolved unresolved ->
-                followed
-                    .missing()
-                    .ifPresentOrElse(
-                        file -> onMissingNote.accept(file, shown(link)),
-                        () -> tell.accept(reason(unresolved)));
+            case Resolution.Unresolved unresolved -> {
+              if (followed.missing().isPresent()) {
+                onMissingNote.accept(followed.missing().get(), shown(link));
+                return;
+              }
+              // Without a folder for notes the name could only be one of the file.
+              Optional<String> name =
+                  followed.missingName().filter(_ -> !links.noteFolders(now.content()).isEmpty());
+              if (offers && name.isPresent()) {
+                onMissingName.accept(passage.path(), name.get());
+              } else {
+                tell.accept(
+                    name.map(one -> messages.text("editor.link.no-note", one))
+                        .orElseGet(() -> reason(unresolved)));
+              }
+            }
           }
         },
         failed(tell));
+  }
+
+  /** What is to be said of the place that a link was taken to mean; empty if it is certain. */
+  private String taken(Followed followed, WorkspaceContent content) {
+    return followed
+        .other()
+        .map(file -> messages.text("editor.link.other-name", file.getFileName()))
+        .or(() ->
+            followed
+                .name()
+                .filter(name -> !name.isCertain())
+                .map(name ->
+                    messages.text(
+                        "editor.link.several-notes",
+                        messages.whole(name.notes().size()),
+                        name.name(),
+                        FileNames.of(content.roots(), name.notes().getFirst()))))
+        .orElse("");
   }
 
   private void openFile(Attached file, String path, Consumer<String> tell) {

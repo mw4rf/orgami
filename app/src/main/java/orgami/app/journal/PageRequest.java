@@ -31,6 +31,9 @@ public sealed interface PageRequest {
    */
   record Edit(int offset) implements PageRequest {}
 
+  /** To write the text from its end, or to read it again if it is written: what the pencil asks. */
+  record Write() implements PageRequest {}
+
   /** Tells that a section was folded or unfolded, which is done. */
   record Fold(PageRow.Heading heading, boolean folded) implements PageRequest {}
 }

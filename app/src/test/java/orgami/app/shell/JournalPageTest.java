@@ -309,8 +309,12 @@ class JournalPageTest {
         .orElseThrow();
   }
 
+  /** False too while the page is read again after a write: for a moment it has no box at all. */
   private boolean isChecked(String text) {
-    return fx(() -> box(text).getAccessibleText().contains(", checked"));
+    return fx(() ->
+        page().pane().lookupAll(".page-box").stream()
+            .map(Node::getAccessibleText)
+            .anyMatch(name -> name.startsWith(text) && name.contains(", checked")));
   }
 
   private boolean hasFocus(Node node) {
@@ -736,6 +740,49 @@ class JournalPageTest {
         page().lookupAll("*").stream()
             .map(Node::getAccessibleText)
             .anyMatch(said -> said != null && said.contains(text)));
+  }
+
+  @Test
+  void onlyAnOpenTaskThatIsUnderWayHasADotInItsRing() {
+    files.write(
+        "more.org",
+        """
+        * DONE Paint the door
+        SCHEDULED: <2026-12-02 Wed 09:00-10:00>
+        * Market
+        <2026-12-02 Wed 09:00-12:00>
+        """);
+    open();
+    assertEquals(List.of("Visit of the building site"), marked());
+    clock.set("2026-12-02T14:10:00");
+    HeadlessFx.run(() -> page().showNow());
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(List.of("Call the carpenter"), marked());
+  }
+
+  private List<String> marked() {
+    return fx(() ->
+        page().lookupAll(".journal-row").stream()
+            .filter(row -> row.lookup(".day-mark-now") != null)
+            .map(row -> ((Text) row.lookup(".journal-row-title")).getText())
+            .toList());
+  }
+
+  /** What the drawing has: a link by a name, the notes that link here, and what is under way. */
+  @ParameterizedTest
+  @CsvSource({"ENGLISH, Journal of 12 January", "FRENCH, Journal du 12 janvier"})
+  void whatLinksToTheNoteOfTheDayIsNamedInWords(Language language, String name) {
+    messages = Messages.load(language);
+    files.write(
+        "days/2026-12-02.org", NOTE.replace("the sun was up.", "[[Plan of the lake room]]."));
+    files.write("days/2026-01-12.org", "#+title: 2026-01-12\nMore on [[file:2026-12-02.org]].\n");
+    files.write("notes/plan.org", PLAN + "And [[file:../days/2026-12-02.org][the day]].\n");
+    open();
+    HeadlessFx.waitUntil("links", () -> page().pane().links().size() >= 2);
+    HeadlessFx.awaitLayout(scene);
+    List<String> names = fx(() -> page().pane().links().stream().map(Hyperlink::getText).toList());
+    assertTrue(names.contains(name), () -> "" + names);
+    Snapshots.save("journal-names-" + language.name().toLowerCase(Locale.ROOT), scene);
   }
 
   /** The titles of the lines from the top, and the time of the line of now. */

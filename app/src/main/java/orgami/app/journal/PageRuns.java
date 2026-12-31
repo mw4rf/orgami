@@ -85,8 +85,26 @@ final class PageRuns {
         .toList();
   }
 
+  /** Returns the text of pieces, a link by a name without its brackets. */
   static String plain(List<PageRun> runs) {
+    return runs.stream().map(PageRuns::words).collect(Collectors.joining());
+  }
+
+  /** Returns what is shown of pieces. */
+  static String shown(List<PageRun> runs) {
     return runs.stream().map(PageRun::text).collect(Collectors.joining());
+  }
+
+  /** Returns the text of a piece without the brackets that are shown of a link by a name. */
+  static String words(PageRun run) {
+    String text = run.text();
+    Link link = run.link().filter(one -> one.description().isEmpty() && isName(one)).orElse(null);
+    if (link == null) {
+      return text;
+    }
+    int from = text.startsWith("[[") ? 2 : 0;
+    return text.substring(
+        from, text.endsWith("]]") ? Math.max(from, text.length() - 2) : text.length());
   }
 
   private void add(Span span, List<InlineObject> objects, Set<Style> styles, Link link, int depth) {
