@@ -78,6 +78,7 @@ class GitCommandTest {
   void knowsTheCommandsOfTheList() {
     assertEquals(GitCommand.STATUS, of("--no-optional-locks", "status", "-z"));
     assertEquals(GitCommand.LOG, of("-c", "log.follow=false", "log", "--follow"));
+    assertEquals(GitCommand.LOG, of("-c", "trailer.separators=:", "log"));
     assertEquals(
         GitCommand.BLAME,
         of(

@@ -12,6 +12,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import orgami.engine.git.Commit;
 import orgami.engine.git.GitEnvironment;
 import orgami.engine.git.GitProcess;
 import orgami.engine.git.ProcessStarter;
@@ -163,7 +164,8 @@ public final class GitSync {
 
   /**
    * Commits as {@link #commit} does, with these words instead of the message of the request, and
-   * also if no file has changed.
+   * also if no file has changed. The words are the subject; {@link Commit#MARK} follows them, by
+   * which every clone knows a version that was marked in orgami.
    *
    * @throws IllegalArgumentException if the words are blank or have a NUL character
    */

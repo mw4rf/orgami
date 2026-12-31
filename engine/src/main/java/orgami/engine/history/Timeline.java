@@ -47,9 +47,11 @@ import orgami.store.StoredBackup;
  *   <li>Two versions next to each other never have the same bytes, but for those with a name. The
  *       older one stays, which is where they came from, unless only the newer one has a name.
  *   <li>A commit with a name that did not change the file is a version too, the file as it was
- *       then, if it was there: somebody marked the whole repository. It takes the place of no other
- *       version and no other one takes its place. A commit without a name that did not change the
- *       file is none.
+ *       then, if it was there, when it was marked in orgami ({@link Commit#isMark}): somebody
+ *       marked the whole repository. It takes the place of no other version and no other one takes
+ *       its place. Any other commit that did not change the file is none, unless {@link
+ *       Untouched#ALL_NAMED} asks for those with a name: in a repository that is kept by hand every
+ *       commit has one.
  *   <li>A commit that deleted the file is no version.
  *   <li>A file outside a repository has its backups only.
  * </ul>
@@ -67,30 +69,47 @@ public final class Timeline implements AutoCloseable {
     NO_REPOSITORY
   }
 
+  /** Which commits are versions though they did not change the file. */
+  public enum Untouched {
+    /** Those with a name that were marked in orgami. */
+    MARKS,
+    /** All those with a name, whoever made them. */
+    ALL_NAMED
+  }
+
   /**
    * What the versions are told by.
    *
    * @param isMine whether the author of a commit, by name, is the user of this machine
    * @param isNamed whether the subject of a commit is the user's own words; empty if no version is
    *     named, and the commits that did not change the file are not looked at then
+   * @param untouched which of the named ones are versions without a change of the file
    * @param preferences whether the backups are among the versions
    * @param clock says when "now" is
    */
   public record Settings(
       Predicate<String> isMine,
       Optional<Predicate<Commit>> isNamed,
+      Untouched untouched,
       HistoryPreferences preferences,
       InstantSource clock) {
     public Settings {
       Objects.requireNonNull(isMine);
       Objects.requireNonNull(isNamed);
+      Objects.requireNonNull(untouched);
       Objects.requireNonNull(preferences);
       Objects.requireNonNull(clock);
     }
 
     /** No version is named. */
     public Settings(Predicate<String> isMine, HistoryPreferences preferences, InstantSource clock) {
-      this(isMine, Optional.empty(), preferences, clock);
+      this(isMine, Optional.empty(), Untouched.MARKS, preferences, clock);
+    }
+
+    /** Whether a commit is a version though it did not change the file. */
+    private boolean stands(Commit commit) {
+      return (untouched == Untouched.ALL_NAMED || commit.isMark())
+          && isNamed.filter(named -> named.test(commit)).isPresent();
     }
   }
 
@@ -138,10 +157,10 @@ public final class Timeline implements AutoCloseable {
   /** All the commits, down to the one of {@link #touch}; empty as long as none is looked for. */
   private volatile Optional<Listing<Commit>> all = Optional.empty();
 
-  /** The next commit that changed the file, while those with a name before it are looked for. */
+  /** The next commit that changed the file, while those that stand before it are looked for. */
   private Optional<FileVersion> touch = Optional.empty();
 
-  /** Those of {@link #all} that were seen, with a name or not. */
+  /** Those of {@link #all} that were seen, versions or not. */
   private final Set<String> passed = new HashSet<>();
 
   /** Those of them that are versions, though they were not known to have changed the file. */
@@ -345,9 +364,9 @@ public final class Timeline implements AutoCloseable {
         return false;
       }
       FileVersion next = touch.get();
-      Optional<Commit> named = namedBefore(next.commit().id());
-      if (named.isPresent()) {
-        if (mark(named.get(), next.change())) {
+      Optional<Commit> standing = standingBefore(next.commit().id());
+      if (standing.isPresent()) {
+        if (mark(standing.get(), next.change())) {
           return true;
         }
       } else {
@@ -361,10 +380,10 @@ public final class Timeline implements AutoCloseable {
   }
 
   /**
-   * The next commit with a name that git has in its order before one that changed the file; empty
-   * once there is none.
+   * The next commit that is a version without a change of the file and that git has in its order
+   * before one that changed it; empty once there is none.
    */
-  private Optional<Commit> namedBefore(String id) throws GitException {
+  private Optional<Commit> standingBefore(String id) throws GitException {
     if (settings.isNamed().isEmpty()) {
       return Optional.empty();
     }
@@ -381,7 +400,7 @@ public final class Timeline implements AutoCloseable {
         break;
       }
       passed.add(commit.get().id());
-      if (!commit.get().id().equals(id) && settings.isNamed().get().test(commit.get())) {
+      if (!commit.get().id().equals(id) && settings.stands(commit.get())) {
         return commit;
       }
     }

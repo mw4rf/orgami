@@ -34,10 +34,15 @@ public final class TimelineSource implements VersionSource {
   /**
    * Looks for the repository of a note, and makes the source. Not for the JavaFX thread.
    *
+   * @param untouched which commits are versions of the note though they did not change it
    * @throws GitException if git gives no answer in time
    */
   public static VersionSource of(
-      Path note, HistoryAccess access, HistoryPreferences preferences, InstantSource clock)
+      Path note,
+      HistoryAccess access,
+      Timeline.Untouched untouched,
+      HistoryPreferences preferences,
+      InstantSource clock)
       throws GitException {
     Path directory = NoteRepository.folder(note, access);
     Optional<Limit> limit = Optional.empty();
@@ -61,7 +66,7 @@ public final class TimelineSource implements VersionSource {
               repository,
               access.vault(),
               new Timeline.Settings(
-                  isMine, Optional.of(access.names()::isNamed), preferences, clock));
+                  isMine, Optional.of(access.names()::isNamed), untouched, preferences, clock));
       return new TimelineSource(repository, timeline, limit);
     } catch (GitException e) {
       repository.ifPresent(Repository::close);

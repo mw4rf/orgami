@@ -29,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.git.Commit;
 import orgami.engine.git.ProcessStarter;
 import orgami.engine.history.EntryMerge.Choice;
 import orgami.engine.preferences.Preferences;
@@ -889,18 +890,20 @@ class GitMergeTest {
     Repositories.write(here, "readme.txt", "staged\n");
     repositories.git(here, "add", "readme.txt");
     Repositories.write(here, "agenda.org", MINE);
+    // Without a cleanup of our own git would drop the last words, which begin as a comment.
+    repositories.git(here, "config", "commit.cleanup", "strip");
     String words = "{count} --amend";
 
     assertEquals(
         new StepResult.Done(SyncStep.COMMIT, 1),
         git().mark(request(here), words).steps().getLast());
-    assertEquals(words, repositories.git(here, "log", "-1", "--format=%B"));
+    assertEquals(words + "\n\n" + Commit.MARK, repositories.git(here, "log", "-1", "--format=%B"));
     assertEquals("agenda.org", repositories.git(here, "show", "--format=", "--name-only", "HEAD"));
 
-    SyncResult empty = git().mark(request(here), "again");
+    SyncResult empty = git().mark(request(here), "# again");
     assertEquals(new StepResult.Done(SyncStep.COMMIT, 0), empty.steps().getLast());
     assertEquals(SyncResult.Outcome.SYNCHRONISED, empty.outcome());
-    assertEquals("again", repositories.git(here, "log", "-1", "--format=%B"));
+    assertEquals("# again\n\n" + Commit.MARK, repositories.git(here, "log", "-1", "--format=%B"));
     assertEquals("", repositories.git(here, "show", "--format=", "--name-only", "HEAD"));
     assertEquals("readme.txt", repositories.git(here, "diff", "--cached", "--name-only"));
     assertThrows(IllegalArgumentException.class, () -> git().mark(request(here), " "));

@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +36,7 @@ class VersionNamesTest {
   private static final Path FILE = Path.of("/org/a.org");
 
   private static Commit commit(String subject, String... parents) {
-    return new Commit("0".repeat(40), List.of(parents), Instant.EPOCH, "Test", subject);
+    return new Commit("0".repeat(40), List.of(parents), Instant.EPOCH, "Test", subject, false);
   }
 
   private static boolean isNamed(String text, String subject) {
@@ -137,6 +138,16 @@ class VersionNamesTest {
     assertFalse(names.isNamed(commit("", "1")));
   }
 
+  /** The trailer says who made the commit, not that somebody wrote its subject. */
+  @Test
+  void aSubjectOfTheTextIsNotNamedInAMarkEither() {
+    VersionNames names = new VersionNames(DEFAULT);
+    for (String subject : List.of("update", "3 states, 1 capture", "Before the move")) {
+      Commit mark = new Commit("0".repeat(40), List.of("1"), Instant.EPOCH, "Test", subject, true);
+      assertEquals(subject.equals("Before the move"), names.isNamed(mark), subject);
+    }
+  }
+
   @Test
   void aTextThatThePreferencesRefuseIsRefused() {
     assertThrows(IllegalArgumentException.class, () -> new VersionNames("{title}"));
@@ -175,7 +186,18 @@ class VersionNamesTest {
     Path here = repositories.here;
     String before = repositories.git(here, "rev-parse", "HEAD");
     mark(repositories, here, words);
-    assertEquals(words, repositories.git(here, "log", "-1", "--format=%B"));
+    assertEquals(words + "\n\n" + Commit.MARK, repositories.git(here, "log", "-1", "--format=%B"));
+    // They are the value of the first -m and in nothing else that git is given.
+    List<String> command =
+        repositories.commands.stream().filter(one -> one.contains("commit")).findFirst().get();
+    int at = command.indexOf("-m");
+    assertEquals(List.of("-m", words, "-m", Commit.MARK), command.subList(at, at + 4));
+    assertEquals(
+        List.of(at + 1),
+        IntStream.range(0, command.size())
+            .filter(i -> i != at && i != at + 2 && command.get(i).contains(words))
+            .boxed()
+            .toList());
     assertEquals(before, repositories.git(here, "rev-parse", "HEAD^"));
     assertTrue(isNamed(DEFAULT, words));
   }
@@ -191,11 +213,17 @@ class VersionNamesTest {
     exchange(repositories, here);
     exchange(repositories, there);
     mark(repositories, there, "--amend");
+    // By hand, of another file: a version with a name, but none of this note.
+    Repositories.write(there, "other.org", "* Other\n");
+    repositories.git(there, "add", "other.org");
+    repositories.git(there, "commit", "--quiet", "-m", "Written in a terminal");
     exchange(repositories, there);
     exchange(repositories, here);
 
     for (Path clone : List.of(here, there)) {
-      assertEquals(List.of("--amend", "Before the move", "start"), named(repositories, clone));
+      assertEquals(
+          List.of("Written in a terminal", "--amend", "Before the move", "start"),
+          named(repositories, clone));
       assertEquals(
           List.of("--amend", "Before the move", "start"),
           versions(repositories, clone).stream().flatMap(it -> it.name().stream()).toList());
@@ -246,7 +274,11 @@ class VersionNamesTest {
             Optional.empty());
     Timeline.Settings settings =
         new Timeline.Settings(
-            _ -> true, Optional.of(names::isNamed), HistoryPreferences.DEFAULTS, Instant::now);
+            _ -> true,
+            Optional.of(names::isNamed),
+            Timeline.Untouched.MARKS,
+            HistoryPreferences.DEFAULTS,
+            Instant::now);
     try (Repository repository = open(repositories, where);
         Timeline timeline =
             Timeline.of(where.resolve("agenda.org"), Optional.of(repository), none, settings)) {

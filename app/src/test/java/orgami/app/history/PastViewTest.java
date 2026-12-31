@@ -11,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import javafx.application.Platform;
@@ -280,6 +281,32 @@ class PastViewTest {
     awaitSaid("was not found");
     assertFalse(isPast());
     assertTrue(fx(() -> today.node().isVisible()));
+  }
+
+  /** One that did not touch the note, between the second version and the third. */
+  @Test
+  void aVersionThatTheBarLeavesOutIsShownUnderItsOwnWords() {
+    Version second = versions.versions.get(1);
+    Version plan =
+        new Version(
+            new VersionId.Commit("f".repeat(40), "a.org"),
+            second.instant().plusSeconds(60),
+            MINE,
+            Optional.of("The plan"),
+            Optional.empty());
+    versions.texts.put(plan.id(), versions.texts.get(second.id()));
+    HeadlessFx.run(() -> past.open(file, plan));
+    HeadlessFx.waitUntil("shown", () -> past.shownProperty().get().equals(Optional.of(plan)));
+    awaitSaid("The plan");
+    assertEquals(BEFORE, fx(() -> past.reader().text()));
+    assertEquals(OptionalInt.of(1), fx(() -> past.bar().selected()));
+    assertEquals(3, fx(() -> past.versions().size()), "the bar has no more versions than before");
+    assertEquals(Optional.of(second), fx(() -> past.before(plan)));
+    awaitSaid(Messages.load(Language.ENGLISH).text("history.changes.none"));
+    HeadlessFx.run(() -> past.bar().focus());
+    key(KeyCode.RIGHT);
+    awaitShown(0);
+    assertFalse(says("The plan"));
   }
 
   @Test

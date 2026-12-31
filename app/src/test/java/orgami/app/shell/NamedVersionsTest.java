@@ -45,6 +45,7 @@ import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestRepositories;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.git.Commit;
 import orgami.engine.git.GitEnvironment;
 import orgami.engine.git.GitProcess;
 import orgami.engine.history.Version;
@@ -94,7 +95,9 @@ class NamedVersionsTest {
         "--allow-empty",
         "--date=2026-12-11T19:30:00Z",
         "-m",
-        WORDS);
+        WORDS,
+        "-m",
+        Commit.MARK);
     commit(THIRD, "1 state", "2026-12-12T16:01:00Z");
     files.history =
         where -> new GitProcess(repositories.starter(), where, GitEnvironment.inherited());
@@ -272,6 +275,35 @@ class NamedVersionsTest {
     assertFalse(command(CommandId.GO_TO_NAMED_VERSION).disabled().get());
     HeadlessFx.run(past()::backToNow);
     assertEquals("", text(".time-name"));
+  }
+
+  @Test
+  void aCommitMadeByHandForAnotherNoteIsInTheListAndNotInTheBar() {
+    files.write("notes/garden.org", "* Garden\n");
+    repositories.git(files.root(), "add", "notes/garden.org");
+    repositories.git(
+        files.root(), "commit", "--quiet", "--date=2026-12-12T18:00:00Z", "-m", "The garden");
+    open(1000, manual());
+    showHistory(4);
+    assertFalse(
+        HeadlessFx.call(() ->
+            past().versions().stream()
+                .anyMatch(version -> version.name().equals(Optional.of("The garden")))));
+    run(CommandId.GO_TO_NAMED_VERSION);
+    HeadlessFx.waitUntil(
+        "list",
+        () ->
+            scene.getRoot().lookup(".named-versions .backup-list") instanceof ListView<?> list
+                && list.getItems().size() == 2);
+    settle();
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("shown", () -> past().shownProperty().get().isPresent());
+    HeadlessFx.waitUntil("changes", () -> !textNow(".time-changes").isEmpty());
+    settle();
+    assertEquals(THIRD, HeadlessFx.call(() -> past().reader().text()));
+    assertEquals("“The garden”", text(".time-name"));
+    assertEquals(messages.text("history.changes.none"), text(".time-changes"));
+    awaitVersions(4);
   }
 
   @Test

@@ -130,6 +130,8 @@ public final class Repository implements AutoCloseable {
           "-c",
           "log.follow=false",
           "-c",
+          "trailer.separators=:",
+          "-c",
           "blame.ignoreRevsFile=");
 
   /**

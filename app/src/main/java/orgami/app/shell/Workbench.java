@@ -142,6 +142,7 @@ import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.git.GitException;
+import orgami.engine.history.Timeline;
 import orgami.engine.history.VersionId;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
@@ -974,7 +975,7 @@ public final class Workbench {
         messages,
         ready,
         notes,
-        this::versions,
+        this::namedVersions,
         file,
         note -> names(state.content()).name(note, Optional.empty()));
     new ConnectionActions(window, session, messages, ready, this::checkConnection);
@@ -2725,11 +2726,22 @@ public final class Workbench {
 
   // The versions of a note.
 
-  /** Not for the JavaFX thread. */
+  /** Those that the bar of time has. Not for the JavaFX thread. */
   private VersionSource versions(Path note, HistoryPreferences preferences) throws GitException {
+    return versions(note, Timeline.Untouched.MARKS, preferences);
+  }
+
+  /** With every version that has a name, also those that did not touch the note. */
+  private VersionSource namedVersions(Path note, HistoryPreferences preferences)
+      throws GitException {
+    return versions(note, Timeline.Untouched.ALL_NAMED, preferences);
+  }
+
+  private VersionSource versions(
+      Path note, Timeline.Untouched untouched, HistoryPreferences preferences) throws GitException {
     HistoryAccess access =
         session.history().orElseThrow(() -> new GitException(GitException.Kind.INTERRUPTED));
-    return TimelineSource.of(note, access, preferences, session.clock());
+    return TimelineSource.of(note, access, untouched, preferences, session.clock());
   }
 
   private void implementHistory(Commands commands) {

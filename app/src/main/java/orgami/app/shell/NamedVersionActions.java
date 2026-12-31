@@ -14,11 +14,9 @@ import javafx.scene.control.Button;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
-import orgami.app.history.Against;
 import orgami.app.history.MarkVersionSheet;
 import orgami.app.history.NamedVersionsSheet;
 import orgami.app.history.PastView;
-import orgami.app.history.Sight;
 import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
@@ -52,7 +50,8 @@ final class NamedVersionActions {
 
   /**
    * @param ready whether a folder is open
-   * @param versions is asked in the background
+   * @param versions is asked in the background; has every version with a name, those that the bar
+   *     of time leaves out too
    * @param file the note in sight
    * @param name says what the window calls a note
    */
@@ -206,7 +205,7 @@ final class NamedVersionActions {
             session.clock().getZone(),
             version -> {
               close.run();
-              notes.past().open(note, version, new Sight.Nothing(), new Against.Before());
+              notes.past().open(note, version);
             },
             close);
     window.sheets().open(sheet[0]);
