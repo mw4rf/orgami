@@ -494,7 +494,7 @@ hides them. `editor.inline_images` says whether they are shown at first; without
 follows the link at the caret.
 
 - A link to an entry or to a file of your folders opens it in orgami.
-- If a link names a file that does not exist in a folder of `notes.roots`, orgami offers **Create the note**,
+- If a link names a file that does not exist in a folder of `notes.roots`, orgami offers **Create the Note**,
   which makes that file as **New Note…** does and opens it.
 - Only `http`, `https` and `mailto` links leave orgami. The address that was opened is then shown under
   the text.
