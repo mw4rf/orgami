@@ -57,8 +57,7 @@ final class DayHead extends Region {
     pseudoClassStateChanged(TODAY, day.equals(state.today()));
     pseudoClassStateChanged(FIRST, first);
     DateWords words = new DateWords(messages, state.today());
-    names.add(words.title(day));
-    names.addAll(words.shorterTitles(day));
+    names.addAll(words.headings(day));
     date.setText(names.getFirst());
     date.getStyleClass().add("stream-day-date");
     date.setWrapText(true);
@@ -122,7 +121,7 @@ final class DayHead extends Region {
 
   /**
    * Places all in a width, or only measures: the count is at the right of the date, and under it
-   * where there is no room for both.
+   * where there is no room for both. The date is the longest of its forms that fits.
    */
   private double place(double width, boolean really) {
     double left = snappedLeftInset();

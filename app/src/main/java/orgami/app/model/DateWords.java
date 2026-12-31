@@ -163,6 +163,35 @@ public final class DateWords {
     return forms(day, full(day), dayMonthAndYear(day));
   }
 
+  /**
+   * Returns the title of a day and its shorter forms, the longest first, for days that are read one
+   * under another. Each of them loses the same at each step: the year if it is known without it,
+   * then the length of the name of the day, that of the month, then the day of the week. {@code
+   * Today} is never lost.
+   */
+  public List<String> headings(LocalDate day) {
+    boolean near = asked.relative() && Math.abs(ChronoUnit.DAYS.between(today, day)) <= 1;
+    boolean known = near || day.getYear() == today.getYear();
+    String date = known ? dayAndMonth(day) : dayMonthAndYear(day);
+    String weekday = messages.text("day." + day.getDayOfWeek().getValue());
+    String shorter = messages.text("calendar.day." + day.getDayOfWeek().getValue());
+    String month =
+        asked.format() == DatePreferences.Format.TEXT
+            ? messages.text(
+                "date.short", number(day), messages.text("month." + day.getMonthValue()))
+            : date;
+    String longer = known ? month : date;
+    return Stream.of(
+            full(day),
+            known ? messages.text("calendar.day.heading", weekday, month) : full(day),
+            messages.text("calendar.day.heading", shorter, longer),
+            messages.text("calendar.day.heading", shorter, date),
+            date)
+        .map(form -> near ? messages.text("date.title", relative(day), form) : capital(form))
+        .distinct()
+        .toList();
+  }
+
   private List<String> forms(LocalDate day, String full, String date) {
     String name = messages.text("calendar.day." + day.getDayOfWeek().getValue());
     return List.of(capital(full), capital(messages.text("calendar.day.heading", name, date)), date);

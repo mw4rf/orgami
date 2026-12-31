@@ -635,7 +635,7 @@ public final class Workbench {
                 suggestions.notes(),
                 suggestions.begunDays(),
                 suggestions.headings()));
-    PeriodNotes periodNotes = new PeriodNotes(messages, notebook::openPeriod);
+    PeriodNotes periodNotes = new PeriodNotes(messages, this::openPeriodNote);
     this.dayNote =
         new DayNotePane(background, messages, notebook::openDay, notebook::addToDay, periodNotes);
     RowIntent.Handler handler = this::handle;
@@ -1600,13 +1600,34 @@ public final class Workbench {
     showLevel(JournalLevel.of(kind), () -> day);
   }
 
+  /**
+   * Opens the note of the period that a day is in: at its level of the Journal, where it is pale as
+   * long as there is none, or by itself in the other layouts, where it is created first.
+   */
+  private void openPeriodNote(NotePeriod kind, LocalDate day) {
+    if (!tabbed.get()) {
+      notebook.openPeriod(kind, day);
+      return;
+    }
+    LocalDate start = kind.start(day);
+    LocalDate noted =
+        JournalPeriod.of(kind, day, state.preferences().agenda().weekStart()).dayOfNote();
+    // Where weeks do not start on Monday, the week of the day may have the note of another one.
+    LocalDate in = kind.start(noted).equals(start) ? day : start.plusDays(3);
+    showLevel(JournalLevel.of(kind), () -> in, () -> journalPage.pane().focusPage());
+  }
+
   private void showLevel(JournalLevel level, Supplier<LocalDate> on) {
+    showLevel(level, on, this::focusContent);
+  }
+
+  private void showLevel(JournalLevel level, Supplier<LocalDate> on, Runnable focus) {
     leaveNote(() -> {
       LocalDate day = on.get();
       journalPage.selectNone();
       setLevel(level);
       go(new Journal(day));
-      focusContent();
+      focus.run();
     });
   }
 
@@ -2908,6 +2929,11 @@ public final class Workbench {
       }
 
       @Override
+      public void openPeriod(NotePeriod period, LocalDate day) {
+        openPeriodNote(period, day);
+      }
+
+      @Override
       public void addToDay() {
         if (shown != journalPage || journalPage.level().period().isPresent()) {
           // No day is in sight, or several.
@@ -4195,13 +4221,7 @@ public final class Workbench {
     });
     foundPage.setOnSave(this::saveSearch);
     foundPage.setOnOpen(row -> openFound(row, () -> {}));
-    foundPage.setOnEdit((row, at) -> {
-      if (isFoundInJournal(row) && row.journal().orElseThrow().period().isPresent()) {
-        editPeriodNote(row, at);
-      } else {
-        openFound(row, () -> editFound(row, at));
-      }
-    });
+    foundPage.setOnEdit((row, at) -> openFound(row, () -> editFound(row, at)));
     foundPage.setOnFile(file -> goTo(file, Optional.empty()));
     foundPage.setOnGo(this::goToPlace);
     foundPage.setOnDay(this::openDayPage);
@@ -4250,47 +4270,16 @@ public final class Workbench {
     return foundPage.kindProperty().get() == SearchKind.JOURNAL && row.journal().isPresent();
   }
 
-  /** Writes in the note of a period, or in what was found in it if that is in a date tree. */
-  private void editPeriodNote(FoundRow row, OptionalInt at) {
-    Path path = row.file().file().path();
-    boolean ownFile =
-        JournalNotes.of(state.preferences().notes(), state.content().roots())
-            .file(path)
-            .isPresent();
-    if (ownFile && hasPageInWiki(path)) {
-      editNote(path, at);
-      return;
-    }
-    leaveNote(() -> {
-      Optional<SelectedEntry> entry =
-          row.entry()
-              .filter(_ -> !ownFile)
-              .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), state.content()));
-      entry
-          .map(Passage::subtree)
-          .or(() -> state.content().outline(path).map(Passage::wholeFile))
-          .ifPresent(passage -> {
-            edit(passage);
-            // The entry may have moved in its file since it was found.
-            int moved =
-                entry.map(now -> start(now.info()) - start(row.entry().orElseThrow())).orElse(0);
-            startOnPage(passage, moved, at, OptionalDouble.empty(), Set.of());
-          });
-    });
-  }
-
   /** Goes to the note of the journal that something is in, at its place. */
   private void openInJournal(
       JournalNotes.Of note, Path path, Optional<EntryInfo> entry, Runnable then) {
-    if (note.period().isPresent()) {
-      notebook.openPeriod(note.period().get(), note.day());
+    note.period()
+        .ifPresentOrElse(
+            period -> openPeriodNote(period, note.day()), () -> openDayPage(note.day()));
+    if (!isJournal(place)) {
       return;
     }
-    openDayPage(note.day());
-    if (!place.equals(new Journal(note.day()))) {
-      return;
-    }
-    // Another file of the same day is not the one that is shown.
+    // Another file of the same day or period is not the one that is shown.
     entry
         .filter(_ -> journalPage.file().equals(Optional.of(path)))
         .ifPresent(one -> journalPage.pane().reveal(start(one)));

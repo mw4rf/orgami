@@ -141,6 +141,7 @@ notes: a click goes to a month, **Previous** and **Next** to the one before or a
 the window keeps the choice for the next start.
 
 **Search the Journal**, in the menu Edit, looks in the notes of the days, weeks, months and years only.
+A result opens in the Journal, on its day, week, month or year.
 
 ### Reading and editing a page
 
@@ -731,7 +732,8 @@ nothing: Emacs does not list it.
 
 The week, the month and the year can have a note too: turn them on with `notes.weekly.mode`,
 `notes.monthly.mode` and `notes.yearly.mode`. **Open This Week's Note** and the two commands after it open
-them or make them, and so do the links with the note of a day. Weeks start on Monday and have their ISO
+them or make them, and so do the links with the note of a day. In the Journal layout they show the Journal by week,
+month or year, where the note is made once you write in it. Weeks start on Monday and have their ISO
 number. These notes are listed with the others.
 
 To share your notes with org-roam or org-journal, see
