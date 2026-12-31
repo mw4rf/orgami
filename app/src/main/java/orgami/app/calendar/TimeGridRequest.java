@@ -191,17 +191,26 @@ public record TimeGridRequest(
         return;
       }
       switch (reason.kind()) {
-        case SCHEDULED, SCHEDULED_REMINDER, TIMESTAMP, SEXP, CLOSED -> {
-          if (CalendarItems.timeOfDay(reason).isPresent()) {
-            addTimed(rank, row, reason);
+        case SCHEDULED, SCHEDULED_REMINDER, TIMESTAMP, SEXP, CLOSED -> addDate(rank, row, reason);
+        case RANGE -> addRange(rank, row, reason);
+        case INACTIVE -> {
+          if (CalendarItems.isRange(reason)) {
+            addRange(rank, row, reason);
           } else {
-            addToLane(allDay, rank, row, reason);
+            addDate(rank, row, reason);
           }
         }
-        case RANGE -> addRange(rank, row, reason);
         case NOTE -> addToLane(allDay, rank, row, reason);
         case DEADLINE, DEADLINE_OVERDUE -> addToLane(deadlines, rank, row, reason);
         case DEADLINE_WARNING, CLOCK, STATE, DIARY -> {}
+      }
+    }
+
+    private void addDate(int rank, EntryRow row, AgendaItem reason) {
+      if (CalendarItems.timeOfDay(reason).isPresent()) {
+        addTimed(rank, row, reason);
+      } else {
+        addToLane(allDay, rank, row, reason);
       }
     }
 
@@ -228,7 +237,7 @@ public record TimeGridRequest(
       int day = reason.part().get().day();
       return reasons.stream()
           .filter(item ->
-              item.kind() == AgendaItem.Kind.RANGE
+              item.kind() == reason.kind()
                   && item.entry() == reason.entry()
                   && item.span().equals(reason.span())
                   && item.part().filter(part -> part.day() != day).isPresent())
@@ -272,7 +281,10 @@ public record TimeGridRequest(
           .orElseThrow()
           .atStartOfDay()
           .plusMinutes(
-              item.kind() == AgendaItem.Kind.TIMESTAMP ? minutes : minutes % DayPart.DAY_MINUTES);
+              item.kind() == AgendaItem.Kind.TIMESTAMP
+                      || CalendarItems.isInactive(item) && !CalendarItems.isRange(item)
+                  ? minutes
+                  : minutes % DayPart.DAY_MINUTES);
     }
 
     private void addToLane(List<List<GridItem>> lane, int rank, EntryRow row, AgendaItem reason) {

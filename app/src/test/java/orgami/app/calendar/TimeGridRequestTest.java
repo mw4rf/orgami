@@ -24,6 +24,7 @@ import orgami.app.model.TagFilter;
 import orgami.app.testing.SampleAgenda;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.WorkspaceAgenda;
 
@@ -210,6 +211,38 @@ class TimeGridRequestTest {
     String text = "* Meeting\n" + stamp(MONDAY, "10:00") + "--" + stamp(MONDAY, "12:00") + "\n";
 
     assertEquals(List.of("Meeting 10:00-12:00 |  | "), texts(model(text, MONDAY, 1)));
+  }
+
+  /** They have the place of active ones, and stay where they are written. */
+  @Test
+  void inactiveDatesAreThereWhenThePreferencesWantThem() {
+    String text =
+        ("* Said\n" + stamp(MONDAY, "10:00-11:00") + "\n* Day\n" + stamp(MONDAY, "") + "\n")
+                .replace('<', '[')
+                .replace('>', ']')
+            + ("* Trip\n" + stamp(MONDAY, "14:00") + "--" + stamp(MONDAY.plusDays(1), "11:00"))
+                .replace('<', '[')
+                .replace('>', ']')
+            + "\n";
+    assertEquals(List.of(" |  | ", " |  | "), texts(model(text, MONDAY, 2)));
+
+    Preferences preferences =
+        new PreferencesReader().read("agenda.inactive_timestamps = true").preferences();
+    TimeGridModel model =
+        SampleGrid.model(
+            SampleAgenda.outline(preferences, text),
+            preferences,
+            MONDAY,
+            2,
+            SampleAgenda.TODAY,
+            Filter.NONE,
+            Language.ENGLISH);
+    assertEquals(
+        List.of("Said 10:00-11:00, Trip 14:00-24:00… | Day | ", "…Trip 00:00-11:00 |  | "),
+        texts(model));
+    assertEquals(
+        Optional.of(MovableDate.Obstacle.INACTIVE),
+        new MovableDate(model.days().getFirst().allDay().getFirst()).obstacle());
   }
 
   /** A day of a grid has 24 hours, also where clocks change: 2026-03-29 and 2026-10-25. */

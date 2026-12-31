@@ -94,7 +94,10 @@ public final class DayNoteAgenda implements AgendaSource {
       Set<EntryInfo> dated = new HashSet<>();
       there.stream()
           .filter(item ->
-              item.kind() == AgendaItem.Kind.TIMESTAMP || item.kind() == AgendaItem.Kind.RANGE)
+              switch (item.kind()) {
+                case TIMESTAMP, RANGE, INACTIVE -> true;
+                default -> false;
+              })
           .forEach(item -> dated.add(item.entry()));
       there.addAll(
           untimedLast ? there.size() : timed(there),
@@ -158,6 +161,12 @@ public final class DayNoteAgenda implements AgendaSource {
   @Override
   public DayNoteAgenda withScheduledBesideDeadline() {
     return new DayNoteAgenda(others.withScheduledBesideDeadline(), notes, untimedLast, files);
+  }
+
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public DayNoteAgenda withoutInactive() {
+    return new DayNoteAgenda(others.withoutInactive(), notes, untimedLast, files);
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */

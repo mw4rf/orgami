@@ -13,6 +13,17 @@ public interface LinkCommands {
     /** Returns why a link cannot be there, in words, if it cannot. */
     Optional<String> obstacle(String link);
 
+    /**
+     * Saves the text that is around it, for a link that needs its file to change first. If it
+     * cannot be saved, the user is told, and the place is left.
+     *
+     * @param then gets what is open as it is in the file then
+     * @return whether that is on its way; if not, nothing has happened
+     */
+    default boolean save(Consumer<Passage> then) {
+      return false;
+    }
+
     /** Writes the link there. */
     void insert(String link);
 

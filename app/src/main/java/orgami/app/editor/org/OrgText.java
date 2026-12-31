@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import orgami.app.editor.LineStyler;
 import orgami.app.editor.text.TextChange;
@@ -626,15 +627,27 @@ final class OrgText implements LineStyler {
 
   /** Whether a link would be one for Org if it were in the place of a part of the text. */
   boolean wouldRead(TextPoint start, TextPoint end, String link) {
+    return reads(start, end, link, (_, _) -> true);
+  }
+
+  /** Whether any link would be one there, and not in a comment nor in a drawer of properties. */
+  boolean takesLink(TextPoint start, TextPoint end) {
+    return reads(start, end, "[[x]]", (tree, at) -> !LinkFinder.isAside(tree, at));
+  }
+
+  private boolean reads(
+      TextPoint start, TextPoint end, String link, BiPredicate<Document, Integer> there) {
     Part first = parts.get(partAt(start.line()));
     Part last = parts.get(partAt(end.line()));
     String before = document.text(new TextPoint(first.start, 0), start);
     TextPoint after =
         last.end() < document.lineCount() ? new TextPoint(last.end(), 0) : document.end();
     String all = before + link + document.text(end, after);
-    return LinkFinder.at(OrgParser.parse(SourceText.of(all), syntax), before.length())
+    Document tree = OrgParser.parse(SourceText.of(all), syntax);
+    return LinkFinder.at(tree, before.length())
         .filter(found ->
             found.span().equals(new Span(before.length(), before.length() + link.length())))
+        .filter(found -> there.test(tree, before.length()))
         .isPresent();
   }
 }

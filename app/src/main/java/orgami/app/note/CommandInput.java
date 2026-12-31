@@ -12,6 +12,7 @@ import orgami.engine.editing.structure.Extent;
 import orgami.engine.editing.structure.KeywordResult;
 import orgami.engine.editing.structure.Obstacle;
 import orgami.engine.editing.structure.Selection;
+import orgami.engine.editing.structure.StructureCommands;
 import orgami.engine.editing.tables.TableCommand;
 import orgami.engine.editing.tables.TableResult;
 import orgami.engine.operations.Refusal;
@@ -58,6 +59,39 @@ record CommandInput(Passage passage, String text, Selection selection, Preferenc
       case ListResult.NothingToDo _ -> new Answer.NothingToDo();
       case ListResult.Refused(var reason) -> new Answer.Refused(reason.key());
     };
+  }
+
+  /**
+   * Makes a headline of the line of the caret, which stays at its place in the words, or goes
+   * before them if it was in what they had before. On a blank line, where the command of the engine
+   * has nothing to do, the headline is the one that a line with a word there would become, without
+   * the word.
+   */
+  Answer heading() {
+    int end = endOfLine(text, selection.caret());
+    String line = text.substring(text.lastIndexOf('\n', selection.caret() - 1) + 1, end);
+    // Of something else than a blank line, the words go on to its end.
+    String word = line.isBlank() ? "x" : "";
+    CommandInput worded =
+        new CommandInput(
+            passage, text.substring(0, end) + word + text.substring(end), selection, preferences);
+    Answer answer = worded.structure(StructureCommands::toggleHeading);
+    if (!(answer instanceof Answer.Edits(List<TextEdit> edits, Selection after))
+        || edits.isEmpty()) {
+      return answer;
+    }
+    String result = new EditResult.Edits(edits, after).apply(worded.text());
+    int start = result.lastIndexOf('\n', after.caret() - 1) + 1;
+    int title = result.indexOf(' ', start) + 1;
+    int same = endOfLine(result, start) - word.length() - Math.max(0, end - selection.caret());
+    return new Answer.Edits(edits, Selection.at(Math.max(title, same)));
+  }
+
+  /** Without its line break, of either kind. */
+  private static int endOfLine(String text, int offset) {
+    int lineFeed = text.indexOf('\n', offset);
+    int end = lineFeed < 0 ? text.length() : lineFeed;
+    return end > offset && text.charAt(end - 1) == '\r' ? end - 1 : end;
   }
 
   Answer structure(BiFunction<EditorText, Selection, EditResult> command) {

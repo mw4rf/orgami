@@ -89,6 +89,25 @@ class WorkspaceAgendaTest {
     }
   }
 
+  /** What reads no inactive date sees the lines that the key would not add, whatever it says. */
+  @Test
+  void inactiveDatesCanBeLeftOut() {
+    String text = "* A [2026-12-02 Wed]\n[2026-12-01 Tue] <2026-12-02 Wed>--<2026-12-03 Thu>\n";
+    List<FileOutline> files = List.of(FileOutline.of(Files.file("a.org", "", text)));
+    AgendaPreferences off = AgendaPreferences.DEFAULTS;
+    WorkspaceAgenda without = WorkspaceAgenda.of(files, off);
+    WorkspaceAgenda with = WorkspaceAgenda.of(files, off.withInactiveTimestamps(true));
+
+    List<AgendaItem> expected = without.items(files, TODAY, TODAY, TODAY);
+    assertEquals(List.of(Kind.RANGE), expected.stream().map(AgendaItem::kind).toList());
+    assertEquals(
+        3,
+        with.items(files, TODAY.minusDays(1), TODAY, TODAY).stream()
+            .filter(item -> item.kind() == Kind.INACTIVE)
+            .count());
+    assertEquals(expected, with.withoutInactive().items(files, TODAY, TODAY, TODAY));
+  }
+
   /** The runs start on their own today, as the views do, and last as long as Upcoming. */
   @ParameterizedTest
   @CsvSource(
@@ -330,7 +349,11 @@ class WorkspaceAgendaTest {
     }
     EntryInfo entry = item.entry();
     StringBuilder line = new StringBuilder(item.day().orElseThrow() + " item: ");
-    line.append(item.kind().name().toLowerCase(Locale.ROOT).replace('_', '-'));
+    boolean inactive = item.kind() == Kind.INACTIVE;
+    line.append(
+        inactive
+            ? item.date().isPresent() ? "timestamp" : "range"
+            : item.kind().name().toLowerCase(Locale.ROOT).replace('_', '-'));
     line.append(" entry=" + (entry.line() + 1) + " line=" + lineOf(item));
     item.date().ifPresent(date -> line.append(" date=" + date));
     if (reminder) {
@@ -356,6 +379,9 @@ class WorkspaceAgendaTest {
       line.append(" diary=yes");
     }
     item.habit().ifPresent(_ -> line.append(" habit=yes"));
+    if (inactive) {
+      line.append(" inactive=yes");
+    }
     item.text()
         .map(AgendaDump::textLine)
         .ifPresent(text -> line.append("\n" + item.day().get() + " " + text));

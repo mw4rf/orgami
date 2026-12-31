@@ -11,6 +11,7 @@ import javafx.scene.layout.StackPane;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
 import orgami.app.model.DateMark;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.theme.Icon;
 
 /**
@@ -32,13 +33,20 @@ final class DayMark extends StackPane {
 
   /** Makes a mark that is a drawing only. */
   DayMark(EntryLine line) {
-    boolean task = line.row().keyword().isPresent();
-    done = task && line.row().done();
-    canBeUnderWay = task && !done && line.start().isPresent();
+    this(line.row(), line.start().isPresent());
+  }
+
+  /**
+   * Makes a mark that is a drawing only.
+   *
+   * @param round whether that of a task is a ring, which can be under way, and not a box
+   */
+  private DayMark(EntryRow row, boolean round) {
+    boolean task = row.keyword().isPresent();
+    done = task && row.done();
+    canBeUnderWay = task && !done && round;
     getStyleClass()
-        .addAll(
-            "day-mark",
-            !task ? "day-mark-none" : line.start().isPresent() ? "day-mark-round" : "day-mark-box");
+        .addAll("day-mark", !task ? "day-mark-none" : round ? "day-mark-round" : "day-mark-box");
     if (!task) {
       Region dot = new Region();
       dot.getStyleClass().add("day-mark-dot");
@@ -49,12 +57,17 @@ final class DayMark extends StackPane {
     }
   }
 
-  /** Makes a mark that marks a task done, or open again. */
-  DayMark(EntryLine line, Messages messages, Runnable toggle) {
-    this(line);
-    if (line.row().keyword().isEmpty()) {
+  /**
+   * Makes a mark that marks a task done, or open again.
+   *
+   * @param writable whether that can be written; else the mark is out of use
+   */
+  DayMark(EntryRow row, boolean round, boolean writable, Messages messages, Runnable toggle) {
+    this(row, round);
+    if (row.keyword().isEmpty()) {
       return;
     }
+    setDisable(!writable);
     act = toggle;
     setPickOnBounds(true);
     setAccessibleRole(AccessibleRole.CHECK_BOX);

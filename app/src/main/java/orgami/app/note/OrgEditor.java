@@ -3,15 +3,18 @@ package orgami.app.note;
 import java.net.URL;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -22,6 +25,8 @@ import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.beans.property.ReadOnlyDoubleProperty;
+import javafx.beans.property.ReadOnlyDoubleWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
@@ -35,6 +40,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.DiffView;
 import orgami.app.editor.EditorControl;
@@ -50,6 +56,7 @@ import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.links.WebAddress;
+import orgami.app.note.CompletionSource.Suggestion;
 import orgami.app.session.SessionState;
 import orgami.app.views.OutlinePage;
 import orgami.app.views.ReadOnlyTexts;
@@ -68,6 +75,7 @@ import orgami.engine.operations.Repetition;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.operations.ToggleCheckbox.Change;
 import orgami.engine.preferences.EditorPreferences;
+import orgami.engine.preferences.EditorPreferences.Keymap;
 import orgami.engine.preferences.EditorPreferences.TabWrites;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
@@ -78,6 +86,7 @@ import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.inline.InlineParser;
 import orgami.orgcore.inline.Link;
+import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.DateStamp;
@@ -101,6 +110,8 @@ public final class OrgEditor {
       Pattern.compile(
           "(?:[ \\t]*(?:[-+]|[0-9A-Za-z]+[.)])|[ \\t]+\\*)[ \\t]+(?:\\[@[^\\]]*\\][ \\t]+)?(\\[[ Xx-]\\])");
 
+  private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
+
   private final Messages messages;
   private final EditorControl control;
   private final KeyLayer layer;
@@ -121,6 +132,7 @@ public final class OrgEditor {
   private final VBox comparison;
   private final VBox page = new VBox();
   private final HBox modeOnPage = new HBox();
+  private final ReadOnlyDoubleWrapper modeWidth = new ReadOnlyDoubleWrapper(this, "modeWidth");
   private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
   private final BooleanProperty writable = new SimpleBooleanProperty(this, "writable");
 
@@ -156,11 +168,31 @@ public final class OrgEditor {
   /** Null unless a new task of the note of a day is to be scheduled. */
   private DayNotes dayNotes;
 
+  /** What saves the text for something else that needs it in the file. */
+  public interface Saving {
+    /** Whether nothing has to be decided by the user first. */
+    boolean isPossible();
+
+    /**
+     * Saves the text as it is, as when it is left.
+     *
+     * @param done gets whether it is in the file, and what is still to be told if it is not
+     */
+    void save(BiConsumer<Boolean, String> done);
+  }
+
+  private Saving saving;
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
   private Questions questions;
   private LinkCommands links;
+
+  /** Null until {@link #setCompletion}. */
+  private Completer completer;
+
+  /** What a screen reader says of the text, in place of what is said of a list over it. */
+  private String help = "";
 
   /** Null until {@link #setImages}. */
   private NoteImages images;
@@ -324,6 +356,7 @@ public final class OrgEditor {
       cause.subscribe(() -> {
         double width = page.getWidth();
         modeOnPage.resizeRelocate(0, control.getLayoutY(), width, modeOnPage.prefHeight(width));
+        modeWidth.set(mode.isVisible() ? Math.ceil(mode.prefWidth(-1)) : 0);
       });
     }
     return modeOnPage;
@@ -406,6 +439,11 @@ public final class OrgEditor {
     onSave = action;
   }
 
+  /** Sets what saves the text before a link is written that needs it in the file. */
+  public void setSaving(Saving value) {
+    saving = value;
+  }
+
   /** Sets what leaves the page, for the button and for Escape. */
   public void setOnClose(Runnable action) {
     onClose = action;
@@ -419,6 +457,46 @@ public final class OrgEditor {
   /** Sets what follows links and makes new ones. */
   public void setLinks(LinkCommands commands) {
     links = commands;
+  }
+
+  /**
+   * Has a list of places open under the caret while a link is typed.
+   *
+   * @param overlay what lies over the window, for the list
+   * @param sources what is in the list, in this order; see {@link CompletionSource}
+   */
+  public void setCompletion(
+      StackPane overlay, Background background, List<CompletionSource> sources) {
+    completer =
+        new Completer(
+            messages,
+            control,
+            mode,
+            overlay,
+            background.slot(),
+            sources,
+            new Completer.Text() {
+              @Override
+              public Optional<Passage> written() {
+                return isReady() && !hasChoice && layer.mode().writes() && control.isFocused()
+                    ? Optional.of(passage)
+                    : Optional.empty();
+              }
+
+              @Override
+              public void take(Selection typed, Suggestion chosen) {
+                complete(typed, chosen);
+              }
+
+              @Override
+              public void say(String words) {
+                control.setAccessibleHelp(words.isEmpty() ? help : words);
+              }
+            });
+    // Before the keys of the text, which are those of its key map.
+    page.addEventFilter(KeyEvent.KEY_PRESSED, completer::pressed);
+    page.addEventFilter(KeyEvent.KEY_TYPED, completer::typed);
+    layer.modeProperty().addListener((_, _, _) -> completer.moved());
   }
 
   /**
@@ -495,7 +573,7 @@ public final class OrgEditor {
     clearNotice();
     passage = opened;
     missing = nameOfMissing;
-    opening++;
+    another();
     images.clear();
     follow(state);
     mode.setSettings(this::settings);
@@ -530,7 +608,7 @@ public final class OrgEditor {
     passage = now;
     missing = null;
     // The answer to a question that is still open would be for another text.
-    opening++;
+    another();
     follow(state);
     mode.setSettings(this::settings);
     String above = now.text();
@@ -541,6 +619,14 @@ public final class OrgEditor {
     control.load(above + typed, now.newLine());
     control.select(below(before.anchor(), lines), below(before.caret(), lines));
     compare();
+  }
+
+  /** Another text takes the place of the one that is open. */
+  private void another() {
+    opening++;
+    if (completer != null) {
+      completer.close();
+    }
   }
 
   private static TextPoint below(TextPoint point, int lines) {
@@ -556,7 +642,7 @@ public final class OrgEditor {
     clearNotice();
     passage = null;
     missing = null;
-    opening++;
+    another();
     images.clear();
     control.load("");
     layer.reset();
@@ -633,10 +719,13 @@ public final class OrgEditor {
     place.setText(name + " · " + extent);
     // Its label is not shown on a page.
     control.setAccessibleText(title.getText());
-    control.setAccessibleHelp(
+    help =
         messages.text("note-editor.name", title.getText(), name)
             + ". "
-            + messages.text("text.leave"));
+            + messages.text("text.leave");
+    if (completer == null || !completer.isOpen()) {
+      control.setAccessibleHelp(help);
+    }
   }
 
   /**
@@ -784,6 +873,59 @@ public final class OrgEditor {
     return dayNotes == null
         ? EntryDays.NONE
         : (file, entry) -> dayNotes.dayOf(new OrgFile(passage.path(), file, settings(file)), entry);
+  }
+
+  /**
+   * Makes a task of the line of the caret: a headline of it, with the first keyword. A headline
+   * that is there gets its next state.
+   */
+  public void makeTask() {
+    if (!isReady()) {
+      return;
+    }
+    if (mode.isHeadline(control.selection().caret().line())) {
+      cycleState();
+      return;
+    }
+    control
+        .document()
+        .asOneStep(() -> {
+          say(TextCommand.MAKE_HEADING::on);
+          TextPoint caret = control.selection().caret();
+          // The box of an item has become a keyword already.
+          if (mode.isHeadline(caret.line()) && !hasKeyword(control.document().line(caret.line()))) {
+            cycleState();
+          }
+        });
+  }
+
+  private boolean hasKeyword(String headline) {
+    return OrgParser.parse(SourceText.of(headline), passage.file().settings().syntax())
+        .entries()
+        .stream()
+        .anyMatch(entry -> entry.headline().keyword().isPresent());
+  }
+
+  /** Writes the time that it is, as hours and minutes, in the place of what is selected. */
+  public void insertTime() {
+    String time = questions.now().format(TIME);
+    say(input -> {
+      int start = Math.min(input.selection().anchor(), input.selection().caret());
+      int end = Math.max(input.selection().anchor(), input.selection().caret());
+      return new Answer.Edits(
+          List.of(new TextEdit(start, end, time)),
+          orgami.engine.editing.structure.Selection.at(start + time.length()));
+    });
+  }
+
+  /** Whether the text is being written, or the keyboard is in what lies at the top of its page. */
+  public ObservableBooleanValue writing() {
+    return control.focusWithinProperty().and(writable);
+  }
+
+  /** How much of the right of a page the mode of the keys takes; 0 without modes. */
+  public ReadOnlyDoubleProperty modeWidth() {
+    return modeWidth.getReadOnlyProperty();
   }
 
   /** Asks for a date, and writes it at the caret or in place of the one that is there. */
@@ -953,24 +1095,70 @@ public final class OrgEditor {
    */
   private final class LinkPlace implements LinkCommands.Place {
     private final int asked = opening;
-    private final int known = taken;
     private final String selected;
-    private final Mark start;
-    private final Mark end;
+    private int known;
+    private Mark start;
+    private Mark end;
 
-    /** The text and the places in it when the user asked. */
-    private final String before = control.document().text();
+    /** The text and the places in it when the user asked, or when it was saved for the link. */
+    private String before;
 
-    private final int from;
-    private final int to;
+    private int from;
+    private int to;
+
+    /** Whether the text was saved for it: once is enough. */
+    private boolean saved;
 
     LinkPlace(Selection selection) {
-      TextDocument document = control.document();
       selected = selected(selection);
+      begin(selection);
+    }
+
+    private void begin(Selection selection) {
+      TextDocument document = control.document();
+      known = taken;
+      before = document.text();
       start = document.mark(selection.start(), true);
       end = document.mark(selection.end(), selected.isEmpty());
       from = document.offsetOf(selection.start());
       to = document.offsetOf(selection.end());
+    }
+
+    /** Whether the text can be saved for it now, without a question to the user. */
+    boolean maySave() {
+      return !saved && asked == opening && isReady() && place().isPresent() && saving.isPossible();
+    }
+
+    @Override
+    public boolean save(Consumer<Passage> then) {
+      if (!maySave()) {
+        return false;
+      }
+      save(then, this::leave);
+      return true;
+    }
+
+    /**
+     * @param refused gets what is still to be told if the text is not in the file
+     */
+    void save(Consumer<Passage> then, Consumer<String> refused) {
+      saved = true;
+      saving.save((written, why) -> {
+        if (asked != opening) {
+          return;
+        }
+        if (written) {
+          // The save may have added lines, and what is written next may add others.
+          place()
+              .ifPresent(at -> {
+                release();
+                begin(at);
+              });
+          then.accept(passage);
+        } else {
+          refused.accept(why);
+        }
+      });
     }
 
     /** Where the link goes now, if that is certain. */
@@ -1043,6 +1231,117 @@ public final class OrgEditor {
     private void release() {
       control.document().release(start);
       control.document().release(end);
+    }
+  }
+
+  /** Writes the link to what was chosen in the place of what is typed of it. */
+  private void complete(Selection typed, Suggestion chosen) {
+    if (mayAsk()) {
+      chosen.action().take(passage, this::isModified, new TypedPlace(typed));
+    }
+  }
+
+  /**
+   * The place of a link of which a part is typed. If this part is all that is not saved, it is
+   * taken away meanwhile: an identifier may have to be written in this file first, which is refused
+   * while the file has another text than the editor. If more is not saved, it is taken away and the
+   * rest saved only once a link needs that. It comes back if there is no link.
+   */
+  private final class TypedPlace implements LinkCommands.Place {
+    private final int asked = opening;
+    private final String text;
+    private Selection typed;
+    private LinkPlace place;
+
+    /** The revision of the text without what was typed; negative if it was not taken away. */
+    private long without = -1;
+
+    TypedPlace(Selection typed) {
+      this.typed = typed;
+      text = selected(typed);
+      TextDocument document = control.document();
+      int start = document.offsetOf(typed.start());
+      int end = document.offsetOf(typed.end());
+      String all = document.text();
+      boolean alone =
+          isModified() && (all.substring(0, start) + all.substring(end)).equals(passage.text());
+      place = new LinkPlace(typed);
+      if (alone) {
+        remove();
+      }
+    }
+
+    /** Takes away what was typed, unless the editor does not let it go. */
+    private boolean remove() {
+      boolean[] made = new boolean[1];
+      control.document().asOneStep(() -> made[0] = control.replace(typed.start(), typed.end(), ""));
+      if (made[0]) {
+        without = control.document().revision();
+        place.release();
+        place = new LinkPlace(Selection.at(typed.start()));
+      }
+      return made[0];
+    }
+
+    @Override
+    public boolean save(Consumer<Passage> then) {
+      Optional<Selection> now = place.place();
+      if (!place.maySave()) {
+        return false;
+      }
+      if (without < 0) {
+        typed = now.orElseThrow();
+        if (!remove()) {
+          return false;
+        }
+      }
+      place.save(then, this::leave);
+      return true;
+    }
+
+    /** Whether nothing has changed since what was typed was taken away. */
+    private boolean isUntouched() {
+      return asked == opening && isReady() && control.document().revision() == without;
+    }
+
+    /** The same text as before, and the link as one step after it. */
+    private void bringBack() {
+      place.release();
+      if (layer.keymap() == Keymap.VIM) {
+        // All that is typed in its insert mode is one step, this too: an undo would take it all.
+        control.replace(typed.start(), typed.start(), text);
+      } else {
+        control.undo();
+      }
+    }
+
+    @Override
+    public Optional<String> obstacle(String link) {
+      return place.obstacle(link);
+    }
+
+    @Override
+    public void insert(String link) {
+      if (isUntouched()) {
+        bringBack();
+        new LinkPlace(typed).insert(link);
+      } else {
+        place.insert(link);
+      }
+    }
+
+    @Override
+    public void leave(String why) {
+      if (isUntouched()) {
+        bringBack();
+        new LinkPlace(typed).leave(why);
+      } else if (without >= 0 && asked == opening && place.place().isPresent()) {
+        place.insert(text);
+        layer.tell(why);
+      } else {
+        place.leave(why);
+      }
+      completer.dismiss();
     }
   }
 

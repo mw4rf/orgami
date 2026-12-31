@@ -1,0 +1,14 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-times.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-12
+days: 5
+
+day: 2024-02-14
+item: scheduled entry=33 line=34 date=2024-02-14 keyword=TODO state=active
+item: deadline entry=40 line=41 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=23 line=24 date=2024-02-07
+item: timestamp entry=43 line=44 date=2024-02-14

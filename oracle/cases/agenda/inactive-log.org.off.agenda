@@ -1,0 +1,22 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-log.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-12
+days: 5
+
+day: 2024-02-13
+item: timestamp entry=28 line=29 date=2024-02-13 time=14:40 keyword=TODO state=active
+
+day: 2024-02-14
+item: timestamp entry=30 line=41 date=2024-02-14 time=06:00 keyword=TODO state=active
+item: timestamp entry=43 line=44 date=2024-02-14 keyword=TODO state=active
+item: scheduled entry=15 line=16 date=2024-02-14 keyword=DONE state=done
+item: timestamp entry=45 line=46 date=2024-02-14
+item: timestamp entry=30 line=42 date=2024-02-14 keyword=TODO state=active
+
+day: 2024-02-15
+item: timestamp entry=45 line=46 date=2024-02-15
+item: timestamp entry=30 line=42 date=2024-02-15 keyword=TODO state=active diary=yes

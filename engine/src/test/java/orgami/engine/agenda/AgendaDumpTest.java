@@ -87,7 +87,11 @@ class AgendaDumpTest {
   private static String line(Occurrence occurrence) {
     EntryInfo entry = occurrence.entry();
     StringBuilder line = new StringBuilder("item: ");
-    line.append(occurrence.kind().name().toLowerCase(Locale.ROOT).replace('_', '-'));
+    boolean inactive = occurrence.kind() == OccurrenceKind.INACTIVE;
+    line.append(
+        inactive
+            ? occurrence.date().isPresent() ? "timestamp" : "range"
+            : occurrence.kind().name().toLowerCase(Locale.ROOT).replace('_', '-'));
     line.append(" entry=").append(occurrence.line() + 1);
     line.append(" line=").append(lineOf(entry, occurrence.span().start()));
     occurrence.date().ifPresent(date -> line.append(" date=").append(date));
@@ -124,6 +128,9 @@ class AgendaDumpTest {
     }
     if (occurrence.habit().isPresent()) {
       line.append(" habit=yes");
+    }
+    if (inactive) {
+      line.append(" inactive=yes");
     }
     return line.toString();
   }

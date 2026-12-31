@@ -91,6 +91,8 @@ class SameLinesTest {
       * Work
       CLOCK: [2026-03-11 Wed 09:00]--[2026-03-11 Wed 09:45] =>  0:45
       - State "DONE"       from "TODO"       [2026-03-11 Wed 11:00]
+      * TODO Named
+      See [2026-03-11 Wed], [2026-03-14 Sat] and [2026-03-08 Sun]--[2026-03-09 Mon].
       * Of Emacs
       <%%(my-days)>
       * TODO Archived :ARCHIVE:
@@ -121,6 +123,7 @@ class SameLinesTest {
         "",
         "log_mode = [\"closed\", \"clock\", \"state\"]\nuntimed_last = false",
         "skip_scheduled_if_done = true",
+        "inactive_timestamps = true",
       })
   void theTwoFirstPartsHaveTheLinesOfBefore(String agenda) {
     try (TestWorkspace files = new TestWorkspace(directory)) {
@@ -159,14 +162,15 @@ class SameLinesTest {
                     }
                   })
               .join());
-      // Every kind was compared, but the log that is not asked for.
-      assertEquals(
-          EnumSet.complementOf(
-              agenda.startsWith("log_mode")
-                  ? EnumSet.noneOf(AgendaItem.Kind.class)
-                  : EnumSet.of(
-                      AgendaItem.Kind.CLOSED, AgendaItem.Kind.CLOCK, AgendaItem.Kind.STATE)),
-          kinds);
+      // Every kind was compared, but the log and the inactive dates that are not asked for.
+      EnumSet<AgendaItem.Kind> left = EnumSet.noneOf(AgendaItem.Kind.class);
+      if (!agenda.startsWith("log_mode")) {
+        left.addAll(Set.of(AgendaItem.Kind.CLOSED, AgendaItem.Kind.CLOCK, AgendaItem.Kind.STATE));
+      }
+      if (!agenda.startsWith("inactive")) {
+        left.add(AgendaItem.Kind.INACTIVE);
+      }
+      assertEquals(EnumSet.complementOf(left), kinds);
     }
   }
 

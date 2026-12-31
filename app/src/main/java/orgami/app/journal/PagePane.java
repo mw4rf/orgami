@@ -17,6 +17,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.PageView.Where;
 import orgami.app.links.LinkedFrom;
@@ -165,10 +166,12 @@ public final class PagePane extends Region {
   /**
    * Has the page written in its place: a click in its text asks for the editor there, and the
    * editor looks like the page.
+   *
+   * @param commands those that the head of the page has buttons for
    */
-  public void setWriter(OrgEditor value) {
+  public void setWriter(OrgEditor value, Commands commands) {
     writer = value;
-    head = new PageHead(page);
+    head = new PageHead(page, new WritingBar(value, commands, messages));
     page.editedOnClickProperty().set(true);
   }
 
@@ -383,6 +386,7 @@ public final class PagePane extends Region {
       case PageSubject.OfEntry(EntryInfo entry) ->
           EntryMatches.between(List.of(entry), List.of(file))
               .now(entry)
+              .flatMap(found -> of(file, found))
               .map(found -> {
                 Optional<EntryInfo> parent =
                     file.entries().stream()
@@ -401,6 +405,11 @@ public final class PagePane extends Region {
                     writable);
               });
     };
+  }
+
+  /** The note of a day in a date tree is read by itself: its entry is one of another outline. */
+  private static Optional<EntryInfo> of(FileOutline file, EntryInfo entry) {
+    return file.entries().stream().filter(one -> one.entry() == entry.entry()).findFirst();
   }
 
   /** Puts something in the place of the page, such as that there is none. */

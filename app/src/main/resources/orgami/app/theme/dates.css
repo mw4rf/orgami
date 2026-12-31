@@ -171,3 +171,7 @@
 .month-popover .month-days:focus-visible .month-day:cursor:current {
     -fx-border-color: -og-focus-on-accent;
 }
+
+/* The list under a link that is typed: the same card, with the lines of the palette. */
+.completion-card { -fx-padding: 5px; }
+.completion-rows .palette-keys { -fx-text-overrun: center-ellipsis; }

@@ -132,6 +132,7 @@ class QueryParserTest {
     "dead:none, dead:none",
     "closed:2026-12-02, closed:2026-12-02",
     "date:2026-12, date:2026-12",
+    "inactive:-1d..today, inactive:-1d..today",
     "sched:2026, sched:2026",
     "sched:tomorrow, sched:+1d",
     "sched:yesterday, sched:-1d",

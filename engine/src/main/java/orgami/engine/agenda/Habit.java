@@ -94,6 +94,13 @@ public record Habit(
     return Optional.of(read(entry).<Reading>map(Read::new).orElseGet(Refused::new));
   }
 
+  /** Returns the habit that an entry is, if it is one that Org reads. */
+  static Optional<Habit> readable(EntryInfo entry) {
+    return of(entry)
+        .flatMap(reading ->
+            reading instanceof Read(Habit habit) ? Optional.of(habit) : Optional.empty());
+  }
+
   /** The last line {@code :STYLE:} counts; what lines {@code :STYLE+:} add makes no habit. */
   private static boolean callsItselfHabit(EntryInfo entry) {
     SourceText source = entry.file().document().source();

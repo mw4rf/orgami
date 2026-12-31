@@ -822,9 +822,35 @@ class NoteLinksTest {
   }
 
   @Test
-  void anIdentifierDoesNotChangeAFileWhoseTextIsNotSaved() {
+  void aTextIsSavedBeforeItsFileGetsAnIdentifier() {
+    open("* Two\nHere.\n* One\nSee this", "[ids]\nlink_with_id = true\n");
+    note.replace("Here", "There");
+    HeadlessFx.run(() -> {
+      EditorControl control = note.control();
+      int at = control.text().indexOf("this");
+      control.select(control.document().pointAt(at), control.document().pointAt(at + 4));
+    });
+
+    link("two");
+
+    HeadlessFx.waitUntil("link", () -> note.text().contains("[[id:"));
+    String saved = note.text().replaceAll("\\[\\[id:.*]\\[this]]", "this");
+    assertTrue(note.text().endsWith("There.\n* One\nSee " + linkOf(note.text()) + "\n"));
+    note.assertFile(saved);
+    assertTrue(saved.startsWith("* Two\n:PROPERTIES:\n:ID: "), saved);
+    assertEquals(List.of(), banners());
+  }
+
+  /** The identifier of the drawer is that of the link. */
+  private static String linkOf(String text) {
+    String id = text.substring(text.indexOf(":ID:") + 4, text.indexOf("\n:END:")).strip();
+    return "[[id:" + id + "][this]]";
+  }
+
+  @Test
+  void anIdentifierDoesNotChangeAFileWhoseTextCannotBeSaved() {
     String text = "* Two\nHere.\n* One\nSee .\n";
-    open(text, "[ids]\nlink_with_id = true\n");
+    open(text, "[ids]\nlink_with_id = true\n[safety]\ndry_run = true\n");
     note.replace("Here", "There");
     caretAt("See ", 4);
 

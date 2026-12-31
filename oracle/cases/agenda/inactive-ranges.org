@@ -1,0 +1,49 @@
+* Three days
+[2024-02-13 Tue]--[2024-02-15 Thu]
+* Three days with times
+[2024-02-13 Tue 10:00]--[2024-02-15 Thu 16:00]
+* Same day with times
+[2024-02-14 Wed 10:00]--[2024-02-14 Wed 12:00]
+* Reversed
+[2024-02-15 Thu]--[2024-02-13 Tue]
+* In the title [2024-02-14 Wed]--[2024-02-15 Thu]
+* Active range
+<2024-02-13 Tue>--<2024-02-15 Thu>
+* From inactive to active
+[2024-02-13 Tue]--<2024-02-15 Thu>
+* From active to inactive
+<2024-02-13 Tue>--[2024-02-15 Thu]
+* Inactive date before an active range
+[2024-02-14 Wed] then <2024-02-13 Tue>--<2024-02-15 Thu>
+* Active date before an inactive range
+<2024-02-14 Wed> then [2024-02-13 Tue]--[2024-02-15 Thu]
+* Inactive date before an inactive range
+[2024-02-14 Wed] then [2024-02-13 Tue]--[2024-02-15 Thu]
+* Two ranges on a line
+[2024-02-13 Tue]--[2024-02-14 Wed] [2024-02-14 Wed]--[2024-02-15 Thu]
+* Three dates joined
+[2024-02-13 Tue]--[2024-02-14 Wed]--[2024-02-15 Thu]
+* Repeated range
+[2024-02-07 Wed +1w]--[2024-02-08 Thu +1w]
+* Two dashes and a space
+[2024-02-14 Wed] -- [2024-02-15 Thu]
+* In a property
+:PROPERTIES:
+:When: [2024-02-13 Tue]--[2024-02-15 Thu]
+:END:
+* In verbatim
+=[2024-02-13 Tue]--[2024-02-15 Thu]=
+* In an example block
+#+begin_example
+[2024-02-13 Tue]--[2024-02-15 Thu]
+#+end_example
+* In a source block
+#+begin_src text
+[2024-02-13 Tue]--[2024-02-15 Thu]
+#+end_src
+* In a comment line
+# [2024-02-13 Tue]--[2024-02-15 Thu]
+* 9:30 in the title
+[2024-02-14 Wed]--[2024-02-15 Thu]
+* COMMENT Commented
+[2024-02-13 Tue]--[2024-02-15 Thu]

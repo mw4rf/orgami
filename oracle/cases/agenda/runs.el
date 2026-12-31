@@ -353,4 +353,54 @@
  (:source "log-records.org" :name "headline-ignored" :profile org-defaults :log (closed clock state)
   :settings "agenda.time_in_headline = false"
   :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ ;; Inactive timestamps, listed when asked for
+ (:source "inactive-places.org" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-times.org" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 11)
+ (:source "inactive-times.org" :name "skip-done" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true\nagenda.skip_timestamp_if_done = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-times.org" :name "headline-ignored" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true\nagenda.time_in_headline = false"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-times.org" :name "untimed-first" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true\nagenda.untimed_last = false"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-times.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true\nagenda.future_repeats = false"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 11)
+ (:source "inactive-ranges.org" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-log.org" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-log.org" :name "log-mode" :profile org-defaults :log (closed clock state)
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ ;; What the same files have without the key
+ (:source "inactive-times.org" :name "off" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-ranges.org" :name "off" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "inactive-log.org" :name "off" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "timestamps.org" :name "inactive" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "timestamp-places.org" :name "inactive" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "timestamp-elements.org" :name "inactive" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "log-records.org" :name "inactive" :profile org-defaults :log (closed clock state)
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
+ (:source "several-timestamps.org" :name "inactive" :profile org-defaults
+  :settings "agenda.inactive_timestamps = true"
+  :now "2024-02-14 10:00" :first "2024-02-12" :days 5)
 )

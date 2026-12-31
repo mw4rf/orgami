@@ -1,15 +1,22 @@
 package orgami.app.model;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.ParsedQuery;
 import orgami.engine.query.Query;
+import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
+import orgami.engine.query.TagGroups;
 
 /**
  * What the sidebar adds to the query of a view: entries of one category, that have some tags and
@@ -65,10 +72,31 @@ public record Filter(Optional<String> category, TagFilter tags) {
       }
       parts.addAll(query instanceof Query.And(List<Query> all) ? all : List.of(query));
     }
-    category.map(Query.Category::new).ifPresent(parts::add);
-    parts.addAll(tags.parts());
-    Query whole = parts.size() == 1 ? parts.getFirst() : new Query.And(parts);
-    return block.withQuery(whole.print());
+    parts.addAll(added());
+    return block.withQuery(all(parts).print());
+  }
+
+  /**
+   * Returns whether an entry is among those that are asked for, as the query of a view would find
+   * it. Not on the JavaFX Application Thread.
+   *
+   * @param files those whose tags say which groups there are
+   */
+  public Predicate<EntryInfo> among(
+      Collection<FileOutline> files, Preferences preferences, LocalDate today) {
+    if (isEmpty()) {
+      return _ -> true;
+    }
+    return new QueryMatcher(all(added()), preferences, TagGroups.of(files, preferences), today);
+  }
+
+  private static Query all(List<Query> parts) {
+    return parts.size() == 1 ? parts.getFirst() : new Query.And(parts);
+  }
+
+  private List<Query> added() {
+    return Stream.concat(category.map(Query.Category::new).stream(), tags.parts().stream())
+        .toList();
   }
 
   /** Describes the size only: names come from the files (plan/TESTING.md §7). */

@@ -1,0 +1,69 @@
+[2024-02-14 Wed] before the first headline
+* In the title [2024-02-14 Wed]
+* In the text
+Text [2024-02-14 Wed] text.
+* In a property
+:PROPERTIES:
+:When: [2024-02-14 Wed]
+:END:
+* Created with a time
+:PROPERTIES:
+:CREATED: [2024-02-14 Wed 08:15]
+:END:
+* In a drawer
+:NOTES:
+[2024-02-14 Wed]
+:END:
+* List item
+- item [2024-02-14 Wed]
+* Term of a description
+- [2024-02-14 Wed] :: description
+* Table cell
+| [2024-02-14 Wed] | cell |
+* Quote block
+#+begin_quote
+[2024-02-14 Wed]
+#+end_quote
+* Example block
+#+begin_example
+[2024-02-14 Wed]
+#+end_example
+* Source block
+#+begin_src text
+[2024-02-14 Wed]
+#+end_src
+* Comment line
+# [2024-02-14 Wed]
+* Fixed width
+: [2024-02-14 Wed]
+* Verbatim
+=[2024-02-14 Wed]= and ~[2024-02-14 Wed]~
+* Keyword line
+#+CAPTION: [2024-02-14 Wed]
+* Description of a link
+[[https://example.org][[2024-02-14 Wed]]]
+* Link by name
+[[2024-02-14]]
+* Link by name in a property
+:PROPERTIES:
+:See: [[2024-02-14]]
+:END:
+* Bold *[2024-02-14 Wed]* in the title
+* Footnote in the text
+Text[fn:: note [2024-02-14 Wed]].
+* Footnote definition
+[fn:1] [2024-02-14 Wed]
+* Without day name
+[2024-02-14]
+* With a French day name
+[2024-02-14 mer. 10:00]
+* Brackets that do not match
+[2024-02-14 Wed> and <2024-02-14 Wed]
+* Active and inactive
+<2024-02-14 Wed> [2024-02-14 Wed]
+* COMMENT Commented
+[2024-02-14 Wed]
+* Archived :ARCHIVE:
+[2024-02-14 Wed]
+* Line of the diary before it
+%%(diary-date 2 14 2024) text [2024-02-14 Wed]

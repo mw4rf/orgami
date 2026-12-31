@@ -1,0 +1,58 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-log.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+keyword: DONE
+state: done
+category: inactive-log
+priority: 2000
+
+entry: 15
+keyword: DONE
+state: done
+category: inactive-log
+priority: 1000
+
+entry: 17
+keyword: DONE
+state: done
+category: inactive-log
+priority: 1000
+
+entry: 20
+keyword: TODO
+state: active
+category: inactive-log
+priority: 1000
+
+entry: 24
+keyword: TODO
+state: active
+category: inactive-log
+priority: 1000
+
+entry: 28
+keyword: TODO
+state: active
+category: inactive-log
+priority: 1000
+
+entry: 30
+keyword: TODO
+state: active
+category: inactive-log
+priority: 1000
+
+entry: 43
+keyword: TODO
+state: active
+category: inactive-log
+priority: 2000
+
+entry: 45
+category: inactive-log
+priority: 1000

@@ -5,32 +5,49 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.IntPredicate;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.text.Text;
 import orgami.app.calendar.DayMarker;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
-import orgami.app.journal.DayLines.EntryLine;
+import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
-import orgami.app.views.DayView;
+import orgami.app.theme.Icon;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.journal.DayJournal.DayName;
+import orgami.engine.journal.DayJournal.EarlierTask;
+import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * The home page of the journal layout (plan/UI.md §3, Journal): the week, the lines of the day, and
- * the page of the line that is selected or else of the note of the day. In a page without room for
- * both, the page is under the lines.
+ * The home page of the journal layout (plan/UI.md §3, Journal, as the journal of a day): the row of
+ * the week, the column of the day and its note. The note stays while lines are selected; the page
+ * of an entry takes its place when it is opened, until {@link #showNote}. In a page without room
+ * for both, the note is under the column.
  *
  * <p>It shows what {@link #show} gives it and writes nothing. The day, and what may happen while a
  * text is edited, belong to its {@link Owner}. Used on the JavaFX Application Thread.
@@ -41,12 +58,12 @@ public final class JournalPage extends Region implements PaneHost {
 
   // In units of the size of the text.
   private static final double FOLD = 40;
-  private static final double COLUMN_LEAST = 15;
+  private static final double COLUMN_LEAST = 18;
   private static final double COLUMN_MOST = 26;
   private static final double COLUMN_SHARE = 0.34;
 
   /** The part of the height that the lines have when the page is under them. */
-  private static final double STACKED_SHARE = 0.45;
+  private static final double STACKED_SHARE = 0.4;
 
   /** What there is of the note of a day. */
   public sealed interface Note {
@@ -78,9 +95,6 @@ public final class JournalPage extends Region implements PaneHost {
     /** Marks a task done, or opens it again. */
     void toggle(EntryInfo entry);
 
-    /** Puts the editor in the place of the page of an entry. */
-    void edit(EntryInfo entry);
-
     void showMenu(EntryInfo entry, Node place);
 
     void showEvent(SystemEvent event, Node place);
@@ -96,9 +110,10 @@ public final class JournalPage extends Region implements PaneHost {
   /**
    * The line that is selected.
    *
-   * @param nth which of the lines of the entry it is, as there may be several
+   * @param part where it stands; nothing for an entry that was not chosen among the lines
+   * @param nth which of the lines of the entry in the part it is, as there may be several
    */
-  private record Selected(EntryInfo entry, int nth) {
+  private record Selected(EntryInfo entry, Optional<Part> part, int nth) {
     @Override
     public String toString() {
       return "Selected[" + nth + "]";
@@ -121,15 +136,40 @@ public final class JournalPage extends Region implements PaneHost {
   private final DayColumn column;
   private final Region line = new Region();
   private final PagePane pane;
+
+  /** Above the page of an entry: goes back to the note. */
+  private final StackPane backRow = new StackPane();
+
+  /** What is above the note. */
+  private final StackPane noteHead = new StackPane();
+
+  /** The names of the day, as long as nothing else is above the note. */
+  private final Label dates = new Label();
+
   private final DayNoteText note;
+  private final Supplier<LocalDateTime> clock;
 
   /** For the size of the text. */
   private final Text unit = new Text(" ");
 
   private EventSource events = EventSource.NONE;
   private Asked asked;
-  private DayLines lines;
+  private final ReadOnlyObjectWrapper<Optional<JournalDay>> shown =
+      new ReadOnlyObjectWrapper<>(this, "day", Optional.empty());
+
+  /** What gives the tasks left in the notes before a day. */
+  private BiFunction<LocalDate, SessionState, List<EarlierTask>> earlier = (_, _) -> List.of();
+
   private Optional<Selected> selected = Optional.empty();
+
+  /** Whether the page of the selected entry is in the place of the note. */
+  private boolean opened;
+
+  /** Whether the lines had the keyboard last, and not the text beside them. */
+  private boolean inLines;
+
+  /** In the place of the column and the note; null for a day. */
+  private Node level;
 
   /** Whether the selected line is one of an earlier state, whatever is loaded. */
   private boolean stale;
@@ -146,15 +186,21 @@ public final class JournalPage extends Region implements PaneHost {
   /** Whether the marks of a week could not be found. */
   private boolean unmarked;
 
+  /**
+   * @param folds the parts of the day that the user has folded or unfolded, as {@link
+   *     #foldsProperty} had them
+   */
   public JournalPage(
       Background background,
       Messages messages,
       Commands commands,
       Supplier<LocalDateTime> clock,
+      Set<String> folds,
       PagePane.Owner paneOwner,
       Owner owner) {
     this.messages = messages;
     this.owner = owner;
+    this.clock = clock;
     this.slot = background.slot();
     getStyleClass().add("journal-page");
     week =
@@ -177,10 +223,28 @@ public final class JournalPage extends Region implements PaneHost {
         new DayColumn(
             messages,
             clock,
+            folds,
             new DayColumn.Requests() {
               @Override
-              public void select(OptionalInt wanted) {
+              public void select(int wanted) {
                 JournalPage.this.select(wanted);
+              }
+
+              @Override
+              public void open(EntryLine line) {
+                openEntry(line.entry());
+              }
+
+              @Override
+              public boolean back() {
+                return goBack();
+              }
+
+              @Override
+              public void leaveLines() {
+                if (!opened) {
+                  dropSelected();
+                }
               }
 
               @Override
@@ -188,11 +252,6 @@ public final class JournalPage extends Region implements PaneHost {
                 if (line.row().keyword().isPresent()) {
                   owner.leave(() -> owner.toggle(line.entry()));
                 }
-              }
-
-              @Override
-              public void edit(EntryLine line) {
-                owner.edit(line.entry());
               }
 
               @Override
@@ -210,18 +269,129 @@ public final class JournalPage extends Region implements PaneHost {
             });
     pane = new PagePane(background, messages, paneOwner);
     note = new DayNoteText(messages, pane, owner::createNote);
-    pane.setHome(
-        new PageView.Where(
-            messages.text("topbar.tab.show-journal"), () -> select(OptionalInt.empty())));
+    pane.setHome(new PageView.Where(messages.text("topbar.tab.show-journal"), this::showNote));
     line.getStyleClass().add("journal-line");
     unit.setVisible(false);
     unit.setManaged(false);
-    getChildren().addAll(week, column, line, pane, unit);
+    Button back = new Button(messages.text("journal.back"), Icon.BACK.node());
+    back.getStyleClass().addAll("quiet-button", "journal-back");
+    back.setOnAction(_ -> showNote());
+    backRow.getStyleClass().add("journal-back-row");
+    backRow.getChildren().add(back);
+    dates.getStyleClass().add("journal-dates");
+    dates.setWrapText(true);
+    noteHead.getStyleClass().add("journal-note-head");
+    noteHead.getChildren().add(dates);
+    pane.addEventHandler(
+        KeyEvent.KEY_PRESSED,
+        event -> {
+          if (event.getCode() == KeyCode.ESCAPE && opened && !pane.isEditor()) {
+            event.consume();
+            showNote();
+          }
+        });
+    column
+        .list()
+        .focusedProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            inLines = true;
+          }
+        });
+    pane.focusWithinProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            inLines = false;
+          }
+        });
+    getChildren().addAll(week, column, line, backRow, noteHead, pane, unit);
+    showParts();
   }
 
   /** Sets where the events of the calendar of the system come from. */
   public void setEvents(EventSource value) {
     events = value;
+  }
+
+  // --- What the parts of the page are given ----------------------------------
+
+  /**
+   * Puts an action at the right of the head of a part of the day, which stays there whatever the
+   * lines are; null for none. A part without lines is not shown, and neither is its action.
+   */
+  public void setPartAction(Part part, Node action) {
+    column.setAction(part, action);
+  }
+
+  /**
+   * Sets what is under the selected line, over the whole width of the column. It is asked when a
+   * line is selected and when the lines are made again, for that line; see {@link #showUnderLine}.
+   */
+  public void setUnderLine(Function<EntryLine, Optional<Node>> value) {
+    column.setUnderLine(value);
+  }
+
+  /** Asks again for what is under the selected line. */
+  public void showUnderLine() {
+    column.showUnderLine();
+  }
+
+  /**
+   * Puts something above the note of the day, in the place of the names of the day. It is not there
+   * while the page of an entry is, nor while it is invisible.
+   */
+  public void setNoteHead(Node node) {
+    noteHead.getChildren().setAll(node);
+    node.visibleProperty().subscribe(_ -> showParts());
+  }
+
+  /**
+   * Sets what gives the open tasks left in the notes before a day. It is asked in the background,
+   * and only if the day lists them.
+   */
+  public void setEarlier(BiFunction<LocalDate, SessionState, List<EarlierTask>> value) {
+    earlier = value;
+    showEvents();
+  }
+
+  /**
+   * Puts another level of the journal under the row of the week, in the place of the column and the
+   * note of a day; nothing for the day.
+   */
+  public void showLevel(Optional<Node> node) {
+    if (level != null) {
+      getChildren().remove(level);
+    }
+    level = node.orElse(null);
+    if (level != null) {
+      getChildren().add(level);
+    }
+    showParts();
+  }
+
+  /** The day that is in sight, once it is made; nothing while another one is awaited. */
+  public ReadOnlyObjectProperty<Optional<JournalDay>> dayProperty() {
+    return shown.getReadOnlyProperty();
+  }
+
+  public Optional<JournalDay> day() {
+    return shown.get();
+  }
+
+  /** The parts of the day that the user has folded, or unfolded if they are folded at first. */
+  public ReadOnlyObjectProperty<Set<String>> foldsProperty() {
+    return column.toggledProperty();
+  }
+
+  private void showParts() {
+    boolean isDay = level == null;
+    column.setVisible(isDay);
+    line.setVisible(isDay);
+    pane.setVisible(isDay);
+    backRow.setVisible(isDay && opened);
+    noteHead.setVisible(
+        isDay && !opened && noteHead.getChildren().stream().anyMatch(Node::isVisible));
+    requestLayout();
   }
 
   // --- What is shown ---------------------------------------------------------
@@ -244,9 +414,11 @@ public final class JournalPage extends Region implements PaneHost {
     column.setShowsNow(state.preferences().calendar().hours().showNow());
     if (otherDay) {
       selected = Optional.empty();
+      opened = false;
       otherwise = null;
       // Those of another day are not left there.
-      lines = null;
+      shown.set(Optional.empty());
+      showDates();
       column.clear();
     }
     if (!wanted.equals(asked) || stale) {
@@ -266,27 +438,42 @@ public final class JournalPage extends Region implements PaneHost {
 
   private void load() {
     Asked wanted = asked;
-    List<SystemEvent> known = events.between(wanted.day(), wanted.day());
+    // The holidays are among the names of the day.
+    List<SystemEvent> known =
+        events.between(wanted.day(), wanted.day()).stream()
+            .filter(event -> !event.holiday())
+            .toList();
     busy = true;
+    BiFunction<LocalDate, SessionState, List<EarlierTask>> left = earlier;
+    JournalDay.Request request =
+        new JournalDay.Request(
+            wanted.day(),
+            wanted.filter(),
+            wanted.state(),
+            clock.get(),
+            () -> left.apply(wanted.day(), wanted.state()),
+            known);
     slot.submit(
-        () ->
-            DayLines.of(
-                DayView.request(wanted.day(), wanted.filter(), wanted.state()),
-                wanted.state().preferences().ui().journal(),
-                known,
-                messages),
+        () -> JournalDay.of(request, messages),
         found -> show(found, wanted),
         failure -> {
           busy = false;
           failed = true;
           // The message of an exception may hold a text of a file.
           LOG.error("The lines of a day could not be made: {0}", LogValue.type(failure));
-          show(DayLines.none(wanted.day()));
+          shown.set(Optional.empty());
+          column.clear();
+          showDates();
+          Runnable missing = otherwise;
+          otherwise = null;
+          if (missing != null) {
+            missing.run();
+          }
         });
   }
 
   /** The user may have selected another line since the lines were asked for. */
-  private void show(DayLines found, Asked wanted) {
+  private void show(JournalDay found, Asked wanted) {
     failed = false;
     if (selected.isEmpty()) {
       busy = false;
@@ -307,7 +494,9 @@ public final class JournalPage extends Region implements PaneHost {
             return;
           }
           busy = false;
-          selected = entry.map(now -> new Selected(now, before.nth()));
+          selected = entry.map(now -> new Selected(now, before.part(), before.nth()));
+          opened = opened && selected.isPresent();
+          showParts();
           show(found);
           if (!pane.isEditor()) {
             showText();
@@ -320,45 +509,78 @@ public final class JournalPage extends Region implements PaneHost {
         });
   }
 
-  private void show(DayLines found) {
-    if (!found.equals(lines)) {
-      lines = found;
-      column.show(found);
+  private void show(JournalDay found) {
+    if (!Optional.of(found).equals(shown.get())) {
+      column.show(found, asked.state().preferences());
+      shown.set(Optional.of(found));
+      showDates();
+    }
+    boolean there = false;
+    if (otherwise != null) {
+      OptionalInt first = first(selected.map(Selected::entry), _ -> true);
+      // Whoever asks for the line wants to see it.
+      first.ifPresent(column::unfold);
+      there = first.isPresent();
     }
     markSelected();
     owner.selected();
     if (otherwise != null) {
       Runnable missing = otherwise;
       otherwise = null;
-      boolean there = selected.map(this::indexOf).orElse(OptionalInt.empty()).isPresent();
       (there ? onSelected : missing).run();
     }
+  }
+
+  private void showDates() {
+    String names =
+        shown.get().stream()
+            .flatMap(day -> day.journal().dates().stream())
+            .map(DayName::text)
+            .collect(Collectors.joining(" · "));
+    dates.setText(names);
+    dates.setVisible(!names.isEmpty());
+    showParts();
   }
 
   private void markSelected() {
     column.select(selected.map(this::indexOf).orElse(OptionalInt.empty()));
   }
 
-  /** An entry that has left the day has no line, and its page stays. */
-  private OptionalInt indexOf(Selected wanted) {
-    int nth = 0;
-    int last = -1;
-    List<EntryLine> all = lines == null ? List.of() : lines.entries();
-    for (int i = 0; i < all.size(); i++) {
-      if (all.get(i).entry() == wanted.entry()) {
-        last = i;
-        if (nth++ == wanted.nth()) {
-          break;
-        }
-      }
-    }
-    return last < 0 ? OptionalInt.empty() : OptionalInt.of(last);
+  private List<EntryLine> entries() {
+    return shown.get().map(JournalDay::entries).orElse(List.of());
   }
 
-  /** Shows the page of the selected line, or of the note of the day. */
+  /**
+   * Returns the line of what is selected: the same one, else the first one in sight. An entry that
+   * has left the day has none, and stays selected.
+   */
+  private OptionalInt indexOf(Selected wanted) {
+    List<EntryLine> all = entries();
+    int nth = 0;
+    for (int i = 0; i < all.size(); i++) {
+      if (all.get(i).entry() == wanted.entry()
+          && wanted.part().equals(Optional.of(all.get(i).part()))
+          && nth++ == wanted.nth()
+          && column.isInSight(i)) {
+        return OptionalInt.of(i);
+      }
+    }
+    return first(Optional.of(wanted.entry()), column::isInSight);
+  }
+
+  private OptionalInt first(Optional<EntryInfo> entry, IntPredicate which) {
+    List<EntryLine> all = entries();
+    return IntStream.range(0, all.size())
+        .filter(i -> entry.filter(one -> one == all.get(i).entry()).isPresent())
+        .filter(which)
+        .findFirst();
+  }
+
+  /** Shows the note of the day, or the page of the entry that is open in its place. */
   private void showText() {
-    if (selected.isPresent()) {
-      pane.show(new PageSubject.OfEntry(selected.get().entry()), asked.state());
+    showParts();
+    if (opened) {
+      pane.show(new PageSubject.OfEntry(selected.orElseThrow().entry()), asked.state());
       return;
     }
     note.show(
@@ -376,55 +598,141 @@ public final class JournalPage extends Region implements PaneHost {
 
   // --- The selected line -----------------------------------------------------
 
-  private void select(OptionalInt wanted) {
-    Optional<Selected> value =
-        wanted.isPresent() ? Optional.of(selectedAt(wanted.getAsInt())) : Optional.empty();
+  private void select(int index) {
+    Optional<Selected> value = Optional.of(selectedAt(index));
     if (value.equals(selected) && !pane.isEditor()) {
+      markSelected();
       return;
     }
-    DayLines before = lines;
+    leave(() -> selected = value);
+  }
+
+  /** Changes what is selected or open, once the text may be left. */
+  private void leave(Runnable change) {
+    Optional<JournalDay> before = shown.get();
     owner.leave(() -> {
-      selected = value;
+      change.run();
       otherwise = null;
       // What was typed is saved now, and may have brought other lines.
-      stale = lines != before;
+      stale = !shown.get().equals(before);
       markSelected();
       owner.selected();
     });
   }
 
   private Selected selectedAt(int index) {
-    List<EntryLine> all = lines.entries();
-    EntryInfo entry = all.get(index).entry();
-    int nth = (int) all.stream().limit(index).filter(one -> one.entry() == entry).count();
-    return new Selected(entry, nth);
+    List<EntryLine> all = entries();
+    EntryLine wanted = all.get(index);
+    int nth =
+        (int)
+            all.stream()
+                .limit(index)
+                .filter(one -> one.entry() == wanted.entry() && one.part().equals(wanted.part()))
+                .count();
+    return new Selected(wanted.entry(), Optional.of(wanted.part()), nth);
+  }
+
+  /** The text that is written beside the lines is not left for this. */
+  private void dropSelected() {
+    selected = Optional.empty();
+    otherwise = null;
+    markSelected();
+    owner.selected();
+  }
+
+  /**
+   * Shows the page of an entry in the place of the note, with the keyboard in it, once the text may
+   * be left. Its line is selected if the day has one; the line of another entry then shows the page
+   * of that one, until {@link #showNote}.
+   *
+   * @param entry one of the state that is shown
+   */
+  public void openEntry(EntryInfo entry) {
+    leave(() -> {
+      if (selected.filter(one -> one.entry() == entry).isEmpty()) {
+        selected = Optional.of(new Selected(entry, Optional.empty(), 0));
+      }
+      opened = true;
+      showText();
+      pane.focusPage();
+    });
+  }
+
+  /**
+   * Opens the page of the selected line, if the keyboard was in the lines last: a command that is
+   * for the page is then for this one. The text must have been left.
+   */
+  public void openSelected() {
+    if (selected.isPresent() && inLines && !opened) {
+      opened = true;
+      showText();
+    }
+  }
+
+  /**
+   * Shows the note of the day again after {@link #openEntry}, once the text may be left, and gives
+   * the keyboard to the line that was open.
+   */
+  public void showNote() {
+    if (opened) {
+      leave(() -> {
+        opened = false;
+        if (selected.filter(one -> indexOf(one).isPresent()).isEmpty()) {
+          selected = Optional.empty();
+        }
+        focusLines();
+      });
+    } else if (pane.isEditor()) {
+      leave(() -> {});
+    }
+  }
+
+  /** Whether the page of an entry is in the place of the note. */
+  public boolean isEntryOpen() {
+    return opened;
+  }
+
+  /** Goes back from the page of an entry, else from the selected line. */
+  private boolean goBack() {
+    if (opened) {
+      showNote();
+      return true;
+    }
+    if (selected.isEmpty()) {
+      return false;
+    }
+    leave(() -> selected = Optional.empty());
+    return true;
   }
 
   /**
    * Selects the first line of an entry of the state that is shown, once the lines of the day are
-   * made. The text must have been left.
+   * made, and shows the page of the entry at once. The text must have been left.
    *
    * @param there what is done once the line is selected
    * @param missing what is done if the day has no line of the entry, unless another line or another
    *     day was chosen before that was known
    */
   public void select(EntryInfo entry, Runnable there, Runnable missing) {
-    selected = Optional.of(new Selected(entry, 0));
+    selected = Optional.of(new Selected(entry, Optional.empty(), 0));
+    opened = true;
     onSelected = there;
     otherwise = missing;
     showText();
     if (!busy) {
-      show(lines);
+      shown.get().ifPresent(this::show);
     }
   }
 
-  /** Selects no line: the page is that of the note of the day. The text must have been left. */
+  /**
+   * Selects no line, and has the note of the day in its place the next time that the page is shown.
+   * The text must have been left.
+   */
   public void selectNone() {
     selected = Optional.empty();
+    opened = false;
     otherwise = null;
-    if (lines != null) {
-      markSelected();
-    }
+    markSelected();
   }
 
   /** The entry of the selected line. */
@@ -440,11 +748,6 @@ public final class JournalPage extends Region implements PaneHost {
   @Override
   public Node selectedNode() {
     return column.selectedNode();
-  }
-
-  /** The lines of the day, once they are made. */
-  public Optional<DayLines> lines() {
-    return Optional.ofNullable(lines);
   }
 
   @Override
@@ -480,7 +783,7 @@ public final class JournalPage extends Region implements PaneHost {
   /** Whether the lines and the page that were asked for are in sight. */
   @Override
   public boolean isReady() {
-    return !busy && lines != null && marker.isReady() && pane.isReady();
+    return !busy && (shown.get().isPresent() || failed) && marker.isReady() && pane.isReady();
   }
 
   @Override
@@ -499,18 +802,38 @@ public final class JournalPage extends Region implements PaneHost {
     double height = Math.max(0, getHeight() - top);
     boolean stacked = width < FOLD * em;
     pseudoClassStateChanged(STACKED, stacked);
+    column.setStacked(stacked);
+    if (level != null) {
+      level.resizeRelocate(0, top, width, height);
+    }
     if (stacked) {
       double high = Math.round(height * STACKED_SHARE);
       column.resizeRelocate(0, top, width, high);
       line.resizeRelocate(0, top + high, width, 1);
-      pane.resizeRelocate(0, top + high + 1, width, Math.max(0, height - high - 1));
+      layoutNote(0, top + high + 1, width, Math.max(0, height - high - 1));
     } else {
       double wide =
           Math.round(Math.clamp(width * COLUMN_SHARE, COLUMN_LEAST * em, COLUMN_MOST * em));
       column.resizeRelocate(0, top, wide, height);
       line.resizeRelocate(wide, top, 1, height);
-      pane.resizeRelocate(wide + 1, top, width - wide - 1, height);
+      layoutNote(wide + 1, top, width - wide - 1, height);
     }
+  }
+
+  /** The way back or the head of the note, then the page. */
+  private void layoutNote(double x, double y, double width, double height) {
+    double at = y;
+    if (opened) {
+      double high = Math.ceil(backRow.prefHeight(width));
+      backRow.resizeRelocate(x, y, width, high);
+      at += high;
+    }
+    if (noteHead.isVisible()) {
+      double high = Math.ceil(noteHead.prefHeight(width));
+      noteHead.resizeRelocate(x, at, width, high);
+      at += high;
+    }
+    pane.resizeRelocate(x, at, width, Math.max(0, y + height - at));
   }
 
   @Override
