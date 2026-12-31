@@ -301,7 +301,7 @@ Week                                               Month
   of the cursor, Enter again goes to its entries, Tab goes into the band, Escape comes
   back, then closes.
 - As built (M12-T08): the calendar is the same one in every layout, shown this way in a
-  window with tabs. The panel is about 30 % of the height at first; while its text is
+  window with tabs. The panel is about 30 % of the height at first (35 % since the polish, and at least 12 em, so that the start of the text is in sight with larger letters); while its text is
   edited, the editor has the whole panel, and Tasks and Pages come back afterwards. The
   band has three parts: the lines of the day (one goes to the Journal on that day), the
   note of the day (its boxes are checked in place; its pencil goes to the Journal with the
