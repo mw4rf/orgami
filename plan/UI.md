@@ -289,7 +289,14 @@ Week                                               Month
   note of the day (its boxes are checked in place; its pencil goes to the Journal with the
   note in the editor) and the linked pages. A double click in the month still asks for a
   new entry. Zoom In, Zoom Out and Reset Zoom are commands of every layout; both zooms and
-  the height of the panel are kept in `state.toml`.
+  the height of the panel are kept in `state.toml`. After the lead's reading of the
+  images: no strip of the day's note above the month; the band is as high as its content,
+  up to its limit; the left part of the panel has the where line, a smaller title, one
+  line for the time and the text; a title of the row is never cut (the longest form of
+  the date that has room is chosen by measuring, and the day is named once); the line of
+  now has the accent and hides only the names of hours that it covers; the tasks have the
+  boxes of a page and the lines of the band the marks of the Journal; the bottom line
+  names the note of the open day.
 
 **Wiki**: the notes as pages. Left column: a field that filters by name, then Pinned,
 Recent and the notes in their folders (the model of the sidebar). Right: the page of the
@@ -342,7 +349,10 @@ the Links are at the top of the column.
   accents; they and `:tag:` are read on this page only. An entry with only a CLOSED date
   is under No date. The kinds are commands (Search All, Agenda, Tasks, Notes, Links). An
   error leaves the last results, faded. Links cannot be written as a query: a view saved
-  from it holds what was found, and its row says so.
+  from it holds what was found, and its row says so. The notes (the files of the folders
+  of `notes.roots`, their headings and their links) are always searched, also when their
+  area has `agenda = false`: the headings of such an area are listed under Notes only,
+  never by day nor under Agenda or Tasks, as in the search of the other layouts.
 
 As in every layout, every text is in English and in French, every action is a command,
 and the accessibility audit passes (§11).
@@ -919,6 +929,17 @@ change; when it is written from its banner, the user is told to insert the link 
 Insert Link is `Cmd-L` (Emacs `C-c C-l`); Open Link is `Cmd-Shift-O` (Emacs `C-c C-o`, Vim
 `g x`). New Note, Open Today's Note and Link to a Note have no default shortcut. While text
 is composed these commands do nothing.
+
+A link to a note that does not exist offers to create it (M12-T11): a banner says that the
+note does not exist and has the button Create the Note. What counts is a `file:` link
+(abbreviations included) to an Org file in a folder of `notes.roots` with nothing there on
+disk. The note is written by the code and through the path of New Note (the gate, its
+refusals, the dry run), under the name the link has, so that the link then leads to it;
+its title is the text of the link when New Note would give that title this file name, else
+the name of the file; a folder of a declared kind gives the template of that kind. There
+is no offer when the folder of the note is missing and the preferences do not name it
+(`SAFETY.md`), nor in the preview of the search, which is only read. The banner is one for
+all offers and leaves as the other banners of information do.
 
 ## 9. Theming
 

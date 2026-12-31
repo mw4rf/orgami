@@ -543,7 +543,9 @@ The file is read again when it changes. `language` and `[shortcuts]` apply at th
 start, and the status bar says so; the rest applies at once (M5-T02).
 
 A relative `user_stylesheet` starts at the folder of this file; a missing file is a warning
-and the window opens without it. `ui.notifications` applies at once; without a `[[reminder]]` rule, and in a dry run, it has no
+and the window opens without it. The file is followed as a palette of `themes/` is
+(M12-T11): a change shows without a restart, and a file that goes missing is left out
+until it is back. `ui.notifications` applies at once; without a `[[reminder]]` rule, and in a dry run, it has no
 effect. `workspace.watch` only makes changes show sooner: orgami looks every 2 seconds with or
 without it; it has no effect on Windows, and turning it off and on again also retries the
 notifications of changes of macOS if they had ended orgami. `menu_bar_item` and `global_capture_shortcut` apply at once
