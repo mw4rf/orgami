@@ -110,9 +110,9 @@ layout only.
 | **Planner** | Planning a day | The calendar, and beside it the open tasks that have no date yet, to be dragged onto it |
 | **Strip** | orgami beside another application | A narrow window at the edge of the screen |
 
-Choose one in **View > Layout**, in the Command Palette (type `layout`), or in **Preferences… > Interface**.
-The window changes at once and stays on the page that it shows, and the next start has the same layout. The
-preference is [`ui.layout`](configuration.md).
+Choose one in **View > Layout**, in the Command Palette (type `layout`), or in
+**Preferences… > Appearance > Layout**. The window changes at once and stays on the page that it shows, and
+the next start has the same layout. The preference is [`ui.layout`](configuration.md).
 
 **Drawers.** In Journal, Focus, Planner and Strip, the sidebar and the inspector are not beside the page but
 over it, when you ask for them. **View > Show or Hide Sidebar** (`Cmd-Alt-S`) and **Show or Hide Inspector**
@@ -149,9 +149,9 @@ the names of `ui.layout`. The choice of another one is then refused until the ne
 ## Colours
 
 Five sets of colours, called palettes, come with orgami: **Garnet**, **Slate**, **Azure**, **Lime** and
-**Violet**. Choose one under **Colours** in **Preferences… > Interface**. **Of the layout**, the choice at
-first, is Garnet in the Journal layout and Slate in the others. Each palette goes with every layout, and has a
-light and a dark appearance.
+**Violet**. Choose one under **Colours** in **Preferences… > Appearance > Theme and colours**.
+**Of the layout**, the choice at first, is Garnet in the Journal layout and Slate in the others. Each palette
+goes with every layout, and has a light and a dark appearance.
 
 You can add one of your own: see [A palette of yours](configuration.md#a-palette-of-yours).
 
@@ -418,8 +418,8 @@ of the week in a month, or a number of days from Easter. No reminder is given fo
 
 ### Events of the system
 
-With `calendar.system_events = true`, in **Preferences… > Agenda and views**, the calendar also shows the
-events of the calendar application of your system, and so do Today, the list of a day and
+With `calendar.system_events = true`, in **Preferences… > Calendar > Other calendars**, the calendar
+also shows the events of the calendar application of your system, and so do Today, the list of a day and
 Upcoming, above the entries of the day. Your own views have them in the blocks with `agenda`: under
 their day with `group_by = "day"`, else at the top with their date. The month and the hours have them
 too; the year does not, as it counts your entries.
@@ -591,7 +591,7 @@ What fell due while orgami was closed, up to seven days back, is listed at the n
 ### Notifications of the system
 
 Each reminder is also shown once as a notification of the system, unless you turn off **Show reminders as
-notifications of the system too** in **Preferences… > Reminders and exchange**. A click on it brings the
+notifications of the system too** in **Preferences… > Reminders > Notifications**. A click on it brings the
 window to the front and goes to the entry; the reminder stays in the list until you dismiss it. More than
 three at once are one notification, which opens the list. They go when you quit.
 
@@ -611,7 +611,7 @@ While orgami runs, its item shows the agenda of today: what is not done yet, 15 
 in the menu bar of macOS, and in the tray (the notification area) of Windows and Linux. Choosing an
 entry brings the window to the front and goes to the entry. **New Entry…** opens the capture sheet,
 **Show orgami** the window. The item goes when you close the window or quit. To do without it, turn off
-**Show orgami in the menu bar** in **Preferences… > Interface**; on Windows and Linux it is called
+**Show orgami in the menu bar** in **Preferences… > Reminders > Menu bar**; on Windows and Linux it is called
 **Show orgami in the tray of the system**.
 
 On Windows a click with the right button on the icon opens its menu, and Windows may put the icon among

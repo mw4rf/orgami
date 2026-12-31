@@ -1606,6 +1606,10 @@
     -fx-padding: 0 12px 0 20px;
 }
 
+.preference-navigation > .virtual-flow > .clipped-container > .sheet > .list-cell:below {
+    -fx-padding: 0 12px 0 36px;
+}
+
 .preference-navigation > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:hover {
     -fx-background-color: -og-control-pressed;
 }
@@ -1660,6 +1664,10 @@
     -fx-text-fill: -og-notice;
     -fx-background-color: -og-line, -og-window;
     -fx-background-insets: 0, 0 0 1px 0;
+}
+
+.preference-block {
+    -fx-spacing: 12px;
 }
 
 .preference-form {

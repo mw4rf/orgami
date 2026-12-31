@@ -14,7 +14,7 @@ import orgami.app.platform.SystemPresence.Place;
  * What every part of the window needs.
  *
  * @param notice shows a sentence at the top of the window, for what has no field to stand at
- * @param reload builds the pane again from the file
+ * @param reload builds the page again from the file
  * @param systemCalendar what is to say of the calendar of the system; empty for nothing
  * @param notifications what is to say of the notifications of the system; empty for nothing
  * @param place where the item in the menu bar is on this system
@@ -35,4 +35,8 @@ record Context(
     OperatingSystem system,
     Supplier<List<String>> palettes,
     Command renameKeyword,
-    Runnable leaveForKeyword) {}
+    Runnable leaveForKeyword) {
+  Host host() {
+    return new Host(place.get(), system);
+  }
+}

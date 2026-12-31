@@ -40,6 +40,28 @@ import orgami.engine.preferences.PreferencesChange;
  * another command has are not taken from it without a word: the user is told, and may insist.
  */
 final class ShortcutsSection implements Section {
+  /** The commands of the application, each with a key of its own. */
+  record Commanded() implements Part {
+    @Override
+    public Section section(Context context, PreferencePath table, boolean titled) {
+      return new ShortcutsSection(context);
+    }
+
+    @Override
+    public Stream<Entry> entries(Host host, String table) {
+      return Stream.of(CommandId.values())
+          .map(id ->
+              new Entry(
+                  SHORTCUTS.key(id.action()).toString(),
+                  Optional.empty(),
+                  id.messageKey(host.system()),
+                  HINT,
+                  List.of(),
+                  true));
+    }
+  }
+
+  private static final String HINT = "preferences.shortcuts.hint";
   private static final PreferencePath SHORTCUTS = PreferencePath.of("shortcuts");
 
   /** The line of a command. */
@@ -98,7 +120,7 @@ final class ShortcutsSection implements Section {
   ShortcutsSection(Context context) {
     this.context = context;
     this.messages = context.messages();
-    Label hint = new Label(messages.text("preferences.shortcuts.hint"));
+    Label hint = new Label(messages.text(HINT));
     hint.getStyleClass().add("preference-hint");
     hint.setWrapText(true);
     GridPane grid = new GridPane();
