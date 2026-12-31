@@ -1,6 +1,7 @@
-package orgami.engine.sync;
+package orgami.engine.git;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -10,6 +11,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -21,14 +23,19 @@ import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * Runs one git command at a time in a directory, for a limited time, and keeps what it answers.
+ * Runs git in a directory: one command for a limited time, whose answer is kept, or one that goes
+ * on while the caller reads from it.
  *
  * <p>The command is a list of arguments, never a line for a shell. Nothing can be asked: the
  * standard input holds what the caller gives and then ends, git does not turn to the terminal, ssh
  * asks through the user's own {@code SSH_ASKPASS} or not at all, and an editor leaves every text as
- * it is. For the rest, the user's environment, configuration and credential helpers apply.
+ * it is. For the rest, the user's environment ({@link GitEnvironment}), configuration and
+ * credential helpers apply.
+ *
+ * <p>Only the commands of {@link GitCommand} run. Every method that starts git throws an {@link
+ * IllegalArgumentException} for another one, before anything is started.
  */
-final class GitProcess {
+public final class GitProcess {
   private static final Log LOG = Log.of(GitProcess.class);
 
   /** Enough for the names of a hundred thousand files. */
@@ -87,9 +94,9 @@ final class GitProcess {
    *
    * @param errors the standard error, cut if it is very long; hooks write to it too
    */
-  record Answer(int exitCode, String output, String errors) {
+  public record Answer(int exitCode, String output, String errors) {
     /** The fields of an output of the form {@code -z}. */
-    List<String> fields() {
+    public List<String> fields() {
       return output.isEmpty() ? List.of() : List.of(output.split("\0"));
     }
 
@@ -99,31 +106,111 @@ final class GitProcess {
     }
   }
 
+  /**
+   * How git ended by itself, its output as it came.
+   *
+   * @param output not copied; the caller's own
+   * @param errors the standard error, cut if it is very long; hooks write to it too
+   */
+  public record Bytes(int exitCode, byte[] output, String errors) {
+    @Override
+    public String toString() {
+      return "Bytes[exitCode=" + exitCode + "]";
+    }
+  }
+
+  /**
+   * A git that runs until it ends by itself or is closed. For one thread at a time, except {@link
+   * #close()}, which any thread may call. Its standard error is read and thrown away.
+   */
+  public interface Running extends AutoCloseable {
+    /** What git writes, as it comes. */
+    InputStream output();
+
+    /** What git reads. It is buffered: flush it before waiting for an answer. */
+    OutputStream input();
+
+    /**
+     * Closes the input and waits until git has ended by itself, which it does only once its output
+     * was read, unless that is short.
+     *
+     * @return the exit code, whatever it is
+     * @throws GitException if git has no end within the limit, or the thread is interrupted; git is
+     *     ended then
+     */
+    int end(Duration limit) throws GitException;
+
+    boolean alive();
+
+    /**
+     * Ends git if it still runs: it is asked first, and killed if it does not end. Never throws,
+     * and does nothing the second time.
+     */
+    @Override
+    void close();
+  }
+
   private final ProcessStarter starter;
   private final Path directory;
+  private final GitEnvironment environment;
+  private final Optional<Path> index;
   private Optional<GitIndexLock> lock = Optional.empty();
   private Optional<GitIndexLock.Removal> removal = Optional.empty();
 
-  GitProcess(ProcessStarter starter, Path directory) {
-    this.starter = starter;
-    this.directory = directory;
+  /** Runs the git of the search path with the environment of orgami. */
+  public GitProcess(ProcessStarter starter, Path directory) {
+    this(starter, directory, GitEnvironment.inherited());
+  }
+
+  /**
+   * @param environment asked at the first run, on the thread of the caller; the time that this
+   *     takes is not in the limit of the run
+   */
+  public GitProcess(ProcessStarter starter, Path directory, GitEnvironment environment) {
+    this(starter, directory, environment, Optional.empty());
+  }
+
+  private GitProcess(
+      ProcessStarter starter, Path directory, GitEnvironment environment, Optional<Path> index) {
+    this.starter = Objects.requireNonNull(starter);
+    this.directory = Objects.requireNonNull(directory);
+    this.environment = Objects.requireNonNull(environment);
+    this.index = index;
+  }
+
+  /**
+   * The same git with an index file of orgami's own in place of that of the repository, which its
+   * commands then neither read nor change. The view removes no lock.
+   *
+   * @param file an absolute path; git makes the file when it writes to it
+   * @throws IllegalArgumentException if the path is not absolute
+   */
+  public GitProcess withIndex(Path file) {
+    if (!file.isAbsolute()) {
+      throw new IllegalArgumentException("not a whole path");
+    }
+    return new GitProcess(starter, directory, environment, Optional.of(file));
   }
 
   /**
    * Has the lock of the index removed from now on when a {@code git add} or a {@code git commit}
    * that is ended here leaves it, and only then (DEC-042).
    */
-  void removes(GitIndexLock left) {
+  public void removes(GitIndexLock left) {
     lock = Optional.of(left);
   }
 
   /** What became of a lock that an ended git left; empty if none did. */
-  Optional<GitIndexLock.Removal> removal() {
+  public Optional<GitIndexLock.Removal> removal() {
     return removal;
   }
 
-  /** Runs git and takes any exit code for an answer. */
-  Answer run(Duration limit, List<String> arguments) throws GitFailure {
+  /**
+   * Runs git and takes any exit code for an answer.
+   *
+   * @throws GitException if git cannot be started, has no end or answers too much
+   */
+  public Answer run(Duration limit, List<String> arguments) throws GitException {
     return run(limit, arguments, List.of());
   }
 
@@ -131,26 +218,62 @@ final class GitProcess {
    * Runs git and takes any exit code for an answer.
    *
    * @param input what git reads, each followed by a NUL character
-   * @throws GitFailure if git cannot be started, has no end or answers too much
+   * @throws GitException if git cannot be started, has no end or answers too much
    */
-  Answer run(Duration limit, List<String> arguments, List<String> input) throws GitFailure {
-    List<String> command = new ArrayList<>(List.of("git", "--no-pager"));
-    command.addAll(arguments);
-    ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());
-    REMOVED.forEach(builder.environment()::remove);
-    builder.environment().putAll(ENVIRONMENT);
-
+  public Answer run(Duration limit, List<String> arguments, List<String> input)
+      throws GitException {
     // A lock that is there already is another git's.
     Optional<GitIndexLock> own =
         lock.filter(one -> LOCKING.contains(arguments.getFirst()) && one.look().isEmpty());
-    long start = System.nanoTime();
-    Process process;
+    Bytes answer = answer(limit, arguments, input, own);
+    return new Answer(
+        answer.exitCode(), new String(answer.output(), StandardCharsets.UTF_8), answer.errors());
+  }
+
+  /**
+   * Runs git as {@link #run(Duration, List)} does, and leaves its output as it is. For commands
+   * that only read: a lock that an ended git leaves stays.
+   *
+   * @throws GitException if git cannot be started, has no end or answers too much
+   */
+  public Bytes runBytes(Duration limit, List<String> arguments) throws GitException {
+    return answer(limit, arguments, List.of(), Optional.empty());
+  }
+
+  /**
+   * Starts git and leaves it running, for a caller that reads its output as it comes or talks to
+   * it. For commands that only read: a lock that an ended git leaves stays.
+   *
+   * @throws GitException if git cannot be started
+   */
+  public Running start(List<String> arguments) throws GitException {
+    Process process = launch(arguments);
+    new Collector(process.getErrorStream(), MAX_ERRORS);
+    return new Started(process, arguments);
+  }
+
+  private Process launch(List<String> arguments) throws GitException {
+    GitCommand.of(arguments);
+    List<String> command = new ArrayList<>(List.of(environment.word(), "--no-pager"));
+    command.addAll(arguments);
+    ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());
+    REMOVED.forEach(builder.environment()::remove);
+    environment.addTo(builder.environment());
+    builder.environment().putAll(ENVIRONMENT);
+    index.ifPresent(file -> builder.environment().put("GIT_INDEX_FILE", file.toString()));
     try {
-      process = starter.start(builder);
+      return starter.start(builder);
     } catch (IOException e) {
       LOG.warning("git cannot be started");
-      throw new GitFailure(SyncFailure.GIT_NOT_FOUND);
+      throw new GitException(GitException.Kind.GIT_NOT_FOUND);
     }
+  }
+
+  private Bytes answer(
+      Duration limit, List<String> arguments, List<String> input, Optional<GitIndexLock> own)
+      throws GitException {
+    long start = System.nanoTime();
+    Process process = launch(arguments);
     Collector output = new Collector(process.getInputStream(), MAX_OUTPUT);
     Collector errors = new Collector(process.getErrorStream(), MAX_ERRORS);
     Thread.ofPlatform().daemon().name("git-input").start(() -> feed(process, input));
@@ -160,7 +283,7 @@ final class GitProcess {
         LOG.warning(
             "git {0}: ended after {1}",
             LogValue.key(arguments.getFirst()), LogValue.duration(limit));
-        throw new GitFailure(SyncFailure.TIMEOUT);
+        throw new GitException(GitException.Kind.TIMEOUT);
       }
       long end = System.nanoTime() + LAST_OUTPUT.toNanos();
       output.awaitEnd(end);
@@ -169,7 +292,7 @@ final class GitProcess {
       // The caller sets the interruption again when the run is over: it still has to look at
       // what the pull did.
       stop(process, own);
-      throw new GitFailure(SyncFailure.INTERRUPTED);
+      throw new GitException(GitException.Kind.INTERRUPTED);
     }
     int exitCode = process.exitValue();
     LOG.debug(
@@ -178,9 +301,9 @@ final class GitProcess {
         LogValue.number(exitCode),
         LogValue.duration(Duration.ofNanos(System.nanoTime() - start)));
     if (output.isCut()) {
-      throw new GitFailure(SyncFailure.UNREADABLE_ANSWER);
+      throw new GitException(GitException.Kind.UNREADABLE_ANSWER);
     }
-    return new Answer(exitCode, output.text(), errors.text());
+    return new Bytes(exitCode, output.bytes(), new String(errors.bytes(), StandardCharsets.UTF_8));
   }
 
   private static void feed(Process process, List<String> input) {
@@ -270,6 +393,67 @@ final class GitProcess {
     }
   }
 
+  private final class Started implements Running {
+    private final Process process;
+    private final List<String> arguments;
+
+    Started(Process process, List<String> arguments) {
+      this.process = process;
+      this.arguments = List.copyOf(arguments);
+    }
+
+    @Override
+    public InputStream output() {
+      return process.getInputStream();
+    }
+
+    @Override
+    public OutputStream input() {
+      return process.getOutputStream();
+    }
+
+    @Override
+    public int end(Duration limit) throws GitException {
+      // On a thread of its own: what is not written yet waits for a git that does not read.
+      Thread.ofPlatform().daemon().name("git-input").start(() -> close(process.getOutputStream()));
+      try {
+        if (!process.waitFor(limit.toNanos(), TimeUnit.NANOSECONDS)) {
+          close();
+          LOG.warning(
+              "git {0}: ended after {1}",
+              LogValue.key(arguments.getFirst()), LogValue.duration(limit));
+          throw new GitException(GitException.Kind.TIMEOUT);
+        }
+      } catch (InterruptedException e) {
+        close();
+        throw new GitException(GitException.Kind.INTERRUPTED);
+      }
+      return process.exitValue();
+    }
+
+    @Override
+    public boolean alive() {
+      return process.isAlive();
+    }
+
+    @Override
+    public void close() {
+      if (process.isAlive()) {
+        stop(process, Optional.empty());
+      }
+      close(process.getInputStream());
+      close(process.getOutputStream());
+    }
+
+    private static void close(Closeable stream) {
+      try {
+        stream.close();
+      } catch (IOException e) {
+        // Git ended without reading it all.
+      }
+    }
+  }
+
   /** Reads a stream to its end, so that the process never waits, and keeps its beginning. */
   private static final class Collector {
     private final ByteArrayOutputStream kept = new ByteArrayOutputStream();
@@ -307,8 +491,8 @@ final class GitProcess {
       return cut;
     }
 
-    synchronized String text() {
-      return kept.toString(StandardCharsets.UTF_8);
+    synchronized byte[] bytes() {
+      return kept.toByteArray();
     }
   }
 }

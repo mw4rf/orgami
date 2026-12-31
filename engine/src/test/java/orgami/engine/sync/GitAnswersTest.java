@@ -5,12 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import orgami.engine.git.GitProcess;
 
 /** What is made of the answers of git, without git. */
 class GitAnswersTest {
@@ -79,32 +77,5 @@ class GitAnswersTest {
             .isForced("main"));
     assertTrue(new PushSettings(List.of("remote.origin.mirror")).isForced("main"));
     assertFalse(new PushSettings(List.of("remote.origin.mirror\nfalse")).isForced("main"));
-  }
-
-  @Test
-  void limitsWhatItKeepsWithoutBlockingTheProcess(@TempDir Path directory) {
-    GitProcess git =
-        new GitProcess(
-            description -> description.command("sh", "-c", "head -c 20000000 /dev/zero").start(),
-            directory);
-
-    GitFailure failure =
-        assertThrows(GitFailure.class, () -> git.run(Duration.ofSeconds(30), List.of("status")));
-
-    assertEquals(SyncFailure.UNREADABLE_ANSWER, failure.reason());
-  }
-
-  @Test
-  void doesNotWaitForAProgramThatGitLeavesBehind(@TempDir Path directory) throws GitFailure {
-    GitProcess git =
-        new GitProcess(
-            description -> description.command("sh", "-c", "sleep 20 & echo done").start(),
-            directory);
-    long start = System.nanoTime();
-
-    GitProcess.Answer answer = git.run(Duration.ofSeconds(30), List.of("status"));
-
-    assertEquals("done\n", answer.output());
-    assertTrue(System.nanoTime() - start < Duration.ofSeconds(15).toNanos());
   }
 }

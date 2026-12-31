@@ -10,6 +10,9 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import orgami.engine.git.GitEnvironment;
+import orgami.engine.git.GitProcess;
+import orgami.engine.git.ProcessStarter;
 
 /**
  * Synchronises a repository with its remote: status, pull, add, commit, push, up to the first
@@ -56,6 +59,7 @@ public final class GitSync {
   }
 
   private final ProcessStarter starter;
+  private final GitEnvironment environment;
   private final Limits limits;
   private final boolean endsByForce;
 
@@ -67,14 +71,27 @@ public final class GitSync {
   }
 
   public GitSync(ProcessStarter starter, Limits limits) {
-    this(starter, limits, !ProcessHandle.current().supportsNormalTermination());
+    this(starter, limits, GitEnvironment.inherited());
+  }
+
+  /**
+   * @param environment where git and the agent of ssh are found; asked at the first run
+   */
+  public GitSync(ProcessStarter starter, Limits limits, GitEnvironment environment) {
+    this(starter, limits, environment, !ProcessHandle.current().supportsNormalTermination());
   }
 
   /**
    * @param endsByForce whether a program cannot be asked to end, and so leaves its files
    */
   GitSync(ProcessStarter starter, Limits limits, boolean endsByForce) {
+    this(starter, limits, GitEnvironment.inherited(), endsByForce);
+  }
+
+  private GitSync(
+      ProcessStarter starter, Limits limits, GitEnvironment environment, boolean endsByForce) {
     this.starter = Objects.requireNonNull(starter);
+    this.environment = Objects.requireNonNull(environment);
     this.limits = Objects.requireNonNull(limits);
     this.endsByForce = endsByForce;
   }
@@ -101,7 +118,12 @@ public final class GitSync {
       listener.began(request.repository());
       try {
         return new SyncRun(
-                new GitProcess(starter, real), limits, request, real, listener, endsByForce)
+                new GitProcess(starter, real, environment),
+                limits,
+                request,
+                real,
+                listener,
+                endsByForce)
             .run();
       } finally {
         listener.ended(request.repository());

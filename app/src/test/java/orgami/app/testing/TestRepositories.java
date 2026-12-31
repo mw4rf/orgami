@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import orgami.engine.sync.ProcessStarter;
+import orgami.engine.git.ProcessStarter;
 
 /**
  * A bare repository and two clones of it in a temporary directory, for the real {@code git}. The

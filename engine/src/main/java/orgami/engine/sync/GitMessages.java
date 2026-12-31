@@ -3,6 +3,7 @@ package orgami.engine.sync;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.regex.Pattern;
+import orgami.engine.git.GitProcess;
 
 /**
  * What a failed git means, where its exit code does not tell: git has no other codes than 1 and 128

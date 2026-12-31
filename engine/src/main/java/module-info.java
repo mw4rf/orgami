@@ -13,6 +13,7 @@ module orgami.engine {
   exports orgami.engine.editing.lists;
   exports orgami.engine.editing.structure;
   exports orgami.engine.editing.tables;
+  exports orgami.engine.git;
   exports orgami.engine.history;
   exports orgami.engine.ical;
   exports orgami.engine.index;

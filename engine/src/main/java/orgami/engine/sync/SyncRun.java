@@ -12,6 +12,8 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import orgami.engine.git.GitException;
+import orgami.engine.git.GitProcess;
 import orgami.store.GitIndexLock;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -148,7 +150,7 @@ final class SyncRun {
 
   private boolean isPushForced(String branch) throws GitFailure {
     GitProcess.Answer answer =
-        git.run(limits.local(), List.of("config", "-z", "--get-regexp", PushSettings.NAMES));
+        run(limits.local(), List.of("config", "-z", "--get-regexp", PushSettings.NAMES));
     // 1: there is no such setting.
     if (answer.exitCode() > 1) {
       throw GitMessages.failure(answer);
@@ -241,7 +243,7 @@ final class SyncRun {
                 .filter(entry -> entry.kind() == TreeStatus.Kind.UNSTAGED)
                 .toList());
     if (!toAdd.isEmpty()) {
-      expectSuccess(git.run(limits.local(), withPaths("add"), literally(toAdd)));
+      expectSuccess(run(limits.local(), withPaths("add"), literally(toAdd)));
     }
     end(toAdd.size());
     begin(SyncStep.COMMIT);
@@ -253,7 +255,7 @@ final class SyncRun {
   /** Commits these files and nothing else that the user may have put in the index. */
   private boolean commit(Set<String> paths) throws GitFailure {
     GitProcess.Answer answer =
-        git.run(
+        run(
             limits.local(),
             withPaths(
                 "commit", "--quiet", "--only", "-m", request.commitMessage().of(paths.size())),
@@ -305,7 +307,7 @@ final class SyncRun {
       end(0);
       return;
     }
-    GitProcess.Answer answer = git.run(limits.network(), List.of("push", "--porcelain"));
+    GitProcess.Answer answer = run(limits.network(), List.of("push", "--porcelain"));
     // A line for each reference: a flag, a tab, the names, a tab and a summary.
     List<String> references =
         answer
@@ -360,12 +362,25 @@ final class SyncRun {
     }
   }
 
+  private GitProcess.Answer run(Duration limit, List<String> arguments) throws GitFailure {
+    return run(limit, arguments, List.of());
+  }
+
+  private GitProcess.Answer run(Duration limit, List<String> arguments, List<String> input)
+      throws GitFailure {
+    try {
+      return git.run(limit, arguments, input);
+    } catch (GitException e) {
+      throw new GitFailure(e);
+    }
+  }
+
   private GitProcess.Answer local(String... arguments) throws GitFailure {
     return checked(limits.local(), List.of(arguments));
   }
 
   private GitProcess.Answer checked(Duration limit, List<String> arguments) throws GitFailure {
-    return expectSuccess(git.run(limit, arguments));
+    return expectSuccess(run(limit, arguments));
   }
 
   private static GitProcess.Answer expectSuccess(GitProcess.Answer answer) throws GitFailure {
