@@ -810,6 +810,24 @@ class JournalPeriodsTest {
     AccessibilityBaseline.check("journal-" + kind.word(), audit);
   }
 
+  /** Nothing but its ring and its caret says that a pale page has the keyboard. */
+  @ParameterizedTest
+  @EnumSource(NotePeriod.class)
+  void thePalePageOfAPeriodShowsThatItHasTheKeyboard(NotePeriod kind) {
+    open(DAYS + ON);
+    run(command(kind));
+    assertTrue(fx(() -> page().pane().isDraft()));
+    HeadlessFx.run(page().pane()::focusPage);
+    HeadlessFx.awaitLayout(scene);
+    String name = "pale " + kind.word();
+    Snapshots.save(
+        "journal-period-" + kind.name().toLowerCase(Locale.ROOT) + "-pale-focused", scene);
+    AccessibilityAudit audit = new AccessibilityAudit();
+    audit.measure(name, scene, this::page);
+    audit.walk(name, scene, this::page);
+    AccessibilityBaseline.check("journal-pale-" + kind.word(), audit);
+  }
+
   @ParameterizedTest
   @CsvSource({"1000, ENGLISH", "760, ENGLISH", "1000, FRENCH", "760, FRENCH"})
   void images(int width, Language language) {

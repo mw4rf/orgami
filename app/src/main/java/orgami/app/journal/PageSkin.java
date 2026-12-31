@@ -9,6 +9,7 @@ import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import javafx.event.EventHandler;
+import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
@@ -843,22 +844,33 @@ final class PageSkin extends SkinBase<PageView> {
 
     private void placeRing() {
       PagePart one = current();
-      // The caret says it for a draft.
-      boolean visible =
-          view.isFocused()
-              && byKeyboard
-              && one != null
-              && !(view.draftProperty().get() && one.kind() == Kind.TITLE);
+      boolean visible = view.isFocused() && byKeyboard && one != null;
       ring.setVisible(visible);
-      if (visible) {
-        nodes.get(rows.get(row)).layout();
-        Bounds bounds = bounds(one.ringed());
-        ring.resizeRelocate(
-            Math.floor(Math.max(0, bounds.getMinX() - RING)),
-            Math.floor(Math.max(0, bounds.getMinY() - RING)),
-            Math.ceil(bounds.getWidth() + 2 * RING),
-            Math.ceil(bounds.getHeight() + 2 * RING));
+      if (!visible) {
+        return;
       }
+      if (view.draftProperty().get()
+          && one.kind() == Kind.TITLE
+          && caret.getLayoutY() + caret.getHeight() <= getHeight()) {
+        // A caret is too little to be seen alone, and the text is written on its line.
+        placeRing(
+            new BoundingBox(
+                caret.getLayoutX(),
+                caret.getLayoutY(),
+                column(getWidth()) - 2 * TEXT_LEFT,
+                caret.getHeight()));
+        return;
+      }
+      nodes.get(rows.get(row)).layout();
+      placeRing(bounds(one.ringed()));
+    }
+
+    private void placeRing(Bounds bounds) {
+      ring.resizeRelocate(
+          Math.floor(Math.max(0, bounds.getMinX() - RING)),
+          Math.floor(Math.max(0, bounds.getMinY() - RING)),
+          Math.ceil(bounds.getWidth() + 2 * RING),
+          Math.ceil(bounds.getHeight() + 2 * RING));
     }
   }
 

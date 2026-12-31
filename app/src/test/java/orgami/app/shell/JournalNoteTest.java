@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
@@ -793,6 +795,22 @@ class JournalNoteTest {
     HeadlessFx.waitUntil("off", () -> page().pane().lookup(".primary-button") != null);
     audit("no notes of days", audit);
     AccessibilityBaseline.check("journal-note", audit);
+  }
+
+  /** As a day that is gone to by its command: the pale page is what has the keyboard. */
+  @ParameterizedTest
+  @ValueSource(strings = {"", TEMPLATE})
+  void aPalePageShowsThatItHasTheKeyboard(String template) throws IOException {
+    Files.delete(note);
+    open("", template);
+    HeadlessFx.waitUntil("draft", () -> page().pane().isDraft());
+    run(CommandId.SHOW_DAY_NOTE);
+    awaitPage();
+    AccessibilityAudit audit = new AccessibilityAudit();
+    audit("a pale page", audit);
+    focusText();
+    audit("a pale page with the keyboard", audit);
+    AccessibilityBaseline.check("journal-note-pale", audit);
   }
 
   // --- To be looked at -----------------------------------------------------------------
