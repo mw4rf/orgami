@@ -191,6 +191,7 @@ class PageWritingTest {
 
   private void select(String title) {
     HeadlessFx.click(scene, () -> line(title));
+    HeadlessFx.type(KeyCode.ENTER);
     HeadlessFx.waitUntil(
         "selected",
         () ->

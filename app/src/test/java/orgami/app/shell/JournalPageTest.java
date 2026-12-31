@@ -36,14 +36,16 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
-import orgami.app.journal.DayLines;
-import orgami.app.journal.DayLines.EntryLine;
-import orgami.app.journal.DayLines.EventLine;
+import orgami.app.journal.JournalDay;
+import orgami.app.journal.JournalDay.EntryLine;
+import orgami.app.journal.JournalDay.EventLine;
+import orgami.app.journal.JournalDay.Group;
 import orgami.app.journal.JournalPage;
 import orgami.app.journal.PageSubject;
 import orgami.app.model.Filter;
@@ -63,6 +65,7 @@ import orgami.app.views.DayView;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.store.WritePolicy;
 
 /** The page of the tab Journal in the window (plan/UI.md §3, Journal). */
@@ -205,7 +208,7 @@ class JournalPageTest {
 
   private void open() {
     preferences("", "");
-    open(1000, 700);
+    open(1000, 760);
   }
 
   private JournalPage page() {
@@ -250,8 +253,13 @@ class JournalPageTest {
     HeadlessFx.awaitLayout(scene);
   }
 
-  private DayLines lines() {
-    return fx(() -> page().lines().orElseThrow());
+  private JournalDay lines() {
+    return fx(() -> page().day().orElseThrow());
+  }
+
+  /** The lines of a part, none if the day does not have it. */
+  private List<EntryLine> of(NamedPart part) {
+    return lines().part(part).map(Group::entries).orElse(List.of());
   }
 
   private static List<String> titles(List<EntryLine> lines) {
@@ -268,12 +276,26 @@ class JournalPageTest {
         .orElseThrow(() -> new AssertionError("no line " + title));
   }
 
+  /** Selects a line, which leaves the page as it is. */
   private void select(String title) {
     // A second click at the same place would be a double click.
     HeadlessFx.click(scene, () -> page().lookup(".day-column-number"));
     HeadlessFx.click(scene, () -> line(title).lookup(".journal-row-title"));
-    HeadlessFx.waitUntil("selected", () -> title.equals(shown()));
+    HeadlessFx.waitUntil("selected", () -> title.equals(chosen()));
     awaitPage();
+  }
+
+  /** Selects a line and opens the page of its entry in the place of the note. */
+  private void openLine(String title) {
+    select(title);
+    type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("open", () -> title.equals(shown()));
+    awaitPage();
+  }
+
+  /** The title of the selected entry; empty for none. */
+  private String chosen() {
+    return fx(() -> page().entry().map(EntryInfo::title).orElse(""));
   }
 
   /** The title of the entry of the page; the name of the file for a file. */
@@ -371,6 +393,7 @@ class JournalPageTest {
     return fx(() ->
         Stream.of(".journal-row-title", ".day-column-title")
             .flatMap(style -> page().lookupAll(style).stream())
+            .filter(EntryWindow::isInSight)
             .sorted(
                 Comparator.comparingDouble(
                     node -> node.localToScene(node.getLayoutBounds()).getMinY()))
@@ -378,36 +401,62 @@ class JournalPageTest {
             .toList());
   }
 
+  private static final List<String> SCHEDULE =
+      List.of(
+          "Schedule",
+          "Review of the drawings",
+          "Visit of the building site",
+          "Call the carpenter",
+          "Reading group");
+
   /** {@code ui.journal.parts}: which parts the column of the day has, and in which order. */
   @Test
   void theDayHasThePartsOfThePreferences() {
     open();
-    String title = messages.text("journal.to-do");
-    List<String> both = column();
-    int first = both.indexOf(title);
-    assertTrue(first > 0);
-    List<String> schedule = both.subList(0, first);
-    List<String> todo = both.subList(first, both.size());
+    List<String> all =
+        Stream.of(
+                SCHEDULE,
+                List.of("To do", "Compare the quotes of the painters"),
+                List.of("Late", "Water the plants of the hall"),
+                List.of("Deadlines ahead", "Send the statement of the account"),
+                // Folded at first.
+                List.of("Done"))
+            .flatMap(List::stream)
+            .toList();
+    assertEquals(all, column());
 
+    // Those of the version before, which give the lines of the others back.
+    List<String> todo =
+        List.of(
+            "To do",
+            "Compare the quotes of the painters",
+            "Send the statement of the account",
+            "Water the plants of the hall");
     change("[ui.journal]\nparts = [\"to-do\", \"schedule\"]\n");
-    HeadlessFx.waitUntil("other way round", () -> column().getFirst().equals(title));
-    assertEquals(Stream.concat(todo.stream(), schedule.stream()).toList(), column());
+    HeadlessFx.waitUntil("other way round", () -> column().getFirst().equals("To do"));
+    assertEquals(
+        Stream.concat(todo.stream().sorted(), SCHEDULE.stream().sorted()).toList(),
+        Stream.concat(
+                column().subList(0, todo.size()).stream().sorted(),
+                column().subList(todo.size(), column().size()).stream().sorted())
+            .toList());
     // The keyboard goes through them in the order that is seen.
     assertEquals("Reading group", lines().entries().getLast().row().plainTitle());
     Snapshots.save("journal-to-do-first", scene);
 
     change("[ui.journal]\nparts = [\"schedule\"]\n");
-    HeadlessFx.waitUntil("schedule", () -> column().equals(schedule));
+    HeadlessFx.waitUntil("schedule", () -> column().equals(SCHEDULE));
     change("[ui.journal]\nparts = [\"to-do\"]\n");
-    HeadlessFx.waitUntil("to do", () -> column().equals(todo));
-    assertEquals(List.of(), lines().timed());
+    HeadlessFx.waitUntil("to do", () -> column().getFirst().equals("To do"));
+    assertEquals(Optional.empty(), lines().part(NamedPart.SCHEDULE));
     HeadlessFx.run(() -> page().days().requestFocus());
     goTo(TODAY.plusDays(4));
-    assertEquals(messages.text("journal.nothing.to-do"), nothing());
+    assertEquals(messages.text("journal.nothing"), nothing());
 
     change("");
-    HeadlessFx.waitUntil("both", () -> lines().parts().size() == 2);
+    HeadlessFx.waitUntil("all", () -> lines().journal().listed().size() == 8);
     assertEquals(messages.text("journal.nothing"), nothing());
+    assertEquals(List.of(), column(), "no part without lines");
   }
 
   private String nothing() {
@@ -480,7 +529,7 @@ class JournalPageTest {
   void thePageSaysWhatLinksToItAsThePreferencesWant() {
     files.write("notes/other.org", "* One\n[[file:../house.org::#visit]]\n");
     open();
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.waitUntil("links", () -> links().size() == 2);
 
     change("[links]\nshown = 1\n");
@@ -507,7 +556,7 @@ class JournalPageTest {
   void theTextOfAPageIsAsWideAsThePreferencesSay() {
     files.write("notes/other.org", "* One\n[[file:../house.org::#visit]]\n");
     open();
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.waitUntil("links", () -> links().size() == 2);
     double[] whole = {left(".page-name"), left(".page-links-title")};
     change("[ui.page]\ntext_width = 24\n");
@@ -532,7 +581,7 @@ class JournalPageTest {
     house = files.write("house.org", "#+STARTUP: fold\n" + HOUSE);
     open();
     String visit = "Visit of the building site";
-    select(visit);
+    openLine(visit);
     assertTrue(isRead("The floor of the kitchen is two centimetres too low."));
 
     change("[ui.page]\nsections = \"startup\"\n");
@@ -544,8 +593,8 @@ class JournalPageTest {
     HeadlessFx.click(scene, () -> page().pane().lookup(".page-triangle"));
     awaitPage();
     assertTrue(isRead("The floor of the kitchen is two centimetres too low."));
-    select("Call the carpenter");
-    select(visit);
+    openLine("Call the carpenter");
+    openLine(visit);
     assertTrue(isRead("The floor of the kitchen is two centimetres too low."));
 
     change("");
@@ -571,24 +620,21 @@ class JournalPageTest {
   @Test
   void theLinesAreThoseOfTheListOfTheDay() {
     open();
-    DayLines lines = lines();
     assertEquals(
         List.of(
             "Review of the drawings",
             "Visit of the building site",
             "Call the carpenter",
             "Reading group"),
-        titles(
-            lines.timed().stream()
-                .filter(EntryLine.class::isInstance)
-                .map(EntryLine.class::cast)
-                .toList()));
+        titles(of(NamedPart.SCHEDULE)));
     assertEquals(
         List.of(
             "Compare the quotes of the painters",
             "Send the statement of the account",
             "Water the plants of the hall"),
-        titles(lines.others()).stream().sorted().toList());
+        Stream.of(NamedPart.TO_DO, NamedPart.DEADLINES, NamedPart.LATE)
+            .flatMap(part -> titles(of(part)).stream())
+            .toList());
     for (LocalDate day : List.of(TODAY, TODAY.plusDays(1), TODAY.plusDays(2), TODAY.minusDays(2))) {
       HeadlessFx.run(() -> page().days().requestFocus());
       goTo(day);
@@ -604,7 +650,10 @@ class JournalPageTest {
                   .map(row -> ((EntryRow) row).plainTitle())
                   .sorted()
                   .toList());
-      assertEquals(expected, titles(lines().entries()).stream().sorted().toList(), day.toString());
+      // What was done is said again in a part of its own.
+      List<EntryLine> planned =
+          lines().entries().stream().filter(line -> line.part() != NamedPart.DONE).toList();
+      assertEquals(expected, titles(planned).stream().sorted().toList(), day.toString());
     }
   }
 
@@ -634,7 +683,7 @@ class JournalPageTest {
     type(KeyCode.LEFT);
     awaitPage();
     assertEquals("3", text(".day-column-number"));
-    assertEquals(List.of("Order the wood"), titles(lines().others()).subList(0, 1));
+    assertEquals(List.of("Order the wood"), titles(of(NamedPart.TO_DO)).subList(0, 1));
 
     run(CommandId.GO_FORWARD);
     awaitPage();
@@ -821,49 +870,99 @@ class JournalPageTest {
     preferences("calendar.system_events = true\n", "");
     open(1000, 700);
     HeadlessFx.waitUntil(
-        "event", () -> lines().timed().stream().anyMatch(EventLine.class::isInstance));
+        "event",
+        () ->
+            lines().part(NamedPart.SCHEDULE).orElseThrow().lines().stream()
+                .anyMatch(EventLine.class::isInstance));
     awaitPage();
-    assertTrue(lines().timed().get(2) instanceof EventLine);
-    assertEquals(7, lines().entries().size());
+    assertTrue(lines().part(NamedPart.SCHEDULE).orElseThrow().lines().get(2) instanceof EventLine);
+    // One of them is done, and there twice.
+    assertEquals(8, lines().entries().size());
     assertEquals(1, fx(() -> page().lookupAll(".day-event").size()));
     Snapshots.save("journal-event", scene);
   }
 
   // --- The lines and the page ----------------------------------------------------------
 
+  /** The note stays while lines are selected; Enter puts the page of one in its place. */
   @Test
-  void theNoteOfTheDayGivesWayToTheSelectedLine() {
+  void theNoteOfTheDayGivesWayToALineThatIsOpened() {
     open();
+    String visit = "Visit of the building site";
     assertEquals("2026-12-02.org", shown());
     assertEquals("2026-12-02.org", text(".status-file"));
     assertEquals("Saved", text(".status-text"));
-    select("Visit of the building site");
-    assertEquals("house.org", text(".status-file"));
+    select(visit);
+    assertEquals("2026-12-02.org", shown());
+    assertEquals("2026-12-02.org", text(".status-file"));
+    assertFalse(isThere(".journal-back"));
     assertEquals(
-        List.of("Visit of the building site"),
+        List.of(visit),
         fx(() ->
             workbench.selectedEntriesProperty().get().stream().map(EntryInfo::title).toList()));
+
+    type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("open", () -> visit.equals(shown()));
+    awaitPage();
+    assertEquals("house.org", text(".status-file"));
+    assertTrue(isThere(".journal-back"));
+    assertTrue(hasFocus(page().pane().page()));
     assertEquals(
         List.of("Journal", "House by the lake"),
         fx(() ->
             page().pane().page().whereProperty().get().stream().map(one -> one.text()).toList()));
 
+    // While it is open, the page is that of the line that is selected.
+    HeadlessFx.run(() -> page().focusLines());
     type(KeyCode.DOWN);
     HeadlessFx.waitUntil("next", () -> "Call the carpenter".equals(shown()));
     type(KeyCode.UP, KeyCode.UP);
     HeadlessFx.waitUntil("first", () -> "Review of the drawings".equals(shown()));
     type(KeyCode.ESCAPE);
     HeadlessFx.waitUntil("note", () -> "2026-12-02.org".equals(shown()));
+    assertEquals("Review of the drawings", chosen(), "its line stays selected");
+    assertFalse(isThere(".journal-back"));
+    type(KeyCode.ESCAPE);
     assertEquals(List.of(), fx(() -> workbench.selectedEntriesProperty().get()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"escape", "button", "step"})
+  void theNoteComesBackFromThePageOfALine(String way) {
+    open();
+    String visit = "Visit of the building site";
+    HeadlessFx.run(() -> page().openEntry(entry(visit)));
+    HeadlessFx.waitUntil("open", () -> visit.equals(shown()));
+    awaitPage();
+    assertEquals(visit, chosen());
+    switch (way) {
+      case "escape" -> type(KeyCode.ESCAPE);
+      case "button" -> HeadlessFx.click(scene, () -> page().lookup(".journal-back"));
+      default ->
+          HeadlessFx.run(
+              () -> page().pane().page().whereProperty().get().getFirst().action().run());
+    }
+    HeadlessFx.waitUntil("note", () -> "2026-12-02.org".equals(shown()));
+    awaitPage();
+    assertTrue(hasFocus(page().lookup(".journal-rows")));
+    assertEquals(visit, chosen());
+  }
+
+  private EntryInfo entry(String title) {
+    return lines().entries().stream()
+        .map(EntryLine::entry)
+        .filter(one -> one.title().equals(title))
+        .findFirst()
+        .orElseThrow();
   }
 
   @Test
   void theStepsAboveThePageLeadThere() {
     open();
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.run(() -> page().pane().page().whereProperty().get().getFirst().action().run());
     HeadlessFx.waitUntil("note", () -> "2026-12-02.org".equals(shown()));
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.run(() -> page().pane().page().whereProperty().get().getLast().action().run());
     HeadlessFx.waitUntil("outline", () -> workbench.outline().node().getScene() != null);
     HeadlessFx.waitUntil(
@@ -876,7 +975,7 @@ class JournalPageTest {
   @Test
   void whatLinksToALineIsUnderItsPage() {
     open();
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.waitUntil("links", () -> !page().pane().links().isEmpty());
     HeadlessFx.awaitLayout(scene);
     Hyperlink link = fx(() -> page().pane().links().getFirst());
@@ -888,7 +987,7 @@ class JournalPageTest {
   @Test
   void aLinkOfThePageIsFollowedToBeRead() {
     open();
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.click(
         scene,
         () ->
@@ -927,11 +1026,22 @@ class JournalPageTest {
     open(1000, 700);
     assertEquals("", shown());
     assertEquals("", text(".status-file"));
-    select("Call the carpenter");
+    openLine("Call the carpenter");
     assertEquals("house.org", text(".status-file"));
   }
 
   // --- Changes -----------------------------------------------------------------------------
+
+  /** The file is as it was, and the window has read it: what is asked then is of what is there. */
+  private void awaitUndone(String before) {
+    HeadlessFx.waitUntil("undone", () -> files.read(house).equals(before));
+    TestWorkspace.await(
+        session,
+        state ->
+            state.content().outline(house).stream()
+                .anyMatch(one -> one.file().document().text().equals(before)));
+    awaitPage();
+  }
 
   @Test
   void aBoxOfToDoDoesWhatMarkDoneDoes() {
@@ -942,17 +1052,15 @@ class JournalPageTest {
     awaitText(house, "DONE Compare the quotes");
     String boxed = files.read(house);
     run(CommandId.UNDO);
-    HeadlessFx.waitUntil("undone", () -> files.read(house).equals(before));
-    awaitPage();
+    awaitUndone(before);
 
-    select("Compare the quotes of the painters");
+    openLine("Compare the quotes of the painters");
     run(CommandId.MARK_DONE);
     awaitText(house, "DONE Compare the quotes");
     assertEquals(files.read(house), boxed);
     assertEquals("Compare the quotes of the painters", shown(), "its page stays");
     run(CommandId.UNDO);
-    HeadlessFx.waitUntil("undone", () -> files.read(house).equals(before));
-    awaitPage();
+    awaitUndone(before);
 
     HeadlessFx.run(() -> page().focusLines());
     type(KeyCode.SPACE);
@@ -964,15 +1072,14 @@ class JournalPageTest {
   void aBoxOfThePageChangesTheBytesThatTheEditorChanges() {
     open();
     String before = files.read(house);
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.click(scene, () -> box("Height of the rails"));
     awaitText(house, "- [X] Height of the rails");
     HeadlessFx.waitUntil("checked", () -> isChecked("Height of the rails"));
     String clicked = files.read(house);
     assertEquals(before.replace("[ ] Height", "[X] Height"), clicked);
     run(CommandId.UNDO);
-    HeadlessFx.waitUntil("undone", () -> files.read(house).equals(before));
-    awaitPage();
+    awaitUndone(before);
 
     run(CommandId.OPEN_IN_EDITOR);
     awaitEditor();
@@ -1006,7 +1113,7 @@ class JournalPageTest {
                 new WritePolicy.Answer.Refuse(new WritePolicy.Reason("emacs.locked", "/x/.#a.org"));
     preferences("", "");
     open(1000, 900);
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     Map<Path, String> before = files.disk();
     HeadlessFx.click(scene, () -> box("Height of the rails"));
     HeadlessFx.waitUntil("banner", () -> !window.banners().banners().isEmpty());
@@ -1019,7 +1126,7 @@ class JournalPageTest {
     HeadlessFx.waitUntil("second banner", () -> window.banners().banners().size() == 2);
     awaitPage();
     assertEquals(HOUSE, files.read(house));
-    assertTrue(lines().others().stream().noneMatch(line -> line.row().done()));
+    assertTrue(of(NamedPart.TO_DO).stream().noneMatch(line -> line.row().done()));
   }
 
   // --- The editor in the pane ------------------------------------------------------------------
@@ -1030,7 +1137,7 @@ class JournalPageTest {
       names = {"ENTER", "E"})
   void theEditorTakesThePlaceOfThePageAndGivesItBack(KeyCode key) {
     open();
-    select("Call the carpenter");
+    openLine("Call the carpenter");
     if (key == KeyCode.ENTER) {
       type(key);
     } else {
@@ -1059,7 +1166,7 @@ class JournalPageTest {
   @Test
   void whatIsTypedIsSavedBeforeAnotherLineIsShown() {
     open();
-    select("Call the carpenter");
+    openLine("Call the carpenter");
     type(KeyCode.ENTER);
     awaitEditor();
     write("About the stairs.");
@@ -1068,6 +1175,8 @@ class JournalPageTest {
     HeadlessFx.waitUntil("other", () -> "Reading group".equals(shown()) && !isEditing());
 
     // The same for another day, and for a tab.
+    type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("keyboard", () -> hasFocus(page().pane().page()));
     type(KeyCode.ENTER);
     awaitEditor();
     write("Chapter four.");
@@ -1080,7 +1189,7 @@ class JournalPageTest {
   @Test
   void whatCannotBeSavedKeepsTheEditorAndTheLine() {
     open();
-    select("Call the carpenter");
+    openLine("Call the carpenter");
     type(KeyCode.ENTER);
     awaitEditor();
     write("About the stairs.");
@@ -1102,7 +1211,7 @@ class JournalPageTest {
   @Test
   void theTextGoesWithTheLayout() {
     open();
-    select("Call the carpenter");
+    openLine("Call the carpenter");
     type(KeyCode.ENTER);
     awaitEditor();
     write("About the stairs.");
@@ -1122,7 +1231,7 @@ class JournalPageTest {
     AccessibilityAudit audit = new AccessibilityAudit();
     open();
     audit("journal of a note", audit);
-    select("Visit of the building site");
+    openLine("Visit of the building site");
     HeadlessFx.waitUntil("links", () -> !page().pane().links().isEmpty());
     audit("journal of a line", audit);
     HeadlessFx.run(() -> page().days().requestFocus());
@@ -1173,7 +1282,9 @@ class JournalPageTest {
             + (scale == 1 ? "" : "-large")
             + (font == Typeface.WIDE ? "-wide-font" : "");
     Snapshots.save(name + "-note", scene);
-    select("Visit of the building site");
+    // It may be under the edge of the lines.
+    HeadlessFx.run(() -> page().openEntry(entry("Visit of the building site")));
+    awaitPage();
     HeadlessFx.waitUntil("links", () -> !page().pane().links().isEmpty());
     HeadlessFx.awaitLayout(scene);
     Snapshots.save(name + "-line", scene);

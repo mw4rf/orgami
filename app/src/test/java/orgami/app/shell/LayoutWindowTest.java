@@ -816,7 +816,7 @@ class LayoutWindowTest {
       HeadlessFx.waitUntil(
           "journal",
           () -> workbench.journalView().getScene() != null && workbench.journalView().isReady());
-      assertEquals(0, fx(() -> workbench.journalView().lines().orElseThrow().entries().size()));
+      assertEquals(0, fx(() -> workbench.journalView().day().orElseThrow().entries().size()));
     } else {
       awaitAnyList(workbench.dayPage().agenda().list());
       assertEquals(0, fx(() -> workbench.dayPage().agenda().list().listProperty().get().size()));

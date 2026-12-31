@@ -5,19 +5,26 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
-import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
@@ -26,7 +33,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -36,37 +42,55 @@ import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import orgami.app.controls.ShorterLabel;
 import orgami.app.i18n.Messages;
-import orgami.app.journal.DayLines.EntryLine;
-import orgami.app.journal.DayLines.EventLine;
-import orgami.app.journal.DayLines.Line;
+import orgami.app.journal.JournalDay.EntryLine;
+import orgami.app.journal.JournalDay.EventLine;
+import orgami.app.journal.JournalDay.Group;
+import orgami.app.journal.JournalDay.Line;
 import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EventRow;
+import orgami.app.model.SignWords;
+import orgami.engine.journal.DayJournal.Summary;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
+import orgami.engine.preferences.JournalPreferences.Part;
+import orgami.engine.preferences.Preferences;
 
 /**
- * The column of a day in the Journal: its number, what has a time with the line of now, and what is
- * to do. It decides nothing: whoever has it is asked, and says which line is selected.
+ * The column of a day in the Journal: its number, what was done of it, and its parts, each with a
+ * head that folds it. It decides nothing of the entries: whoever has it is asked, and says which
+ * line is selected.
  *
- * <p>The lines are one stop for the Tab key. Up, Down, Home and End select one; Space marks it done
- * or open again, Enter asks to edit it, Escape selects none.
+ * <p>Heads and lines are one stop for the Tab key. Up, Down, Home and End select a line, whatever
+ * the part, and pass over the folded ones; Left goes to the head of the part. On a head, Up and
+ * Down go to the other heads, Right unfolds the part or goes into it, Left folds it and Space does
+ * either. On a line, Space marks it done or open again, Enter opens its page, Escape goes back.
  */
 final class DayColumn extends VBox {
-  private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
-  private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
-  private static final PseudoClass UNDER_WAY = PseudoClass.getPseudoClass("under-way");
+  private static final PseudoClass STACKED = PseudoClass.getPseudoClass("stacked");
   private static final PseudoClass NONE_SELECTED = PseudoClass.getPseudoClass("none-selected");
+
+  /** What is said to be folded of a part of a day that is not today, where it is another thing. */
+  private static final String PAST = "/past";
 
   /** What the user asks for. */
   interface Requests {
+    /** Selects a line, by its place among the entries of the day. */
+    void select(int line);
+
+    /** Shows the page of an entry. */
+    void open(EntryLine line);
+
     /**
-     * @param line among the entries of the lines; nothing for none
+     * Goes back a step: from the page of an entry, else from the selected line.
+     *
+     * @return whether there was one
      */
-    void select(OptionalInt line);
+    boolean back();
+
+    /** The keyboard has left the lines for the head of a part. */
+    void leaveLines();
 
     void toggle(EntryLine line);
-
-    void edit(EntryLine line);
 
     void menu(EntryLine line, Node place);
 
@@ -79,38 +103,73 @@ final class DayColumn extends VBox {
   private final Label number = new Label();
   private final ShorterLabel weekday = new ShorterLabel("day-column-weekday");
   private final ShorterLabel month = new ShorterLabel("day-column-month");
+  private final Label summary = new Label();
+  private final HBox top = new HBox();
+  private final VBox names = new VBox();
   private final Lines list;
   private final ScrollPane scroll;
-  private final List<EntryNode> nodes = new ArrayList<>();
   private final NowLine now = new NowLine();
-  private DayLines lines;
+
+  /** The parts that were shown once, so that a part and its action stay what they were. */
+  private final Map<Part, DayPartNode> known = new HashMap<>();
+
+  private final Map<Part, Node> actions = new HashMap<>();
+  private final LineOwner lineOwner = new LineOwner();
+  private final PartOwner partOwner = new PartOwner();
+
+  /** The parts in sight, in their order. */
+  private List<DayPartNode> parts = List.of();
+
+  /** All entries, those of the folded parts too. */
+  private List<DayLineNode> nodes = List.of();
+
+  private JournalDay day;
+  private LocalDate today = LocalDate.EPOCH;
   private boolean showsNow = true;
   private int selected = -1;
 
-  /** Where the first line with a time is in the list. */
-  private int firstTimed;
+  /** The part whose head has the keyboard; null if it is a line, or nothing. */
+  private Part head;
+
+  /** Where the selected line was among those in sight, for one that is gone. */
+  private int place = -1;
+
+  /** The parts that the user has folded, or unfolded if they are folded at first. */
+  private final ReadOnlyObjectWrapper<Set<String>> toggled =
+      new ReadOnlyObjectWrapper<>(this, "toggled", Set.of());
+
+  /** Whether some parts are open now against what is kept; not kept. */
+  private final Map<Part, Boolean> forNow = new HashMap<>();
+
+  /** Whether the page is narrow, with the note under the lines. */
+  private boolean stacked;
+
+  private Function<EntryLine, Optional<Node>> underLine = _ -> Optional.empty();
 
   /** Whether the next minute is waited for. */
   private boolean waiting;
 
   /**
    * @param clock the time of the line of now
+   * @param folds what {@link #toggledProperty} had
    */
-  DayColumn(Messages messages, Supplier<LocalDateTime> clock, Requests requests) {
+  DayColumn(
+      Messages messages, Supplier<LocalDateTime> clock, Set<String> folds, Requests requests) {
     this.messages = messages;
     this.clock = clock;
     this.requests = requests;
+    toggled.set(Set.copyOf(folds));
     this.list = new Lines();
     this.scroll = new ScrollPane(list);
     getStyleClass().add("day-column");
     number.getStyleClass().add("day-column-number");
     number.setMinWidth(USE_PREF_SIZE);
-    VBox names = new VBox(weekday, month);
+    summary.getStyleClass().add("day-column-summary");
+    summary.setWrapText(true);
     names.getStyleClass().add("day-column-names");
     names.setMinWidth(0);
     HBox.setHgrow(names, Priority.ALWAYS);
-    HBox head = new HBox(number, names);
-    head.getStyleClass().add("day-column-head");
+    top.getStyleClass().add("day-column-head");
     scroll.setFitToWidth(true);
     scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
     scroll.setFocusTraversable(false);
@@ -124,13 +183,27 @@ final class DayColumn extends VBox {
           }
         });
     VBox.setVgrow(scroll, Priority.ALWAYS);
-    getChildren().addAll(head, rule(), scroll);
+    getChildren().addAll(top, rule(), scroll);
+    placeHead();
     sceneProperty()
         .subscribe(scene -> {
           if (scene != null) {
             tick();
           }
         });
+  }
+
+  /** One above the other, or on one row where height is what is missing. */
+  private void placeHead() {
+    getChildren().remove(summary);
+    if (stacked) {
+      names.getChildren().clear();
+      top.getChildren().setAll(number, weekday, month, summary);
+    } else {
+      top.getChildren().setAll(number, names);
+      names.getChildren().setAll(weekday, month);
+      getChildren().add(1, summary);
+    }
   }
 
   private static Region rule() {
@@ -146,102 +219,216 @@ final class DayColumn extends VBox {
    *
    * @param filters what the lines are limited to
    */
-  void showDay(LocalDate day, LocalDate now, List<String> filters) {
-    number.setText(Integer.toString(day.getDayOfMonth()));
+  void showDay(LocalDate shown, LocalDate now, List<String> filters) {
+    today = now;
+    number.setText(Integer.toString(shown.getDayOfMonth()));
     DateWords words = new DateWords(messages, now);
-    weekday.setForms(List.of(words.dayName(day), words.shortDayName(day)));
-    YearMonth of = YearMonth.from(day);
+    weekday.setForms(List.of(words.dayName(shown), words.shortDayName(shown)));
+    YearMonth of = YearMonth.from(shown);
     month.setForms(
         Stream.concat(Stream.of(words.month(of)), words.shorterMonths(of).stream())
             .map(one ->
                 Stream.concat(Stream.of(one), filters.stream()).collect(Collectors.joining(" · ")))
             .toList());
-    list.setAccessibleText(messages.text("journal.lines", words.title(day)));
+    list.setAccessibleText(messages.text("journal.lines", words.title(shown)));
     // The lines may stay the same while the time is said in another way.
     placeNow();
   }
 
   /** Shows no lines until there are others. */
   void clear() {
-    lines = null;
+    day = null;
     selected = -1;
-    nodes.clear();
+    head = null;
+    place = -1;
+    forNow.clear();
+    nodes = List.of();
+    parts = List.of();
+    showSummary("", "");
     list.getChildren().clear();
     scroll.setVvalue(0);
   }
 
-  /** Shows the lines of the day, with none selected. */
-  void show(DayLines value) {
-    lines = value;
+  /** Shows the lines of the day, with none selected. The head that has the keyboard keeps it. */
+  void show(JournalDay value, Preferences preferences) {
+    day = value;
     selected = -1;
-    nodes.clear();
-    List<Node> all = new ArrayList<>();
-    for (NamedPart part : value.parts()) {
-      List<? extends Line> ofPart =
-          switch (part) {
-            case SCHEDULE -> value.timed();
-            case TO_DO -> value.others();
-            default -> List.of();
-          };
-      if (ofPart.isEmpty()) {
-        continue;
-      }
-      if (!all.isEmpty()) {
-        all.add(rule());
-      }
-      if (part == NamedPart.SCHEDULE) {
-        firstTimed = all.size();
-      } else {
-        Label title = new Label(messages.text("journal.to-do"));
-        title.getStyleClass().add("day-column-title");
-        all.add(title);
-      }
-      for (Line line : ofPart) {
+    SignWords words = new SignWords(messages, preferences, today);
+    showSummary(value.journal().summary(), words);
+    List<DayLineNode> all = new ArrayList<>();
+    List<DayPartNode> shown = new ArrayList<>();
+    for (Group group : value.groups()) {
+      List<Node> inPart = new ArrayList<>();
+      List<DayLineNode> entries = new ArrayList<>();
+      for (Line line : group.lines()) {
         switch (line) {
-          case EntryLine entry -> all.add(node(entry));
-          case EventLine event -> all.add(new EventNode(event));
+          case EntryLine entry -> {
+            DayLineNode node = new DayLineNode(entry, all.size(), messages, words, lineOwner);
+            all.add(node);
+            entries.add(node);
+            inPart.add(node);
+          }
+          case EventLine event -> inPart.add(new EventNode(event));
         }
       }
+      DayPartNode part = known.computeIfAbsent(group.part(), this::part);
+      part.show(group.name(), inPart, entries);
+      shown.add(part);
     }
-    if (all.isEmpty()) {
-      Label nothing =
-          new Label(
-              messages.text(
-                  value.parts().size() != 1
-                      ? "journal.nothing"
-                      : "journal.nothing." + value.parts().getFirst().word()));
+    nodes = List.copyOf(all);
+    parts = List.copyOf(shown);
+    if (head != null && parts.stream().noneMatch(part -> part.part().equals(head))) {
+      head = null;
+    }
+    List<Node> content = new ArrayList<>();
+    value.problems().forEach(problem -> content.add(words(problem, "day-column-problem")));
+    content.addAll(parts);
+    if (parts.isEmpty()) {
+      Label nothing = new Label(messages.text("journal.nothing"));
       nothing.getStyleClass().add("day-column-nothing");
       nothing.setWrapText(true);
-      all.add(nothing);
+      content.add(nothing);
     }
-    list.getChildren().setAll(all);
-    list.pseudoClassStateChanged(NONE_SELECTED, true);
+    if (!list.getChildren().equals(content)) {
+      list.getChildren().setAll(content);
+    }
+    openParts();
+    showCurrent();
     placeNow();
     tick();
   }
 
-  private EntryNode node(EntryLine line) {
-    EntryNode node = new EntryNode(line, nodes.size());
-    nodes.add(node);
+  private DayPartNode part(Part part) {
+    DayPartNode node = new DayPartNode(part, messages, partOwner);
+    node.setAction(Optional.ofNullable(actions.get(part)));
     return node;
   }
 
-  /** Marks the line that the page is of. */
+  private void showSummary(Summary value, SignWords words) {
+    List<String> shown = new ArrayList<>();
+    List<String> said = new ArrayList<>();
+    if (value.tasks() > 0) {
+      String done =
+          messages.text(
+              "journal.summary.done", messages.whole(value.done()), messages.whole(value.tasks()));
+      shown.add(done);
+      said.add(done);
+    }
+    if (value.clockedMinutes() > 0) {
+      shown.add(messages.text("journal.summary.clocked", words.duration(value.clockedMinutes())));
+      said.add(
+          messages.text(
+              "journal.summary.clocked", ClockWords.spoken(messages, value.clockedMinutes())));
+    }
+    showSummary(String.join(" · ", shown), String.join(", ", said));
+  }
+
+  private void showSummary(String text, String said) {
+    summary.setText(text);
+    summary.setAccessibleText(said);
+    summary.setVisible(!text.isEmpty());
+    summary.setManaged(!text.isEmpty());
+  }
+
+  /** Puts the action of a part at the right of its head; null for none. */
+  void setAction(Part part, Node action) {
+    if (action == null) {
+      actions.remove(part);
+    } else {
+      actions.put(part, action);
+    }
+    if (known.containsKey(part)) {
+      known.get(part).setAction(Optional.ofNullable(action));
+    }
+  }
+
+  /**
+   * Sets what gives the node under the selected line. It is asked when a line is selected and when
+   * the lines are made again.
+   */
+  void setUnderLine(Function<EntryLine, Optional<Node>> value) {
+    underLine = value;
+    showUnderLine();
+  }
+
+  void showUnderLine() {
+    for (DayLineNode node : nodes) {
+      node.setUnder(node.index() == selected ? underLine.apply(node.line()) : Optional.empty());
+    }
+  }
+
+  // --- The selected line -----------------------------------------------------
+
+  /** Marks the line that is selected. */
   void select(OptionalInt wanted) {
     int value = wanted.orElse(-1);
-    if (value == selected) {
+    if (value >= 0) {
+      head = null;
+    }
+    if (value == selected && value < 0) {
+      showCurrent();
       return;
     }
+    boolean other = value != selected;
     selected = value;
-    for (EntryNode node : nodes) {
-      node.pseudoClassStateChanged(SELECTED, node.index == selected);
+    showCurrent();
+    if (other) {
+      showUnderLine();
     }
-    list.pseudoClassStateChanged(NONE_SELECTED, selected < 0);
+    if (selected >= 0) {
+      place = inSight().indexOf(nodes.get(selected));
+      DayLineNode node = nodes.get(selected);
+      if (isInSight(selected) && partOf(node).lines().getFirst() == node) {
+        reveal(partOf(node).head());
+      }
+      reveal(node);
+    }
+  }
+
+  private void showCurrent() {
+    nodes.forEach(node -> node.setSelected(node.index() == selected));
+    parts.forEach(part -> part.setCurrent(part.part().equals(head)));
+    list.pseudoClassStateChanged(NONE_SELECTED, current() == null);
     list.notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
     list.notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED_ITEMS);
-    if (selected >= 0) {
-      reveal(nodes.get(selected));
-    }
+  }
+
+  /** The head or the line that has the keyboard; null for none. */
+  private Node current() {
+    Optional<DayPartNode> part = partOfHead();
+    return part.isPresent()
+        ? part.get().head()
+        : selected >= 0 && isInSight(selected) ? nodes.get(selected) : null;
+  }
+
+  private Optional<DayPartNode> partOfHead() {
+    return head == null
+        ? Optional.empty()
+        : parts.stream().filter(part -> part.part().equals(head)).findFirst();
+  }
+
+  private void goToHead(DayPartNode part) {
+    head = part.part();
+    requests.leaveLines();
+    showCurrent();
+    reveal(part.head());
+  }
+
+  /** The entries whose part is open. */
+  private List<DayLineNode> inSight() {
+    return parts.stream()
+        .filter(DayPartNode::isOpen)
+        .flatMap(part -> part.lines().stream())
+        .toList();
+  }
+
+  /** Whether the part of a line is open. */
+  boolean isInSight(int line) {
+    return inSight().contains(nodes.get(line));
+  }
+
+  private DayPartNode partOf(DayLineNode line) {
+    return parts.stream().filter(part -> part.lines().contains(line)).findFirst().orElseThrow();
   }
 
   private void reveal(Node node) {
@@ -250,7 +437,7 @@ final class DayColumn extends VBox {
     }
     list.applyCss();
     scroll.layout();
-    Bounds bounds = node.getBoundsInParent();
+    Bounds bounds = list.sceneToLocal(node.localToScene(node.getLayoutBounds()));
     double view = scroll.getViewportBounds().getHeight();
     double most = list.getHeight() - view;
     if (most <= 0 || view <= 0) {
@@ -264,13 +451,99 @@ final class DayColumn extends VBox {
     }
   }
 
-  /** The node of the selected line, or the lines if there is none. */
+  /** The node of the selected line, or the lines if there is none in sight. */
   Node selectedNode() {
-    return selected >= 0 ? nodes.get(selected) : list;
+    return selected >= 0 && isInSight(selected) ? nodes.get(selected) : list;
   }
 
   Node list() {
     return list;
+  }
+
+  // --- Folds -----------------------------------------------------------------
+
+  /** The parts that the user has folded, or unfolded if they are folded at first: to be kept. */
+  ReadOnlyObjectProperty<Set<String>> toggledProperty() {
+    return toggled.getReadOnlyProperty();
+  }
+
+  /** Has only the two first parts of orgami open at first, and keeps nothing of what follows. */
+  void setStacked(boolean value) {
+    if (value == stacked) {
+      return;
+    }
+    stacked = value;
+    pseudoClassStateChanged(STACKED, stacked);
+    placeHead();
+    forNow.clear();
+    if (selected >= 0) {
+      // It stays where it can be seen.
+      forNow.put(nodes.get(selected).line().part(), true);
+    }
+    openParts();
+    showCurrent();
+  }
+
+  /** Unfolds the part of a line for now, as somebody has asked for the line. */
+  void unfold(int line) {
+    if (!isInSight(line)) {
+      forNow.put(nodes.get(line).line().part(), true);
+      openParts();
+    }
+  }
+
+  private void openParts() {
+    for (DayPartNode part : parts) {
+      boolean open = isOpen(part.part());
+      if (open != part.isOpen()) {
+        part.setOpen(open);
+      }
+    }
+  }
+
+  private boolean isOpen(Part part) {
+    if (forNow.containsKey(part)) {
+      return forNow.get(part);
+    }
+    return stacked
+        ? part == NamedPart.SCHEDULE || part == NamedPart.TO_DO
+        : toggled.get().contains(key(part)) == isFoldedAtFirst(part);
+  }
+
+  /** What was done stays out of the way of what is to do; a past day has nothing else. */
+  private boolean isFoldedAtFirst(Part part) {
+    return part == NamedPart.DONE && !isPast();
+  }
+
+  private boolean isPast() {
+    return day != null && day.day().isBefore(today);
+  }
+
+  /** What is kept of the parts of a past day is about them only. */
+  private String key(Part part) {
+    return part == NamedPart.DONE && isPast() ? part.word() + PAST : part.word();
+  }
+
+  private void fold(DayPartNode part) {
+    boolean open = !part.isOpen();
+    forNow.remove(part.part());
+    if (stacked) {
+      forNow.put(part.part(), open);
+    } else if (isOpen(part.part()) != open) {
+      Set<String> all = new HashSet<>(toggled.get());
+      String key = key(part.part());
+      if (!all.remove(key)) {
+        all.add(key);
+      }
+      toggled.set(Set.copyOf(all));
+    }
+    boolean hides = !open && selected >= 0 && part.lines().contains(nodes.get(selected));
+    openParts();
+    if (hides) {
+      goToHead(part);
+    } else {
+      showCurrent();
+    }
   }
 
   // --- The line of now -------------------------------------------------------
@@ -285,32 +558,30 @@ final class DayColumn extends VBox {
 
   /** Puts the line of now between what has started and what has not. */
   private void placeNow() {
-    LocalDateTime time = clock.get();
-    boolean today =
-        lines != null && lines.day().equals(time.toLocalDate()) && !lines.timed().isEmpty();
-    int minute = DayLines.minute(time.toLocalTime());
-    for (EntryNode node : nodes) {
-      node.underWay(today && node.line.isUnderWay(minute));
-    }
-    boolean there = today && showsNow;
-    int place = 0;
-    if (there) {
-      while (place < lines.timed().size()
-          && lines.timed().get(place).start().orElse(-1) <= minute) {
-        place++;
-      }
-      place += firstTimed;
-      now.show(time);
-    }
-    int before = list.getChildren().indexOf(now);
-    if (there ? before == place : before < 0) {
+    if (day == null) {
       return;
     }
-    if (before >= 0) {
-      list.getChildren().remove(before);
+    LocalDateTime time = clock.get();
+    boolean isToday = day.day().equals(time.toLocalDate());
+    nodes.forEach(node -> node.at(time, isToday));
+    Optional<Group> schedule = day.part(NamedPart.SCHEDULE).filter(_ -> isToday && showsNow);
+    if (schedule.isEmpty()) {
+      if (now.getParent() instanceof VBox body) {
+        body.getChildren().remove(now);
+      }
+      return;
     }
-    if (there) {
-      list.getChildren().add(place, now);
+    int minute = JournalDay.minute(time.toLocalTime());
+    List<Line> lines = schedule.get().lines();
+    int at = 0;
+    while (at < lines.size() && lines.get(at).start().orElse(-1) <= minute) {
+      at++;
+    }
+    now.show(time);
+    VBox body = known.get(NamedPart.SCHEDULE).body();
+    if (body.getChildren().indexOf(now) != at) {
+      body.getChildren().remove(now);
+      body.getChildren().add(at, now);
     }
   }
 
@@ -365,9 +636,53 @@ final class DayColumn extends VBox {
     }
   }
 
-  // --- Lines -----------------------------------------------------------------
+  // --- Heads and lines -------------------------------------------------------
 
-  /** All lines, one stop for the Tab key. */
+  private final class LineOwner implements DayLineNode.Owner {
+    @Override
+    public void select(DayLineNode line) {
+      requests.select(line.index());
+    }
+
+    @Override
+    public void open(DayLineNode line) {
+      requests.open(line.line());
+    }
+
+    @Override
+    public void toggle(EntryLine line) {
+      requests.toggle(line);
+    }
+
+    @Override
+    public void menu(DayLineNode line) {
+      requests.menu(line.line(), line);
+    }
+
+    @Override
+    public int indexOf(Node node) {
+      return list.items().indexOf(node);
+    }
+  }
+
+  private final class PartOwner implements DayPartNode.Owner {
+    @Override
+    public void fold(DayPartNode part) {
+      DayColumn.this.fold(part);
+    }
+
+    @Override
+    public void go(DayPartNode part) {
+      goToHead(part);
+    }
+
+    @Override
+    public int indexOf(Node node) {
+      return list.items().indexOf(node);
+    }
+  }
+
+  /** All heads and lines, one stop for the Tab key. */
   private final class Lines extends VBox {
     Lines() {
       getStyleClass().add("journal-rows");
@@ -378,68 +693,130 @@ final class DayColumn extends VBox {
       setOnMousePressed(_ -> requestFocus());
     }
 
+    /** What is in sight, from the top. */
+    List<Node> items() {
+      List<Node> all = new ArrayList<>();
+      for (DayPartNode part : parts) {
+        all.add(part.head());
+        if (part.isOpen()) {
+          all.addAll(part.lines());
+        }
+      }
+      return all;
+    }
+
     private void pressed(KeyEvent event) {
       if (event.isShortcutDown() || event.isAltDown() || event.isControlDown()) {
         return;
       }
+      Optional<DayPartNode> atHead = partOfHead();
+      Optional<DayLineNode> line =
+          atHead.isEmpty() && selected >= 0 && isInSight(selected)
+              ? Optional.of(nodes.get(selected))
+              : Optional.empty();
       if (event.getCode() == KeyCode.CONTEXT_MENU
           || event.getCode() == KeyCode.F10 && event.isShiftDown()) {
-        if (selected >= 0) {
+        line.ifPresent(node -> {
           event.consume();
-          requests.menu(nodes.get(selected).line, nodes.get(selected));
-        }
+          requests.menu(node.line(), node);
+        });
         return;
       }
       if (event.isShiftDown()) {
         return;
       }
-      int last = nodes.size() - 1;
-      switch (event.getCode()) {
-        case UP -> go(selected < 0 ? last : Math.max(0, selected - 1));
-        case DOWN -> go(Math.min(last, selected + 1));
-        case HOME -> go(0);
-        case END -> go(last);
-        case SPACE -> {
-          if (selected >= 0) {
-            requests.toggle(nodes.get(selected).line);
-          }
-        }
-        case ENTER -> {
-          if (selected >= 0) {
-            requests.edit(nodes.get(selected).line);
-          }
-        }
-        case ESCAPE -> {
-          if (selected < 0) {
-            return;
-          }
-          requests.select(OptionalInt.empty());
-        }
-        default -> {
-          return;
-        }
+      boolean used =
+          event.getCode() == KeyCode.ESCAPE
+              ? goBack()
+              : atHead.isPresent()
+                  ? pressedOnHead(event.getCode(), atHead.get())
+                  : pressedOnLine(event.getCode(), line);
+      if (used) {
+        event.consume();
       }
-      event.consume();
     }
 
-    private void go(int line) {
-      if (line >= 0 && line < nodes.size() && line != selected) {
-        requests.select(OptionalInt.of(line));
+    private boolean goBack() {
+      boolean wasAtHead = head != null;
+      head = null;
+      place = -1;
+      boolean went = requests.back();
+      showCurrent();
+      return went || wasAtHead;
+    }
+
+    private boolean pressedOnHead(KeyCode key, DayPartNode part) {
+      switch (key) {
+        case UP -> goToHead(parts.get(Math.max(0, parts.indexOf(part) - 1)));
+        case DOWN -> goToHead(parts.get(Math.min(parts.size() - 1, parts.indexOf(part) + 1)));
+        case RIGHT -> {
+          if (!part.isOpen()) {
+            fold(part);
+          } else if (!part.lines().isEmpty()) {
+            requests.select(part.lines().getFirst().index());
+          }
+        }
+        case LEFT -> {
+          if (part.isOpen()) {
+            fold(part);
+          }
+        }
+        case SPACE, ENTER -> fold(part);
+        case HOME -> goToLine(0);
+        case END -> goToLine(Integer.MAX_VALUE);
+        default -> {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    private boolean pressedOnLine(KeyCode key, Optional<DayLineNode> line) {
+      int at = line.map(inSight()::indexOf).orElse(-1);
+      switch (key) {
+        // Without a line they go on from where one was.
+        case UP -> goToLine(at >= 0 ? at - 1 : place >= 0 ? place - 1 : Integer.MAX_VALUE);
+        case DOWN -> goToLine(at >= 0 ? at + 1 : Math.max(0, place));
+        case HOME -> goToLine(0);
+        case END -> goToLine(Integer.MAX_VALUE);
+        case LEFT -> line.ifPresent(node -> goToHead(partOf(node)));
+        case SPACE -> line.ifPresent(node -> requests.toggle(node.line()));
+        case ENTER -> line.ifPresent(node -> requests.open(node.line()));
+        default -> {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    /** Selects one of the lines in sight, the nearest one to a place; a head if there is none. */
+    private void goToLine(int wanted) {
+      List<DayLineNode> all = inSight();
+      if (all.isEmpty()) {
+        if (!parts.isEmpty()) {
+          goToHead(parts.getFirst());
+        }
+        return;
+      }
+      int index = all.get(Math.clamp(wanted, 0, all.size() - 1)).index();
+      if (index != selected || head != null) {
+        requests.select(index);
       }
     }
 
     @Override
     public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
       return switch (attribute) {
-        case ITEM_COUNT -> nodes.size();
-        case ITEM_AT_INDEX ->
-            parameters[0] instanceof Integer index && index >= 0 && index < nodes.size()
-                ? nodes.get(index)
-                : null;
-        case FOCUS_ITEM -> selected < 0 ? null : nodes.get(selected);
+        case ITEM_COUNT -> items().size();
+        case ITEM_AT_INDEX -> {
+          List<Node> all = items();
+          yield parameters[0] instanceof Integer index && index >= 0 && index < all.size()
+              ? all.get(index)
+              : null;
+        }
+        case FOCUS_ITEM -> current();
         case SELECTED_ITEMS ->
-            FXCollections.<Node>observableArrayList(
-                selected < 0 ? List.of() : List.of(nodes.get(selected)));
+            FXCollections.<Node>observableArrayList(Stream.ofNullable(current()).toList());
         default -> super.queryAccessibleAttribute(attribute, parameters);
       };
     }
@@ -451,94 +828,6 @@ final class DayColumn extends VBox {
     TextFlow flow = new TextFlow(words);
     flow.setMinWidth(0);
     return flow;
-  }
-
-  /** An entry. */
-  private final class EntryNode extends HBox {
-    private final EntryLine line;
-    private final DayMark mark;
-    private final int index;
-
-    EntryNode(EntryLine line, int index) {
-      this.line = line;
-      this.index = index;
-      getStyleClass().add("journal-row");
-      setAccessibleRole(AccessibleRole.LIST_ITEM);
-      boolean timed = line.start().isPresent();
-      if (timed) {
-        getChildren().add(time(line.time()));
-      }
-      mark = new DayMark(line, messages, () -> requests.toggle(line));
-      getChildren().add(mark);
-      VBox texts = new VBox(words(line.row().plainTitle(), "journal-row-title"));
-      texts.setMinWidth(0);
-      if (timed && !line.place().isEmpty()) {
-        texts.getChildren().add(words(line.place(), "journal-row-place"));
-      }
-      HBox.setHgrow(texts, Priority.ALWAYS);
-      getChildren().add(texts);
-      line.deadline().map(DayMark::deadline).ifPresent(getChildren()::add);
-      pseudoClassStateChanged(DONE, line.row().done());
-      say(false);
-      setOnMouseClicked(this::clicked);
-      setOnContextMenuRequested(event -> {
-        event.consume();
-        requests.select(OptionalInt.of(index));
-        requests.menu(line, this);
-      });
-    }
-
-    void underWay(boolean value) {
-      pseudoClassStateChanged(UNDER_WAY, value);
-      mark.underWay(value);
-      say(value);
-    }
-
-    private void say(boolean isUnderWay) {
-      setAccessibleText(
-          Stream.of(
-                  line.time(),
-                  isUnderWay ? messages.text("journal.under-way") : "",
-                  line.row().description(),
-                  line.start().isPresent() ? line.place() : "")
-              .filter(text -> !text.isEmpty())
-              .collect(Collectors.joining(", ")));
-    }
-
-    private void clicked(MouseEvent event) {
-      if (event.getButton() != MouseButton.PRIMARY) {
-        return;
-      }
-      if (event.getClickCount() == 2) {
-        requests.edit(line);
-      } else if (event.getClickCount() == 1) {
-        requests.select(OptionalInt.of(index));
-      }
-    }
-
-    @Override
-    public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
-      return switch (attribute) {
-        case INDEX -> index;
-        case SELECTED -> index == selected;
-        default -> super.queryAccessibleAttribute(attribute, parameters);
-      };
-    }
-
-    @Override
-    public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
-      switch (action) {
-        case FIRE, REQUEST_FOCUS -> requests.select(OptionalInt.of(index));
-        default -> super.executeAccessibleAction(action, parameters);
-      }
-    }
-  }
-
-  private static Label time(String text) {
-    Label time = new Label(text);
-    time.getStyleClass().add("journal-row-time");
-    time.setMinWidth(USE_PREF_SIZE);
-    return time;
   }
 
   /** An event of the calendar of the system, on the surface that such events have everywhere. */

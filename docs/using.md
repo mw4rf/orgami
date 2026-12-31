@@ -21,15 +21,22 @@ are in [Layouts](#layouts).
 At the top is the week. A click chooses a day; the day that is shown is filled, and today is marked.
 **Previous** and **Next** go by a week, **Go to Today** comes back.
 
-Under it, at the left, are the lines of the day: first what has a time, in the order of the day, then **To
-do**, with the tasks that have no time, those that are late and the deadlines that come near. On today, a
-line marks the time that it is now. Under the title of an entry stands the heading that it is in, or its
-category. A click on the mark of a task marks it done, or opens it again. An open task that is under way now
-has a ring with a dot. An entry that is no task has a dot instead.
+Under it, at the left, is the day: how many of its tasks are done and the time that was clocked, then its
+parts. **Schedule** has what has a time, in the order of the day; **To do** has the tasks of the day without a
+time; then come what is late, the deadlines ahead, what is under way, the tasks left in earlier notes, the
+habits and what was done. A part with nothing in it is not there. A click on the name of a part folds it, and
+it stays so; **Done** is folded at first, except on a past day. `ui.journal.parts` in the
+[preferences](configuration.md) says which parts there are, and in which order.
 
-At the right is a page. Select a line and it shows the text of that entry, and under **Links to here** what
-links to it. With no line selected it shows the note of the day, or offers to create it. Looking at a day
-makes nothing. In a narrow window the page is under the lines.
+On today, a line marks the time that it is now. Under the title of an entry stands the heading that it is in,
+or its category. At the right stands why the line is there: how late it is, how far its deadline is, the day of
+a range, the time clocked. A flag is for a deadline. A click on the mark of a task marks it done, or opens it
+again. An open task that is under way now has a ring with a dot. An entry that is no task has a dot instead.
+
+At the right is the note of the day, or an offer to create it, and under **Links to here** what links to it.
+It stays there while you select lines. A double click on a line, or Enter, opens the page of its entry in the
+place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
+In a narrow window the page is under the lines, and only Schedule and To do are open.
 
 ### Reading and editing a page
 

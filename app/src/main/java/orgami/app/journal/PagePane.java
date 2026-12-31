@@ -383,6 +383,7 @@ public final class PagePane extends Region {
       case PageSubject.OfEntry(EntryInfo entry) ->
           EntryMatches.between(List.of(entry), List.of(file))
               .now(entry)
+              .flatMap(found -> of(file, found))
               .map(found -> {
                 Optional<EntryInfo> parent =
                     file.entries().stream()
@@ -401,6 +402,11 @@ public final class PagePane extends Region {
                     writable);
               });
     };
+  }
+
+  /** The note of a day in a date tree is read by itself: its entry is one of another outline. */
+  private static Optional<EntryInfo> of(FileOutline file, EntryInfo entry) {
+    return file.entries().stream().filter(one -> one.entry() == entry.entry()).findFirst();
   }
 
   /** Puts something in the place of the page, such as that there is none. */

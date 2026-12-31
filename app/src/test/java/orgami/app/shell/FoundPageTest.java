@@ -44,9 +44,9 @@ import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
-import orgami.app.journal.DayLines;
 import orgami.app.journal.FoundPage;
 import orgami.app.journal.FoundRow;
+import orgami.app.journal.JournalDay;
 import orgami.app.journal.JournalPage;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.SearchKind;
@@ -769,7 +769,7 @@ class FoundPageTest {
     awaitJournal();
     assertEquals(
         Optional.of(LocalDate.of(2027, 2, 3)),
-        fx(() -> workbench.journalView().lines().map(lines -> lines.day())));
+        fx(() -> workbench.journalView().day().map(lines -> lines.day())));
     assertEquals(List.of(), fx(() -> window.banners().banners()));
   }
 
@@ -840,7 +840,7 @@ class FoundPageTest {
     awaitJournal();
     JournalPage journal = workbench.journalView();
     assertEquals(Optional.of(title), fx(() -> journal.entry().map(EntryInfo::title)));
-    assertEquals(Optional.of(TODAY), fx(() -> journal.lines().map(DayLines::day)));
+    assertEquals(Optional.of(TODAY), fx(() -> journal.day().map(JournalDay::day)));
     PseudoClass chosen = PseudoClass.getPseudoClass("selected");
     assertEquals(
         List.of(title),

@@ -155,6 +155,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "captured", List.of());
   private final ObjectProperty<List<CapturePlace>> refiled =
       new SimpleObjectProperty<>(this, "refiled", List.of());
+  private final ObjectProperty<Set<String>> journalParts =
+      new SimpleObjectProperty<>(this, "journalParts", Set.of());
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -209,6 +211,7 @@ public final class MainWindow {
     shown.set(state.shown());
     captured.set(state.captured());
     refiled.set(state.refiled());
+    journalParts.set(state.journal().parts());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -354,7 +357,8 @@ public final class MainWindow {
                 : normal.strip(),
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
-            refiled.get());
+            refiled.get(),
+            new JournalChoices(journalParts.get()));
     return normal;
   }
 
@@ -373,6 +377,7 @@ public final class MainWindow {
             shown,
             captured,
             refiled,
+            journalParts,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -576,6 +581,11 @@ public final class MainWindow {
   /** The headings that entries were moved under last, as the state of the window keeps them. */
   ObjectProperty<List<CapturePlace>> refiledProperty() {
     return refiled;
+  }
+
+  /** The parts of the day that are not as at first; the page of the Journal keeps it up to date. */
+  ObjectProperty<Set<String>> journalPartsProperty() {
+    return journalParts;
   }
 
   /** The orders of the notes and of the files in the sidebar. */

@@ -588,6 +588,9 @@ class JournalScenarioTest {
     assertEquals("3", text("day-column-number"));
     assertFalse(isThere("day-now-time"));
     HeadlessFx.click(scene, () -> part(line(VISIT), "journal-row-title"));
+    awaitPage();
+    assertEquals("2027-02-03.org", shown(workbench.journalView()), "the note stays");
+    type(KeyCode.ENTER);
     awaitShown(workbench.journalView(), VISIT);
     assertEquals("house.org", text("status-file"));
     assertNothingElse("looking writes nothing");

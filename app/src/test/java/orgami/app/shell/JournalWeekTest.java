@@ -12,6 +12,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.IntStream;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -20,6 +25,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.robot.Robot;
+import javafx.scene.text.Text;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +40,7 @@ import orgami.app.command.Commands;
 import orgami.app.controls.MonthPopover;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
-import orgami.app.journal.DayLines;
+import orgami.app.journal.JournalDay;
 import orgami.app.journal.JournalPage;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
@@ -178,7 +184,7 @@ class JournalWeekTest {
 
   /** The day whose lines are shown; none for the moment between two days. */
   private LocalDate day() {
-    return fx(() -> page().lines().map(DayLines::day).orElse(LocalDate.MIN));
+    return fx(() -> page().day().map(JournalDay::day).orElse(LocalDate.MIN));
   }
 
   private MonthPopover popover() {
@@ -248,6 +254,56 @@ class JournalWeekTest {
         fx(() -> (int) month.lookupAll(".day-corner").stream().filter(Node::isVisible).count()));
     assertEquals(
         4, fx(() -> (int) month.lookupAll(".day-dot").stream().filter(Node::isVisible).count()));
+  }
+
+  /** The entry of the note is that of the text that the page reads, not that of the workspace. */
+  @Test
+  void theNoteOfADayInADateTreeIsShown() {
+    List<String> logged = new CopyOnWriteArrayList<>();
+    Handler handler =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            if (record.getLevel().intValue() >= Level.WARNING.intValue()) {
+              logged.add(record.getLoggerName() + ": " + record.getMessage());
+            }
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    Logger root = Logger.getLogger("");
+    root.addHandler(handler);
+    try {
+      files.write("journal.org", TREE);
+      open("[notes.daily]\nmode = \"datetree\"\ndatetree_file = \"journal.org\"\n", 1000);
+      HeadlessFx.waitUntil("note", () -> says("Soup, and an early night."));
+      assertFalse(fx(() -> page().hasFailed()));
+      HeadlessFx.run(() -> page().days().requestFocus());
+      HeadlessFx.type(KeyCode.LEFT);
+      awaitPage();
+      HeadlessFx.waitUntil("the day before", () -> says("The first frost."));
+      assertFalse(says("Soup, and an early night."));
+      // The files are read again, and it is still there.
+      files.write("journal.org", TREE.replace("The first frost.", "The first snow."));
+      session.refresh();
+      HeadlessFx.waitUntil("read again", () -> says("The first snow."));
+      assertFalse(fx(() -> page().hasFailed()));
+    } finally {
+      root.removeHandler(handler);
+    }
+    assertEquals(List.of(), logged);
+  }
+
+  private boolean says(String text) {
+    return fx(() ->
+        page().pane().lookupAll(".page-flow").stream()
+            .filter(EntryWindow::isInSight)
+            .flatMap(NoteWindow::all)
+            .anyMatch(node -> node instanceof Text words && words.getText().contains(text)));
   }
 
   @Test

@@ -180,7 +180,7 @@ class DayLinksTest {
                     && workbench.journalView().isReady()
                     && workbench
                         .journalView()
-                        .lines()
+                        .day()
                         .filter(lines -> lines.day().equals(day))
                         .isPresent()));
     HeadlessFx.awaitLayout(scene);

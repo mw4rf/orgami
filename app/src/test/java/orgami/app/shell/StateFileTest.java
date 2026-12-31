@@ -224,6 +224,43 @@ class StateFileTest {
         calendar);
   }
 
+  private static WindowState with(JournalChoices journal) {
+    return new WindowState(
+        STATE.width(),
+        STATE.height(),
+        STATE.position(),
+        STATE.fullScreen(),
+        STATE.panes(),
+        STATE.sidebarGroups(),
+        STATE.shown(),
+        STATE.captured(),
+        STATE.closedEntries(),
+        STATE.systemEvents(),
+        STATE.sidebarOrders(),
+        STATE.entriesColumn(),
+        STATE.tags(),
+        STATE.strip(),
+        STATE.columns(),
+        STATE.calendar(),
+        journal);
+  }
+
+  @Test
+  void theFoldsOfTheJournalAreWrittenOnceTheUserHasChangedThem() throws IOException {
+    save(STATE);
+    assertFalse(Files.readString(file()).contains("[journal]"));
+    assertEquals(JournalChoices.NONE, open(NEVER).read().journal());
+
+    // A part of the user has any name.
+    WindowState folded = with(new JournalChoices(Set.of("late", "done/past", "To \"wait\" for")));
+    save(folded);
+    assertEquals(folded, open(NEVER).read());
+    assertFalse(folded.journal().toString().contains("wait"));
+
+    write("[journal]\nparts = 3\n");
+    assertEquals(JournalChoices.NONE, open(NEVER).read().journal());
+  }
+
   @Test
   void theSizesOfTheCalendarAreWrittenOnceTheUserHasChangedThem() throws IOException {
     save(STATE);
