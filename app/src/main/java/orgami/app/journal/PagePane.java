@@ -55,8 +55,11 @@ public final class PagePane extends Region {
      */
     void request(PageRequest request);
 
-    /** Goes to a file, or to an entry of it: where the page is, or what links to it. */
+    /** Goes to a file, or to an entry of it: where the page is. */
     void open(Path file, Optional<EntryInfo> entry);
+
+    /** Goes to what links to the page or is linked from it: a day, a file, or an entry of it. */
+    void openLinked(Path file, Optional<EntryInfo> entry);
 
     /** Returns what links to what in a state of the files; nothing as long as it is not known. */
     Optional<Backlinks> backlinks(WorkspaceContent content);
@@ -518,7 +521,7 @@ public final class PagePane extends Region {
     if (!Objects.equals(value, from)) {
       from = value;
       rows.getChildren()
-          .setAll(value.rows().stream().map(row -> new LinkRow(owner::open, row)).toList());
+          .setAll(value.rows().stream().map(row -> new LinkRow(owner::openLinked, row)).toList());
       int others = value.total() - value.rows().size();
       if (others > 0) {
         Label more = new Label(messages.count("backlinks.more", others));

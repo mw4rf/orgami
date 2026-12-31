@@ -1,5 +1,6 @@
 package orgami.orgcore.timestamp;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 /**
@@ -12,6 +13,18 @@ import java.util.Optional;
 public sealed interface OrgTimestamp permits DateStamp, DateRange, DiarySexp {
   /** Returns whether it is written with angle brackets, which puts it in the agenda. */
   boolean active();
+
+  /**
+   * Returns the day of a timestamp, the first one of a range; nothing for a diary expression and
+   * for a date that is not in the calendar.
+   */
+  default Optional<LocalDate> firstDay() {
+    return switch (this) {
+      case DateStamp stamp -> stamp.date().toLocalDate();
+      case DateRange range -> range.start().date().toLocalDate();
+      case DiarySexp _ -> Optional.empty();
+    };
+  }
 
   /**
    * Returns the usual spelling. Parsing it gives an equal value, provided that this value was

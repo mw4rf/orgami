@@ -1,5 +1,6 @@
 package orgami.app.journal;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -37,8 +38,10 @@ import orgami.app.journal.PageRow.Rule;
 import orgami.app.journal.PageRow.Title;
 import orgami.app.journal.PageView.Where;
 import orgami.app.model.DateMark;
+import orgami.app.model.DateWords;
 import orgami.app.model.TitleRun.Style;
 import orgami.app.theme.Icon;
+import orgami.orgcore.inline.InlineObject;
 import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.CheckboxState;
@@ -71,7 +74,7 @@ final class PageRowNode extends Region {
   private final List<PageRun> shown = new ArrayList<>();
 
   /** What each piece of text of the flow leads to. */
-  private final List<Optional<Link>> links = new ArrayList<>();
+  private final List<Optional<InlineObject>> targets = new ArrayList<>();
 
   private Region leading;
   private Label mark;
@@ -269,7 +272,7 @@ final class PageRowNode extends Region {
     getChildren().add(flow);
     flow.getStyleClass().add("page-flow");
     SourceText source = view.contentProperty().get().source();
-    Link last = null;
+    InlineObject last = null;
     for (PageRun run : runs) {
       if (run.text().isEmpty()) {
         continue;
@@ -281,34 +284,45 @@ final class PageRowNode extends Region {
         continue;
       }
       Text piece;
-      Link link = run.link().orElse(null);
-      if (link == null) {
+      InlineObject target = run.target().orElse(null);
+      if (target == null) {
         piece = new Text(run.text());
       } else {
-        Runnable follow = () -> view.request(new PageRequest.Follow(row.entry(), source, link));
         String words =
             runs.stream()
-                .filter(one -> one.link().filter(link::equals).isPresent())
+                .filter(one -> one.target().filter(target::equals).isPresent())
                 .map(PageRuns::words)
                 .collect(Collectors.joining())
                 .replace('\n', ' ');
-        piece =
-            new PagePart.Words(
-                run.text(), messages.text("page.link", words, source.text(link.target())), follow);
+        PageRequest request;
+        String spoken;
+        if (target instanceof Link link) {
+          request = new PageRequest.Follow(row.entry(), source, link);
+          spoken = messages.text("page.link", words, source.text(link.target()));
+        } else {
+          LocalDate day = run.day().orElseThrow();
+          request = new PageRequest.GoToDay(day);
+          spoken = messages.text("page.date", words, new DateWords(messages, day).full(day));
+        }
+        Runnable follow = () -> view.request(request);
+        piece = new PagePart.Words(run.text(), spoken, follow);
         // The pieces of a link are one part, whose ring goes round the first.
-        if (link != last) {
+        if (target != last) {
           parts.add(new PagePart(PagePart.Kind.LINK, piece, follow));
         }
       }
-      last = link;
+      last = target;
       piece.getStyleClass().add("page-run");
       for (Style style : run.styles()) {
         piece
             .getStyleClass()
             .add("page-run-" + style.name().toLowerCase(Locale.ROOT).replace('_', '-'));
       }
+      if (run.date().isPresent()) {
+        piece.getStyleClass().add("page-run-date");
+      }
       flow.getChildren().add(piece);
-      links.add(run.link());
+      targets.add(run.target());
       shown.add(run);
     }
   }
@@ -387,13 +401,13 @@ final class PageRowNode extends Region {
 
   /** The part that a node of this row belongs to, with its place among them. */
   OptionalInt partOf(Node picked) {
-    Optional<Link> link =
+    Optional<InlineObject> target =
         picked instanceof Text && flow.getChildren().contains(picked)
-            ? links.get(flow.getChildren().indexOf(picked))
+            ? targets.get(flow.getChildren().indexOf(picked))
             : Optional.empty();
-    if (link.isPresent()) {
+    if (target.isPresent()) {
       int first = 0;
-      while (!links.get(first).equals(link)) {
+      while (!targets.get(first).equals(target)) {
         first++;
       }
       picked = flow.getChildren().get(first);

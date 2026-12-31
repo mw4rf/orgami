@@ -595,7 +595,7 @@ public final class Workbench {
         new MentionActions(window, session, background, messages, actions, links, notes);
     this.backlinks =
         new BacklinkActions(
-            background, messages, links.workspace(), this::names, this::goTo, mentions::link);
+            background, messages, links.workspace(), this::names, this::goToPlace, mentions::link);
     actions.inspector().setBacklinks(backlinks.ofEntry(), backlinks.ofFile());
     this.notebook =
         new NotebookActions(
@@ -694,7 +694,7 @@ public final class Workbench {
     journalPage.setEvents(systemEvents);
     this.wikiPage =
         new WikiPage(
-            background, messages, window.commands(), paneOwner(), this::goTo, mentions::link);
+            background, messages, window.commands(), paneOwner(), this::goToPlace, mentions::link);
     wikiPage.setOnChoose(this::chooseInWiki);
     backlinks.setOnMentions(wikiPage::showMentions);
     this.hosts =
@@ -1172,6 +1172,7 @@ public final class Workbench {
         switch (request) {
           case PageRequest.Toggle(var box) -> of.ifPresent(path -> pageActions.toggle(path, box));
           case PageRequest.Follow link -> of.ifPresent(path -> pageActions.follow(path, link));
+          case PageRequest.GoToDay(LocalDate day) -> openDayPage(day);
           case PageRequest.Edit(int offset) -> editPage(OptionalInt.of(offset));
           case PageRequest.Write _ -> {
             if (isEditorInPane()) {
@@ -1187,6 +1188,11 @@ public final class Workbench {
       @Override
       public void open(Path path, Optional<EntryInfo> entry) {
         Workbench.this.goTo(path, entry);
+      }
+
+      @Override
+      public void openLinked(Path path, Optional<EntryInfo> entry) {
+        goToPlace(path, entry);
       }
 
       @Override
@@ -1695,6 +1701,7 @@ public final class Workbench {
         switch (request) {
           case PageRequest.Toggle(var box) -> path.ifPresent(at -> pageActions.toggle(at, box));
           case PageRequest.Follow link -> path.ifPresent(at -> pageActions.follow(at, link));
+          case PageRequest.GoToDay(LocalDate day) -> openDayPage(day);
           case PageRequest.Edit(int offset) -> editNoteOf(asking.day(), OptionalInt.of(offset));
           case PageRequest.Write _ -> editNoteOf(asking.day(), OptionalInt.empty());
           case PageRequest.Fold _ -> {}
@@ -1704,6 +1711,11 @@ public final class Workbench {
       @Override
       public void open(Path path, Optional<EntryInfo> entry) {
         common.open(path, entry);
+      }
+
+      @Override
+      public void openLinked(Path path, Optional<EntryInfo> entry) {
+        common.openLinked(path, entry);
       }
 
       @Override
@@ -2334,6 +2346,15 @@ public final class Workbench {
     } else {
       shownHost().ifPresent(PaneHost::showEvents);
     }
+  }
+
+  /** Goes to a place that has to do with a link; the note of a day is on the page of its day. */
+  private void goToPlace(Path file, Optional<EntryInfo> entry) {
+    links
+        .workspace()
+        .days(state.content())
+        .ofPlace(file, entry)
+        .ifPresentOrElse(this::openDayPage, () -> goTo(file, entry));
   }
 
   /** Shows the entry or the file that has a link. What is typed is saved first. */
@@ -3639,7 +3660,9 @@ public final class Workbench {
     foundPage.setOnSave(this::saveSearch);
     foundPage.setOnOpen(row -> openFound(row, () -> {}));
     foundPage.setOnEdit((row, at) -> openFound(row, () -> editFound(row, at)));
-    foundPage.setOnGo(this::goTo);
+    foundPage.setOnFile(file -> goTo(file, Optional.empty()));
+    foundPage.setOnGo(this::goToPlace);
+    foundPage.setOnDay(this::openDayPage);
     foundPage.setOnFollow(this::followFound);
     foundPage.setOnMenu(
         (row, node) -> row.entry().ifPresent(entry -> actions.showMenu(entry, node)));

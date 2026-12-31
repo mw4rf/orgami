@@ -112,6 +112,15 @@
     -fx-cursor: hand;
 }
 
+/* A date of the text goes to its day: a link that does not stand out. */
+.page-row .page-run-date {
+    -fx-fill: -og-text-secondary;
+    -fx-underline: true;
+    -fx-cursor: hand;
+}
+
+.page-row .page-run-date:hover { -fx-fill: -og-accent-text; }
+
 .page-body:checked .page-run {
     -fx-strikethrough: true;
     -fx-fill: -og-text-secondary;

@@ -13,7 +13,7 @@ import orgami.app.session.WorkspaceContent;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.LinkWriter;
-import orgami.engine.notes.DayNotes;
+import orgami.engine.links.LinkedDays;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.NotePreferences;
 
@@ -27,7 +27,7 @@ public final class PlaceNames {
   private final WorkspaceContent content;
   private final Optional<Days> days;
 
-  private record Days(DayNotes notes, DateWords words) {}
+  private record Days(LinkedDays notes, DateWords words) {}
 
   private PlaceNames(WorkspaceContent content, Optional<Days> days) {
     this.content = content;
@@ -39,13 +39,16 @@ public final class PlaceNames {
     return new PlaceNames(content, Optional.empty());
   }
 
-  /** The note of a day whose title is only the date is named in words: Journal of 12 January. */
+  /**
+   * The note of a day whose title is only the date is named in words: Journal of 12 January. So is
+   * the heading of a day in the date tree of the notes.
+   */
   public static PlaceNames ofDays(
       WorkspaceContent content, NotePreferences preferences, LocalDate today, Messages messages) {
     return new PlaceNames(
         content,
         Optional.of(
-            new Days(DayNotes.of(preferences, content.roots()), new DateWords(messages, today))));
+            new Days(LinkedDays.of(preferences, content.roots()), new DateWords(messages, today))));
   }
 
   public static PlaceNames ofDays(SessionState state, Messages messages) {
@@ -55,9 +58,20 @@ public final class PlaceNames {
   /** Returns the title of an entry, with what is shown of its links, or the name of a file. */
   public String name(Path file, Optional<EntryInfo> entry) {
     return entry
-        .map(LinkWriter::description)
+        .map(this::name)
         .or(() -> content.outline(file).map(this::name))
         .orElseGet(() -> file.getFileName().toString());
+  }
+
+  private String name(EntryInfo entry) {
+    String title = LinkWriter.description(entry);
+    return days.flatMap(known ->
+            known
+                .notes()
+                .ofHeading(entry)
+                .filter(day -> known.words().isOnlyDate(title, day))
+                .map(known.words()::journal))
+        .orElse(title);
   }
 
   /** Returns the name of a file. */
@@ -68,7 +82,7 @@ public final class PlaceNames {
         .flatMap(known ->
             known
                 .notes()
-                .dayOf(file.file().path())
+                .ofFile(file.file().path())
                 .filter(day -> isUntitled(file) || known.words().isOnlyDate(title, day))
                 .map(known.words()::journal))
         .orElse(title);

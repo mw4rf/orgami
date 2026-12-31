@@ -1,5 +1,6 @@
 package orgami.app.editor.org;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,6 +19,7 @@ import orgami.app.editor.text.TextPoint;
 import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.preferences.StartupPreferences.Folding;
 import orgami.engine.settings.Settings;
+import orgami.orgcore.timestamp.OrgTimestamp;
 import orgami.orgcore.tree.Document;
 
 /**
@@ -173,6 +175,14 @@ public final class OrgMode {
   /** Returns the link that a place of the text is in, or at the end of. */
   public Optional<LinkText> linkAt(TextPoint point) {
     return text.linkAt(point);
+  }
+
+  /**
+   * Returns the day of the timestamp that a place of the text is in, or at the end of; the first
+   * one of a range.
+   */
+  public Optional<LocalDate> dayAt(TextPoint point) {
+    return text.timestampAt(point).flatMap(OrgTimestamp::firstDay);
   }
 
   /** Returns the links that end on a line and are shown as images, in order. */

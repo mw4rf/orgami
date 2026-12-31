@@ -1,5 +1,6 @@
 package orgami.app.journal;
 
+import java.time.LocalDate;
 import java.util.Optional;
 import orgami.app.journal.PageRow.BoxPlace;
 import orgami.engine.index.EntryInfo;
@@ -23,6 +24,9 @@ public sealed interface PageRequest {
       return "Follow[" + link.kind() + "]";
     }
   }
+
+  /** To go to the page of a day that the text names by a timestamp. */
+  record GoToDay(LocalDate day) implements PageRequest {}
 
   /**
    * To edit the text.

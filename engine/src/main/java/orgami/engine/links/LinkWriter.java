@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -18,11 +19,16 @@ import orgami.engine.index.WrittenPath;
 import orgami.engine.links.Resolution.Found;
 import orgami.engine.links.Resolution.ToEntry;
 import orgami.engine.links.Resolution.ToFile;
+import orgami.engine.notes.DailyNote;
+import orgami.engine.notes.NoteWriter;
+import orgami.engine.notes.Notes;
 import orgami.engine.operations.EnsureId;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Situation;
+import orgami.engine.operations.Stamps;
 import orgami.engine.preferences.LinkPreferences;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.orgcore.inline.InlineObject;
 import orgami.orgcore.inline.InlineParser;
@@ -185,6 +191,71 @@ public final class LinkWriter {
     return byIdentifier(from, entry.file().path(), Optional.of(entry), description);
   }
 
+  /**
+   * Writes a link to a day.
+   *
+   * <ul>
+   *   <li>If the day has a note, it is the link that {@link #toFile} or {@link #toEntry} writes to
+   *       this note.
+   *   <li>Else, with a file for each day, it is a link to the file that the note will have, which
+   *       Emacs opens as a new one.
+   *   <li>Else it is an inactive timestamp, for which Emacs shows the agenda of the day.
+   * </ul>
+   *
+   * <p>It is an inactive timestamp too if no other link leads to the day.
+   *
+   * @param from the file that will have the link
+   * @param shown the description; blank for the title of the note, or for the date without one
+   * @param date the day in words, which a link to a file that is not there shows
+   */
+  public Written toDay(Path from, LocalDate day, String shown, String date) {
+    List<Path> roots = resolver.roots();
+    Optional<DailyNote> note =
+        roots.isEmpty()
+            ? Optional.empty()
+            : new NoteWriter(preferences, ids).daily(resolver.index().workspace(), roots, day);
+    Written written =
+        switch (note.orElse(null)) {
+          case DailyNote.InFile(Path file) ->
+              toFile(from, file, shown.isBlank() ? title(file) : shown);
+          case DailyNote.AtHeading(EntryInfo entry) ->
+              toEntry(from, entry, shown.isBlank() ? description(entry) : shown);
+          case DailyNote.Missing(Path file, _, boolean newFile)
+              when newFile && isFilePerDay() && leadsTo(from, target(from, file), day) ->
+              new Written.Ready(text(target(from, file), shown.isBlank() ? date : shown));
+          case DailyNote.Missing _, DailyNote.Refused _ -> new Written.Impossible();
+          case null -> new Written.Impossible();
+        };
+    return written instanceof Written.Impossible
+        ? new Written.Ready(new Stamps(preferences.format()).inactive(day).format())
+        : written;
+  }
+
+  /** A date tree may be a new file too, which has all the days. */
+  private boolean isFilePerDay() {
+    return preferences.notes().daily().mode() == NotePreferences.DailyMode.FILE_PER_DAY;
+  }
+
+  private String title(Path file) {
+    return resolver
+        .index()
+        .workspace()
+        .file(file)
+        .map(index -> Notes.title(index.outline()))
+        .orElse("");
+  }
+
+  private String target(Path from, Path file) {
+    return target(preferences.links().filePaths(), resolver.home(), from, file, "");
+  }
+
+  /** Whether a link to a file that is not there leads to a day, once written and read. */
+  private boolean leadsTo(Path from, String target, LocalDate day) {
+    return !LINE_BREAK.matcher(target).find()
+        && read(text(target, ""), (source, link) -> resolver.day(from, source, link))
+            .equals(Optional.of(day));
+  }
+
   private Written byIdentifier(
       Path from, Path file, Optional<EntryInfo> entry, String description) {
     Optional<String> existing =
@@ -296,14 +367,20 @@ public final class LinkWriter {
       return Optional.empty();
     }
     String text = text(target, description);
+    return read(text, (source, link) -> Optional.of(resolver.resolve(from, source, link)))
+        .filter(found -> isPlace(found, file, entry))
+        .map(_ -> text);
+  }
+
+  /** Has a text read that is one link, and asks something of this link. */
+  private static <T> Optional<T> read(
+      String text, BiFunction<SourceText, Link, Optional<T>> question) {
     SourceText source = SourceText.of(text);
     Span whole = new Span(0, source.length());
-    boolean leads =
-        InlineParser.parse(source, whole).stream()
-            .filter(object -> object instanceof Link && object.span().equals(whole))
-            .map(link -> resolver.resolve(from, source, (Link) link))
-            .anyMatch(found -> isPlace(found, file, entry));
-    return leads ? Optional.of(text) : Optional.empty();
+    return InlineParser.parse(source, whole).stream()
+        .filter(object -> object instanceof Link && object.span().equals(whole))
+        .findFirst()
+        .flatMap(link -> question.apply(source, (Link) link));
   }
 
   private static boolean isPlace(Resolution found, Path file, Optional<EntryInfo> entry) {
