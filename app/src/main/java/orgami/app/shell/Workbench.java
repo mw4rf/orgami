@@ -1033,6 +1033,7 @@ public final class Workbench {
         CommandId.GO_FORWARD,
         () -> step(1),
         stepping(wikiPage.canGoForwardProperty(), "palette.reason.no-page-after"));
+    implementPlaces(commands);
     BooleanProperty closed = window.closedEntriesProperty();
     commands.on(
         CommandId.TOGGLE_CLOSED_ENTRIES,
@@ -1084,6 +1085,58 @@ public final class Workbench {
         inWiki,
         page,
         dated);
+  }
+
+  /** Back and Forward, between the places that were shown in the Journal or in the Wiki. */
+  private void implementPlaces(Commands commands) {
+    commands.on(
+        CommandId.PLACE_BACK,
+        () -> stepInPlaces(-1),
+        placeThere(
+            journalPage.canGoBackProperty(),
+            wikiPage.canGoBackProperty(),
+            "palette.reason.no-page-before"));
+    commands.on(
+        CommandId.PLACE_FORWARD,
+        () -> stepInPlaces(1),
+        placeThere(
+            journalPage.canGoForwardProperty(),
+            wikiPage.canGoForwardProperty(),
+            "palette.reason.no-page-after"));
+  }
+
+  private ObjectBinding<Optional<String>> placeThere(
+      ObservableBooleanValue ofJournal, ObservableBooleanValue ofWiki, String none) {
+    return Bindings.createObjectBinding(
+        () -> {
+          if (!inJournal.get() && !inWiki.get()) {
+            return Optional.of(messages.text("palette.reason.no-places"));
+          }
+          boolean isThere = (inWiki.get() ? ofWiki : ofJournal).get();
+          return isThere ? Optional.empty() : Optional.of(messages.text(none));
+        },
+        inJournal,
+        inWiki,
+        ofJournal,
+        ofWiki);
+  }
+
+  private void stepInPlaces(int direction) {
+    if (inWiki.get()) {
+      stepInWiki(direction);
+      return;
+    }
+    // What had the keyboard may be of the day that is left.
+    boolean inPage = journalPage.pane().isFocusWithin();
+    leaveNote(() ->
+        journalPage
+            .step(direction)
+            .ifPresent(day -> {
+              go(new Journal(day));
+              if (inPage) {
+                journalPage.pane().focusPage();
+              }
+            }));
   }
 
   // --- The tabs of the journal layout ----------------------------------------

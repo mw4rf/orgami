@@ -37,6 +37,8 @@ are in [Layouts](#layouts).
 
 At the top is the week. A click chooses a day; the day that is shown is filled, and today is marked.
 **Previous** and **Next** go by a week, **Go to Today** comes back.
+**View > Back** returns to the day that you saw before, whether a link, a row or the week took you away from it, and
+**Forward** goes on again. In the Wiki they go through the notes that you have read.
 
 Under it, at the left, is the day: how many of its tasks are done and the time that was clocked, then its
 parts. **Schedule** has what has a time, in the order of the day; **To do** has the tasks of the day without a

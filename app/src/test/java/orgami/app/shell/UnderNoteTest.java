@@ -19,8 +19,10 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.text.Text;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -429,18 +431,25 @@ class UnderNoteTest {
 
   // --- Where the rows lead ---------------------------------------------------
 
+  /** From a row that led to another day. */
   private void back() {
+    run(CommandId.PLACE_BACK);
+    awaitFirst();
+  }
+
+  /** From a row that led to a page that is not of the Journal. */
+  private void backToTab() {
     run(CommandId.SHOW_JOURNAL);
-    awaitUnder();
-    HeadlessFx.run(() -> page().showNote());
-    awaitUnder();
-    run(CommandId.GO_TODAY);
+    awaitFirst();
+  }
+
+  private void awaitFirst() {
     awaitDay(TODAY);
     awaitNames("The pond", "Order the slates", "Gutters", "Feeder", "2026", "2024");
   }
 
   @Test
-  void aRowLeadsToItsPlace() {
+  void aRowLeadsToItsPlaceAndIsAStep() {
     writeAll();
     open();
     HeadlessFx.click(scene, () -> row("The pond").lookup(".under-note-name"));
@@ -456,7 +465,7 @@ class UnderNoteTest {
                         .get()
                         .map(PageSubject::file)
                         .equals(Optional.of(pond))));
-    back();
+    backToTab();
 
     // An entry with a date is read on its day.
     HeadlessFx.run(row("Order the slates")::requestFocus);
@@ -474,12 +483,125 @@ class UnderNoteTest {
     HeadlessFx.run(row("Gutters")::requestFocus);
     HeadlessFx.type(KeyCode.SPACE);
     HeadlessFx.waitUntil("outline", () -> workbench.outline().node().getScene() != null);
-    back();
+    backToTab();
 
     HeadlessFx.run(row("2026")::fire);
     awaitDay(LocalDate.of(2026, 2, 3));
     HeadlessFx.waitUntil("note", () -> shownFile().equals("2026-02-03.org"));
     back();
+    run(CommandId.PLACE_FORWARD);
+    awaitDay(LocalDate.of(2026, 2, 3));
+  }
+
+  // --- Back and Forward --------------------------------------------------------
+
+  private boolean isEnabled(CommandId id) {
+    return fx(() -> !window.commands().get(id).disabled().get());
+  }
+
+  private LocalDate day() {
+    return fx(() -> page().day().orElseThrow().day());
+  }
+
+  private void goToDate(LocalDate day) {
+    run(CommandId.GO_TO_DATE);
+    HeadlessFx.run(() -> ((TextField) scene.getFocusOwner()).setText(day.toString()));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitDay(day);
+  }
+
+  private void place(CommandId id, LocalDate day) {
+    run(id);
+    awaitDay(day);
+  }
+
+  @Test
+  void everyWayToADayIsAStep() {
+    files.write("days/2027-02-03.org", NOTE + "Again on [[2027-02-20]].\n");
+    open();
+    assertFalse(isEnabled(CommandId.PLACE_BACK));
+    assertFalse(isEnabled(CommandId.PLACE_FORWARD));
+    assertEquals(
+        "No page before this one",
+        fx(() -> window.commands().get(CommandId.PLACE_BACK).disabledReason().orElse("")));
+
+    HeadlessFx.click(
+        scene,
+        () ->
+            EntryWindow.all(page().pane())
+                .filter(node -> node.getStyleClass().contains("page-run"))
+                .filter(node -> node instanceof Text text && text.getText().contains("2027-02-20"))
+                .findFirst()
+                .orElseThrow());
+    LocalDate linked = LocalDate.of(2027, 2, 20);
+    awaitDay(linked);
+    LocalDate asked = LocalDate.of(2027, 5, 1);
+    goToDate(asked);
+    run(CommandId.GO_FORWARD);
+    awaitDay(asked.plusWeeks(1));
+    run(CommandId.GO_TODAY);
+    awaitDay(TODAY);
+    assertFalse(isEnabled(CommandId.PLACE_FORWARD));
+
+    place(CommandId.PLACE_BACK, asked.plusWeeks(1));
+    place(CommandId.PLACE_BACK, asked);
+    place(CommandId.PLACE_BACK, linked);
+    place(CommandId.PLACE_BACK, TODAY);
+    assertFalse(isEnabled(CommandId.PLACE_BACK));
+    place(CommandId.PLACE_FORWARD, linked);
+    place(CommandId.PLACE_FORWARD, asked);
+
+    // Another state of the files is no place, and what was ahead is still there.
+    files.edit(house, "Whole.", "Dry.");
+    files.refresh(session, house);
+    awaitUnder();
+    assertTrue(isEnabled(CommandId.PLACE_FORWARD));
+
+    // To go elsewhere from here leaves what was ahead.
+    LocalDate other = LocalDate.of(2027, 7, 14);
+    goToDate(other);
+    assertFalse(isEnabled(CommandId.PLACE_FORWARD));
+    place(CommandId.PLACE_BACK, asked);
+    place(CommandId.PLACE_FORWARD, other);
+  }
+
+  @Test
+  void theNoteIsSavedBeforeBackLeavesIt() {
+    Path note = files.write("days/2027-02-03.org", NOTE);
+    open();
+    goToDate(LocalDate.of(2027, 2, 20));
+    goToDate(TODAY);
+    HeadlessFx.run(() -> page().pane().focusPage());
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("editor", () -> fx(() -> page().pane().isEditor()));
+    HeadlessFx.run(() -> {
+      var editor = workbench.notes().editor();
+      editor.moveTo(editor.text().length());
+      editor.requestFocus();
+    });
+    type("Thaw at noon.");
+    run(CommandId.PLACE_BACK);
+    awaitDay(LocalDate.of(2027, 2, 20));
+    assertTrue(files.read(note).endsWith("Thaw at noon.\n"), "saved when the day is left");
+    assertTrue(
+        fx(() -> scene.getFocusOwner() != null && EntryWindow.isInSight(scene.getFocusOwner())),
+        "the keyboard is somewhere");
+    place(CommandId.PLACE_FORWARD, TODAY);
+  }
+
+  @Test
+  void theyAreOfTheJournalAndTheWikiOnly() {
+    files.write("days/2027-02-03.org", NOTE);
+    open();
+    goToDate(LocalDate.of(2027, 2, 20));
+    run(CommandId.SHOW_AGENDA);
+    HeadlessFx.waitUntil("elsewhere", () -> !isEnabled(CommandId.PLACE_BACK));
+    assertEquals(
+        "On the Journal and Wiki pages only",
+        fx(() -> window.commands().get(CommandId.PLACE_BACK).disabledReason().orElse("")));
+    run(CommandId.SHOW_JOURNAL);
+    awaitDay(day());
+    HeadlessFx.waitUntil("again", () -> isEnabled(CommandId.PLACE_BACK));
   }
 
   /** What another day says is read in the note of that day. */
