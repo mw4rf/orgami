@@ -42,7 +42,6 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -755,10 +754,8 @@ class JournalScenarioTest {
 
   /**
    * The sample leaves its notes out of the agenda, with an area that has {@code agenda = false}.
-   * The page of the search looks in the files of the agenda alone, so that its kind Notes is always
-   * empty there. The last line fails: the third result is missing.
+   * The page of the search finds them all the same, after the entries.
    */
-  @Disabled("the search page leaves out the notes of an area with agenda = false (M12-T10)")
   @Test
   void theSearchFindsTheNotesOutsideTheAgenda() {
     prepare();

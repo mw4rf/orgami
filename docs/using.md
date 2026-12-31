@@ -92,8 +92,9 @@ result that is selected, with its links.
   entry in the outline of its file.
 - **Escape** empties the field, then goes back to where you were.
 - **Save the View…** keeps the search as a view of the sidebar.
-- Archives and commented entries are not found, and neither are the files and the entries of the areas with
-  `agenda = false`. The Wiki and `Cmd-P` find these files by their name.
+- Archives and commented entries are not found. The entries of the areas with `agenda = false` are not
+  listed by day, nor under **Agenda** or **Tasks**; the notes are always searched, with their headings and
+  their links, and are listed under **Notes**.
 
 ## Layouts
 
