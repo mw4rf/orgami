@@ -752,3 +752,16 @@ date, on which `org-open-at-point` shows the agenda of that day (seen with the r
 Emacs in batch). `[[2027-02-03]]`: Emacs looks for a heading or a target and offers to
 create one; orgami makes the same search first, then looks for a note of that name, then
 goes to the day. On a range Emacs shows all its days; orgami goes to the first.
+
+## Carry Over (M14-T05)
+
+Not a write of its own: the bytes of `org-refile` made once for each task, in order (the
+cases `refile-file-day`, `refile-two-files-*`, `refile-two-days-day-created`, with the
+day of the date tree created first where it is missing). The place is always the last
+one where `notes.daily.entry_under` puts an entry, whatever `refile.position`
+(`org-reverse-note-order`) says. `log.refile` is followed. org-journal carries items
+over by itself when the entry of a new day is made, from the most recent earlier entry
+and by a match of the agenda; orgami does it when asked, over the notes of
+`notes.daily.carry_over_days` days, for every open keyword and never for a task that has
+SCHEDULED or DEADLINE (said of org-journal from its documentation, not verified against
+its source).
