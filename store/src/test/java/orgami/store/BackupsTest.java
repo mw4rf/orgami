@@ -1,5 +1,6 @@
 package orgami.store;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -125,6 +126,55 @@ class BackupsTest {
     }
     assertEquals(List.of(), backups(desk, OTHER));
     assertNoMutationSince(calls);
+  }
+
+  /** What the reader lists: for each content the write that gave it. */
+  private static List<Optional<String>> makers(Desk desk, Path file) {
+    return new BackupReader(desk.workspace, Optional.of(APPLICATION))
+        .backups(file).orElseThrow().stream()
+            .map(kept -> kept.madeBy().map(JournaledWrite::operation))
+            .toList();
+  }
+
+  @Test
+  void theReaderTellsWhichWriteGaveEachContentAndChangesNothing() throws FileOpsException {
+    Desk desk = new Desk(ops, 1);
+    Path made = ORG.resolve("made.org");
+    written(await(desk.coordinator.create("make", made, FIRST)));
+    written(desk.write(addLine(made, FIRST, 0, "second")));
+    twoWrites(desk);
+    memory.putFile(FILE, bytes(OLD));
+    written(desk.write(addLine("again")));
+    int calls = ops.calls().size();
+
+    // The last content replaced came from another program, and so did the first one.
+    assertEquals(
+        List.of(Optional.empty(), Optional.of("add-line"), Optional.empty()), makers(desk, FILE));
+    // The empty content before the creation is none that the file had.
+    assertEquals(List.of(Optional.of("make")), makers(desk, made));
+    assertEquals(2, backups(desk, made).size());
+    BackupReader reader = new BackupReader(desk.workspace, Optional.of(APPLICATION));
+    StoredBackup oldest = reader.backups(FILE).orElseThrow().getLast().backup();
+    assertArrayEquals(bytes(OLD), reader.read(oldest).orElseThrow());
+    memory.putFile(oldest.location(), bytes(FIRST));
+    assertEquals(Optional.empty(), reader.read(oldest), "damaged");
+    assertNoMutationSince(calls);
+  }
+
+  @Test
+  void aRenamedFileHasItsContentFromTheWriteBefore() throws FileOpsException {
+    Desk desk = new Desk(ops, 1);
+    Path made = ORG.resolve("made.org");
+    Path moved = ORG.resolve("moved.org");
+    written(await(desk.coordinator.create("make", made, FIRST)));
+    await(desk.workspace.refresh());
+    FileOperation move =
+        FileOperation.move(desk.workspace.current().files().get(made), moved).orElseThrow();
+    assertInstanceOf(
+        FileResult.Done.class, await(desk.coordinator.submit(new FileCommand(move, List.of()))));
+    written(desk.write(addLine(moved, FIRST, 0, "second")));
+    // The creation is on record under the name of then.
+    assertEquals(Optional.of(move.name()), makers(desk, moved).getFirst());
   }
 
   @Test

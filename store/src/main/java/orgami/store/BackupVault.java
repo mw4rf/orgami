@@ -72,6 +72,11 @@ final class BackupVault {
     return vault;
   }
 
+  /** The vault for {@link #list}, {@link #find} and {@link #read} only: nothing is created. */
+  static BackupVault toRead(SafetyDirectory directory, InstantSource clock) {
+    return new BackupVault(directory, clock);
+  }
+
   static String key(Path file) {
     if (!file.isAbsolute()) {
       throw new IllegalArgumentException("not an absolute path: " + file);

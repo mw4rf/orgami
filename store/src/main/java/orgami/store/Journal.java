@@ -185,6 +185,11 @@ final class Journal {
     return journal;
   }
 
+  /** The journal for {@link #read()} and {@link #readBackTo} only: nothing is created. */
+  static Journal toRead(SafetyDirectory directory, InstantSource clock) {
+    return new Journal(directory, clock, SEGMENT_LIMIT);
+  }
+
   /** The transactions without completion, in the order they started. */
   List<Begin> unfinished() {
     return List.copyOf(unfinished.values());
