@@ -94,43 +94,36 @@
     -fx-cursor: hand;
 }
 
+/* The size of the boxes of the page, whose text is larger. */
 .task-box > .box {
-    -fx-background-color: -og-text-secondary, -og-surface;
-    -fx-background-insets: 0, 1.3px;
-    -fx-background-radius: 2px, 1px;
-    -fx-padding: 3px;
-}
-
-.task-box:hover > .box {
-    -fx-background-color: -og-accent-text, -og-surface;
-}
-
-.task-box:selected > .box {
-    -fx-background-color: -og-accent, -og-accent;
-}
-
-.task-box:selected > .box > .mark {
-    -fx-background-color: -og-text-on-accent;
-}
-
-.task-box:indeterminate > .box > .mark {
-    -fx-background-color: -og-text-secondary;
+    -fx-background-radius: 0;
+    -fx-padding: 0;
+    -fx-min-width: 1.25em;
+    -fx-pref-width: 1.25em;
+    -fx-max-width: 1.25em;
+    -fx-min-height: 1.25em;
+    -fx-pref-height: 1.25em;
+    -fx-max-height: 1.25em;
 }
 
 .task-box:done {
     -fx-text-fill: -og-text-secondary;
 }
 
+.task-box:done > .text {
+    -fx-strikethrough: true;
+}
+
 .task-box:focus-visible > .box {
     -fx-background-color: -og-focus, -og-surface, -og-text-secondary, -og-surface;
-    -fx-background-insets: -3px, -1px, 0, 1.3px;
-    -fx-background-radius: 4px, 3px, 2px, 1px;
+    -fx-background-insets: -3px, -1px, 0, 1.2px;
+    -fx-background-radius: 3px, 1px, 0, 0;
 }
 
 .task-box:focus-visible:selected > .box {
     -fx-background-color: -og-focus, -og-surface, -og-accent;
     -fx-background-insets: -3px, -1px, 0;
-    -fx-background-radius: 4px, 3px, 2px;
+    -fx-background-radius: 3px, 1px, 0;
 }
 
 /* ---- The day ------------------------------------------------------------------------------- */
@@ -172,11 +165,16 @@
     -fx-background-color: transparent;
     -fx-background-insets: 0;
     -fx-background-radius: 6px;
-    -fx-text-fill: -og-text;
-    -fx-alignment: top-left;
-    -fx-graphic-text-gap: 8px;
     -fx-padding: 4px;
     -fx-cursor: hand;
+}
+
+.band-line-parts {
+    -fx-spacing: 8px;
+}
+
+.band-line .journal-row-title {
+    -fx-font-size: 1em;
 }
 
 .band-line:hover {
@@ -189,11 +187,7 @@
     -fx-background-radius: 6px, 4px;
 }
 
-.band-line:done {
-    -fx-text-fill: -og-text-secondary;
-}
-
-.band-event {
+.band-event .journal-row-title {
     -fx-font-style: italic;
 }
 

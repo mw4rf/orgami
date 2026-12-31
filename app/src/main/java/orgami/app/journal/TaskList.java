@@ -8,8 +8,10 @@ import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Skin;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.StackPane;
 import orgami.app.i18n.Messages;
 import orgami.orgcore.tree.CheckboxState;
 
@@ -105,6 +107,26 @@ final class TaskList {
       setIndeterminate(value.state() == CheckboxState.PARTIAL);
       setSelected(value.state() == CheckboxState.CHECKED);
       pseudoClassStateChanged(DONE, value.state() == CheckboxState.CHECKED);
+      draw();
+    }
+
+    @Override
+    protected Skin<?> createDefaultSkin() {
+      Skin<?> skin = super.createDefaultSkin();
+      draw();
+      return skin;
+    }
+
+    /** The box is drawn as those of a page are. */
+    private void draw() {
+      if (task == null) {
+        return;
+      }
+      getChildren().stream()
+          .filter(StackPane.class::isInstance)
+          .map(StackPane.class::cast)
+          .filter(part -> part.getStyleClass().contains("box"))
+          .forEach(box -> PagePart.BoxMark.draw(box, task.state()));
     }
 
     @Override

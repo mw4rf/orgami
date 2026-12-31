@@ -38,10 +38,8 @@ import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
 import orgami.app.journal.DayLines.EventLine;
 import orgami.app.journal.DayLines.Line;
-import orgami.app.model.DateMark;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EventRow;
-import orgami.app.theme.Icon;
 
 /**
  * The column of a day in the Journal: its number, what has a time with the line of now, and what is
@@ -55,8 +53,6 @@ final class DayColumn extends VBox {
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
   private static final PseudoClass UNDER_WAY = PseudoClass.getPseudoClass("under-way");
   private static final PseudoClass NONE_SELECTED = PseudoClass.getPseudoClass("none-selected");
-  private static final PseudoClass SOON = PseudoClass.getPseudoClass("soon");
-  private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
 
   /** What the user asks for. */
   interface Requests {
@@ -409,7 +405,7 @@ final class DayColumn extends VBox {
     }
   }
 
-  private static TextFlow words(String text, String type) {
+  static TextFlow words(String text, String type) {
     Text words = new Text(text);
     words.getStyleClass().add(type);
     TextFlow flow = new TextFlow(words);
@@ -421,7 +417,6 @@ final class DayColumn extends VBox {
   private final class EntryNode extends HBox {
     private final EntryLine line;
     private final int index;
-    private final Mark mark;
 
     EntryNode(EntryLine line, int index) {
       this.line = line;
@@ -432,9 +427,7 @@ final class DayColumn extends VBox {
       if (timed) {
         getChildren().add(time(line.time()));
       }
-      boolean task = line.row().keyword().isPresent();
-      mark = new Mark(timed, task, line.row().done(), () -> requests.toggle(line));
-      getChildren().add(mark);
+      getChildren().add(new DayMark(line, messages, () -> requests.toggle(line)));
       VBox texts = new VBox(words(line.row().plainTitle(), "journal-row-title"));
       texts.setMinWidth(0);
       if (timed) {
@@ -442,15 +435,7 @@ final class DayColumn extends VBox {
       }
       HBox.setHgrow(texts, Priority.ALWAYS);
       getChildren().add(texts);
-      line.deadline()
-          .ifPresent(date -> {
-            Label label = new Label(date.text(), Icon.DEADLINE.node());
-            label.getStyleClass().add("journal-row-deadline");
-            label.setMinWidth(USE_PREF_SIZE);
-            label.pseudoClassStateChanged(SOON, date.tone() == DateMark.Tone.SOON);
-            label.pseudoClassStateChanged(OVERDUE, date.tone() == DateMark.Tone.OVERDUE);
-            getChildren().add(label);
-          });
+      line.deadline().map(DayMark::deadline).ifPresent(getChildren()::add);
       pseudoClassStateChanged(DONE, line.row().done());
       say(false);
       setOnMouseClicked(this::clicked);
@@ -511,56 +496,6 @@ final class DayColumn extends VBox {
     time.getStyleClass().add("journal-row-time");
     time.setMinWidth(USE_PREF_SIZE);
     return time;
-  }
-
-  /** The state of a task, round beside a time and square under To do; else only a place. */
-  private final class Mark extends StackPane {
-    private final Runnable act;
-    private final boolean task;
-    private final boolean done;
-
-    Mark(boolean timed, boolean task, boolean done, Runnable act) {
-      this.act = act;
-      this.task = task;
-      this.done = done;
-      getStyleClass()
-          .addAll("day-mark", !task ? "day-mark-none" : timed ? "day-mark-round" : "day-mark-box");
-      if (!task) {
-        Region dot = new Region();
-        dot.getStyleClass().add("day-mark-dot");
-        getChildren().add(dot);
-        return;
-      }
-      if (done) {
-        getStyleClass().add("day-mark-done");
-        getChildren().add(Icon.CHECK.node());
-      }
-      setPickOnBounds(true);
-      setAccessibleRole(AccessibleRole.CHECK_BOX);
-      setAccessibleText(messages.text(done ? "row.done.unmark" : "row.done.mark"));
-      setOnMouseClicked(event -> {
-        event.consume();
-        if (event.getButton() == MouseButton.PRIMARY) {
-          act.run();
-        }
-      });
-    }
-
-    @Override
-    public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
-      return attribute == AccessibleAttribute.SELECTED
-          ? done
-          : super.queryAccessibleAttribute(attribute, parameters);
-    }
-
-    @Override
-    public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
-      if (task && action == AccessibleAction.FIRE) {
-        act.run();
-      } else {
-        super.executeAccessibleAction(action, parameters);
-      }
-    }
   }
 
   /** An event of the calendar of the system, on the surface that such events have everywhere. */

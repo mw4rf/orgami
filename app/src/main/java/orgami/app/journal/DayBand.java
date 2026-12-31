@@ -3,7 +3,7 @@ package orgami.app.journal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Optional;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -19,6 +19,7 @@ import orgami.app.journal.DayLines.EventLine;
 import orgami.app.links.WorkspaceLinks;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
+import orgami.app.model.ListItem.EventRow;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
@@ -215,51 +216,28 @@ public final class DayBand {
   }
 
   private Button row(EntryLine line) {
-    Button row = row(line.time(), line.row().plainTitle(), line.row().description());
+    Button row =
+        new BandLine(
+            line.time(),
+            new DayMark(line),
+            line.row().plainTitle(),
+            line.row().description(),
+            line.deadline());
     row.pseudoClassStateChanged(DONE, line.row().done());
     row.setOnAction(_ -> owner.goTo(line.entry(), day));
     return row;
   }
 
   private Button row(EventLine line) {
-    Button row = row(line.row().time(), line.row().title(), line.row().description());
+    // An event has no mark in the Journal either.
+    Region room = new Region();
+    room.getStyleClass().add("day-mark");
+    EventRow event = line.row();
+    Button row =
+        new BandLine(event.time(), room, event.title(), event.description(), Optional.empty());
     row.getStyleClass().add("band-event");
-    row.setOnAction(_ -> owner.showEvent(line.row().event(), row));
+    row.setOnAction(_ -> owner.showEvent(event.event(), row));
     return row;
-  }
-
-  private Button row(String time, String title, String description) {
-    Label at = new Time(time);
-    at.getStyleClass().add(time.isEmpty() ? "band-no-time" : "band-time");
-    at.setMinWidth(Region.USE_PREF_SIZE);
-    Button row = new Button(title, at);
-    row.getStyleClass().add("band-line");
-    row.setMinWidth(0);
-    row.setWrapText(true);
-    row.setMaxWidth(Double.MAX_VALUE);
-    row.setMnemonicParsing(false);
-    row.setAccessibleText(
-        Stream.of(time, description)
-            .filter(text -> !text.isEmpty())
-            .distinct()
-            .reduce((one, other) -> one + ", " + other)
-            .orElse(""));
-    return row;
-  }
-
-  /** The time of a line, or the room for one: the titles start at the same place. */
-  private static final class Time extends Label {
-    /** What most times take with the margins of the label, in sizes of its text. */
-    private static final double WIDTH = 3.9;
-
-    Time(String text) {
-      super(text);
-    }
-
-    @Override
-    protected double computePrefWidth(double height) {
-      return Math.max(super.computePrefWidth(height), Math.ceil(WIDTH * getFont().getSize()));
-    }
   }
 
   /** To be called again once the links of a state are found. */

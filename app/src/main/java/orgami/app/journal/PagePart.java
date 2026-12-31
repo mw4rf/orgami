@@ -1,6 +1,5 @@
 package orgami.app.journal;
 
-import java.util.Optional;
 import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -60,24 +59,27 @@ record PagePart(Kind kind, Node node, Node ringed, Runnable act) {
     BoxMark(CheckboxState state, String spoken, Runnable act) {
       this.state = state;
       this.act = act;
-      getStyleClass().add("page-box");
-      switch (state) {
-        case EMPTY -> {}
-        case CHECKED -> getStyleClass().add("page-box-checked");
-        case PARTIAL -> getStyleClass().add("page-box-partial");
-      }
-      icon().ifPresent(getChildren()::add);
+      draw(this, state);
       setPickOnBounds(true);
       setAccessibleRole(AccessibleRole.CHECK_BOX);
       setAccessibleText(spoken);
     }
 
-    private Optional<Node> icon() {
-      return switch (state) {
-        case EMPTY -> Optional.empty();
-        case CHECKED -> Optional.of(Icon.CHECK.node());
-        case PARTIAL -> Optional.of(Icon.REMOVE.node());
-      };
+    /** Draws a box in a state, in place of what it had. */
+    static void draw(StackPane box, CheckboxState state) {
+      box.getStyleClass().removeAll("page-box", "page-box-checked", "page-box-partial");
+      box.getStyleClass().add("page-box");
+      switch (state) {
+        case EMPTY -> box.getChildren().clear();
+        case CHECKED -> {
+          box.getStyleClass().add("page-box-checked");
+          box.getChildren().setAll(Icon.CHECK.node());
+        }
+        case PARTIAL -> {
+          box.getStyleClass().add("page-box-partial");
+          box.getChildren().setAll(Icon.REMOVE.node());
+        }
+      }
     }
 
     @Override

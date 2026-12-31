@@ -165,7 +165,7 @@
     -fx-fill: -og-text-secondary;
 }
 
-.journal-row:done .journal-row-title {
+.journal-row:done .journal-row-title, .band-line:done .journal-row-title {
     -fx-strikethrough: true;
     -fx-fill: -og-text-secondary;
 }
@@ -229,7 +229,7 @@
     -fx-background-color: -og-accent, -og-accent;
 }
 
-.journal-row > .day-mark-done, .journal-row:under-way > .day-mark-done {
+.day-mark.day-mark-done, .journal-row:under-way > .day-mark-done {
     -og-icon: -og-text-on-accent;
     -fx-background-color: -og-accent, -og-accent;
 }

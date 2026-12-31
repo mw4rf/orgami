@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
 import javafx.event.Event;
@@ -35,6 +37,7 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
 import javafx.scene.layout.Region;
+import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
@@ -70,6 +73,21 @@ import orgami.store.WritePolicy;
 @ExtendWith(HeadlessFx.class)
 class AgendaPageTest {
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
+
+  /** Invented: what has no time on the day. */
+  private static final String DUE =
+      """
+      * TODO Send the statement of the account
+      DEADLINE: <2026-12-04 Fri -5d>
+      * TODO Pay the glazier
+      DEADLINE: <2026-11-30 Mon>
+      * TODO Oil the gate
+      SCHEDULED: <2026-11-28 Sat>
+      * DONE Fetch the keys
+      SCHEDULED: <2026-12-02 Wed 08:00>
+      * Market
+      <2026-12-02 Wed 17:00>
+      """;
 
   /** Invented. */
   private static final String HOUSE =
@@ -435,6 +453,16 @@ class AgendaPageTest {
     assertEquals(List.of("Sunday 6 December 2026"), texts("day-heading-text"));
   }
 
+  /** The box of a task is that of a page: its last style, and whether its text is struck. */
+  private static List<String> drawn(CheckBox task) {
+    Node box = task.lookup(".page-box");
+    assertEquals(
+        box.getStyleClass().contains("page-box-checked"), box.lookup(".icon") != null, "the mark");
+    return List.of(
+        box.getStyleClass().getLast(),
+        Boolean.toString(((Text) task.lookup(".text")).isStrikethrough()));
+  }
+
   private List<String> tasks() {
     return fx(() ->
         inSight()
@@ -452,6 +480,8 @@ class AgendaPageTest {
         List.of("Scheduled Wednesday 2 December 2026 9:30–11:00"), texts("page-date"), "once");
     assertEquals(List.of("Way to the yard", "Height of the rails", "Measure the kitchen"), tasks());
     assertTrue(fx(() -> task("Way to the yard").isSelected()));
+    assertEquals(List.of("page-box-checked", "true"), fx(() -> drawn(task("Way to the yard"))));
+    assertEquals(List.of("page-box", "false"), fx(() -> drawn(task("Height of the rails"))));
     HeadlessFx.waitUntil("links", () -> texts("page-link").size() == 3);
     assertEquals(
         List.of("Choose the tiles", "The roof", "Plan of the lake room"), texts("page-link"));
@@ -724,6 +754,64 @@ class AgendaPageTest {
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
   }
 
+  /** One rule says what the mark of an entry is, on both pages. */
+  @Test
+  void theLinesOfTheBandHaveTheMarksOfTheJournal() {
+    files.write("due.org", DUE);
+    preferences("");
+    open(1000, 900);
+    List<List<String>> journal = marks("journal-row");
+    assertEquals(8, journal.size());
+    show(CommandId.SHOW_AGENDA);
+    show(CommandId.SHOW_MONTH);
+    openDay(TODAY);
+    Snapshots.save("agenda-band-marks", scene);
+    List<List<String>> lines = marks("band-line");
+    assertEquals(journal, lines);
+    assertTrue(lines.contains(List.of("Oil the gate", "day-mark-box", "", "")), "" + lines);
+    assertEquals(
+        List.of("overdue", "soon"),
+        lines.stream().map(List::getLast).filter(text -> !text.isEmpty()).sorted().toList());
+  }
+
+  /** The title of each line, the last style of its mark, the text of its deadline and its tone. */
+  private List<List<String>> marks(String line) {
+    return fx(() ->
+        EntryWindow.all(scene.getRoot())
+            .filter(node -> node.getStyleClass().contains(line))
+            .map(node -> {
+              Label due = (Label) node.lookup(".journal-row-deadline");
+              return List.of(
+                  ((Text) node.lookup(".journal-row-title")).getText(),
+                  node.lookup(".day-mark").getStyleClass().getLast(),
+                  due == null ? "" : due.getText(),
+                  due == null
+                      ? ""
+                      : due.getPseudoClassStates().stream()
+                          .map(PseudoClass::getPseudoClassName)
+                          .filter(Set.of("soon", "overdue")::contains)
+                          .collect(Collectors.joining()));
+            })
+            .toList());
+  }
+
+  @Test
+  void theLineUnderTheMonthNamesTheNoteOfTheOpenDay() {
+    openMonth();
+    assertEquals("", text(".status-file"));
+    openDay(TODAY);
+    assertEquals("2026-12-02.org", text(".status-file"));
+    assertEquals("Saved", text(".status-text"));
+    openDay(TODAY.plusDays(1));
+    assertEquals("", text(".status-file"), "it has no note");
+    assertEquals("", text(".status-text"));
+    openDay(TODAY);
+    assertEquals("2026-12-02.org", text(".status-file"));
+    type(KeyCode.ESCAPE);
+    assertEquals("", text(".status-file"));
+    assertEquals("", text(".status-text"));
+  }
+
   @Test
   void theBandHasTheHeightOfItsContentUpToItsLimit() {
     files.write("days/2026-12-03.org", "Rain.\n");
@@ -903,6 +991,7 @@ class AgendaPageTest {
   @CsvSource({"1000, ENGLISH", "760, ENGLISH", "1000, FRENCH"})
   void images(double width, Language language) {
     messages = Messages.load(language);
+    files.write("due.org", DUE);
     preferences("");
     open(width, 700);
     show(CommandId.SHOW_AGENDA);
