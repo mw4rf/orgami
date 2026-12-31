@@ -259,17 +259,15 @@ public final class PastSearch implements AutoCloseable {
     if (file.isEmpty() || after.isEmpty()) {
       return Optional.empty();
     }
-    Optional<Version> before = Optional.empty();
-    for (String parent : commit.parents()) {
-      Optional<Version> one = version(parent, formerPath);
-      if (one.isEmpty() || one.get().occurrences() == after.get().occurrences()) {
-        return Optional.empty();
-      }
-      before = before.or(() -> one);
+    // Git names a merge only if the count differs from that of each parent: any of them will do.
+    Optional<Version> before =
+        commit.parents().isEmpty()
+            ? Optional.of(new Version(new NotePlace.InCommit(commit.id(), formerPath), List.of()))
+            : version(commit.parents().getFirst(), formerPath);
+    if (before.isEmpty()) {
+      return Optional.empty();
     }
-    Version former =
-        before.orElseGet(
-            () -> new Version(new NotePlace.InCommit(commit.id(), formerPath), List.of()));
+    Version former = before.get();
     int more = after.get().occurrences() - former.occurrences();
     if (more == 0) {
       return Optional.empty();

@@ -95,6 +95,28 @@ class PastSearchTest {
     assertEquals(List.of(passage), added.passages());
   }
 
+  /** Both machines change the note, so the one that merges has a text that neither had. */
+  @Test
+  void aMergeThatOnlyPutsTogetherIsNotOneMore() throws Exception {
+    Path there = story.there;
+    story.git(there, "pull", "--quiet", "--ff-only");
+    write(there, "notes/garden.org", VersionsStory.GARDEN + "a\nb\nc\nA zeppelin.\n");
+    story.commit(there, at(5, 8), "a base");
+    story.git(there, "push", "--quiet");
+    story.git(here, "pull", "--quiet", "--ff-only");
+    write(here, "notes/garden.org", "# First\n" + VersionsStory.GARDEN + "a\nb\nc\nA zeppelin.\n");
+    story.commit(here, at(6, 8), "above");
+    write(there, "notes/garden.org", VersionsStory.GARDEN + "a\nb\nc\n");
+    String gone = story.commit(there, at(6, 9), "below");
+    story.git(there, "push", "--quiet");
+    story.git(here, "fetch", "--quiet");
+    story.dated(here, at(6, 10), "merge", "--quiet", "--no-edit", "origin/main");
+
+    List<Found> found = all("zeppelin");
+    assertEquals(List.of(Turn.REMOVED, Turn.ADDED), found.stream().map(Found::turn).toList());
+    assertEquals(gone, found.getFirst().commit().id());
+  }
+
   @Test
   void aDeletedNoteGivesItsWords() throws Exception {
     List<Found> found = all("will not stay");
