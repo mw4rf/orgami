@@ -9,10 +9,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import javafx.event.EventType;
 import javafx.scene.control.ListView;
+import javafx.scene.input.InputMethodEvent;
+import javafx.scene.input.InputMethodHighlight;
+import javafx.scene.input.InputMethodTextRun;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -451,6 +455,227 @@ class CompletionTest {
     awaitLabels("Herons");
     enter();
     awaitText("See [[file:notes/herons.org][Herons]] x\n");
+  }
+
+  // --- A link right after another one -------------------------------------------
+
+  /** Presses the key that takes a suggestion and types on, before anything else can happen. */
+  private void takeAndType(String text) {
+    HeadlessFx.run(() -> {
+      fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, KeyCode.ENTER);
+      fire(KeyEvent.KEY_TYPED, "\r", KeyCode.UNDEFINED);
+      typeNow(text);
+    });
+  }
+
+  private void typeNow(String text) {
+    text.chars()
+        .mapToObj(Character::toString)
+        .forEach(letter -> {
+          fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, KeyCode.UNDEFINED);
+          fire(KeyEvent.KEY_TYPED, letter, KeyCode.UNDEFINED);
+        });
+  }
+
+  /** Brackets that close by themselves make a link of what is typed, before it is finished. */
+  private static final String PAIRS = "[editor]\nauto_pair = true\n";
+
+  private static final String HERONS = "[[file:notes/herons.org][Herons]]";
+  private static final String OF_SHELVES = "[[file:notes/shelves.org][Shelves]]";
+
+  /** With other words that are not saved, and without; between two links, and with none. */
+  @ParameterizedTest
+  @CsvSource({
+    "'', ' and ', true", "'', ' and ', false", "'', '', true", "'', '', false",
+    "'more ', ' and ', true", "'more ', ' and ', false", "'more ', '', true", "'more ', '', false"
+  })
+  void aLinkIsOfferedRightAfterAnotherOne(String unsaved, String between, boolean pairs) {
+    open("See | x\n", PLAIN + "[editor]\nauto_pair = " + pairs + "\n");
+    note.typeKeys(unsaved + "[[her");
+    awaitLabels("Herons");
+    takeAndType(between + "[[shel");
+    HeadlessFx.waitUntil("first", () -> note.text().contains(HERONS));
+    awaitLabels("Shelves");
+    enter();
+    awaitText("See " + unsaved + HERONS + between + OF_SHELVES + " x\n");
+    assertEquals(
+        ("See " + unsaved + HERONS + between + OF_SHELVES).length(), note.caret().column());
+  }
+
+  @ParameterizedTest
+  @EnumSource(Keymap.class)
+  void eachKeyMapOffersALinkRightAfterAnotherOne(Keymap keymap) {
+    open("|\n", PLAIN + PAIRS + "keymap = \"" + keymap.name().toLowerCase(Locale.ROOT) + "\"\n");
+    if (keymap == Keymap.VIM) {
+      note.typeKeys("i");
+    }
+    note.typeKeys("[[her");
+    awaitLabels("Herons");
+    takeAndType(" and [[shel");
+    awaitLabels("Shelves");
+    enter();
+    awaitText(HERONS + " and " + OF_SHELVES + "\n");
+  }
+
+  /** A letter with its accent is not finished yet: the link waits for it. */
+  @Test
+  void aLinkIsWrittenOnceTheNextLetterIsComposed() {
+    open("|\n", PLAIN + PAIRS);
+    note.typeKeys("[[her");
+    awaitLabels("Herons");
+    HeadlessFx.run(() -> {
+      fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, KeyCode.ENTER);
+      fire(KeyEvent.KEY_TYPED, "\r", KeyCode.UNDEFINED);
+      compose("^", "");
+    });
+    settle();
+    assertEquals("\n", note.text());
+    HeadlessFx.run(() -> compose("", "\u00ea"));
+    awaitText(HERONS + "\u00ea\n");
+  }
+
+  private void compose(String composed, String committed) {
+    note.control()
+        .fireEvent(
+            new InputMethodEvent(
+                InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+                composed.isEmpty()
+                    ? List.of()
+                    : List.of(
+                        new InputMethodTextRun(composed, InputMethodHighlight.UNSELECTED_RAW)),
+                committed,
+                composed.length()));
+  }
+
+  /** Neither list is there yet when its suggestion is taken. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void twoLinksAreTakenBeforeTheirLists(boolean pairs) {
+    open("See | x\n", PLAIN + "[editor]\nauto_pair = " + pairs + "\n");
+    note.typeKeys("[[");
+    awaitLabels("Herons", "Shelves");
+    HeadlessFx.run(() -> typeNow("shel"));
+    takeAndType(" and [[");
+    HeadlessFx.waitUntil("second list", () -> labels().size() == 2);
+    HeadlessFx.run(() -> typeNow("her"));
+    takeAndType(" too");
+    awaitText("See " + OF_SHELVES + " and " + HERONS + " too x\n");
+  }
+
+  /** The first one needs an identifier in this file, which is saved for it. */
+  @ParameterizedTest
+  @CsvSource({"'', true", "'', false", "'more ', true", "'more ', false"})
+  void aLinkIsOfferedWhileTheTextIsSavedForAnotherOne(String unsaved, boolean pairs) {
+    open("* Two\nHere.\n* One\nSee |", WITH_ID + "[editor]\nauto_pair = " + pairs + "\n");
+    note.typeKeys(unsaved + "[[*two");
+    awaitLabels("Two");
+    takeAndType(" and [[*acorn");
+    String link = "[[id:" + NEW + "][Two]]";
+    HeadlessFx.waitUntil("first", () -> note.text().contains(link));
+    awaitLabels("Acorn");
+    assertTrue(
+        note.text()
+            .startsWith(
+                "* Two\n" + DRAWER + "Here.\n* One\nSee " + unsaved + link + " and [[*acorn"),
+        note.text());
+    assertEquals(List.of(), note.banners());
+  }
+
+  /** The save adds the last line break, so that the line of the link is another one. */
+  @Test
+  void theListStaysWhileTheTextIsSaved() {
+    open("* One\nSee |", PLAIN + PAIRS);
+    note.typeKeys("[[her");
+    awaitLabels("Herons");
+    note.run(CommandId.SAVE);
+    HeadlessFx.waitUntil("saved", () -> !NoteWindow.fx(() -> note.editor().isModified()));
+    settle();
+    assertEquals("* One\nSee [[her]]\n", note.text());
+    awaitLabels("Herons");
+    note.typeKeys("o");
+    settle();
+    awaitLabels("Herons");
+    enter();
+    awaitText("* One\nSee " + HERONS + "\n");
+  }
+
+  @Test
+  void aLinkIsOfferedBeforeAnotherOneOfItsLine() {
+    open("See | and [[https://example.org/][this]].\n", PLAIN + PAIRS);
+    HeadlessFx.run(() -> typeNow("[[her"));
+    awaitLabels("Herons");
+    enter();
+    awaitText("See " + HERONS + " and [[https://example.org/][this]].\n");
+  }
+
+  @Test
+  void whatIsTypedOnStaysBehindALinkThatCannotBeWritten() throws IOException {
+    open("* Two\nHere.\n* One\nSee |.\n", WITH_ID);
+    note.typeKeys("more [[*two");
+    awaitLabels("Two");
+    assertTrue(files.root().toFile().setWritable(false));
+    try {
+      takeAndType(" and [[*acorn");
+      HeadlessFx.waitUntil("told", () -> !note.banners().isEmpty());
+      awaitText("* Two\nHere.\n* One\nSee more [[*two and [[*acorn.\n");
+      awaitLabels("Acorn");
+    } finally {
+      assertTrue(files.root().toFile().setWritable(true));
+    }
+  }
+
+  /** The first letters create the note, whose text comes while the link is typed. */
+  @Test
+  void theListStaysWhileTheNoteIsCreated() {
+    files.write("journal/x.org", "x\n");
+    open("|\n", PLAIN + PAIRS);
+    note.run(CommandId.SHOW_DAY_NOTE);
+    String missing = note.messages.text("note-editor.missing.title");
+    note.awaitSaid("note-editor.missing.title");
+    HeadlessFx.waitUntil("ready", () -> note.editor().focusedProperty().get());
+    HeadlessFx.run(() -> typeNow("[[her"));
+    HeadlessFx.waitUntil("created", () -> !note.says(missing));
+    awaitLabels("Herons");
+    note.typeKeys("o");
+    settle();
+    awaitLabels("Herons");
+    enter();
+    HeadlessFx.waitUntil("link", () -> note.text().endsWith("herons.org][Herons]]"));
+  }
+
+  @Test
+  void theNoteIsLeftOnceTheLinkIsWritten() {
+    open("See |.\n", PLAIN + PAIRS);
+    note.typeKeys("[[her");
+    awaitLabels("Herons");
+    HeadlessFx.run(() -> {
+      fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, KeyCode.ENTER);
+      note.workbench.notes().leave(() -> {});
+    });
+    HeadlessFx.waitUntil("left", () -> note.editor().passage().isEmpty());
+    note.assertFile("See " + HERONS + ".\n");
+    note.close();
+    note = null;
+  }
+
+  @Test
+  void fiftyLinksInARowAreAllOffered() {
+    open("|\n", PLAIN + PAIRS);
+    StringBuilder expected = new StringBuilder();
+    note.typeKeys("[[her");
+    for (int i = 0; i < 50; i++) {
+      boolean herons = i % 2 == 0;
+      awaitLabels(herons ? "Herons" : "Shelves");
+      // Now and then a save is under way.
+      if (i % 5 == 0) {
+        HeadlessFx.run(note.window.commands().get(CommandId.SAVE)::run);
+      }
+      expected.append(herons ? HERONS : OF_SHELVES).append(", ");
+      takeAndType(", [[" + (herons ? "shel" : "her"));
+    }
+    awaitLabels("Herons");
+    enter();
+    awaitText(expected + HERONS + "\n");
   }
 
   // --- The list --------------------------------------------------------------

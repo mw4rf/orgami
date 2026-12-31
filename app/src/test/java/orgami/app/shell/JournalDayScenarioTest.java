@@ -440,7 +440,6 @@ class JournalDayScenarioTest {
     at.write(" The panes are in [[lake room");
     HeadlessFx.waitUntil("the note", () -> suggestions().equals(List.of("Plan of the lake room")));
     at.type(KeyCode.ENTER);
-    awaitWritten("][Plan of the lake room]]");
     at.write(". To be measured [[tomorrow");
     HeadlessFx.waitUntil("the day", () -> !suggestions().isEmpty());
     assertEquals("Wednesday 3 February 2027", suggestions().getFirst());

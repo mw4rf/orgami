@@ -1057,7 +1057,9 @@ final class NoteActions {
   }
 
   private void goOn() {
-    if (!isOpen() || !editor.isModified()) {
+    if (editor.isWritingLink()) {
+      editor.afterLinks(this::goOn);
+    } else if (!isOpen() || !editor.isModified()) {
       Runnable then = next;
       next = null;
       forget();
