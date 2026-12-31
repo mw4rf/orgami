@@ -408,6 +408,9 @@ public final class FoundPage {
           found = answer.rows();
           said = new FoundWords(messages, wanted.state().today(), wanted.state().content().roots());
           showRows(answer.selected());
+          if (saving.isOpen()) {
+            saving.setNotice(ofView());
+          }
           if (opens) {
             opens = false;
             open();
@@ -701,8 +704,26 @@ public final class FoundPage {
   /** Asks for the name of the view that the search becomes. */
   public void startSaving() {
     if (savable.get()) {
-      saving.open(kind.get() == SearchKind.LINKS ? messages.text("search.page.save.links") : "");
+      saving.open(ofView());
     }
+  }
+
+  /** Says what the view will have if that is not all that is in sight. */
+  private String ofView() {
+    if (kind.get() == SearchKind.LINKS) {
+      return messages.text("search.page.save.links");
+    }
+    List<FoundRow> rows = found.of(kind.get());
+    long listed = rows.stream().filter(this::isListed).count();
+    return listed == rows.size()
+        ? ""
+        : messages.text(listed == 0 ? "search.page.save.files.none" : "search.page.save.files");
+  }
+
+  /** Whether a view can have a result: neither a file nor what is in an area out of the lists. */
+  private boolean isListed(FoundRow row) {
+    return row.entry().isPresent()
+        && asked.state().content().listed().file(row.file().file().path()).isPresent();
   }
 
   /**

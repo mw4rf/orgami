@@ -23,6 +23,7 @@ public final class SearchSaving extends VBox {
   private final ObservableBooleanValue savable;
   private final TextField name = new SpokenField();
   private final Label problem = new Label();
+  private String notice = "";
   private Predicate<String> isTaken = _ -> false;
   private BiConsumer<String, Consumer<String>> onSave = (_, _) -> {};
 
@@ -78,12 +79,21 @@ public final class SearchSaving extends VBox {
   /**
    * Asks for a name.
    *
-   * @param notice what is to know of the view, or nothing
+   * @param value what is to know of the view, or nothing
    */
-  public void open(String notice) {
+  public void open(String value) {
     show(true);
-    tell(notice);
+    notice = value;
+    tell(value);
     name.requestFocus();
+  }
+
+  /** Says something else of the view, unless there is a problem to tell. */
+  public void setNotice(String value) {
+    if (isOpen() && problem.getText().equals(notice)) {
+      tell(value);
+    }
+    notice = value;
   }
 
   public void close() {
@@ -94,6 +104,7 @@ public final class SearchSaving extends VBox {
     if (value != isVisible()) {
       name.clear();
     }
+    notice = "";
     tell("");
     name.setDisable(false);
     setVisible(value);

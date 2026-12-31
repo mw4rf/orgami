@@ -36,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -799,6 +800,41 @@ class FoundPageTest {
         files.read(files.preferencesFile()));
     awaitList(workbench.list().list());
     assertEquals(before, onDisk());
+  }
+
+  @ParameterizedTest
+  @EnumSource(Language.class)
+  void theRowOfTheNameSaysWhatTheViewCannotHave(Language language) {
+    messages = Messages.load(language);
+    withPond();
+    open(1000, 700);
+    // Every result is an entry of the lists.
+    write(":garden:");
+    run(CommandId.SEARCH_NOTES);
+    run(CommandId.SAVE_SEARCH);
+    assertEquals(List.of(), texts("save-problem"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    write("pond");
+    run(CommandId.SEARCH_NOTES);
+    run(CommandId.SAVE_SEARCH);
+    String some = messages.text("search.page.save.files");
+    assertEquals(List.of(some), texts("save-problem"));
+    Snapshots.save("search-page-save-files-" + language.name().toLowerCase(Locale.ROOT), scene);
+    run(CommandId.SEARCH_TASKS);
+    run(CommandId.SAVE_SEARCH);
+    assertEquals(List.of(), texts("save-problem"));
+
+    // The same results, of which the lists have none any more; the row stays open.
+    run(CommandId.SEARCH_NOTES);
+    run(CommandId.SAVE_SEARCH);
+    assertEquals(List.of(some), texts("save-problem"));
+    preferences(
+        "", "[[workspace.area]]\nname = \"Notes\"\npaths = [\"notes/**\"]\nagenda = false\n");
+    session.refresh();
+    HeadlessFx.waitUntil(
+        "none",
+        () -> texts("save-problem").equals(List.of(messages.text("search.page.save.files.none"))));
   }
 
   // --- To be looked at -----------------------------------------------------------------
