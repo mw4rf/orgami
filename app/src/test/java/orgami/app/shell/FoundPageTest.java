@@ -411,6 +411,99 @@ class FoundPageTest {
     assertEquals(SearchKind.LINKS, fx(() -> page().kindProperty().get()));
   }
 
+  /**
+   * An area that is no agenda keeps its entries out of the lists, not its notes out of a search.
+   */
+  @Test
+  void theNotesOfAnAreaOutOfTheAgendaAreFound() {
+    withPond();
+    Path fish =
+        files.write(
+            "notes/fish.org",
+            """
+            #+title: Fish
+            They need a deep [[file:pond.org][pond]].
+            * TODO Buy fish for the pond :garden:
+            SCHEDULED: <2026-12-02 Wed 09:00>
+            * Food
+            As the [[file:birds.org][birds of the pond]] have.
+            * COMMENT The old pond
+            """);
+    files.write("notes/days/2026-12-01.org", "Ice on the pond.\n");
+    files.write("notes/old.org_archive", "* The pond of last year\n");
+    files.write(
+        "other/plan.org", "See [[file:../notes/pond.org][the pond]].\n* A pond elsewhere\n");
+    preferences(
+        "",
+        """
+        [[workspace.area]]
+        name = "Notes"
+        paths = ["notes/**", "other/**"]
+        agenda = false
+        """);
+    open(1000, 700);
+    List<String> before = onDisk();
+    List<String> entries =
+        List.of(
+            "Visit of the pond with the neighbours",
+            "Send the pond plan",
+            "Measure the pond",
+            "Order pond liner",
+            "Ideas for the pond");
+    List<String> notes =
+        List.of(
+            "birds.org",
+            "2026-12-01.org",
+            "fish.org",
+            "Buy fish for the pond",
+            "Food",
+            "pond.org",
+            "Shape of the pond",
+            "Choose the pond plants");
+    write("pond");
+    assertEquals(Stream.concat(entries.stream(), notes.stream()).toList(), titles());
+    assertTrue(
+        fx(() ->
+            page().list().getItems().stream()
+                .skip(entries.size())
+                .allMatch(row -> row.group() instanceof FoundRow.Notes)));
+
+    run(CommandId.SEARCH_AGENDA);
+    assertEquals(entries.subList(0, 2), titles());
+    run(CommandId.SEARCH_TASKS);
+    assertEquals(List.of("Send the pond plan", "Measure the pond", "Order pond liner"), titles());
+    run(CommandId.SEARCH_LINKS);
+    assertEquals(
+        List.of("Visit of the pond with the neighbours", "birds.org", "fish.org", "Food"),
+        titles());
+    run(CommandId.SEARCH_NOTES);
+    assertEquals(notes, titles());
+
+    // What is selected is followed in a note as in any file.
+    choose("Food");
+    files.write(
+        fish,
+        files
+            .read(fish)
+            .replace("* Food", "* Pond snails\n* Food")
+            .getBytes(StandardCharsets.UTF_8));
+    files.refresh(session, fish);
+    HeadlessFx.waitUntil("changed", () -> titles().contains("Pond snails"));
+    assertEquals("Food", selected());
+
+    write("fish");
+    run(CommandId.SEARCH_NOTES);
+    choose("fish.org");
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "note in the Wiki",
+        () ->
+            fx(() ->
+                workbench.wikiView().getScene() != null
+                    && workbench.wikiView().file().equals(Optional.of(fish))));
+    assertEquals(before, onDisk());
+  }
+
   @Test
   void theSelectionStaysWhenTheFilesChange() {
     withPond();

@@ -398,7 +398,9 @@ public final class FoundPage {
             new Answer(
                 FoundRows.find(wanted.text(), wanted.filter(), wanted.state(), messages, before),
                 entry.flatMap(one ->
-                    EntryMatches.between(List.of(one), wanted.state().content().listedFiles())
+                    EntryMatches.between(
+                            List.of(one),
+                            wanted.state().content().outline(one.file().path()).stream().toList())
                         .now(one))),
         answer -> {
           busy = false;

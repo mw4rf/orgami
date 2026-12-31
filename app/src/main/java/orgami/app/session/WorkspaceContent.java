@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
@@ -116,6 +117,21 @@ public final class WorkspaceContent {
     return listedFiles;
   }
 
+  /**
+   * Returns the outlines of {@link #listed} and of some other files, archives included if they are
+   * among them, in the order of {@link #listedFiles}. A file that is unknown is left out.
+   */
+  public List<FileOutline> listedFilesAnd(Set<Path> others) {
+    return others.stream().allMatch(file -> listed.file(file).isPresent())
+        ? listedFiles
+        : places.inOrder(
+            index.files().stream()
+                .map(FileIndex::outline)
+                .filter(file ->
+                    others.contains(file.file().path())
+                        || listed.file(file.file().path()).isPresent()));
+  }
+
   /** Returns the agenda of {@link #listedFiles}. */
   public AgendaSource agenda() {
     return agenda;
@@ -188,8 +204,14 @@ public final class WorkspaceContent {
 
     /** The index gives the files in the order of the paths, which this sort keeps. */
     List<FileOutline> inOrder(WorkspaceIndex listed) {
-      return listed.files().stream()
-          .map(FileIndex::outline)
+      return inOrder(listed.files().stream().map(FileIndex::outline));
+    }
+
+    /**
+     * @param files in the order of the paths
+     */
+    List<FileOutline> inOrder(Stream<FileOutline> files) {
+      return files
           .sorted(
               Comparator.comparingInt(
                   file -> roots.indexOf(root(file.file().path()).orElseThrow())))

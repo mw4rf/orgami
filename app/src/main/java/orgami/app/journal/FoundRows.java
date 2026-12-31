@@ -22,9 +22,12 @@ import orgami.app.model.Filter;
 import orgami.app.model.ListItem.Notice;
 import orgami.app.model.ViewRows;
 import orgami.app.session.SessionState;
+import orgami.app.session.WorkspaceContent;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.links.FoundLink;
+import orgami.engine.notes.Note;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
@@ -35,6 +38,7 @@ import orgami.engine.query.GroupKey;
 import orgami.engine.query.LinkMatcher;
 import orgami.engine.query.ParsedQuery;
 import orgami.engine.query.Query;
+import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
 import orgami.engine.query.TagGroups;
 import orgami.engine.view.ViewEvaluator;
@@ -52,7 +56,11 @@ import orgami.orgcore.timestamp.OrgTimestamp;
  * before its headings. The entries are those that the same query finds in a view: {@link
  * ViewEvaluator} finds them. Files are found too, by {@link FileMatcher}: those in the folders of
  * the notes, and for {@link SearchKind#LINKS} alone the others that have a link that matches before
- * their first headline. Immutable.
+ * their first headline.
+ *
+ * <p>The notes are searched even if their area is kept out of the lists. Their headings are then no
+ * entries of a list: they are found as a part of their note, with no day and no task among them.
+ * Immutable.
  *
  * @param text the query, in the search language
  * @param problems why a query that is valid cannot be answered, such as one about projects while
@@ -122,15 +130,31 @@ record FoundRows(
                     .map(Notice::text)
                     .toList();
     Map<FileOutline, List<FoundLink>> links = new IdentityHashMap<>();
-    for (FileOutline file : files) {
+    Set<Path> notes = notes(state);
+    List<FileOutline> searched = state.content().listedFilesAnd(notes);
+    for (FileOutline file : searched) {
       List<FoundLink> known = before.links().get(file);
       links.put(file, known == null ? FoundLink.all(file) : known);
     }
     return new FoundRows(
         text,
-        problems.isEmpty() ? new Finder(query, state, links).rows(result, files) : List.of(),
+        problems.isEmpty()
+            ? new Finder(query, state, searched, notes, links).rows(result)
+            : List.of(),
         problems,
         links);
+  }
+
+  /** The files in the folders of the notes, whatever their area says. */
+  private static Set<Path> notes(SessionState state) {
+    WorkspaceContent content = state.content();
+    return Notes.list(
+            content.index(),
+            Notes.folders(content.roots(), state.preferences().notes()),
+            content::isArchive)
+        .stream()
+        .map(Note::file)
+        .collect(Collectors.toSet());
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
@@ -144,21 +168,34 @@ record FoundRows(
     private static final List<DateField> FIELDS =
         List.of(DateField.SCHEDULED, DateField.DEADLINE, DateField.ACTIVE, DateField.CLOSED);
 
+    private final QueryMatcher headings;
     private final FileMatcher files;
     private final LinkMatcher links;
-    private final List<Path> notes;
+    private final WorkspaceIndex listed;
+    private final List<FileOutline> searched;
+    private final Set<Path> notes;
     private final Map<FileOutline, List<FoundLink>> known;
 
-    Finder(Query query, SessionState state, Map<FileOutline, List<FoundLink>> known) {
+    /**
+     * @param searched the files of the lists and the notes, in the order of the workspace
+     */
+    Finder(
+        Query query,
+        SessionState state,
+        List<FileOutline> searched,
+        Set<Path> notes,
+        Map<FileOutline, List<FoundLink>> known) {
+      this.listed = state.content().listed();
+      this.searched = searched;
+      this.notes = notes;
       this.known = known;
-      List<FileOutline> listed = state.content().listedFiles();
-      TagGroups groups = TagGroups.of(listed, state.preferences());
+      TagGroups groups = TagGroups.of(searched, state.preferences());
+      this.headings = new QueryMatcher(query, state.preferences(), groups, state.today());
       this.files = new FileMatcher(query, state.preferences(), groups, state.today());
       this.links = new LinkMatcher(query, state.preferences(), groups, state.today());
-      this.notes = Notes.folders(state.content().roots(), state.preferences().notes());
     }
 
-    List<FoundRow> rows(ViewResult result, List<FileOutline> listed) {
+    List<FoundRow> rows(ViewResult result) {
       Map<EntryInfo, Group> found = new IdentityHashMap<>();
       List<EntryInfo> entries = new ArrayList<>();
       for (ViewResult.Group group : result.blocks().getFirst().groups()) {
@@ -171,14 +208,21 @@ record FoundRows(
           entries.add(row.entry());
         }
       }
+      for (FileOutline file : searched) {
+        if (!isListed(file)) {
+          file.entries().stream()
+              .filter(entry -> !entry.hidden() && headings.test(entry))
+              .forEach(entry -> found.put(entry, new FoundRow.Notes()));
+        }
+      }
       Map<Path, FileOutline> outlines =
-          listed.stream().collect(Collectors.toMap(this::path, Function.identity(), (a, _) -> a));
+          searched.stream().collect(Collectors.toMap(this::path, Function.identity(), (a, _) -> a));
       Set<EntryInfo> linked = Collections.newSetFromMap(new IdentityHashMap<>());
       List<FoundRow> dated = new ArrayList<>();
       List<FoundRow> undated = new ArrayList<>();
       List<FoundRow> ofFiles = new ArrayList<>();
-      for (FileOutline file : listed) {
-        boolean note = isNote(path(file));
+      for (FileOutline file : searched) {
+        boolean note = notes.contains(path(file));
         boolean linkedFile = false;
         SourceText source = file.file().document().source();
         for (FoundLink link : known.get(file)) {
@@ -211,7 +255,7 @@ record FoundRows(
         }
         if (note) {
           for (EntryInfo entry : file.entries()) {
-            if (found.get(entry) instanceof FoundRow.Undated) {
+            if (found.containsKey(entry) && !(found.get(entry) instanceof Day)) {
               ofFiles.add(row(entry, file, new FoundRow.Notes(), linked.contains(entry), true));
             }
           }
@@ -219,7 +263,7 @@ record FoundRows(
       }
       for (EntryInfo entry : entries) {
         FileOutline file = outlines.get(entry.file().path());
-        boolean note = isNote(entry.file().path());
+        boolean note = notes.contains(entry.file().path());
         Group group = found.get(entry);
         if (group instanceof Day) {
           dated.add(row(entry, file, group, linked.contains(entry), note));
@@ -239,8 +283,8 @@ record FoundRows(
       return file.file().path();
     }
 
-    private boolean isNote(Path path) {
-      return notes.stream().anyMatch(path::startsWith);
+    private boolean isListed(FileOutline file) {
+      return listed.file(path(file)).isPresent();
     }
 
     private static List<String> words(FoundLink link, SourceText source) {
@@ -253,13 +297,13 @@ record FoundRows(
       return words;
     }
 
-    private static FoundRow row(
+    private FoundRow row(
         EntryInfo entry, FileOutline file, Group group, boolean linked, boolean note) {
       Set<SearchKind> kinds = EnumSet.of(SearchKind.ALL);
       if (group instanceof Day) {
         kinds.add(SearchKind.AGENDA);
       }
-      if (entry.keyword().isPresent()) {
+      if (entry.keyword().isPresent() && isListed(file)) {
         kinds.add(SearchKind.TASKS);
       }
       if (note) {
