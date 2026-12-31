@@ -2,6 +2,7 @@ package orgami.app.editor;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -10,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -67,6 +69,41 @@ class EditorLatencyTest {
     report(
         oneEntry ? "Org, one entry of 5,000 lines" : "Org, 5,000 lines of entries",
         measure(driver, end, lines.get(line)));
+  }
+
+  /**
+   * The same on a page that is written, whose paragraphs are cut by hand at 70 characters: the key
+   * goes in the middle of one, the third line of ten.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void typesInAFilledParagraphOfALongPage(boolean oneEntry) {
+    List<String> lines = new ArrayList<>();
+    while (lines.size() < 5_000) {
+      boolean heading = !oneEntry && lines.size() % 48 == 0;
+      lines.add(
+          heading
+              ? "* An entry of the page"
+              : lines.size() % 12 == 11
+                  ? ""
+                  : "A line of *text* that somebody has cut by hand in the file, as Emacs do");
+    }
+    EditorDriver driver = EditorDriver.show("");
+    driver.run(() -> {
+      OrgMode mode = OrgMode.install(driver.editor, OrgSample.SETTINGS);
+      driver.editor.load(String.join("\n", lines));
+      driver.editor.setPage(true, null);
+      mode.setPage(true);
+      // It asks for the height of the page at each key, as the window does.
+      driver.scene.setRoot(new VBox(driver.editor));
+      driver.editor.requestFocus();
+    });
+    int line = 3_996 + 3;
+    TextPoint middle = new TextPoint(line, lines.get(line).length());
+    driver.run(() -> driver.editor.moveTo(middle));
+    report(
+        oneEntry ? "page, one entry of 5,000 lines" : "page, 5,000 lines of entries",
+        measure(driver, middle, lines.get(line)));
   }
 
   /** As many runs as an Org line has at most in practice. */

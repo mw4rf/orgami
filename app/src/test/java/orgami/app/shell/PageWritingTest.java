@@ -8,6 +8,7 @@ import static orgami.app.shell.NoteWindow.fx;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
@@ -405,8 +407,7 @@ class PageWritingTest {
   }
 
   private Map<String, Double> places() {
-    Map<String, Double> places = new LinkedHashMap<>();
-    for (String words :
+    return placesOf(
         List.of(
             VISIT,
             "The scaffold",
@@ -416,7 +417,12 @@ class PageWritingTest {
             "To check",
             "Way to the yard",
             "Height of",
-            "Drain behind")) {
+            "Drain behind"));
+  }
+
+  private Map<String, Double> placesOf(List<String> all) {
+    Map<String, Double> places = new LinkedHashMap<>();
+    for (String words : all) {
       places.put(words, fx(() -> placeOf(words, 0).getY()));
     }
     return places;
@@ -448,7 +454,12 @@ class PageWritingTest {
     NEXT_ITEM,
     CHECK,
     STATE,
-    UNDO
+    UNDO,
+    TYPING_IN_A_JOINED_LINE,
+    BACKSPACE_AT_A_JOIN,
+    ENTER_IN_A_JOINED_LINE,
+    CUT_OVER_A_JOIN,
+    PASTE_OVER_A_JOIN
   }
 
   @ParameterizedTest
@@ -502,7 +513,59 @@ class PageWritingTest {
         run(CommandId.TOGGLE_CHECKBOX);
         run(CommandId.UNDO);
       }
+      case TYPING_IN_A_JOINED_LINE -> {
+        moveTo("are there", 4);
+        write("still, whatever the others say of it, and for a long time ");
+      }
+      case BACKSPACE_AT_A_JOIN -> {
+        moveTo("are there", 0);
+        type(KeyCode.BACK_SPACE);
+        write(" ");
+      }
+      case ENTER_IN_A_JOINED_LINE -> {
+        moveTo("See also", 0);
+        type(KeyCode.ENTER);
+        write("Next. ");
+      }
+      case CUT_OVER_A_JOIN -> selectOverTheJoin(KeyCode.X);
+      case PASTE_OVER_A_JOIN -> {
+        selectOverTheJoin(KeyCode.X);
+        moveTo("The light", 0);
+        press(KeyCode.V, false, true);
+      }
     }
+  }
+
+  private void moveTo(String words, int column) {
+    HeadlessFx.run(() -> editor().moveTo(editor().text().indexOf(words) + column));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void selectOverTheJoin(KeyCode then) {
+    moveTo("beams", 0);
+    for (int i = 0; i < "beams\nare ".length(); i++) {
+      press(KeyCode.RIGHT, true, false);
+    }
+    press(then, false, true);
+  }
+
+  private void press(KeyCode code, boolean shift, boolean shortcut) {
+    boolean mac =
+        new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.A, false, false, false, true)
+            .isShortcutDown();
+    HeadlessFx.run(() ->
+        Event.fireEvent(
+            scene.getFocusOwner(),
+            new KeyEvent(
+                KeyEvent.KEY_PRESSED,
+                KeyEvent.CHAR_UNDEFINED,
+                "",
+                code,
+                shift,
+                shortcut && !mac,
+                false,
+                shortcut && mac)));
+    HeadlessFx.awaitLayout(scene);
   }
 
   private void run(CommandId id) {
@@ -544,6 +607,169 @@ class PageWritingTest {
     assertTrue(fx(() -> editor().text()).contains("- [X] Height"));
     run(CommandId.UNDO);
     assertTrue(fx(() -> editor().text()).contains("- [ ] Height"));
+  }
+
+  // --- Paragraphs that are cut by hand ---------------------------------------------
+
+  /** Invented: filled at 70 characters, as Emacs does. */
+  private static final String FILLED =
+      """
+      #+title: House by the lake
+      * House by the lake
+      ** TODO Visit of the building site
+      SCHEDULED: <2026-12-02 Wed 09:30-11:00>
+      The scaffold is up on the south side, and the first beams of the roof
+      are there. The carpenter comes back on Thursday with the long ones, if
+      the road is dry by then; the crane cannot turn in the yard before the
+      gravel is down, and nobody has said yet who will bring it.
+
+      The windows of the first floor are *late*. The joiner speaks of two
+      weeks, and means [[*Choose the tiles][three]]; until then the openings
+      stay behind their plastic, which the wind of last night has torn on the
+      side of the lake.
+      One thing is good: the cellar is dry, \\\\
+      and the pump has not run since the rain of November.
+      *** Observations
+      The floor of the kitchen is too low by the width of two fingers, so
+      that the door to the garden would not open once the tiles are laid. The
+      mason says that the plans are wrong, the architect that the mason has
+      not read them; both will be there on Friday.
+      *** To check
+      - [ ] Height of the rails on the balcony, which the law wants higher
+        than the ones of the drawing, and of those of the stairs that go
+        down to the cellar
+      - [ ] Drain behind the garage
+
+      #+begin_quote
+      The light comes from the lake in the morning, so the large window stays
+      where it is, whatever the neighbours say of it, and whatever it costs
+      to heat the room behind it.
+      #+end_quote
+
+      Last of all, the key: it is not to leave the site again, and whoever
+      takes it writes his name on the board beside the door, with the hour.
+      ** TODO Choose the tiles
+      SCHEDULED: <2026-12-02 Wed 14:00>
+      Grey ones.
+      """;
+
+  /** Words of the page that are in no other place, in its order. */
+  private static final List<String> PLACES =
+      List.of(
+          "The scaffold",
+          "nobody",
+          "The windows",
+          "One thing",
+          "the pump",
+          "Observations",
+          "The floor",
+          "architect",
+          "To check",
+          "Height of",
+          "down to the",
+          "Drain",
+          "The light",
+          "neighbours",
+          "Last of all",
+          "with the hour");
+
+  private void openFilled(double width) {
+    files.write("house.org", FILLED);
+    open("", width);
+    awaitPage();
+    select(VISIT);
+  }
+
+  /** What each line of the page on the screen has, but for the marks that are not shown. */
+  private List<String> drawnLines() {
+    return fx(() ->
+        pane().lookupAll(".page-body").stream()
+            .filter(this::isVisible)
+            .sorted(Comparator.comparingDouble(row -> row.localToScreen(0, 0).getY()))
+            .map(row -> row instanceof TextFlow flow ? flow : (TextFlow) row.lookup(".page-flow"))
+            .filter(flow -> flow.getHeight() > 0)
+            .flatMap(flow -> linesOf(flow).stream())
+            .toList());
+  }
+
+  private static List<String> linesOf(TextFlow flow) {
+    StringBuilder text = new StringBuilder();
+    StringBuilder hidden = new StringBuilder();
+    for (Node node : flow.getChildren()) {
+      if (node instanceof Text run && run.isManaged()) {
+        text.append(run.getText());
+        boolean away = run.getStyleClass().contains("page-hidden");
+        hidden.append((away ? "x" : " ").repeat(run.getText().length()));
+      }
+    }
+    List<String> lines = new ArrayList<>();
+    flow.getLayoutInfo()
+        .getTextLines(false)
+        .forEach(line -> {
+          StringBuilder shown = new StringBuilder();
+          for (int at = line.start(); at < Math.min(line.end(), text.length()); at++) {
+            if (hidden.charAt(at) == ' ') {
+              shown.append(text.charAt(at));
+            }
+          }
+          lines.add(shown.toString().strip());
+        });
+    return lines;
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {780, 850, 930, 1000})
+  void aParagraphCutByHandHasTheLinesOfThePageToRead(int width) {
+    openFilled(width);
+    List<String> read = drawnLines();
+    assertTrue(read.size() > 10, () -> read.toString());
+    // Where no mark of the syntax is.
+    clickIn("carpenter", 3);
+    awaitEditor();
+    assertEquals(FILLED.indexOf("carpenter") + 3, caret());
+    assertEquals(read, drawnLines());
+  }
+
+  @Test
+  void enteringALongTextOfFilledParagraphsMovesNoLine() {
+    openFilled(1000);
+    List<String> inSight = PLACES.stream().filter(this::isIn).toList();
+    assertTrue(inSight.size() >= 8, inSight.toString());
+    Map<String, Double> read = placesOf(inSight);
+    for (String words : List.of("carpenter", "gravel", "architect")) {
+      clickIn(words, 2);
+      awaitEditor();
+      assertEquals(FILLED.indexOf(words) + 2, caret());
+      Map<String, Double> written = placesOf(inSight);
+      read.forEach((place, y) ->
+          assertEquals(y, written.get(place), 3, () -> place + ": " + read + written));
+      type(KeyCode.ESCAPE);
+      awaitRead();
+      Map<String, Double> again = placesOf(inSight);
+      read.forEach((place, y) -> assertEquals(y, again.get(place), 3, place));
+    }
+    assertEquals(FILLED, files.read(house));
+  }
+
+  @Test
+  void typingInAFilledParagraphKeepsTheOtherLinesOfTheFile() {
+    openFilled(1000);
+    clickIn("the long ones", 4);
+    awaitEditor();
+    write("really very ");
+    pause();
+    awaitFile(FILLED.replace("the long ones", "the really very long ones"));
+  }
+
+  @Test
+  void imagesOfFilledParagraphs() {
+    openFilled(1000);
+    Snapshots.save("page-filled-read", scene);
+    clickIn("carpenter", 3);
+    awaitEditor();
+    Snapshots.save("page-filled-written", scene);
+    clickIn("three", 1);
+    Snapshots.save("page-filled-written-marks", scene);
   }
 
   // --- Saving --------------------------------------------------------------------
