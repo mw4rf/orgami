@@ -36,10 +36,11 @@ public final class Theme {
   static final double SERIF_SIZE = 15;
 
   /** The serif faces of the systems, the best first. */
-  private static final List<String> SERIFS =
+  static final List<String> SERIFS =
       List.of(
           "Charter",
           "Iowan Old Style",
+          "PT Serif",
           "Georgia",
           "Cambria",
           "Noto Serif",

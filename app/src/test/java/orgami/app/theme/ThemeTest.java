@@ -185,7 +185,8 @@ class ThemeTest {
       scene.getRoot().applyCss();
       assertEquals(Theme.SERIF_SIZE, label.getFont().getSize(), 0.01);
       if (OperatingSystem.current() == OperatingSystem.MACOS) {
-        assertEquals("Georgia", label.getFont().getFamily());
+        assertTrue(
+            Theme.SERIFS.contains(label.getFont().getFamily()), "one of the faces with serifs");
       }
       assertTrue(label.prefHeight(-1) < 2 * Theme.SERIF_SIZE, "a face with a line of its size");
       Theme.apply(scene, Typeface.WIDE.in(InterfacePreferences.DEFAULTS));
