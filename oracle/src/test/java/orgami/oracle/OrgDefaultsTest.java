@@ -222,7 +222,7 @@ class OrgDefaultsTest {
     org.put(
         "org-agenda-weekend-days",
         preferences.calendar().weekendDays().stream()
-            .map(day -> (Object) (long) (day.getValue() % 7))
+            .map(weekend -> (Object) (long) (weekend.getValue() % 7))
             .toList());
     org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
     org.put("calendar-date-style", new Symbol(agenda.diaryDateStyle().word()));
