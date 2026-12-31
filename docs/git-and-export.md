@@ -1,22 +1,53 @@
 # Git and calendar export
 
-Both are off by default. Neither ever runs by itself.
+Both are off by default. Once git is on, versions are made and exchanged by themselves, unless you turn
+that off. The calendar is exported only when you ask for it.
 
 ## Sync
 
-**File > Sync** commits your changes, brings in those of a remote git repository, and pushes
-yours. It is there once you set:
+orgami commits your changes, brings in those of a remote git repository, and pushes yours. It does so
+by itself, and at once with **File > Sync**. Both are there once you set:
 
 ```toml
 [git]
 enabled = true
 repository = "~/org"
-commit_message = "update"
 ```
 
 `repository` is the top folder of the repository, as a whole path. git 2.27 or later must be
 installed (2.38 or later to join two sides that both have new commits), and the branch must already follow a branch of the remote. Test it once in a terminal:
 if `git fetch` and `git push` work there without a question, Sync can work.
+
+### By themselves
+
+- **A version is made** when your files have been quiet for five minutes (`git.commit_idle_minutes`), at
+  the start if something changed while orgami was closed, and when you quit. Its message says in numbers
+  what was done, never with a title (`git.commit_message`).
+- **Versions are exchanged** at the start, every fifteen minutes (`git.fetch_minutes`) and after each new
+  version. What comes from another computer is shown without a restart.
+- **Without a network**, versions are still made. They leave when the remote answers again. orgami tries
+  again later by itself, and says so in the status bar only.
+- **Without a remote**, versions are made on this computer and nothing is exchanged.
+- **If both sides changed the same file**, orgami first joins them entry by entry. If that is not enough, it
+  needs your choice: versions are still made, and nothing is received or sent until the two sides are joined.
+
+**Quitting** makes a last version, then waits up to eight seconds (`git.quit_seconds`) for it to be sent. What
+was not sent leaves at the next start. With `git.quit_seconds = 0` nothing is sent when you quit.
+
+To turn this off:
+
+```toml
+[git]
+commit = "manual"  # a version is made by Sync only
+sync = "manual"    # versions are received and sent by Sync only
+```
+
+You can set only one of the two. With both, git runs only when you ask for it.
+
+The status bar says where your versions stand: up to date, how many are to be sent or received, no network
+(with the time of the last exchange), on this computer only, git is not ready, or that it needs your choice. A
+click opens the log, or what the state asks for. A message comes in the window only when something
+needs you, once and not at each attempt.
 
 ### What it runs
 
@@ -26,7 +57,7 @@ In this order. It stops at the first step that fails.
 |---|---|
 | status | git tells the state of the repository. orgami refuses here what a sync could make worse |
 | add | `git add`, for the changed files that orgami reads in your folder, archives included |
-| commit | `git commit` of these same files, with your message |
+| commit | `git commit` of these same files, with the message of `git.commit_message` |
 | receive | `git fetch` |
 | trial merge | if both sides have new commits, git joins them without touching a file |
 | merge | your files change to the finished result, in one move that git refuses as a whole if a file is in the way. orgami always merges, whatever `pull.rebase` says |
@@ -38,7 +69,10 @@ log says how many there are. If nothing has changed, nothing is committed.
 `git.pull = false` leaves out the receiving and the merge, `git.push = false` the push. They change
 nothing else: a push that the remote refuses is still refused.
 
-No change can be made in orgami while Sync runs. **File > Show Sync Log** shows the last runs, step by step, with what git said.
+While Sync runs, no change can be made in orgami. Of what runs by itself, only a merge holds your changes,
+until the files are read again; a text in the note editor stays there meanwhile, and is saved afterwards.
+**File > Show Sync Log** shows the last twenty runs: those that you asked for step by step, with what git
+said, and those that ran by themselves in one line each.
 
 ### What it never does
 
@@ -126,7 +160,7 @@ and for a folder that does not exist. There is no backup of this file.
 
 ## Under a dry run
 
-With `safety.dry_run = true` both commands refuse, and nothing is run or written: "Not synchronised:
+With `safety.dry_run = true` no version is made or exchanged by itself, both commands refuse, and nothing is run or written: "Not synchronised:
 this is a dry run", "Calendar not exported: this is a dry run".
 
 ## Export a report
