@@ -15,7 +15,10 @@
     -fx-background-insets: 0, 2px 0 2px 0;
 }
 
+/* At first it has room for what is over the text of an entry and for the start of the text, however
+   large the letters are. */
 .agenda-panel {
+    -fx-min-height: 12em;
     -fx-background-color: -og-surface;
     -fx-padding: 10px 14px 4px 8px;
 }

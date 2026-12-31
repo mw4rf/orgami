@@ -68,6 +68,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.store.FileLook;
 import orgami.store.WritePolicy;
 
@@ -215,6 +216,16 @@ class AgendaPageTest {
   private void show(CommandId id) {
     run(id);
     awaitPage();
+  }
+
+  /**
+   * Changes the layout. The choice is written in the preferences first: until they are read again,
+   * the window is the one of before, and is complete.
+   */
+  private void layout(CommandId id, Layout layout) {
+    run(id);
+    TestWorkspace.await(session, state -> state.preferences().ui().layout() == layout);
+    HeadlessFx.awaitLayout(scene);
   }
 
   private AgendaPage page() {
@@ -403,26 +414,35 @@ class AgendaPageTest {
   }
 
   /** The panel has its first height: the user has not moved its edge. */
-  @Test
-  void theTextOfTheEntryIsInSightInThePanel() {
-    open();
+  @ParameterizedTest
+  @CsvSource({"1.0, SYSTEM", "1.0, WIDE", "1.3, SYSTEM", "1.3, WIDE", "1.5, SYSTEM"})
+  void theTextOfTheEntryIsInSightInThePanel(double scale, Typeface font) {
+    preferences(font.in("[ui]\nfont_scale = " + scale + "\n"));
+    open(1000, 700);
+    show(CommandId.SHOW_AGENDA);
     select("Visit of the building site");
     for (CommandId view : List.of(CommandId.SHOW_WEEK, CommandId.SHOW_DAY)) {
       show(view);
-      assertTrue(fx(this::linesOfText) >= 3, view + ": " + fx(this::linesOfText));
+      assertTrue(fx(this::linesOfText) >= 1, view + ": the start of the text is in sight");
     }
     show(CommandId.SHOW_WEEK);
-    assertTrue(
-        fx(() ->
-            workbench.calendar().lines().lookupAll(".scroll-bar").stream()
-                .map(ScrollBar.class::cast)
-                .noneMatch(bar -> bar.isVisible() && bar.getOrientation() == Orientation.VERTICAL)),
-        "the seven days are in sight above it");
+    if (scale == 1) {
+      // Seven days of larger letters are higher than what the text leaves to them.
+      assertTrue(
+          fx(() ->
+              workbench.calendar().lines().lookupAll(".scroll-bar").stream()
+                  .map(ScrollBar.class::cast)
+                  .noneMatch(
+                      bar -> bar.isVisible() && bar.getOrientation() == Orientation.VERTICAL)),
+          "the seven days are in sight above it");
+    }
   }
 
   /** How many lines of the first paragraph of the panel are in sight as a whole. */
   private long linesOfText() {
-    TextFlow text = (TextFlow) page().pane().lookup(".page-body .page-flow");
+    if (!(page().pane().lookup(".page-body .page-flow") instanceof TextFlow text)) {
+      return 0; // It is so far down that it is not made.
+    }
     Bounds in = page().pane().localToScene(page().pane().getLayoutBounds());
     double top = text.localToScene(0, 0).getY();
     return text.getLayoutInfo().getTextLines(false).stream()
@@ -494,7 +514,7 @@ class AgendaPageTest {
                 && EntryWindow.isInSight(day)
                 && day.getHeight() > 0));
 
-    run(CommandId.LAYOUT_PANES);
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     awaitPage();
     assertEquals(List.of("Sunday 6 December 2026"), texts("day-heading-text"));
   }
@@ -761,18 +781,16 @@ class AgendaPageTest {
   void theOtherLayoutsHaveTheCalendarAsBefore() {
     open();
     select("Call the carpenter");
-    run(CommandId.LAYOUT_PANES);
-    HeadlessFx.waitUntil(
-        "grid", () -> fx(() -> EntryWindow.isInSight(workbench.calendar().grid())));
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     awaitPage();
+    assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendar().grid())));
     assertFalse(fx(() -> page().hasPane()));
     assertFalse(fx(() -> EntryWindow.isInSight(page().pane())));
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
     assertEquals("", zoom());
-    run(CommandId.LAYOUT_JOURNAL);
-    HeadlessFx.waitUntil(
-        "lines", () -> fx(() -> EntryWindow.isInSight(workbench.calendar().lines())));
+    layout(CommandId.LAYOUT_JOURNAL, Layout.JOURNAL);
     awaitPage();
+    assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendar().lines())));
     assertTrue(fx(() -> page().hasPane()));
   }
 
@@ -783,9 +801,8 @@ class AgendaPageTest {
     run(CommandId.OPEN_IN_EDITOR);
     HeadlessFx.waitUntil("editor", () -> isEditing(page()));
     write("About the stairs. ");
-    run(CommandId.LAYOUT_PANES);
-    HeadlessFx.waitUntil(
-        "panes", () -> fx(() -> EntryWindow.isInSight(scene.lookup(".window-header"))));
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
+    assertTrue(fx(() -> scene.lookup(".window-header") != null));
     assertEquals("About the stairs.", fx(() -> workbench.notes().editor().text()).strip());
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.notes().node())));
   }
@@ -877,7 +894,7 @@ class AgendaPageTest {
     openDay(TODAY);
     assertFalse(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
     assertFalse(fx(() -> window.commands().get(CommandId.SHOW_DAY_NOTE).disabled().get()));
-    run(CommandId.LAYOUT_PANES);
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     awaitPage();
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
   }

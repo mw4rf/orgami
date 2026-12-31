@@ -31,7 +31,8 @@ public final class PanelBelow extends Region {
 
   /**
    * @param heightName what a screen reader says of the divider
-   * @param share the part of the whole that the panel takes until the user chooses its height
+   * @param share the part of the whole that the panel takes until the user chooses its height; it
+   *     takes its least height, as a stylesheet may give it one, where that is more
    */
   public PanelBelow(Region main, Region panel, String heightName, double share) {
     this.main = main;
@@ -85,6 +86,10 @@ public final class PanelBelow extends Region {
     return divider;
   }
 
+  private double firstHeight() {
+    return Math.max(getHeight() * share, panel.minHeight(-1));
+  }
+
   private double most() {
     return Math.max(MIN, getHeight() - MAIN_MIN);
   }
@@ -95,7 +100,7 @@ public final class PanelBelow extends Region {
       main.resizeRelocate(0, 0, getWidth(), getHeight());
       return;
     }
-    double wanted = chosenHeight.get().orElse(getHeight() * share);
+    double wanted = chosenHeight.get().orElseGet(this::firstHeight);
     double edge = Math.max(0, Math.round(getHeight() - Math.clamp(wanted, MIN, most())));
     main.resizeRelocate(0, 0, getWidth(), edge);
     panel.resizeRelocate(0, edge, getWidth(), getHeight() - edge);
