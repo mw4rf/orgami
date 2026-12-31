@@ -265,9 +265,23 @@ In the hours, a move is written when you let go of `Alt`. Escape cancels it.
 While a new entry is drawn, the arrows alone move it by a quarter of an hour or by a day, and Page Up and
 Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new entry. Escape gives up.
 
+## On a page
+
+The Journal, the panel of the Agenda, an open day of the month and the Wiki show an entry or a note as a page to
+read. It has these keys in each of them.
+
+| Key | Effect |
+|---|---|
+| Up, Down | To the section, the box or the link before or after |
+| Page Up, Page Down, Home, End | One page further; the start or the end |
+| Left, Right | On a section: fold it, unfold it |
+| Space | On a box: check it or empty it |
+| Enter | Follow the link, fold the section, else edit the text |
+| Escape | In the editor: save, and show the page again |
+
 ## In the Agenda of the Journal layout
 
-The calendar keeps its keys. In the week, whose hours go from left to right, Up and Down change the day,
+The calendar keeps its keys, also `+`, `-` and `0` for the size of the hours. In the week, whose hours go from left to right, Up and Down change the day,
 Left and Right the entry, and the same holds with `Alt` and with Shift.
 
 Tab goes from the week or the day to the edge of the panel under it, then to the text, to the tasks and to
@@ -295,6 +309,7 @@ Tab goes from the week to the lines of the day, then to the page and to what lin
 | Page Up, Page Down | In the week: the week before or after, as the commands Previous and Next |
 | Home | In the week: today |
 | Up, Down, Home, End | In the lines of the day: select a line, whose page is then shown |
+| Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
 | Space | In the lines of the day: Mark Done. On a box of the page: check it or empty it |
 | Enter | In the lines of the day: edit the text of the line. On the page: follow the link, fold the section, else edit the text |
 | Escape | In the lines of the day: back to the note of the day. In the editor: save, and show the page again |
