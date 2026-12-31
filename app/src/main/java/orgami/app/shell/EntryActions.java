@@ -70,6 +70,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.ListPreferences.KeywordClick;
 import orgami.engine.settings.KeywordSequence;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.text.Span;
@@ -323,6 +324,9 @@ final class EntryActions {
     switch (intent) {
       case RowIntent.ToggleDone(List<EntryRow> rows) ->
           toggle(rows.stream().map(EntryRow::entry).toList());
+      case RowIntent.ChooseState(EntryRow row)
+          when state.preferences().lists().keywordClick() == KeywordClick.NEXT ->
+          goOn(row.entry());
       case RowIntent.ChooseState(EntryRow row) ->
           list.intentSource()
               .ifPresent(place -> stateMenu(List.of(row.entry())).show(place, Side.BOTTOM, 0, 0));
@@ -427,6 +431,22 @@ final class EntryActions {
         // One that was changed meanwhile may not be a task any more.
         state(entry -> entry.keyword().flatMap(_ -> toggled(entry))),
         () -> {});
+  }
+
+  /** Gives an entry the state after its own, as Org does. */
+  private void goOn(EntryInfo shown) {
+    if (!available().get()) {
+      return;
+    }
+    if (inspector.isShowing(shown)) {
+      inspector.whenSettled(entry -> submit(Change.state(entry, next(entry.info()))));
+    } else {
+      submit(Change.state(new SelectedEntry(shown), next(shown)));
+    }
+  }
+
+  private static Optional<String> next(EntryInfo entry) {
+    return entry.file().settings().keywords().next(entry.keyword());
   }
 
   /** Returns the first done state of the sequence of an open task, the first open one of a done. */

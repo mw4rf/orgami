@@ -42,6 +42,7 @@ import orgami.engine.query.QueryMatcher;
 import orgami.engine.query.QueryParser;
 import orgami.engine.query.TagGroups;
 import orgami.engine.view.ViewEvaluator;
+import orgami.engine.view.ViewProblem;
 import orgami.engine.view.ViewResult;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -119,8 +120,10 @@ record FoundRows(
       return new FoundRows(text, List.of(), List.of(), before.links());
     }
     // Their words are those of a view. Without one there is no need for the rows of a view.
+    // The query says no order, so a wrong one is of lists.default_sort: the views tell of it.
     List<String> problems =
-        result.blocks().getFirst().problems().isEmpty()
+        result.blocks().getFirst().problems().stream()
+                .allMatch(ViewProblem.UnknownSort.class::isInstance)
             ? List.of()
             : new ViewRows(state.preferences(), messages, state.today())
                 .of(result).items().stream()

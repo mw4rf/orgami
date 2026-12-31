@@ -946,6 +946,7 @@ public final class Session implements AutoCloseable {
       opened.preferences = result.preferences();
       opened.preferenceProblems = result.problems();
       writer.obstruct(Optional.empty());
+      writer.follow(result.preferences().edit());
       publish(latest.with(result.preferences(), result.problems()));
       return;
     }
@@ -979,12 +980,12 @@ public final class Session implements AutoCloseable {
         preferences.properties(),
         preferences.agenda(),
         preferences.views(),
-        preferences.lists(),
-        preferences.search(),
+        none.lists(),
+        none.search(),
         none.commandPalette(),
-        preferences.edit(),
+        none.edit(),
         preferences.projects(),
-        preferences.capture(),
+        none.capture(),
         preferences.refile(),
         preferences.archive(),
         none.attach(),

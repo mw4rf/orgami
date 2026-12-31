@@ -417,7 +417,9 @@ class PreferencesWindowTest {
       }
       default -> throw new AssertionError(editor.getClass());
     }
-    if (!path.toString().startsWith("priorities.")) { // These are valid together only.
+    // These are valid together only, and the templates have a page after that of their default.
+    if (!path.toString().startsWith("priorities.")
+        && !path.toString().equals("capture.default_template")) {
       assertEquals("", message(path), path.toString());
     }
   }

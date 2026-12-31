@@ -1837,4 +1837,61 @@ class StructureActionsTest {
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitOver();
   }
+
+  // --- The question before a delete -----------------------------------------------
+
+  private boolean asks(String... titles) {
+    HeadlessFx.run(() -> {
+      at.list().requestFocus();
+      at.list()
+          .select(
+              at.list().listProperty().get().items().stream()
+                  .filter(EntryRow.class::isInstance)
+                  .map(EntryRow.class::cast)
+                  .filter(row -> List.of(titles).contains(row.plainTitle()))
+                  .map(EntryRow::entry)
+                  .toList());
+    });
+    HeadlessFx.waitUntil("selected", () -> selected().size() == titles.length);
+    String before = files.read(at.file);
+    at.run(CommandId.DELETE_ENTRY);
+    HeadlessFx.waitUntil(
+        "asked or gone",
+        () -> node(ConfirmSheet.class).isPresent() || !files.read(at.file).equals(before));
+    boolean asked = node(ConfirmSheet.class).isPresent();
+    if (asked) {
+      HeadlessFx.type(KeyCode.ESCAPE);
+      awaitOver();
+      at.assertFile(before);
+    } else {
+      at.awaitFile(files.read(at.file));
+      at.run(CommandId.UNDO);
+      at.awaitFile(before);
+      HeadlessFx.waitUntil("back", () -> titles(at.list()).size() == 4);
+    }
+    return asked;
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "always, true, true, true",
+    "with-children, false, true, true",
+    "never, false, false, false"
+  })
+  void theQuestionBeforeADeleteIsAskedAsThePreferencesSay(
+      String word, boolean alone, boolean withChild, boolean several) {
+    open(THREE, "edit.confirm_delete = \"" + word + "\"\n");
+    assertEquals(alone, asks("B"), "alone");
+    assertEquals(withChild, asks("Walk"), "with a child");
+    assertEquals(several, asks("Child", "B"), "several");
+  }
+
+  @Test
+  void whatIsDeletedWithoutAQuestionIsWhatEmacsCuts() {
+    open(text("cut-middle/input.org"), "edit.confirm_delete = \"never\"\n");
+    at.select("Walk");
+    at.run(CommandId.DELETE_ENTRY);
+    at.awaitFile(text("cut-middle/expected.org"));
+    awaitSelected("B");
+  }
 }

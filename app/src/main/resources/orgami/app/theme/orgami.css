@@ -686,14 +686,18 @@
 .inline-title > .run-link { -fx-text-fill: -og-accent-text; }
 .inline-title > .run-annotation { -fx-text-fill: -og-text-faint; }
 
-.entry-row:done .inline-title > .label, .entry-row:blocked .inline-title > .label {
+.entry-row.done-dim:done .inline-title > .label, .entry-row.done-strike:done .inline-title > .label,
+.entry-row:blocked .inline-title > .label {
     -fx-text-fill: -og-text-faint;
 }
 
-.entry-row:done:selected .inline-title > .label,
+.entry-row.done-dim:done:selected .inline-title > .label,
+.entry-row.done-strike:done:selected .inline-title > .label,
 .entry-row:blocked:selected .inline-title > .label {
     -fx-text-fill: -og-text-secondary;
 }
+
+.entry-row.done-strike:done .inline-title > .label > .text { -fx-strikethrough: true; }
 
 .row-category, .row-cell {
     -fx-font-size: 0.923em;

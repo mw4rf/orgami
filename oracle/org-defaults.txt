@@ -45,6 +45,8 @@ org-habit-show-habits-only-for-today t
 org-habit-show-all-today nil
 org-agenda-custom-commands (("n" "Agenda and all TODOs" ((agenda "") (alltodo ""))))
 org-stuck-projects ("+LEVEL=2/-DONE" ("TODO" "NEXT" "NEXTACTION") nil "")
+org-agenda-show-inherited-tags t
+org-agenda-sorting-strategy ((agenda habit-down time-up urgency-down category-keep) (todo urgency-down category-keep) (tags urgency-down category-keep) (search category-keep))
 org-capture-templates nil
 org-refile-targets nil
 org-archive-location "%s_archive::"

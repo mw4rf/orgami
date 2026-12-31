@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -219,13 +220,38 @@ class PreferencesReaderTest {
                             List.of(),
                             List.of(),
                             Optional.empty())))),
-            ListPreferences.DEFAULTS,
-            SearchPreferences.DEFAULTS,
-            CommandPalettePreferences.DEFAULTS,
-            EditPreferences.DEFAULTS,
+            new ListPreferences(
+                ListPreferences.Tags.ALL,
+                false,
+                false,
+                List.of(ListPreferences.Date.DEADLINE, ListPreferences.Date.CLOSED),
+                ListPreferences.DoneStyle.STRIKE,
+                ListPreferences.KeywordClick.NEXT,
+                ListPreferences.OpenIn.INSPECTOR,
+                ListPreferences.OpenWith.CLICK,
+                List.of("-priority", "Area"),
+                OptionalInt.of(5),
+                false,
+                false),
+            new SearchPreferences(NamedGroup.CATEGORY, SearchPreferences.Kind.TASKS, false),
+            new CommandPalettePreferences(
+                14,
+                List.of(
+                    CommandPalettePreferences.Group.ENTRIES,
+                    CommandPalettePreferences.Group.ACTIONS)),
+            new EditPreferences(50, EditPreferences.ConfirmDelete.WITH_CHILDREN),
             new ProjectPreferences("tag:project", List.of("GROW", "*"), List.of("*"), "now"),
             new CapturePreferences(
                 Position.ASK,
+                Position.LAST_CHILD,
+                Optional.of("Diary"),
+                Optional.of("SEED"),
+                List.of("sun"),
+                CapturePreferences.Suggestion.FIRST_FILE,
+                3,
+                CapturePreferences.After.SHOW,
+                false,
+                false,
                 List.of(
                     new Template(
                         "Under a heading",

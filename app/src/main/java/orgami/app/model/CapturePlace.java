@@ -2,6 +2,7 @@ package orgami.app.model;
 
 import java.nio.file.Path;
 import java.util.List;
+import orgami.engine.preferences.CapturePreferences;
 
 /**
  * A file, or a heading of it, where the user has put a new entry and may put another one. A value;
@@ -11,8 +12,8 @@ import java.util.List;
  * @param titles from the top level down to the heading; empty for the file itself
  */
 public record CapturePlace(Path file, List<String> titles) {
-  /** How many the window remembers. */
-  public static final int REMEMBERED = 6;
+  /** How many the window remembers; the preferences may have fewer offered. */
+  public static final int REMEMBERED = CapturePreferences.MOST_RECENT;
 
   public CapturePlace {
     titles = List.copyOf(titles);

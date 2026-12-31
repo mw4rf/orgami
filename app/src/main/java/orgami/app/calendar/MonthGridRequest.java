@@ -79,7 +79,7 @@ public record MonthGridRequest(
         CalendarItems.ask(
             first, first.plusDays(count - 1), filter, preferences, files, agenda, today, closed);
     // Without groups and titles, there is a line for each row of the result, in the same order.
-    AgendaList list = new ViewRows(preferences, messages, today).of(result);
+    AgendaList list = ViewRows.whole(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
     CalendarItems texts = new CalendarItems(messages, colors, today);
     List<List<GridItem>> items =

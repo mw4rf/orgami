@@ -116,7 +116,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
                 request.filter().in(request.view(), request.preferences()),
                 request.files(),
                 request.today());
-    ViewRows words = new ViewRows(request.preferences(), messages, request.today());
+    ViewRows words = ViewRows.whole(request.preferences(), messages, request.today());
     DateWords dates = new DateWords(messages, request.today());
     List<EntryRow> rows = new ArrayList<>();
     for (ListItem item : words.of(result).items()) {

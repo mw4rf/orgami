@@ -77,7 +77,15 @@ public final class WorkspaceNames {
   private long compared;
 
   /** Finds what matches a text. Not on the JavaFX Application Thread. */
-  public synchronized Found find(String typed, WorkspaceContent now) {
+  public Found find(String typed, WorkspaceContent now) {
+    return find(typed, true, true, now);
+  }
+
+  /**
+   * Finds what matches a text among the files, the entries or both; the others are not looked at.
+   */
+  public synchronized Found find(
+      String typed, boolean amongFiles, boolean amongEntries, WorkspaceContent now) {
     Background.requireBackground();
     NameMatch match = new NameMatch(typed);
     if (match.length() == 0) {
@@ -85,7 +93,7 @@ public final class WorkspaceNames {
     }
     follow(now);
     Best<Named> bestFiles = new Best<>();
-    for (KnownFile file : files) {
+    for (KnownFile file : amongFiles ? files : List.<KnownFile>of()) {
       int rank = NameMatch.NONE;
       for (String name : file.names()) {
         int found = match.rank(name);
@@ -95,7 +103,7 @@ public final class WorkspaceNames {
     }
     return new Found(
         new Matches(bestFiles.first(), bestFiles.more(), bestFiles.isClose()),
-        match.length() < LETTERS ? Matches.NONE : entries(match));
+        !amongEntries || match.length() < LETTERS ? Matches.NONE : entries(match));
   }
 
   /**
