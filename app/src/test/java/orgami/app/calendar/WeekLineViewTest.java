@@ -58,6 +58,8 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
+import orgami.app.theme.Theme;
 import orgami.app.write.Change;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.TimeBlock;
@@ -493,10 +495,23 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
   }
 
   /** Beside the label of now, a name of an hour that it does not reach stays. */
-  @Test
-  void onlyTheNamesUnderTheTimeOfNowGiveWay() {
+  @ParameterizedTest
+  @EnumSource(Typeface.class)
+  void onlyTheNamesUnderTheTimeOfNowGiveWay(Typeface font) {
     now = MONDAY.atTime(9, 0);
     show(model("* Nothing\n", MONDAY, 7, MONDAY));
+    on(() -> Theme.apply(view.getScene(), font.in(TestWorkspace.PANES)));
+    assertOnlyTheNamesUnderNowGiveWay();
+    // An hour is now wider than two names, whatever the face: between two hours both stay.
+    on(() -> view.zoomProperty().set(TimeGridView.MAX_ZOOM));
+    assertOnlyTheNamesUnderNowGiveWay();
+    now = MONDAY.atTime(9, 30);
+    on(view::updateNow);
+    assertTrue(hourName("9:00").isVisible());
+    assertTrue(hourName("10:00").isVisible());
+  }
+
+  private void assertOnlyTheNamesUnderNowGiveWay() {
     Label time = (Label) HeadlessFx.call(() -> view.lookup(".now-time"));
     for (int minute = 0; minute <= 60; minute += 5) {
       now = MONDAY.atTime(9, 0).plusMinutes(minute);
@@ -511,9 +526,6 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
             hour + " at " + now);
       }
     }
-    now = MONDAY.atTime(9, 30);
-    on(view::updateNow);
-    assertTrue(hourName("9:00").isVisible());
   }
 
   private Label hourName(String text) {
