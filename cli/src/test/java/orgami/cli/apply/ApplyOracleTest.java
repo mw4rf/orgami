@@ -51,6 +51,22 @@ class ApplyOracleTest {
     return Stream.of(new Row(name, DEFAULTS, List.of(words)));
   }
 
+  /** What a preference says is not an argument. */
+  static Stream<Row> preferred() {
+    return Stream.of(
+            both("todo-done-without-time", "set-state", "@Walk", "--state", "DONE"),
+            both("todo-remove-keeps-closed", "set-state", "@Walk", "--no-state"),
+            both("repeat-to-state-set", "set-state", "@Walk", "--state", "DONE"),
+            both("refile-first-child", "refile-entry", "@Walk", "--to", "@Plan"),
+            both("refile-log-time", "refile-entry", "@Walk", "--to", "@Plan"),
+            both("archive-reversed", "archive-entry", "@Walk"),
+            both("archive-context-none", "archive-entry", "@Walk"),
+            both("clock-in-drawer-from-two", "clock-in", "@Walk"),
+            both("clock-rounding-start-down", "clock-in", "@Walk"),
+            both("checkbox-not-hierarchical", "toggle-checkbox", "@Walk", "--item", "3"))
+        .flatMap(rows -> rows);
+  }
+
   static Stream<Row> rows() {
     String id = "11111111-1111-4111-8111-000000000001";
     return Stream.of(
@@ -214,7 +230,7 @@ class ApplyOracleTest {
   }
 
   @ParameterizedTest
-  @MethodSource("rows")
+  @MethodSource({"rows", "preferred"})
   void theBytesAreThoseOfEmacs(Row row) throws IOException {
     Path from = CASES.resolve(row.name());
     ApplyFiles files = new ApplyFiles(directory);
@@ -290,9 +306,15 @@ class ApplyOracleTest {
   /** Puts the settings, each {@code table.key = value}, in the tables of the sample. */
   private static String sampleWith(String settings) throws IOException {
     List<String> given = settings.lines().map(String::strip).toList();
+    List<String> sample = Files.readAllLines(SAMPLE);
     StringBuilder text = new StringBuilder();
+    // Those of a table that the sample does not have.
+    given.stream()
+        .filter(setting ->
+            sample.stream().noneMatch(line -> line.startsWith("[" + setting.split("\\.")[0] + "]")))
+        .forEach(setting -> text.append(setting).append('\n'));
     String table = "";
-    for (String line : Files.readAllLines(SAMPLE)) {
+    for (String line : sample) {
       if (line.startsWith("[")) {
         table = line.replaceAll("[\\[\\]]|#.*", "").strip() + ".";
         text.append(line).append('\n');

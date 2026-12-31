@@ -111,6 +111,34 @@ class RefileTargetsTest {
         names(state, entry(state, "a.org", 1), entry(state, "b.org", 1)));
   }
 
+  /** What is shown is also what a search looks at. */
+  @Test
+  void thePreferencesSayWhatIsShownOfAHeading() {
+    SessionState path = open(EVERYWHERE + "show_path = \"path\"\n");
+    assertEquals(
+        List.of("A", "A › Walk [1/2]", "A › Walk [1/2] › Child", "A › Other", "B", "C", "C › D"),
+        names(path));
+    assertEquals(List.of(), targets(path, "/").matching("b.org", List.of()));
+    session.close();
+
+    SessionState title = open(EVERYWHERE + "show_path = \"title\"\n");
+    assertEquals(List.of("A", "Walk [1/2]", "Child", "Other", "B", "C", "D"), names(title));
+  }
+
+  @Test
+  void headingsThatAreDoneAreLeftOutIfThePreferencesSayIt() {
+    files.write("b.org", "#+TODO: OPEN | SHUT\n* SHUT C\n** D\n* OPEN E\n");
+    assertEquals(
+        List.of("b.org › C", "b.org › C › D", "b.org › E"),
+        names(open(EVERYWHERE)).stream().filter(name -> name.startsWith("b")).toList());
+    session.close();
+    assertEquals(
+        List.of("b.org › C › D", "b.org › E"),
+        names(open(EVERYWHERE + "done_headings = false\n")).stream()
+            .filter(name -> name.startsWith("b"))
+            .toList());
+  }
+
   /** Without preferences, the first level of the files that the entries are in. */
   @Test
   void eachOfTheirFilesHasItsHeadings() {

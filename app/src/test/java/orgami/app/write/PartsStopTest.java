@@ -19,7 +19,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.write.StructureChanges.Order;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.ToggleArchiveTag;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.write.OperationRequests;
 import orgami.store.FaultyDrive;
 import orgami.store.FaultyDrive.Fault;
@@ -37,7 +39,10 @@ class PartsStopTest {
 
   private static List<Part> refile(WriterDesk desk, String... titles) {
     return StructureChanges.refile(
-        desk.entries(titles), desk.entries("C1").getFirst(), new NoteInput.Unasked());
+        desk.entries(titles),
+        StructureChanges.Destination.under(desk.entries("C1").getFirst()),
+        RefileRules.of(Preferences.DEFAULTS),
+        new NoteInput.Unasked());
   }
 
   private static PartsOutcome submit(WriterDesk desk, List<Part> parts) {

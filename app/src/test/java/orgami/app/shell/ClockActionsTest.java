@@ -513,6 +513,51 @@ class ClockActionsTest {
     awaitFile(file, text("clock-in-dangling-cancelled/expected.org"));
   }
 
+  /** The same changes as after the question, without it. */
+  @Test
+  void thePreferencesStopTheOtherClock() {
+    Path target = files.write("target.org", text("clock-switch-file/files/target.org"));
+    open(
+        text("clock-switch-file/input.org"),
+        "clock.when_another_runs = \"stop\"",
+        TestWorkspace.PANES);
+    select("Walk");
+    run(CommandId.CLOCK_IN);
+    awaitClock("Walk");
+    hand.set(15, 12);
+    select("Run");
+    run(CommandId.CLOCK_IN);
+    awaitFile(target, text("clock-switch-file/expected/target.org"));
+    awaitFile(file, text("clock-switch-file/expected.org"));
+    awaitClock("Run");
+    awaitNoSheet();
+  }
+
+  @Test
+  void thePreferencesDiscardTheOtherClock() {
+    open(
+        text("clock-in-dangling-cancelled/input.org"),
+        "clock.when_another_runs = \"discard\"",
+        TestWorkspace.PANES);
+    awaitClock("B");
+    select("Walk");
+    run(CommandId.CLOCK_IN);
+    awaitFile(file, text("clock-in-dangling-cancelled/expected.org"));
+    awaitNoSheet();
+  }
+
+  /** What is written says so whoever asks: here the preferences, and not the file. */
+  @Test
+  void aNoteIsAskedForIfThePreferencesWantOne() {
+    open(RUNNING_B, "log.clock_out_note = true", TestWorkspace.PANES);
+    awaitClock("B");
+    run(CommandId.CLOCK_OUT);
+    awaitSheet(NoteSheet.class);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNoSheet();
+    assertEquals(RUNNING_B, files.read(file));
+  }
+
   @Test
   void escapeStartsNothing() {
     open(RUNNING_B);

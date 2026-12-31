@@ -241,15 +241,20 @@ final class ClockActions {
       over.run();
       return;
     }
-    actions.<Optional<ClockIn.Answer>>open(
-        answer -> {
-          if (answer.isEmpty()) {
-            over.run();
-          } else {
-            askNote(found.entry(), running, answer.get(), over);
-          }
-        },
-        given -> new RunningClockSheet(messages, running, this::now, given));
+    switch (session.stateProperty().get().preferences().clock().whenAnotherRuns()) {
+      case STOP -> askNote(found.entry(), running, new ClockIn.Answer.Close(), over);
+      case DISCARD -> askNote(found.entry(), running, new ClockIn.Answer.Cancel(), over);
+      case ASK ->
+          actions.<Optional<ClockIn.Answer>>open(
+              answer -> {
+                if (answer.isEmpty()) {
+                  over.run();
+                } else {
+                  askNote(found.entry(), running, answer.get(), over);
+                }
+              },
+              given -> new RunningClockSheet(messages, running, this::now, given));
+    }
   }
 
   /** Asks for the note that the file of the clock wants, if it does. */
