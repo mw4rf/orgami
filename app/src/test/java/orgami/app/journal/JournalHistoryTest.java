@@ -42,6 +42,26 @@ class JournalHistoryTest {
   }
 
   @Test
+  void aPlaceHasItsLevelAndGoesOnWithWhatIsInSight() {
+    history.follow(DAY);
+    assertEquals(Optional.empty(), history.current());
+    for (JournalLevel level : JournalLevel.values()) {
+      history.visit(new JournalPlace(level, DAY));
+    }
+    // The same day at another level is another place.
+    int last = JournalLevel.values().length - 1;
+    for (int i = last - 1; i >= 0; i--) {
+      assertEquals(Optional.of(new JournalPlace(JournalLevel.values()[i], DAY)), history.step(-1));
+    }
+    // What is ahead stays there while the current place is scrolled.
+    history.follow(DAY.minusDays(9));
+    assertEquals(Optional.of(place(-9)), history.current());
+    assertFalse(history.canStep(-1));
+    assertEquals(Optional.of(new JournalPlace(JournalLevel.values()[1], DAY)), history.step(1));
+    assertEquals(Optional.of(place(-9)), history.step(-1));
+  }
+
+  @Test
   void theFirstPlacesAreForgotten() {
     for (int day = 0; day < JournalHistory.MOST + 10; day++) {
       history.visit(place(day));

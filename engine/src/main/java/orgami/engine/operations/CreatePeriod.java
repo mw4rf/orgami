@@ -2,10 +2,14 @@ package orgami.engine.operations;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.tree.Document;
@@ -37,6 +41,37 @@ public record CreatePeriod(NotePeriod period, LocalDate day) implements Operatio
     }
     DateTree tree = DateTree.find(document, HeadingLevels.of(document), period, day, Locale.ROOT);
     return tree.missing().isEmpty() ? OptionalInt.of(tree.entry()) : OptionalInt.empty();
+  }
+
+  /**
+   * Returns every period that {@link #find} finds with its heading, by its first day, in one pass
+   * over the file.
+   */
+  public static SortedMap<LocalDate, Integer> all(OrgFile file, NotePeriod period) {
+    SortedMap<LocalDate, Integer> periods = new TreeMap<>();
+    if (!hasProperty(period) || !DateTree.hasFileProperty(file.document())) {
+      DateTree.all(file.document(), period)
+          .forEach((number, entry) -> {
+            try {
+              String day =
+                  switch (period) {
+                    case WEEK -> number + "-1";
+                    case MONTH -> number + "-01";
+                    case YEAR -> number + "-01-01";
+                  };
+              periods.put(
+                  LocalDate.parse(
+                      day,
+                      period == NotePeriod.WEEK
+                          ? DateTimeFormatter.ISO_WEEK_DATE
+                          : DateTimeFormatter.ISO_LOCAL_DATE),
+                  entry);
+            } catch (DateTimeParseException e) {
+              // Such as a 13th month: no period has this heading.
+            }
+          });
+    }
+    return periods;
   }
 
   private static boolean hasProperty(NotePeriod period) {

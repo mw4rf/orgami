@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.links.FoundLink;
+import orgami.engine.notes.JournalNotes;
 import orgami.engine.notes.Note;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.ViewPreferences;
@@ -58,6 +60,9 @@ import orgami.orgcore.timestamp.OrgTimestamp;
  * ViewEvaluator} finds them. Files are found too, by {@link FileMatcher}: those in the folders of
  * the notes, and for {@link SearchKind#LINKS} alone the others that have a link that matches before
  * their first headline.
+ *
+ * <p>The notes of the journal are found wherever they are ({@link JournalNotes}): the files of the
+ * days and of the periods, and in a date tree what is under the heading of one.
  *
  * <p>The notes are searched even if their area is kept out of the lists. Their headings are then no
  * entries of a list: they are found as a part of their note, with no day and no task among them.
@@ -134,7 +139,9 @@ record FoundRows(
                     .toList();
     Map<FileOutline, List<FoundLink>> links = new IdentityHashMap<>();
     Set<Path> notes = notes(state);
-    List<FileOutline> searched = state.content().listedFilesAnd(notes);
+    JournalNotes journal = JournalNotes.of(state.preferences().notes(), state.content().roots());
+    List<FileOutline> searched =
+        state.content().listedFilesAnd(notesAnd(journal, notes, state.content()));
     for (FileOutline file : searched) {
       List<FoundLink> known = before.links().get(file);
       links.put(file, known == null ? FoundLink.all(file) : known);
@@ -142,7 +149,7 @@ record FoundRows(
     return new FoundRows(
         text,
         problems.isEmpty()
-            ? new Finder(query, state, searched, notes, links).rows(result)
+            ? new Finder(query, state, searched, notes, journal, links).rows(result)
             : List.of(),
         problems,
         links);
@@ -158,6 +165,18 @@ record FoundRows(
         .stream()
         .map(Note::file)
         .collect(Collectors.toSet());
+  }
+
+  /** Adds the notes of the journal, which may be in no folder of the notes. */
+  private static Set<Path> notesAnd(
+      JournalNotes journal, Set<Path> notes, WorkspaceContent content) {
+    Set<Path> all = new HashSet<>(notes);
+    content.index().files().stream()
+        .map(file -> file.outline().file().path())
+        .filter(path -> !content.isArchive(path))
+        .filter(path -> journal.isTree(path) || journal.file(path).isPresent())
+        .forEach(all::add);
+    return all;
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
@@ -182,6 +201,11 @@ record FoundRows(
     private final WorkspaceIndex listed;
     private final List<FileOutline> searched;
     private final Set<Path> notes;
+    private final JournalNotes journal;
+
+    /** The entries that belong to a note of the journal. */
+    private final Map<EntryInfo, JournalNotes.Of> ofJournal = new IdentityHashMap<>();
+
     private final Map<FileOutline, List<FoundLink>> known;
 
     /**
@@ -192,10 +216,12 @@ record FoundRows(
         SessionState state,
         List<FileOutline> searched,
         Set<Path> notes,
+        JournalNotes journal,
         Map<FileOutline, List<FoundLink>> known) {
       this.listed = state.content().listed();
       this.searched = searched;
       this.notes = notes;
+      this.journal = journal;
       this.known = known;
       TagGroups groups = TagGroups.of(searched, state.preferences());
       this.headings = new QueryMatcher(query, state.preferences(), groups, state.today());
@@ -217,9 +243,12 @@ record FoundRows(
         }
       }
       for (FileOutline file : searched) {
+        ofJournal.putAll(journal.entries(file));
         if (!isListed(file)) {
           file.entries().stream()
               .filter(entry -> !entry.hidden() && headings.test(entry))
+              // Of another file that is no note, only what belongs to the journal.
+              .filter(entry -> notes.contains(path(file)) || ofJournal.containsKey(entry))
               .forEach(entry -> found.put(entry, new FoundRow.Notes()));
         }
       }
@@ -231,6 +260,7 @@ record FoundRows(
       List<FoundRow> ofFiles = new ArrayList<>();
       for (FileOutline file : searched) {
         boolean note = notes.contains(path(file));
+        Optional<JournalNotes.Of> day = journal.file(path(file));
         boolean linkedFile = false;
         SourceText source = file.file().document().source();
         for (FoundLink link : known.get(file)) {
@@ -243,7 +273,9 @@ record FoundRows(
             linked.add(link.entry().get());
           }
         }
-        boolean matches = note && files.test(file);
+        // Of a date tree that is in no list, only what is in its notes is searched.
+        linkedFile = linkedFile && (note || day.isPresent() || isListed(file));
+        boolean matches = (note || day.isPresent()) && files.test(file);
         if (matches || linkedFile) {
           Set<SearchKind> kinds = EnumSet.noneOf(SearchKind.class);
           if (note) {
@@ -252,6 +284,9 @@ record FoundRows(
           if (linkedFile) {
             kinds.add(SearchKind.LINKS);
           }
+          if (matches && day.isPresent()) {
+            kinds.addAll(Set.of(SearchKind.ALL, SearchKind.JOURNAL));
+          }
           ofFiles.add(
               new FoundRow(
                   file,
@@ -259,12 +294,13 @@ record FoundRows(
                   new FoundRow.Notes(),
                   Optional.empty(),
                   Sign.FILE,
+                  day,
                   kinds));
         }
-        if (note) {
+        if (note || !isListed(file)) {
           for (EntryInfo entry : file.entries()) {
             if (found.containsKey(entry) && !(found.get(entry) instanceof Day)) {
-              ofFiles.add(row(entry, file, new FoundRow.Notes(), linked.contains(entry), true));
+              ofFiles.add(row(entry, file, new FoundRow.Notes(), linked.contains(entry), note));
             }
           }
         }
@@ -275,7 +311,7 @@ record FoundRows(
         Group group = found.get(entry);
         if (group instanceof Day) {
           dated.add(row(entry, file, group, linked.contains(entry), note));
-        } else if (!note) {
+        } else if (!note && isListed(file)) {
           undated.add(row(entry, file, group, linked.contains(entry), false));
         }
       }
@@ -320,13 +356,17 @@ record FoundRows(
       if (linked) {
         kinds.add(SearchKind.LINKS);
       }
+      Optional<JournalNotes.Of> day = Optional.ofNullable(ofJournal.get(entry));
+      if (day.isPresent()) {
+        kinds.add(SearchKind.JOURNAL);
+      }
       Optional<ClockTime> time = Optional.empty();
       boolean deadline = false;
-      if (group instanceof Day(LocalDate day)) {
+      if (group instanceof Day(LocalDate date)) {
         search:
         for (DateField field : FIELDS) {
           for (OrgTimestamp stamp : field.stamps(entry)) {
-            if (Days.of(stamp).filter(days -> days.first().equals(day)).isPresent()) {
+            if (Days.of(stamp).filter(days -> days.first().equals(date)).isPresent()) {
               time = time(stamp);
               deadline = field == DateField.DEADLINE;
               break search;
@@ -343,7 +383,7 @@ record FoundRows(
                   : entry.keyword().isPresent()
                       ? Sign.TASK
                       : group instanceof Day ? Sign.DATE : Sign.HEADING;
-      return new FoundRow(file, Optional.of(entry), group, time, sign, kinds);
+      return new FoundRow(file, Optional.of(entry), group, time, sign, day, kinds);
     }
 
     private static Optional<ClockTime> time(OrgTimestamp stamp) {

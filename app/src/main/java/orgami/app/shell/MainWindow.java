@@ -151,6 +151,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "refiled", List.of());
   private final ObjectProperty<Set<String>> journalParts =
       new SimpleObjectProperty<>(this, "journalParts", Set.of());
+  private final ObjectProperty<String> journalLevel =
+      new SimpleObjectProperty<>(this, "journalLevel", "");
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -206,6 +208,7 @@ public final class MainWindow {
     captured.set(state.captured());
     refiled.set(state.refiled());
     journalParts.set(state.journal().parts());
+    journalLevel.set(state.journal().level());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -351,7 +354,7 @@ public final class MainWindow {
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
             refiled.get(),
-            new JournalChoices(journalParts.get()));
+            new JournalChoices(journalParts.get(), journalLevel.get()));
     return normal;
   }
 
@@ -371,6 +374,7 @@ public final class MainWindow {
             captured,
             refiled,
             journalParts,
+            journalLevel,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -573,6 +577,11 @@ public final class MainWindow {
   /** The parts of the day that are not as at first; the page of the Journal keeps it up to date. */
   ObjectProperty<Set<String>> journalPartsProperty() {
     return journalParts;
+  }
+
+  /** The level of the Journal that the user has chosen, by its word; empty for none. */
+  ObjectProperty<String> journalLevelProperty() {
+    return journalLevel;
   }
 
   /** The orders of the notes and of the files in the sidebar. */
