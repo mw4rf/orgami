@@ -22,6 +22,15 @@ public interface LineStyler {
   }
 
   /**
+   * Whether a line goes on, on a page, in the text of the line before it: both are then drawn as
+   * one text that wraps, with a space for the line break between them. It is asked for every line
+   * of the document at every layout.
+   */
+  default boolean joins(TextDocument document, int line) {
+    return false;
+  }
+
+  /**
    * What the caret and the selection have of a line.
    *
    * @param any whether they have something of it

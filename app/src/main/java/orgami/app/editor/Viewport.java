@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import javafx.collections.FXCollections;
@@ -26,6 +27,7 @@ import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
 import javafx.scene.shape.VLineTo;
 import javafx.scene.text.Text;
+import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.Touch;
 import orgami.app.editor.text.Boundaries;
 import orgami.app.editor.text.Selection;
@@ -35,8 +37,12 @@ import orgami.app.editor.text.TextLine;
 import orgami.app.editor.text.TextPoint;
 
 /**
- * The visible lines of a document, with the caret, the selection and the scroll bars. Only these
- * lines have nodes; a node goes with its line while the line is visible, and to another one after.
+ * The visible rows of a document, with the caret, the selection and the scroll bars. Only these
+ * have nodes; a node goes with its line while the line is visible, and to another one after.
+ *
+ * <p>A row shows a line. On a page it shows a whole paragraph, whose lines the document has as rows
+ * of their own: a row here has the number of that of its first line, {@link #startOf(int)} and
+ * {@link #next} go from one to another, and {@link RowText} says which character is which.
  *
  * <p>No height is known for the lines that are not visible. What is kept is the line at the top and
  * how far it is scrolled, and the scroll bar counts lines, not pixels.
@@ -120,8 +126,11 @@ final class Viewport extends Region {
   /** Has the size of the text of the page, whatever that of a line is. */
   private final Text unit = new Text(" ");
 
-  /** The heights of the lines of a page that were laid out for a width. */
-  private final Map<TextLine, Double> heights = new HashMap<>();
+  /** The height that a row had, which is good for the same text only. */
+  private record Known(RowText text, double height) {}
+
+  /** The heights of the rows of a page that were laid out for a width, by their first lines. */
+  private final Map<TextLine, Known> heights = new HashMap<>();
 
   private double heightsFor = -1;
 
@@ -301,15 +310,74 @@ final class Viewport extends Region {
     invalidate();
   }
 
+  // Rows
+
+  /** Whether a row of the document is shown as one with the row before it. */
+  private boolean joins(int row) {
+    if (!page || row == 0) {
+      return false;
+    }
+    int line = document.lineOfRow(row);
+    return styler.joins(document, line)
+        && document.lineOfRow(row - 1) == line - 1
+        && document.foldOf(line - 1).isEmpty()
+        && document.foldOf(line).isEmpty();
+  }
+
+  private int startOf(int row) {
+    int start = row;
+    while (joins(start)) {
+      start--;
+    }
+    return start;
+  }
+
+  /** The row after one, or the number of rows. */
+  private int next(int row) {
+    int next = row + 1;
+    while (next < document.rowCount() && joins(next)) {
+      next++;
+    }
+    return next;
+  }
+
+  /** The row that shows a line, or the header that hides it. */
+  private int rowOf(int line) {
+    return startOf(document.rowOfLine(line));
+  }
+
+  /** The first line of the row that shows a line. */
+  int firstLineWith(int line) {
+    return document.lineOfRow(rowOf(line));
+  }
+
+  /** The last line of the row that shows a line. */
+  int lastLineWith(int line) {
+    return document.lineOfRow(next(rowOf(line)) - 1);
+  }
+
   // Scrolling
 
   /** Brings a place in view, at the top if it is not there already. */
   void show(TextPoint point) {
     refresh();
-    if (document.reveal(point.line()) || shownAt(point.line()) == null) {
-      setTop(document.rowOfLine(point.line()), 0);
+    if (document.reveal(point.line()) || !isInSight(point.line())) {
+      int row = rowOf(point.line());
+      setTop(row, viewOf(row).topOf(point.line()));
     }
     invalidate();
+  }
+
+  /**
+   * Whether something of a line may be in view: of a paragraph of a page only some lines may be.
+   */
+  private boolean isInSight(int line) {
+    RowView view = shownAt(line);
+    if (view == null || line == view.line()) {
+      return view != null;
+    }
+    double y = view.getLayoutY() + view.topOf(line);
+    return y >= 0 && y < textHeight();
   }
 
   void scrollToTop() {
@@ -335,15 +403,10 @@ final class Viewport extends Region {
   double caretY() {
     refresh();
     TextPoint caret = model.selection().caret();
-    int row = document.rowOfLine(caret.line());
+    int row = rowOf(caret.line());
     double y = -topOffset;
-    int from = document.rowOfLine(top.line());
-    for (int at = from; at < row; at++) {
-      y += heightOf(at);
-    }
-    for (int at = row; at < from; at++) {
-      y -= heightOf(at);
-    }
+    int from = rowOf(top.line());
+    y += heightOf(from, row) - heightOf(row, from);
     return y + caretIn(viewOf(row)).getMinY();
   }
 
@@ -369,9 +432,11 @@ final class Viewport extends Region {
     if (page) {
       double y = fraction * pageHeight() - before();
       int row = 0;
-      while (row < document.rowCount() - 1 && y >= heightOf(row)) {
-        y -= heightOf(row);
-        row++;
+      int next = next(row);
+      while (next < document.rowCount() && y >= heightOfRow(row, next)) {
+        y -= heightOfRow(row, next);
+        row = next;
+        next = next(row);
       }
       setTop(row, y);
       invalidateHere();
@@ -427,7 +492,7 @@ final class Viewport extends Region {
 
   /** The height of a line of the screen where the caret is. */
   double lineHeight() {
-    return viewOf(document.rowOfLine(model.selection().caret().line())).heightOfVisualLine();
+    return viewOf(rowOf(model.selection().caret().line())).heightOfVisualLine();
   }
 
   // Layout
@@ -457,11 +522,13 @@ final class Viewport extends Region {
     double height = before();
     double measured = 0;
     Set<RowView> made = new HashSet<>();
-    for (int row = 0; row < document.rowCount(); row++) {
-      if (measured < MEASURED && !isKnown(row)) {
+    int next;
+    for (int row = 0; row < document.rowCount(); row = next) {
+      next = next(row);
+      if (measured < MEASURED && knownHeight(row, next) < 0) {
         made.add(viewOf(row));
       }
-      double high = heightOf(row);
+      double high = heightOfRow(row, next);
       measured += high;
       height += high;
     }
@@ -470,23 +537,49 @@ final class Viewport extends Region {
     return height + PAGE_END;
   }
 
-  private boolean isKnown(int row) {
-    return heightsFor == getWidth()
-        && heights.containsKey(document.lineAt(document.lineOfRow(row)));
+  /** The height of the rows from one to another, which is not among them. */
+  private double heightOf(int from, int to) {
+    double height = 0;
+    int next;
+    for (int row = from; row < to; row = next) {
+      next = next(row);
+      height += heightOfRow(row, next);
+    }
+    return height;
   }
 
-  /** The height of a line of a page as it was laid out, or else as its text lets expect it. */
-  private double heightOf(int row) {
-    TextLine line = document.lineAt(document.lineOfRow(row));
-    if (isKnown(row)) {
-      return heights.get(line);
+  /**
+   * The height that a row had with the text that it has now, or -1.
+   *
+   * @param next the row after it
+   */
+  private double knownHeight(int row, int next) {
+    if (heightsFor != getWidth()) {
+      return -1;
+    }
+    int first = document.lineOfRow(row);
+    Known known = heights.get(document.lineAt(first));
+    return known != null && known.text().isTextOf(document, first, next - row)
+        ? known.height()
+        : -1;
+  }
+
+  /** The height of a row of a page as it was laid out, or else as its text lets expect it. */
+  private double heightOfRow(int row, int next) {
+    double known = knownHeight(row, next);
+    if (known >= 0) {
+      return known;
     }
     double em = em();
-    double wide = line.content().length() * em * 0.47;
+    int length = 0;
+    for (int at = row; at < next; at++) {
+      length += document.line(document.lineOfRow(at)).length();
+    }
+    double wide = length * em * 0.47;
     return wide == 0 ? 0 : 1.4 * em * Math.max(1, Math.ceil(wide / Math.max(em, textWidth())));
   }
 
-  private void remember(TextLine line, double height) {
+  private void remember(RowText text, double height) {
     if (heightsFor != getWidth()) {
       heights.clear();
       heightsFor = getWidth();
@@ -494,7 +587,7 @@ final class Viewport extends Region {
     if (heights.size() > 2 * document.lineCount() + 100) {
       heights.clear();
     }
-    heights.put(line, height);
+    heights.put(document.lineAt(text.firstLine()), new Known(text, height));
   }
 
   private void giveBack(Set<RowView> unused) {
@@ -529,7 +622,7 @@ final class Viewport extends Region {
     if (!Double.isNaN(caretWanted)) {
       double y = caretWanted;
       caretWanted = Double.NaN;
-      int row = document.rowOfLine(model.selection().caret().line());
+      int row = rowOf(model.selection().caret().line());
       setTop(row, caretIn(viewOf(row)).getMinY() - y);
       placeRows();
     }
@@ -557,8 +650,8 @@ final class Viewport extends Region {
   /** The node of a row, laid out for the current width, wherever it is on the screen. */
   private RowView viewOf(int row) {
     int line = document.lineOfRow(row);
-    TextLine text = document.lineAt(line);
-    RowView view = views.get(text);
+    RowText text = RowText.of(document, line, next(row) - row);
+    RowView view = views.get(document.lineAt(line));
     if (view == null) {
       if (free.isEmpty()) {
         view = new RowView(this::invalidate, model);
@@ -567,21 +660,21 @@ final class Viewport extends Region {
       } else {
         view = free.removeLast();
       }
-      views.put(text, view);
+      views.put(document.lineAt(line), view);
       // Visible, or JavaFX would not style it, but away until it is placed.
       view.relocate(0, -100_000);
       view.setVisible(true);
     }
-    boolean composing = !model.composition().isEmpty() && line == model.selection().end().line();
+    TextPoint end = model.selection().end();
+    boolean composing = !model.composition().isEmpty() && text.has(end.line());
     view.fill(
-        line,
         text,
-        page ? styler.style(document, line, model.touch(line)) : styler.style(document, line),
+        stylesOf(text),
         document.foldOf(line).isPresent(),
-        pictures.of(document, line, pictureWidth()),
+        picturesOf(text),
         pictureWidth(),
         composing ? model.composition() : Composition.NONE,
-        composing ? model.selection().end().column() : 0);
+        composing ? text.place(end) : 0);
     if (page) {
       view.measurePage(textWidth(), em());
       remember(text, view.getHeight());
@@ -594,13 +687,42 @@ final class Viewport extends Region {
     return view;
   }
 
+  private List<LineStyle> stylesOf(RowText text) {
+    int first = text.firstLine();
+    if (!page) {
+      return List.of(styler.style(document, first));
+    }
+    List<LineStyle> styles = new ArrayList<>();
+    boolean any = false;
+    for (int line = first; line <= text.lastLine(); line++) {
+      any |= model.touch(line).any();
+    }
+    for (int line = first; line <= text.lastLine(); line++) {
+      // The marks of a paragraph are shown together: its lines are not seen as such.
+      Touch touch = model.touch(line);
+      styles.add(styler.style(document, line, new Touch(any, touch.anchor(), touch.caret())));
+    }
+    return styles;
+  }
+
+  private List<LinePicture> picturesOf(RowText text) {
+    if (text.firstLine() == text.lastLine()) {
+      return pictures.of(document, text.firstLine(), pictureWidth());
+    }
+    List<LinePicture> all = new ArrayList<>();
+    for (int line = text.firstLine(); line <= text.lastLine(); line++) {
+      all.addAll(pictures.of(document, line, pictureWidth()));
+    }
+    return all;
+  }
+
   private void placeRows() {
     int last = document.rowCount() - 1;
     int first = normaliseTop();
     double bottom = fill(first);
     double space = textHeight() - after() - bottom;
     boolean scrolled = first > 0 || topOffset > -headHeight;
-    if (space > 0 && scrolled && shown.getLast().line() == document.lineOfRow(last)) {
+    if (space > 0 && scrolled && shown.getLast().text().has(document.lineOfRow(last))) {
       topOffset -= space;
       fill(normaliseTop());
     }
@@ -622,14 +744,19 @@ final class Viewport extends Region {
     if (document.lineOfRow(row) != top.line()) {
       topOffset = 0;
     }
-    int last = document.rowCount() - 1;
+    if (joins(row)) {
+      // An edit has made it a part of the paragraph above.
+      row = startOf(row);
+      topOffset += viewOf(row).topOf(top.line());
+    }
+    int last = startOf(document.rowCount() - 1);
     while (topOffset < 0 && row > 0) {
-      row--;
+      row = startOf(row - 1);
       topOffset += viewOf(row).getHeight();
     }
     while (row < last && topOffset >= viewOf(row).getHeight()) {
       topOffset -= viewOf(row).getHeight();
-      row++;
+      row = next(row);
     }
     if (row == 0) {
       topOffset = Math.max(topOffset, -headHeight);
@@ -646,7 +773,9 @@ final class Viewport extends Region {
     shown.clear();
     double y = -topOffset;
     double bottom = textHeight();
-    for (int row = first; row < document.rowCount() && (y < bottom || shown.isEmpty()); row++) {
+    for (int row = first;
+        row < document.rowCount() && (y < bottom || shown.isEmpty());
+        row = next(row)) {
       RowView view = viewOf(row);
       view.relocate(page ? view.pageX() : PADDING - scrollX, Math.round(y));
       shown.add(view);
@@ -660,7 +789,7 @@ final class Viewport extends Region {
 
   private void showCaret() {
     TextPoint caret = model.selection().caret();
-    int row = document.rowOfLine(caret.line());
+    int row = rowOf(caret.line());
     int first = document.rowOfLine(shown.getFirst().line());
     int last = document.rowOfLine(shown.getLast().line());
     Rectangle2D bar = caretIn(viewOf(row));
@@ -672,7 +801,7 @@ final class Viewport extends Region {
     } else {
       double y = -topOffset;
       for (RowView view : shown) {
-        if (view.line() == caret.line()) {
+        if (view.text().has(caret.line())) {
           break;
         }
         y += view.getHeight();
@@ -735,11 +864,7 @@ final class Viewport extends Region {
   private void placeBarOfPage() {
     horizontal.setVisible(false);
     double total = pageHeight();
-    double above = headHeight + topOffset;
-    int first = document.rowOfLine(top.line());
-    for (int row = 0; row < first; row++) {
-      above += heightOf(row);
-    }
+    double above = headHeight + topOffset + heightOf(0, document.rowOfLine(top.line()));
     double most = Math.max(0, total - getHeight());
     vertical.setVisible(most > 0.5);
     if (!vertical.isPressed()) {
@@ -767,7 +892,8 @@ final class Viewport extends Region {
   // Drawing
 
   private Rectangle2D caretIn(RowView view) {
-    return view.caret(model.selection().caret().column(), model.caretUpstream(), composing())
+    return view.caret(
+            view.text().place(model.selection().caret()), model.caretUpstream(), composing())
         .getFirst();
   }
 
@@ -777,7 +903,7 @@ final class Viewport extends Region {
 
   private RowView shownAt(int line) {
     for (RowView view : shown) {
-      if (view.line() == line) {
+      if (view.text().has(line)) {
         return view;
       }
     }
@@ -790,12 +916,13 @@ final class Viewport extends Region {
     List<PathElement> outline = new ArrayList<>();
     RowView view = shownAt(caret.line());
     if (view != null) {
+      int place = view.text().place(caret);
       boolean character = caret.column() < document.line(caret.line()).length();
       if (model.blockCaret() && !composing() && character) {
         int end = Boundaries.nextCluster(document.line(caret.line()), caret.column());
-        translate(view, view.range(caret.column(), end), outline);
+        translate(view, view.range(place, place + end - caret.column()), outline);
       } else {
-        for (Rectangle2D bar : view.caret(caret.column(), model.caretUpstream(), composing())) {
+        for (Rectangle2D bar : view.caret(place, model.caretUpstream(), composing())) {
           double width = model.blockCaret() ? bar.getHeight() / 2 : 0;
           rectangle(view, sharp(view, bar), bar.getMinY(), width, bar.getHeight(), outline);
         }
@@ -809,15 +936,14 @@ final class Viewport extends Region {
       TextPoint start = selection.start();
       TextPoint end = selection.end();
       for (RowView row : shown) {
-        int line = row.line();
-        if (line >= start.line() && line <= end.line() && !row.isAway()) {
-          int length = document.line(line).length();
-          int from = line == start.line() ? start.column() : 0;
-          int to = line == end.line() ? end.column() : length;
+        RowText text = row.text();
+        if (text.lastLine() >= start.line() && text.firstLine() <= end.line() && !row.isAway()) {
+          int from = text.has(start.line()) ? text.place(start) : 0;
+          int to = text.has(end.line()) ? text.place(end) : text.length();
           translate(row, row.range(from, to), outline);
-          if (line < end.line()) {
+          if (text.lastLine() < end.line()) {
             // The line break, which has no width of its own.
-            Rectangle2D bar = row.caret(length, false, false).getFirst();
+            Rectangle2D bar = row.caret(text.length(), false, false).getFirst();
             double width = bar.getHeight() / 3;
             rectangle(row, bar.getMinX(), bar.getMinY(), width, bar.getHeight(), outline);
           }
@@ -863,7 +989,7 @@ final class Viewport extends Region {
     refresh();
     RowView row = rowAt(y);
     RowView.Hit hit = row.hit(x - row.getLayoutX(), y - row.getLayoutY());
-    return new Place(new TextPoint(row.line(), hit.column()), hit.upstream());
+    return new Place(row.text().point(hit.place()), hit.upstream());
   }
 
   private RowView rowAt(double y) {
@@ -902,12 +1028,12 @@ final class Viewport extends Region {
   /** The horizontal place of the caret in its line, for {@link #vertically}. */
   double caretX() {
     refresh();
-    RowView view = viewOf(document.rowOfLine(model.selection().caret().line()));
-    return caretIn(view).getMinX() + startOf(view);
+    RowView view = viewOf(rowOf(model.selection().caret().line()));
+    return caretIn(view).getMinX() + leftOf(view);
   }
 
   /** Where the text of a line is counted from: those of a page do not start at one place. */
-  private double startOf(RowView view) {
+  private double leftOf(RowView view) {
     return page ? view.pageX() : 0;
   }
 
@@ -941,77 +1067,88 @@ final class Viewport extends Region {
     refresh();
     List<Rectangle2D> boxes = new ArrayList<>();
     for (RowView view : shown) {
-      int line = view.line();
-      if (line >= start.line() && line <= end.line()) {
+      RowText text = view.text();
+      int first = Math.max(text.firstLine(), start.line());
+      int last = Math.min(text.lastLine(), end.line());
+      for (int line = first; line <= last; line++) {
         int from = line == start.line() ? start.column() : 0;
-        int to = line == end.line() ? end.column() : document.line(line).length();
-        if (from == to) {
-          boxes.add(translate(view, view.caret(from, false, false).getFirst()));
-        } else {
-          double minX = Double.MAX_VALUE;
-          double minY = Double.MAX_VALUE;
-          double maxX = -Double.MAX_VALUE;
-          double maxY = -Double.MAX_VALUE;
-          for (PathElement element : view.range(from, to)) {
-            Point2D point =
-                switch (element) {
-                  case MoveTo move -> new Point2D(move.getX(), move.getY());
-                  case LineTo to2 -> new Point2D(to2.getX(), to2.getY());
-                  default -> null;
-                };
-            if (point != null) {
-              minX = Math.min(minX, point.getX());
-              minY = Math.min(minY, point.getY());
-              maxX = Math.max(maxX, point.getX());
-              maxY = Math.max(maxY, point.getY());
-            }
-          }
-          if (minX <= maxX) {
-            boxes.add(translate(view, new Rectangle2D(minX, minY, maxX - minX, maxY - minY)));
-          }
-        }
+        int to = line == end.line() ? end.column() : text.content(line).length();
+        boxOf(view, text.start(line) + from, text.start(line) + to)
+            .ifPresent(box -> boxes.add(translate(view, box)));
       }
     }
     return boxes;
   }
 
+  private static Optional<Rectangle2D> boxOf(RowView view, int from, int to) {
+    if (from == to) {
+      return Optional.of(view.caret(from, false, false).getFirst());
+    }
+    double minX = Double.MAX_VALUE;
+    double minY = Double.MAX_VALUE;
+    double maxX = -Double.MAX_VALUE;
+    double maxY = -Double.MAX_VALUE;
+    for (PathElement element : view.range(from, to)) {
+      Point2D point =
+          switch (element) {
+            case MoveTo move -> new Point2D(move.getX(), move.getY());
+            case LineTo line -> new Point2D(line.getX(), line.getY());
+            default -> null;
+          };
+      if (point != null) {
+        minX = Math.min(minX, point.getX());
+        minY = Math.min(minY, point.getY());
+        maxX = Math.max(maxX, point.getX());
+        maxY = Math.max(maxY, point.getY());
+      }
+    }
+    return minX <= maxX
+        ? Optional.of(new Rectangle2D(minX, minY, maxX - minX, maxY - minY))
+        : Optional.empty();
+  }
+
   /** The start or the end of the line of the screen that a place is on. */
   Place edgeOfVisualLine(TextPoint point, boolean upstream, boolean end) {
-    RowView view = viewOf(document.rowOfLine(point.line()));
-    int visual = view.visualLineOf(point.column(), upstream);
+    RowView view = viewOf(rowOf(point.line()));
+    RowText text = view.text();
+    int place = text.place(point);
+    int visual = view.visualLineOf(place, upstream);
     if (!end) {
-      if (visual == 0 && point.column() > view.prefix()) {
-        // Before the text of an item, not before its mark.
-        return new Place(new TextPoint(view.line(), view.prefix()), false);
-      }
-      return new Place(new TextPoint(view.line(), view.startOfVisualLine(visual)), false);
+      int prefix = view.prefix(text.firstLine());
+      // Before the text of an item, not before its mark.
+      return new Place(
+          text.point(visual == 0 && place > prefix ? prefix : view.startOfVisualLine(visual)),
+          false);
     }
-    boolean wrapped = visual < view.visualLineCount() - 1;
-    int column = view.endOfVisualLine(visual);
-    return new Place(new TextPoint(view.line(), column), wrapped);
+    int last = view.endOfVisualLine(visual);
+    boolean wrapped = visual < view.visualLineCount() - 1 && !view.isBeforeBreak(last);
+    return new Place(text.point(last), wrapped);
   }
 
   /** The place some lines of the screen up or down; an end of the document past its ends. */
   Place vertically(TextPoint point, boolean upstream, double x, int lines) {
-    int row = document.rowOfLine(point.line());
+    int row = rowOf(point.line());
     RowView view = viewOf(row);
-    int visual = view.visualLineOf(point.column(), upstream) + lines;
+    int visual = view.visualLineOf(view.text().place(point), upstream) + lines;
     while (visual < 0) {
       if (row == 0) {
         return new Place(TextPoint.START, false);
       }
-      view = viewOf(--row);
+      row = startOf(row - 1);
+      view = viewOf(row);
       visual += view.visualLineCount();
     }
     while (visual >= view.visualLineCount()) {
-      if (row == document.rowCount() - 1) {
-        return new Place(document.endOf(view.line()), false);
+      int next = next(row);
+      if (next == document.rowCount()) {
+        return new Place(document.endOf(view.text().lastLine()), false);
       }
       visual -= view.visualLineCount();
-      view = viewOf(++row);
+      row = next;
+      view = viewOf(row);
     }
-    RowView.Hit hit = view.hit(x - startOf(view), view.middleOfVisualLine(visual));
-    return new Place(new TextPoint(view.line(), hit.column()), hit.upstream());
+    RowView.Hit hit = view.hit(x - leftOf(view), view.middleOfVisualLine(visual));
+    return new Place(view.text().point(hit.place()), hit.upstream());
   }
 
   /**
