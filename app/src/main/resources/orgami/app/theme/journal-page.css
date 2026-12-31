@@ -190,7 +190,7 @@
     -fx-fill: -og-text-secondary;
 }
 
-.journal-row:done .journal-row-title, .band-line:done .journal-row-title {
+.journal-row:done .journal-row-title {
     -fx-strikethrough: true;
     -fx-fill: -og-text-secondary;
 }
@@ -206,24 +206,6 @@
 .journal-row:under-way .journal-row-title {
     -fx-font-weight: bold;
     -fx-fill: -og-accent-text;
-}
-
-.journal-row-deadline {
-    -og-icon: -og-text-secondary;
-    -fx-font-style: italic;
-    -fx-font-size: 0.933em;
-    -fx-text-fill: -og-text-secondary;
-    -fx-graphic-text-gap: 3px;
-}
-
-.journal-row-deadline:soon {
-    -og-icon: -og-soon;
-    -fx-text-fill: -og-soon;
-}
-
-.journal-row-deadline:overdue {
-    -og-icon: -og-overdue;
-    -fx-text-fill: -og-overdue;
 }
 
 /* Why a line is there, at its end. */

@@ -45,6 +45,11 @@ final class DayLineNode extends VBox {
   interface Owner {
     void select(DayLineNode line);
 
+    /** Gives the line the keyboard. */
+    default void focus(DayLineNode line) {
+      select(line);
+    }
+
     /** Shows the page of the entry. */
     void open(DayLineNode line);
 
@@ -238,7 +243,8 @@ final class DayLineNode extends VBox {
   @Override
   public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
     switch (action) {
-      case FIRE, REQUEST_FOCUS -> owner.select(this);
+      case FIRE -> owner.select(this);
+      case REQUEST_FOCUS -> owner.focus(this);
       default -> super.executeAccessibleAction(action, parameters);
     }
   }
