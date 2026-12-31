@@ -23,7 +23,7 @@ import orgami.store.WorkspaceSettings;
  * The child processes know nothing of the machine: no variable of the user, an empty home, empty
  * configuration files, and no repository above the temporary directory.
  */
-final class Repositories {
+public final class Repositories {
   /** All that a synchronisation may ask of git. */
   private static final Set<String> ALLOWED =
       Set.of(
@@ -38,15 +38,15 @@ final class Repositories {
           "commit",
           "push");
 
-  final Path directory;
-  final Path remote;
-  final Path here;
-  final Path there;
+  public final Path directory;
+  public final Path remote;
+  public final Path here;
+  public final Path there;
 
   /** The commands that the synchronisation ran. */
   final List<List<String>> commands = new CopyOnWriteArrayList<>();
 
-  Repositories(Path temporary) throws IOException {
+  public Repositories(Path temporary) throws IOException {
     directory = temporary.toRealPath();
     remote = directory.resolve("remote.git");
     here = directory.resolve("here");
@@ -118,6 +118,11 @@ final class Repositories {
         command.stream().skip(1).filter(word -> !word.startsWith("-")).findFirst().orElseThrow();
     assertTrue(ALLOWED.contains(name), name);
     assertTrue(command.stream().noneMatch(word -> word.matches("--force.*|-f|--all|-A|-a")));
+    return startAny(builder);
+  }
+
+  /** Starts any command of git, isolated: for the tests of the runner itself. */
+  public Process startAny(ProcessBuilder builder) throws IOException {
     Map<String, String> own = new HashMap<>();
     for (String variable :
         List.of(
@@ -135,7 +140,7 @@ final class Repositories {
   }
 
   /** Runs git for the test itself, and returns what it writes. */
-  String git(Path where, String... arguments) throws IOException {
+  public String git(Path where, String... arguments) throws IOException {
     return git(where, 0, arguments);
   }
 
@@ -165,7 +170,7 @@ final class Repositories {
     git(there, "push", "--quiet");
   }
 
-  void commitHere(String file, String text) throws IOException {
+  public void commitHere(String file, String text) throws IOException {
     write(here, file, text);
     git(here, "add", file);
     git(here, "commit", "--quiet", "-m", "by hand");
@@ -178,13 +183,13 @@ final class Repositories {
     assertTrue(hook.toFile().setExecutable(true));
   }
 
-  static void write(Path repository, String file, String text) throws IOException {
+  public static void write(Path repository, String file, String text) throws IOException {
     Path path = repository.resolve(file);
     Files.createDirectories(path.getParent());
     Files.writeString(path, text);
   }
 
-  static String read(Path repository, String file) throws IOException {
+  public static String read(Path repository, String file) throws IOException {
     return Files.readString(repository.resolve(file));
   }
 

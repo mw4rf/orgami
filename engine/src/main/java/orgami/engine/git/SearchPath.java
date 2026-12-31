@@ -1,4 +1,4 @@
-package orgami.engine.sync;
+package orgami.engine.git;
 
 import java.io.File;
 import java.nio.file.Files;

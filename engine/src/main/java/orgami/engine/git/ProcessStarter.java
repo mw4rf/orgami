@@ -1,4 +1,4 @@
-package orgami.engine.sync;
+package orgami.engine.git;
 
 import java.io.IOException;
 import java.util.ArrayList;

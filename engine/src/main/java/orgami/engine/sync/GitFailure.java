@@ -2,6 +2,7 @@ package orgami.engine.sync;
 
 import java.util.List;
 import java.util.OptionalInt;
+import orgami.engine.git.GitException;
 
 /** Ends a step. It does not leave the package: see {@link StepResult.Failed}. */
 final class GitFailure extends Exception {
@@ -20,6 +21,17 @@ final class GitFailure extends Exception {
 
   GitFailure(SyncFailure reason) {
     this(reason, OptionalInt.empty(), List.of());
+  }
+
+  /** Git gave no answer. */
+  GitFailure(GitException exception) {
+    this(
+        switch (exception.kind()) {
+          case GIT_NOT_FOUND -> SyncFailure.GIT_NOT_FOUND;
+          case TIMEOUT -> SyncFailure.TIMEOUT;
+          case INTERRUPTED -> SyncFailure.INTERRUPTED;
+          case UNREADABLE_ANSWER -> SyncFailure.UNREADABLE_ANSWER;
+        });
   }
 
   SyncFailure reason() {

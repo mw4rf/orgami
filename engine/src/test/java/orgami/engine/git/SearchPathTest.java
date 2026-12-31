@@ -1,4 +1,4 @@
-package orgami.engine.sync;
+package orgami.engine.git;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

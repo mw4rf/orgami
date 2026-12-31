@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import orgami.engine.git.GitProcess;
+import orgami.engine.git.ProcessStarter;
 
 /**
  * Synchronises a repository with its remote: status, pull, add, commit, push, up to the first

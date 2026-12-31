@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.git.ProcessStarter;
 import orgami.engine.index.WrittenPath;
 import orgami.store.GitIndexLock;
 import orgami.store.WorkspaceSettings;
