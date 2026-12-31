@@ -22,6 +22,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.operations.CreateDay;
 import orgami.engine.operations.CreateFile;
 import orgami.engine.operations.CreatePeriod;
+import orgami.engine.operations.NewEntry;
 import orgami.engine.operations.Refusal;
 import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.NotePeriod;
@@ -368,6 +369,51 @@ class NoteWriterTest {
     assertEquals(
         new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
         daily(TREE + "notes.daily.datetree_file = \"journal.txt\"", WorkspaceIndex.EMPTY));
+  }
+
+  /** What is typed says more of the entry than the pattern does. */
+  @Test
+  void aKeywordTypedFirstMakesATask() {
+    NewEntry task = writer("").entry("TODO  call the plumber", DAY).entry();
+    assertEquals(Optional.of("TODO"), task.keyword());
+    assertEquals("00:00 call the plumber", task.title());
+    assertEquals(Optional.empty(), task.scheduled());
+
+    String scheduled = "[notes.daily]\ntasks = \"schedule\"\nentry = \"* TODO {text}\"\n";
+    NewEntry done = writer(scheduled).entry("DONE paid", DAY).entry();
+    assertEquals(Optional.of("DONE"), done.keyword());
+    assertEquals("paid", done.title());
+    assertEquals(Optional.empty(), done.scheduled());
+    NewEntry open = writer(scheduled).entry("Rain", DAY).entry();
+    assertEquals(Optional.of("TODO"), open.keyword());
+    assertTrue(open.scheduled().isPresent());
+
+    // A word alone is a text, and so is one that is no keyword of the file.
+    for (String text : List.of("TODO", "TODOS are many", "todo call")) {
+      NewEntry plain = writer("").entry(text, DAY).entry();
+      assertEquals(Optional.empty(), plain.keyword());
+      assertEquals("00:00 " + text, plain.title());
+    }
+  }
+
+  @Test
+  void theFileOfAMissingNoteAsItWouldBe() {
+    assertEquals(
+        DRAWER + "#+title: 2024-02-09\n",
+        writer("")
+            .with(missing("", WorkspaceIndex.EMPTY), WorkspaceIndex.EMPTY)
+            .document()
+            .source()
+            .text());
+    String text = "* 2024\n** 2024-02 February\n*** 2024-02-08 Thursday\n";
+    WorkspaceIndex index = index(OTHER, Map.of("journal.org", text));
+    DailyNote.Missing next =
+        assertInstanceOf(
+            DailyNote.Missing.class,
+            writer(TREE).daily(index, List.of(ROOT, OTHER), DAY).orElseThrow());
+    assertEquals(
+        text + "*** 2024-02-09 Friday\n",
+        writer(TREE).with(next, index).document().source().text());
   }
 
   private static final String WEEKLY = "notes.weekly.mode = \"file\"\n";

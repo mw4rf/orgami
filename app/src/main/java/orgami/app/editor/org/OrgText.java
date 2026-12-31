@@ -59,6 +59,9 @@ final class OrgText implements LineStyler {
   /** Whether the lines of a paragraph of a page end where they do in the text. */
   private boolean keepsLineBreaks;
 
+  /** Whether the titles of a page that have a state have the mark of a task. */
+  private boolean marksTasks;
+
   /** In order; they tile the lines of the document. */
   private List<Part> parts = new ArrayList<>();
 
@@ -380,6 +383,14 @@ final class OrgText implements LineStyler {
     }
   }
 
+  /** Has the titles of a page that have a state show the mark of a task, or not. */
+  void setMarksTasks(boolean value) {
+    if (marksTasks != value) {
+      marksTasks = value;
+      parts.forEach(part -> part.page = null);
+    }
+  }
+
   @Override
   public LineStyle style(TextDocument of, int line, Touch touch) {
     if (!page) {
@@ -408,7 +419,8 @@ final class OrgText implements LineStyler {
 
   private PageLines pageOf(Part part) {
     if (part.page == null) {
-      part.page = new PageLines(tree(part), keywords::isDone, preferences, keepsLineBreaks);
+      part.page =
+          new PageLines(tree(part), keywords::isDone, preferences, keepsLineBreaks, marksTasks);
     }
     return part.page;
   }

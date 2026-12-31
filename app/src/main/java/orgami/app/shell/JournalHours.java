@@ -64,8 +64,7 @@ final class JournalHours {
     commands.on(
         CommandId.TOGGLE_JOURNAL_HOURS,
         () -> kept.on().set(!kept.on().get()),
-        Bindings.createBooleanBinding(
-            () -> inSight.get() && page.hasSchedule(), inSight, page.dayProperty()),
+        Bindings.and(inSight, page.hasScheduleProperty()),
         messages.text("palette.reason.no-schedule"));
     commands.checkedWhile(CommandId.TOGGLE_JOURNAL_HOURS, kept.on());
     page.setPartAction(

@@ -59,7 +59,7 @@ longer. At the top or the bottom edge of the lines, a line that you hold brings 
 selects an entry, and a double click, or Enter, opens its page. The changes of state and the clocks that
 `agenda.log_mode` can add to the list are not in the hours, as they are not in the calendar.
 
-At the right is the note of the day, or an offer to create it, and under it two lists.
+At the right is the note of the day, and under it two lists.
 **Linked to this day** has the links that name the day, the inactive dates of the day, and the places that name
 the note without a link, each with its line. A day without a note has its links and its dates too. Ten of each
 kind are shown at first; **Show all** shows the others. **On this day** has the notes of the same day of earlier
@@ -81,6 +81,30 @@ undo; it says first how many entries that is. What is there for its deadline is 
 A double click on a line, or Enter, opens the page of its entry in the
 place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
 In a narrow window the page is under the lines, and only Schedule and To do are open.
+
+**The note of the day** is there to be written:
+
+- Above it are the week, the month and the year of the day. Each goes to its note, if the preferences want
+  such notes. The menu at the right opens the note in the Wiki, shows its Org text, or shows its file in the
+  folder. Under them are the holidays and the names of the day from your diary, if it has some.
+- **A day without a note** shows in pale what its note will begin with. Type, and the note is created with
+  what you type below that. In a dry run nothing is created, and the line at the bottom says so.
+- **A heading with a state** has the box or the ring of the lines at the left. A click marks it done, or
+  opens it again.
+- **Add an entry…**, under the note, adds what you type to the note of the day that is shown, with the time,
+  and is ready for the next entry. A keyword typed first, as in `TODO Call the plumber`, makes it a task.
+- If the preferences want no daily notes, the page says so and leads to the setting.
+
+**All**, at the left of the week, shows the days one under another: every day that has a note, each with its
+date, how many of its tasks are done, the time that was clocked, and its note. Today is there too, without a
+note as well. `ui.journal.stream_order` says whether the newest or the oldest day comes first. Boxes are
+checked there and links followed. A click in a text opens the day with the caret at that place, the pencil at
+the end of its note, and a click on a date only goes to the day. The row at the top then has the months with
+notes: a click goes to a month, **Previous** and **Next** to the one before or after. From a day that you opened there,
+**View > Back** returns to the days at the place where you were, and **Forward** goes to the day again. **Day** comes back to one day, and
+the window keeps the choice for the next start.
+
+**Search the Journal**, in the menu Edit, looks in the notes of the days, weeks, months and years only.
 
 ### Reading and editing a page
 
@@ -118,16 +142,19 @@ another day, or drag its end. The buttons in the line at the bottom, or `+`, `-`
 the hours in the week and in the day. A bar shows its start before its title when there is room.
 
 **The panel** under the week and the day shows the text of the entry that is selected, its tasks, and the
-pages that it links to and that link to it. With nothing selected, it is about the note of the day. A task
-can be checked there, and the text [written](#reading-and-editing-a-page) in its place: it then has the whole
-panel. The button beside the title **Pages** opens the first note among them in the Wiki. Drag the
-upper edge of the panel to change its height, which is remembered.
+pages that it links to and that link to it. With nothing selected, it is about the day: its note, and in the
+place of the tasks the lines of the day, in the same parts as in the Journal. A part that you fold here is
+folded there too. A task can be checked there, and the text [written](#reading-and-editing-a-page) in its
+place: it then has the whole panel. The button beside the title **Pages** opens the first note among them in
+the Wiki. Drag the upper edge of the panel to change its height, which is remembered. In the note of the day, a
+heading with a state has its box or its ring, as in the Journal.
 
-**The month** opens a day in place: click the day, and its entries, its note and the linked pages appear
-under its week. One day is open at a time. The cross, Escape, or the day again closes it. A click on an
-entry of the open day goes to the Journal on that day, and so does a click in the text of its note or on its
-pencil, to write there. An entry of several days is one bar across them. A day with room for one line shows
-its first entry, and `+N` for the N others.
+**The month** opens a day in place: click the day, and its lines, its note and the linked pages appear under
+its week. The lines are those of the Journal on that day, in the same parts, with the count of what is done
+over them; a click on a box marks a task done there. One day is open at a time. The cross, Escape, or the day
+again closes it. A click on the title of a line goes to the Journal on that day, and so does a click in the
+text of its note or on its pencil, to write there. An entry of several days is one bar across them. A day with
+room for one line shows its first entry, and `+N` for the N others.
 
 ### Wiki
 
@@ -152,7 +179,8 @@ writing are read as filters too: a tag as Org writes it, `:garden:`, and a perio
 search for the words. A filter that is understood is marked in the field.
 
 The results are in the order of the days, then come those without a date, then the notes. **All**,
-**Agenda**, **Tasks**, **Notes** and **Links** choose which are listed. Under them is the text of the
+**Agenda**, **Tasks**, **Notes**, **Links** and **Journal** choose which are listed; **Journal** has the notes
+of the days, weeks, months and years, wherever you keep them, and opens them in the Journal. Under them is the text of the
 result that is selected, with its links. An arrow marks the end of the selected line.
 
 - **Enter** opens the result: an entry with a date in the Journal on its day, a note in the Wiki, another
@@ -653,13 +681,15 @@ type, or with **Create the Note**. Looking at a day makes nothing.
 **Open Today's Note** goes to that page for today. The list of a day also shows the note of that day,
 above the entries. With `notes.daily.mode = "off"` there is no page, no command and no mark.
 
-**Add to Today's Note…** asks for a line and puts it in the note of the day as a heading with the time.
+**Add to the Note of the Day…** asks for a line and puts it in the note of today as a heading with the time.
+In the Journal it goes to **Add an entry…** instead, for the day that is shown. A keyword typed first, such as
+`TODO`, makes the heading a task.
 **Add…** above the list of a day, or above the calendar, does the same for that day. The note is made
 first if there is none.
 
 A task that you write in the note of a day without a date is on no day, as in Emacs. With
 `notes.daily.tasks = "schedule"`, the commands that make it a task also schedule it for the day of the
-note: **Next State of Heading**, **Add to Today's Note…** and the sheet of a new entry. With `"show"`,
+note: **Next State of Heading**, **Add to the Note of the Day…** and the sheet of a new entry. With `"show"`,
 orgami lists it on that day as long as it is open and has no date, and writes
 nothing: Emacs does not list it.
 

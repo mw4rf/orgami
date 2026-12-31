@@ -152,6 +152,8 @@ public final class MainWindow {
   private final ObjectProperty<Set<String>> journalParts =
       new SimpleObjectProperty<>(this, "journalParts", Set.of());
   private final BooleanProperty journalHours = new SimpleBooleanProperty(this, "journalHours");
+  private final ObjectProperty<String> journalLevel =
+      new SimpleObjectProperty<>(this, "journalLevel", "");
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -208,6 +210,7 @@ public final class MainWindow {
     refiled.set(state.refiled());
     journalParts.set(state.journal().parts());
     journalHours.set(state.journal().hours());
+    journalLevel.set(state.journal().level());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -353,7 +356,7 @@ public final class MainWindow {
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
             refiled.get(),
-            new JournalChoices(journalParts.get(), journalHours.get()));
+            new JournalChoices(journalParts.get(), journalLevel.get(), journalHours.get()));
     return normal;
   }
 
@@ -374,6 +377,7 @@ public final class MainWindow {
             refiled,
             journalParts,
             journalHours,
+            journalLevel,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -581,6 +585,11 @@ public final class MainWindow {
   /** Whether the Journal shows the part Schedule of its day as hours. */
   BooleanProperty journalHoursProperty() {
     return journalHours;
+  }
+
+  /** The level of the Journal that the user has chosen, by its word; empty for none. */
+  ObjectProperty<String> journalLevelProperty() {
+    return journalLevel;
   }
 
   /** The orders of the notes and of the files in the sidebar. */

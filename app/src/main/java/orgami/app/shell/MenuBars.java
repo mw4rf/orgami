@@ -58,7 +58,8 @@ final class MenuBars {
                 CommandId.SEARCH_AGENDA,
                 CommandId.SEARCH_TASKS,
                 CommandId.SEARCH_NOTES,
-                CommandId.SEARCH_LINKS),
+                CommandId.SEARCH_LINKS,
+                CommandId.SEARCH_JOURNAL),
             TagActions.ALL,
             List.of(CommandId.RENAME_KEYWORD));
     edit.getItems().addAll(2, menus.textItems(scene));
@@ -132,6 +133,7 @@ final class MenuBars {
                 CommandId.TOGGLE_JOURNAL_HOURS),
             List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
             List.of(CommandId.SHOW_REMINDERS),
+            List.of(CommandId.SHOW_JOURNAL_DAY, CommandId.SHOW_JOURNAL_ALL),
             List.of(
                 CommandId.GO_TODAY,
                 CommandId.GO_TO_DATE,

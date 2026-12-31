@@ -20,6 +20,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -30,6 +31,7 @@ import javafx.beans.property.ReadOnlyDoubleWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
+import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -66,6 +68,7 @@ import orgami.engine.editing.lists.ListCommands;
 import orgami.engine.editing.structure.EditResult;
 import orgami.engine.editing.structure.EntryDays;
 import orgami.engine.editing.structure.StructureCommands;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.links.LinkWriter;
 import orgami.engine.notes.DayNotes;
 import orgami.engine.operations.NoteInput;
@@ -185,6 +188,7 @@ public final class OrgEditor {
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
+  private Consumer<EntryInfo> onMark = _ -> {};
   private Questions questions;
   private LinkCommands links;
 
@@ -223,6 +227,7 @@ public final class OrgEditor {
     CommandKeys.bind(layer, new Keys());
     control.setClickTaker(this::clicked);
     control.setSignTaker(this::signClicked);
+    control.setMarkTaker(this::markClicked);
     control.setCommandClickTaker(point -> passage != null && followAt(point));
     control.setOnClicked(point -> {
       if (preferences.editor().clickFollowsLink()) {
@@ -394,6 +399,21 @@ public final class OrgEditor {
     control.setPage(page, head);
   }
 
+  /** Has the titles that have a state show the mark of a task on a page, or not. */
+  public void setMarksTasks(boolean value) {
+    mode.setMarksTasks(value);
+  }
+
+  /** Sets what marks the task of a title done, or opens it again, once the text is saved. */
+  public void setOnMark(Consumer<EntryInfo> value) {
+    onMark = value;
+  }
+
+  /** Takes a character that was typed where the text is now. */
+  public void type(KeyEvent event) {
+    Event.fireEvent(control, event.copyFor(control, control));
+  }
+
   /** Whether the text is written on its page. */
   public boolean isOnPage() {
     return onPage;
@@ -563,6 +583,10 @@ public final class OrgEditor {
     String newLine =
         state.content().outline(nothing.path()).map(Passage::wholeFile).orElse(nothing).newLine();
     open(nothing, newLine, name, state);
+    if (onPage) {
+      // The page shows what the note will have, and what is typed creates it.
+      return;
+    }
     notice.inform(
         messages.text("note-editor.missing.title"),
         messages.text("note-editor.missing.text"),
@@ -1383,6 +1407,41 @@ public final class OrgEditor {
       // Drawn as on the page to read, it does what it does there, whatever the preferences say.
       toggleBox(new TextPoint(line, item.start(1) + 1));
     }
+  }
+
+  /**
+   * Marks the task of a title done or opens it again, as elsewhere: in the file, whose text comes
+   * back. So the text is saved first.
+   */
+  private void markClicked(int line) {
+    if (!isReady() || !mode.isHeadline(line)) {
+      return;
+    }
+    if (isModified() && !saving.isPossible()) {
+      layer.tell(messages.text("page.task.save-first"));
+      return;
+    }
+    int asked = opening;
+    String text = control.document().line(line);
+    int nth = headlinesBefore(line);
+    saving.save((written, why) -> {
+      if (asked != opening || passage == null) {
+        return;
+      }
+      if (!written) {
+        layer.tell(why);
+        return;
+      }
+      // Its place among the headlines says which it is: a save adds lines, but no headline.
+      List<EntryInfo> entries = passage.entries();
+      if (nth < entries.size() && text.contains(entries.get(nth).title())) {
+        onMark.accept(entries.get(nth));
+      }
+    });
+  }
+
+  private int headlinesBefore(int line) {
+    return (int) IntStream.range(0, line).filter(mode::isHeadline).count();
   }
 
   /** Checks or unchecks the box that is clicked, unless the preferences want the caret there. */

@@ -394,6 +394,19 @@ and the one above disagree, this one holds.
   the note is **Add an entry…**: a field whose text is added to the note of the day shown
   by the pattern `notes.daily.entry` (the command Add to the Note of the Day…); a keyword
   typed first makes it a task.
+  As built (M14-T10): the head is `journal.NoteHead`, held by `journal.JournalNote`; a
+  link of a period whose mode is off is plain text that says where to turn it on. On a
+  day without a note a click, or a space alone, opens the text and creates nothing; the
+  first character creates the note (with the keys of Vim the first key is a key of the
+  normal mode, as on the day page of the other layouts). A heading with a state has a
+  ring if its SCHEDULED date has a time, else a box (`controls.TaskMark`, which draws
+  the mark of the column too), in the page that is read and in the one that is written
+  (saved first); in the Agenda the note of the day in the panel has them too. Add an
+  entry… adds to the day shown and keeps the keyboard; Escape goes back to the note; an
+  entry that cannot be added comes back into the field. The command keeps its id,
+  `add-to-daily-note`: in the Journal it puts the keyboard in the field for the day
+  shown, elsewhere it opens the sheet for today. Under the field come the lists of
+  M14-T12, on a day without a note too.
   As built (M14-T11): the list is under the caret and the text keeps the keyboard; Up,
   Down, Enter, Tab and Escape are the list's while it is open; there is none in a block,
   in code, in a comment, in a property drawer or in a link that is complete. A day in
@@ -454,10 +467,35 @@ and the one above disagree, this one holds.
   or the pencil goes to that day with the caret at that place. Days are read from the
   files as they come in sight. The search page has one more kind, Journal: the notes of
   days and periods only.
+  As built (M14-T17): All (`journal.DayStream`) has every day with a note, and today
+  without one, strictly in the order of the dates, newest or oldest first
+  (`ui.journal.stream_order`); each has its date, its count (`DaySummary`) and its note
+  to be read. Boxes and links work in place; a text is written on the page of its day (a
+  click on a date goes to the day; Enter on a date, and the pencil, write at the end of
+  the note). One flat virtual list of lines: with 2,000 notes 98 nodes are alive at
+  most, and a frame of scrolling takes under 2 ms at p95. The row has the months with
+  notes (`journal.MonthCells`), Previous and Next go by such a month, Today scrolls to
+  today. Tab walks what is in sight, then leaves; Control-Tab leaves at once. The level
+  is kept for the window (`[journal] level` in `state.toml`, written once chosen). Back
+  and Forward keep the level with the date: in All, scrolling moves the current place,
+  and going to a day is a step. The search kind Journal (`SearchKind.JOURNAL`, the
+  command Search the Journal, `search-journal`) covers the notes of days and periods
+  wherever they are, date trees and areas out of the agenda included; a result of a day
+  opens the level Day on it, one of a period the note of the period. Images in the
+  text are not drawn in the days, as in no page that is read.
 - **Narrow window**: under 40 times the size of the text the column goes above the note,
   its parts folded but Schedule and To do.
 - The other layouts keep their day page as it is. The band of the month and the panel of
   the Agenda list a day by the same parts, in their own size.
+  As built (M14-T19): one list, `journal.DayGlance`, for the band of a day of the month
+  and for the panel of the Agenda with nothing selected (This Day; with an entry selected
+  the middle part is its Tasks, as before): the parts of `ui.journal.parts`, the marks
+  and the signs of the column, the count over them, the names of the day under the
+  title; no action of a part, no line opened in its place, no line of now. A box does
+  what it does in the Journal; a line, or Enter, goes to the Journal on that day. The
+  parts fold in the panel, with the folds of the Journal (`journal.PartFolds`); they do
+  not fold in the band, where Done is open. The words of the count are
+  `journal.DaySummary`, for the column, the band and the panel.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the

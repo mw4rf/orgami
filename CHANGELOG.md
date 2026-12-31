@@ -17,8 +17,8 @@ until you change it.
   itself. What is written is the Org text, and the file keeps its lines.
 - **The week by lines.** A line for each day, with the hours from left to right, and under it a panel with the
   text, the tasks and the linked pages of what is selected, and a button that goes from these pages to the Wiki.
-- **The month** opens a day in place, with its entries, its note and the linked pages. An entry of several days is
-  one bar.
+- **The month** opens a day in place, with its lines in the parts of the Journal, its note and the linked pages. An
+  entry of several days is one bar.
 - **Wiki.** The notes with a field to find one, and the page of one with what links to it and what mentions it.
   Previous and Next go through the notes that were read. A note of a day that has only its date for a title is
   listed as "Journal of 12 January".

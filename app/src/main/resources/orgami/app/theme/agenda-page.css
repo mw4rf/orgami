@@ -184,51 +184,90 @@
     -fx-alignment: top-left;
 }
 
-.band-line {
+/* ---- The lines of a day --------------------------------------------------------------------- */
+
+/* Those of the column of the Journal, in a small size. */
+.day-glance-names, .day-glance-summary {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 4px 2px 4px;
+}
+
+.day-glance-lines {
+    -fx-spacing: 6px;
+    -fx-padding: 2px;
+}
+
+.day-glance .day-part-head {
+    -fx-padding: 0 2px 0 2px;
+    -fx-border-width: 1px;
+}
+
+.day-band .day-part-head {
+    -fx-cursor: default;
+}
+
+.day-band .day-part-head:hover {
     -fx-background-color: transparent;
-    -fx-background-insets: 0;
-    -fx-background-radius: 6px;
-    -fx-padding: 4px;
-    -fx-cursor: hand;
 }
 
-.band-line-parts {
-    -fx-spacing: 8px;
+.day-glance .day-column-title {
+    -fx-font-size: 0.867em;
+    -fx-text-fill: -og-text-secondary;
 }
 
-.band-line .journal-row-title {
+.day-glance .day-part-count {
+    -fx-font-size: 0.867em;
+}
+
+.day-glance .day-part-lines {
+    -fx-spacing: 0;
+}
+
+.day-glance .journal-row {
+    -fx-padding: 1px 2px 1px 2px;
+}
+
+.day-glance .journal-row-parts {
+    -fx-spacing: 6px;
+}
+
+.day-glance .journal-row-time, .day-glance .journal-row-title {
     -fx-font-size: 1em;
 }
 
-.band-line:hover {
+.day-glance .journal-row-sign, .day-glance .journal-row-place {
+    -fx-font-size: 0.867em;
+}
+
+.day-glance .day-event {
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+}
+
+.day-glance .day-event-texts {
+    -fx-spacing: 7px;
+    -fx-padding: 1px 4px 1px 4px;
+}
+
+/* Which one is chosen matters to the keyboard only. */
+.day-glance .journal-row:selected {
+    -fx-background-color: transparent;
+}
+
+.day-glance .journal-row:hover {
     -fx-background-color: -og-surface;
 }
 
-.band-line:focus-visible {
-    -fx-background-color: -og-focus, -og-surface;
-    -fx-background-insets: 0, 2px;
-    -fx-background-radius: 6px, 4px;
+.agenda-panel .day-glance .journal-row:hover {
+    -fx-background-color: -og-hover;
 }
 
-.band-event .journal-row-title {
-    -fx-font-style: italic;
-}
-
-.band-time {
-    -fx-background-color: -og-accent;
-    -fx-background-radius: 5px;
-    -fx-text-fill: -og-text-on-accent;
-    -fx-font-size: 0.867em;
-    -fx-padding: 1px 6px 2px 6px;
-}
-
-/* The titles start at the same place, after a time or without one. */
-.band-time, .band-no-time {
-    -fx-alignment: center;
-}
-
-.band-no-time {
-    -fx-font-size: 0.867em;
+.day-glance-lines:focus-visible .journal-row:selected,
+.day-glance-lines:focus-visible .day-event:selected,
+.day-glance-lines:focus-visible .day-part-head:current {
+    -fx-border-color: -og-focus;
 }
 
 /* ---- The zoom ------------------------------------------------------------------------------ */

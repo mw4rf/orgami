@@ -1,5 +1,6 @@
 package orgami.app.journal;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -10,7 +11,6 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -19,7 +19,6 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
@@ -41,7 +40,6 @@ import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.journal.DayJournal.DayName;
 import orgami.engine.journal.DayJournal.EarlierTask;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
@@ -106,10 +104,16 @@ public final class JournalPage extends Region implements PaneHost {
 
     Note note(LocalDate day, SessionState state);
 
-    void createNote(LocalDate day);
-
     /** Whether an entry marks the day it was closed too, as in the calendar. */
     boolean countsClosed();
+
+    /** The user has chosen another level, which is shown by {@link #setLevel}. */
+    default void choose(JournalLevel level) {}
+
+    /** What the days one under another ask. */
+    default DayStream.Owner days() {
+      return DayStream.Owner.NONE;
+    }
 
     /** Goes where something under the note leads, once the text that is edited may be left. */
     void open(UnderNote.Target target);
@@ -147,6 +151,9 @@ public final class JournalPage extends Region implements PaneHost {
   private final DayMarker marker;
   private final DayColumn column;
   private final DayHours hours;
+  private final ReadOnlyBooleanWrapper hasSchedule =
+      new ReadOnlyBooleanWrapper(this, "hasSchedule");
+  private final PartFolds folds;
   private final Region line = new Region();
   private final PagePane pane;
 
@@ -159,10 +166,9 @@ public final class JournalPage extends Region implements PaneHost {
   /** What is above the note. */
   private final StackPane noteHead = new StackPane();
 
-  /** The names of the day, as long as nothing else is above the note. */
-  private final Label dates = new Label();
+  /** Null until {@link #setJournalNote}. */
+  private JournalNote note;
 
-  private final DayNoteText note;
   private final Supplier<LocalDateTime> clock;
 
   /** For the size of the text. */
@@ -199,6 +205,22 @@ public final class JournalPage extends Region implements PaneHost {
   /** What is done if it has, together with {@link #otherwise}. */
   private Runnable onSelected = () -> {};
 
+  /** The level All: the days one under another. */
+  private final DayStream days;
+
+  private JournalLevel chosen = JournalLevel.DAY;
+
+  /** Whether the days one under another were shown before, and have their place. */
+  private boolean placed;
+
+  /** The months of these days. */
+  private MonthCells months;
+
+  /** The date of the place that {@link #step} has gone to, until it is shown. */
+  private Optional<LocalDate> returning = Optional.empty();
+
+  private LocalDate today = LocalDate.EPOCH;
+
   private boolean busy;
   private boolean failed;
 
@@ -229,7 +251,8 @@ public final class JournalPage extends Region implements PaneHost {
             commands.get(CommandId.GO_FORWARD),
             commands.get(CommandId.SHOW_SMALL_MONTH),
             commands.get(CommandId.GO_TODAY),
-            owner::goTo);
+            owner::goTo,
+            owner::choose);
     marker =
         new DayMarker(
             background,
@@ -239,11 +262,12 @@ public final class JournalPage extends Region implements PaneHost {
               LOG.error("The marks of a week could not be found: {0}", LogValue.type(failure));
             });
     hours = new DayHours(background, messages, clock, new HoursOwner());
+    this.folds = new PartFolds(folds);
     column =
         new DayColumn(
             messages,
             clock,
-            folds,
+            this.folds,
             hours,
             new DayColumn.Requests() {
               @Override
@@ -294,7 +318,6 @@ public final class JournalPage extends Region implements PaneHost {
               }
             });
     pane = new PagePane(background, messages, paneOwner);
-    note = new DayNoteText(messages, pane, owner::createNote);
     under = new UnderNotePane(background, messages, paneOwner::backlinks, owner::open);
     pane.setBelowAll(under);
     pane.setHome(new PageView.Where(messages.text("topbar.tab.show-journal"), this::showNote));
@@ -306,10 +329,7 @@ public final class JournalPage extends Region implements PaneHost {
     back.setOnAction(_ -> showNote());
     backRow.getStyleClass().add("journal-back-row");
     backRow.getChildren().add(back);
-    dates.getStyleClass().add("journal-dates");
-    dates.setWrapText(true);
     noteHead.getStyleClass().add("journal-note-head");
-    noteHead.getChildren().add(dates);
     pane.addEventHandler(
         KeyEvent.KEY_PRESSED,
         event -> {
@@ -341,6 +361,22 @@ public final class JournalPage extends Region implements PaneHost {
           }
         });
     hours.onProperty().subscribe(this::showHours);
+    shown.subscribe(this::findSchedule);
+    days = new DayStream(background, messages, clock, owner.days());
+    months = new MonthCells(messages, List.of());
+    days.datesProperty()
+        .addListener((_, _, now) -> {
+          months = new MonthCells(messages, now);
+          showMonths();
+        });
+    days.dayProperty()
+        .addListener((_, _, now) -> {
+          // To scroll is no step: the place of these days goes with them.
+          if (chosen == JournalLevel.ALL) {
+            now.ifPresent(history::follow);
+          }
+          showMonths();
+        });
     getChildren().addAll(week, column, line, backRow, noteHead, pane, unit);
     showParts();
   }
@@ -371,6 +407,12 @@ public final class JournalPage extends Region implements PaneHost {
   /** Asks again for what is under the line that is open. */
   public void showUnderLine() {
     column.showUnderLine();
+  }
+
+  /** Sets what shows the note of the day, with its head and what is under it. */
+  void setJournalNote(JournalNote value) {
+    note = value;
+    setNoteHead(value.head());
   }
 
   /** Has a line, or something that is under it, in sight. */
@@ -415,8 +457,8 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   /**
-   * Puts something above the note of the day, in the place of the names of the day. It is not there
-   * while the page of an entry is, nor while it is invisible.
+   * Puts something above the note of the day. It is not there while the page of an entry is, nor
+   * while it is invisible.
    */
   public void setNoteHead(Node node) {
     noteHead.getChildren().setAll(node);
@@ -425,10 +467,12 @@ public final class JournalPage extends Region implements PaneHost {
 
   /**
    * Sets what gives the open tasks left in the notes before a day. It is asked in the background,
-   * and only if the day lists them.
+   * and only if the day lists them. The days that the Agenda lists have the same tasks: this is the
+   * one place to set.
    */
   public void setEarlier(BiFunction<LocalDate, SessionState, List<EarlierTask>> value) {
     earlier = value;
+    days.setEarlier(value);
     showEvents();
   }
 
@@ -458,7 +502,71 @@ public final class JournalPage extends Region implements PaneHost {
 
   /** The parts of the day that the user has folded, or unfolded if they are folded at first. */
   public ReadOnlyObjectProperty<Set<String>> foldsProperty() {
-    return column.toggledProperty();
+    return folds.toggledProperty();
+  }
+
+  /** The same for the other lists of a day, which fold together with this one. */
+  PartFolds folds() {
+    return folds;
+  }
+
+  /**
+   * Sets how much of the journal is shown, from the next {@link #show} on. The text that is written
+   * must have been left. The days one under another keep their place meanwhile.
+   */
+  public void setLevel(JournalLevel wanted) {
+    if (wanted != chosen) {
+      chosen = wanted;
+      findSchedule();
+      week.showLevel(wanted);
+      showLevel(wanted == JournalLevel.ALL ? Optional.of(days) : Optional.empty());
+    }
+  }
+
+  public JournalLevel level() {
+    return chosen;
+  }
+
+  /** The days one under another, which are in sight at the level All only. */
+  public DayStream stream() {
+    return days;
+  }
+
+  /** Goes to a day among those one under another, which is a place of its own to come back to. */
+  public void scrollTo(LocalDate day) {
+    visit(chosen, days.nearestTo(day).orElse(day));
+    days.scrollTo(day);
+  }
+
+  /** Goes to the days of another month, before or after the one in sight. */
+  public void stepMonths(int count) {
+    days.dayProperty().get().ifPresent(day -> scrollTo(months.step(day, count)));
+  }
+
+  /**
+   * @param back the day of the place that one comes back to. The days are there already if they
+   *     were not scrolled since, and then nothing moves.
+   */
+  private void showDays(
+      LocalDate day, Optional<LocalDate> back, Filter filter, SessionState state) {
+    today = state.today();
+    Optional<LocalDate> there = days.dayProperty().get();
+    if (!placed || back.isPresent() && !back.equals(there)) {
+      placed = true;
+      days.scrollTo(back.orElse(day));
+    }
+    // Another state of the files is no place.
+    if (history.current().filter(place -> place.level() == chosen).isEmpty()) {
+      visit(chosen, there.orElse(day));
+    }
+    days.show(state, filter);
+    showMonths();
+  }
+
+  private void showMonths() {
+    if (chosen == JournalLevel.ALL) {
+      week.show(months, days.dayProperty().get().orElse(today), today);
+    }
   }
 
   private void showParts() {
@@ -481,7 +589,16 @@ public final class JournalPage extends Region implements PaneHost {
    * @param editor what is in the place of the page while a text is edited
    */
   public void show(LocalDate day, Filter filter, SessionState state, Optional<Node> editor) {
-    visit(JournalLevel.DAY, day);
+    Optional<LocalDate> back = returning;
+    returning = Optional.empty();
+    switch (chosen) {
+      case DAY -> showDay(day, filter, state, editor);
+      case ALL -> showDays(day, back, filter, state);
+    }
+  }
+
+  private void showDay(LocalDate day, Filter filter, SessionState state, Optional<Node> editor) {
+    visit(chosen, day);
     Asked wanted = new Asked(day, filter, state);
     boolean otherDay = asked == null || !asked.day().equals(day);
     week.show(day, state.today(), state.preferences().agenda().weekStart());
@@ -498,7 +615,6 @@ public final class JournalPage extends Region implements PaneHost {
       otherwise = null;
       // Those of another day are not left there.
       shown.set(Optional.empty());
-      showDates();
       column.clear();
     }
     if (!wanted.equals(asked) || stale) {
@@ -506,7 +622,13 @@ public final class JournalPage extends Region implements PaneHost {
       stale = false;
       load();
     }
-    editor.ifPresentOrElse(node -> pane.showEditor(node, state), this::showText);
+    if (editor.isEmpty()) {
+      showText();
+    } else if (opened) {
+      pane.showEditor(editor.get(), state);
+    } else {
+      note.show(day, owner.note(day, state), state, editor.get());
+    }
     showUnder();
   }
 
@@ -535,11 +657,12 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   /**
-   * Makes the place before or after the current one the current one, whose day {@link #show} is
-   * then to be given. The text must have been left.
+   * Makes the place before or after the current one the current one. Its level is then to be set,
+   * and its date to be given to {@link #show}. The text must have been left.
    */
-  public Optional<LocalDate> step(int direction) {
-    Optional<LocalDate> found = history.step(direction).map(JournalHistory.JournalPlace::date);
+  public Optional<JournalHistory.JournalPlace> step(int direction) {
+    Optional<JournalHistory.JournalPlace> found = history.step(direction);
+    returning = found.map(JournalHistory.JournalPlace::date);
     followHistory();
     return found;
   }
@@ -569,7 +692,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public void showEvents() {
-    if (asked != null) {
+    if (asked != null && chosen != JournalLevel.ALL) {
       load();
     }
   }
@@ -579,19 +702,18 @@ public final class JournalPage extends Region implements PaneHost {
     return events.between(day, day).stream().filter(event -> !event.holiday()).toList();
   }
 
+  /** What a day is made from now, wherever it is listed. */
+  JournalDay.Request request(LocalDate day, Filter filter, SessionState state) {
+    List<SystemEvent> known = eventsOf(day);
+    BiFunction<LocalDate, SessionState, List<EarlierTask>> left = earlier;
+    return new JournalDay.Request(
+        day, filter, state, clock.get(), () -> left.apply(day, state), known);
+  }
+
   private void load() {
     Asked wanted = asked;
-    List<SystemEvent> known = eventsOf(wanted.day());
     busy = true;
-    BiFunction<LocalDate, SessionState, List<EarlierTask>> left = earlier;
-    JournalDay.Request request =
-        new JournalDay.Request(
-            wanted.day(),
-            wanted.filter(),
-            wanted.state(),
-            clock.get(),
-            () -> left.apply(wanted.day(), wanted.state()),
-            known);
+    JournalDay.Request request = request(wanted.day(), wanted.filter(), wanted.state());
     slot.submit(
         () -> JournalDay.of(request, messages),
         found -> show(found, wanted),
@@ -602,7 +724,6 @@ public final class JournalPage extends Region implements PaneHost {
           LOG.error("The lines of a day could not be made: {0}", LogValue.type(failure));
           shown.set(Optional.empty());
           column.clear();
-          showDates();
           Runnable missing = otherwise;
           otherwise = null;
           if (missing != null) {
@@ -652,7 +773,6 @@ public final class JournalPage extends Region implements PaneHost {
     if (!Optional.of(found).equals(shown.get())) {
       column.show(found, asked.state().preferences());
       shown.set(Optional.of(found));
-      showDates();
     }
     hours.show(found, asked.state(), eventsOf(asked.day()));
     boolean there = false;
@@ -671,17 +791,6 @@ public final class JournalPage extends Region implements PaneHost {
       otherwise = null;
       (there ? onSelected : missing).run();
     }
-  }
-
-  private void showDates() {
-    String names =
-        shown.get().stream()
-            .flatMap(day -> day.journal().dates().stream())
-            .map(DayName::text)
-            .collect(Collectors.joining(" · "));
-    dates.setText(names);
-    dates.setVisible(!names.isEmpty());
-    showParts();
   }
 
   private void markSelected() {
@@ -723,16 +832,12 @@ public final class JournalPage extends Region implements PaneHost {
   private void showText() {
     showParts();
     if (opened) {
+      note.hide();
       pane.show(new PageSubject.OfEntry(selected.orElseThrow().entry()), asked.state());
       showUnder();
       return;
     }
-    note.show(
-        asked.day(),
-        owner.note(asked.day(), asked.state()),
-        asked.state(),
-        messages.text("journal.note.or-line"),
-        messages.text("journal.no-line"));
+    note.show(asked.day(), owner.note(asked.day(), asked.state()), asked.state());
     showUnder();
   }
 
@@ -918,7 +1023,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public List<EntryInfo> selectedEntries() {
-    return entry().stream().toList();
+    return chosen == JournalLevel.ALL ? List.of() : entry().stream().toList();
   }
 
   @Override
@@ -936,7 +1041,18 @@ public final class JournalPage extends Region implements PaneHost {
     return pane;
   }
 
-  /** The days of the week, which have the keyboard as one. */
+  @Override
+  public boolean hasPane() {
+    return chosen != JournalLevel.ALL;
+  }
+
+  /** The days one under another are of many files. */
+  @Override
+  public Optional<Path> file() {
+    return hasPane() ? PaneHost.super.file() : Optional.empty();
+  }
+
+  /** The cells of the row, such as the days of the week, which have the keyboard as one. */
   public Node days() {
     return week.days();
   }
@@ -953,12 +1069,19 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public void focusContent() {
+    if (chosen == JournalLevel.ALL) {
+      days.requestFocus();
+      return;
+    }
     focusLines();
   }
 
   /** Whether the lines and the page that were asked for are in sight. */
   @Override
   public boolean isReady() {
+    if (chosen == JournalLevel.ALL) {
+      return days.isReady();
+    }
     return !busy
         && hours.isReady()
         && (shown.get().isPresent() || failed)
@@ -968,7 +1091,12 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public boolean hasFailed() {
-    return failed || hours.hasFailed() || unmarked || pane.hasFailed() || under.hasFailed();
+    return failed
+        || hours.hasFailed()
+        || unmarked
+        || pane.hasFailed()
+        || days.hasFailed()
+        || under.hasFailed();
   }
 
   // --- The hours of the day ----------------------------------------------------
@@ -988,11 +1116,20 @@ public final class JournalPage extends Region implements PaneHost {
     column.bringToHours(rows, sceneX, sceneY, fine);
   }
 
-  /** Whether the day has a place for Schedule, which the preferences may leave out. */
-  public boolean hasSchedule() {
-    return shown.get().stream()
-        .flatMap(day -> day.journal().partsWith(NamedPart.SCHEDULE).stream())
-        .anyMatch(part -> part.part() == NamedPart.SCHEDULE);
+  /**
+   * Whether a day alone is shown that has a place for Schedule, which the preferences may leave
+   * out: only there are hours.
+   */
+  public ReadOnlyBooleanProperty hasScheduleProperty() {
+    return hasSchedule.getReadOnlyProperty();
+  }
+
+  private void findSchedule() {
+    hasSchedule.set(
+        chosen == JournalLevel.DAY
+            && shown.get().stream()
+                .flatMap(day -> day.journal().partsWith(NamedPart.SCHEDULE).stream())
+                .anyMatch(part -> part.part() == NamedPart.SCHEDULE));
   }
 
   /** The hours have come in the place of the lines, or the lines in theirs. */
@@ -1085,6 +1222,9 @@ public final class JournalPage extends Region implements PaneHost {
       at += high;
     }
     if (noteHead.isVisible()) {
+      if (note != null) {
+        note.alignHead(pane.page().sideOf(width));
+      }
       double high = Math.ceil(noteHead.prefHeight(width));
       noteHead.resizeRelocate(x, at, width, high);
       at += high;
