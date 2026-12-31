@@ -20,7 +20,7 @@ import orgami.engine.git.Repository;
 import orgami.engine.git.TextContent;
 import orgami.engine.preferences.HistoryPreferences;
 import orgami.engine.preferences.SearchPreferences;
-import orgami.engine.preferences.SearchPreferences.LetterCase;
+import orgami.engine.query.LetterForms;
 import orgami.engine.sync.WorkspaceFiles;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -31,15 +31,20 @@ import orgami.store.WorkspaceSettings;
  * git finds them.
  *
  * <p>What is compared: the words as they were typed, together, spaces included, anywhere in a line,
- * within a longer word too. Capitals count as the search page has it ({@code
- * SearchPreferences.letterCase}), but only the letters from A to Z are the same in both cases: git
- * takes an É for another letter than an é. Accents always count, whatever {@code
- * SearchPreferences.ignoreAccents} says, for git cannot leave them out. Words that a line break
- * parts are not found.
+ * within a longer word too. Capitals and accents count as the search page has it ({@link
+ * SearchPreferences}), in every script that has them; {@link LetterForms} says which letters are
+ * the same. Words that a line break parts are not found.
+ *
+ * <p>Git finds the versions and compares bytes. So what differs in other ways is not found: œ is
+ * not oe, ß is not ss, ﬁ in one character is not fi, and if accents count, é in one character is
+ * not an e followed by its accent. If they do not count, a letter with a mark that Unicode never
+ * composes with it is marked in a passage, but does not lead to a version by itself. Words over
+ * {@link LetterForms#MAX_TEXT} characters are looked for exactly as they were typed.
  *
  * <p>A version is one in which a note has more or fewer occurrences than before; one where they
- * only moved within the note is none. A merge is one only if it differs in this from each of its
- * parents. A version that is no text is left out.
+ * only moved within the note, or were only written with other capitals or accents that do not
+ * count, is none. A merge is one only if it differs in this from each of its parents. A version
+ * that is no text is left out.
  *
  * <p>For one thread at a time, except {@link #close()}, which any thread may call and which ends
  * the search. It must be closed.
@@ -153,12 +158,7 @@ public final class PastSearch implements AutoCloseable {
       throws GitException {
     this.repository = repository;
     this.files = files;
-    // Without UNICODE_CASE, as git: the letters of ASCII only.
-    this.words =
-        Pattern.compile(
-            words,
-            Pattern.LITERAL
-                | (letters == Repository.Letters.ANY_CASE ? Pattern.CASE_INSENSITIVE : 0));
+    this.words = letters.forms(words).pattern();
     this.limits = limits;
     // The results are counted here: a commit may give several, or none.
     this.commits =
@@ -182,15 +182,11 @@ public final class PastSearch implements AutoCloseable {
     if (wanted.isEmpty() || wanted.chars().anyMatch(c -> c == '\n' || c == '\r' || c == 0)) {
       throw new IllegalArgumentException("not words to look for");
     }
-    boolean exact =
-        letters.letterCase() == LetterCase.EXACT
-            || letters.letterCase() == LetterCase.SMART
-                && wanted.codePoints().anyMatch(Character::isUpperCase);
     return new PastSearch(
         repository,
         new WorkspaceFiles(repository.top(), repository.top(), workspace),
         wanted,
-        exact ? Repository.Letters.EXACT : Repository.Letters.ANY_CASE,
+        Repository.Letters.of(letters.ignoresCaseOf(wanted), letters.ignoreAccents()),
         limits);
   }
 

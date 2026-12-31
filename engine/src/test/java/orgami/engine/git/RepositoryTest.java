@@ -19,6 +19,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -793,6 +794,81 @@ class RepositoryTest {
     assertEquals(Optional.of(Listing.Stop.COUNT), one.stopped());
     assertThrows(
         IllegalArgumentException.class, () -> mentions(repository, "", Optional.empty(), 1));
+  }
+
+  @Test
+  void aTextIsSearchedInTheFormsOfItsLetters() throws Exception {
+    String odd = ".*[](){}|+?^$\\";
+    String apart = Normalizer.normalize("\u00e9t\u00e9", Normalizer.Form.NFD);
+    String[] texts = {
+      "small", "un \u00e9t\u00e9\n",
+      "capital", "un \u00c9T\u00c9\n",
+      "bare", "un ete\n",
+      "apart", "un " + apart + "\n",
+      "ligature", "\u0152UF \u1e9e\n",
+      "odd", "x" + odd + "x\n",
+      "syllable", "\uac01\n",
+      "syllable apart", Normalizer.normalize("\uac01\n", Normalizer.Form.NFD),
+      "other", "un \u00e0t\u00e8 a.b axb\n",
+    };
+    History history = new History();
+    for (int i = 0; i < texts.length; i += 2) {
+      history.commit(i + 1, texts[i], "n" + i + ".org", texts[i + 1]);
+    }
+    Repository repository = open(history.writeTo(repositories, "story"));
+    Repository.Letters exact = Repository.Letters.EXACT;
+    Repository.Letters anyCase = Repository.Letters.ANY_CASE;
+    Repository.Letters anyAccent = Repository.Letters.ANY_ACCENT;
+    Repository.Letters any = Repository.Letters.ANY_CASE_OR_ACCENT;
+
+    String summer = "\u00e9t\u00e9";
+    assertEquals(List.of("small"), subjectsWith(repository, summer, exact));
+    assertEquals(List.of("capital", "small"), subjectsWith(repository, summer, anyCase));
+    assertEquals(List.of("apart", "bare", "small"), subjectsWith(repository, summer, anyAccent));
+    for (String typed : List.of(summer, "ETE", apart)) {
+      assertEquals(
+          List.of("apart", "bare", "capital", "small"), subjectsWith(repository, typed, any));
+    }
+    assertEquals(List.of("apart"), subjectsWith(repository, apart, exact));
+    assertEquals(List.of("apart"), subjectsWith(repository, apart, anyCase));
+    assertEquals(List.of("syllable"), subjectsWith(repository, "\uac01", anyCase));
+    assertEquals(
+        List.of("syllable apart", "syllable"), subjectsWith(repository, "\uac01", anyAccent));
+    assertEquals(List.of("ligature"), subjectsWith(repository, "\u0153uf \u00df", anyCase));
+    assertEquals(List.of(), subjectsWith(repository, "oeuf", any));
+
+    for (Repository.Letters letters : Repository.Letters.values()) {
+      assertEquals(List.of("odd"), subjectsWith(repository, odd, letters));
+      assertEquals(List.of("other"), subjectsWith(repository, "a.b", letters));
+      for (int i = 0; i < odd.length(); i++) {
+        String one = odd.substring(i, i + 1);
+        assertEquals(
+            one.equals(".") ? List.of("other", "odd") : List.of("odd"),
+            subjectsWith(repository, one, letters),
+            one);
+      }
+    }
+  }
+
+  /** The longest expressions reach git whole; a longer text is searched as it is. */
+  @Test
+  void aLongTextIsSearchedToo() throws Exception {
+    String text = "Un jardin ferm\u00e9 ".repeat(20);
+    Path story =
+        new History()
+            .commit(1, "first", "a.org", text + "\n")
+            .commit(2, "second", "b.org", text.toUpperCase(Locale.ROOT) + "\n")
+            .writeTo(repositories, "story");
+    Repository repository = open(story);
+    Repository.Letters any = Repository.Letters.ANY_CASE_OR_ACCENT;
+
+    assertEquals(List.of("second", "first"), subjectsWith(repository, text.substring(0, 200), any));
+    assertEquals(List.of("first"), subjectsWith(repository, text.substring(0, 201), any));
+  }
+
+  private static List<String> subjectsWith(
+      Repository repository, String text, Repository.Letters letters) throws GitException {
+    return commitSubjects(repository.mentions(text, letters, Optional.empty(), 99, LONG).rest());
   }
 
   @Test
