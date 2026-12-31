@@ -27,6 +27,7 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
+import javafx.scene.text.Text;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,8 +41,11 @@ import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.journal.DayLines;
 import orgami.app.journal.FoundPage;
 import orgami.app.journal.FoundRow;
+import orgami.app.journal.JournalPage;
+import orgami.app.journal.PageSubject;
 import orgami.app.journal.SearchKind;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
@@ -154,9 +158,23 @@ class FoundPageTest {
     awaitNote();
   }
 
+  private void awaitJournal() {
+    HeadlessFx.waitUntil(
+        "journal", () -> isInSight(workbench.journalView()) && workbench.journalView().isReady());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** The Journal is on today, whose note is there if the test has written one. */
   private void awaitNote() {
-    HeadlessFx.waitUntil("note", () -> isInSight(workbench.notes().node()));
-    awaitList(workbench.dayPage().agenda().list());
+    awaitJournal();
+    if (club != null) {
+      HeadlessFx.waitUntil(
+          "note",
+          () ->
+              scene.lookup(".status-file") instanceof Labeled label
+                  && label.getText().equals("2026-12-02.org"));
+      awaitJournal();
+    }
   }
 
   private void awaitList(AgendaListView list) {
@@ -470,14 +488,14 @@ class FoundPageTest {
     write("pond");
     choose("Visit of the pond with the neighbours");
     HeadlessFx.type(KeyCode.ENTER);
-    HeadlessFx.waitUntil("the day", () -> isInSight(workbench.dayPage().node()));
-    HeadlessFx.waitUntil(
-        "selected",
-        () ->
-            workbench.selectedEntriesProperty().get().stream()
-                .map(EntryInfo::title)
-                .toList()
-                .equals(List.of("Visit of the pond with the neighbours")));
+    awaitLine("Visit of the pond with the neighbours");
+    assertTrue(fx(() -> isIn(workbench.journalView(), scene.getFocusOwner())));
+
+    // Another line of the same day, whose lines are there already.
+    write("pond");
+    choose("Send the pond plan");
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitLine("Send the pond plan");
 
     write("pond");
     choose("Order pond liner");
@@ -506,6 +524,73 @@ class FoundPageTest {
                 .map(EntryInfo::title)
                 .toList()
                 .equals(List.of("Measure the pond")));
+    awaitOutlineOf(club);
+    assertEquals(before, onDisk());
+  }
+
+  /**
+   * The Journal is on today with the line of an entry selected, and shows the page of the entry.
+   */
+  private void awaitLine(String title) {
+    awaitJournal();
+    JournalPage journal = workbench.journalView();
+    assertEquals(Optional.of(title), fx(() -> journal.entry().map(EntryInfo::title)));
+    assertEquals(Optional.of(TODAY), fx(() -> journal.lines().map(DayLines::day)));
+    PseudoClass chosen = PseudoClass.getPseudoClass("selected");
+    assertEquals(
+        List.of(title),
+        fx(() ->
+            all(journal)
+                .filter(node -> node.getStyleClass().contains("journal-row"))
+                .filter(node -> node.getPseudoClassStates().contains(chosen))
+                .flatMap(FoundPageTest::all)
+                .filter(node -> node.getStyleClass().contains("journal-row-title"))
+                .map(node -> ((Text) node).getText())
+                .toList()));
+    assertEquals(
+        Optional.of(title),
+        fx(() -> journal.pane().asked().flatMap(PageSubject::ofEntry).map(EntryInfo::title)));
+    assertEquals(
+        List.of(title),
+        fx(() ->
+            workbench.selectedEntriesProperty().get().stream().map(EntryInfo::title).toList()));
+  }
+
+  /** The lines of the day may leave an entry out: it is shown in its file. */
+  @Test
+  void enterOpensWhatItsDayLeavesOutInItsFile() {
+    withPond();
+    Path past =
+        files.write(
+            "past.org",
+            """
+            * DONE Sweep the terrace
+            SCHEDULED: <2026-12-01 Tue 09:00>
+            * DONE Oil the gate
+            SCHEDULED: <2026-12-02 Wed 09:00>
+            """);
+    preferences("", "[agenda]\nskip_scheduled_if_done = true\n");
+    open(1000, 700);
+    List<String> before = onDisk();
+    // One on the day of the Journal, and one on another day.
+    for (String title : List.of("Oil the gate", "Sweep the terrace")) {
+      write(title);
+      assertEquals(title, selected());
+      assertTrue(fx(() -> page().selectedProperty().get().orElseThrow().day().isPresent()));
+      HeadlessFx.type(KeyCode.ENTER);
+      awaitOutlineOf(past);
+      HeadlessFx.waitUntil(
+          "selected",
+          () ->
+              workbench.selectedEntriesProperty().get().stream()
+                  .map(EntryInfo::title)
+                  .toList()
+                  .equals(List.of(title)));
+    }
+    // The Journal is on the other day now: the lines of this one are still to be made.
+    write("visit");
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitLine("Visit of the pond with the neighbours");
     assertEquals(before, onDisk());
   }
 

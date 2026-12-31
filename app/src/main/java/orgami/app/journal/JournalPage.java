@@ -132,6 +132,9 @@ public final class JournalPage extends Region {
   /** Whether the selected line is one of an earlier state, whatever is loaded. */
   private boolean stale;
 
+  /** What is done if the lines that are awaited do not have the selected entry; else null. */
+  private Runnable otherwise;
+
   private boolean busy;
   private boolean failed;
 
@@ -217,6 +220,7 @@ public final class JournalPage extends Region {
     column.showDay(day, state.today(), filter.names(messages));
     if (otherDay) {
       selected = Optional.empty();
+      otherwise = null;
       // Those of another day are not left there.
       lines = null;
       column.clear();
@@ -296,6 +300,13 @@ public final class JournalPage extends Region {
     }
     markSelected();
     owner.selected();
+    if (otherwise != null) {
+      Runnable missing = otherwise;
+      otherwise = null;
+      if (selected.map(this::indexOf).orElse(OptionalInt.empty()).isEmpty()) {
+        missing.run();
+      }
+    }
   }
 
   private void markSelected() {
@@ -372,6 +383,7 @@ public final class JournalPage extends Region {
     DayLines before = lines;
     owner.leave(() -> {
       selected = value;
+      otherwise = null;
       // What was typed is saved now, and may have brought other lines.
       stale = lines != before;
       markSelected();
@@ -386,9 +398,26 @@ public final class JournalPage extends Region {
     return new Selected(entry, nth);
   }
 
+  /**
+   * Selects the first line of an entry of the state that is shown, once the lines of the day are
+   * made. The text must have been left.
+   *
+   * @param missing what is done if the day has no line of the entry, unless another line or another
+   *     day was chosen before that was known
+   */
+  public void select(EntryInfo entry, Runnable missing) {
+    selected = Optional.of(new Selected(entry, 0));
+    otherwise = missing;
+    showText();
+    if (!busy) {
+      show(lines);
+    }
+  }
+
   /** Selects no line: the page is that of the note of the day. The text must have been left. */
   public void selectNone() {
     selected = Optional.empty();
+    otherwise = null;
     if (lines != null) {
       markSelected();
     }

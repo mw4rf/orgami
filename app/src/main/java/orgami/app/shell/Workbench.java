@@ -25,7 +25,6 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
-import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
@@ -2782,7 +2781,7 @@ public final class Workbench {
   }
 
   /**
-   * Goes to a result where it lives: an entry with a date on the page of its day, another one in
+   * Goes to a result where it lives: an entry with a date in the Journal on its day, another one in
    * the outline of its file, and a file by itself.
    */
   private void openFound(FoundRow row) {
@@ -2798,37 +2797,25 @@ public final class Workbench {
   }
 
   /**
-   * Shows an entry on the page of a day, which is that of the tab Journal: M12-T05 replaces it. An
-   * entry that its agenda leaves out, such as a finished one, is shown in its file.
+   * Shows an entry in the Journal on a day, with its line selected. An entry that the agenda of the
+   * day leaves out, such as a finished one, is shown in its file.
    */
   private void showOnDay(EntryInfo entry, LocalDate day) {
-    Place page = notebook.dailyProperty().get() ? new DayNote(day) : new Day(day);
+    Place page = new Journal(day);
     recentEntries.opened(entry);
     go(page);
-    AgendaListView agenda = page instanceof DayNote ? dayPage.agenda().list() : list.list();
-    agenda
-        .statusProperty()
-        .addListener(
-            new ChangeListener<>() {
-              @Override
-              public void changed(
-                  ObservableValue<? extends AgendaListView.Status> status,
-                  AgendaListView.Status before,
-                  AgendaListView.Status now) {
-                if (now == AgendaListView.Status.LOADING) {
-                  return;
-                }
-                status.removeListener(this);
-                if (!place.equals(page)) {
-                  return;
-                }
-                if (agenda.select(line -> line.entry() == entry)) {
-                  agenda.requestFocus();
-                } else {
-                  goTo(entry.file().path(), Optional.of(entry));
-                }
-              }
-            });
+    if (!place.equals(page)) {
+      return;
+    }
+    focusContent();
+    journalPage.select(
+        entry,
+        () -> {
+          if (place.equals(page)) {
+            journalPage.selectNone();
+            goTo(entry.file().path(), Optional.of(entry));
+          }
+        });
   }
 
   private void followFound(FoundRow row, PageRequest.Follow wanted) {

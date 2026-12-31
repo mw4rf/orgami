@@ -19,6 +19,7 @@ import javafx.application.ColorScheme;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.TraversalDirection;
+import javafx.scene.control.Labeled;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
@@ -137,6 +138,23 @@ class PaletteWindowTest {
     HeadlessFx.awaitLayout(scene);
   }
 
+  private void awaitJournal() {
+    HeadlessFx.waitUntil(
+        "journal",
+        () -> EntryWindow.isInSight(workbench.journalView()) && workbench.journalView().isReady());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitNote() {
+    awaitJournal();
+    HeadlessFx.waitUntil(
+        "note",
+        () ->
+            scene.lookup(".status-file") instanceof Labeled label
+                && label.getText().equals("2026-12-02.org"));
+    awaitJournal();
+  }
+
   private void awaitList(AgendaListView list) {
     HeadlessFx.waitUntil(
         "list",
@@ -172,8 +190,7 @@ class PaletteWindowTest {
     AccessibilityAudit audit = new AccessibilityAudit();
     preferences(Layout.JOURNAL, palette);
     open();
-    HeadlessFx.waitUntil("note", () -> workbench.notes().node().getScene() != null);
-    awaitList(workbench.dayPage().agenda().list());
+    awaitNote();
     page(audit, "journal-" + palette);
     calendar(CommandId.SHOW_AGENDA, Period.Kind.WEEK);
     page(audit, "journal-week-" + palette);
