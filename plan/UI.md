@@ -858,8 +858,19 @@ testable without a workspace.
   refusal is said under the text until the next key. While the user is asked which text
   stays, also while both are compared, no command changes it; typing does. An answer is
   not used for a text that has changed meanwhile. What an input method composes is never
-  interrupted. A keyword line counts once it is saved. Enter never ends a list: Shift-Enter
-  is the way out (Pending).
+  interrupted. A keyword line counts once it is saved. Enter in an empty item begins a new
+  line, and Shift-Enter is the way out of a list; with
+  `editor.enter_on_empty_item = "end-list"` it takes the item one level out, and at the
+  first level removes it and ends the list, each in one undo step (settled by M13-T14).
+
+As built (M13-T14): the text can be a column in the middle (`editor.text_width`), with the
+numbers of the lines of the file beside it (`editor.line_numbers`), also where one entry is
+shown; a wrapped line has one number and folded lines are counted. The numbers are no part
+of the text. The line of the caret can have a background (`editor.highlight_current_line`),
+only with focus and without a selection. Brackets and `"` can be closed as they are typed
+(`editor.auto_pair`), in Vim in insert mode only. A note can be saved some seconds after
+the last change (`editor.autosave_seconds`), exactly as when it is left; a refused text is
+not tried again until it changes.
 
 As built (W2), links: a link follows the abbreviations that `#+LINK:` lines of its file
 define; the address said under the text is the full one, and an abbreviation that runs a

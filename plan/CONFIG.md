@@ -1079,3 +1079,35 @@ off = []                            # kinds by their stable names, e.g. "unknown
 - The iCalendar keys were established with one batch run of Emacs; no oracle case is
   committed for them (`ox-icalendar` is not loaded by the oracle). Org's own defaults differ:
   prefixes `S: ` and `DL: `, categories `(local-tags category)`.
+
+### 15.8 New behaviours of the editor (M13-T14)
+
+```toml
+[editor]
+text_width = 0                      # characters, 0-400; 0: the whole width; no effect without wrap
+highlight_current_line = false
+line_numbers = "off"                # "off" | "absolute" | "relative": the numbers of the lines of the file
+auto_pair = false                   # ( [ { " bring the closing one
+hide_leading_stars = false          # org-hide-leading-stars
+enter_on_empty_item = "newline"     # "newline" | "end-list"; only with continue_lists
+autosave_seconds = 0                # 0-600 after the last change; 0: off
+
+[ui.page]
+text_width = 0                      # ems, 0-200; 0: the whole width
+```
+
+- `text_width`, `line_numbers`, `highlight_current_line` and `hide_leading_stars` change
+  only what is drawn, never the file. All eight apply at once.
+- `autosave_seconds` saves through the same gate as leaving the note, whatever
+  `save_on_focus_loss` says; a refused text is not tried again until it changes; nothing is
+  saved while an input method composes, a save runs, or a sheet or the date question is open.
+- The line of the caret is its whole paragraph; it has no background without the focus or
+  with a selection. The numbers are drawn, not text: they are never copied. In a narrow
+  window the side space goes first, then the lines get shorter.
+- `auto_pair`: no pair before a letter, a digit or the same character; no `"` after a
+  letter or a digit; in Vim in insert mode only. The second bracket of `[[` is paired, for
+  links (Emacs' conservative rule would not). Org's markers (`*`, `/`, `=`, `~`) are not
+  paired.
+- `enter_on_empty_item = "end-list"` takes an empty item one level out, and at the first
+  level removes it and ends the list; an empty item with text or items under it keeps a
+  plain new line. The `#+STARTUP:` words `hidestars` and `showstars` are not read.
