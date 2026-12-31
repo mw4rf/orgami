@@ -80,6 +80,7 @@ final class WeekRow extends HBox {
   /**
    * @param smallMonth shows the month in little beside {@link #monthButton}
    * @param choose is asked for a day; {@link #show} then says which one it is
+   * @param chooseLevel is asked for a level; {@link #showLevel} then says which one it is
    */
   WeekRow(
       Messages messages,
@@ -87,7 +88,8 @@ final class WeekRow extends HBox {
       Command next,
       Command smallMonth,
       Command goToday,
-      Consumer<LocalDate> choose) {
+      Consumer<LocalDate> choose,
+      Consumer<JournalLevel> chooseLevel) {
     this.messages = messages;
     this.choose = choose;
     this.cells = new Cells();
@@ -95,8 +97,8 @@ final class WeekRow extends HBox {
     HBox.setHgrow(cells, Priority.ALWAYS);
     levels =
         new LevelChoice<>(
-            messages.text("journal.levels"), one -> messages.text(one.messageKey()), _ -> {});
-    levels.show(List.of(JournalLevel.values()), JournalLevel.DAY);
+            messages.text("journal.levels"), one -> messages.text(one.messageKey()), chooseLevel);
+    showLevel(JournalLevel.DAY);
     month = button(smallMonth, Icon.SCHEDULED);
     todayWords = List.of(messages.text("header.today"), messages.text("header.today.short"));
     toToday = new Button(todayWords.getFirst());
@@ -128,6 +130,11 @@ final class WeekRow extends HBox {
     button.setOnAction(_ -> command.run());
   }
 
+  /** Marks the level that the page shows. */
+  void showLevel(JournalLevel shown) {
+    levels.show(List.of(JournalLevel.values()), shown);
+  }
+
   /** Shows the week of a day. */
   void show(LocalDate shown, LocalDate now, DayOfWeek first) {
     if (week == null || first != weekStart) {
@@ -155,6 +162,10 @@ final class WeekRow extends HBox {
     if (level != null) {
       showCells();
     }
+  }
+
+  private DayMarks marked() {
+    return level.isMarked() ? marks : DayMarks.NONE;
   }
 
   private void showCells() {
@@ -268,13 +279,13 @@ final class WeekRow extends HBox {
       shown = value;
       use(form);
       setAccessibleText(spoken());
-      signs.show(marks, value.day());
+      signs.show(marked(), value.day());
       pseudoClassStateChanged(SELECTED, value.current());
       pseudoClassStateChanged(TODAY, value.now());
     }
 
     String spoken() {
-      return marks.spoken(messages, shown.spoken(), shown.day());
+      return marked().spoken(messages, shown.spoken(), shown.day());
     }
 
     void use(int value) {

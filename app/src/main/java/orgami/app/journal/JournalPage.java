@@ -1,5 +1,6 @@
 package orgami.app.journal;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -105,6 +106,14 @@ public final class JournalPage extends Region implements PaneHost {
 
     /** Whether an entry marks the day it was closed too, as in the calendar. */
     boolean countsClosed();
+
+    /** The user has chosen another level, which is shown by {@link #setLevel}. */
+    default void choose(JournalLevel level) {}
+
+    /** What the days one under another ask. */
+    default DayStream.Owner days() {
+      return DayStream.Owner.NONE;
+    }
   }
 
   /**
@@ -180,6 +189,19 @@ public final class JournalPage extends Region implements PaneHost {
   /** What is done if it has, together with {@link #otherwise}. */
   private Runnable onSelected = () -> {};
 
+  /** The level All: the days one under another. */
+  private final DayStream days;
+
+  private JournalLevel chosen = JournalLevel.DAY;
+
+  /** Whether the days one under another were shown before, and have their place. */
+  private boolean placed;
+
+  /** The months of these days. */
+  private MonthCells months;
+
+  private LocalDate today = LocalDate.EPOCH;
+
   private boolean busy;
   private boolean failed;
 
@@ -210,7 +232,8 @@ public final class JournalPage extends Region implements PaneHost {
             commands.get(CommandId.GO_FORWARD),
             commands.get(CommandId.SHOW_SMALL_MONTH),
             commands.get(CommandId.GO_TODAY),
-            owner::goTo);
+            owner::goTo,
+            owner::choose);
     marker =
         new DayMarker(
             background,
@@ -304,6 +327,14 @@ public final class JournalPage extends Region implements PaneHost {
             inLines = false;
           }
         });
+    days = new DayStream(background, messages, clock, owner.days());
+    months = new MonthCells(messages, List.of());
+    days.datesProperty()
+        .addListener((_, _, now) -> {
+          months = new MonthCells(messages, now);
+          showMonths();
+        });
+    days.dayProperty().addListener((_, _, _) -> showMonths());
     getChildren().addAll(week, column, line, backRow, noteHead, pane, unit);
     showParts();
   }
@@ -351,6 +382,7 @@ public final class JournalPage extends Region implements PaneHost {
    */
   public void setEarlier(BiFunction<LocalDate, SessionState, List<EarlierTask>> value) {
     earlier = value;
+    days.setEarlier(value);
     showEvents();
   }
 
@@ -383,6 +415,48 @@ public final class JournalPage extends Region implements PaneHost {
     return column.toggledProperty();
   }
 
+  /**
+   * Sets how much of the journal is shown, from the next {@link #show} on. The text that is written
+   * must have been left. The days one under another keep their place meanwhile.
+   */
+  public void setLevel(JournalLevel wanted) {
+    if (wanted != chosen) {
+      chosen = wanted;
+      week.showLevel(wanted);
+      showLevel(wanted == JournalLevel.ALL ? Optional.of(days) : Optional.empty());
+    }
+  }
+
+  public JournalLevel level() {
+    return chosen;
+  }
+
+  /** The days one under another, which are in sight at the level All only. */
+  public DayStream stream() {
+    return days;
+  }
+
+  /** Goes to the days of another month, before or after the one in sight. */
+  public void stepMonths(int count) {
+    days.dayProperty().get().ifPresent(day -> days.scrollTo(months.step(day, count)));
+  }
+
+  private void showDays(LocalDate day, Filter filter, SessionState state) {
+    today = state.today();
+    if (!placed) {
+      placed = true;
+      days.scrollTo(day);
+    }
+    days.show(state, filter);
+    showMonths();
+  }
+
+  private void showMonths() {
+    if (chosen == JournalLevel.ALL) {
+      week.show(months, days.dayProperty().get().orElse(today), today);
+    }
+  }
+
   private void showParts() {
     boolean isDay = level == null;
     column.setVisible(isDay);
@@ -403,6 +477,10 @@ public final class JournalPage extends Region implements PaneHost {
    * @param editor what is in the place of the page while a text is edited
    */
   public void show(LocalDate day, Filter filter, SessionState state, Optional<Node> editor) {
+    if (chosen == JournalLevel.ALL) {
+      showDays(day, filter, state);
+      return;
+    }
     Asked wanted = new Asked(day, filter, state);
     boolean otherDay = asked == null || !asked.day().equals(day);
     week.show(day, state.today(), state.preferences().agenda().weekStart());
@@ -431,7 +509,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public void showEvents() {
-    if (asked != null) {
+    if (asked != null && chosen != JournalLevel.ALL) {
       load();
     }
   }
@@ -742,7 +820,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public List<EntryInfo> selectedEntries() {
-    return entry().stream().toList();
+    return chosen == JournalLevel.ALL ? List.of() : entry().stream().toList();
   }
 
   @Override
@@ -760,7 +838,18 @@ public final class JournalPage extends Region implements PaneHost {
     return pane;
   }
 
-  /** The days of the week, which have the keyboard as one. */
+  @Override
+  public boolean hasPane() {
+    return chosen != JournalLevel.ALL;
+  }
+
+  /** The days one under another are of many files. */
+  @Override
+  public Optional<Path> file() {
+    return hasPane() ? PaneHost.super.file() : Optional.empty();
+  }
+
+  /** The cells of the row, such as the days of the week, which have the keyboard as one. */
   public Node days() {
     return week.days();
   }
@@ -777,18 +866,25 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public void focusContent() {
+    if (chosen == JournalLevel.ALL) {
+      days.requestFocus();
+      return;
+    }
     focusLines();
   }
 
   /** Whether the lines and the page that were asked for are in sight. */
   @Override
   public boolean isReady() {
+    if (chosen == JournalLevel.ALL) {
+      return days.isReady();
+    }
     return !busy && (shown.get().isPresent() || failed) && marker.isReady() && pane.isReady();
   }
 
   @Override
   public boolean hasFailed() {
-    return failed || unmarked || pane.hasFailed();
+    return failed || unmarked || pane.hasFailed() || days.hasFailed();
   }
 
   // --- Layout ----------------------------------------------------------------

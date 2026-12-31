@@ -1,10 +1,13 @@
 package orgami.engine.operations;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.tree.Document;
 
@@ -34,6 +37,22 @@ public record CreateDay(LocalDate day) implements Operation {
     DateTree tree =
         DateTree.find(document, HeadingLevels.of(document), Optional.empty(), day, Locale.ROOT);
     return tree.missing().isEmpty() ? OptionalInt.of(tree.entry()) : OptionalInt.empty();
+  }
+
+  /** Returns every day that {@link #find} finds with its heading, in one pass over the file. */
+  public static SortedMap<LocalDate, Integer> all(OrgFile file) {
+    SortedMap<LocalDate, Integer> days = new TreeMap<>();
+    if (!DateTree.hasFileProperty(file.document())) {
+      DateTree.all(file.document())
+          .forEach((number, entry) -> {
+            try {
+              days.put(LocalDate.parse(number), entry);
+            } catch (DateTimeParseException e) {
+              // Such as the 30th of February: no day has this heading.
+            }
+          });
+    }
+    return days;
   }
 
   @Override

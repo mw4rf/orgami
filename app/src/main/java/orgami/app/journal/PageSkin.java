@@ -1,6 +1,5 @@
 package orgami.app.journal;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -146,7 +145,7 @@ final class PageSkin extends SkinBase<PageView> {
     shown = now;
     forget();
     heights.clear();
-    rows = visibleRows();
+    rows = view.visibleRows();
     if (same) {
       anchor = Math.clamp(anchor, 0, rows.size() - 1);
       find(place);
@@ -198,34 +197,13 @@ final class PageSkin extends SkinBase<PageView> {
     nodes.clear();
   }
 
-  private List<PageRow> visibleRows() {
-    if (shown == null) {
-      return List.of();
-    }
-    List<PageRow> all = new ArrayList<>();
-    all.add(shown.title());
-    int hidden = Integer.MAX_VALUE;
-    for (PageRow one : shown.rows()) {
-      boolean heading = one instanceof Heading;
-      if (heading ? one.depth() > hidden : one.depth() >= hidden) {
-        continue;
-      }
-      hidden = Integer.MAX_VALUE;
-      all.add(one);
-      if (one instanceof Heading title && view.isFolded(title)) {
-        hidden = title.depth();
-      }
-    }
-    return all;
-  }
-
   void foldsChanged() {
     if (shown == null) {
       return;
     }
     PageRow first = rows.get(anchor);
     PageRow current = rows.get(row);
-    rows = visibleRows();
+    rows = view.visibleRows();
     // Its triangle and what is said of it.
     for (PageRow one : List.copyOf(nodes.keySet())) {
       if (one instanceof Heading) {
@@ -659,9 +637,11 @@ final class PageSkin extends SkinBase<PageView> {
   /** The height of a row as it was measured, or else as its text lets expect it. */
   private double height(PageRow one) {
     Double known = heights.get(one);
-    if (known != null) {
-      return known;
-    }
+    return known != null ? known : guess(one, measuredWidth);
+  }
+
+  /** The height that the text of a row lets expect in a width. */
+  static double guess(PageRow one, double width) {
     double lines = 1;
     double length = 0;
     for (PageRun run : one.runs()) {
@@ -670,7 +650,7 @@ final class PageSkin extends SkinBase<PageView> {
         lines++;
       }
     }
-    return 12 + 20 * Math.max(lines, Math.ceil(length * 7 / Math.max(80, measuredWidth)));
+    return 12 + 20 * Math.max(lines, Math.ceil(length * 7 / Math.max(80, width)));
   }
 
   private double measure(PageRow one, double width) {

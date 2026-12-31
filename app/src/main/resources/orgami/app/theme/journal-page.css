@@ -472,3 +472,61 @@
     -fx-font-style: italic;
     -fx-text-fill: -og-text-secondary;
 }
+
+/* ---- The days one under another (DayStream) ------------------------------------------------ */
+
+.day-stream {
+    -fx-background-color: -og-surface;
+}
+
+/* The padding begins inside the line, which is 28 px from the sides. */
+.stream-day {
+    -fx-padding: 19px 0 6px 0;
+    -fx-border-color: -og-line-strong transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-border-insets: 14px 28px 0 28px;
+}
+
+.stream-day:first {
+    -fx-border-color: transparent;
+    -fx-padding: 2px 0 6px 0;
+}
+
+.stream-day-date {
+    -fx-font-size: 1.6em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+    -fx-cursor: hand;
+}
+
+.stream-day:today > .stream-day-date {
+    -fx-text-fill: -og-accent-text;
+}
+
+.stream-day-date:hover {
+    -fx-underline: true;
+}
+
+.stream-day-count {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.stream-day-title {
+    -fx-font-size: 1.154em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.stream-line {
+    -fx-font-size: 1.154em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 4px 28px 6px 28px;
+    -fx-cursor: hand;
+}
+
+.day-stream-none {
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 24px 28px 0 28px;
+}

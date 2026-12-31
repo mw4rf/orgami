@@ -455,6 +455,9 @@ class JournalFitTest {
     check("journal-written");
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitPage();
+    run(CommandId.SHOW_JOURNAL_ALL);
+    check("journal-all");
+    run(CommandId.SHOW_JOURNAL_DAY);
     run(CommandId.SHOW_AGENDA);
     check("week");
     HeadlessFx.run(

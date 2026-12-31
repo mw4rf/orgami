@@ -24,6 +24,7 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
@@ -37,6 +38,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.text.Text;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
@@ -51,6 +53,8 @@ import orgami.app.theme.Icon;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.links.Backlinks;
+import orgami.engine.preferences.NotePeriod;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.DateField;
@@ -83,7 +87,7 @@ public final class FoundPage {
   private final ListView<FoundRow> list = new ListView<>();
   private final FoundPreview preview;
   private final SearchSaving saving;
-  private final HBox choices = new HBox();
+  private final Choices choices = new Choices();
   private final Label count = new Label();
   private final Label escape = new Label();
   private final StackPane message = new StackPane();
@@ -224,6 +228,7 @@ public final class FoundPage {
     all.put(CommandId.SEARCH_TASKS, SearchKind.TASKS);
     all.put(CommandId.SEARCH_NOTES, SearchKind.NOTES);
     all.put(CommandId.SEARCH_LINKS, SearchKind.LINKS);
+    all.put(CommandId.SEARCH_JOURNAL, SearchKind.JOURNAL);
     return all;
   }
 
@@ -701,7 +706,35 @@ public final class FoundPage {
     save.setAccessibleText(messages.text("search.page.save"));
     Region between = new Region();
     HBox.setHgrow(between, Priority.ALWAYS);
+    choices.save = save;
     choices.getChildren().addAll(kinds, between, save);
+  }
+
+  /** The kinds, then the button that saves, which has no words where they do not fit. */
+  private static final class Choices extends HBox {
+    private Button save;
+
+    @Override
+    protected void layoutChildren() {
+      Text words = new Text(save.getText());
+      words.setFont(save.getFont());
+      double wide =
+          save.snappedLeftInset()
+              + save.getGraphic().prefWidth(-1)
+              + save.getGraphicTextGap()
+              + words.getLayoutBounds().getWidth()
+              + save.snappedRightInset();
+      double others =
+          snappedLeftInset()
+              + getChildren().getFirst().prefWidth(-1)
+              + 2 * getSpacing()
+              + snappedRightInset();
+      save.setContentDisplay(
+          Math.ceil(others) + Math.ceil(wide) <= getWidth()
+              ? ContentDisplay.LEFT
+              : ContentDisplay.GRAPHIC_ONLY);
+      super.layoutChildren();
+    }
   }
 
   private static void bind(ButtonBase button, Command command) {
@@ -763,6 +796,7 @@ public final class FoundPage {
           case AGENDA -> Optional.of(dated(whole));
           case TASKS -> Optional.of(new Query.State(Query.State.Status.ANY));
           case NOTES -> inNotes();
+          case JOURNAL -> inJournal();
         };
     if (of.isEmpty()) {
       return asked.text();
@@ -785,8 +819,34 @@ public final class FoundPage {
 
   /** The folders of the notes, by their names; the whole workspace needs no condition. */
   private Optional<Query> inNotes() {
+    return inFolders(asked.state().preferences().notes().roots().stream());
+  }
+
+  /** The folders of the notes of the days and of the periods, and the files of their trees. */
+  private Optional<Query> inJournal() {
+    NotePreferences notes = asked.state().preferences().notes();
+    List<String> folders = new ArrayList<>();
+    List<String> files = new ArrayList<>();
+    switch (notes.daily().mode()) {
+      case OFF -> {}
+      case FILE_PER_DAY -> folders.add(notes.daily().directory());
+      case DATETREE -> files.add(notes.daily().datetreeFile());
+    }
+    for (NotePeriod period : NotePeriod.values()) {
+      switch (notes.of(period).mode()) {
+        case OFF -> {}
+        case FILE -> folders.add(notes.of(period).directory());
+        case DATETREE -> files.add(notes.of(period).datetreeFile());
+      }
+    }
+    List<Query> all = new ArrayList<>(inFolders(folders.stream().distinct()).stream().toList());
+    files.stream().distinct().map(Query.InFile::new).forEach(all::add);
+    return all.size() < 2 ? all.stream().findFirst() : Optional.of(new Query.Or(all));
+  }
+
+  private static Optional<Query> inFolders(Stream<String> names) {
     List<Query> folders =
-        asked.state().preferences().notes().roots().stream()
+        names
             .map(root -> Path.of(root).normalize().toString().replace('\\', '/'))
             .<Query>map(root -> new Query.InFile(root.isEmpty() ? "*" : root + "/"))
             .toList();

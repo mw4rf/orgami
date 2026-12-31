@@ -47,6 +47,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Results: Tasks | none | `search-tasks` |
 | Results: Notes | none | `search-notes` |
 | Results: Links | none | `search-links` |
+| Search the Journal | none | `search-journal` |
 | Rename Tag… | none | `rename-tag` |
 | Merge Tag… | none | `merge-tag` |
 | Remove Tag… | none | `remove-tag` |
@@ -135,6 +136,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Go to Today | `Cmd-T` | `go-today` |
 | Go to Date… | none | `go-to-date` |
 | Show the Small Month | none | `show-small-month` |
+| Show the Journal by Day | none | `show-journal-day` |
+| Show All Days of the Journal | none | `show-journal-all` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
 | Open Today’s Note | none | `open-daily-note` |
@@ -337,6 +340,18 @@ field, Enter goes there, and Escape changes nothing.
 | Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
 | Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
 | Escape | On the page of a line: back to the note of the day. In the lines of the day: the same, then select no line. In the text: save, and go back to reading |
+
+With **All**, which Show All Days of the Journal chooses, the days are one under another:
+
+| Key | Effect |
+|---|---|
+| Left, Right, Page Up, Page Down | In the row above: another month that has notes |
+| Up, Down, Page Up, Page Down, Home, End | In the days: scroll |
+| Tab, Shift-Tab | In the days: the next date, box, section or link in sight, or the one before. After the last one, Tab leaves the days |
+| Control-Tab | Leave the days at once |
+| Enter | On a date: write the note of the day, on its page. On a link: follow it |
+| Space | On a box: check it or empty it |
+| Left, Right | On a section: fold it, unfold it |
 
 ## In the Wiki
 

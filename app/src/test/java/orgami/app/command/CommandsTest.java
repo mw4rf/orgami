@@ -36,6 +36,7 @@ class CommandsTest {
           CommandId.SEARCH_TASKS,
           CommandId.SEARCH_NOTES,
           CommandId.SEARCH_LINKS,
+          CommandId.SEARCH_JOURNAL,
           CommandId.MARK_DONE_STOP_REPEATING,
           CommandId.SET_STATE,
           CommandId.SET_PRIORITY,
@@ -113,6 +114,8 @@ class CommandsTest {
           CommandId.RESET_ZOOM,
           CommandId.GO_TO_DATE,
           CommandId.SHOW_SMALL_MONTH,
+          CommandId.SHOW_JOURNAL_DAY,
+          CommandId.SHOW_JOURNAL_ALL,
           CommandId.SHOW_JOURNAL,
           CommandId.SHOW_AGENDA,
           CommandId.SHOW_WIKI);
