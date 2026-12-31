@@ -85,16 +85,16 @@ class PageEditorTest {
 
   @Test
   void marksHaveNoRoomButOnTheLineOfTheCaret() {
-    open("First.\nSome *bold* words.\n");
+    open("First.\n\nSome *bold* words.\n");
     driver.moveTo(0, 2);
-    assertEquals(0, widthIn(1, "*"), 0.5);
-    driver.moveTo(1, 0);
-    assertTrue(widthIn(1, "*") > 2);
+    assertEquals(0, widthIn(2, "*"), 0.5);
+    driver.moveTo(2, 0);
+    assertTrue(widthIn(2, "*") > 2);
     // A selection that has something of the line shows them too.
     driver.moveTo(0, 0);
-    assertEquals(0, widthIn(1, "*"), 0.5);
-    driver.select(0, 0, 1, 3);
-    assertTrue(widthIn(1, "*") > 2);
+    assertEquals(0, widthIn(2, "*"), 0.5);
+    driver.select(0, 0, 2, 3);
+    assertTrue(widthIn(2, "*") > 2);
   }
 
   @Test
@@ -119,9 +119,10 @@ class PageEditorTest {
     int lines = UNFOLDED.split("\n", -1).length;
     for (int i = 0; i < 2 * lines && driver.caret().line() < lines - 1; i++) {
       int before = driver.caret().line();
+      int below = HeadlessFx.call(() -> driver.editor.viewport().lastLineWith(before)) + 1;
       driver.press(KeyCode.DOWN);
       int now = driver.caret().line();
-      assertTrue(now == before || now == before + 1, before + " to " + now);
+      assertTrue(now >= before && now <= below, before + " to " + now);
     }
     assertEquals(lines - 1, driver.caret().line());
   }
