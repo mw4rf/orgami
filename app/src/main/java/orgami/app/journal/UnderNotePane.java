@@ -3,6 +3,7 @@ package orgami.app.journal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -10,7 +11,10 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
@@ -40,13 +44,35 @@ import orgami.store.LogValue;
  * day, and the same day of earlier years. It is invisible as long as both are empty.
  *
  * <p>What it lists is found in the background, once the links of the state are known; the former
- * lists of the same day stay meanwhile. Used on the JavaFX Application Thread.
+ * lists of the same day stay meanwhile. A click on the head of a list folds it, on every day. Used
+ * on the JavaFX Application Thread.
  */
 public final class UnderNotePane extends VBox {
   private static final Log LOG = Log.of(UnderNotePane.class);
 
   /** How many lines of a kind there are before the user asks for all. */
   private static final int FIRST = 10;
+
+  /** The lists, by the words that are kept of those that are folded. */
+  private enum Part {
+    LINKED("linked"),
+    ON_THIS_DAY("on-this-day");
+
+    private final String word;
+
+    Part(String word) {
+      this.word = word;
+    }
+  }
+
+  /** A list in sight. */
+  private record Shown(Part part, FoldHead head, VBox lines) {
+    void show(boolean open) {
+      head.show(open);
+      lines.setVisible(open);
+      lines.setManaged(open);
+    }
+  }
 
   /** What the lists are made of; they are the same as long as this is. */
   private record Asked(LocalDate day, WorkspaceContent content, Preferences of, LocalDate today) {
@@ -74,6 +100,10 @@ public final class UnderNotePane extends VBox {
 
   /** The kinds of which the user has asked for all lines, on this day. */
   private final Set<Linked> whole = EnumSet.noneOf(Linked.class);
+
+  private List<Shown> parts = List.of();
+  private final ReadOnlyObjectWrapper<Set<String>> folded =
+      new ReadOnlyObjectWrapper<>(this, "folded", Set.of());
 
   private boolean busy;
   private boolean failed;
@@ -161,23 +191,66 @@ public final class UnderNotePane extends VBox {
         });
   }
 
+  // --- Folds -----------------------------------------------------------------
+
+  /** The lists that are folded, by their words: to be kept. */
+  public ReadOnlyObjectProperty<Set<String>> foldedProperty() {
+    return folded.getReadOnlyProperty();
+  }
+
+  /** Folds the lists that {@link #foldedProperty} had, and no others; unknown words are nothing. */
+  public void setFolded(Set<String> kept) {
+    folded.set(
+        Stream.of(Part.values())
+            .map(part -> part.word)
+            .filter(kept::contains)
+            .collect(Collectors.toUnmodifiableSet()));
+    parts.forEach(part -> part.show(isOpen(part.part())));
+  }
+
+  private boolean isOpen(Part part) {
+    return !folded.get().contains(part.word);
+  }
+
+  private void fold(Part part, boolean open) {
+    Set<String> all = new HashSet<>(folded.get());
+    if (open ? all.remove(part.word) : all.add(part.word)) {
+      setFolded(all);
+    }
+  }
+
   // --- What is in sight ------------------------------------------------------
 
   private void show(UnderNote value) {
     shown = value;
     int focused =
-        stops().stream().filter(Node::isFocused).findFirst().map(stops()::indexOf).orElse(-1);
-    List<Node> all = new ArrayList<>();
+        buttons().stream().filter(Node::isFocused).findFirst().map(buttons()::indexOf).orElse(-1);
+    List<Shown> all = new ArrayList<>();
     if (!value.groups().isEmpty()) {
       all.add(linked(value));
     }
     if (!value.years().isEmpty()) {
-      VBox years = part(messages.text("journal.under.past"), "");
+      int size = value.years().size();
+      Shown years =
+          part(
+              Part.ON_THIS_DAY,
+              messages.text("journal.under.past"),
+              messages.whole(size),
+              messages.count("journal.part.lines", size));
       DateWords dates = new DateWords(messages, today);
-      value.years().forEach(year -> years.getChildren().add(row(year, dates)));
+      value.years().forEach(year -> years.lines().getChildren().add(row(year, dates)));
       all.add(years);
     }
-    getChildren().setAll(all);
+    parts = List.copyOf(all);
+    getChildren()
+        .setAll(
+            all.stream()
+                .map(part -> {
+                  VBox node = new VBox(part.head(), part.lines());
+                  node.getStyleClass().add("under-note-part");
+                  return node;
+                })
+                .toList());
     setVisible(!all.isEmpty());
     setManaged(!all.isEmpty());
     // A line that is gone leaves the keyboard to the next one.
@@ -187,31 +260,35 @@ public final class UnderNotePane extends VBox {
   }
 
   private void focus(int index) {
-    List<ButtonBase> all = stops();
+    List<ButtonBase> all = buttons();
     if (!all.isEmpty()) {
       all.get(Math.min(index, all.size() - 1)).requestFocus();
     }
   }
 
-  private Node linked(UnderNote value) {
+  private Shown linked(UnderNote value) {
     boolean cut = value.groups().stream().anyMatch(Group::cut);
     String count = messages.whole(value.linked());
-    VBox part =
+    String all = cut ? messages.text("journal.under.or-more", count) : count;
+    Shown shownPart =
         part(
+            Part.LINKED,
             messages.text("journal.under.linked"),
-            cut ? messages.text("journal.under.or-more", count) : count);
+            all,
+            cut ? all : messages.count("journal.part.lines", value.linked()));
+    VBox part = shownPart.lines();
     for (Group group : value.groups()) {
       if (value.groups().size() > 1) {
         part.getChildren().add(label(name(group.kind()), "under-note-kind"));
       }
       List<Line> lines = group.lines();
-      boolean all = whole.contains(group.kind()) || lines.size() <= FIRST;
+      boolean isWhole = whole.contains(group.kind()) || lines.size() <= FIRST;
       lines.stream()
-          .limit(all ? lines.size() : FIRST)
+          .limit(isWhole ? lines.size() : FIRST)
           .map(this::row)
           .forEach(part.getChildren()::add);
       int others = group.total() - lines.size();
-      if (!all) {
+      if (!isWhole) {
         part.getChildren().add(showAll(group));
       } else if (others > 0) {
         part.getChildren()
@@ -223,7 +300,7 @@ public final class UnderNotePane extends VBox {
                     "page-links-more"));
       }
     }
-    return part;
+    return shownPart;
   }
 
   private Button showAll(Group group) {
@@ -236,7 +313,7 @@ public final class UnderNotePane extends VBox {
         button,
         () -> {
           // The first of the lines that appear stands where the button was.
-          int at = stops().indexOf(button);
+          int at = buttons().indexOf(button);
           whole.add(group.kind());
           show(shown);
           focus(at);
@@ -319,15 +396,18 @@ public final class UnderNotePane extends VBox {
     });
   }
 
-  private static VBox part(String title, String count) {
-    HBox head = new HBox(label(title, "page-links-title"));
-    head.getStyleClass().add("under-note-head");
-    if (!count.isEmpty()) {
-      head.getChildren().add(label(count, "under-note-count"));
-    }
-    VBox part = new VBox(head);
-    part.getStyleClass().add("under-note-part");
-    return part;
+  /**
+   * @param size how many lines there are, in words
+   */
+  private Shown part(Part part, String title, String count, String size) {
+    HBox names = new HBox(label(title, "page-links-title"), label(count, "under-note-count"));
+    names.getStyleClass().add("under-note-head");
+    VBox lines = new VBox();
+    lines.getStyleClass().add("under-note-list");
+    FoldHead head = new FoldHead(messages, title, size, names, open -> fold(part, open));
+    Shown made = new Shown(part, head, lines);
+    made.show(isOpen(part));
+    return made;
   }
 
   private static Label label(String text, String style) {
@@ -344,13 +424,29 @@ public final class UnderNotePane extends VBox {
     return shown;
   }
 
-  /** The lines and the buttons that show all of them, from the top. */
+  /**
+   * The lines and the buttons that show all of them, from the top; none of a list that is folded.
+   */
   public List<ButtonBase> stops() {
-    return getChildren().stream()
-        .flatMap(part -> ((VBox) part).getChildren().stream())
-        .filter(ButtonBase.class::isInstance)
-        .map(ButtonBase.class::cast)
+    return parts.stream().flatMap(UnderNotePane::stops).toList();
+  }
+
+  /** The heads of the lists that are there, from the top. */
+  public List<ButtonBase> heads() {
+    return parts.stream().map(part -> (ButtonBase) part.head()).toList();
+  }
+
+  /** The heads and what is under them, from the top. */
+  private List<ButtonBase> buttons() {
+    return parts.stream()
+        .flatMap(part -> Stream.concat(Stream.of(part.head()), stops(part)))
         .toList();
+  }
+
+  private static Stream<ButtonBase> stops(Shown part) {
+    return part.lines().getChildren().stream()
+        .filter(line -> line instanceof ButtonBase && part.lines().isVisible())
+        .map(ButtonBase.class::cast);
   }
 
   /** Whether the lists are those of the state that was shown last. */

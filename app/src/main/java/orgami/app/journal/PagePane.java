@@ -146,7 +146,13 @@ public final class PagePane extends Region {
   private Region after;
 
   /** Over what is after the text, while some of the text is hidden there. */
-  private final Region edge = new Region();
+  private final Region edge = edge();
+
+  /** The same at the top, under the head of the page. */
+  private final Region topEdge = edge();
+
+  /** Whether something is after the text in sight. */
+  private boolean ends;
 
   /** That of the text in sight, read or written; null for none. */
   private ScrollBar textBar;
@@ -206,12 +212,17 @@ public final class PagePane extends Region {
             owner.request(new PageRequest.Write());
           }
         });
+    getChildren().addAll(page, linked);
+    showParts();
+  }
+
+  private static Region edge() {
+    Region edge = new Region();
     edge.getStyleClass().add("page-edge");
     edge.setManaged(false);
     edge.setMouseTransparent(true);
     edge.setVisible(false);
-    getChildren().addAll(page, linked);
-    showParts();
+    return edge;
   }
 
   /**
@@ -687,6 +698,7 @@ public final class PagePane extends Region {
         all.add(1, instead);
       }
       all.add(edge);
+      all.add(topEdge);
     } else if (!there) {
       all.add(instead);
     }
@@ -833,7 +845,7 @@ public final class PagePane extends Region {
     double added = isAfter() ? Math.ceil(after.prefHeight(width)) : 0;
     if (instead != null && !linked.isVisible() && added == 0) {
       instead.resizeRelocate(left, top, width, height);
-      follow(null);
+      follow(left, top, width, height, false);
       return;
     }
     Node text = instead == null ? page : instead;
@@ -850,10 +862,8 @@ public final class PagePane extends Region {
     text.resizeRelocate(left, top, width, high);
     if (added > 0) {
       after.resizeRelocate(left, top + high, width, added);
-      double side = page.sideOf(width) + PageSkin.TEXT_LEFT;
-      edge.resizeRelocate(left + side, top + high - 1, Math.max(0, width - 2 * side), 1);
     }
-    follow(added > 0 && (instead == null || isEditor()) ? text : null);
+    follow(left, top, width, high, added > 0);
     linked.resizeRelocate(left, top + high + added, width, room);
     if (instead == null) {
       goToWanted();
@@ -862,7 +872,8 @@ public final class PagePane extends Region {
 
   /**
    * The height that the links have at most. They leave the page its first lines, as long as their
-   * own first line is whole and in their part; what the page does not need is theirs.
+   * own first line is whole and in their part; what the page does not need is theirs. Lists that
+   * are folded have the room for their heads.
    */
   private double linksRoom(double width, double height, double wanted) {
     double share = Math.floor(height * LINKS_SHARE);
@@ -870,17 +881,23 @@ public final class PagePane extends Region {
     if (instead != null && !isEditor() || free >= share) {
       return Math.max(share, free);
     }
+    ToFirst toFirst = heightToFirst(beside, width);
+    double first = Math.ceil(toFirst.height());
+    if (!toFirst.found() && beside.lookup(".fold-head") != null) {
+      // Lists that are all folded are as small as they can be.
+      return Math.min(first, Math.floor(height / 2));
+    }
     double page = Math.min(wanted, Math.ceil(this.page.heightWithLines(LINES_FIRST, width)));
-    double first = Math.ceil(heightToFirst(beside, width).height());
     return Math.clamp(height - page, Math.min(first, share), share);
   }
 
-  /** The height of a part down to its first line that leads somewhere. */
+  /** The height of a part down to its first line that leads somewhere, or the whole of it. */
   private record ToFirst(double height, boolean found) {}
 
   private static ToFirst heightToFirst(Node node, double width) {
-    if (node instanceof ButtonBase || !(node instanceof VBox box)) {
-      return new ToFirst(node.prefHeight(width), node instanceof ButtonBase);
+    if (!(node instanceof VBox box)) {
+      return new ToFirst(
+          node.prefHeight(width), node instanceof ButtonBase && !(node instanceof FoldHead));
     }
     double inner = width - box.snappedLeftInset() - box.snappedRightInset();
     double height = box.snappedTopInset();
@@ -911,7 +928,22 @@ public final class PagePane extends Region {
         .findFirst();
   }
 
-  /** Has the edge show whether some of a text is hidden under it; null for no edge. */
+  /**
+   * Has the edges of the text in sight show whether some of it is hidden there. Only a page that
+   * can have something after its text has them.
+   *
+   * @param after whether something is after the text now
+   */
+  private void follow(double left, double top, double width, double height, boolean after) {
+    ends = after;
+    double side = page.sideOf(width) + PageSkin.TEXT_LEFT;
+    double wide = Math.max(0, width - 2 * side);
+    topEdge.resizeRelocate(left + side, top, wide, 1);
+    edge.resizeRelocate(left + side, top + height - 1, wide, 1);
+    boolean isText = instead == null || isEditor();
+    follow(this.after == null || !isText ? null : instead == null ? page : instead);
+  }
+
   private void follow(Node text) {
     if (scrolled != text || textBar == null && text != null) {
       scrolled = text;
@@ -930,17 +962,32 @@ public final class PagePane extends Region {
   }
 
   private void showEdge() {
-    edge.setVisible(hidden() > PageSkin.END);
+    edge.setVisible(ends && hidden() > PageSkin.END);
+    topEdge.setVisible(over() > 0.5);
   }
 
   /** The height of what is under the end of the text in sight, its last margin too. */
   private double hidden() {
-    if (textBar == null || !textBar.isVisible() || textBar.getVisibleAmount() <= 0) {
+    if (!isScrolling()) {
       return 0;
     }
     // The page that is read counts in pixels, the one that is written in parts of its height.
+    return (1 - textBar.getValue() / textBar.getMax()) * most();
+  }
+
+  /** The height of what is over the top of the text in sight. */
+  private double over() {
+    return isScrolling() ? textBar.getValue() / textBar.getMax() * most() : 0;
+  }
+
+  private boolean isScrolling() {
+    return textBar != null && textBar.isVisible() && textBar.getVisibleAmount() > 0;
+  }
+
+  /** How far the text can be scrolled. */
+  private double most() {
     double all = textBar.getMax() * textBar.getHeight() / textBar.getVisibleAmount();
-    return (1 - textBar.getValue() / textBar.getMax()) * (all - textBar.getHeight());
+    return all - textBar.getHeight();
   }
 
   /**

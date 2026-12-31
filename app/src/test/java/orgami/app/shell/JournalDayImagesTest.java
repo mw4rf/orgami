@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
 import javafx.scene.input.KeyCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -193,6 +194,9 @@ class JournalDayImagesTest {
   }
 
   private void theDay() {
+    HeadlessFx.run(() -> at.page().under().setFolded(Set.of("linked", "on-this-day")));
+    save("day-under-folded");
+    HeadlessFx.run(() -> at.page().under().setFolded(Set.of()));
     HeadlessFx.run(at.page()::focusLines);
     at.type(KeyCode.HOME);
     // The first line of the day that has boxes.

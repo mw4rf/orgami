@@ -97,6 +97,7 @@ final class StateFile implements AutoCloseable {
 
   private static final PreferencePath JOURNAL_PARTS = PreferencePath.of("journal", "parts");
   private static final PreferencePath JOURNAL_HOURS = PreferencePath.of("journal", "hours");
+  private static final PreferencePath JOURNAL_UNDER = PreferencePath.of("journal", "under");
   private static final PreferencePath JOURNAL_LEVEL = PreferencePath.of("journal", "level");
 
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
@@ -184,7 +185,8 @@ final class StateFile implements AutoCloseable {
         new JournalChoices(
             Set.copyOf(texts(document, JOURNAL_PARTS)),
             text(document, JOURNAL_LEVEL).orElse(""),
-            flag(document, JOURNAL_HOURS).orElse(false)));
+            flag(document, JOURNAL_HOURS).orElse(false),
+            Set.copyOf(texts(document, JOURNAL_UNDER))));
   }
 
   private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
@@ -523,6 +525,7 @@ final class StateFile implements AutoCloseable {
     if (state.journal().hours() || after.value(JOURNAL_HOURS).isPresent()) {
       after = set(after, JOURNAL_HOURS, state.journal().hours());
     }
+    after = withTexts(after, JOURNAL_UNDER, state.journal().under().stream().sorted().toList());
     return withTexts(after, JOURNAL_PARTS, state.journal().parts().stream().sorted().toList());
   }
 
