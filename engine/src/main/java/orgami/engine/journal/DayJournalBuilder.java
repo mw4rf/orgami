@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.clock.ClockedTime;
@@ -67,6 +68,9 @@ import orgami.orgcore.tree.PlanningKeyword;
 final class DayJournalBuilder {
   private static final int DAY = 24 * 60;
 
+  private static final ClockedTime.Period ALWAYS =
+      ClockedTime.Period.ofDays(LocalDate.MIN, LocalDate.MAX);
+
   /** The record of a refile, which is a note for {@link LogRecord} and none for the user. */
   private static final String REFILED = "Refiled on";
 
@@ -85,6 +89,12 @@ final class DayJournalBuilder {
   private final Map<Part, List<ViewResult.Row>> found = new HashMap<>();
   private final List<DayName> names = new ArrayList<>();
   private final List<DayProblem> problems = new ArrayList<>();
+
+  /** What the request gives, once it was asked. */
+  private Optional<List<EarlierTask>> earlier = Optional.empty();
+
+  /** The notes taken on the day, once they were read. */
+  private Optional<List<DayLine>> notes = Optional.empty();
 
   /** The entries whose clock runs now, in the order of the files. */
   private final Map<EntryInfo, DaySign.Running> running = new LinkedHashMap<>();
@@ -125,17 +135,43 @@ final class DayJournalBuilder {
 
   DayJournal build() {
     Answer answer = ask();
-    take(answer, answer.agenda());
     findRunning();
     List<ClockLine> clocked = clocked();
-    List<DayPart> parts = parts(journal.parts(), clocked);
-    return new DayJournal(
-        day,
-        parts,
-        names(),
-        summary(parts, clocked.stream().mapToLong(line -> line.stretch().minutes()).sum()),
-        journal.parts(),
-        problems);
+    long minutes = clocked.stream().mapToLong(line -> line.stretch().minutes()).sum();
+    List<DayPart> parts;
+    Summary summary;
+    if (request.preferences().agenda().inactiveTimestamps()) {
+      DayJournalBuilder plans = new DayJournalBuilder(withoutInactive(request, this::earlierTasks));
+      List<ViewResult.Row> planned = plans.agenda();
+      plans.take(answer, planned);
+      plans.running.putAll(running);
+      summary = plans.summary(plans.parts(counted(), List.of()), minutes);
+      take(answer, withoutRepeats(answer.agenda(), planned));
+      parts = parts(journal.parts(), clocked);
+    } else {
+      take(answer, answer.agenda());
+      parts = parts(journal.parts(), clocked);
+      summary = summary(parts, minutes);
+    }
+    return new DayJournal(day, parts, names(), summary, journal.parts(), problems);
+  }
+
+  /** Returns the same request for the agenda without the inactive timestamps. */
+  static Request withoutInactive(Request request, Supplier<List<EarlierTask>> earlier) {
+    return new Request(
+        request.files(),
+        request.agenda().withoutInactive(),
+        request.preferences(),
+        request.day(),
+        request.today(),
+        request.now(),
+        request.filter(),
+        earlier);
+  }
+
+  /** Returns the parts that decide the count: what is done takes nothing from them. */
+  private List<Part> counted() {
+    return journal.parts().stream().filter(part -> part != NamedPart.DONE).toList();
   }
 
   /** The head of a day: what {@link #build} gives as its names and its summary. */
@@ -146,7 +182,7 @@ final class DayJournalBuilder {
    * in it.
    *
    * @param answer that of a builder for a day that is not today either: the queries of such days
-   *     are the same, and none of them depends on the day
+   *     are the same, and none of them depends on the day. Both are for {@link #withoutInactive}
    * @param agenda the rows of the answer that are of this day or of no day
    * @param minutes those clocked on the day
    */
@@ -155,8 +191,7 @@ final class DayJournalBuilder {
       throw new IllegalStateException("today has clocks that run and queries of its own");
     }
     take(answer, agenda);
-    List<Part> counted = journal.parts().stream().filter(part -> part != NamedPart.DONE).toList();
-    return new Head(names(), summary(parts(counted, List.of()), minutes));
+    return new Head(names(), summary(parts(counted(), List.of()), minutes));
   }
 
   private List<DayName> names() {
@@ -242,15 +277,7 @@ final class DayJournalBuilder {
         }
       }
     }
-    List<AgendaItem> listed =
-        items.stream().filter(item -> !isRecord(item) || isRecordListed(item)).toList();
-    AgendaSource source = (_, _, _, _) -> listed;
-    ViewResult result =
-        new ViewEvaluator(request.preferences(), source)
-            .evaluate(
-                new ViewPreferences("", Optional.empty(), blocks),
-                request.files(),
-                request.today());
+    ViewResult result = evaluate(blocks);
     for (int i = 0; i < asked.size(); i++) {
       Part part = asked.get(i);
       result.blocks().get(i + 1).problems().stream()
@@ -271,6 +298,21 @@ final class DayJournalBuilder {
           (_, rows) -> rows.stream().filter(row -> !isDone(row.entry())).toList());
     }
     return new Answer(rows(result.blocks().getFirst()).toList(), found, problems);
+  }
+
+  /** Returns the rows of the agenda alone, as {@link #ask} has them. */
+  private List<ViewResult.Row> agenda() {
+    ViewResult result = evaluate(List.of(block("", Optional.of(NamedSpan.DAY))));
+    return rows(result.blocks().getFirst()).toList();
+  }
+
+  private ViewResult evaluate(List<ViewPreferences.Block> blocks) {
+    List<AgendaItem> listed =
+        items.stream().filter(item -> !isRecord(item) || isRecordListed(item)).toList();
+    AgendaSource source = (_, _, _, _) -> listed;
+    return new ViewEvaluator(request.preferences(), source)
+        .evaluate(
+            new ViewPreferences("", Optional.empty(), blocks), request.files(), request.today());
   }
 
   private void take(Answer answer, List<ViewResult.Row> agenda) {
@@ -350,7 +392,7 @@ final class DayJournalBuilder {
               case SCHEDULED_REMINDER -> Set.of(goesOn ? NamedPart.UNDER_WAY : NamedPart.LATE);
               case DEADLINE_WARNING -> Set.of(goesOn ? NamedPart.UNDER_WAY : NamedPart.DEADLINES);
               case DEADLINE_OVERDUE -> Set.of(NamedPart.LATE);
-              case RANGE ->
+              case RANGE, INACTIVE ->
                   item.part().isEmpty()
                       ? Set.of(usual)
                       : item.time().isPresent()
@@ -422,7 +464,8 @@ final class DayJournalBuilder {
       case SCHEDULED_REMINDER -> new DaySign.DaysLate(item.distance());
       case DEADLINE_WARNING -> new DaySign.DaysLeft(item.distance());
       case DEADLINE_OVERDUE -> new DaySign.DaysPast(item.distance());
-      case RANGE -> item.part().<DaySign>map(DaySign.PartOfRange::new).orElseGet(DaySign.None::new);
+      case RANGE, INACTIVE ->
+          item.part().<DaySign>map(DaySign.PartOfRange::new).orElseGet(DaySign.None::new);
       case CLOSED -> new DaySign.Closed();
       case STATE -> stateChange(item);
       default -> new DaySign.None();
@@ -451,6 +494,83 @@ final class DayJournalBuilder {
           case STATE -> shown.contains(LogRecordKind.STATE);
           default -> false;
         };
+  }
+
+  // --- Inactive timestamps ------------------------------------------------------
+
+  /**
+   * Leaves out the inactive timestamps of the lines that Done lists. A task of the note of the day
+   * that the agenda has for such a line only is there as without it.
+   *
+   * @param planned the rows without any inactive timestamp
+   */
+  private List<ViewResult.Row> withoutRepeats(
+      List<ViewResult.Row> rows, List<ViewResult.Row> planned) {
+    if (!isListed(NamedPart.DONE)) {
+      return rows;
+    }
+    Map<EntryInfo, List<Span>> records = recordsOfDone();
+    List<ViewResult.Row> kept = new ArrayList<>();
+    List<ViewResult.Row> unread = new ArrayList<>();
+    Set<EntryInfo> dated = new HashSet<>();
+    for (ViewResult.Row row : rows) {
+      AgendaItem item = row.item().orElseThrow();
+      switch (item.kind()) {
+        case NOTE -> {}
+        case DIARY -> unread.add(row);
+        case INACTIVE -> {
+          if (!isOfDone(item, records)) {
+            kept.add(row);
+            dated.add(row.entry());
+          }
+        }
+        case TIMESTAMP, RANGE -> {
+          kept.add(row);
+          dated.add(row.entry());
+        }
+        default -> kept.add(row);
+      }
+    }
+    planned.stream()
+        .filter(row -> row.item().orElseThrow().kind() == AgendaItem.Kind.NOTE)
+        .filter(row -> !dated.contains(row.entry()))
+        .forEach(kept::add);
+    kept.addAll(unread);
+    return kept;
+  }
+
+  /** Returns where the records are that Done takes, but for the clock lines. */
+  private Map<EntryInfo, List<Span>> recordsOfDone() {
+    Map<EntryInfo, List<Span>> records = new HashMap<>();
+    for (AgendaItem item : items) {
+      boolean taken =
+          switch (item.kind()) {
+            case CLOSED -> journal.done().contains(Done.CLOSED);
+            case STATE -> journal.done().contains(Done.STATE);
+            default -> false;
+          };
+      if (taken) {
+        records.computeIfAbsent(item.entry(), _ -> new ArrayList<>()).add(item.span());
+      }
+    }
+    if (journal.done().contains(Done.NOTE)) {
+      for (DayLine line : notes()) {
+        if (line.sign() instanceof DaySign.NoteTaken(LogNote note)) {
+          records.computeIfAbsent(line.entry(), _ -> new ArrayList<>()).add(note.at().span());
+        }
+      }
+    }
+    return records;
+  }
+
+  /** Whether an inactive timestamp is that of a line of Done, by its place in the text. */
+  private boolean isOfDone(AgendaItem item, Map<EntryInfo, List<Span>> records) {
+    int at = item.span().start();
+    return records.getOrDefault(item.entry(), List.of()).stream()
+            .anyMatch(record -> record.start() <= at && at < record.end())
+        || journal.done().contains(Done.CLOCK)
+            && ClockedTime.stretches(item.entry(), ALWAYS).stream()
+                .anyMatch(stretch -> stretch.stamp().start() == at);
   }
 
   // --- Under way, earlier notes -------------------------------------------------
@@ -492,7 +612,7 @@ final class DayJournalBuilder {
   private List<DayLine> earlier() {
     BlockedTasks blocked = new BlockedTasks(request.preferences());
     List<DayLine> lines = new ArrayList<>();
-    for (EarlierTask task : request.earlier().get()) {
+    for (EarlierTask task : earlierTasks()) {
       Look look = blocked.look(task.entry());
       if (isShown(task.entry()) && look != Look.HIDDEN) {
         lines.add(
@@ -504,6 +624,13 @@ final class DayJournalBuilder {
       }
     }
     return lines;
+  }
+
+  private List<EarlierTask> earlierTasks() {
+    if (earlier.isEmpty()) {
+      earlier = Optional.of(request.earlier().get());
+    }
+    return earlier.get();
   }
 
   private boolean isDimmed(EntryInfo entry) {
@@ -600,8 +727,15 @@ final class DayJournalBuilder {
         : new DaySign.StateChanged(Optional.empty(), Optional.empty());
   }
 
-  /** Reads the entries only in which the date of the day is written. */
   private List<DayLine> notes() {
+    if (notes.isEmpty()) {
+      notes = Optional.of(readNotes());
+    }
+    return notes.get();
+  }
+
+  /** Reads the entries only in which the date of the day is written. */
+  private List<DayLine> readNotes() {
     String date = "[" + day;
     List<DayLine> lines = new ArrayList<>();
     for (FileOutline file : request.files()) {

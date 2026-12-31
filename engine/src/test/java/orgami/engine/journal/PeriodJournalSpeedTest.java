@@ -74,18 +74,24 @@ class PeriodJournalSpeedTest {
     double section = millis(PREFERENCES + SECTION, NotePeriod.YEAR, false);
     double tree = millis(PREFERENCES + "mode = \"datetree\"\n", NotePeriod.YEAR, true);
 
+    double inactive =
+        millis(PREFERENCES + "[agenda]\ninactive_timestamps = true\n", NotePeriod.YEAR, false);
+
     System.out.printf(
         Locale.ROOT,
         "MEASURE of %,d entries: a week %.1f ms; a month %.1f ms; a year %.1f ms; with a section of"
-            + " every day %.1f ms; with the notes in a date tree %.1f ms%n",
+            + " every day %.1f ms; with the notes in a date tree %.1f ms; with the inactive dates"
+            + " %.1f ms%n",
         FILES * ENTRIES,
         week,
         month,
         year,
         section,
-        tree);
+        tree,
+        inactive);
     assertTrue(year < LIMIT, "a year takes " + year + " ms");
     assertTrue(section < LIMIT, "a year with a section takes " + section + " ms");
+    assertTrue(inactive < LIMIT, "a year with inactive dates takes " + inactive + " ms");
     assertTrue(tree < LIMIT, "a year of a date tree takes " + tree + " ms");
   }
 

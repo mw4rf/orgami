@@ -142,6 +142,7 @@ class PeriodJournalTest {
             + "[agenda]\nlog_mode = [\"closed\", \"clock\", \"state\"]\n",
         "[ui.journal]\nparts = [\"earlier-notes\", \"done\", \"under-way\", \"to-do\"]\n",
         "[agenda]\nfuture_repeats = \"next\"\nskip_scheduled_if_done = true\n",
+        "[agenda]\ninactive_timestamps = true\n" + SECTIONS,
       })
   void theFiguresAreThoseOfTheDays(String more) {
     Workspace workspace =

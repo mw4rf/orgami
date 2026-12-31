@@ -31,12 +31,13 @@ final class PeriodHeads {
   private final BooleanSupplier dropped;
 
   /**
-   * @param request for any day
+   * @param request for any day. An inactive timestamp gives a day neither a name nor a task, so
+   *     that they are not looked for
    * @param last included, after the first one
    * @param dropped asked between two days and between two files
    */
   PeriodHeads(Request request, LocalDate first, LocalDate last, BooleanSupplier dropped) {
-    this.request = request;
+    this.request = DayJournalBuilder.withoutInactive(request, request.earlier());
     this.first = first;
     this.last = last;
     this.dropped = dropped;

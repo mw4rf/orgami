@@ -28,6 +28,12 @@ import orgami.engine.view.AgendaSource;
  * is announced. Earlier notes: what the request gives. A section of the user: what its query finds.
  * All but the ranges, the first two and the sections of every day are on today only.
  *
+ * <p>An inactive timestamp, which the agenda lists with {@code agenda.inactive_timestamps}, is
+ * taken as an active one would be: Schedule takes it with a time, To do without one, and Under way
+ * each day of a range of several. The one of a line that Done lists is in no other part: the clock
+ * line of a clock that was stopped, a change of state, a note of a logbook or a line {@code
+ * CLOSED:}, if Done is in the list and {@code ui.journal.done} has the word of this line.
+ *
  * <p><b>One part only.</b> An entry stands in the first part of the list that takes it, for
  * whichever of its dates; the lines that it would have in a later part are left out. There are two
  * exceptions. Habits take their entries from all the other parts, wherever it is in the list. Done
@@ -119,8 +125,10 @@ public record DayJournal(
    * and Late list for a date, and those that were closed on the day wherever they are listed, so
    * that a task done ahead of its date, or late, still counts once done. Each counts once. A habit,
    * a deadline that is only announced and an expression of the diary that is not read count for
-   * nothing, also where these parts have them. A task with a repeater that was done on the day is
-   * open again on another one: it counts only if the day still lists it.
+   * nothing, also where these parts have them. An inactive timestamp is a mention and no plan: the
+   * count is the one that the day has without {@code agenda.inactive_timestamps}. A task with a
+   * repeater that was done on the day is open again on another one: it counts only if the day still
+   * lists it.
    *
    * @param done how many of them have a done keyword now
    * @param tasks how many they are
