@@ -85,7 +85,8 @@ public final class Theme {
           "/orgami/app/theme/events.css",
           "/orgami/app/theme/page.css",
           "/orgami/app/theme/weekline.css",
-          "/orgami/app/theme/journal.css");
+          "/orgami/app/theme/journal.css",
+          "/orgami/app/theme/journal-page.css");
 
   /** Read after them on macOS only. */
   static final String MACOS_PATH = "/orgami/app/theme/macos.css";

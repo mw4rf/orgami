@@ -1,0 +1,342 @@
+/*
+ * The page of the tab Journal (JournalPage) and the pane of a page (PagePane), after page.css and
+ * journal.css. No colour is written here. Sizes are those of the root, whose text is 15 px there.
+ */
+
+.journal-page, .page-pane {
+    -fx-background-color: -og-surface;
+}
+
+.journal-line {
+    -fx-background-color: -og-line-strong;
+}
+
+/* ---- The week -------------------------------------------------------------------------- */
+
+.week-row {
+    -fx-alignment: center;
+    -fx-spacing: 6px;
+    -fx-padding: 0 12px 0 12px;
+    -fx-border-color: transparent transparent -og-line-strong transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.week-days {
+    -fx-padding: 5px 2px 5px 2px;
+}
+
+.week-day {
+    -fx-padding: 5px 4px 6px 4px;
+    -fx-cursor: hand;
+    -fx-background-radius: 6px;
+    -fx-background-insets: 0 2px 0 2px;
+}
+
+.week-day-name {
+    -fx-font-size: 1.133em;
+    -fx-text-fill: -og-text;
+}
+
+.week-day:hover {
+    -fx-background-color: -og-hover;
+}
+
+.week-day:today > .week-day-name {
+    -fx-text-fill: -og-accent-text;
+    -fx-font-weight: bold;
+    -fx-underline: true;
+}
+
+.week-day:selected {
+    -fx-background-color: -og-accent;
+}
+
+.week-day:selected > .week-day-name {
+    -fx-text-fill: -og-text-on-accent;
+    -fx-font-weight: bold;
+}
+
+.week-days:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-radius: 8px;
+    -fx-padding: 3px 0 3px 0;
+}
+
+/* ---- The day ----------------------------------------------------------------------------- */
+
+.day-column-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 14px;
+    -fx-padding: 6px 14px 4px 20px;
+}
+
+.day-column-names {
+    -fx-alignment: center-left;
+}
+
+.day-column-number {
+    -fx-font-size: 4.4em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+}
+
+.day-column-weekday {
+    -fx-font-size: 1.6em;
+    -fx-text-fill: -og-text;
+}
+
+.day-column-month {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.day-column-rule {
+    -fx-background-color: -og-line-strong;
+    -fx-min-height: 1px;
+    -fx-pref-height: 1px;
+    -fx-max-height: 1px;
+}
+
+.journal-rows > .day-column-rule {
+    -fx-min-height: 17px;
+    -fx-pref-height: 17px;
+    -fx-max-height: 17px;
+    -fx-background-insets: 8px 12px 8px 12px;
+}
+
+.day-column-scroll, .page-links-scroll {
+    -fx-background-color: -og-surface;
+    -fx-background: -og-surface;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.journal-rows {
+    -fx-background-color: -og-surface;
+    -fx-spacing: 2px;
+    -fx-padding: 8px;
+}
+
+.journal-rows:focus-visible:none-selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-padding: 6px;
+}
+
+.journal-row {
+    -fx-alignment: top-left;
+    -fx-spacing: 10px;
+    -fx-padding: 6px 10px 6px 10px;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.journal-row:hover {
+    -fx-background-color: -og-hover;
+}
+
+.journal-row:selected {
+    -fx-background-color: -og-selected;
+}
+
+.journal-rows:focus-visible > .journal-row:selected {
+    -fx-border-color: -og-focus;
+}
+
+.journal-row-time {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-text;
+    -fx-min-width: 3em;
+}
+
+.journal-row-title {
+    -fx-font-size: 1.067em;
+    -fx-fill: -og-text;
+}
+
+.journal-row-place {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-fill: -og-text-secondary;
+}
+
+.journal-row:done .journal-row-title {
+    -fx-strikethrough: true;
+    -fx-fill: -og-text-secondary;
+}
+
+.journal-row:done > .journal-row-time {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.journal-row:under-way > .journal-row-time {
+    -fx-font-weight: bold;
+}
+
+.journal-row:under-way .journal-row-title {
+    -fx-font-weight: bold;
+    -fx-fill: -og-accent-text;
+}
+
+.journal-row-deadline {
+    -og-icon: -og-text-secondary;
+    -fx-font-style: italic;
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-graphic-text-gap: 3px;
+}
+
+.journal-row-deadline:soon {
+    -og-icon: -og-soon;
+    -fx-text-fill: -og-soon;
+}
+
+.journal-row-deadline:overdue {
+    -og-icon: -og-overdue;
+    -fx-text-fill: -og-overdue;
+}
+
+.day-mark {
+    -og-icon: transparent;
+    -fx-min-width: 1.2em;
+    -fx-pref-width: 1.2em;
+    -fx-max-width: 1.2em;
+    -fx-min-height: 1.2em;
+    -fx-pref-height: 1.2em;
+    -fx-max-height: 1.2em;
+}
+
+.day-mark-round, .day-mark-box {
+    -fx-background-color: -og-text-secondary, -og-surface;
+    -fx-background-insets: 0, 1.3px;
+    -fx-cursor: hand;
+}
+
+.day-mark-round {
+    -fx-background-radius: 999px;
+}
+
+.day-mark-round:hover, .day-mark-box:hover {
+    -fx-background-color: -og-accent-text, -og-surface;
+}
+
+.journal-row:under-way > .day-mark-round {
+    -fx-background-color: -og-accent, -og-accent;
+}
+
+.journal-row > .day-mark-done, .journal-row:under-way > .day-mark-done {
+    -og-icon: -og-text-on-accent;
+    -fx-background-color: -og-accent, -og-accent;
+}
+
+.day-mark-dot {
+    -fx-background-color: -og-text-secondary;
+    -fx-background-radius: 999px;
+    -fx-min-width: 5px;
+    -fx-max-width: 5px;
+    -fx-min-height: 5px;
+    -fx-max-height: 5px;
+}
+
+.journal-row:under-way > .day-mark-none > .day-mark-dot {
+    -fx-background-color: -og-accent-text;
+    -fx-min-width: 11px;
+    -fx-max-width: 11px;
+    -fx-min-height: 11px;
+    -fx-max-height: 11px;
+}
+
+.day-now {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+    -fx-padding: 3px 12px 3px 6px;
+}
+
+.day-now-time {
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 6px;
+    -fx-text-fill: -og-text-on-accent;
+    -fx-font-size: 0.867em;
+    -fx-padding: 1px 6px 2px 6px;
+}
+
+.day-now-line {
+    -fx-min-height: 1.4px;
+    -fx-pref-height: 1.4px;
+    -fx-max-height: 1.4px;
+    -fx-border-color: -og-accent-text transparent transparent transparent;
+    -fx-border-width: 1.4px 0 0 0;
+    -fx-border-style: segments(5px, 4px);
+}
+
+.day-column-title {
+    -fx-font-size: 1.6em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+    -fx-padding: 2px 12px 4px 12px;
+}
+
+.day-column-nothing {
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 8px 12px 8px 12px;
+}
+
+/* The insets of an event are those of a line of a list: here the column has its own. */
+.day-event {
+    -fx-background-insets: 0, 1px;
+    -fx-cursor: hand;
+}
+
+.day-event-texts {
+    -fx-spacing: 10px;
+    -fx-padding: 6px 12px 6px 12px;
+}
+
+.day-event-title {
+    -fx-fill: -og-text;
+}
+
+/* ---- Links to here ------------------------------------------------------------------------- */
+
+.page-links {
+    -fx-background-color: -og-surface;
+    -fx-border-color: -og-line-strong transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-border-insets: 8px 28px 0 28px;
+    -fx-padding: 8px 0 16px 0;
+}
+
+.page-links-title {
+    -fx-font-size: 1.38em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+    -fx-padding: 0 0 4px 0;
+}
+
+.page-link {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: true;
+    -fx-graphic-text-gap: 8px;
+    -fx-padding: 3px 4px 3px 4px;
+}
+
+.page-link-sign {
+    -fx-shape: "M0 0h7l4 4v10h-11z M1.2 1.2v11.6h8.6v-7.6h-4v-4z M7 2v2.2h2.2z";
+    -fx-background-color: -og-accent-text;
+    -fx-min-width: 11px;
+    -fx-max-width: 11px;
+    -fx-min-height: 14px;
+    -fx-max-height: 14px;
+}
+
+.page-links-more {
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+}

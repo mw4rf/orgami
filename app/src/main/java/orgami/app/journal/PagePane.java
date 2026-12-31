@@ -1,0 +1,455 @@
+package orgami.app.journal;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import orgami.app.i18n.Messages;
+import orgami.app.journal.PageView.Where;
+import orgami.app.links.LinkedFrom;
+import orgami.app.links.PlaceNames;
+import orgami.app.model.EntryMatches;
+import orgami.app.session.SessionState;
+import orgami.app.session.WorkspaceContent;
+import orgami.app.work.Background;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.links.Backlinks;
+import orgami.store.FileSnapshot;
+import orgami.store.Log;
+import orgami.store.LogValue;
+
+/**
+ * The page of an entry or of a file with what links to it below, and the place of the note editor
+ * when the text is edited (plan/UI.md §3). It is a part to be put in a page of the window.
+ *
+ * <p>Its owner calls {@link #show} with each state of the session: an entry is followed through the
+ * changes of its file. The pane reads and draws; it writes nothing. Whatever the user asks for goes
+ * to its {@link Owner}. Used on the JavaFX Application Thread.
+ */
+public final class PagePane extends Region {
+  private static final Log LOG = Log.of(PagePane.class);
+
+  /** The part of the height that the links have at most, unless the page leaves more. */
+  private static final double LINKS_SHARE = 0.34;
+
+  /** What the pane asks of the page that it is in. */
+  public interface Owner {
+    /**
+     * Does what a part of the page is for: checks a box, follows a link, or puts the editor in the
+     * place of the page with {@link PagePane#showEditor}.
+     */
+    void request(PageRequest request);
+
+    /** Goes to a file, or to an entry of it: where the page is, or what links to it. */
+    void open(Path file, Optional<EntryInfo> entry);
+
+    /** Returns what links to what in a state of the files; nothing as long as it is not known. */
+    Optional<Backlinks> backlinks(WorkspaceContent content);
+  }
+
+  /** What has been read of a subject; nothing of one that is not in the files any more. */
+  private record Read(PageSubject subject, PageContent page, List<Where> above, boolean writable) {
+    @Override
+    public String toString() {
+      return "Read[" + page + "]";
+    }
+  }
+
+  private final Messages messages;
+  private final Owner owner;
+  private final Background.Slot reading;
+  private final Background.Slot listing;
+  private final PageView page;
+  private final VBox rows = new VBox();
+  private final VBox links;
+  private final ScrollPane linked;
+
+  /** In the place of the page: the editor, or why there is none; null for the page itself. */
+  private Node instead;
+
+  private boolean editor;
+  private Optional<Where> home = Optional.empty();
+  private Optional<PageSubject> asked = Optional.empty();
+  private SessionState state;
+  private LinkedFrom from = LinkedFrom.NONE;
+  private final ReadOnlyObjectWrapper<Optional<PageSubject>> shown =
+      new ReadOnlyObjectWrapper<>(this, "shown", Optional.empty());
+  private boolean busy;
+  private boolean failed;
+
+  /** Whether the page gets the keyboard once it is read. */
+  private boolean awaited;
+
+  public PagePane(Background background, Messages messages, Owner owner) {
+    this.messages = messages;
+    this.owner = owner;
+    this.reading = background.slot();
+    this.listing = background.slot();
+    this.page = new PageView(messages);
+    page.setOnRequest(owner::request);
+    getStyleClass().add("page-pane");
+    Label title = new Label(messages.text("page.links"));
+    title.getStyleClass().add("page-links-title");
+    rows.getStyleClass().add("page-links-rows");
+    links = new VBox(title, rows);
+    links.getStyleClass().add("page-links");
+    linked = new ScrollPane(links);
+    linked.setFitToWidth(true);
+    linked.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+    linked.setFocusTraversable(false);
+    linked.getStyleClass().add("page-links-scroll");
+    // It takes the keyboard whenever it is pressed, and has no use for it.
+    linked
+        .focusedProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            page.requestFocus();
+          }
+        });
+    getChildren().addAll(page, linked);
+    showParts();
+  }
+
+  /** Sets the first step of where the page is: the tab that has it. */
+  public void setHome(Where value) {
+    home = Optional.of(value);
+  }
+
+  // --- What is shown ---------------------------------------------------------
+
+  /**
+   * Shows the page of an entry or of a file as it is in a state of the session. The former page
+   * stays until the new one is read; of the same subject, so do its place and its folds.
+   */
+  public void show(PageSubject subject, SessionState now) {
+    boolean same =
+        asked.equals(Optional.of(subject))
+            && state != null
+            && state.content() == now.content()
+            && state.preferences().equals(now.preferences())
+            && state.today().equals(now.today());
+    if (instead != null) {
+      instead = null;
+      editor = false;
+      showParts();
+    }
+    if (same) {
+      return;
+    }
+    asked = Optional.of(subject);
+    state = now;
+    busy = true;
+    reading.submit(
+        () -> read(subject, now),
+        read -> {
+          busy = false;
+          failed = false;
+          read.ifPresentOrElse(this::show, this::clear);
+        },
+        failure -> {
+          busy = false;
+          failed = true;
+          // The message of an exception may hold a text of a file.
+          LOG.error("A page could not be read: {0}", LogValue.type(failure));
+          clear();
+        });
+  }
+
+  private void show(Read read) {
+    PageContent before = page.contentProperty().get();
+    boolean other = before == null || !before.isOfSamePage(read.page());
+    // The former title must not lead to other places.
+    page.whereProperty().set(read.above());
+    page.boxesDisabledProperty().set(!read.writable());
+    page.editOfferedProperty().set(read.writable());
+    page.setContent(read.page());
+    shown.set(Optional.of(read.subject()));
+    if (other) {
+      showLinks(LinkedFrom.NONE);
+      linked.setVvalue(0);
+    }
+    showParts();
+    showLinks();
+    if (awaited && instead == null) {
+      awaited = false;
+      page.requestFocus();
+    }
+  }
+
+  private void clear() {
+    page.setContent(null);
+    shown.set(Optional.empty());
+    showLinks(LinkedFrom.NONE);
+    showParts();
+  }
+
+  private Optional<Read> read(PageSubject subject, SessionState now) {
+    Optional<FileOutline> outline = now.content().outline(subject.file());
+    if (outline.isEmpty()) {
+      return Optional.empty();
+    }
+    FileOutline file = outline.get();
+    boolean writable =
+        Optional.ofNullable(now.content().files().get(subject.file()))
+            .map(FileSnapshot::readOnlyReasons)
+            .filter(List::isEmpty)
+            .isPresent();
+    List<Where> above = new ArrayList<>(home.stream().toList());
+    return switch (subject) {
+      case PageSubject.OfFile(Path path) ->
+          Optional.of(
+              new Read(
+                  subject,
+                  PageContent.of(
+                      file,
+                      PlaceNames.name(path, Optional.empty(), now.content()),
+                      now.preferences(),
+                      messages,
+                      now.today()),
+                  above,
+                  writable));
+      case PageSubject.OfEntry(EntryInfo entry) ->
+          EntryMatches.between(List.of(entry), List.of(file))
+              .now(entry)
+              .map(found -> {
+                Optional<EntryInfo> parent =
+                    file.entries().stream()
+                        .filter(one ->
+                            one != found && one.entry().span().contains(found.entry().span()))
+                        .reduce((_, last) -> last);
+                Path path = subject.file();
+                above.add(
+                    new Where(
+                        PlaceNames.name(path, parent, now.content()),
+                        () -> owner.open(path, parent)));
+                return new Read(
+                    new PageSubject.OfEntry(found),
+                    PageContent.of(file, found, now.preferences(), messages, now.today()),
+                    above,
+                    writable);
+              });
+    };
+  }
+
+  /** Puts something in the place of the page, such as that there is none. */
+  public void showInstead(Node node) {
+    forget();
+    put(node, false);
+  }
+
+  /** Puts the note editor in the place of the page; {@link #show} brings the page back. */
+  public void showEditor(Node node) {
+    put(node, true);
+  }
+
+  private void put(Node node, boolean isEditor) {
+    instead = node;
+    editor = isEditor;
+    // It may have been in another part of the window meanwhile.
+    showParts();
+  }
+
+  private void forget() {
+    awaited = false;
+    reading.cancel();
+    listing.cancel();
+    busy = false;
+    asked = Optional.empty();
+    page.setContent(null);
+    shown.set(Optional.empty());
+    showLinks(LinkedFrom.NONE);
+  }
+
+  private void showParts() {
+    boolean there = instead == null;
+    page.setVisible(there && page.contentProperty().get() != null);
+    linked.setVisible(there && !from.rows().isEmpty() && page.isVisible());
+    List<Node> all = new ArrayList<>(List.of(page, linked));
+    if (!there) {
+      all.add(instead);
+    }
+    if (!getChildren().equals(all)) {
+      getChildren().setAll(all);
+    }
+    requestLayout();
+  }
+
+  // --- Links to here ---------------------------------------------------------
+
+  /** Lists what links to the page. To be called again once the links of a state are found. */
+  public void showLinks() {
+    if (state == null || shown.get().isEmpty()) {
+      return;
+    }
+    WorkspaceContent content = state.content();
+    PageSubject subject = shown.get().get();
+    owner
+        .backlinks(content)
+        .ifPresent(known ->
+            listing.submit(
+                () ->
+                    LinkedFrom.of(
+                        switch (subject) {
+                          case PageSubject.OfEntry(EntryInfo entry) -> known.to(entry);
+                          case PageSubject.OfFile(Path path) -> known.to(path);
+                        },
+                        content),
+                this::showLinks,
+                failure ->
+                    LOG.error("The links could not be listed: {0}", LogValue.type(failure))));
+  }
+
+  private void showLinks(LinkedFrom value) {
+    // Nodes that stay keep the focus.
+    if (!Objects.equals(value, from)) {
+      from = value;
+      rows.getChildren().setAll(value.rows().stream().map(this::row).toList());
+      int others = value.total() - value.rows().size();
+      if (others > 0) {
+        Label more = new Label(messages.count("backlinks.more", others));
+        more.getStyleClass().add("page-links-more");
+        rows.getChildren().add(more);
+      }
+    }
+    showParts();
+  }
+
+  private Hyperlink row(LinkedFrom.Row row) {
+    Region sign = new Region();
+    sign.getStyleClass().add("page-link-sign");
+    Hyperlink link = new Hyperlink(row.name(), sign);
+    link.getStyleClass().add("page-link");
+    link.setMinWidth(0);
+    link.setAccessibleRole(AccessibleRole.HYPERLINK);
+    link.setAccessibleText(
+        row.line().isEmpty()
+            ? row.name() + ", " + row.place()
+            : row.name() + ", " + row.place() + ", " + row.line());
+    link.setTooltip(
+        new Tooltip(row.line().isEmpty() ? row.place() : row.place() + "\n" + row.line()));
+    Runnable follow =
+        () -> {
+          link.setVisited(false);
+          owner.open(row.file(), row.entry());
+        };
+    link.setOnAction(_ -> follow.run());
+    link.setOnKeyPressed(event -> {
+      if (event.getCode() == KeyCode.ENTER) {
+        event.consume();
+        follow.run();
+      }
+    });
+    return link;
+  }
+
+  // --- What is there ---------------------------------------------------------
+
+  /** What was asked for last, whether it is in sight yet or not; nothing without a page. */
+  public Optional<PageSubject> asked() {
+    return asked;
+  }
+
+  /** What the page is of, as it was read last; nothing if there is no page. */
+  public ReadOnlyObjectProperty<Optional<PageSubject>> shownProperty() {
+    return shown.getReadOnlyProperty();
+  }
+
+  /** The page itself. */
+  public PageView page() {
+    return page;
+  }
+
+  /** What links to the page, from the top. */
+  public List<Hyperlink> links() {
+    return linked.isVisible()
+        ? rows.getChildren().stream()
+            .filter(Hyperlink.class::isInstance)
+            .map(Hyperlink.class::cast)
+            .toList()
+        : List.of();
+  }
+
+  /** What is in the place of the page, if something is. */
+  public Optional<Node> instead() {
+    return Optional.ofNullable(instead);
+  }
+
+  /** Whether the note editor is in the place of the page. */
+  public boolean isEditor() {
+    return editor && instead != null;
+  }
+
+  /** Whether what was asked for is in sight. */
+  public boolean isReady() {
+    return !busy;
+  }
+
+  public boolean hasFailed() {
+    return failed;
+  }
+
+  /** Gives the keyboard to the page, or to the first button of what is in its place. */
+  public void focusPage() {
+    awaited = instead == null && !page.isVisible();
+    if (instead == null) {
+      page.requestFocus();
+      return;
+    }
+    instead.applyCss();
+    Node button = instead.lookup(".button");
+    (button == null ? instead : button).requestFocus();
+  }
+
+  // --- Layout ----------------------------------------------------------------
+
+  @Override
+  protected void layoutChildren() {
+    double left = snappedLeftInset();
+    double top = snappedTopInset();
+    double width = Math.max(0, getWidth() - left - snappedRightInset());
+    double height = Math.max(0, getHeight() - top - snappedBottomInset());
+    if (instead != null) {
+      instead.resizeRelocate(left, top, width, height);
+      return;
+    }
+    double wanted = Math.ceil(page.prefHeight(width));
+    double below = linked.isVisible() ? Math.ceil(links.prefHeight(width)) : 0;
+    double room = Math.min(below, Math.max(Math.floor(height * LINKS_SHARE), height - wanted));
+    double high = Math.min(wanted, height - room);
+    page.resizeRelocate(left, top, width, high);
+    linked.resizeRelocate(left, top + high, width, room);
+  }
+
+  @Override
+  protected double computeMinWidth(double height) {
+    return 0;
+  }
+
+  @Override
+  protected double computeMinHeight(double width) {
+    return 0;
+  }
+
+  @Override
+  protected double computePrefWidth(double height) {
+    return 480;
+  }
+
+  @Override
+  protected double computePrefHeight(double width) {
+    return 480;
+  }
+}
