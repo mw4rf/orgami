@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -264,9 +265,22 @@ class SystemEventsTest {
             && node.getPseudoClassStates().contains(PseudoClass.getPseudoClass("event"));
   }
 
-  /** The events drawn, with what a screen reader says of them. To be asked on the JavaFX thread. */
+  /**
+   * The events drawn, from the top of the window and from the left, with what a screen reader says
+   * of them. The order of the nodes says nothing: a list draws its lines with those that it had, in
+   * any order. To be asked on the JavaFX thread.
+   */
   private List<Node> drawn() {
-    return all(scene.getRoot()).filter(node -> isEvent(node) && isInSight(node)).toList();
+    return all(scene.getRoot())
+        .filter(node -> isEvent(node) && isInSight(node))
+        .sorted(
+            Comparator.comparingDouble((Node node) -> placeOf(node).getMinY())
+                .thenComparingDouble(node -> placeOf(node).getMinX()))
+        .toList();
+  }
+
+  private static Bounds placeOf(Node node) {
+    return node.localToScene(node.getLayoutBounds());
   }
 
   private List<String> events() {
@@ -810,6 +824,7 @@ class SystemEventsTest {
     run(CommandId.GO_TODAY);
     awaitEvents(3);
     run(CommandId.GO_FORWARD);
+    awaitLines("~ All day Zqx holiday", "~ Goes on Zqx train");
     awaitEvents(2);
 
     assertTrue(events().getFirst().contains("holiday"));
