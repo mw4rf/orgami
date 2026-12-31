@@ -517,6 +517,22 @@ class JournalNoteTest {
     assertTrue(isFocusIn(page().pane()));
   }
 
+  /** The names are those of the day that is shown, in the language of the window. */
+  @ParameterizedTest
+  @CsvSource({
+    "ENGLISH, Tuesday 1 December 2026-W49",
+    "FRENCH, mardi 1 décembre 2026-W49",
+  })
+  void anEntryNamesItsDayInTheLanguageOfTheWindow(Language language, String day) {
+    messages = Messages.load(language);
+    open("", "entry = \"* {EEEE} {d} {MMMM} {xxxx}-W{ww}: {text}\"\n");
+    go(-1);
+    add("Rain");
+    HeadlessFx.waitUntil("created", () -> Files.exists(day(1)));
+    awaitText(day(1), "Rain");
+    assertTrue(files.read(day(1)).endsWith("* " + day + ": Rain\n"), files.read(day(1)));
+  }
+
   /** Both are added, in their order, though the second one does not wait for the first. */
   @Test
   void entriesThatAreTypedFastAreAllAdded() {

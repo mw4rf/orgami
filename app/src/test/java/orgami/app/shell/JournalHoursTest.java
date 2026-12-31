@@ -406,7 +406,7 @@ class JournalHoursTest {
     open(1000, "", WindowState.DEFAULT);
     assertFalse(showsHours());
     assertFalse(fx(() -> toggle().isSelected()));
-    assertEquals("Hours", fx(() -> toggle().getAccessibleText()));
+    assertEquals("Hours of the day", fx(() -> toggle().getAccessibleText()));
     line("Mend the gate");
 
     HeadlessFx.run(() -> toggle().fire());

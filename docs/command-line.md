@@ -33,6 +33,12 @@ These came with version 1.1.0. Most are about a whole file:
 | `rename-keyword` | `FILE --keyword WORD --to WORD` | Renames a state in one file. Without `--in-preferences`, only a file that declares its keywords changes |
 | `toggle-ordered` | an entry | Sets or removes the property `ORDERED` |
 
+The Journal added one, which has no entry to name:
+
+| Operation | Arguments | Effect |
+|---|---|---|
+| `carry-over` | `[--days N]` | Moves the open tasks without a date of the notes of earlier days to the note of today. `N` is how many days it goes back; without it, `notes.daily.carry_over_days`. It is done whatever `notes.daily.carry_over` says, as you ask for it |
+
 ```
 ./og apply ~/org rename-file notes/oak.org --to notes/trees/oak.org
 ./og apply ~/org rename-tag inbox.org --tag shop --to errand

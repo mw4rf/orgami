@@ -133,7 +133,7 @@ class DocumentedPreferencesTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"configuration.md", "git-and-export.md", "keyboard.md"})
+  @ValueSource(strings = {"configuration.md", "emacs.md", "git-and-export.md", "keyboard.md"})
   void everyExampleIsValid(String page) throws IOException {
     List<String> examples = examples(page);
 

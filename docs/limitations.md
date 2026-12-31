@@ -42,6 +42,12 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
 - Undo is forgotten when orgami quits. See
   [Backups, undo and recovery](backups-undo-recovery.md).
 - Creating a file cannot be undone: orgami never deletes an Org file. Move it to the trash instead.
+- A note of a day that was made for what you typed, for a property or for **Carry Over** stays when you undo, as
+  its template made it. So does a folder that was made for it.
+- On the page of a day without a note, the first character makes the note. An input method that composes its text,
+  as for Japanese, does not work on that pale page itself: click in it first, then type.
+- In **All**, the days one under another do not show the images that their text links to.
+- The line of the properties of a day is on the page of one day only, not in **All** nor in the Agenda.
 - A folder is moved within one disk only, and the folders that you opened as a whole cannot be renamed.
 - A file that gets its first link to a renamed or moved file just before the change is made, by another
   program or while orgami asks you to agree, keeps the old path.
