@@ -45,6 +45,7 @@ import orgami.engine.links.FoundLink;
 import orgami.engine.links.LinkIndex;
 import orgami.engine.links.LinkResolver;
 import orgami.engine.links.Resolution;
+import orgami.engine.preferences.LinkPreferences;
 
 /** Links and notes with the files and the preferences of both samples. No text of them is here. */
 @ExtendWith(HeadlessFx.class)
@@ -229,7 +230,8 @@ class SampleNotesTest {
             LinkedFrom expected =
                 LinkedFrom.of(
                     target.entry().map(rebuilt::to).orElseGet(() -> rebuilt.to(target.file())),
-                    content);
+                    content,
+                    LinkPreferences.DEFAULTS.shown());
             assertTrue(expected.total() > 0);
             HeadlessFx.waitUntil(
                 "list",

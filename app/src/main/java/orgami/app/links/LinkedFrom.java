@@ -21,13 +21,10 @@ import orgami.orgcore.text.Span;
  * What links to an entry or to a file, as the window lists it. Immutable.
  *
  * @param rows each entry that has a link, or file that has one before its first headline, once; the
- *     first {@link #LIMIT}
+ *     first ones
  * @param total how many there are
  */
 public record LinkedFrom(List<Row> rows, int total) {
-  /** How many rows are shown. */
-  public static final int LIMIT = 50;
-
   /** How long a line may be. */
   static final int LENGTH = 160;
 
@@ -57,8 +54,12 @@ public record LinkedFrom(List<Row> rows, int total) {
     rows = List.copyOf(rows);
   }
 
-  /** Lists links, in the order that they have. Reads the text of the files. */
-  public static LinkedFrom of(List<Backlink> links, WorkspaceContent content) {
+  /**
+   * Lists links, in the order that they have. Reads the text of the files.
+   *
+   * @param limit how many rows there are at most
+   */
+  public static LinkedFrom of(List<Backlink> links, WorkspaceContent content, int limit) {
     Map<EntryInfo, List<FoundLink>> ofEntries = new IdentityHashMap<>();
     Map<Path, List<FoundLink>> ofFiles = new LinkedHashMap<>();
     List<List<FoundLink>> holders = new ArrayList<>();
@@ -80,7 +81,7 @@ public record LinkedFrom(List<Row> rows, int total) {
       holder.add(found);
     }
     return new LinkedFrom(
-        holders.stream().limit(LIMIT).map(holder -> row(holder, content)).toList(), holders.size());
+        holders.stream().limit(limit).map(holder -> row(holder, content)).toList(), holders.size());
   }
 
   private static Row row(List<FoundLink> links, WorkspaceContent content) {

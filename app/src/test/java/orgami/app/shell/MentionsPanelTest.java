@@ -41,6 +41,7 @@ import orgami.engine.links.MentionLink;
 import orgami.engine.operations.EnsureId;
 import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.SetTitle;
+import orgami.engine.preferences.LinkPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
@@ -145,6 +146,30 @@ class MentionsPanelTest {
 
   private static String line(Mentioned.Row row) {
     return row.before() + "<" + row.words() + ">" + row.after();
+  }
+
+  /** {@code links.mentions} and {@code links.mentions_shown} */
+  @Test
+  void theyAreLookedForAndListedAsThePreferencesSay() {
+    open("[links]\nmentions_shown = 2\n");
+    selectOak(3);
+    assertEquals(2, ofEntry().mentions().rows().size());
+
+    change("mentions_shown = 2", "mentions = false");
+    awaitMentions(ofEntry(), 0);
+    note.select("Pine");
+    note.select("Oak tree");
+    HeadlessFx.awaitLayout(note.scene);
+    assertFalse(note.says("Mentioned without a link"));
+
+    change("mentions = false", "mentions = true");
+    awaitMentions(ofEntry(), 3);
+    assertEquals(3, ofEntry().mentions().rows().size());
+  }
+
+  private void change(String before, String after) {
+    files.preferences(files.read(files.preferencesFile()).replace(before, after));
+    note.session.refresh();
   }
 
   @Test
@@ -448,7 +473,9 @@ class MentionsPanelTest {
     files.write("sub/walks.org", "oak tree\n".repeat(30));
     open("");
     selectOak(31);
-    assertEquals(Mentioned.LIMIT, NoteWindow.fx(() -> ofEntry().mentionButtons().size()));
+    assertEquals(
+        LinkPreferences.DEFAULTS.mentionsShown(),
+        NoteWindow.fx(() -> ofEntry().mentionButtons().size()));
     assertTrue(note.says("11 more"));
 
     files.write("sub/walks.org", "the oak tree is ".repeat(3000) + "\n");

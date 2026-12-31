@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.journal.PageRow.Body;
 import orgami.app.journal.PageRow.BoxPlace;
 import orgami.app.journal.PageRow.Fixed;
@@ -28,6 +30,9 @@ import orgami.engine.operations.ItemPlace;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.Situation;
 import orgami.engine.operations.ToggleCheckbox;
+import orgami.engine.preferences.PagePreferences;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
 import orgami.orgcore.tree.CheckboxState;
 
 class PageContentTest {
@@ -352,6 +357,73 @@ class PageContentTest {
     // One is under a line of text, where Org reads no planning: it is shown with it.
     assertEquals(1, count(whole, "CLOSED: ["));
     assertEquals(0, count(whole, ":CATEGORY:"));
+  }
+
+  private static PageContent with(String text, String title, String settings) {
+    Preferences preferences = new PreferencesReader().read("[ui.page]\n" + settings).preferences();
+    FileOutline file = SampleAgenda.outline(preferences, text);
+    return PageContent.of(
+        file, SamplePage.entry(file, title), preferences, SamplePage.MESSAGES, SamplePage.TODAY);
+  }
+
+  /** {@code ui.page.keep_line_breaks} */
+  @Test
+  void theLinesOfAParagraphStayApartIfThePreferencesSaySo() {
+    String text = "* A\none\ntwo\n\nthree\n- item\n  goes on\n";
+    assertEquals(
+        List.of("one two", "three", "item goes on"),
+        SamplePage.words(with(text, "A", "")).stream().map(String::strip).toList());
+    assertEquals(
+        List.of("one\ntwo", "three", "item\ngoes on"),
+        SamplePage.words(with(text, "A", "keep_line_breaks = true")).stream()
+            .map(String::strip)
+            .toList());
+  }
+
+  /** {@code ui.page.facts} */
+  @Test
+  void onlyTheFactsOfThePreferencesAreSaid() {
+    for (PagePreferences.Fact one : PagePreferences.Fact.values()) {
+      PageContent page =
+          with(SamplePage.GARDEN, "Visit of the orchard", "facts = [\"" + one.word() + "\"]");
+      PageRow.Facts all = page.title().facts();
+      PageRow.Facts shown = page.shown(all);
+      assertEquals(one == PagePreferences.Fact.STATE, shown.keyword().isPresent());
+      assertEquals(one == PagePreferences.Fact.PRIORITY, shown.priority().isPresent());
+      assertEquals(one == PagePreferences.Fact.TAGS ? all.tags() : List.of(), shown.tags());
+      assertEquals(one == PagePreferences.Fact.DATES ? all.dates() : List.of(), shown.dates());
+      assertFalse(
+          all.tags().isEmpty() || all.dates().isEmpty() || all.keyword().isEmpty(),
+          "they are there");
+    }
+    PageContent page = with(SamplePage.GARDEN, "Visit of the orchard", "");
+    assertEquals(page.title().facts(), page.shown(page.title().facts()));
+  }
+
+  /** {@code ui.page.sections} */
+  @ParameterizedTest
+  @CsvSource({
+    "overview, 2 3 4",
+    "fold, 2 3 4",
+    "content, 4",
+    "show2levels, 2 3 4",
+    "show3levels, 3 4",
+    "nofold, ''",
+    "showall, ''",
+    "showeverything, ''",
+  })
+  void theSectionsThatTheFileFoldsAreThoseOfItsStartupLine(String word, String levels) {
+    String text = "#+STARTUP: " + word + "\n* A\n** Two\nx\n*** Three\ny\n**** Four\nz\n** Empty\n";
+    assertEquals(Optional.empty(), with(text, "A", "").foldedAtStart());
+    PageContent page = with(text, "A", "sections = \"startup\"");
+    assertEquals(
+        levels,
+        page.rows().stream()
+            .filter(PageRow.Heading.class::isInstance)
+            .map(PageRow.Heading.class::cast)
+            .filter(heading -> page.foldedAtStart().orElseThrow().contains(heading.key()))
+            .map(heading -> Integer.toString(heading.entry().orElseThrow().entry().level()))
+            .collect(Collectors.joining(" ")));
   }
 
   @Test

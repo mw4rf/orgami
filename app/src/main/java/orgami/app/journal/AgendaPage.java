@@ -21,6 +21,7 @@ import orgami.app.session.SessionState;
 import orgami.app.views.CalendarPage;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.PagePreferences.Fact;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -230,6 +231,7 @@ public final class AgendaPage implements PaneHost {
         page == null
             || page.title().entry().isEmpty()
             || time.isEmpty()
+            || !page.shows(Fact.DATES)
             || page.title().facts().dates().stream()
                 .map(DateMark::description)
                 .anyMatch(text ->
@@ -261,7 +263,13 @@ public final class AgendaPage implements PaneHost {
     links.ask(
         linking,
         now.content(),
-        resolver -> LinkedPages.of(List.of(of.get()), now.content(), resolver, backlinks),
+        resolver ->
+            LinkedPages.of(
+                List.of(of.get()),
+                now.content(),
+                resolver,
+                backlinks,
+                now.preferences().links().shown()),
         found -> {
           listing = false;
           failed = false;
