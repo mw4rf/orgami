@@ -327,7 +327,9 @@ final class PlanBuilder {
             change.end() == source.length()
                 && change.start() < change.end()
                 && change.text().isEmpty()
-                && (change.start() == 0 || source.charAt(change.start() - 1) == '\n'));
+                && (change.start() == 0
+                    || source.charAt(change.start() - 1) == '\n'
+                    || change.start() == 1 && source.charAt(0) == '\uFEFF'));
   }
 
   private StructuralDelta delta(FinalNewline finalNewline) {

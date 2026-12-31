@@ -153,6 +153,8 @@ public enum Refusal {
   EARLIER_BOX_UNCHECKED,
   /** The commands of Org read this list in another way than its parser. */
   UNUSUAL_LIST,
+  /** The file is not the one that was compared with a version: it has changed since. */
+  CHANGED_SINCE_COMPARISON,
   /** The text is not the one that was edited: it has changed since. */
   BODY_CHANGED,
   /** The new text has a character that no Org file holds, or a lone carriage return. */
