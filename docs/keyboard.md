@@ -305,19 +305,23 @@ The calendar keeps its keys, also `+`, `-` and `0` for the size of the hours. In
 Left and Right the entry, and the same holds with `Alt` and with Shift.
 
 Tab goes from the week or the day to the edge of the panel under it, then to the text, to the tasks and to
-the pages.
+the pages. With nothing selected in the calendar, the lines of the day are in the place of the tasks.
 
 | Key | Effect |
 |---|---|
 | Up, Down | On the edge of the panel: change its height. In the tasks and the pages: another one |
 | Home, End | In the tasks and the pages: the first or the last one |
 | Space, Enter | On a task: check it, or open it again |
+| Up, Down, Home, End | In the lines of a day: another one, the first or the last one |
+| Space, Enter | On a line of a day: mark it done, or open it again; go to it in the Journal on that day |
+| Left | On a line of the panel: to the head of its part, where Left and Right fold and unfold it, and Up and Down go to the other heads |
 | Enter | On the text: follow the link, fold the section, else write the text. On a page: go there |
 | Escape | In the text: save, and go back to reading |
 
 In the month, Enter opens the day in place, and Enter again goes into its entries. Tab goes from the grid to
-the lines of the open day, to its note and to its linked pages. Enter on a line goes to the Journal on that
-day. Escape goes back to the grid, and Escape there closes the day.
+the lines of the open day, to its note and to its linked pages. Up and Down choose a line, Space marks it
+done, and Enter goes to it in the Journal on that day. Escape goes back to the grid, and Escape there closes
+the day.
 
 ## In the Journal
 

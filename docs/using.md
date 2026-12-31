@@ -111,16 +111,18 @@ another day, or drag its end. The buttons in the line at the bottom, or `+`, `-`
 the hours in the week and in the day. A bar shows its start before its title when there is room.
 
 **The panel** under the week and the day shows the text of the entry that is selected, its tasks, and the
-pages that it links to and that link to it. With nothing selected, it is about the note of the day. A task
-can be checked there, and the text [written](#reading-and-editing-a-page) in its place: it then has the whole
-panel. The button beside the title **Pages** opens the first note among them in the Wiki. Drag the
-upper edge of the panel to change its height, which is remembered.
+pages that it links to and that link to it. With nothing selected, it is about the day: its note, and in the
+place of the tasks the lines of the day, in the same parts as in the Journal. A part that you fold here is
+folded there too. A task can be checked there, and the text [written](#reading-and-editing-a-page) in its
+place: it then has the whole panel. The button beside the title **Pages** opens the first note among them in
+the Wiki. Drag the upper edge of the panel to change its height, which is remembered.
 
-**The month** opens a day in place: click the day, and its entries, its note and the linked pages appear
-under its week. One day is open at a time. The cross, Escape, or the day again closes it. A click on an
-entry of the open day goes to the Journal on that day, and so does a click in the text of its note or on its
-pencil, to write there. An entry of several days is one bar across them. A day with room for one line shows
-its first entry, and `+N` for the N others.
+**The month** opens a day in place: click the day, and its lines, its note and the linked pages appear under
+its week. The lines are those of the Journal on that day, in the same parts, with the count of what is done
+over them; a click on a box marks a task done there. One day is open at a time. The cross, Escape, or the day
+again closes it. A click on the title of a line goes to the Journal on that day, and so does a click in the
+text of its note or on its pencil, to write there. An entry of several days is one bar across them. A day with
+room for one line shows its first entry, and `+N` for the N others.
 
 ### Wiki
 
