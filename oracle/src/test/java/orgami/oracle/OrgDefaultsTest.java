@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,8 @@ class OrgDefaultsTest {
       Map.of(
           "org-agenda-files",
               "nil means no agenda; without areas, orgami takes every file of the workspace",
+          "org-duration-format",
+              "orgami shows hours, which it always did; Org turns them into days",
           "org-id-method", "no preference: identifiers are always UUIDs",
           "org-agenda-custom-commands", "the built-in views come with M2-T09");
 
@@ -130,6 +133,15 @@ class OrgDefaultsTest {
     org.put("org-property-format", format.propertyFormat());
     org.put("org-adapt-indentation", flag(format.adaptIndentation()));
     org.put("org-list-indent-offset", (long) format.listIndentOffset());
+    long day = 60L * preferences.durations().hoursPerDay();
+    org.put(
+        "org-duration-units",
+        LispReader.read(
+            String.format(
+                Locale.ROOT,
+                "((\"min\" . 1) (\"h\" . 60) (\"d\" . %d) (\"w\" . %d) (\"m\" . 43200) (\"y\" . 525960.0))",
+                day,
+                day * preferences.durations().daysPerWeek())));
     assertEquals(FormatPreferences.BlankBeforeEntry.AUTO, format.blankBeforeNewEntry());
     org.put(
         "org-blank-before-new-entry",

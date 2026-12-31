@@ -93,6 +93,10 @@ property_format = \"%-10s %s\"
 blank_before_new_entry = \"auto\"
 adapt_indentation = false
 list_indent_offset = 0
+duration_display = \"h:mm\"
+[durations]
+hours_per_day = 24
+days_per_week = 7
 [ids]
 link_with_id = false
 [archive]
@@ -101,10 +105,12 @@ location = \"%s_archive::\"
     (should (= (length settings) (seq-count #'cadr orgami-oracle-settings)))
     (pcase-dolist (`(,variable . ,value) settings)
       (let ((default (eval (car (get variable 'standard-value)) t)))
-        ;; "|" may be omitted when the last keyword is the only done state.
-        (should (equal (cons variable (if (eq variable 'org-todo-keywords)
-                                          '((sequence "TODO" "|" "DONE"))
-                                        default))
+        ;; "|" may be omitted when the last keyword is the only done state.  And orgami shows
+        ;; hours, where Org turns them into days.
+        (should (equal (cons variable (pcase variable
+                                        ('org-todo-keywords '((sequence "TODO" "|" "DONE")))
+                                        ('org-duration-format 'h:mm)
+                                        (_ default)))
                        (cons variable value)))))))
 
 (ert-deftest orgami-oracle-settings-of-keywords ()

@@ -27,6 +27,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.properties.TypedValue;
 import orgami.engine.query.GroupKey;
+import orgami.engine.report.DurationStyle;
 import orgami.engine.report.Total;
 import orgami.engine.settings.PriorityRange;
 import orgami.engine.settings.TodoKeywords;
@@ -61,7 +62,7 @@ public final class ViewRows {
     this.today = today;
     this.words = new DateWords(messages, today);
     this.weekStart = preferences.agenda().weekStart();
-    this.properties = new PropertyWords(messages, words);
+    this.properties = new PropertyWords(messages, words, DurationStyle.of(preferences));
   }
 
   /** Returns the lines of a result. Not on the JavaFX Application Thread. */

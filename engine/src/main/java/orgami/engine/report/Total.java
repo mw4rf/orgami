@@ -43,7 +43,6 @@ public record Total(Type type, int entries, int values, BigDecimal sum, List<Ent
    * @param entries one that comes several times counts once
    */
   public static Total of(String property, Type type, Collection<EntryInfo> entries) {
-    PropertyDefinition definition = new PropertyDefinition(type, List.of(), true);
     Collection<EntryInfo> once = new LinkedHashSet<>(entries);
     BigDecimal sum = BigDecimal.ZERO;
     int values = 0;
@@ -54,7 +53,10 @@ public record Total(Type type, int entries, int values, BigDecimal sum, List<Ent
       if (text.isEmpty()) {
         continue;
       }
-      Optional<BigDecimal> number = definition.parse(text.get()).flatMap(Quantity::of);
+      Optional<BigDecimal> number =
+          PropertyDefinition.of(type, entry.file().settings().durations())
+              .parse(text.get())
+              .flatMap(Quantity::of);
       if (number.isPresent()) {
         sum = sum.add(number.get());
         values++;
@@ -92,18 +94,12 @@ public record Total(Type type, int entries, int values, BigDecimal sum, List<Ent
 
   /** Returns the sum as a value of the property is written: {@code 7.5}, {@code 26:30}. */
   public String format() {
-    if (type != Type.DURATION) {
-      return new TypedValue.Decimal(sum).format();
-    }
-    BigDecimal[] minutes = sum.divideAndRemainder(MINUTE);
-    BigDecimal[] hours = minutes[0].divideAndRemainder(MINUTE);
-    String text = hours[0].toPlainString() + ":" + twoDigits(hours[1]);
-    return minutes[1].signum() == 0 ? text : text + ":" + twoDigits(minutes[1]);
+    return format(DurationStyle.HOURS);
   }
 
-  private static String twoDigits(BigDecimal number) {
-    int value = number.intValueExact();
-    return value < 10 ? "0" + value : Integer.toString(value);
+  /** Returns the same, but for a duration in the form that the preferences want. */
+  public String format(DurationStyle style) {
+    return type == Type.DURATION ? style.format(sum) : new TypedValue.Decimal(sum).format();
   }
 
   /** Describes nothing of the content: it never reaches a log (plan/TESTING.md §7). */

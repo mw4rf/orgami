@@ -33,6 +33,9 @@ In this order. It stops at the first step that fails.
 Other changed files of the repository are left as they are, even if you had already added them. The
 log says how many there are. If nothing has changed, nothing is committed.
 
+`git.pull = false` and `git.push = false` leave out these two steps, and change nothing else: a push that
+the remote refuses is still refused.
+
 No change can be made in orgami while Sync runs. **File > Show Sync Log** shows the last runs, step by step, with what git said.
 
 ### What it never does
@@ -86,13 +89,16 @@ The file is written only when you use the command. Use it again after changes.
   properties.
 - Finished tasks too, unless `agenda.skip_scheduled_if_done` and the like leave them out. Add
   `and not done` to the query to leave out all of them.
-- Repeating dates, as a rule or as single events for a year.
+- Repeating dates, as a rule or as single events for a year (`ical.horizon_days`).
 - An event without an end lasts `agenda.default_event_minutes`. A deadline has no length.
 - Times have no time zone: 14:00 is 14:00 wherever the calendar is read.
 
 - Dates that are computed, such as `<%%(diary-float t 4 2)>`, on the days on which orgami shows them:
-  as a rule where one has exactly these days, else as single events for a year.
-- The holidays of the preferences, for a year, if `ical.include_holidays` is true.
+  as a rule where one has exactly these days, else as single events for as long.
+- The holidays of the preferences, for as long, if `ical.include_holidays` is true.
+
+`ical.dates`, `ical.categories` and the prefixes choose what of this is written: see
+**Preferences… > Sync and export > Calendar export**.
 
 Not in it: closing dates, inactive dates, clock times, archived entries, and reminders. The computed
 dates that [orgami does not read](limitations.md#on-purpose) are left out, and counted in the message.

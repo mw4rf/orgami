@@ -19,6 +19,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.properties.PropertyDefinition;
+import orgami.engine.report.DurationStyle;
 import orgami.engine.settings.PriorityRange;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.TagSettings;
@@ -195,7 +196,12 @@ public record InspectorModel(
             .toList(),
         entry.ownProperty(IDENTIFIER).map(PropertyValue::text).filter(id -> !id.isBlank()),
         log(entry, words, messages),
-        ClockLines.of(selected, session.content().outline(selected.path()), words, messages),
+        ClockLines.of(
+            selected,
+            session.content().outline(selected.path()),
+            words,
+            messages,
+            DurationStyle.of(session.preferences())),
         entry.category(),
         selected.path(),
         entry.outlinePath(),

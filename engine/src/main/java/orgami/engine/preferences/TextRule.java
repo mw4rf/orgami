@@ -78,6 +78,9 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
           "(0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])"
               + "|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|[12][0-9])");
 
+  static final TextRule COMMIT_MESSAGE =
+      placeholders(Placeholders.OF_COMMITS, text -> !text.isBlank());
+
   static final TextRule NOTE_LINE = placeholders(Placeholders.OF_NOTES, text -> true);
   static final TextRule DAY_LINE = placeholders(Placeholders.OF_DAY_LINES, text -> true);
   static final TextRule WEEK_LINE = placeholders(Placeholders.OF_WEEK_LINES, text -> true);

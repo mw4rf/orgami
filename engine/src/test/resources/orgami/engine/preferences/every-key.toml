@@ -7,6 +7,8 @@ exclude = ["old/**"]
 archives = ["*.old"]
 max_file_size_kb = 1
 watch = false
+poll_seconds = 7
+verify_minutes = 11
 
 [[workspace.area]]
 name = "Garden"
@@ -70,6 +72,11 @@ property_format = "%s = %s"
 blank_before_new_entry = "always"
 adapt_indentation = true
 list_indent_offset = 2
+duration_display = "d h:mm"
+
+[durations]
+hours_per_day = 8
+days_per_week = 5
 
 [ids]
 ensure = "touched"
@@ -238,17 +245,43 @@ also_named = ["{yyyy}.txt"]
 query = "tag:sun"
 before = ["90min", "2h", "1d", "3w"]
 all_day_at = "23:59"
+whole_days = false
+dates = ["deadline", "timestamp"]
+
+[notifications]
+show_title = false
+sound = false
+banner = false
+missed_days = 2
+most_at_once = 5
+
+[menu_bar]
+show = ["scheduled", "late", "diary"]
+items = 9
+title_length = 45
+view = "Plants"
 
 [git]
 enabled = true
 repository = "~/garden"
-commit_message = "watered"
+pull = false
+push = false
+commit_message = "watered {count} on {yyyy}-{MM}-{dd} {HH}:{mm} at {host}"
 
 [ical]
 enabled = true
 output = "~/garden.ics"
 include = "tag:shade"
 include_holidays = true
+dates = ["scheduled", "diary"]
+scheduled_prefix = "To do: "
+deadline_prefix = "Due: "
+categories = ["category", "own-tags"]
+horizon_days = 90
+
+[report]
+csv_separator = "semicolon"
+csv_byte_order_mark = true
 
 [calendar]
 system_events = true
@@ -289,6 +322,7 @@ inline_images = "always"
 
 [diagnostics]
 not_keywords = ["GARDEN", "ÉTÉ"]
+off = ["unknown-tag", "diary-expression"]
 
 [shortcuts]
 "capture" = "Cmd-J"

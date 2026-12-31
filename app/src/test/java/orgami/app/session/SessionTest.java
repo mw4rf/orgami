@@ -956,6 +956,23 @@ class SessionTest {
   }
 
   @Test
+  void howOftenIsLookedFollowsThePreferences() {
+    files.withDemo();
+    Session session = files.open();
+    String roots = "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n";
+
+    files.preferences(roots + "poll_seconds = 7\nverify_minutes = 9\n");
+    session.refresh();
+    TestWorkspace.await(session, now -> now.preferences().workspace().pollSeconds() == 7);
+
+    HeadlessFx.waitUntil(
+        "timing",
+        () ->
+            files.asked.stream()
+                .anyMatch(one -> one.pollSeconds() == 7 && one.verifyMinutes() == 9));
+  }
+
+  @Test
   void anotherDayIsAnotherState() {
     files.withDemo();
     Session session = files.open();

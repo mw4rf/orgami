@@ -1,8 +1,11 @@
 package orgami.app.session;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Objects;
@@ -15,6 +18,7 @@ import orgami.app.platform.SystemPresence;
 import orgami.app.platform.WakeUps;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.EmacsPolicy;
@@ -34,11 +38,13 @@ import orgami.store.WritePolicy;
  *     written
  * @param today asked again every minute, as the day may change while the application runs
  * @param loader runs the reading and the parsing; it must not use the JavaFX thread
- * @param timing how often to look for changes of other programs
+ * @param timing makes, from the preferences, how often to look for changes of other programs
  * @param writing what writes need
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
  * @param lastSeen the instant up to which reminders were shown
  * @param globalShortcut whether a shortcut can work in every application on this system
+ * @param hostName gives the name of this machine, for the message of a commit that wants it; it may
+ *     take its time
  * @param wakeUps notice changes of other programs sooner than {@code timing} says
  * @param layout how the window is arranged, whatever the preferences say; nothing to follow them
  */
@@ -48,11 +54,12 @@ public record Environment(
     Optional<Path> workspace,
     Supplier<LocalDate> today,
     Executor loader,
-    ChangeDetector.Timing timing,
+    Function<WorkspacePreferences, ChangeDetector.Timing> timing,
     Writing writing,
     GitSync git,
     LastSeen lastSeen,
     boolean globalShortcut,
+    Supplier<String> hostName,
     WakeUps wakeUps,
     Optional<Layout> layout) {
   /**
@@ -127,6 +134,7 @@ public record Environment(
     Objects.requireNonNull(writing);
     Objects.requireNonNull(git);
     Objects.requireNonNull(lastSeen);
+    Objects.requireNonNull(hostName);
     Objects.requireNonNull(wakeUps);
     Objects.requireNonNull(layout);
   }
@@ -144,6 +152,7 @@ public record Environment(
         git,
         lastSeen,
         globalShortcut,
+        hostName,
         wakeUps,
         layout);
   }
@@ -161,6 +170,7 @@ public record Environment(
         git,
         lastSeen,
         globalShortcut,
+        hostName,
         wakeUps,
         layout);
   }
@@ -180,6 +190,7 @@ public record Environment(
         git,
         lastSeen,
         globalShortcut,
+        hostName,
         wakeUps,
         layout);
   }
@@ -225,12 +236,29 @@ public record Environment(
         Executors.newFixedThreadPool(
             Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
             work -> Thread.ofPlatform().daemon().name("orgami-load").unstarted(work)),
-        ChangeDetector.Timing.DEFAULT,
+        Environment::timingOf,
         Writing.DEFAULT,
         new GitSync(),
         LastSeen.NOT_KEPT,
         SystemPresence.placeOf(System::getProperty).hasShortcut(),
+        Environment::nameOfHost,
         WakeUps.NONE,
         Optional.empty());
+  }
+
+  /** Only how often is a preference: what is looked at, and how, never is (plan/SAFETY.md §1). */
+  private static ChangeDetector.Timing timingOf(WorkspacePreferences preferences) {
+    return new ChangeDetector.Timing(
+        Duration.ofSeconds(preferences.pollSeconds()),
+        ChangeDetector.Timing.DEFAULT.wakeUp(),
+        Duration.ofMinutes(preferences.verifyMinutes()));
+  }
+
+  private static String nameOfHost() {
+    try {
+      return InetAddress.getLocalHost().getHostName();
+    } catch (UnknownHostException e) {
+      return "localhost";
+    }
   }
 }

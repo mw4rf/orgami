@@ -2754,7 +2754,18 @@ public final class Workbench {
   public void setPresence(SystemPresence presence, NativeTrials trials) {
     this.presence =
         new PresenceActions(
-            window, session, background, messages, presence, trials, this::goToLine);
+            window,
+            session,
+            background,
+            messages,
+            presence,
+            trials,
+            this::goToLine,
+            name ->
+                views().stream()
+                    .filter(view -> view.name().equals(name))
+                    .findFirst()
+                    .ifPresent(this::showView));
   }
 
   /** Has reminders shown by the system too. After {@link #setPresence}, which a click needs. */

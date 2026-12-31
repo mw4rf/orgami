@@ -27,11 +27,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemPresence.Line;
 import orgami.app.platform.SystemPresence.Place;
@@ -319,6 +321,102 @@ class PresenceActionsTest {
     choose("Paint the fence");
     assertEquals(List.of(), selected());
     assertEquals(3, presence.count(Call.BRING_TO_FRONT));
+  }
+
+  // --- What the preferences choose -------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "'scheduled' | 11:00  Water the plants",
+        "'late' | Paint the fence",
+        "'warning' | Call the plumber · Deadline Tomorrow",
+        "'deadline' | Pay the rent · Deadline Today",
+        "'timestamp' | 9:00  Choir",
+        "'diary' | Club",
+        "'warning', 'timestamp' | 9:00  Choir, Call the plumber · Deadline Tomorrow",
+        "| Nothing left for today",
+      })
+  void onlyTheKindsThatAreWantedAreInTheMenu(String wanted, String expected) {
+    files.write(
+        "a.org",
+        TEXT
+            + "* TODO Pay the rent\nDEADLINE: <2026-12-02 Wed>\n* x\n%%(diary-float t 3 1) Club\n");
+    open("[menu_bar]\nshow = [" + (wanted == null ? "" : wanted) + "]");
+    awaitMenu(TODAY);
+
+    List<String> texts = HeadlessFx.call(presence::texts);
+    assertEquals(expected, String.join(", ", texts.subList(1, texts.size() - 3)));
+  }
+
+  @Test
+  void theSizeOfTheMenuFollowsThePreferencesAtOnce() {
+    files.write(
+        "a.org",
+        IntStream.range(0, 5)
+            .mapToObj(i -> "* TODO " + "x".repeat(30) + i + "\nSCHEDULED: <2026-12-02>\n")
+            .collect(Collectors.joining()));
+    open("");
+    awaitMenu("x".repeat(30) + "4");
+
+    change("[menu_bar]\nitems = 2\ntitle_length = 20");
+    awaitMenu("3 more…");
+    String cut = "x".repeat(19) + "…";
+    assertEquals(
+        List.of(TODAY, cut, cut, "3 more…", "", "New Entry…", "Show orgami"),
+        HeadlessFx.call(presence::texts));
+  }
+
+  private static final String VIEWS =
+      """
+      [menu_bar]
+      items = 2
+      view = "%s"
+      [[view]]
+      name = "Open"
+      [[view.block]]
+      query = "todo:any and not done"
+      [[view.block]]
+      query = "Paint"
+      [[view]]
+      name = "None"
+      [[view.block]]
+      query = "tag:nothing"
+      """;
+
+  /** An entry that two blocks have is there once, and the last line opens the view. */
+  @Test
+  void theMenuCanHaveAViewInstead() {
+    open(VIEWS.formatted("Open"));
+    awaitMenu("Open");
+
+    List<String> texts = HeadlessFx.call(presence::texts);
+    assertEquals("Open", texts.getFirst());
+    assertEquals("2 more…", texts.get(3));
+    assertFalse(texts.contains(TODAY));
+    choose("2 more…");
+    HeadlessFx.waitUntil(
+        "view",
+        () ->
+            workbench.list().list().listProperty().get().items().stream()
+                    .filter(EntryRow.class::isInstance)
+                    .count()
+                == 5);
+
+    change(VIEWS.formatted("None"));
+    awaitMenu("None");
+    assertEquals(
+        List.of("None", messages.text("presence.empty.view"), "", "New Entry…", "Show orgami"),
+        HeadlessFx.call(presence::texts));
+  }
+
+  @Test
+  void aViewThatIsNotThereLeavesTheAgendaOfToday() {
+    open(VIEWS.formatted("Other").replace("items = 2\n", ""));
+    awaitMenu(TODAY);
+    assertTrue(HeadlessFx.call(presence::texts).contains("Paint the fence"));
   }
 
   // --- The preferences -------------------------------------------------------

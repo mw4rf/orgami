@@ -14,8 +14,8 @@ import orgami.app.platform.SystemPresence.Place;
  *
  * <p><b>Permission.</b> The system may only ask the user during {@code open(true)}.
  *
- * <p><b>Texts.</b> A note has the title of an entry. It goes to the system and nowhere else: not
- * into a log nor a message of an exception.
+ * <p><b>Texts.</b> A note may have the title of an entry. It goes to the system and nowhere else:
+ * not into a log nor a message of an exception.
  */
 public interface SystemNotifications {
   /** Whether notifications can be shown. */
@@ -45,8 +45,9 @@ public interface SystemNotifications {
    * A notification.
    *
    * @param key tells it from the others, and says nothing of its entry
+   * @param sound whether it may make a sound, where a notification has a say in that
    */
-  record Note(String key, String title, String body) {
+  record Note(String key, String title, String body, boolean sound) {
     /** Describes the key only. */
     @Override
     public String toString() {

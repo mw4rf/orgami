@@ -146,6 +146,8 @@ public record Phrase(Kind kind, List<Object> arguments) {
     PRIORITY_NOT_BETWEEN("{0} is not between {1} and {2}"),
     DAY_NAMES_UNKNOWN("the names of the days are not known in this language: no date is written"),
     VALUES_OF_ENUM_ONLY("only a property of type \"enum\" has a list of values"),
+    NO_SUCH_VIEW("no view has this name, the menu has the agenda of today"),
+    NO_SUCH_DIAGNOSTIC("there is no kind of notice {0}"),
     DAY_ENDS_TOO_EARLY("the day ends at {0}, not after its start at {1}"),
     PROPERTY_NOT_DECLARED("no such property is declared"),
     NO_SUM("no integer, decimal or duration property has this key"),

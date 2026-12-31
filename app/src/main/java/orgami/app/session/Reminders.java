@@ -40,8 +40,9 @@ import orgami.store.Scheduler;
  * is still to come, it falls due again then, even if it was dismissed; if it is past, the reminder
  * stays as it is, listed or dismissed, with the new time.
  *
- * <p>Announced ones are remembered for as long as {@link ReminderPlanner#MISSED_DAYS}, so that none
- * comes twice, and one whose entry was closed by mistake comes back when that is undone.
+ * <p>One that is older than {@code notifications.missed_days} is not announced. Announced ones are
+ * remembered for as long, and for {@value #REMEMBERED_DAYS} days at least, so that none comes
+ * twice, and one whose entry was closed by mistake comes back when that is undone.
  *
  * <p>For the thread of the session.
  */
@@ -63,6 +64,9 @@ final class Reminders {
    * crash, what a change of the files put in that time may be listed as missed.
    */
   private static final Duration KEPT = Duration.ofMinutes(5);
+
+  /** For how many days what was announced is remembered at least. */
+  private static final int REMEMBERED_DAYS = 7;
 
   /** What was announced. */
   private static final class Told {
@@ -257,16 +261,20 @@ final class Reminders {
       seen = kept == null ? now : kept;
     }
     ZoneId zone = clock.getZone();
-    Instant oldest = now.atZone(zone).minusDays(ReminderPlanner.MISSED_DAYS).toInstant();
+    int missedDays = preferences.notifications().missedDays();
+    Instant forgotten =
+        now.atZone(zone).minusDays(Math.max(missedDays, REMEMBERED_DAYS)).toInstant();
+    // What fell due a moment ago was not missed, even if nothing that was missed is wanted.
+    Instant oldest = earlier(now.atZone(zone).minusDays(missedDays).toInstant(), now.minus(SLACK));
     // If the clock was put back, what is not due yet by the new time falls due again.
     told.values()
         .removeIf(one -> {
           Instant due = due(one.reminder, zone);
-          return due.isBefore(oldest) || due.isAfter(now.plus(SLACK));
+          return due.isBefore(forgotten) || due.isAfter(now.plus(SLACK));
         });
 
     Instant until = now.plus(AHEAD);
-    ReminderSchedule schedule = between(oldest, until, zone);
+    ReminderSchedule schedule = between(forgotten, until, zone);
     told.values().forEach(one -> one.there = false);
     next = until;
     boolean fresh = false;
@@ -302,6 +310,10 @@ final class Reminders {
         content.listedFiles(),
         LocalDateTime.ofInstant(from, zone).minusDays(1),
         LocalDateTime.ofInstant(to, zone).plusDays(1));
+  }
+
+  private static Instant earlier(Instant one, Instant other) {
+    return one.isBefore(other) ? one : other;
   }
 
   private static Instant due(Reminder reminder, ZoneId zone) {

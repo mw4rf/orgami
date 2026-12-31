@@ -21,6 +21,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.ClockState;
 import orgami.app.model.ClockWords;
 import orgami.engine.clock.RunningClock;
+import orgami.engine.report.DurationStyle;
 
 /**
  * The clock that runs: the title of its entry, which a click goes to, the time since its start, and
@@ -36,6 +37,7 @@ public final class ClockIndicator extends HBox {
 
   private final Messages messages;
   private final Supplier<LocalDateTime> now;
+  private final Supplier<DurationStyle> style;
   private final Consumer<RunningClock> goTo;
   private final Region mark = new Region();
   private final Hyperlink title = new Hyperlink();
@@ -51,16 +53,19 @@ public final class ClockIndicator extends HBox {
 
   /**
    * @param now gives the time that changes record
+   * @param style gives how a duration is shown
    * @param goTo shows the entry of a clock
    * @param stopping stops the clock that runs
    */
   public ClockIndicator(
       Messages messages,
       Supplier<LocalDateTime> now,
+      Supplier<DurationStyle> style,
       Consumer<RunningClock> goTo,
       Consumer<RunningClock> stopping) {
     this.messages = messages;
     this.now = now;
+    this.style = style;
     this.goTo = goTo;
     getStyleClass().add("clock-indicator");
     mark.getStyleClass().add("clock-mark");
@@ -124,7 +129,7 @@ public final class ClockIndicator extends HBox {
       case ClockState.None _ -> title.setText("");
       case ClockState.Running(RunningClock clock, long minutes) -> {
         title.setText(name(clock));
-        time.setText(ClockWords.duration(messages, minutes));
+        time.setText(ClockWords.duration(messages, style.get(), minutes));
         title.setAccessibleText(
             messages.text(
                 "clock.indicator.name", name(clock), ClockWords.spoken(messages, minutes)));

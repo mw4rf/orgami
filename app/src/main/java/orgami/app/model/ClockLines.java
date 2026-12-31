@@ -8,6 +8,7 @@ import orgami.engine.clock.ClockedTime;
 import orgami.engine.clock.RunningClocks;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.report.DurationStyle;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.Clock;
 import orgami.orgcore.tree.Section;
@@ -19,8 +20,9 @@ import orgami.orgcore.tree.Trees;
  * @param lines the clock lines of the entry itself, in text order
  * @param own the minutes of those lines
  * @param withChildren the minutes of the entry and of all those under it
+ * @param style how the sums are shown; a line shows what is written
  */
-public record ClockLines(List<Line> lines, long own, long withChildren) {
+public record ClockLines(List<Line> lines, long own, long withChildren, DurationStyle style) {
   /**
    * One line.
    *
@@ -40,7 +42,11 @@ public record ClockLines(List<Line> lines, long own, long withChildren) {
 
   /** Reads an entry of an outline. */
   static ClockLines of(
-      SelectedEntry entry, Optional<FileOutline> file, DateWords words, Messages messages) {
+      SelectedEntry entry,
+      Optional<FileOutline> file,
+      DateWords words,
+      Messages messages,
+      DurationStyle style) {
     EntryInfo info = entry.info();
     SourceText source = info.file().document().source();
     Optional<Section> section = info.entry().section();
@@ -56,10 +62,10 @@ public record ClockLines(List<Line> lines, long own, long withChildren) {
                     RunningClocks.start(clock, source).isPresent()))
             .toList();
     if (file.isEmpty()) {
-      return new ClockLines(lines, 0, 0);
+      return new ClockLines(lines, 0, 0, style);
     }
     ClockedTime time = ClockedTime.of(file.get());
     int index = entry.index();
-    return new ClockLines(lines, time.own(index), time.withChildren(index));
+    return new ClockLines(lines, time.own(index), time.withChildren(index), style);
   }
 }

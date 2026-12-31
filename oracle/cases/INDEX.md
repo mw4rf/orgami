@@ -2098,3 +2098,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `state-with-properties-adapt-indentation` | F01 | Everything that is new is indented under the title. |
 | `state-with-properties-parent-cookie` | F01 | The cookie of the entry above counts the new state. |
 | `state-with-properties-from-none` | F01 | An entry without a state gets a property and its first one. |
+| `sum-durations` | M13-T12 | How long the units of a duration are, and a total in hours. |
+| `sum-durations-days` | M13-T12 | A total with days of 24 hours. |
+| `sum-durations-decimal` | M13-T12 | A total in hours with two decimals. |
+| `sum-durations-working-days` | M13-T12 | Days of 8 hours and weeks of 5 days change the units d and w, and the days of a total; a month and a year stay. |

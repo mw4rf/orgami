@@ -787,4 +787,20 @@ class ReminderActionsTest {
     openList();
     Snapshots.save(name + "none", scene);
   }
+
+  /** Neither the list nor the line at the bottom is part of what the preference turns off. */
+  @Test
+  void withoutTheBannerTheReminderIsStillListed() {
+    open("[notifications]\nbanner = false\n" + RULES);
+    at("2026-12-02T10:00");
+
+    assertFalse(session.remindersProperty().get().due().isEmpty());
+    assertEquals(
+        0L,
+        HeadlessFx.<Long>call(() ->
+            window.banners().banners().stream()
+                .filter(banner -> banner.tone() == Banner.Tone.REMINDER)
+                .count()));
+    openList();
+  }
 }

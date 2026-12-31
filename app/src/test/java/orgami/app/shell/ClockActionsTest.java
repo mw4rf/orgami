@@ -1014,6 +1014,17 @@ class ClockActionsTest {
     assertFalse(fx(indicator()::isVisible));
   }
 
+  @Test
+  void theTimeOfTheIndicatorHasTheFormOfThePreferences() {
+    open(
+        "* A\nCLOCK: [2024-02-28 Wed 12:00]\n",
+        "[format]\nduration_display = \"d h:mm\"\n",
+        TestWorkspace.PANES);
+    awaitClock("A");
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(texts().contains("1d 2:05"), () -> "" + texts());
+  }
+
   /** The minute changes by itself. */
   @Test
   void theIndicatorChangesWithTheMinute() {

@@ -638,4 +638,41 @@ class RemindersTest {
     waitUntil("2026-12-02T11:00");
     assertFalse((state + " " + state.due()).contains("zqxsecret"));
   }
+
+  // --- How far back ------------------------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource({
+    "0, ''",
+    "1, d1 12-02T09:00 missed",
+    "3, d1 12-02T09:00 missed; d3 11-30T09:00 missed",
+    "30, d1 12-02T09:00 missed; d3 11-30T09:00 missed; d20 11-13T09:00 missed",
+  })
+  void theDaysThatAreLookedAtAreThoseOfThePreferences(int days, String expected) {
+    outside.seen = Optional.of(instant("2026-01-01T09:00"));
+    follow(
+        rule("not done", "", "09:00") + "[notifications]\nmissed_days = " + days + "\n",
+        """
+        * TODO d1
+        SCHEDULED: <2026-12-02 Wed 09:00>
+        * TODO d3
+        SCHEDULED: <2026-11-30 Mon 09:00>
+        * TODO d20
+        SCHEDULED: <2026-11-13 Fri 09:00>
+        """);
+
+    assertEquals(expected, String.join("; ", shown()));
+  }
+
+  /** What falls due while the application runs has nothing to do with what was missed. */
+  @Test
+  void withoutMissedOnesWhatFallsDueComesAndStays() {
+    String none = HOUR + "[notifications]\nmissed_days = 0\n";
+    follow(none, TIMED);
+    waitUntil("2026-12-02T11:00");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    waitUntil("2026-12-02T13:00");
+    follow(none, TIMED);
+    assertEquals(List.of("a 12-02T11:00"), shown());
+  }
 }

@@ -1,0 +1,65 @@
+* Garden
+:PROPERTIES:
+:COLUMNS:  %12ITEM %Effort{:} %CLOCKSUM
+:END:
+#+BEGIN: columnview :id local
+| <12>    |            |          |
+| ITEM    | Effort     | CLOCKSUM |
+|---------+------------+----------|
+| Garden  | 9937.33h   | 50.08h   |
+| Hours   | 1:05       |          |
+| Minutes | 90         |          |
+| Units   | 2h 10min   |          |
+| Day     | 1d         |          |
+| Half    | 1.5d       |          |
+| Mixed   | 1d 2:05    |          |
+| Week    | 1w         |          |
+| Weeks   | 1w 1d 0:30 |          |
+| Month   | 1m         |          |
+| Year    | 1y         |          |
+| Clocked |            | 50.08h   |
+#+END:
+** Hours
+:PROPERTIES:
+:Effort:   1:05
+:END:
+** Minutes
+:PROPERTIES:
+:Effort:   90
+:END:
+** Units
+:PROPERTIES:
+:Effort:   2h 10min
+:END:
+** Day
+:PROPERTIES:
+:Effort:   1d
+:END:
+** Half
+:PROPERTIES:
+:Effort:   1.5d
+:END:
+** Mixed
+:PROPERTIES:
+:Effort:   1d 2:05
+:END:
+** Week
+:PROPERTIES:
+:Effort:   1w
+:END:
+** Weeks
+:PROPERTIES:
+:Effort:   1w 1d 0:30
+:END:
+** Month
+:PROPERTIES:
+:Effort:   1m
+:END:
+** Year
+:PROPERTIES:
+:Effort:   1y
+:END:
+** Clocked
+:LOGBOOK:
+CLOCK: [2024-02-01 Thu 08:00]--[2024-02-03 Sat 10:05] => 50:05
+:END:

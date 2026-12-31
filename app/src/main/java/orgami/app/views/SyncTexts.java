@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Locale;
+import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ClockWords;
 import orgami.app.session.SyncRecord;
@@ -50,11 +51,20 @@ public final class SyncTexts {
       case SyncRecord.NotStarted _ -> messages.text("sync.outcome.failed", reason(record));
       case SyncRecord.Ran(SyncResult result) ->
           switch (result.outcome()) {
-            case SYNCHRONISED -> messages.text("sync.outcome.synchronised");
-            case NOTHING_TO_DO -> messages.text("sync.outcome.nothing");
+            case SYNCHRONISED ->
+                messages.text(
+                    isWhole(result) ? "sync.outcome.synchronised" : "sync.outcome.in-part");
+            case NOTHING_TO_DO ->
+                messages.text(isWhole(result) ? "sync.outcome.nothing" : "sync.outcome.no-change");
             case FAILED -> messages.text("sync.outcome.failed", reason(record));
           };
     };
+  }
+
+  /** Whether nothing was left out: else orgami does not know that both sides are the same. */
+  private static boolean isWhole(SyncResult result) {
+    return Stream.of(SyncStep.PULL, SyncStep.PUSH)
+        .allMatch(step -> result.steps().stream().anyMatch(done -> done.step() == step));
   }
 
   /** Returns why it failed, in a few words; empty if it did not. */

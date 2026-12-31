@@ -2,6 +2,7 @@ package orgami.engine.diagnostics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.engine.Files;
 import orgami.engine.diagnostics.Diagnostic.Kind;
 import orgami.engine.index.FileIndex;
@@ -276,5 +278,30 @@ class DiagnosticsTest {
         lines(
             found(preferences == null ? "" : preferences, "* a\n" + line + "\n"),
             Kind.DIARY_EXPRESSION));
+  }
+
+  /** Whatever finds it, of a file or of all of them, and nothing else goes with it. */
+  @ParameterizedTest
+  @EnumSource
+  void aKindThatIsOffIsNotListed(Kind kind) {
+    String preferences =
+        Files.resource("/synthetic/diagnostics.toml")
+            + "\n[[tags.group]]\nparent = \"loop\"\ntags = [\"other\"]\n";
+    String text =
+        "#+TAGS: [ g : {p.+} ]\n#+TAGS: [ other : loop ]\n"
+            + Files.resource("/synthetic/diagnostics.org")
+            + "* TODO h\nSCHEDULED: <2026-12-02 Wed>\n:PROPERTIES:\n:STYLE: habit\n:END:\n";
+    List<Diagnostic> all = found(preferences, text);
+    assertTrue(all.stream().anyMatch(one -> one.kind() == kind));
+
+    List<Diagnostic> found =
+        found(
+            preferences.replace(
+                "[diagnostics]\n", "[diagnostics]\noff = [\"" + kind.word() + "\"]\n"),
+            text);
+
+    assertEquals(
+        all.stream().filter(one -> one.kind() != kind).map(DiagnosticsTest::place).toList(),
+        found.stream().map(DiagnosticsTest::place).toList());
   }
 }

@@ -30,7 +30,13 @@ public final class PropertyInput {
         .definition()
         .parse(text)
         .or(() -> date(property, text))
-        .map(value -> property.definition().formatOver(property.value(), value));
+        .map(value -> {
+          String written = property.definition().formatOver(property.value(), value);
+          // In hours it would say what the preferences make of it, and no more what was typed.
+          return !written.equals(property.value()) && property.definition().dependsOnUnits(text)
+              ? text
+              : written;
+        });
   }
 
   /** Returns why a text cannot be the value of a property, in words. */

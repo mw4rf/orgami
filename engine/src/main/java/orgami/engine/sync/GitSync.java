@@ -13,7 +13,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Synchronises a repository with its remote: status, pull, add, commit, push, up to the first
- * failure. It runs when it is called, never by itself (DEC-036).
+ * failure. The {@link SyncRequest} may leave the pull or the push out. It runs when it is called,
+ * never by itself (DEC-036).
  *
  * <p>Invariants:
  *

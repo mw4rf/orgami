@@ -1,6 +1,7 @@
 package orgami.engine.properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -16,6 +17,7 @@ import orgami.engine.Files;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.EntryInfo.State;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.TypedProperty.Type;
 
 class PropertyDefinitionTest {
@@ -219,5 +221,36 @@ class PropertyDefinitionTest {
       value.ifPresent(v -> assertEquals(value, definition.parse(v.format())));
     }
     assertTrue(definition.parse("9".repeat(100_000) + "h").isEmpty() || type == Type.TEXT);
+  }
+
+  /** The expected texts are the sums of Emacs in the oracle cases {@code sum-durations…}. */
+  @ParameterizedTest
+  @CsvSource({
+    "1d, 8:00",
+    "1.5d, 12:00",
+    "1d 2:05, 10:05",
+    "1w, 40:00",
+    "1w 1d 0:30, 48:30",
+    "1m, 720:00",
+    "1y, 8766:00",
+    "2h 10min, 2:10",
+    "90, 1:30"
+  })
+  void aDayAndAWeekAreAsLongAsThePreferencesSay(String text, String expected) {
+    PropertyDefinition definition =
+        PropertyDefinition.of(Type.DURATION, new DurationPreferences(8, 5));
+
+    assertEquals(expected, definition.parse(text).orElseThrow().format());
+  }
+
+  /** What would be another duration without the preferences is not turned into hours. */
+  @ParameterizedTest
+  @CsvSource({"2d, true", "1w, true", "2h, false", "1m, false", "90, false", "soon, false"})
+  void onlyDaysAndWeeksDependOnTheUnits(String text, boolean expected) {
+    assertEquals(
+        expected,
+        PropertyDefinition.of(Type.DURATION, new DurationPreferences(8, 5)).dependsOnUnits(text));
+    assertFalse(
+        PropertyDefinition.of(Type.DURATION, DurationPreferences.DEFAULTS).dependsOnUnits(text));
   }
 }

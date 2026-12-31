@@ -84,6 +84,7 @@ public final class SettingsReader {
         lines.values("CATEGORY").reversed().stream().findFirst(),
         propertyDefaults(PropertyLine.all(document.source(), lines)),
         preferences.properties(),
+        preferences.durations(),
         startup.folded(),
         startup.imagesShown(),
         startup.log(),

@@ -123,6 +123,8 @@ class PreferencesReaderTest {
                 List.of("*.old"),
                 1,
                 false,
+                7,
+                11,
                 List.of(
                     new WorkspacePreferences.Area(
                         "Garden", List.of("garden/**", "plants.txt"), false))),
@@ -163,8 +165,13 @@ class PreferencesReaderTest {
                 new ClockDrawer.Named("CLOCK")),
             ClockPreferences.DEFAULTS,
             new FormatPreferences(
-                Locale.FRENCH, "%s = %s", FormatPreferences.BlankBeforeEntry.ALWAYS, true, 2),
-            DurationPreferences.DEFAULTS,
+                Locale.FRENCH,
+                "%s = %s",
+                FormatPreferences.BlankBeforeEntry.ALWAYS,
+                true,
+                2,
+                FormatPreferences.DurationDisplay.DAYS),
+            new DurationPreferences(8, 5),
             new IdPreferences(IdPreferences.Ensure.TOUCHED, IdPreferences.LetterCase.UPPER, true),
             new StartupPreferences(StartupPreferences.Folding.CONTENT),
             DatePreferences.DEFAULTS,
@@ -294,12 +301,37 @@ class PreferencesReaderTest {
                         new LeadTime(2, Unit.HOUR),
                         new LeadTime(1, Unit.DAY),
                         new LeadTime(3, Unit.WEEK)),
-                    LocalTime.of(23, 59))),
-            NotificationPreferences.DEFAULTS,
-            MenuBarPreferences.DEFAULTS,
-            new GitPreferences(true, "~/garden", "watered"),
-            new IcalPreferences(true, "~/garden.ics", "tag:shade", true),
-            ReportPreferences.DEFAULTS,
+                    LocalTime.of(23, 59),
+                    false,
+                    List.of(
+                        ReminderPreferences.DateKind.DEADLINE,
+                        ReminderPreferences.DateKind.TIMESTAMP))),
+            new NotificationPreferences(false, false, false, 2, 5),
+            new MenuBarPreferences(
+                List.of(
+                    MenuBarPreferences.Line.SCHEDULED,
+                    MenuBarPreferences.Line.LATE,
+                    MenuBarPreferences.Line.DIARY),
+                9,
+                45,
+                "Plants"),
+            new GitPreferences(
+                true,
+                "~/garden",
+                false,
+                false,
+                "watered {count} on {yyyy}-{MM}-{dd} {HH}:{mm} at {host}"),
+            new IcalPreferences(
+                true,
+                "~/garden.ics",
+                "tag:shade",
+                true,
+                List.of(IcalPreferences.DateKind.SCHEDULED, IcalPreferences.DateKind.DIARY),
+                "To do: ",
+                "Due: ",
+                List.of(IcalPreferences.Category.CATEGORY, IcalPreferences.Category.OWN_TAGS),
+                90),
+            new ReportPreferences(ReportPreferences.Separator.SEMICOLON, true),
             new CalendarPreferences(
                 true,
                 List.of("Garden club", "Été"),
@@ -338,7 +370,8 @@ class PreferencesReaderTest {
                 JournalPreferences.DEFAULTS),
             new EditorPreferences(
                 EditorPreferences.Keymap.VIM, EditorPreferences.InlineImages.ALWAYS),
-            new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
+            new DiagnosticPreferences(
+                List.of("GARDEN", "ÉTÉ"), List.of("unknown-tag", "diary-expression")),
             Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));
 
     assertEquals(expected, reader.read(Texts.bytes(Texts.EVERY_KEY)).preferences());

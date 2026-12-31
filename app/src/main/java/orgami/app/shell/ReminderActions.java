@@ -25,9 +25,9 @@ import orgami.engine.reminders.ReminderId;
 
 /**
  * The reminders in the window. A new one opens a banner, one for all of them, which does not take
- * the keyboard. How many there are stays in the status bar until each is dismissed, and the command
- * opens their list. Without a rule in the preferences there is nothing of this. Used on the JavaFX
- * Application Thread.
+ * the keyboard, unless the preferences want none. How many there are stays in the status bar until
+ * each is dismissed, and the command opens their list. Without a rule in the preferences there is
+ * nothing of this. Used on the JavaFX Application Thread.
  */
 final class ReminderActions {
   private static final PseudoClass WRONG = PseudoClass.getPseudoClass("wrong");
@@ -115,7 +115,7 @@ final class ReminderActions {
   }
 
   private void showBanner(List<Due> due, boolean fresh) {
-    if (due.isEmpty()) {
+    if (due.isEmpty() || !session.stateProperty().get().preferences().notifications().banner()) {
       window.banners().clearReminder();
       return;
     }

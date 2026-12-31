@@ -268,7 +268,7 @@ public final class ListPage {
           return new Shown(
               eventRows.in(entries, shownEvents),
               EntryMatches.between(before, wanted.files()),
-              BlockReport.of(result, messages));
+              BlockReport.of(result, wanted.preferences(), messages));
         },
         shown -> {
           reports.set(shown.reports());

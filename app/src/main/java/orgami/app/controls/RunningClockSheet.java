@@ -20,6 +20,7 @@ import orgami.engine.clock.RunningClock;
 import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.ClockOut;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.report.DurationStyle;
 
 /**
  * Asks what becomes of the clock that runs when another one is to start: it stops now or at an
@@ -29,6 +30,7 @@ public final class RunningClockSheet extends VBox {
   private final Messages messages;
   private final RunningClock clock;
   private final Supplier<LocalDateTime> now;
+  private final DurationStyle style;
   private final Button stop;
   private final Button discard;
   private final TextField time = new SpokenField();
@@ -39,16 +41,19 @@ public final class RunningClockSheet extends VBox {
 
   /**
    * @param now gives the time of the change, without time zone
+   * @param style how a duration is shown
    * @param answer called once; with nothing if no clock is to start
    */
   public RunningClockSheet(
       Messages messages,
       RunningClock clock,
       Supplier<LocalDateTime> now,
+      DurationStyle style,
       Consumer<Optional<ClockIn.Answer>> answer) {
     this.messages = messages;
     this.clock = clock;
     this.now = now;
+    this.style = style;
     this.answer = answer;
     LocalDateTime shown = now.get();
     ClockWords words = new ClockWords(messages, shown.toLocalDate());
@@ -62,7 +67,8 @@ public final class RunningClockSheet extends VBox {
             : messages.text(
                 "clock.running.since",
                 words.when(clock.start()),
-                ClockWords.duration(messages, Duration.between(clock.start(), shown).toMinutes()));
+                ClockWords.duration(
+                    messages, style, Duration.between(clock.start(), shown).toMinutes()));
     stop = new Button(messages.text("clock.running.stop"));
     stop.getStyleClass().add("primary-button");
     stop.setAccessibleHelp(title + " " + clock.entry().title() + ". " + since);
@@ -161,7 +167,7 @@ public final class RunningClockSheet extends VBox {
                       "clock.running.stops",
                       words.when(stopped),
                       ClockWords.duration(
-                          messages, Duration.between(clock.start(), stopped).toMinutes()));
+                          messages, style, Duration.between(clock.start(), stopped).toMinutes()));
               case ClockEnd.Unreadable _ -> messages.text("clock.running.unreadable");
               case ClockEnd.Outside _ ->
                   messages.text("clock.running.outside", words.when(clock.start()));
