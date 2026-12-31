@@ -125,7 +125,7 @@ class DiagnosticActionsTest {
         "property: changed properties=1",
         "view: changed views=1",
         "capture: changed position=FIRST_CHILD templates=1",
-        "git: changed enabled=true repository=SET commit_message=SET",
+        "git: changed enabled=true repository=SET pull=true push=true commit_message=SET",
         "emacs: default lock_files=WARN",
         "attach: default directory=DEFAULT open_extensions=0",
         "editor: default keymap=MACOS inline_images=FILE");

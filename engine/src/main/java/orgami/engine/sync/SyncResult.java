@@ -19,6 +19,7 @@ import orgami.store.GitIndexLock;
  *     belong to the workspace
  * @param lock what became of the {@code index.lock} that git left when orgami ended it; empty if
  *     there was none, or if it was no business of orgami (DEC-042)
+ * @param inPart whether the pull or the push was not wanted, so that the two sides may differ
  */
 public record SyncResult(
     List<StepResult> steps,
@@ -26,7 +27,19 @@ public record SyncResult(
     int otherChangedFiles,
     List<Path> conflictedFiles,
     int leftAlone,
-    Optional<GitIndexLock.Removal> lock) {
+    Optional<GitIndexLock.Removal> lock,
+    boolean inPart) {
+  /** The result of a synchronisation that has every step. */
+  public SyncResult(
+      List<StepResult> steps,
+      List<Path> changedFiles,
+      int otherChangedFiles,
+      List<Path> conflictedFiles,
+      int leftAlone,
+      Optional<GitIndexLock.Removal> lock) {
+    this(steps, changedFiles, otherChangedFiles, conflictedFiles, leftAlone, lock, false);
+  }
+
   public SyncResult {
     steps = List.copyOf(steps);
     changedFiles = List.copyOf(changedFiles);

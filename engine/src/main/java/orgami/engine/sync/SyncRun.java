@@ -80,7 +80,13 @@ final class SyncRun {
       }
     }
     return new SyncResult(
-        steps, changedFiles, otherChangedFiles, conflictedFiles, leftAlone, git.removal());
+        steps,
+        changedFiles,
+        otherChangedFiles,
+        conflictedFiles,
+        leftAlone,
+        git.removal(),
+        !request.pull() || !request.push());
   }
 
   private void begin(SyncStep next) {

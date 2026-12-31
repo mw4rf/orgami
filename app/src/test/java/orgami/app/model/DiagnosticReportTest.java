@@ -170,8 +170,8 @@ class DiagnosticReportTest {
         List.of("tags", "git", "emacs"),
         changed.stream().map(SettingsSummary.Section::name).toList());
     assertEquals(
-        "tags=2 groups=0 inherit=true enabled=true repository=SET commit_message=DEFAULT"
-            + " lock_files=REFUSE",
+        "tags=2 groups=0 inherit=true enabled=true repository=SET pull=true push=true"
+            + " commit_message=DEFAULT lock_files=REFUSE",
         String.join(
             " ",
             changed.stream()

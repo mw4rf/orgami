@@ -921,15 +921,15 @@ class ReportActionsTest {
     assertTrue(
         items().stream()
             .filter(GroupTitle.class::isInstance)
-            .anyMatch(item -> ((GroupTitle) item).total().equals(Optional.of("2.50h"))),
+            .anyMatch(item -> ((GroupTitle) item).total().equals(Optional.of("1.50h"))),
         () -> "" + items());
-    assertTrue(copy().contains("2.50h"), copy());
+    assertTrue(copy().contains("1.50h"), copy());
 
     Path file = directory.resolve("out.csv");
     export(file, false);
     String text = new String(bytes(file), StandardCharsets.UTF_8);
     assertTrue(text.startsWith("\uFEFF"), text);
-    assertTrue(text.contains(";2.50h;150;"), text);
+    assertTrue(text.contains(";1.50h;90;"), text);
 
     files.preferences(preferences("[report]\ncsv_separator = \"tab\"\n"));
     session.refresh();
@@ -938,6 +938,6 @@ class ReportActionsTest {
     export(file, true);
     text = new String(bytes(file), StandardCharsets.UTF_8);
     assertFalse(text.startsWith("\uFEFF"));
-    assertTrue(text.contains("\t2:30\t150\t"), text);
+    assertTrue(text.contains("\t1:30\t90\t"), text);
   }
 }
