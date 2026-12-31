@@ -1434,6 +1434,7 @@ public final class Workbench {
     Period.Kind kind = calendar.kind();
     boolean panel = tabs && (kind == Period.Kind.DAY || kind == Period.Kind.WEEK);
     calendar.setByLines(tabs);
+    calendar.grid().dayNamedAboveProperty().set(tabs);
     calendar.month().setOnOpenDay(tabs ? this::openBand : null);
     calendar.show(filter, state, window.closedEntriesProperty().get());
     showColumn();
@@ -1451,6 +1452,14 @@ public final class Workbench {
       }
     }
     show(filtered(calendar.title(state.today())), command(kind), calendarPage);
+    shortenTitle();
+  }
+
+  private void shortenTitle() {
+    LocalDate today = state.today();
+    window.shortenTitle(
+        calendar.shorterTitles(today).stream().map(this::filtered).toList(),
+        calendar.kind() == Period.Kind.DAY && calendar.first().equals(today));
   }
 
   /** Something else is selected in the calendar, which may not be in sight. */
@@ -1857,6 +1866,8 @@ public final class Workbench {
   /** What the editor has side by side is one above the other in a strip. */
   private void fitPages(Arrangement arrangement) {
     notes.editor().setNarrow(arrangement.frame() == Arrangement.Frame.STRIP);
+    // With tabs it is in a pane, which may be narrow in a wide window.
+    notes.editor().setFitting(arrangement.head() == Arrangement.Head.TABS);
   }
 
   /** A window that is too narrow for several days has the first one that matters: the same date. */
@@ -2033,10 +2044,14 @@ public final class Workbench {
   private void followCalendar() {
     month.goTo(calendar.date());
     month.setCurrent(calendar.date());
-    // The panel under the calendar has the note of the day.
+    // The panel under the calendar has the note of the day, and so has a day of the month that is
+    // opened.
     boolean above =
         !window.hasTabs().get()
-            || calendar.kind() != Period.Kind.DAY && calendar.kind() != Period.Kind.WEEK;
+            || switch (calendar.kind()) {
+              case DAY, WEEK, MONTH -> false;
+              case THREE_DAYS, YEAR, LIST -> true;
+            };
     if (above) {
       calendarNote.show(notesInCalendar(), state);
     } else {
@@ -3896,6 +3911,7 @@ public final class Workbench {
   /** The title of a list goes on with the user. */
   private void titleCalendar() {
     window.showTitle(filtered(calendar.title(state.today())), command(calendar.kind()));
+    shortenTitle();
   }
 
   /**

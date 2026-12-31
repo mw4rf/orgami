@@ -118,6 +118,10 @@
     -fx-text-fill: -og-text;
 }
 
+.page-title:today {
+    -fx-text-fill: -og-accent-text;
+}
+
 .page-views, .page-steps {
     -fx-alignment: center;
     -fx-spacing: 4px;
@@ -162,7 +166,7 @@
 
 /* ---- The page ----------------------------------------------------------------------------- */
 
-.tabbed .note-header {
+.tabbed .note-header, .tabbed .note-header-above {
     -fx-background-color: -og-surface;
 }
 

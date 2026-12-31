@@ -306,6 +306,11 @@ public final class CalendarPage {
     return period.title(messages, today);
   }
 
+  /** Returns shorter forms of the title, the longest first. */
+  public List<String> shorterTitles(LocalDate today) {
+    return period.shorterTitles(messages, today);
+  }
+
   /** Goes to a day. {@link #show} is expected next. */
   public void go(Kind kind, LocalDate day) {
     if (period.kind() != kind || !period.contains(day)) {

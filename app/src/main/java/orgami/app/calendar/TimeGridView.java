@@ -8,9 +8,11 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.css.CssMetaData;
@@ -76,6 +78,8 @@ public final class TimeGridView extends Control implements HoursView {
           super.set(Math.clamp(value, MIN_ZOOM, MAX_ZOOM));
         }
       };
+  private final BooleanProperty dayNamedAbove =
+      new SimpleBooleanProperty(this, "dayNamedAbove", false);
   private final StyleableProperty<Number> hourHeight =
       FACTORY.createStyleableNumberProperty(
           this, "hourHeight", "-og-hour-height", view -> view.hourHeight, 56);
@@ -201,6 +205,14 @@ public final class TimeGridView extends Control implements HoursView {
     if (model.get().days().stream().anyMatch(shown -> shown.date().equals(day))) {
       cursor.set(GridCursor.on(day));
     }
+  }
+
+  /**
+   * Whether the owner has the name of a lone day over this view. The view then does not repeat it:
+   * the place of what has no time stands for the day.
+   */
+  public BooleanProperty dayNamedAboveProperty() {
+    return dayNamedAbove;
   }
 
   /** How many times higher than usual the hours are, within the limits. */

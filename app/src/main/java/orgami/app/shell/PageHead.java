@@ -1,8 +1,11 @@
 package orgami.app.shell;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableValue;
+import javafx.css.PseudoClass;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -13,6 +16,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.text.Text;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
@@ -26,20 +30,34 @@ import orgami.app.theme.Icon;
 final class PageHead extends HBox {
   private static final List<CommandId> VIEWS =
       List.of(CommandId.SHOW_DAY, CommandId.SHOW_WEEK, CommandId.SHOW_MONTH);
+  private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
 
   private final List<ToggleButton> viewButtons;
   private final HBox views = new HBox();
   private final HBox steps;
   private final Button today;
+  private final ObservableValue<String> title;
+  private final Label name = new Label();
+
+  /** Has the font of the title, to measure what is not shown. */
+  private final Text ruler = new Text();
+
+  /** What can stand for the title where it has no room, the longest first. */
+  private List<String> shorter = List.of();
 
   /** Whether the page is one of the calendar. */
   private boolean inCalendar;
 
   PageHead(Commands commands, Messages messages, ObservableValue<String> title) {
     getStyleClass().add("page-head");
-    Label name = new Label();
+    this.title = title;
     name.getStyleClass().add("page-title");
-    name.textProperty().bind(title);
+    title.subscribe(text -> {
+      name.setText(text);
+      // Whatever form of it is shown.
+      name.setAccessibleText(text);
+    });
+    ruler.fontProperty().bind(name.fontProperty());
     name.setMinWidth(0);
     name.setMaxWidth(Double.MAX_VALUE);
     HBox.setHgrow(name, Priority.ALWAYS);
@@ -82,7 +100,21 @@ final class PageHead extends HBox {
     requestLayout();
   }
 
-  /** The views are in the menu too: they give way to the title and to the steps. */
+  /**
+   * Gives shorter forms of the title, the longest first.
+   *
+   * @param isToday whether the title is that of today alone
+   */
+  void setShorter(List<String> forms, boolean isToday) {
+    shorter = List.copyOf(forms);
+    name.pseudoClassStateChanged(TODAY, isToday);
+    requestLayout();
+  }
+
+  /**
+   * The title is in the longest form that has room. The views are in the menu too: they give way to
+   * the steps, and to a title that has no form short enough beside them.
+   */
   @Override
   protected void layoutChildren() {
     double others =
@@ -90,11 +122,31 @@ final class PageHead extends HBox {
             + snappedRightInset()
             + (steps.isManaged() ? steps.prefWidth(-1) + today.prefWidth(-1) : 0);
     boolean there = inCalendar && others * 2 + views.prefWidth(-1) <= getWidth();
+    double room = getWidth() - others - (steps.isManaged() ? 2 : 0) * getSpacing();
+    double beside = room - views.prefWidth(-1) - getSpacing();
+    there &= shorter.isEmpty() || form(beside).isPresent();
+    String shown =
+        form(there ? beside : room)
+            .orElseGet(() -> shorter.isEmpty() ? title.getValue() : shorter.getLast());
+    if (!name.getText().equals(shown)) {
+      name.setText(shown);
+    }
     if (views.isManaged() != there) {
       views.setVisible(there);
       views.setManaged(there);
     }
     super.layoutChildren();
+  }
+
+  /** Returns the longest form of the title that has room in a width. */
+  private Optional<String> form(double width) {
+    return Stream.concat(Stream.of(title.getValue()), shorter.stream())
+        .filter(text -> {
+          ruler.setText(text);
+          double insets = name.snappedLeftInset() + name.snappedRightInset();
+          return Math.ceil(ruler.getLayoutBounds().getWidth()) + insets + 1 <= width;
+        })
+        .findFirst();
   }
 
   private static Button iconButton(Command command, Icon icon) {

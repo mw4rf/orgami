@@ -60,6 +60,20 @@
     -fx-background-radius: 6px, 5px;
 }
 
+/* Its name is above the grid: the place of what has no time is marked instead. */
+.day-heading:unnamed:cursor {
+    -fx-background-color: -og-selected-inactive;
+}
+
+.time-grid:focused .day-heading:unnamed:cursor {
+    -fx-background-color: -og-selected;
+}
+
+.time-grid:focus-visible .day-heading:unnamed:cursor {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: 0, 2px;
+}
+
 .now-line {
     -fx-background-color: -og-red;
 }

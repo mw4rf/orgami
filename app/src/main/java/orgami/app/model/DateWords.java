@@ -5,6 +5,7 @@ import static java.util.Comparator.comparingDouble;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.IntStream;
@@ -56,6 +57,14 @@ public final class DateWords {
     String full = full(day);
     long days = ChronoUnit.DAYS.between(today, day);
     return Math.abs(days) <= 1 ? messages.text("date.title", relative(day), full) : capital(full);
+  }
+
+  /** Returns shorter forms of the title of a day, the longest first. All of them have its date. */
+  public List<String> shorterTitles(LocalDate day) {
+    String date = messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));
+    String name = messages.text("calendar.day." + day.getDayOfWeek().getValue());
+    return List.of(
+        capital(full(day)), capital(messages.text("calendar.day.heading", name, date)), date);
   }
 
   /**

@@ -94,6 +94,26 @@ class PeriodTest {
   }
 
   @ParameterizedTest
+  @CsvSource(
+      delimiter = ';',
+      value = {
+        "DAY; 2024-02-29; Thursday 29 February 2024, Thu 29 Feb 2024, 29 Feb 2024;"
+            + " Jeudi 29 février 2024, Jeu. 29 févr. 2024, 29 févr. 2024",
+        "THREE_DAYS; 2024-12-30; 30 Dec – 1 Jan; 30 déc. – 1 janv.",
+        "WEEK; 2024-12-30; Week 1, Jan 2025, Week 1; Semaine 1, janv. 2025, Semaine 1",
+        "MONTH; 2024-03-06; Mar 2024; Mars 2024",
+        "YEAR; 2024-03-06; ''; ''"
+      })
+  void aTitleHasShorterForms(Kind kind, String day, String english, String french) {
+    assertEquals(english, shorter(kind, day, Language.ENGLISH));
+    assertEquals(french, shorter(kind, day, Language.FRENCH));
+  }
+
+  private static String shorter(Kind kind, String day, Language language) {
+    return String.join(", ", of(kind, day).shorterTitles(Messages.load(language), TODAY));
+  }
+
+  @ParameterizedTest
   @EnumSource
   void aKindIsFoundByItsWord(Kind kind) {
     assertEquals(Optional.of(kind), Kind.of(kind.word()));

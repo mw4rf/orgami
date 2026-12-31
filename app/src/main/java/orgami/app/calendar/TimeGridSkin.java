@@ -280,6 +280,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
     registerChangeListener(view.zoomProperty(), _ -> changed(Change.ARRANGEMENT));
+    registerChangeListener(view.dayNamedAboveProperty(), _ -> changed(Change.ARRANGEMENT));
     registerChangeListener(view.nowProperty(), _ -> changed(Change.NOW));
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> changed(Change.SCROLL));
@@ -480,9 +481,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     arrangements =
         model.days().stream().map(day -> DayArrangement.of(day, limits, LANE_LINES)).toList();
 
-    headingHeight = Math.round(2.6 * em);
-    int allDay = lines(DayArrangement::allDay);
-    int deadlines = lines(DayArrangement::deadlines);
+    headingHeight = isUnnamed() ? 0 : Math.round(2.6 * em);
+    int allDay = lines(Place.ALL_DAY);
+    int deadlines = lines(Place.DEADLINES);
     double lanesHeight = laneEnd(allDay) + laneEnd(deadlines);
     top = headingHeight + lanesHeight + 1;
     viewHeight = Math.max(0, height - top);
@@ -527,6 +528,22 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     return arrangements.stream().map(lane).mapToInt(Lane::lines).max().orElse(0);
   }
 
+  /** Whether the day has no heading, as its name is over the grid. */
+  private boolean isUnnamed() {
+    return getSkinnable().dayNamedAboveProperty().get() && model.days().size() == 1;
+  }
+
+  /** As many as there are. Without a heading, something always stands for the day alone. */
+  private int lines(Place place) {
+    int lines = lines(day -> lane(day, place));
+    return lines == 0
+            && place == Place.ALL_DAY
+            && isUnnamed()
+            && lines(DayArrangement::deadlines) == 0
+        ? 1
+        : lines;
+  }
+
   /** Returns the height of a lane with so many lines; an empty one takes none. */
   private double laneEnd(int lines) {
     return lines == 0 ? 0 : lines * laneHeight + 4;
@@ -553,7 +570,11 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       if (used) {
         GridDay day = model.days().get(i);
         dayHeadings.get(i).show(day, model.today());
-        dayHeadings.get(i).resizeRelocate(geometry.x(i), 0, geometry.width(i), headingHeight);
+        dayHeadings.get(i).setUnnamed(isUnnamed());
+        dayHeadings
+            .get(i)
+            .resizeRelocate(
+                geometry.x(i), 0, geometry.width(i), isUnnamed() ? top - 1 : headingHeight);
         dayLines.get(i).resizeRelocate(geometry.x(i), headingHeight, 1, height - headingHeight);
         // Among several days only: a lone one is the whole width.
         if (day.date().equals(model.today()) && days > 1) {
@@ -609,7 +630,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     double y = 0;
     for (Place place : List.of(Place.ALL_DAY, Place.DEADLINES)) {
       Label name = place == Place.ALL_DAY ? allDayName : deadlinesName;
-      int lines = lines(day -> lane(day, place));
+      int lines = lines(place);
       name.setVisible(lines > 0);
       if (lines == 0) {
         continue;
@@ -816,7 +837,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   private double laneTop(Place place) {
-    return place == Place.ALL_DAY ? 0 : laneEnd(lines(DayArrangement::allDay));
+    return place == Place.ALL_DAY ? 0 : laneEnd(lines(Place.ALL_DAY));
   }
 
   /** What is moved in a lane stays on its line. */

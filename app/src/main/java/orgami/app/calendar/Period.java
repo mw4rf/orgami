@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import orgami.app.i18n.Messages;
@@ -119,8 +120,7 @@ public record Period(Kind kind, LocalDate first) {
                   : longDate(messages, first),
               longDate(messages, last()));
       case WEEK -> {
-        // A week is in the month that has most of it, as it is in the year.
-        LocalDate middle = first.with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY));
+        LocalDate middle = middle();
         yield messages.text(
             "calendar.window.week",
             MonthGridModel.weekNumber(first),
@@ -130,6 +130,44 @@ public record Period(Kind kind, LocalDate first) {
       case MONTH, LIST -> words.month(YearMonth.from(first));
       case YEAR -> Integer.toString(first.getYear());
     };
+  }
+
+  /** Returns shorter forms of the title, the longest first, for a place without room for it. */
+  public List<String> shorterTitles(Messages messages, LocalDate today) {
+    return switch (kind) {
+      case DAY -> new DateWords(messages, today).shorterTitles(first);
+      case WEEK -> {
+        LocalDate middle = middle();
+        String number = messages.text("months.week", MonthGridModel.weekNumber(first));
+        yield List.of(
+            messages.text(
+                "calendar.window.week",
+                MonthGridModel.weekNumber(first),
+                month(messages, middle),
+                Integer.toString(middle.getYear())),
+            number);
+      }
+      case MONTH, LIST -> {
+        String name = month(messages, first);
+        yield List.of(
+            messages.text(
+                "date.month",
+                Character.toUpperCase(name.charAt(0)) + name.substring(1),
+                Integer.toString(first.getYear())));
+      }
+      case THREE_DAYS ->
+          List.of(
+              messages.text(
+                  "calendar.window.days",
+                  messages.text("date.short", first.getDayOfMonth(), month(messages, first)),
+                  messages.text("date.short", last().getDayOfMonth(), month(messages, last()))));
+      case YEAR -> List.of();
+    };
+  }
+
+  /** A week is in the month that has most of it, as it is in the year. */
+  private LocalDate middle() {
+    return first.with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY));
   }
 
   private static String longDate(Messages messages, LocalDate day) {

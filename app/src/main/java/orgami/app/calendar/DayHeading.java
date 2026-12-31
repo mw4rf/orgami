@@ -14,6 +14,7 @@ import orgami.app.model.DateWords;
 final class DayHeading extends Region {
   private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
   private static final PseudoClass CURSOR = PseudoClass.getPseudoClass("cursor");
+  private static final PseudoClass UNNAMED = PseudoClass.getPseudoClass("unnamed");
   private static final double PADDING = 6;
 
   /** How much of the date is said, the longest first. */
@@ -62,6 +63,12 @@ final class DayHeading extends Region {
     text.setText(texts.get(form));
     requestLayout();
     return Math.ceil(text.prefWidth(-1)) <= width - 2 * PADDING;
+  }
+
+  /** Leaves out the name of the day, which is said above; what marks the cursor stays. */
+  void setUnnamed(boolean value) {
+    text.setVisible(!value);
+    pseudoClassStateChanged(UNNAMED, value);
   }
 
   /** Whether the cursor is on the day and on none of its entries. */

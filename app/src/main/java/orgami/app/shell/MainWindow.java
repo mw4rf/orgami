@@ -632,7 +632,18 @@ public final class MainWindow {
     header.titleProperty().set(title);
     header.select(kind);
     pageHead.select(kind);
+    pageHead.setShorter(List.of(), false);
     showPageHead(arrangement.get());
+  }
+
+  /**
+   * Gives shorter forms of the title that is shown, for the row under the tabs, which takes the
+   * longest one that it has room for. {@link #showTitle} forgets them.
+   *
+   * @param today whether the title is that of today alone, which is marked
+   */
+  void shortenTitle(List<String> shorter, boolean today) {
+    pageHead.setShorter(shorter, today);
   }
 
   /**
