@@ -183,6 +183,33 @@ class StateFileTest {
     assertEquals(opened, open(NEVER).read());
   }
 
+  /** An exchange that ended after the window is marked by the next one. */
+  @Test
+  void whatWasReceivedAfterTheEndIsWrittenAtOnce() throws IOException {
+    String one = "1".repeat(40);
+    String two = "2".repeat(40);
+    String three = "3".repeat(40);
+    Received.Range first = new Received.Range(one, two);
+    WindowState left = with(new Received(Optional.of(first), List.of(first)));
+    StateFile file = open(NEVER);
+    file.save(left);
+    file.close();
+    file.saveReceived(two, three);
+    Received.Range second = new Received.Range(two, three);
+    WindowState both = with(new Received(Optional.of(second), List.of(first, second)));
+    assertEquals(both, open(NEVER).read());
+
+    // The same again, no commit before it, and a file that has heard of no window.
+    file.saveReceived(two, three);
+    file.saveReceived("", three);
+    assertEquals(both, open(NEVER).read());
+    try (StateFile other = open(NEVER)) {
+      other.saveReceived(three, one);
+    }
+    assertEquals(Optional.of(new Received.Range(three, one)), open(NEVER).read().received().last());
+    assertEquals(both.width(), open(NEVER).read().width());
+  }
+
   @Test
   void whatIsNoIdentifierIsNotReceived() throws IOException {
     write(

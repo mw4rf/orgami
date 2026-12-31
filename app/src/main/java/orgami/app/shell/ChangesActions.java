@@ -44,6 +44,9 @@ final class ChangesActions {
     /** Makes an editor that changes no text, for the last text of a deleted note. */
     OrgEditor reader();
 
+    /** Shows the notes that were deleted, with this one selected. */
+    void showDeleted(Path note);
+
     void refuse(String text);
   }
 
@@ -119,10 +122,16 @@ final class ChangesActions {
               }
 
               @Override
+              public void showDeleted(Path note) {
+                host.showDeleted(note);
+              }
+
+              @Override
               public void refuse(String text) {
                 host.refuse(text);
               }
             });
+    session.setOnArrival(arrival -> news.received(arrival.before(), arrival.after()));
     news.unopenedProperty().subscribe(files -> lists.forEach(list -> list.setNews(files)));
     window.commands().presentWhile(CommandId.SHOW_CHANGES, enabled);
     window
@@ -146,7 +155,7 @@ final class ChangesActions {
     return page;
   }
 
-  /** What another machine brought; {@link ExchangeNews#received} is to be told of it. */
+  /** What another machine brought; the session tells it of each exchange. */
   ExchangeNews news() {
     return news;
   }

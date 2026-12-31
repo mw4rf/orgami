@@ -77,11 +77,16 @@ public final class ChangeMarks {
 
   /** What the window does for it. */
   public interface Host {
+    /** What the last exchange brought, as far as it is known. */
+    Optional<Received.Range> received();
+
     /**
      * Finds what the note was at the last exchange; empty if there was none. Not for the JavaFX
      * thread.
+     *
+     * @param last what {@link #received} gave
      */
-    Optional<Found> lastExchange(Path note) throws GitException;
+    Optional<Found> lastExchange(Path note, Optional<Received.Range> last) throws GitException;
 
     /** Asks for a day beside a node; does nothing more if the user gives up. */
     void askDay(Node beside, Consumer<LocalDate> then);
@@ -546,13 +551,14 @@ public final class ChangeMarks {
           case Since.Yesterday _ -> state.today().minusDays(1);
           case Since.Day(LocalDate one) -> one;
         };
+    Optional<Received.Range> last = host.received();
     Instant instant = day.atStartOfDay(clock.getZone()).toInstant();
     VersionLoader.submit(
         starts,
         () -> {
           Optional<Found> found =
               wanted instanceof Since.LastExchange
-                  ? host.lastExchange(file)
+                  ? host.lastExchange(file, last)
                   : SinceSource.before(file, instant, finder, history);
           return found.map(one ->
               one.content() instanceof TextContent.Found(SourceText text)
@@ -588,7 +594,8 @@ public final class ChangeMarks {
 
   private String named(Found found) {
     if (found.version().isEmpty()) {
-      return messages.text("history.since.exchange.what");
+      return messages.text(
+          found.received() ? "history.since.exchange.received" : "history.since.exchange.what");
     }
     Version version = found.version().get();
     return messages.text(

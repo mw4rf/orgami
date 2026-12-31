@@ -25,6 +25,8 @@ import orgami.store.GitIndexLock;
  * @param inPart whether not every step was wanted, so that the two sides may differ
  * @param needsChoice the versions of the files in conflict; there if the failure is {@link
  *     SyncFailure#NEEDS_CHOICE}
+ * @param arrival between which commits the run has moved the files; empty if it received nothing,
+ *     or if there was no commit here before
  */
 public record SyncResult(
     List<StepResult> steps,
@@ -35,7 +37,42 @@ public record SyncResult(
     int leftAlone,
     Optional<GitIndexLock.Removal> lock,
     boolean inPart,
-    Optional<NeedsChoice> needsChoice) {
+    Optional<NeedsChoice> needsChoice,
+    Optional<Arrival> arrival) {
+  /**
+   * What a run brought from the remote: what differs between the two commits is what the other
+   * machines have changed, and nothing that this one has. Identifiers, and nothing of the files.
+   *
+   * @param before the commit that was checked out before the others came in; what this machine has
+   *     committed itself is in it
+   * @param after the one that was checked out then: the last one received, or the merge of both
+   */
+  public record Arrival(String before, String after) {}
+
+  /** The result of a run that has moved no file to a commit of the remote. */
+  public SyncResult(
+      List<StepResult> steps,
+      List<Path> changedFiles,
+      int otherChangedFiles,
+      List<Path> conflictedFiles,
+      List<Path> blockingFiles,
+      int leftAlone,
+      Optional<GitIndexLock.Removal> lock,
+      boolean inPart,
+      Optional<NeedsChoice> needsChoice) {
+    this(
+        steps,
+        changedFiles,
+        otherChangedFiles,
+        conflictedFiles,
+        blockingFiles,
+        leftAlone,
+        lock,
+        inPart,
+        needsChoice,
+        Optional.empty());
+  }
+
   /** The result of a synchronisation that has every step and that no file has stopped. */
   public SyncResult(
       List<StepResult> steps,

@@ -55,7 +55,8 @@ import orgami.store.LogValue;
  * shown.
  *
  * <p>A note opens at the end of the period, compared with its start. One that was deleted has no
- * page to open: its last text is shown in the place of the list, and cannot be changed.
+ * page to open: its last text is shown in the place of the list, and cannot be changed; from there
+ * the sheet of the deleted notes makes it again.
  */
 public final class ChangesPage extends VBox {
   private static final Log LOG = Log.of(ChangesPage.class);
@@ -78,6 +79,9 @@ public final class ChangesPage extends VBox {
 
     /** Makes an editor that changes no text, for the last text of a deleted note. */
     OrgEditor reader();
+
+    /** Shows the notes that were deleted, with this one selected, to make it again. */
+    void showDeleted(Path note);
 
     /** Says that a note could not be opened. */
     void refuse(String text);
@@ -117,6 +121,10 @@ public final class ChangesPage extends VBox {
   private final VBox page = new VBox();
   private final Label deletedText = new Label();
   private final VBox deleted = new VBox();
+  private final Button toDeleted = new Button();
+
+  /** The deleted note in sight, if it can be made again. */
+  private Optional<Path> again = Optional.empty();
 
   /** Made for the first deleted note that is looked at. */
   private OrgEditor reader;
@@ -217,7 +225,11 @@ public final class ChangesPage extends VBox {
     deletedText.setMinWidth(0);
     deletedText.setMinHeight(Region.USE_PREF_SIZE);
     HBox.setHgrow(deletedText, Priority.ALWAYS);
-    HBox head = new HBox(back, deletedText);
+    toDeleted.setText(messages.text("command.show-deleted-notes"));
+    toDeleted.getStyleClass().add("changes-to-deleted");
+    toDeleted.setMinWidth(Region.USE_PREF_SIZE);
+    toDeleted.setOnAction(_ -> again.ifPresent(host::showDeleted));
+    HBox head = new HBox(back, deletedText, toDeleted);
     head.getStyleClass().add("changes-head");
     deleted.getStyleClass().add("changes-deleted");
     deleted.getChildren().add(head);
@@ -545,13 +557,17 @@ public final class ChangesPage extends VBox {
     switch (target) {
       case ChangesReader.Target.InNote(var file, var version, var from) ->
           host.open(file, version, new Against.Given(from));
-      case ChangesReader.Target.Deleted(var last) ->
+      case ChangesReader.Target.Deleted(var last, var note) ->
           last.ifPresentOrElse(
-              this::showDeleted, () -> host.refuse(messages.text("history.not-text")));
+              text -> showDeleted(text, note),
+              () -> host.refuse(messages.text("history.not-text")));
     }
   }
 
-  private void showDeleted(FileOutline text) {
+  private void showDeleted(FileOutline text, Optional<Path> note) {
+    again = note;
+    toDeleted.setVisible(note.isPresent());
+    toDeleted.setManaged(note.isPresent());
     if (reader == null) {
       reader = host.reader();
       reader.setOnClose(this::backToList);

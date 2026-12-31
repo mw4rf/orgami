@@ -376,6 +376,24 @@ final class StateFile implements AutoCloseable {
     writeSoon();
   }
 
+  /**
+   * Takes note of an exchange that no window was told of, because it ended after the last one. It
+   * is written at once if this file was closed before.
+   */
+  synchronized void saveReceived(String headBefore, String headAfter) {
+    WindowState state = wanted == null ? read() : wanted;
+    Optional<Received.Range> range = Received.Range.of(headBefore, headAfter);
+    if (range.isEmpty() || range.equals(state.received().last())) {
+      return;
+    }
+    wanted = state.with(state.received().with(range.get()));
+    if (thread.isShutdown()) {
+      write();
+    } else {
+      writeSoon();
+    }
+  }
+
   private synchronized void saveSeen(String seen) {
     if (seen.equals(wantedSeen)) {
       return;

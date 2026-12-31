@@ -25,8 +25,11 @@ public final class SinceSource {
    *
    * @param version the version it is; empty for the text of the last exchange
    * @param oldest whether the note has no version from before the time that was asked for
+   * @param received whether it is what this machine had before the last exchange, and not only what
+   *     both sides have
    */
-  public record Found(TextContent content, Optional<Version> version, boolean oldest) {}
+  public record Found(
+      TextContent content, Optional<Version> version, boolean oldest, boolean received) {}
 
   private SinceSource() {}
 
@@ -45,21 +48,26 @@ public final class SinceSource {
           }
           oldest = Optional.of(version);
           if (version.instant().isBefore(instant)) {
-            return Optional.of(new Found(source.text(version.id()), oldest, false));
+            return Optional.of(new Found(source.text(version.id()), oldest, false, false));
           }
         }
       } while (more.size() == AT_A_TIME);
       return oldest.isEmpty()
           ? Optional.empty()
-          : Optional.of(new Found(source.text(oldest.get().id()), oldest, true));
+          : Optional.of(new Found(source.text(oldest.get().id()), oldest, true, false));
     }
   }
 
   /**
-   * What the note was in the last commit that this repository and the one it is exchanged with both
-   * have; empty if there is no repository or if it was never exchanged.
+   * What the note was before the last exchange. This is the commit that the page of the changes
+   * starts from too, as long as the repository has it. Else it is the last commit that this
+   * repository and the one it is exchanged with both have; empty if there is no repository or if it
+   * was never exchanged.
+   *
+   * @param last what the last exchange brought, as {@link ExchangeNews#last} knows it
    */
-  public static Optional<Found> lastExchange(Path note, HistoryAccess access) throws GitException {
+  public static Optional<Found> lastExchange(
+      Path note, HistoryAccess access, Optional<Received.Range> last) throws GitException {
     Path file = access.vault().realPath(note);
     Path directory = Objects.requireNonNull(file.getParent());
     if (!(Repository.find(access.git(), directory)
@@ -68,22 +76,45 @@ public final class SinceSource {
     }
     try (Repository repository = found) {
       Optional<String> head = repository.head();
-      Optional<String> upstream = repository.upstream();
-      if (head.isEmpty() || upstream.isEmpty() || !file.startsWith(repository.top())) {
+      if (head.isEmpty() || !file.startsWith(repository.top())) {
         return Optional.empty();
       }
-      Optional<String> common = repository.commonAncestor(head.get(), upstream.get());
-      if (common.isEmpty()) {
+      Optional<String> received =
+          last.isPresent() && has(repository, last.get().before(), head.get())
+              ? Optional.of(last.get().before())
+              : Optional.empty();
+      Optional<String> start = received;
+      if (start.isEmpty()) {
+        Optional<String> upstream = repository.upstream();
+        if (upstream.isEmpty()) {
+          return Optional.empty();
+        }
+        start = repository.commonAncestor(head.get(), upstream.get());
+      }
+      if (start.isEmpty()) {
         return Optional.empty();
       }
       String path = repository.top().relativize(file).toString().replace('\\', '/');
-      TextContent content = repository.text(common.get(), path);
+      TextContent content = repository.text(start.get(), path);
       String composed = Normalizer.normalize(path, Normalizer.Form.NFC);
       if (content instanceof TextContent.Absent && !composed.equals(path)) {
         // Git may name with one character what the files name with two.
-        content = repository.text(common.get(), composed);
+        content = repository.text(start.get(), composed);
       }
-      return Optional.of(new Found(content, Optional.empty(), false));
+      return Optional.of(new Found(content, Optional.empty(), false, received.isPresent()));
+    }
+  }
+
+  /** Whether a commit is one of this repository: the exchange may have been that of another. */
+  private static boolean has(Repository repository, String commit, String head)
+      throws GitException {
+    try {
+      return repository.commonAncestor(commit, head).isPresent();
+    } catch (GitException e) {
+      if (e.kind() != GitException.Kind.UNREADABLE_ANSWER) {
+        throw e;
+      }
+      return false;
     }
   }
 }

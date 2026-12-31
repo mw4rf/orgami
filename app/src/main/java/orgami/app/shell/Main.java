@@ -171,7 +171,7 @@ public final class Main {
             Thread.ofPlatform()
                 .name("orgami-session-end")
                 .unstarted(() -> {
-                  finish(session);
+                  finish(session, stateFile);
                   // The last one to have something to say.
                   log.close();
                 }));
@@ -188,7 +188,7 @@ public final class Main {
   }
 
   /** Waits for the changes that the user has asked for just before the end. */
-  private static void finish(Session session) {
+  private static void finish(Session session, StateFile stateFile) {
     session.close();
     try {
       session.closed().toCompletableFuture().get(LONGEST_END.toMillis(), TimeUnit.MILLISECONDS);
@@ -196,6 +196,10 @@ public final class Main {
       // The next start finds in the journal what was cut short.
       LOG.warning("The session did not end: {0}", LogValue.type(e));
     }
+    // The next window marks these notes: this one is gone.
+    session
+        .untoldArrivals()
+        .forEach(arrival -> stateFile.saveReceived(arrival.before(), arrival.after()));
   }
 
   private static Optional<Path> path(String property) {

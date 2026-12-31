@@ -126,6 +126,10 @@ public final class DeletedNotesSheet extends VBox {
   private final Background.Slot listing;
   private final Background.Slot reading;
   private final Optional<Line> wanted;
+
+  /** The note that is selected first; empty for the last one that was deleted. */
+  private final Optional<Path> first;
+
   private final ListView<Line> list = new ListView<>();
   private final OrgEditor reader;
   private final StackPane text = new StackPane();
@@ -141,8 +145,8 @@ public final class DeletedNotesSheet extends VBox {
   /**
    * @param background reads what git knows
    * @param home what {@code ~} stands for in the path of an image
-   * @param found a version that a search found in a note that is no longer there, to be shown
-   *     first; empty for the last note that was deleted
+   * @param found a note that is no longer there, to be shown first, at the version that a search
+   *     found in it if one did; empty for the last note that was deleted
    * @param close receives what was made, or nothing if the user closes the sheet
    */
   public DeletedNotesSheet(
@@ -164,7 +168,8 @@ public final class DeletedNotesSheet extends VBox {
     this.words = new PastWords(messages, today, clock.getZone());
     this.listing = background.slot();
     this.reading = background.slot();
-    this.wanted = found.map(gone -> line(gone.hit()));
+    this.wanted = found.flatMap(PastTarget.Gone::hit).map(this::line);
+    this.first = found.map(PastTarget.Gone::file);
     this.reader = OrgEditor.reader(messages);
     reader.setImages(background, home);
     reader.setLinks(new NoLinks());
@@ -332,25 +337,22 @@ public final class DeletedNotesSheet extends VBox {
     List<Line> lines =
         found.notes().stream().map(this::line).collect(Collectors.toCollection(ArrayList::new));
     int selected = 0;
-    if (wanted.isPresent()) {
-      Line first = wanted.get();
+    if (first.isPresent()) {
       int at = 0;
-      while (at < lines.size() && !lines.get(at).file().equals(first.file())) {
+      while (at < lines.size() && !lines.get(at).file().equals(first.get())) {
         at++;
       }
       if (at < lines.size()) {
-        // The same note, but as the search has found it.
-        lines.set(
-            at,
-            new Line(
-                first.file(),
-                lines.get(at).deleted(),
-                first.place(),
-                first.about(),
-                first.sight()));
         selected = at;
+        if (wanted.isPresent()) {
+          // The same note, but as the search has found it.
+          Line hit = wanted.get();
+          lines.set(
+              at,
+              new Line(hit.file(), lines.get(at).deleted(), hit.place(), hit.about(), hit.sight()));
+        }
       } else {
-        lines.addFirst(first);
+        wanted.ifPresent(lines::addFirst);
       }
     }
     if (lines.isEmpty()) {

@@ -86,6 +86,11 @@ final class VersionTurn {
     return results.isEmpty() ? Optional.empty() : Optional.of(joined(results));
   }
 
+  /** What each exchange of the turn brought, in order. */
+  List<SyncResult.Arrival> arrivals() {
+    return results.stream().map(SyncResult::arrival).flatMap(Optional::stream).toList();
+  }
+
   // --- The turns --------------------------------------------------------------
 
   /**
@@ -352,7 +357,8 @@ final class VersionTurn {
         leftAlone,
         lock,
         results.getFirst().inPart(),
-        last.needsChoice());
+        last.needsChoice(),
+        results.reversed().stream().map(SyncResult::arrival).flatMap(Optional::stream).findFirst());
   }
 
   /** Each part has a status of its own, which finds nothing once the first one did. */

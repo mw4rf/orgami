@@ -59,6 +59,7 @@ import orgami.app.history.ChangeMarks;
 import orgami.app.history.PastFolder;
 import orgami.app.history.PastResults;
 import orgami.app.history.PastTarget;
+import orgami.app.history.Received;
 import orgami.app.history.Sight;
 import orgami.app.history.SinceSource;
 import orgami.app.history.TimelineSource;
@@ -799,6 +800,11 @@ public final class Workbench {
                 reader.setImages(background, session.home());
                 reader.setLinks(links.onlyFollowing());
                 return reader;
+              }
+
+              @Override
+              public void showDeleted(Path note) {
+                openPast(new PastTarget.Gone(note));
               }
 
               @Override
@@ -2809,10 +2815,17 @@ public final class Workbench {
   /** What the marks of the changes of a note need. */
   private final class MarkHost implements ChangeMarks.Host {
     @Override
-    public Optional<SinceSource.Found> lastExchange(Path note) throws GitException {
+    public Optional<Received.Range> received() {
+      return changes.news().last();
+    }
+
+    @Override
+    public Optional<SinceSource.Found> lastExchange(Path note, Optional<Received.Range> last)
+        throws GitException {
       return SinceSource.lastExchange(
           note,
-          session.history().orElseThrow(() -> new GitException(GitException.Kind.INTERRUPTED)));
+          session.history().orElseThrow(() -> new GitException(GitException.Kind.INTERRUPTED)),
+          last);
     }
 
     @Override

@@ -139,7 +139,10 @@ final class SyncActions {
     } else if (need.isPresent() && !need.equals(told)) {
       show(ofNeed(need.get(), after.standing()));
     } else if (need.isEmpty()
-        && (told.isPresent() || last.filter(SyncRecord::isGood).isPresent())) {
+        && (told.isPresent()
+            || last.filter(SyncRecord::isGood).isPresent()
+            // One that had nothing to do is good, and is no record.
+            || after.lastLook().isPresent() && !after.lastLook().equals(before.lastLook()))) {
       window.banners().clear(Banner.Subject.Kind.SYNC);
     }
     told = need;

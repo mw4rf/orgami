@@ -96,7 +96,8 @@ public record DiagnosticFacts(
         Fact.of(
             "files.in-conflict",
             sync.records().stream()
-                .limit(1)
+                // One that only looked since then has found none.
+                .limit(sync.lastLook().isPresent() ? 0 : 1)
                 .mapToInt(record ->
                     record.end() instanceof SyncRecord.Ran(var result)
                         ? result.conflictedFiles().size()
