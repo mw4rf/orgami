@@ -50,6 +50,11 @@ final class Moves {
     return !isInPlace(entry) && !(settled[entry] && !isInPlace(later.parent(entry)));
   }
 
+  /** Whether an entry kept its place among those under its parent, which is the same one. */
+  boolean isSettled(int entry) {
+    return entry == TOP || settled[entry];
+  }
+
   /** Whether both versions of an entry are under the same parent. */
   boolean hasSameParent(int entry) {
     int above = earlier.parent(pairs.earlierOf(entry).orElseThrow());
