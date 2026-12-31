@@ -808,7 +808,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     return words.time(new ClockTime(minute / 60, minute % 60), Optional.empty());
   }
 
-  /** Draws the line of now and the times over the hours, whose names give way. */
+  /** Draws the line of now and the times over the hours. The names that they cover give way. */
   private void placeTimes() {
     LocalDateTime now = getSkinnable().nowProperty().get();
     boolean shown = dayOf(now.toLocalDate()) >= 0;
@@ -843,8 +843,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
               && Stream.of(nowTime, heldTime)
                   .noneMatch(time ->
                       time.isVisible()
-                          && time.getLayoutX() < name.getLayoutX() + name.getWidth() + 3
-                          && time.getLayoutX() + time.getWidth() + 3 > name.getLayoutX()));
+                          && time.getLayoutX() < name.getLayoutX() + name.getWidth()
+                          && time.getLayoutX() + time.getWidth() > name.getLayoutX()));
     }
   }
 

@@ -493,6 +493,30 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
     assertTrue(hourName("10:00").isVisible());
   }
 
+  /** Beside the label of now, a name of an hour that it does not reach stays. */
+  @Test
+  void onlyTheNamesUnderTheTimeOfNowGiveWay() {
+    now = MONDAY.atTime(9, 0);
+    show(model("* Nothing\n", MONDAY, 7, MONDAY));
+    Label time = (Label) HeadlessFx.call(() -> view.lookup(".now-time"));
+    for (int minute = 0; minute <= 60; minute += 5) {
+      now = MONDAY.atTime(9, 0).plusMinutes(minute);
+      on(view::updateNow);
+      for (String hour : List.of("8:00", "9:00", "10:00", "11:00")) {
+        Label name = hourName(hour);
+        assertEquals(
+            HeadlessFx.call(() ->
+                name.getLayoutX() + name.getWidth() <= time.getLayoutX()
+                    || time.getLayoutX() + time.getWidth() <= name.getLayoutX()),
+            name.isVisible(),
+            hour + " at " + now);
+      }
+    }
+    now = MONDAY.atTime(9, 30);
+    on(view::updateNow);
+    assertTrue(hourName("9:00").isVisible());
+  }
+
   private Label hourName(String text) {
     return HeadlessFx.call(() ->
         view.lookupAll(".hour-name").stream()
