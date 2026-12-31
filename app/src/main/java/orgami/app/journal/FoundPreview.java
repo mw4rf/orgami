@@ -3,6 +3,7 @@ package orgami.app.journal;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -22,12 +23,13 @@ import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.links.Backlinks;
 import orgami.engine.notes.Notes;
+import orgami.store.FileSnapshot;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
  * The selected result as a page to read, with what links to it at the right. Nothing can be changed
- * in it. Used on the JavaFX Application Thread.
+ * in it: its pencil asks for the page itself. Used on the JavaFX Application Thread.
  */
 final class FoundPreview extends HBox {
   private static final Log LOG = Log.of(FoundPreview.class);
@@ -44,6 +46,17 @@ final class FoundPreview extends HBox {
   private BiConsumer<Path, Optional<EntryInfo>> onGo = (_, _) -> {};
   private BiConsumer<FoundRow, PageRequest.Follow> onFollow = (_, _) -> {};
   private Consumer<FoundRow> onOpen = _ -> {};
+  private BiConsumer<FoundRow, OptionalInt> onEdit = (_, _) -> {};
+
+  /**
+   * @param writable whether its file can be written
+   */
+  private record Read(PageContent page, boolean writable) {
+    @Override
+    public String toString() {
+      return "Read[" + page + "]";
+    }
+  }
 
   /** What is shown, with the state that it is of; null for nothing. */
   private FoundRow row;
@@ -58,8 +71,13 @@ final class FoundPreview extends HBox {
     page.boxesDisabledProperty().set(true);
     page.editOfferedProperty().set(false);
     page.setOnRequest(request -> {
-      if (request instanceof PageRequest.Follow follow && row != null) {
-        onFollow.accept(row, follow);
+      if (row == null) {
+        return;
+      }
+      switch (request) {
+        case PageRequest.Follow follow -> onFollow.accept(row, follow);
+        case PageRequest.Edit(int offset) -> onEdit.accept(row, OptionalInt.of(offset));
+        case PageRequest.Toggle _, PageRequest.Fold _ -> {}
       }
     });
     page.setMinWidth(0);
@@ -88,6 +106,11 @@ final class FoundPreview extends HBox {
     onOpen = action;
   }
 
+  /** Sets what opens the result and has it edited from an offset of its file on. */
+  void setOnEdit(BiConsumer<FoundRow, OptionalInt> action) {
+    onEdit = action;
+  }
+
   /**
    * Shows a result.
    *
@@ -111,13 +134,20 @@ final class FoundPreview extends HBox {
     String title = wanted.entry().isPresent() ? name : Notes.title(wanted.file());
     reading.submit(
         () ->
-            wanted
-                .entry()
-                .map(entry ->
-                    PageContent.of(wanted.file(), entry, of.preferences(), messages, of.today()))
-                .orElseGet(() ->
-                    PageContent.of(wanted.file(), title, of.preferences(), messages, of.today())),
-        content -> {
+            new Read(
+                wanted
+                    .entry()
+                    .map(entry ->
+                        PageContent.of(
+                            wanted.file(), entry, of.preferences(), messages, of.today()))
+                    .orElseGet(() ->
+                        PageContent.of(
+                            wanted.file(), title, of.preferences(), messages, of.today())),
+                Optional.ofNullable(of.content().files().get(wanted.file().file().path()))
+                    .map(FileSnapshot::readOnlyReasons)
+                    .filter(List::isEmpty)
+                    .isPresent()),
+        read -> {
           page.whereProperty()
               .set(
                   List.of(
@@ -125,7 +155,8 @@ final class FoundPreview extends HBox {
                           words.file(wanted),
                           () -> onGo.accept(wanted.file().file().path(), Optional.empty())),
                       new Where(name, () -> onOpen.accept(wanted))));
-          page.setContent(content);
+          page.editOfferedProperty().set(read.writable());
+          page.setContent(read.page());
         },
         failure -> LOG.error("A result could not be shown: {0}", LogValue.type(failure)));
     listLinks();

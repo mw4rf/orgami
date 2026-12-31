@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -241,6 +242,13 @@ public final class FoundPage {
   /** Sets what goes to a result where it lives. */
   public void setOnOpen(Consumer<FoundRow> action) {
     onOpen = action;
+  }
+
+  /**
+   * Sets what goes to a result where it lives and has it edited there, from an offset of its file.
+   */
+  public void setOnEdit(BiConsumer<FoundRow, OptionalInt> action) {
+    preview.setOnEdit(action);
   }
 
   /** Sets what goes to a place that links to a result, or to the file of a result. */

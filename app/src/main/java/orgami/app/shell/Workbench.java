@@ -3436,7 +3436,8 @@ public final class Workbench {
       focusContent();
     });
     foundPage.setOnSave(this::saveSearch);
-    foundPage.setOnOpen(this::openFound);
+    foundPage.setOnOpen(row -> openFound(row, () -> {}));
+    foundPage.setOnEdit((row, at) -> openFound(row, () -> editFound(row, at)));
     foundPage.setOnGo(this::goTo);
     foundPage.setOnFollow(this::followFound);
     foundPage.setOnMenu(
@@ -3461,16 +3462,28 @@ public final class Workbench {
   /**
    * Goes to a result where it lives: an entry with a date in the Journal on its day, another one in
    * the outline of its file, and a file by itself.
+   *
+   * @param then what is done once it is in sight
    */
-  private void openFound(FoundRow row) {
+  private void openFound(FoundRow row, Runnable then) {
     Optional<EntryInfo> entry =
         row.entry()
             .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), state.content()))
             .map(SelectedEntry::info);
     if (entry.isPresent() && row.day().isPresent()) {
-      showOnDay(entry.get(), row.day().get());
+      showOnDay(entry.get(), row.day().get(), then);
     } else {
       goTo(row.file().file().path(), entry);
+      then.run();
+    }
+  }
+
+  /** Edits a result that is open, as the pencil of its page does; an outline has no pencil. */
+  private void editFound(FoundRow row, OptionalInt at) {
+    if (shownHost().isPresent()) {
+      editPage(at);
+    } else if (actions.available().get()) {
+      row.entry().ifPresentOrElse(this::editEntry, () -> openWhole(row.file().file().path()));
     }
   }
 
@@ -3479,6 +3492,13 @@ public final class Workbench {
    * day leaves out, such as a finished one, is shown in its file.
    */
   private void showOnDay(EntryInfo entry, LocalDate day) {
+    showOnDay(entry, day, () -> {});
+  }
+
+  /**
+   * @param then what is done once it is known where the entry is shown
+   */
+  private void showOnDay(EntryInfo entry, LocalDate day, Runnable then) {
     Place page = new Journal(day);
     recentEntries.opened(entry);
     go(page);
@@ -3490,8 +3510,14 @@ public final class Workbench {
         entry,
         () -> {
           if (place.equals(page)) {
+            then.run();
+          }
+        },
+        () -> {
+          if (place.equals(page)) {
             journalPage.selectNone();
             goTo(entry.file().path(), Optional.of(entry));
+            then.run();
           }
         });
   }
