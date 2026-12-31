@@ -33,6 +33,7 @@ public enum CommandId {
   SEARCH_TASKS(""),
   SEARCH_NOTES(""),
   SEARCH_LINKS(""),
+  SEARCH_JOURNAL(""),
   PALETTE("Cmd-K"),
   RENAME_TAG(""),
   MERGE_TAG(""),
@@ -121,6 +122,9 @@ public enum CommandId {
   GO_TODAY("Cmd-T"),
   GO_TO_DATE(""),
   SHOW_SMALL_MONTH(""),
+  // The levels of the Journal
+  SHOW_JOURNAL_DAY(""),
+  SHOW_JOURNAL_ALL(""),
   GO_BACK("Cmd-Alt-Left", "F7"),
   GO_FORWARD("Cmd-Alt-Right", "F8"),
   // Between the places that were shown. Cmd-[ and Cmd-] would take Control-[, which is Escape in

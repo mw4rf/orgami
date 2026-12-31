@@ -10,5 +10,7 @@ public enum SearchKind {
   /** The files in the folders of the notes, and their headings. */
   NOTES,
   /** The entries and the files that have a link that matches. */
-  LINKS
+  LINKS,
+  /** The notes of the days and of the periods, and what is in them. */
+  JOURNAL
 }

@@ -1,9 +1,11 @@
 package orgami.engine.preferences;
 
 import java.time.DateTimeException;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.IsoFields;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -130,6 +132,66 @@ public final class Placeholders {
     if (!in(text).toList().containsAll(OF_DAYS) || !pattern(text).matcher(name).matches()) {
       return Optional.empty();
     }
+    Map<String, Integer> numbers = numbers(text, name);
+    try {
+      LocalDate day = LocalDate.of(numbers.get("yyyy"), numbers.get("MM"), numbers.get("dd"));
+      // A word that is there twice may have two values.
+      return Optional.of(day).filter(it -> fill(text, word -> ofDay(word, it)).equals(name));
+    } catch (DateTimeException e) {
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * Returns the first day of the period for which {@link #fill} makes a name of a text, with the
+   * words of that day; nothing if the text makes another name whatever the period, or does not say
+   * which one it is.
+   *
+   * @param name what the text may have become
+   */
+  public static Optional<LocalDate> periodOf(String text, NotePeriod period, String name) {
+    if (!pattern(text).matcher(name).matches()) {
+      return Optional.empty();
+    }
+    Map<String, Integer> numbers = numbers(text, name);
+    Integer year = numbers.get("yyyy");
+    List<LocalDate> possible = new ArrayList<>();
+    try {
+      switch (period) {
+        case WEEK -> {
+          // The year of the calendar does not say with a number which week it is.
+          if (numbers.containsKey("ww") && numbers.containsKey("xxxx")) {
+            possible.add(week(numbers.get("xxxx"), numbers.get("ww")));
+          } else if (year != null && numbers.containsKey("MM") && numbers.containsKey("dd")) {
+            possible.add(LocalDate.of(year, numbers.get("MM"), numbers.get("dd")));
+          }
+        }
+        case MONTH -> {
+          if (year != null && numbers.containsKey("MM")) {
+            possible.add(LocalDate.of(year, numbers.get("MM"), 1));
+          }
+        }
+        case YEAR -> {
+          if (year != null) {
+            possible.add(LocalDate.of(year, 1, 1));
+          }
+        }
+      }
+    } catch (DateTimeException e) {
+      return Optional.empty();
+    }
+    return possible.stream()
+        .filter(day -> period.start(day).equals(day))
+        .filter(day -> fill(text, word -> ofDay(word, day)).equals(name))
+        .findFirst();
+  }
+
+  private static LocalDate week(int year, int number) {
+    return LocalDate.of(year, 1, 4).with(DayOfWeek.MONDAY).plusWeeks(number - 1L);
+  }
+
+  /** Returns the number that each word of a text has in a name that has its {@link #pattern}. */
+  private static Map<String, Integer> numbers(String text, String name) {
     // Each word has as many digits as letters, so that its place is the same in every name.
     Map<String, Integer> numbers = new HashMap<>();
     String[] parts = parts(text);
@@ -141,13 +203,7 @@ public final class Placeholders {
       }
       at = end;
     }
-    try {
-      LocalDate day = LocalDate.of(numbers.get("yyyy"), numbers.get("MM"), numbers.get("dd"));
-      // A word that is there twice may have two values.
-      return Optional.of(day).filter(it -> fill(text, word -> ofDay(word, it)).equals(name));
-    } catch (DateTimeException e) {
-      return Optional.empty();
-    }
+    return numbers;
   }
 
   /** Returns a pattern for what {@link #fill} makes of a text, whatever the day. */

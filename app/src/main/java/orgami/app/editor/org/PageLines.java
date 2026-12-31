@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import orgami.app.controls.TaskMark;
 import orgami.app.editor.LineFrame;
 import orgami.app.editor.LineFrame.Sign;
 import orgami.app.editor.LineStyler.LineStyle;
@@ -25,6 +26,7 @@ import orgami.orgcore.tree.Comment;
 import orgami.orgcore.tree.Container;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Drawer;
+import orgami.orgcore.tree.Entry;
 import orgami.orgcore.tree.FixedWidth;
 import orgami.orgcore.tree.FootnoteDefinition;
 import orgami.orgcore.tree.HeadlineLine;
@@ -63,6 +65,10 @@ final class PageLines {
   private final SourceText source;
   private final LinePainter painter;
   private final boolean keepsLineBreaks;
+  private final Predicate<String> isDone;
+
+  /** Whether a title that has a state has the mark of a task. */
+  private final boolean marksTasks;
 
   /** The lines that go on in the text of the one before; null until it is asked. */
   private BitSet joined;
@@ -75,12 +81,16 @@ final class PageLines {
 
   /**
    * @param keepsLineBreaks whether the lines of a paragraph end where they do in the file
+   * @param marksTasks whether a title that has a state has the mark of a task
    */
   PageLines(
       Document document,
       Predicate<String> isDone,
       EditorPreferences preferences,
-      boolean keepsLineBreaks) {
+      boolean keepsLineBreaks,
+      boolean marksTasks) {
+    this.isDone = isDone;
+    this.marksTasks = marksTasks;
     this.keepsLineBreaks = keepsLineBreaks;
     this.document = document;
     this.source = document.source();
@@ -193,7 +203,7 @@ final class PageLines {
     for (Container container : path) {
       switch (container) {
         case HeadlineLine headline -> {
-          return heading(asked, headline, foldable);
+          return heading(asked, headline, planning(path), foldable);
         }
         case Table table -> {
           return fixed(asked, indent, lineOf(table.span().start()), lastLine(table.span()), 0);
@@ -290,12 +300,27 @@ final class PageLines {
         frame.checked());
   }
 
-  private LineStyle heading(Asked asked, HeadlineLine headline, boolean foldable) {
+  private static Optional<PlanningLine> planning(Deque<Container> path) {
+    return path.stream()
+        .filter(Entry.class::isInstance)
+        .findFirst()
+        .flatMap(entry -> ((Entry) entry).planning());
+  }
+
+  private LineStyle heading(
+      Asked asked, HeadlineLine headline, Optional<PlanningLine> planning, boolean foldable) {
     int start = source.lineStart(asked.line());
     boolean shown = asked.touch().any();
     int stars = headline.span().start() - start + headline.level();
     int prefix = blanks(asked.text(), Math.min(stars, asked.text().length()));
-    Sign sign = foldable ? new LineFrame.Triangle(asked.depth()) : LineFrame.NONE;
+    Optional<String> keyword = headline.keyword().filter(_ -> marksTasks).map(source::text);
+    Sign sign =
+        keyword.isPresent()
+            ? new LineFrame.Task(
+                isDone.test(keyword.get()),
+                TaskMark.isRound(planning),
+                foldable ? asked.depth() : 0)
+            : foldable ? new LineFrame.Triangle(asked.depth()) : LineFrame.NONE;
     return of(
         asked,
         List.of("page-heading", "page-heading-" + Math.min(3, asked.depth())),

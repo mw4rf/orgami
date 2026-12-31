@@ -145,6 +145,12 @@ public final class OrgMode {
     editor.restyle();
   }
 
+  /** Has the titles of a page that have a state show the mark of a task, or not. */
+  public void setMarksTasks(boolean value) {
+    text.setMarksTasks(value);
+    editor.restyle();
+  }
+
   /** Whether a line is one of the text to read: no headline, and nothing that a page leaves out. */
   public boolean isOfPage(int line) {
     LineStyle style = text.style(editor.document(), line, LineStyler.Touch.NONE);

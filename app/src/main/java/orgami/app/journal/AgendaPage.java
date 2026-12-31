@@ -232,6 +232,8 @@ public final class AgendaPage implements PaneHost {
     noteOf = entry.isEmpty() ? Optional.of(day) : Optional.empty();
     show(lines, noteOf.isPresent());
     show(tasks.node(), noteOf.isEmpty());
+    // The tasks of an entry are in the list beside it.
+    pane.setMarksTasks(noteOf.isPresent());
     if (noteOf.isPresent()) {
       lines.show(day, filter, state, () -> {});
     } else {

@@ -24,7 +24,7 @@ interface RowLevel {
     }
   }
 
-  /** Returns the cells around the day that is shown, in the order of time, always as many. */
+  /** Returns the cells around the day that is shown, in the order of time: as many for each day. */
   List<Cell> cells(LocalDate shown, LocalDate today);
 
   /** Returns the number of forms that a name has. */
@@ -41,6 +41,11 @@ interface RowLevel {
 
   /** Returns the day that is some rows further. */
   LocalDate page(LocalDate from, int rows);
+
+  /** Whether the cells have the marks of their days. */
+  default boolean isMarked() {
+    return true;
+  }
 
   /** What the keys do, for a screen reader. */
   String help();

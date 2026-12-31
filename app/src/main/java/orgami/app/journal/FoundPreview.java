@@ -82,7 +82,7 @@ final class FoundPreview extends HBox {
         case PageRequest.GoToDay(LocalDate day) -> onDay.accept(day);
         case PageRequest.Edit(int offset) -> onEdit.accept(row, OptionalInt.of(offset));
         case PageRequest.Write _ -> onEdit.accept(row, OptionalInt.empty());
-        case PageRequest.Toggle _, PageRequest.Fold _ -> {}
+        case PageRequest.Toggle _, PageRequest.Mark _, PageRequest.Fold _ -> {}
       }
     });
     page.setMinWidth(0);

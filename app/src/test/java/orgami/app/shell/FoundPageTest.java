@@ -945,7 +945,8 @@ class FoundPageTest {
     "SEARCH_ALL, tag:garden",
     "SEARCH_AGENDA, tag:garden and date:any",
     "SEARCH_TASKS, tag:garden and todo:any",
-    "SEARCH_NOTES, tag:garden and file:notes/"
+    "SEARCH_NOTES, tag:garden and file:notes/",
+    "SEARCH_JOURNAL, tag:garden and file:days/"
   })
   void theSearchIsSavedAsAViewOfItsKind(CommandId kind, String query) {
     withPond();

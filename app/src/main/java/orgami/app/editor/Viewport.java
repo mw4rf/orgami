@@ -1230,6 +1230,17 @@ final class Viewport extends Region {
     return -1;
   }
 
+  /** The line of a title whose state is under a point, or -1. */
+  int taskAt(double x, double y) {
+    refresh();
+    for (RowView row : shown) {
+      if (row.isOnTask(x - row.getLayoutX(), y - row.getLayoutY())) {
+        return row.line();
+      }
+    }
+    return -1;
+  }
+
   /** The horizontal place of the caret in its line, for {@link #vertically}. */
   double caretX() {
     refresh();
@@ -1371,6 +1382,9 @@ final class Viewport extends Region {
       }
       if (view.sign() != null) {
         children.add(view.sign());
+      }
+      if (view.task() != null) {
+        children.add(view.task());
       }
       children.addAll(view.pictureNodes());
     }

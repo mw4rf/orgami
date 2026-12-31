@@ -28,6 +28,14 @@ public sealed interface PageRequest {
   /** To go to the page of a day that the text names by a timestamp. */
   record GoToDay(LocalDate day) implements PageRequest {}
 
+  /** To mark the task of a heading done, or to open it again. */
+  record Mark(EntryInfo entry) implements PageRequest {
+    @Override
+    public String toString() {
+      return "Mark[]";
+    }
+  }
+
   /**
    * To edit the text.
    *

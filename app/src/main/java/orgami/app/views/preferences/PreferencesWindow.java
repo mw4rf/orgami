@@ -356,6 +356,15 @@ public final class PreferencesWindow {
     }
   }
 
+  /** Shows a setting by its key, with the keyboard in it. The window must be open. */
+  public void show(PreferencePath key) {
+    if (isSearching()) {
+      navigation.clearSearch();
+      showPage();
+    }
+    settings.stream().filter(setting -> setting.isAt(key)).findFirst().ifPresent(this::open);
+  }
+
   /** What one section changes may be in others: a new keyword has settings, a name is in a list. */
   private void refresh() {
     cards.stream().flatMap(card -> card.parts().stream()).forEach(Section::refresh);

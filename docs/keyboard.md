@@ -47,6 +47,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Results: Tasks | none | `search-tasks` |
 | Results: Notes | none | `search-notes` |
 | Results: Links | none | `search-links` |
+| Search the Journal | none | `search-journal` |
 | Rename Tag… | none | `rename-tag` |
 | Merge Tag… | none | `merge-tag` |
 | Remove Tag… | none | `remove-tag` |
@@ -137,12 +138,14 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Go to Today | `Cmd-T` | `go-today` |
 | Go to Date… | none | `go-to-date` |
 | Show the Small Month | none | `show-small-month` |
+| Show the Journal by Day | none | `show-journal-day` |
+| Show All Days of the Journal | none | `show-journal-all` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
 | Back | none | `place-back` |
 | Forward | none | `place-forward` |
 | Open Today’s Note | none | `open-daily-note` |
-| Add to Today’s Note… | none | `add-to-daily-note` |
+| Add to the Note of the Day… | none | `add-to-daily-note` |
 | Open This Week’s Note | none | `open-weekly-note` |
 | Open This Month’s Note | none | `open-monthly-note` |
 | Open This Year’s Note | none | `open-yearly-note` |
@@ -294,7 +297,8 @@ read. It has these keys in each of them. In a day of the month, writing goes to 
 While you write, the keys are those of [the note editor](#the-note-editor). In a paragraph that is cut into
 lines in the file, Up, Down, Home and End go by the lines that you see. `Ctrl-A` and `Ctrl-E`, on a Mac or
 with the keys `"emacs"`, go by those of the file. With the keys `"vim"`, Escape goes back
-to the normal mode: leave the text with the pencil.
+to the normal mode: leave the text with the pencil. The first key on the pale page of a day without a note
+is a key of the normal mode too: `i` or `a`, then the text.
 
 At the top right of the page are buttons for a task, a box, a heading, a list item, a link, a date and the
 time. A click leaves the caret where it is. From the text, `Ctrl-Tab` goes to them, Tab and Shift-Tab from one
@@ -326,14 +330,15 @@ the day.
 
 ## In the Journal
 
-Tab goes from the week to the lines of the day, then to the page and to the rows under it. Enter or Space
-opens a row.
+Tab goes from the week to the lines of the day, then to the week, the month, the year and the menu above the
+note, to the note, to the field **Add an entry…** and to the rows under it. Enter or Space opens a row.
 
 Show the Small Month opens a month beside the week, to go to any day. Go to Date… asks for a day, on
 every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
 field, Enter goes there, and Escape changes nothing.
 
-Back and Forward go through the days that you have seen here, however you came to them. They have no
+Back and Forward go through the days that you have seen here, however you came to them. With **All**, below,
+they come back to the days one under another where you left them; to scroll is no step. They have no
 shortcut at first. You can give them one in the preferences, or run them from the command palette.
 
 | Key | Effect |
@@ -349,7 +354,22 @@ shortcut at first. You can give them one in the preferences, or run them from th
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
 | Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
 | Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
+| Enter, Space | On the box or the ring of a heading of the note: mark the task done, or open it again |
+| Any character | On the pale page of a day without a note: create the note and write in it |
+| Enter, Escape | In **Add an entry…**: add the text to the note; go back to the note |
 | Escape | On the page of a line: back to the note of the day. In the lines of the day: close the line that is open, then the same, then select no line. In the text: save, and go back to reading |
+
+With **All**, which Show All Days of the Journal chooses, the days are one under another:
+
+| Key | Effect |
+|---|---|
+| Left, Right, Page Up, Page Down | In the row above: another month that has notes |
+| Up, Down, Page Up, Page Down, Home, End | In the days: scroll |
+| Tab, Shift-Tab | In the days: the next date, box, section or link in sight, or the one before. After the last one, Tab leaves the days |
+| Control-Tab | Leave the days at once |
+| Enter | On a date: write the note of the day, on its page. On a link: follow it |
+| Space | On a box: check it or empty it |
+| Left, Right | On a section: fold it, unfold it |
 
 ## In the Wiki
 
