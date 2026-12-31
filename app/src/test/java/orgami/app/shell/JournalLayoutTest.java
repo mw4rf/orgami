@@ -175,9 +175,25 @@ class JournalLayoutTest {
     HeadlessFx.awaitLayout(scene);
   }
 
+  private void awaitJournal() {
+    HeadlessFx.waitUntil(
+        "journal", () -> isInSight(workbench.journalView()) && workbench.journalView().isReady());
+    HeadlessFx.awaitLayout(scene);
+  }
+
   private void awaitNote() {
-    HeadlessFx.waitUntil("note", () -> isInSight(workbench.notes().node()));
-    awaitList(workbench.dayPage().agenda().list());
+    awaitJournal();
+    HeadlessFx.waitUntil("note", () -> "2026-12-02.org".equals(text(".status-file")));
+    awaitJournal();
+  }
+
+  /** The day of the Journal, as its page says it. */
+  private String day() {
+    return text(".day-column-weekday")
+        + " "
+        + text(".day-column-number")
+        + " "
+        + text(".day-column-month");
   }
 
   private void awaitCalendar(Period.Kind kind) {
@@ -249,7 +265,7 @@ class JournalLayoutTest {
     awaitNote();
     assertEquals(Layout.JOURNAL, session.stateProperty().get().preferences().ui().layout());
     assertEquals(List.of("Journal"), current());
-    assertEquals("Today, Wednesday 2 December 2026", text(".page-title"));
+    assertEquals("Wednesday 2 December 2026", day());
     assertEquals("2026-12-02.org", text(".status-file"));
     assertEquals("Saved", text(".status-text"));
     assertEquals(null, fx(() -> scene.lookup(".window-header")));
@@ -259,17 +275,18 @@ class JournalLayoutTest {
   }
 
   @Test
-  void withoutNotesOfDaysTheJournalIsTheListOfTheDay() {
+  void withoutNotesOfDaysTheJournalHasTheLinesOfTheDayOnly() {
     preferences("", false);
     open(WindowState.DEFAULT, 1000, 700);
-    awaitList(workbench.list().list());
+    awaitJournal();
+    assertFalse(fx(() -> workbench.journalView().lines().orElseThrow().entries().isEmpty()));
     assertEquals(List.of("Journal"), current());
     assertEquals("", text(".status-file"));
     assertEquals("", text(".status-text"));
     run(CommandId.SHOW_AGENDA);
     awaitCalendar(Period.Kind.WEEK);
     run(CommandId.SHOW_JOURNAL);
-    assertTrue(fx(() -> isInSight(workbench.list().list())));
+    awaitJournal();
     assertEquals(List.of("Journal"), current());
   }
 
@@ -313,18 +330,19 @@ class JournalLayoutTest {
     awaitNote();
     assertEquals(List.of("Journal"), current());
     run(CommandId.GO_BACK);
-    assertEquals("Yesterday, Tuesday 1 December 2026", text(".page-title"));
+    awaitJournal();
+    assertEquals("Wednesday 25 November 2026", day());
     assertEquals(List.of("Journal"), current());
     run(CommandId.SHOW_JOURNAL);
     awaitNote();
-    assertEquals("Today, Wednesday 2 December 2026", text(".page-title"));
+    assertEquals("Wednesday 2 December 2026", day());
   }
 
   @Test
   void theLineUnderThePageSaysWhatBecameOfTheText() {
     open();
     Path note = files.root().resolve("days/2026-12-02.org");
-    HeadlessFx.run(() -> workbench.notes().editor().requestFocus());
+    run(CommandId.OPEN_IN_EDITOR);
     HeadlessFx.run(() ->
         Event.fireEvent(
             scene.getFocusOwner(),

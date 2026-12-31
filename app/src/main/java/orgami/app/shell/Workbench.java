@@ -46,6 +46,9 @@ import orgami.app.controls.SideColumn;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
+import orgami.app.journal.JournalPage;
+import orgami.app.journal.PageRequest;
+import orgami.app.journal.PageSubject;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
@@ -108,6 +111,7 @@ import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.links.Backlinks;
 import orgami.engine.links.FileMove;
 import orgami.engine.links.Resolution;
 import orgami.engine.notes.NoteWriter;
@@ -158,6 +162,9 @@ public final class Workbench {
 
   /** The page of the note of a day. */
   private record DayNote(LocalDate day) implements Place {}
+
+  /** The page of the tab Journal, on a day: it has the list and the note of the day. */
+  private record Journal(LocalDate day) implements Place {}
 
   /** The calendar, which keeps how much it shows and the date. */
   private record Calendar() implements Place {}
@@ -243,6 +250,14 @@ public final class Workbench {
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
   private final SystemEventActions systemEvents;
+  private final JournalPage journalPage;
+  private final PageActions pageActions;
+
+  /** Whether the text that is edited is in the place of the page of the Journal. */
+  private boolean inPane;
+
+  /** Whether the Journal shows the page of a note while no line is selected. */
+  private final BooleanProperty onNotePage = new SimpleBooleanProperty();
 
   /** The list, below the note of the day when it is that of a day. */
   private final VBox listPage;
@@ -430,6 +445,8 @@ public final class Workbench {
     backlinks.setOnFound(() -> {
       if (place instanceof Links) {
         showLinks();
+      } else if (isOnJournal()) {
+        journalPage().showLinks();
       }
     });
     this.calendar =
@@ -473,6 +490,17 @@ public final class Workbench {
     calendar.setEvents(systemEvents);
     column.setEvents(systemEvents);
     dayPage.setEvents(systemEvents);
+    this.pageActions =
+        new PageActions(
+            session.writer(), actions, links, window.banners(), () -> state, this::read);
+    this.journalPage =
+        new JournalPage(
+            background,
+            messages,
+            window.commands(),
+            () -> LocalDateTime.now(session.clock()),
+            journalOwner());
+    journalPage.setEvents(systemEvents);
     this.searchBox = new QueryBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -822,7 +850,9 @@ public final class Workbench {
       return Optional.empty();
     }
     if (place instanceof Editing(Place before)) {
-      return notes.file().filter(this::isNote).isPresent() ? Optional.of(Tab.WIKI) : tabOf(before);
+      return journalDay().isEmpty() && notes.file().filter(this::isNote).isPresent()
+          ? Optional.of(Tab.WIKI)
+          : tabOf(before);
     }
     return tabOf(place);
   }
@@ -840,10 +870,14 @@ public final class Workbench {
     window.showTab(tab());
     boolean text = shown == notes.node() || shown == dayPage.node();
     window.showFile(shownFile());
-    window.showText(text ? notes.textProperty().get() : TextState.NONE);
+    window.showText(
+        text || isOnJournal() && place instanceof Editing
+            ? notes.textProperty().get()
+            // A page is read from its file.
+            : isOnJournal() && journalPage.file().isPresent() ? TextState.SAVED : TextState.NONE);
   }
 
-  // The tab Journal. M12-T05 replaces its page.
+  // The tab Journal.
 
   private void openJournal() {
     Place today = journal();
@@ -856,11 +890,234 @@ public final class Workbench {
 
   /** Returns the page that a window with tabs starts with. */
   private Place journal() {
-    return notebook.dailyProperty().get() ? new DayNote(state.today()) : new Day(state.today());
+    return new Journal(state.today());
   }
 
   private static boolean isJournal(Place page) {
-    return page instanceof DayNote || page instanceof Day;
+    return page instanceof Journal;
+  }
+
+  /** The list and the note of a day are one page in a window with tabs, and two in the others. */
+  private Place fitted(Place page) {
+    boolean tabs = window.hasTabs().get();
+    return switch (page) {
+      case Day(LocalDate day) when tabs -> new Journal(day);
+      case DayNote(LocalDate day) when tabs -> new Journal(day);
+      case Journal(LocalDate day) when !tabs ->
+          notebook.dailyProperty().get() ? new DayNote(day) : new Day(day);
+      case Editing(Place before) -> new Editing(fitted(before));
+      default -> page;
+    };
+  }
+
+  /** Has the place fit the layout, which may be another one since. */
+  private void fitPlace() {
+    Place fitting = fitted(place);
+    if (place instanceof DayNote && fitting instanceof Journal && notes.isOpen()) {
+      if (notes.isUnsaved()) {
+        // What is typed stays, in the place of the page.
+        inPane = true;
+        fitting = new Editing(fitting);
+      } else {
+        notes.close();
+      }
+    }
+    place = fitting;
+  }
+
+  /** Whether the page of the Journal is in sight, or the editor in it. */
+  private boolean isOnJournal() {
+    return shown != null && shown == journalPage();
+  }
+
+  /** For what is made before the page. */
+  private JournalPage journalPage() {
+    return journalPage;
+  }
+
+  /** The day of the Journal, whose page may have the editor in it. */
+  private Optional<LocalDate> journalDay() {
+    Place page = inPane && place instanceof Editing(Place before) ? before : place;
+    return page instanceof Journal(LocalDate day) ? Optional.of(day) : Optional.empty();
+  }
+
+  /**
+   * @param editor what is in the place of the page
+   */
+  private void showJournal(LocalDate day, Optional<Node> editor) {
+    lastPage = new Journal(day);
+    calendar.go(calendar.kind(), day);
+    month.goTo(day);
+    if (calendarSeen) {
+      window
+          .shownProperty()
+          .set(Optional.of(new WindowState.ShownCalendar(calendar.kind(), day, state.today())));
+    }
+    journalPage.show(day, filter, state, editor);
+    show("", null, journalPage);
+  }
+
+  private JournalPage.Owner journalOwner() {
+    return new JournalPage.Owner() {
+      @Override
+      public void goTo(LocalDate day) {
+        goToDay(day);
+      }
+
+      @Override
+      public void leave(Runnable then) {
+        leaveNote(() -> {
+          then.run();
+          showPage();
+        });
+      }
+
+      @Override
+      public void selected() {
+        if (isOnJournal()) {
+          updateSelected();
+          showLine();
+        }
+      }
+
+      @Override
+      public void toggle(EntryInfo entry) {
+        actions.toggle(List.of(entry));
+      }
+
+      @Override
+      public void edit(EntryInfo entry) {
+        if (ready.get() && actions.available().get()) {
+          editEntry(entry);
+        }
+      }
+
+      @Override
+      public void showMenu(EntryInfo entry, Node beside) {
+        actions.showMenu(entry, beside);
+      }
+
+      @Override
+      public void showEvent(SystemEvent event, Node beside) {
+        systemEvents.show(event, beside);
+      }
+
+      @Override
+      public JournalPage.Note note(LocalDate day, SessionState now) {
+        if (!notebook.dailyProperty().get()) {
+          return new JournalPage.Note.None();
+        }
+        return switch (notebook.ofDay(day, now).orElseThrow()) {
+          case NotebookActions.OfDay.There there ->
+              new JournalPage.Note.There(
+                  there
+                      .passage()
+                      .entry()
+                      .<PageSubject>map(PageSubject.OfEntry::new)
+                      .orElseGet(() -> new PageSubject.OfFile(there.passage().path())));
+          case NotebookActions.OfDay.Missing _ -> new JournalPage.Note.Missing();
+          case NotebookActions.OfDay.Refused(String reason) -> new JournalPage.Note.Refused(reason);
+        };
+      }
+
+      @Override
+      public void createNote(LocalDate day) {
+        notebook.createDay(
+            day,
+            () -> {
+              if (place.equals(new Journal(day)) && journalPage.entry().isEmpty()) {
+                editPage(OptionalInt.empty());
+              }
+            });
+      }
+
+      @Override
+      public void request(PageRequest request) {
+        Optional<Path> of = journalPage.file();
+        switch (request) {
+          case PageRequest.Toggle(var box) -> of.ifPresent(path -> pageActions.toggle(path, box));
+          case PageRequest.Follow link -> of.ifPresent(path -> pageActions.follow(path, link));
+          case PageRequest.Edit(int offset) -> editPage(OptionalInt.of(offset));
+          case PageRequest.Fold _ -> {}
+        }
+      }
+
+      @Override
+      public void open(Path path, Optional<EntryInfo> entry) {
+        Workbench.this.goTo(path, entry);
+      }
+
+      @Override
+      public Optional<Backlinks> backlinks(WorkspaceContent content) {
+        return backlinks.found(content);
+      }
+    };
+  }
+
+  /** Goes where a link of a page leads, to read it there. */
+  private void read(Resolution.Found target, String said) {
+    leaveNote(() -> {
+      goTo(target.file(), target.entry());
+      pageActions.tell(said);
+    });
+  }
+
+  /**
+   * Puts the editor in the place of the page of the Journal.
+   *
+   * @param at the place in the text of the file where the cursor goes
+   */
+  private void editPage(OptionalInt at) {
+    if (!actions.available().get()) {
+      return;
+    }
+    switch (journalPage.pane().asked().orElse(null)) {
+      case null -> {}
+      case PageSubject.OfFile(Path path) ->
+          state
+              .content()
+              .outline(path)
+              .map(Passage::wholeFile)
+              .ifPresent(passage -> {
+                edit(passage, true);
+                at.ifPresent(offset -> notes.editor().moveTo(passage.offsetOf(offset)));
+              });
+      case PageSubject.OfEntry(EntryInfo page) ->
+          actions.whenSettled(
+              page,
+              entry ->
+                  CaptureForm.follow(entry, state.content())
+                      .ifPresent(now -> {
+                        recentEntries.opened(now.info());
+                        Passage passage = Passage.subtree(now);
+                        edit(passage, true);
+                        // The entry may have moved in its file since the page was read.
+                        int moved = start(now.info()) - start(page);
+                        at.ifPresent(
+                            offset -> notes.editor().moveTo(passage.offsetOf(offset + moved)));
+                      }));
+    }
+  }
+
+  /** Whether the page of the Journal is that of a text. */
+  private boolean isOnPage(Passage passage) {
+    return isOnJournal()
+        && place instanceof Journal
+        && journalPage
+            .pane()
+            .asked()
+            .filter(page -> page.file().equals(passage.path()))
+            .filter(page ->
+                page.ofEntry()
+                    .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), state.content()))
+                    .map(one -> start(one.info()))
+                    .equals(passage.entry().map(Workbench::start)))
+            .isPresent();
+  }
+
+  /** The page of the tab Journal. */
+  JournalPage journalView() {
+    return journalPage;
   }
 
   // The tab Agenda. M12-T08 replaces its page.
@@ -1010,6 +1267,7 @@ public final class Workbench {
           case Calendar _ -> calendar.date();
           case Day(LocalDate day) -> day;
           case DayNote(LocalDate day) -> day;
+          case Journal(LocalDate day) -> day;
           default -> state.today();
         };
     leaveNote(() -> showCalendar(kind, date));
@@ -1075,6 +1333,8 @@ public final class Workbench {
         () -> {
           if (place instanceof DayNote) {
             focusContent();
+          } else if (window.hasTabs().get()) {
+            openDayPage(journalDay().orElseGet(calendar::date));
           } else {
             leaveNote(() ->
                 goAndFocus(
@@ -1122,12 +1382,20 @@ public final class Workbench {
 
   /** Whether the commands are for the text of a note, and not for a list. */
   private boolean isInText() {
-    return shown == notes.node() || shown == dayPage.node() && inDayNote && notes.isOpen();
+    return shown == notes.node()
+        || shown == dayPage.node() && inDayNote && notes.isOpen()
+        || isOnJournal() && place instanceof Editing;
   }
 
   /** Shows the page of the note of a day, which creates nothing by itself. */
   private void openDayPage(LocalDate day) {
-    if (place.equals(new DayNote(day))) {
+    if (window.hasTabs().get()) {
+      leaveNote(() -> {
+        journalPage.selectNone();
+        go(new Journal(day));
+        journalPage.pane().focusPage();
+      });
+    } else if (place.equals(new DayNote(day))) {
       focusContent();
     } else {
       goAndFocus(new DayNote(day));
@@ -1147,7 +1415,7 @@ public final class Workbench {
 
   /** Goes to a day in the calendar or on the page of notes if it is shown, else to its list. */
   private void goToDay(LocalDate day) {
-    if (place.equals(new DayNote(day))) {
+    if (place.equals(new DayNote(day)) || place.equals(new Journal(day))) {
       month.goTo(day);
     } else {
       leaveNote(() -> showDay(day));
@@ -1169,6 +1437,8 @@ public final class Workbench {
       goToDay(day.plusDays(periods));
     } else if (place instanceof DayNote(LocalDate day)) {
       goToDay(day.plusDays(periods));
+    } else if (journalDay().isPresent()) {
+      goToDay(journalDay().get().plusWeeks(periods));
     } else {
       calendar.step(periods);
       go(place);
@@ -1298,6 +1568,8 @@ public final class Workbench {
       }
     } else if (shown == dayPage.node()) {
       dayPage.agenda().showEvents();
+    } else if (isOnJournal()) {
+      journalPage.showEvents();
     }
   }
 
@@ -1430,7 +1702,9 @@ public final class Workbench {
     commands.on(
         CommandId.OPEN_IN_EDITOR,
         () -> {
-          if (selected.get().isEmpty()) {
+          if (isOnJournal()) {
+            editPage(OptionalInt.empty());
+          } else if (selected.get().isEmpty()) {
             state
                 .content()
                 .outline(((File) place).path())
@@ -1446,9 +1720,12 @@ public final class Workbench {
             .and(editing.not())
             .and(
                 Bindings.createBooleanBinding(
-                    () -> selected.get().size() == 1 || selected.get().isEmpty() && outlined.get(),
+                    () ->
+                        selected.get().size() == 1
+                            || selected.get().isEmpty() && (outlined.get() || onNotePage.get()),
                     selected,
-                    outlined)),
+                    outlined,
+                    onNotePage)),
         messages.text("palette.reason.no-entry"));
     actions
         .inspector()
@@ -1530,7 +1807,15 @@ public final class Workbench {
 
   /** Opens a part of a file in the place of what is shown. */
   void edit(Passage passage) {
+    edit(passage, isOnPage(passage));
+  }
+
+  /**
+   * @param onPage whether it is what the page of the Journal shows, whose place it takes
+   */
+  private void edit(Passage passage, boolean onPage) {
     leaveNote(() -> {
+      inPane = onPage && place instanceof Journal;
       saved = null;
       searchBox.stop();
       notes.open(passage, state);
@@ -1564,6 +1849,13 @@ public final class Workbench {
   }
 
   private void closeNote() {
+    if (journalDay().isPresent()) {
+      leaveNote(() -> {
+        showPage();
+        journalPage.pane().focusPage();
+      });
+      return;
+    }
     if (place instanceof DayNote(LocalDate day)) {
       if (notes.isOpen()) {
         goAndFocus(lastPage instanceof Day ? new Day(day) : lastPage);
@@ -1586,7 +1878,7 @@ public final class Workbench {
   }
 
   private void toggleDone() {
-    if (editing.get()) {
+    if (editing.get() || isOnJournal()) {
       actions.toggle(selected.get());
     } else if (isOnCalendar()) {
       actions.handle(new RowIntent.ToggleDone(calendar.selectedRows()), list.list());
@@ -1599,7 +1891,9 @@ public final class Workbench {
   private Node row() {
     return editing.get()
         ? notes.node()
-        : isOnCalendar() ? calendar.selectedNode() : shownList().leadRow().orElse(shownList());
+        : isOnJournal()
+            ? journalPage.selectedNode()
+            : isOnCalendar() ? calendar.selectedNode() : shownList().leadRow().orElse(shownList());
   }
 
   private void implementDates(Commands commands) {
@@ -1692,10 +1986,17 @@ public final class Workbench {
 
   /** The same, unless the entries are selected in a calendar. */
   private Optional<AgendaListView> listInSight() {
-    return isOnCalendar() ? Optional.empty() : Optional.of(shownList());
+    return isOnCalendar() || isOnJournal() ? Optional.empty() : Optional.of(shownList());
   }
 
   private void updateSelected() {
+    onNotePage.set(
+        isOnJournal() && journalPage.entry().isEmpty() && journalPage.file().isPresent());
+    if (isOnJournal() && !isInText()) {
+      selected.set(journalPage.entry().stream().toList());
+      file.set(journalPage.file());
+      return;
+    }
     if (isInText()) {
       selected.set(notes.entry().stream().toList());
       file.set(notes.file());
@@ -1738,7 +2039,9 @@ public final class Workbench {
   boolean isComplete() {
     return state.phase() instanceof Ready
         && sidebarReady
-        && (shown == listPage && list.list().statusProperty().get() == AgendaListView.Status.READY
+        && (isOnJournal() && journalPage.isReady()
+            || shown == listPage
+                && list.list().statusProperty().get() == AgendaListView.Status.READY
             || shown == dayPage.node()
                 && dayPage.agenda().list().statusProperty().get() == AgendaListView.Status.READY
             || shown == calendarPage
@@ -1752,6 +2055,7 @@ public final class Workbench {
   /** Whether something of the window could not be made; the log says what. */
   boolean hasFailed() {
     return failures > 0
+        || journalPage.hasFailed()
         || calendar.statusProperty().get() == CalendarPage.Status.FAILED
         || Stream.of(
                 list.list(),
@@ -1829,6 +2133,7 @@ public final class Workbench {
     return switch (place) {
       case File(Path path) -> Optional.of(path);
       case Editing _, DayNote _ -> notes.file();
+      case Journal _ -> journalPage.file();
       default -> Optional.empty();
     };
   }
@@ -1918,7 +2223,7 @@ public final class Workbench {
         place = after.firstLaunch() ? new Found() : begun ? remembered() : begin();
         begun = true;
         lastList = place instanceof View ? place : new Start();
-        lastPage = place instanceof Calendar ? place : lastList;
+        lastPage = place instanceof Calendar || place instanceof Journal ? place : lastList;
         filter = Filter.NONE.with(window.tagsProperty().get());
         if (hasNews()) {
           place = new Problems();
@@ -2237,7 +2542,9 @@ public final class Workbench {
 
   /** The same for a day of the small month. */
   private void chooseDay(LocalDate day) {
-    if (window.closeSidebarDrawer() && !place.equals(new DayNote(day))) {
+    if (window.closeSidebarDrawer()
+        && !place.equals(new DayNote(day))
+        && !place.equals(new Journal(day))) {
       leaveNote(() -> {
         showDay(day);
         focusContent();
@@ -2281,7 +2588,7 @@ public final class Workbench {
       keepTags();
       return;
     }
-    if (place instanceof DayNote) {
+    if (place instanceof DayNote || place instanceof Journal) {
       showPage();
     } else {
       go(lastPage);
@@ -2450,6 +2757,12 @@ public final class Workbench {
       } else {
         dayPage.agenda().list().requestFocus();
       }
+    } else if (isOnJournal()) {
+      if (place instanceof Editing) {
+        notes.editor().requestFocus();
+      } else {
+        journalPage.focusLines();
+      }
     } else if (shown == linkMap.node()) {
       linkMap.focus();
     } else if (shown == diagnostics.node()) {
@@ -2465,6 +2778,9 @@ public final class Workbench {
 
   private void showPage() {
     pageSlot.cancel();
+    if (state.phase() instanceof Ready) {
+      fitPlace();
+    }
     if (place instanceof DayNote(LocalDate day)
         && state.phase() instanceof Ready
         && !notebook.dailyProperty().get()
@@ -2509,7 +2825,7 @@ public final class Workbench {
     boolean hasDays = isReady && !state.content().files().isEmpty();
     dated.set(
         hasDays && (place instanceof Calendar || place instanceof Day)
-            || isReady && place instanceof DayNote);
+            || isReady && (place instanceof DayNote || isOnJournal()));
     inCalendar.set(hasDays && place instanceof Calendar);
     besideColumn.set(inCalendar.get() && hasPlacesForEntries());
     mark();
@@ -2520,7 +2836,11 @@ public final class Workbench {
     if (place instanceof Editing(Place before)) {
       notes.follow(state);
       if (notes.isOpen()) {
-        show("", null, notes.node());
+        if (journalDay().isPresent()) {
+          showJournal(journalDay().get(), Optional.of(notes.node()));
+        } else {
+          show("", null, notes.node());
+        }
         return;
       }
       place = before;
@@ -2528,6 +2848,12 @@ public final class Workbench {
     // The first note may be the first file.
     if (place instanceof DayNote(LocalDate day)) {
       showDayNote(day);
+      return;
+    }
+    if (place instanceof Journal(LocalDate day)
+        && state.content().files().isEmpty()
+        && notebook.dailyProperty().get()) {
+      showJournal(day, Optional.empty());
       return;
     }
     if (state.content().files().isEmpty()) {
@@ -2540,7 +2866,7 @@ public final class Workbench {
       return;
     }
     if (place instanceof Problems && !hasNews() && state.preferenceProblems().isEmpty()) {
-      place = afterProblems();
+      place = fitted(afterProblems());
     }
     switch (place) {
       case Start _ -> showView(views().getFirst());
@@ -2556,6 +2882,7 @@ public final class Workbench {
         list.show(DayView.request(day, filter, state));
         show(filtered(new DateWords(messages, state.today()).title(day)), listPage);
       }
+      case Journal(LocalDate day) -> showJournal(day, Optional.empty());
       case Calendar _ -> {
         lastPage = place;
         calendarSeen = true;
@@ -2769,7 +3096,7 @@ public final class Workbench {
   private void show(String title, CommandId kind, Node node) {
     window.showTitle(title, kind);
     window.showWidth(
-        node == calendarPage && calendar.kind() != Period.Kind.LIST
+        node == calendarPage && calendar.kind() != Period.Kind.LIST || node == journalPage
             ? MainWindow.PageWidth.WHOLE
             : MainWindow.PageWidth.TEXT);
     // A node that is put back would lose the focus and be styled again.
@@ -2779,7 +3106,8 @@ public final class Workbench {
       window.showContent(title, kind, node);
     }
     boolean narrowed =
-        Stream.of(listPage, search.node(), calendarPage, dayPage.node()).anyMatch(node::equals);
+        Stream.of(listPage, search.node(), calendarPage, dayPage.node(), journalPage)
+            .anyMatch(node::equals);
     filterLine.show(narrowed ? filter.tags() : TagFilter.NONE);
     listed.set(node == listPage);
     searching.set(node == search.node());
@@ -2823,7 +3151,14 @@ public final class Workbench {
                   keys.add(new SidebarItem.BadFolder(problem.path(), SidebarItem.Section.FILES));
                   keys.add(new SidebarItem.BadFolder(problem.path(), SidebarItem.Section.NOTES));
                 });
-        case Editing _ -> notes.file().ifPresent(path -> markFile(keys, path));
+        case Journal(LocalDate chosen) -> {
+          day = chosen;
+          journalPage.file().ifPresent(path -> markFile(keys, path));
+        }
+        case Editing _ -> {
+          day = journalDay().orElse(null);
+          notes.file().ifPresent(path -> markFile(keys, path));
+        }
         case Start _, Found _, Search _, Diagnostics _, Links _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);

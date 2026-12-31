@@ -257,6 +257,20 @@ In the hours, a move is written when you let go of `Alt`. Escape cancels it.
 While a new entry is drawn, the arrows alone move it by a quarter of an hour or by a day, and Page Up and
 Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new entry. Escape gives up.
 
+## In the Journal
+
+Tab goes from the week to the lines of the day, then to the page and to what links to it.
+
+| Key | Effect |
+|---|---|
+| Left, Right | In the week: another day |
+| Page Up, Page Down | In the week: the week before or after, as the commands Previous and Next |
+| Home | In the week: today |
+| Up, Down, Home, End | In the lines of the day: select a line, whose page is then shown |
+| Space | In the lines of the day: Mark Done. On a box of the page: check it or empty it |
+| Enter | In the lines of the day: edit the text of the line. On the page: follow the link, fold the section, else edit the text |
+| Escape | In the lines of the day: back to the note of the day. In the editor: save, and show the page again |
+
 ## Elsewhere in the window
 
 | Where | Keys |

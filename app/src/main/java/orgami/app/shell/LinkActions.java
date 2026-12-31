@@ -203,6 +203,20 @@ final class LinkActions implements LinkCommands {
 
   @Override
   public void follow(Passage passage, String typed, LinkText link, Consumer<String> tell) {
+    follow(passage, typed, link, tell, goTo);
+  }
+
+  /**
+   * Does the same for a link that is read on a page.
+   *
+   * @param destination goes to a place of the files, and says something there unless it is empty
+   */
+  void follow(
+      Passage passage,
+      String typed,
+      LinkText link,
+      Consumer<String> tell,
+      BiConsumer<Found, String> destination) {
     Preferences preferences = state().preferences();
     AttachedFile rule = AttachedFile.of(state());
     LinkedFiles files =
@@ -223,7 +237,7 @@ final class LinkActions implements LinkCommands {
         followed -> {
           switch (followed.resolution()) {
             case Found place ->
-                goTo.accept(
+                destination.accept(
                     place,
                     followed
                         .other()

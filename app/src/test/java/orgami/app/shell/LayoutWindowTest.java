@@ -809,9 +809,16 @@ class LayoutWindowTest {
     openOutline();
     page(audit, "outline");
     run(CommandId.SHOW_DAY_NOTE);
-    // A day without an entry: the list beside the note is empty.
-    awaitAnyList(workbench.dayPage().agenda().list());
-    assertEquals(0, fx(() -> workbench.dayPage().agenda().list().listProperty().get().size()));
+    // A day without an entry: what is beside the note is empty.
+    if (layout == Layout.JOURNAL) {
+      HeadlessFx.waitUntil(
+          "journal",
+          () -> workbench.journalView().getScene() != null && workbench.journalView().isReady());
+      assertEquals(0, fx(() -> workbench.journalView().lines().orElseThrow().entries().size()));
+    } else {
+      awaitAnyList(workbench.dayPage().agenda().list());
+      assertEquals(0, fx(() -> workbench.dayPage().agenda().list().listProperty().get().size()));
+    }
     page(audit, "day note");
     AccessibilityBaseline.check(layout.word(), audit);
   }
