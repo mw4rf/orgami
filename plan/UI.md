@@ -301,7 +301,9 @@ and the one above disagree, this one holds.
   entries its dot, today its mark. The button of the small month opens the month in a
   popover, with the same marks, to go to any day; Go to Date… asks for a day in words or
   figures. A line of the column dragged onto a cell is given that day (the write of
-  Schedule). Back and Forward (Previous and Next Place) walk the days that were shown.
+  Schedule). Previous and Next (`go-back`, `go-forward`) are the period before and after,
+  a week for the days, as since M12; Back and Forward (`place-back`, `place-forward`,
+  M14-T12) walk the places that were shown in the Journal.
   As built (M14-T13): the marks of the row and of the popover follow the filter and the
   choice of counting closed entries, as those of the sidebar do; `ui.sidebar.month_marks`
   governs the month of the sidebar only. There is no mark of a note when daily notes are
@@ -402,6 +404,13 @@ and the one above disagree, this one holds.
   record, `LAST_REPEAT`. The text of a note in a logbook counts, and so does `CREATED`.
   What the note of the day holds itself is never listed. On this day has the notes of
   leap years only on 29 February.
+  As built (M14-T12): the two lists replace Links to here for the note of the day, and
+  are there for a day without a note too, which has links and dates but no mentions. The
+  kinds have a small head when more than one has rows; ten rows of each, then Show all
+  (N), and `links.shown` at most. The date or the link stays whole in a line that is
+  shortened around it. An entry with a date opens on its day, one without in its file,
+  what is in the note of a day on that day, a note in the Wiki. The years are counted
+  from today. The page of an entry keeps Links to here.
 - **A link to a day.** A link by name whose name is a date, or the name that the file of
   a day has, leads to the Journal on that day, in both modes of the daily notes, whether
   the note exists or not; it never offers to create a note of the Wiki. A click on a date
