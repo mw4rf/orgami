@@ -111,6 +111,7 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.links.FileMove;
 import orgami.engine.links.Resolution;
 import orgami.engine.notes.NoteWriter;
+import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
 import orgami.engine.preferences.NotePeriod;
@@ -292,6 +293,9 @@ public final class Workbench {
 
   /** Above what the filters apply to. */
   private final FilterLine filterLine;
+
+  /** Whether the calendar has been shown, so that the tab of the agenda goes back to it. */
+  private boolean calendarSeen;
 
   private Filter filter = Filter.NONE;
 
@@ -547,6 +551,7 @@ public final class Workbench {
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
     implementCalendar(commands);
     implementDayNote(commands);
+    implementTabs(commands);
     String noOutline = messages.text("palette.reason.no-outline");
     commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined, noOutline);
     commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined, noOutline);
@@ -788,6 +793,123 @@ public final class Workbench {
       goAndFocus(new Calendar());
     });
   }
+
+  // --- The tabs of the journal layout ----------------------------------------
+  //
+  // Each tab has one page, and each page two methods below: one goes to it, one says whether a
+  // place is it. Nothing else in this class knows which page a tab has.
+
+  private void implementTabs(Commands commands) {
+    BooleanBinding noTabs = window.hasTabs().not();
+    String noFolder = messages.text("palette.reason.no-folder");
+    String otherLayout = messages.text("palette.reason.journal-only");
+    for (Tab tab : Tab.values()) {
+      Runnable page =
+          switch (tab) {
+            case JOURNAL -> this::openJournal;
+            case AGENDA -> this::openAgenda;
+            case WIKI -> this::openWiki;
+          };
+      commands.on(tab.command(), page, ready, noFolder);
+      commands.refuseWhile(tab.command(), noTabs, otherLayout);
+    }
+    notes.textProperty().addListener((_, _, _) -> showLine());
+  }
+
+  /** Returns the tab whose page is shown; none for the search, the problems and the like. */
+  private Optional<Tab> tab() {
+    if (!(state.phase() instanceof Ready)) {
+      return Optional.empty();
+    }
+    if (place instanceof Editing(Place before)) {
+      return notes.file().filter(this::isNote).isPresent() ? Optional.of(Tab.WIKI) : tabOf(before);
+    }
+    return tabOf(place);
+  }
+
+  private Optional<Tab> tabOf(Place page) {
+    return isJournal(page)
+        ? Optional.of(Tab.JOURNAL)
+        : isAgenda(page)
+            ? Optional.of(Tab.AGENDA)
+            : isWiki(page) ? Optional.of(Tab.WIKI) : Optional.empty();
+  }
+
+  /** Marks the tab of the page, and names its file in the line under it. */
+  private void showLine() {
+    window.showTab(tab());
+    boolean text = shown == notes.node() || shown == dayPage.node();
+    window.showFile(shownFile());
+    window.showText(text ? notes.textProperty().get() : TextState.NONE);
+  }
+
+  // The tab Journal. M12-T05 replaces its page.
+
+  private void openJournal() {
+    Place today = journal();
+    if (place.equals(today)) {
+      focusContent();
+    } else {
+      goAndFocus(today);
+    }
+  }
+
+  /** Returns the page that a window with tabs starts with. */
+  private Place journal() {
+    return notebook.dailyProperty().get() ? new DayNote(state.today()) : new Day(state.today());
+  }
+
+  private static boolean isJournal(Place page) {
+    return page instanceof DayNote || page instanceof Day;
+  }
+
+  // The tab Agenda. M12-T08 replaces its page.
+
+  private void openAgenda() {
+    if (place instanceof Calendar) {
+      focusContent();
+      return;
+    }
+    Period.Kind kind = calendarSeen ? calendar.kind() : Period.Kind.WEEK;
+    leaveNote(
+        () -> showCalendar(kind, place instanceof Day(LocalDate day) ? day : calendar.date()));
+  }
+
+  private static boolean isAgenda(Place page) {
+    return page instanceof Calendar;
+  }
+
+  // The tab Wiki. M12-T09 replaces its page.
+
+  private void openWiki() {
+    if (isWiki(place)) {
+      focusContent();
+      return;
+    }
+    Optional<Path> last =
+        window.placesProperty().get().recent().stream()
+            .map(KeptPlaces.Place::file)
+            .filter(path -> isNote(path) && state.content().files().containsKey(path))
+            .findFirst();
+    leaveNote(() -> {
+      if (last.isEmpty()) {
+        linkMap.open(Optional.empty());
+      }
+      goAndFocus(last.<Place>map(File::new).orElseGet(Links::new));
+    });
+  }
+
+  private boolean isWiki(Place page) {
+    return page instanceof Links || page instanceof File(Path path) && isNote(path);
+  }
+
+  /** Whether a file is in one of the folders of the notes. */
+  private boolean isNote(Path path) {
+    return Notes.folders(state.content().roots(), state.preferences().notes()).stream()
+        .anyMatch(path::startsWith);
+  }
+
+  // --- The entries beside the calendar ---------------------------------------
 
   private void implementColumn(Commands commands) {
     BooleanProperty wanted = window.entriesColumnProperty();
@@ -1702,6 +1824,15 @@ public final class Workbench {
     return captures;
   }
 
+  /** Returns the file that the page shows, if it is that of one. */
+  private Optional<Path> shownFile() {
+    return switch (place) {
+      case File(Path path) -> Optional.of(path);
+      case Editing _, DayNote _ -> notes.file();
+      default -> Optional.empty();
+    };
+  }
+
   private CaptureActions.Surroundings surroundings() {
     return new CaptureActions.Surroundings() {
       @Override
@@ -1719,11 +1850,7 @@ public final class Workbench {
 
       @Override
       public Optional<Path> shownFile() {
-        return switch (place) {
-          case File(Path path) -> Optional.of(path);
-          case Editing _, DayNote _ -> notes.file();
-          default -> Optional.empty();
-        };
+        return Workbench.this.shownFile();
       }
 
       @Override
@@ -1907,6 +2034,13 @@ public final class Workbench {
       case TODAY_BY_DAY -> {
         calendar.go(Period.Kind.DAY, state.today());
         yield new Calendar();
+      }
+      case JOURNAL -> {
+        if (window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last) {
+          calendarSeen = true;
+          calendar.go(last.kind(), state.today());
+        }
+        yield journal();
       }
     };
   }
@@ -2376,6 +2510,7 @@ public final class Workbench {
     inCalendar.set(hasDays && place instanceof Calendar);
     besideColumn.set(inCalendar.get() && hasPlacesForEntries());
     mark();
+    showLine();
   }
 
   private void showReady() {
@@ -2420,6 +2555,7 @@ public final class Workbench {
       }
       case Calendar _ -> {
         lastPage = place;
+        calendarSeen = true;
         keepCalendarInFrame();
         calendar.show(filter, state, window.closedEntriesProperty().get());
         showColumn();

@@ -1,0 +1,517 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static orgami.app.shell.EntryWindow.fx;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import javafx.event.Event;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Region;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import orgami.app.calendar.Period;
+import orgami.app.command.Command;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.controls.AgendaListView;
+import orgami.app.controls.ThreePanes;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
+import orgami.app.views.CalendarPage;
+import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.Layout;
+
+/** The window with the tabs, which is the one that the preferences ask for by saying nothing. */
+@ExtendWith(HeadlessFx.class)
+class JournalLayoutTest {
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
+
+  /** Invented. */
+  private static final String NOTE =
+      """
+      #+title: 2026-12-02
+      The ground was frozen this morning, and the birds were at the feeder before the sun was up.
+
+      * Garden club
+      - The pond gets a shallow side for the frogs, see [[file:../notes/pond.org][the pond]].
+      - [ ] Ask who lends a small digger
+      - [X] Thank the library for the room
+
+      * Evening
+      Soup, and an early night.
+      """;
+
+  private static final String POND =
+      """
+      #+title: The pond
+      What was decided, and what is still open.
+      * Shape
+      A long side to the south.
+      * TODO Choose the plants :garden:
+      * Neighbours
+      They would like to help.
+      """;
+
+  @TempDir private Path directory;
+  private Messages messages = Messages.load(Language.ENGLISH);
+  private TestWorkspace files;
+  private Session session;
+  private MainWindow window;
+  private Workbench workbench;
+  private Scene scene;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    files.layout = Optional.empty();
+    files.today = TODAY;
+    files.clock = Clock.fixed(Instant.parse("2026-12-02T09:40:00Z"), ZoneOffset.UTC);
+    files.write("house.org", LayoutImagesTest.HOUSE);
+    files.write("days/2026-12-02.org", NOTE);
+    files.write("notes/pond.org", POND);
+    files.write("notes/birds.org", "#+title: Birds at the feeder\n* Robin\n* Wren\n");
+  }
+
+  @AfterEach
+  void close() {
+    if (window != null) {
+      HeadlessFx.run(window.stage()::hide);
+    }
+    files.close();
+  }
+
+  // --- Support ---------------------------------------------------------------
+
+  private void preferences(String ui, boolean daily) {
+    files.preferences(
+        "[ui]\n"
+            + ui
+            + "[notes]\nfile_id = false\n[notes.daily]\ndirectory = \"days\"\n"
+            + (daily ? "" : "mode = \"off\"\n")
+            + "[[todo.sequence]]\nactive = [\"TODO\", \"WAIT\"]\ndone = [\"DONE\"]\n"
+            + "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]"
+            + EntryWindow.ALL);
+  }
+
+  private void open(WindowState state, double width, double height) {
+    session = files.session(Optional.empty());
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> false,
+              InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, Map.of()),
+              state);
+      workbench =
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
+    });
+    HeadlessFx.show(window.stage(), width, height);
+    scene = fx(() -> window.stage().getScene());
+    session.start();
+    TestWorkspace.await(session, one -> one.phase() instanceof Ready);
+    HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void open() {
+    preferences("", true);
+    open(WindowState.DEFAULT, 1000, 700);
+    awaitNote();
+  }
+
+  private static boolean isInSight(Node node) {
+    return node != null && node.getScene() != null && EntryWindow.isInSight(node);
+  }
+
+  private Command command(CommandId id) {
+    return window.commands().get(id);
+  }
+
+  private void run(CommandId id) {
+    HeadlessFx.waitUntil(id + " enabled", () -> !command(id).disabled().get());
+    HeadlessFx.run(command(id)::run);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitList(AgendaListView list) {
+    HeadlessFx.waitUntil(
+        "list",
+        () ->
+            list.getScene() != null && list.statusProperty().get() == AgendaListView.Status.READY);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitNote() {
+    HeadlessFx.waitUntil("note", () -> isInSight(workbench.notes().node()));
+    awaitList(workbench.dayPage().agenda().list());
+  }
+
+  private void awaitCalendar(Period.Kind kind) {
+    HeadlessFx.waitUntil(
+        "calendar",
+        () ->
+            workbench.calendar().node().getScene() != null
+                && workbench.calendar().kind() == kind
+                && workbench.calendar().statusProperty().get() == CalendarPage.Status.READY);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitOutline() {
+    awaitList(workbench.outline().outline().list());
+  }
+
+  /** The tabs that are marked, by their words. */
+  private List<String> current() {
+    return fx(() ->
+        ((TopBar) scene.lookup(".top-bar"))
+            .tabButtons().stream().filter(ToggleButton::isSelected).map(Labeled::getText).toList());
+  }
+
+  private Label label(String type) {
+    return fx(() -> (Label) scene.lookup(type));
+  }
+
+  private String text(String type) {
+    Label label = label(type);
+    return fx(() -> isInSight(label) ? label.getText() : "");
+  }
+
+  private Bounds boundsOf(Node node) {
+    return fx(() -> node.localToScene(node.getLayoutBounds()));
+  }
+
+  private void write(Layout layout) {
+    String text = files.read(files.preferencesFile()).replaceAll("(?m)^layout = .*\n", "");
+    files.preferences(text.replace("[ui]\n", "[ui]\nlayout = \"" + layout.word() + "\"\n"));
+    HeadlessFx.run(session::refresh);
+    TestWorkspace.await(session, state -> state.preferences().ui().layout() == layout);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  // --- The window --------------------------------------------------------------
+
+  @Test
+  void withoutTheKeyTheWindowOpensOnTheJournalOfToday() {
+    preferences("", true);
+    WindowState first = WindowState.DEFAULT;
+    // Whatever was shown last.
+    open(
+        new WindowState(
+            first.width(),
+            first.height(),
+            first.position(),
+            first.fullScreen(),
+            first.panes(),
+            first.sidebarGroups(),
+            Optional.of(new WindowState.ShownFile(files.root().resolve("house.org"))),
+            first.captured(),
+            first.closedEntries(),
+            first.systemEvents(),
+            first.sidebarOrders(),
+            first.entriesColumn(),
+            first.tags()),
+        1000,
+        700);
+    awaitNote();
+    assertEquals(Layout.JOURNAL, session.stateProperty().get().preferences().ui().layout());
+    assertEquals(List.of("Journal"), current());
+    assertEquals("Today, Wednesday 2 December 2026", text(".page-title"));
+    assertEquals("2026-12-02.org", text(".status-file"));
+    assertEquals("Saved", text(".status-text"));
+    assertEquals(null, fx(() -> scene.lookup(".window-header")));
+    assertFalse(fx(() -> scene.lookup(".sidebar-pane").isVisible()));
+    assertFalse(fx(() -> scene.lookup(".inspector-pane").isVisible()));
+    assertEquals(1000, fx(() -> ((Region) scene.lookup(".content-pane")).getWidth()));
+  }
+
+  @Test
+  void withoutNotesOfDaysTheJournalIsTheListOfTheDay() {
+    preferences("", false);
+    open(WindowState.DEFAULT, 1000, 700);
+    awaitList(workbench.list().list());
+    assertEquals(List.of("Journal"), current());
+    assertEquals("", text(".status-file"));
+    assertEquals("", text(".status-text"));
+    run(CommandId.SHOW_AGENDA);
+    awaitCalendar(Period.Kind.WEEK);
+    run(CommandId.SHOW_JOURNAL);
+    assertTrue(fx(() -> isInSight(workbench.list().list())));
+    assertEquals(List.of("Journal"), current());
+  }
+
+  @Test
+  void eachTabGoesToItsPageAndFollowsIt() {
+    open();
+    run(CommandId.SHOW_AGENDA);
+    awaitCalendar(Period.Kind.WEEK);
+    assertEquals(List.of("Agenda"), current());
+    assertEquals("", text(".status-file"));
+
+    run(CommandId.SHOW_MONTH);
+    awaitCalendar(Period.Kind.MONTH);
+    assertEquals(List.of("Agenda"), current());
+
+    run(CommandId.SHOW_WIKI);
+    assertEquals(List.of("Wiki"), current());
+    assertTrue(fx(() -> isInSight(workbench.linkMap().node())), "no note yet");
+
+    HeadlessFx.run(() -> workbench.openFile(files.root().resolve("notes/pond.org")));
+    awaitOutline();
+    assertEquals(List.of("Wiki"), current());
+    assertEquals("pond.org", text(".status-file"));
+    assertEquals("", text(".status-text"));
+
+    // No note, so of no tab.
+    HeadlessFx.run(() -> workbench.openFile(files.root().resolve("house.org")));
+    awaitOutline();
+    assertEquals(List.of(), current());
+    assertEquals("house.org", text(".status-file"));
+
+    run(CommandId.SHOW_AGENDA);
+    awaitCalendar(Period.Kind.MONTH);
+    run(CommandId.SHOW_WIKI);
+    awaitOutline();
+    assertEquals("The pond", text(".page-title"));
+
+    run(CommandId.SHOW_DIAGNOSTICS);
+    assertEquals(List.of(), current());
+    run(CommandId.SHOW_JOURNAL);
+    awaitNote();
+    assertEquals(List.of("Journal"), current());
+    run(CommandId.GO_BACK);
+    assertEquals("Yesterday, Tuesday 1 December 2026", text(".page-title"));
+    assertEquals(List.of("Journal"), current());
+    run(CommandId.SHOW_JOURNAL);
+    awaitNote();
+    assertEquals("Today, Wednesday 2 December 2026", text(".page-title"));
+  }
+
+  @Test
+  void theLineUnderThePageSaysWhatBecameOfTheText() {
+    open();
+    Path note = files.root().resolve("days/2026-12-02.org");
+    HeadlessFx.run(() -> workbench.notes().editor().requestFocus());
+    HeadlessFx.run(() ->
+        Event.fireEvent(
+            scene.getFocusOwner(),
+            new KeyEvent(
+                KeyEvent.KEY_TYPED, "x", "x", KeyCode.UNDEFINED, false, false, false, false)));
+    HeadlessFx.waitUntil("modified", () -> "Modified".equals(text(".status-text")));
+    files.edit(note, "Soup,", "Bread,");
+    files.refresh(session, note);
+    HeadlessFx.waitUntil("conflict", () -> text(".status-text").startsWith("Not saved: "));
+  }
+
+  @Test
+  void aTabIsRefusedInTheOtherLayouts() {
+    preferences("layout = \"panes\"\n", true);
+    open(WindowState.DEFAULT, 1000, 700);
+    for (Tab tab : Tab.values()) {
+      assertTrue(fx(() -> command(tab.command()).disabled().get()));
+      assertEquals(
+          Optional.of("In the Journal layout only"),
+          fx(() -> command(tab.command()).disabledReason()));
+    }
+    assertTrue(fx(() -> isInSight(scene.lookup(".window-header"))));
+    assertEquals(null, fx(() -> scene.lookup(".top-bar")));
+
+    write(Layout.JOURNAL);
+    assertTrue(fx(() -> isInSight(scene.lookup(".top-bar"))));
+    run(CommandId.SHOW_AGENDA);
+    awaitCalendar(Period.Kind.WEEK);
+    run(CommandId.SEARCH);
+    HeadlessFx.run(() -> window.searchField().setText("pond"));
+
+    write(Layout.PANES);
+    assertTrue(fx(() -> isInSight(scene.lookup(".window-header"))));
+    assertTrue(fx(() -> isInSight(scene.lookup(".sidebar-pane"))));
+    assertFalse(fx(() -> scene.getRoot().getStyleClass().contains("tabbed")));
+    assertFalse(fx(() -> isInSight(scene.lookup(".page-head"))));
+    assertEquals("", text(".status-file"));
+    assertTrue(fx(() -> window.searchField().isFocused()));
+    assertEquals("pond", fx(() -> window.searchField().getText()));
+    // The sidebar is at its place again.
+    assertEquals(0, boundsOf(scene.lookup(".sidebar-pane")).getMinX());
+  }
+
+  // --- A layout that is given at the start ------------------------------------------
+
+  @Test
+  void aGivenLayoutIsStrongerThanTheFile() {
+    preferences("layout = \"focus\"\n", true);
+    files.layout = Optional.of(Layout.PLANNER);
+    open(WindowState.DEFAULT, 1000, 700);
+    assertEquals(Layout.PLANNER, session.stateProperty().get().preferences().ui().layout());
+    for (CommandId id : LayoutActions.ALL) {
+      assertTrue(fx(() -> command(id).disabled().get()));
+      assertEquals(
+          Optional.of("The layout was given at the start"), fx(() -> command(id).disabledReason()));
+      assertEquals(id == CommandId.LAYOUT_PLANNER, fx(() -> command(id).checked().get()));
+    }
+    // A change of the file is followed, but for the layout.
+    files.preferences(
+        files
+            .read(files.preferencesFile())
+            .replace("layout = \"focus\"\n", "layout = \"strip\"\ntheme = \"dark\"\n"));
+    HeadlessFx.run(session::refresh);
+    TestWorkspace.await(
+        session, state -> state.preferences().ui().theme() == InterfacePreferences.Theme.DARK);
+    assertEquals(Layout.PLANNER, session.stateProperty().get().preferences().ui().layout());
+    assertEquals(Arrangement.of(Layout.PLANNER, 1), fx(() -> window.arrangementProperty().get()));
+  }
+
+  // --- The search, the drawer ---------------------------------------------------------
+
+  @Test
+  void theSearchFieldComesWithItsCommand() {
+    open();
+    Node row = fx(() -> window.searchField().getParent());
+    assertFalse(fx(row::isVisible));
+    run(CommandId.SEARCH);
+    assertTrue(fx(() -> isInSight(window.searchField())));
+    assertTrue(fx(() -> window.searchField().isFocused()));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(fx(row::isVisible), "nothing was typed");
+
+    run(CommandId.SEARCH);
+    HeadlessFx.run(() -> window.searchField().setText("todo:TODO"));
+    awaitList(workbench.search().list());
+    assertEquals(List.of(), current());
+    HeadlessFx.run(() -> workbench.search().list().requestFocus());
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(fx(row::isVisible), "the page of the search has its field");
+    run(CommandId.SHOW_JOURNAL);
+    awaitNote();
+    assertFalse(fx(row::isVisible));
+  }
+
+  @Test
+  void theSidebarComesFromTheRight() {
+    open();
+    run(CommandId.TOGGLE_SIDEBAR);
+    Region sidebar = fx(() -> (Region) scene.lookup(".sidebar-pane"));
+    assertTrue(fx(sidebar::isVisible));
+    assertEquals(1000, boundsOf(sidebar).getMaxX());
+    assertTrue(boundsOf(sidebar).getMinX() > 500);
+    HeadlessFx.awaitLayout(scene);
+    SidebarLines.click(scene, "Today");
+    awaitList(workbench.list().list());
+    assertFalse(fx(sidebar::isVisible), "the choice of a view closes it");
+    assertEquals(List.of(), current());
+    assertSame(
+        null,
+        fx(() ->
+            scene.lookup(".three-panes") instanceof ThreePanes p
+                ? p.drawerProperty().get()
+                : null));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "640, ENGLISH, 1.0, SYSTEM",
+    "640, FRENCH, 1.0, SYSTEM",
+    "640, FRENCH, 1.0, WIDE",
+    "640, FRENCH, 1.3, SYSTEM",
+    "1000, FRENCH, 1.3, WIDE"
+  })
+  void theBarHasRoomForItsButtons(double width, Language language, double scale, Typeface font) {
+    messages = Messages.load(language);
+    preferences("font_scale = " + scale + "\n", true);
+    files.preferences(font.in(files.read(files.preferencesFile())));
+    open(WindowState.DEFAULT, width, 700);
+    awaitNote();
+    run(CommandId.SHOW_AGENDA);
+    awaitCalendar(Period.Kind.WEEK);
+    HeadlessFx.awaitLayout(scene);
+    double before = 0;
+    for (Node part :
+        fx(() -> List.copyOf(((TopBar) scene.lookup(".top-bar")).getChildrenUnmodifiable()))) {
+      Bounds bounds = boundsOf(part);
+      assertTrue(bounds.getMinX() >= before - 0.5, part + " is over the one before");
+      before = bounds.getMaxX();
+    }
+    assertTrue(before <= width, "the bar ends in the window");
+    for (String type : List.of(".top-bar-tab", ".page-steps")) {
+      for (Node node : fx(() -> scene.getRoot().lookupAll(type))) {
+        assertTrue(boundsOf(node).getMaxX() <= width, type);
+      }
+    }
+    for (ToggleButton tab : fx(() -> ((TopBar) scene.lookup(".top-bar")).tabButtons())) {
+      assertTrue(fx(() -> tab.getWidth() >= tab.prefWidth(-1) - 0.5), "no word is cut");
+    }
+    Snapshots.save(
+        "journal-layout-fit-"
+            + (int) width
+            + "-"
+            + language.name().toLowerCase(Locale.ROOT)
+            + "-"
+            + (int) (scale * 100)
+            + "-"
+            + font.name().toLowerCase(Locale.ROOT),
+        scene);
+  }
+
+  // --- To be looked at -----------------------------------------------------------------
+
+  @Test
+  void images() {
+    open();
+    Snapshots.save("journal-layout-journal", scene);
+    run(CommandId.SHOW_AGENDA);
+    awaitCalendar(Period.Kind.WEEK);
+    Snapshots.save("journal-layout-agenda", scene);
+    run(CommandId.SHOW_MONTH);
+    awaitCalendar(Period.Kind.MONTH);
+    Snapshots.save("journal-layout-agenda-month", scene);
+    run(CommandId.SHOW_WIKI);
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("journal-layout-wiki-map", scene);
+    HeadlessFx.run(() -> workbench.openFile(files.root().resolve("notes/pond.org")));
+    awaitOutline();
+    Snapshots.save("journal-layout-wiki", scene);
+    run(CommandId.TOGGLE_SIDEBAR);
+    Snapshots.save("journal-layout-sidebar", scene);
+    run(CommandId.TOGGLE_SIDEBAR);
+    run(CommandId.SEARCH);
+    HeadlessFx.run(() -> window.searchField().setText("todo:TODO"));
+    awaitList(workbench.search().list());
+    HeadlessFx.run(() -> workbench.search().list().requestFocus());
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("journal-layout-search", scene);
+  }
+}

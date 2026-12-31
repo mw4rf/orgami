@@ -103,6 +103,9 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 
 | Command | Shortcut | Name in `[shortcuts]` |
 |---|---|---|
+| Show Journal | none | `show-journal` |
+| Show Agenda | none | `show-agenda` |
+| Show Wiki | none | `show-wiki` |
 | Show Day | `Cmd-1` | `show-day` |
 | Show Three Days | none | `show-three-days` |
 | Show Week | `Cmd-2` | `show-week` |
@@ -143,6 +146,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Filter Only by the Tag at the Cursor | none | `only-tag` |
 | Also Filter by the Tag at the Cursor, or Not | none | `add-tag` |
 | Leave Out the Tag at the Cursor, or Take It Back | none | `leave-out-tag` |
+| Layout: Journal | none | `layout-journal` |
 | Layout: Three Panes | none | `layout-panes` |
 | Layout: Focus | none | `layout-focus` |
 | Layout: Planner | none | `layout-planner` |

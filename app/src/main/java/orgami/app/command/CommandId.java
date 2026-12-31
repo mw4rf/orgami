@@ -84,6 +84,10 @@ public enum CommandId {
   DELETE_COLUMN(""),
   INSERT_RULE(""),
 
+  // The tabs of the journal layout
+  SHOW_JOURNAL(""),
+  SHOW_AGENDA(""),
+  SHOW_WIKI(""),
   SHOW_DAY("Cmd-1"),
   SHOW_THREE_DAYS(""),
   SHOW_WEEK("Cmd-2"),
@@ -126,6 +130,7 @@ public enum CommandId {
   ONLY_TAG(""),
   ADD_TAG(""),
   LEAVE_OUT_TAG(""),
+  LAYOUT_JOURNAL(""),
   LAYOUT_PANES(""),
   LAYOUT_FOCUS(""),
   LAYOUT_PLANNER(""),
@@ -190,7 +195,7 @@ public enum CommandId {
     return switch (this) {
       case TOGGLE_IMAGES, TOGGLE_CLOSED_ENTRIES, TOGGLE_ENTRIES_COLUMN, TOGGLE_SYSTEM_EVENTS ->
           true;
-      case LAYOUT_PANES, LAYOUT_FOCUS, LAYOUT_PLANNER, LAYOUT_STRIP -> true;
+      case LAYOUT_JOURNAL, LAYOUT_PANES, LAYOUT_FOCUS, LAYOUT_PLANNER, LAYOUT_STRIP -> true;
       default -> false;
     };
   }

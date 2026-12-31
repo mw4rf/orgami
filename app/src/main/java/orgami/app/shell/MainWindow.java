@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HeaderBar;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -87,6 +89,15 @@ public final class MainWindow {
   private final ThreePanes panes;
   private final MenuBar menus;
   private final WindowHeader header;
+  private final TopBar tabs;
+  private final PageHead pageHead;
+
+  /** What is above the panes. */
+  private final VBox top = new VBox();
+
+  /** Puts one of the two bars above everything else, in the title bar if the window has it. */
+  private final Consumer<Node> bar;
+
   private final StatusBar status;
   private final BannerBar banners;
   private Function<UUID, List<Banner.Action>> toProblem = _ -> List.of();
@@ -100,6 +111,9 @@ public final class MainWindow {
 
   /** The window is a strip. */
   private static final PseudoClass NARROW = PseudoClass.getPseudoClass("narrow");
+
+  /** On the root while the window has the tabs: the class of what journal.css says. */
+  private static final String TABBED = "tabbed";
 
   private final ReadOnlyObjectWrapper<Arrangement> arrangement =
       new ReadOnlyObjectWrapper<>(this, "arrangement");
@@ -165,12 +179,19 @@ public final class MainWindow {
             : requestedStyle;
 
     header = new WindowHeader(commands, messages);
+    tabs = new TopBar(commands, messages);
+    pageHead = new PageHead(commands, messages, header.titleProperty());
     panes =
         new ThreePanes(
             messages.text("window.sidebar-width"), messages.text("window.inspector-width"));
     panes.layoutProperty().set(state.panes());
     panes.setContent(middle);
-    panes.drawerProperty().addListener((_, _, open) -> header.showDrawer(open));
+    panes
+        .drawerProperty()
+        .addListener((_, _, open) -> {
+          header.showDrawer(open);
+          tabs.showDrawer(open);
+        });
     sidebarGroups.set(state.sidebarGroups());
     shown.set(state.shown());
     captured.set(state.captured());
@@ -191,11 +212,16 @@ public final class MainWindow {
     MenuKey.install(scene, OperatingSystem.current());
     menus = MenuBars.of(commands, messages, systemMenu, scene);
     scene.widthProperty().addListener((_, _, _) -> fitMenus());
-    root.setTop(
-        new VBox(
-            menus,
-            style == StageStyle.EXTENDED ? header.inTitleBar() : header,
-            header.searchRow()));
+    if (style == StageStyle.EXTENDED) {
+      HeaderBar titleBar = header.inTitleBar();
+      bar = titleBar::setCenter;
+      top.getChildren().addAll(menus, titleBar, header.searchRow());
+    } else {
+      top.getChildren().addAll(menus, header, header.searchRow());
+      bar = node -> top.getChildren().set(1, node);
+    }
+    root.setTop(top);
+    scene.focusOwnerProperty().addListener(_ -> header.followSearch());
     VBox.setVgrow(panes, Priority.ALWAYS);
     banners = new BannerBar(messages);
     VBox content = new VBox(banners, panes);
@@ -348,7 +374,19 @@ public final class MainWindow {
   /** Moves what the window has to where the layout wants it; the page is not made again. */
   private void arrange(InterfacePreferences preferences) {
     Arrangement now = Arrangement.of(preferences.layout(), preferences.fontScale());
+    boolean tabbed = now.head() == Arrangement.Head.TABS;
+    if (tabbed != root.getStyleClass().contains(TABBED)) {
+      if (tabbed) {
+        root.getStyleClass().add(TABBED);
+      } else {
+        root.getStyleClass().remove(TABBED);
+      }
+      bar.accept(tabbed ? tabs : header);
+    }
     header.arrange(now);
+    showPageHead(now);
+    status.setPaged(tabbed);
+    panes.setSidebarOnRight(now.sidebarEdge() == Arrangement.Edge.RIGHT);
     boolean narrow = now.frame() == Arrangement.Frame.STRIP;
     root.pseudoClassStateChanged(NARROW, narrow);
     status.setNarrow(narrow);
@@ -358,6 +396,17 @@ public final class MainWindow {
     frame(now.frame(), preferences.strip());
     arrangement.set(now);
     fitMenus();
+  }
+
+  private void showPageHead(Arrangement now) {
+    boolean shown = now.head() == Arrangement.Head.TABS && !header.titleProperty().get().isEmpty();
+    if (shown != top.getChildren().contains(pageHead)) {
+      if (shown) {
+        top.getChildren().add(pageHead);
+      } else {
+        top.getChildren().remove(pageHead);
+      }
+    }
   }
 
   private void fitMenus() {
@@ -550,6 +599,27 @@ public final class MainWindow {
   public void showTitle(String title, CommandId kind) {
     header.titleProperty().set(title);
     header.select(kind);
+    pageHead.select(kind);
+    showPageHead(arrangement.get());
+  }
+
+  /**
+   * Says of which tab the page is.
+   *
+   * @param tab none if the page is that of no tab
+   */
+  void showTab(Optional<Tab> tab) {
+    tabs.select(tab);
+  }
+
+  /** Sets the file that the page shows, as the line under the page names it. */
+  void showFile(Optional<Path> file) {
+    status.showFile(file);
+  }
+
+  /** Says whether the text that is open is in its file. */
+  void showText(TextState text) {
+    status.showText(text);
   }
 
   /** The groups of the sidebar that are not as at first; the sidebar keeps it up to date. */
@@ -644,14 +714,7 @@ public final class MainWindow {
     // A sheet keeps the keyboard until it is answered.
     BooleanBinding noSheet = sheets.openProperty().not();
     String sheetFirst = messages.text("palette.reason.sheet");
-    commands.on(
-        CommandId.SEARCH,
-        () -> {
-          header.search().requestFocus();
-          header.search().selectAll();
-        },
-        noSheet,
-        sheetFirst);
+    commands.on(CommandId.SEARCH, header::startSearch, noSheet, sheetFirst);
     commands.on(
         CommandId.GO_TO_VIEW,
         () -> palette.openByKey(views.get()),
@@ -664,6 +727,12 @@ public final class MainWindow {
         messages.text("palette.reason.no-folder"));
     commands.on(CommandId.PALETTE, () -> palette.toggle(paletteItems()), noSheet, sheetFirst);
     commands.on(CommandId.ABOUT, this::showAbout, noSheet, sheetFirst);
+  }
+
+  /** Whether the window has the tabs of the journal. */
+  BooleanBinding hasTabs() {
+    return Bindings.createBooleanBinding(
+        () -> arrangement.get().head() == Arrangement.Head.TABS, arrangement);
   }
 
   /** Whether the window is too narrow for what needs a wide one. */

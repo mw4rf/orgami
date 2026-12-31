@@ -1,7 +1,9 @@
 package orgami.app.shell;
 
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
+import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -12,11 +14,16 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import orgami.app.controls.ClockIndicator;
 import orgami.app.i18n.Messages;
+import orgami.app.theme.Icon;
 
 /**
  * The line under the panes: state of the workspace on the left, safety of the files on the right.
+ * Where the window has tabs, the file of the page is before all that, and the state of its text
+ * after it.
  */
 final class StatusBar extends HBox {
+  private static final PseudoClass NOT_SAVED = PseudoClass.getPseudoClass("not-saved");
+
   private final Messages messages;
   private final Label workspace = new Label();
   private final Hyperlink diagnostics = new Hyperlink();
@@ -24,7 +31,13 @@ final class StatusBar extends HBox {
   private final Label restart = new Label();
   private final Label safety = new Label();
   private Optional<ClockIndicator> clock = Optional.empty();
+  private final Label file = new Label();
+  private final Label text = new Label();
   private boolean narrow;
+
+  /** Whether the line is about the page first, and about the workspace if there is room. */
+  private boolean paged;
+
   private Runnable onDiagnostics = () -> {};
   private Runnable onSettings = () -> {};
 
@@ -50,7 +63,13 @@ final class StatusBar extends HBox {
       settings.setVisited(false);
       onSettings.run();
     });
-    getChildren().addAll(workspace, diagnostics, settings, restart, space, safety);
+    file.getStyleClass().add("status-file");
+    file.setMinWidth(0);
+    text.getStyleClass().add("status-text");
+    text.setMinWidth(0);
+    getChildren().addAll(file, workspace, diagnostics, settings, restart, space, safety, text);
+    showFile(Optional.empty());
+    showText(TextState.NONE);
     show(WindowStatus.START);
   }
 
@@ -75,10 +94,43 @@ final class StatusBar extends HBox {
     requestLayout();
   }
 
+  /** Has the file and the text of the page there, before the counts, which leave first. */
+  void setPaged(boolean value) {
+    paged = value;
+    present(file, paged && !file.getText().isEmpty());
+    present(text, paged && !text.getText().isEmpty());
+    requestLayout();
+  }
+
+  /** Sets the file that the page shows. */
+  void showFile(Optional<Path> shown) {
+    String name = shown.map(path -> path.getFileName().toString()).orElse("");
+    file.setText(name);
+    file.setAccessibleText(name.isEmpty() ? "" : messages.text("status.file", name));
+    setPaged(paged);
+  }
+
+  /** Sets what became of the text of the page. */
+  void showText(TextState state) {
+    String words =
+        switch (state.kind()) {
+          case NONE -> "";
+          case SAVED -> messages.text("status.text.saved");
+          case MODIFIED -> messages.text("status.text.modified");
+          case NOT_SAVED -> messages.text("status.text.not-saved", state.reason());
+        };
+    text.setText(words);
+    text.setGraphic(state.kind() == TextState.Kind.SAVED ? Icon.CHECK.node() : null);
+    // It may be cut in a narrow window.
+    text.setTooltip(words.isEmpty() ? null : new Tooltip(words));
+    text.pseudoClassStateChanged(NOT_SAVED, state.kind() == TextState.Kind.NOT_SAVED);
+    setPaged(paged);
+  }
+
   @Override
   protected void layoutChildren() {
     boolean remarks = !diagnostics.getText().isEmpty();
-    boolean first = !narrow || width(true, remarks) <= getWidth();
+    boolean first = !(narrow || paged) || width(true, remarks) <= getWidth();
     present(workspace, first);
     present(diagnostics, remarks && (first || width(false, true) <= getWidth()));
     super.layoutChildren();

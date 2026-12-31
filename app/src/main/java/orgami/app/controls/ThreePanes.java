@@ -86,6 +86,9 @@ public final class ThreePanes extends Region {
 
   private final BooleanProperty drawers = new SimpleBooleanProperty(this, "drawers");
 
+  /** Whether the sidebar comes from the right edge when it is a drawer. */
+  private boolean sidebarOnRight;
+
   /** What a drawer leaves in sight of the content; 0 if it takes the whole width. */
   private double drawerRest = PaneLayout.DRAWER_REST;
 
@@ -178,6 +181,12 @@ public final class ThreePanes extends Region {
    */
   public void setDrawerRest(double rest) {
     drawerRest = rest;
+    requestLayout();
+  }
+
+  /** Has the sidebar come from the right edge, or from the left one, when it is a drawer. */
+  public void setSidebarOnRight(boolean value) {
+    sidebarOnRight = value;
     requestLayout();
   }
 
@@ -413,6 +422,7 @@ public final class ThreePanes extends Region {
     double height = getHeight();
     PaneLayout.Widths widths = layout.get().in(getWidth());
     double left = Math.round(widths.sidebar());
+    sidebarDivider.direction = 1;
     double right = Math.round(getWidth() - widths.inspector());
     place(sidebar, sidebarDivider, 0, left, left);
     place(inspector, inspectorDivider, right, getWidth() - right, right);
@@ -422,13 +432,15 @@ public final class ThreePanes extends Region {
   private void placeDrawers() {
     double total = getWidth();
     PaneLayout widths = layout.get();
-    double left =
+    double chosen =
         drawer.get() == Side.SIDEBAR ? Math.round(widths.sidebarDrawer(total, drawerRest)) : 0;
     double right =
         drawer.get() == Side.INSPECTOR ? Math.round(widths.inspectorDrawer(total, drawerRest)) : 0;
     content.resizeRelocate(0, 0, total, getHeight());
     veil.resizeRelocate(0, 0, total, getHeight());
-    place(sidebar, sidebarDivider, 0, left, left);
+    double from = sidebarOnRight ? total - chosen : 0;
+    sidebarDivider.direction = sidebarOnRight ? -1 : 1;
+    place(sidebar, sidebarDivider, from, chosen, sidebarOnRight ? from : chosen);
     place(inspector, inspectorDivider, total - right, right, total - right);
   }
 
@@ -512,7 +524,9 @@ public final class ThreePanes extends Region {
 
   /** The edge of a side pane: dragged, or moved with the arrows when it has the focus. */
   static final class Divider extends Region {
-    private final int direction;
+    /** 1 if the pane grows when the divider goes to the right, else -1. */
+    private int direction;
+
     private final double min;
     private final double max;
     private final DoubleSupplier width;
@@ -520,9 +534,6 @@ public final class ThreePanes extends Region {
     private double pressedAt;
     private double pressedWidth;
 
-    /**
-     * @param direction 1 if the pane grows when the divider goes to the right, else -1
-     */
     Divider(int direction, double min, double max, DoubleSupplier width, DoubleConsumer resize) {
       this.direction = direction;
       this.min = min;

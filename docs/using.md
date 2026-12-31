@@ -71,7 +71,8 @@ calendar, the note editor and the sheets are the same in each.
 
 | Layout | For | What you see |
 |---|---|---|
-| **Three Panes** | Everything at hand | The sidebar, the page and the inspector side by side. The layout at first |
+| **Journal** | Writing day by day | One page at a time under three tabs: the journal, the agenda and the wiki. The layout at first |
+| **Three Panes** | Everything at hand | The sidebar, the page and the inspector side by side |
 | **Focus** | Reading and writing | One column in the middle of the window. A calendar with hours or weeks takes the whole width |
 | **Planner** | Planning a day | The calendar, and beside it the open tasks that have no date yet, to be dragged onto it |
 | **Strip** | orgami beside another application | A narrow window at the edge of the screen |
@@ -80,7 +81,7 @@ Choose one in **View > Layout**, in the Command Palette (type `layout`), or in *
 Interface**. The window changes at once and stays on the page that it shows, and the next start has the
 same layout. The preference is [`ui.layout`](configuration.md).
 
-**Drawers.** In Focus, Planner and Strip, the sidebar and the inspector are not beside the page but over
+**Drawers.** In Journal, Focus, Planner and Strip, the sidebar and the inspector are not beside the page but over
 it, when you ask for them. The two buttons at the ends of the header open them, and so do
 **View > Show or Hide Sidebar** (`Cmd-Alt-S`) and **Show or Hide Inspector** (`Cmd-Alt-I`). One is open at
 a time. Escape, a click beside the drawer, or the same button closes it, and the keyboard is back where

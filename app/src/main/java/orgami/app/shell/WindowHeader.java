@@ -74,6 +74,12 @@ final class WindowHeader extends HBox {
   private final HBox searchRow = new HBox();
   private Arrangement.Views views = Arrangement.Views.ALL;
 
+  /** Whether the search field is in the row under this one. */
+  private boolean ownRow;
+
+  /** Whether that row is there only as long as somebody searches. */
+  private boolean onRequest;
+
   /** What the choice of the view was last fitted to. */
   private Fitted fitted;
 
@@ -114,7 +120,8 @@ final class WindowHeader extends HBox {
     tools.getStyleClass().add("header-tools");
     searchRow.getStyleClass().add("header-tools");
     searchRow.pseudoClassStateChanged(OWN_ROW, true);
-    showSearchRow(false);
+    showSearchRow();
+    search.textProperty().addListener(_ -> followSearch());
 
     steps =
         List.of(
@@ -185,23 +192,26 @@ final class WindowHeader extends HBox {
                     .filter(button -> PERIODS.contains(button.getUserData()))
                     .toList()
                 : viewButtons);
-    boolean ownRow = arrangement.search() == Arrangement.SearchPlace.OWN_ROW;
-    if (ownRow != searchRow.isVisible()) {
-      moveSearch(ownRow);
+    onRequest = arrangement.search() == Arrangement.SearchPlace.ON_REQUEST;
+    boolean wanted = arrangement.search() != Arrangement.SearchPlace.IN_ROW;
+    if (wanted != ownRow) {
+      moveSearch(wanted);
     }
+    showSearchRow();
     today.setText(messages.text(ownRow ? "header.today.short" : "header.today"));
     requestLayout();
   }
 
   /** The same field in another place: it keeps its text, and the keyboard with what is selected. */
-  private void moveSearch(boolean ownRow) {
+  private void moveSearch(boolean wanted) {
+    ownRow = wanted;
     boolean focused = search.isFocused();
     IndexRange selection = search.getSelection();
     boolean backwards = search.getCaretPosition() < search.getAnchor();
     (ownRow ? tools : searchRow).getChildren().remove(search);
     HBox.setHgrow(search, ownRow ? Priority.ALWAYS : null);
     (ownRow ? searchRow : tools).getChildren().add(search);
-    showSearchRow(ownRow);
+    showSearchRow();
     if (focused) {
       search.requestFocus();
       search.selectRange(
@@ -210,13 +220,36 @@ final class WindowHeader extends HBox {
     }
   }
 
-  private void showSearchRow(boolean shown) {
+  private void showSearchRow() {
+    boolean shown = ownRow && (!onRequest || isSearching());
     searchRow.setVisible(shown);
     searchRow.setManaged(shown);
     // Nothing is left in them, not even their margin.
-    tools.setVisible(!shown);
-    tools.setManaged(!shown);
-    pseudoClassStateChanged(FIRST_ROW, shown);
+    tools.setVisible(!ownRow);
+    tools.setManaged(!ownRow);
+    pseudoClassStateChanged(FIRST_ROW, ownRow);
+  }
+
+  private boolean isSearching() {
+    return !search.getText().isEmpty()
+        || search.getScene() != null && search.getScene().getFocusOwner() == search;
+  }
+
+  /** Gives the keyboard to the search field, which may come into sight for it. */
+  void startSearch() {
+    if (ownRow) {
+      searchRow.setVisible(true);
+      searchRow.setManaged(true);
+    }
+    search.requestFocus();
+    search.selectAll();
+  }
+
+  /** The search may have ended, or begun: its row follows, if it is there on request. */
+  void followSearch() {
+    if (onRequest) {
+      showSearchRow();
+    }
   }
 
   /** Has the button of a drawer look pressed while it is open; null if none is. */
@@ -233,7 +266,7 @@ final class WindowHeader extends HBox {
             title.getText(),
             title.getFont(),
             switcher.getChildren().stream().filter(Node::isManaged).toList(),
-            searchRow.isVisible());
+            ownRow);
     if (!now.equals(fitted)) {
       if (fitted == null || !now.font().equals(fitted.font())) {
         longestTitle =
@@ -260,7 +293,6 @@ final class WindowHeader extends HBox {
   }
 
   private void fit() {
-    boolean ownRow = searchRow.isVisible();
     double always = snappedLeftInset() + snappedRightInset();
     for (Node child : getChildren()) {
       if (child instanceof Button button && button != today && !steps.contains(button)) {

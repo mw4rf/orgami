@@ -1,0 +1,207 @@
+package orgami.app.shell;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import javafx.css.PseudoClass;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.HeaderBar;
+import javafx.scene.layout.HeaderDragType;
+import javafx.scene.layout.Region;
+import orgami.app.command.Command;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.controls.ThreePanes;
+import orgami.app.i18n.Messages;
+import orgami.app.theme.Icon;
+
+/**
+ * The bar of the tabs, in the place of the {@link WindowHeader}: the name of the application, the
+ * tabs in the middle of the window, and the search, the capture and the sidebar at the right. When
+ * there is little room the name goes first, then the word of the capture.
+ */
+final class TopBar extends Region {
+  private static final PseudoClass OPEN = PseudoClass.getPseudoClass("selected");
+
+  private final Label name;
+  private final Button capture;
+  private final Button menu;
+  private final Map<Tab, ToggleButton> buttons = new EnumMap<>(Tab.class);
+  private final HBox start;
+  private final HBox tabs = new HBox();
+  private final HBox end;
+
+  TopBar(Commands commands, Messages messages) {
+    getStyleClass().add("top-bar");
+    name = new Label(messages.text("app.name"));
+    name.getStyleClass().add("top-bar-name");
+    HBox mark = new HBox(Icon.BIRD.node());
+    mark.getStyleClass().add("top-bar-mark");
+    start = part(mark, name);
+
+    tabs.getStyleClass().add("top-bar-tabs");
+    tabs.setAccessibleRole(AccessibleRole.TOOL_BAR);
+    tabs.setAccessibleText(messages.text("topbar.tabs"));
+    for (Tab tab : Tab.values()) {
+      ToggleButton button = tabButton(commands.get(tab.command()), messages);
+      buttons.put(tab, button);
+      tabs.getChildren().add(button);
+    }
+
+    capture = new Button(messages.text("topbar.capture"), Icon.ADD.node());
+    capture.getStyleClass().addAll("quiet-button", "top-bar-capture");
+    bind(capture, commands.get(CommandId.CAPTURE));
+    // What is seen is what is said; the tip has the name of the command.
+    capture.setAccessibleText(messages.text("topbar.capture"));
+    menu = iconButton(commands.get(CommandId.TOGGLE_SIDEBAR), Icon.MENU);
+    end =
+        part(
+            iconButton(commands.get(CommandId.SEARCH), Icon.SEARCH),
+            separator(),
+            capture,
+            separator(),
+            menu);
+    getChildren().addAll(start, tabs, end);
+    setMinWidth(0);
+    // The window is moved by what is not a control, in the title bar of an extended window.
+    Stream.of(this, start, mark, name, tabs, end)
+        .forEach(part -> HeaderBar.setDragType(part, HeaderDragType.DRAGGABLE));
+  }
+
+  private static HBox part(Node... nodes) {
+    HBox part = new HBox(nodes);
+    part.getStyleClass().add("top-bar-part");
+    return part;
+  }
+
+  private static Region separator() {
+    Region line = new Region();
+    line.getStyleClass().add("top-bar-separator");
+    line.setMouseTransparent(true);
+    return line;
+  }
+
+  /** Marks the tab whose page is shown; none if the page is that of no tab. */
+  void select(Optional<Tab> shown) {
+    buttons.forEach((tab, button) -> button.setSelected(shown.equals(Optional.of(tab))));
+  }
+
+  /** Has the button of the sidebar look pressed while it is open; null if no drawer is. */
+  void showDrawer(ThreePanes.Side open) {
+    menu.pseudoClassStateChanged(OPEN, open == ThreePanes.Side.SIDEBAR);
+  }
+
+  // --- Layout ----------------------------------------------------------------
+
+  @Override
+  protected double computePrefHeight(double width) {
+    double highest =
+        Stream.of(start, tabs, end).mapToDouble(part -> part.prefHeight(-1)).max().orElse(0);
+    return snappedTopInset() + snapSizeY(highest) + snappedBottomInset();
+  }
+
+  @Override
+  protected double computeMinHeight(double width) {
+    return computePrefHeight(width);
+  }
+
+  @Override
+  protected double computeMaxHeight(double width) {
+    return computePrefHeight(width);
+  }
+
+  @Override
+  protected double computePrefWidth(double height) {
+    return snappedLeftInset()
+        + Stream.of(start, tabs, end).mapToDouble(part -> part.prefWidth(-1)).sum()
+        + snappedRightInset();
+  }
+
+  @Override
+  protected void layoutChildren() {
+    double left = snappedLeftInset();
+    double room = getWidth() - left - snappedRightInset();
+    present(true, ContentDisplay.LEFT);
+    if (width() > room) {
+      present(false, ContentDisplay.LEFT);
+    }
+    if (width() > room) {
+      present(false, ContentDisplay.GRAPHIC_ONLY);
+    }
+    double first = width(start);
+    double middle = Math.min(width(tabs), Math.max(0, room - first - width(end)));
+    double last = width(end);
+    // In the middle of the window, unless that is under one of the ends.
+    double centred = snapPositionX((getWidth() - middle) / 2);
+    double from =
+        Math.clamp(centred, left + first, Math.max(left + first, left + room - last - middle));
+    double top = snappedTopInset();
+    double height = getHeight() - top - snappedBottomInset();
+    start.resizeRelocate(left, top, first, height);
+    tabs.resizeRelocate(from, top, middle, height);
+    end.resizeRelocate(left + room - last, top, last, height);
+  }
+
+  private void present(boolean named, ContentDisplay display) {
+    if (name.isManaged() != named) {
+      name.setVisible(named);
+      name.setManaged(named);
+    }
+    if (capture.getContentDisplay() != display) {
+      capture.setContentDisplay(display);
+    }
+  }
+
+  private double width() {
+    return width(start) + width(tabs) + width(end);
+  }
+
+  private double width(Region part) {
+    return snapSizeX(part.prefWidth(-1));
+  }
+
+  // --- Buttons ---------------------------------------------------------------
+
+  private static Button iconButton(Command command, Icon icon) {
+    Button button = new Button(command.title(), icon.node());
+    button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    button.getStyleClass().add("icon-button");
+    bind(button, command);
+    return button;
+  }
+
+  private static ToggleButton tabButton(Command command, Messages messages) {
+    ToggleButton button = new ToggleButton(messages.text("topbar.tab." + command.id().action()));
+    button.getStyleClass().add("top-bar-tab");
+    bind(button, command);
+    // The page decides which tab is selected, not the click.
+    button.setOnAction(_ -> {
+      button.setSelected(!button.isSelected());
+      command.run();
+    });
+    return button;
+  }
+
+  private static void bind(ButtonBase button, Command command) {
+    button.setMinWidth(USE_PREF_SIZE);
+    button.disableProperty().bind(command.disabled());
+    button.setAccessibleText(command.title());
+    button.setTooltip(new Tooltip(command.description()));
+    button.setOnAction(_ -> command.run());
+  }
+
+  /** For the tests: the button of each tab. */
+  List<ToggleButton> tabButtons() {
+    return List.copyOf(buttons.values());
+  }
+}

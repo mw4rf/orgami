@@ -3,6 +3,7 @@ package orgami.app.shell;
 import java.util.List;
 import java.util.Optional;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.SimpleBooleanProperty;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
@@ -18,12 +19,13 @@ import orgami.engine.preferences.PreferencesDocument;
 
 /**
  * The commands that choose how the window is arranged. They write the preference and nothing else:
- * the window follows the file, whoever has changed it.
+ * the window follows the file, whoever has changed it. A layout that was given at the start stays.
  */
 final class LayoutActions {
   /** In the order of the menu. */
   static final List<CommandId> ALL =
       List.of(
+          CommandId.LAYOUT_JOURNAL,
           CommandId.LAYOUT_PANES,
           CommandId.LAYOUT_FOCUS,
           CommandId.LAYOUT_PLANNER,
@@ -52,6 +54,10 @@ final class LayoutActions {
               session.documentProperty(),
               session.stateProperty()),
           messages.text("palette.reason.preferences"));
+      if (session.hasGivenLayout()) {
+        commands.refuseWhile(
+            id, new SimpleBooleanProperty(true), messages.text("palette.reason.layout-given"));
+      }
       commands.checkedWhile(
           id, Bindings.createBooleanBinding(() -> current() == layout, session.stateProperty()));
     }
@@ -59,6 +65,7 @@ final class LayoutActions {
 
   private static CommandId command(Layout layout) {
     return switch (layout) {
+      case JOURNAL -> CommandId.LAYOUT_JOURNAL;
       case PANES -> CommandId.LAYOUT_PANES;
       case FOCUS -> CommandId.LAYOUT_FOCUS;
       case PLANNER -> CommandId.LAYOUT_PLANNER;

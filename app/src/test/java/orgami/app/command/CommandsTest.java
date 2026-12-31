@@ -58,6 +58,7 @@ class CommandsTest {
           CommandId.TRASH_FILE,
           CommandId.REVEAL_FILE,
           CommandId.SHOW_TRASH,
+          CommandId.LAYOUT_JOURNAL,
           CommandId.LAYOUT_PANES,
           CommandId.LAYOUT_FOCUS,
           CommandId.LAYOUT_PLANNER,
@@ -97,7 +98,10 @@ class CommandsTest {
           CommandId.SHOW_LINK_MAP,
           CommandId.TOGGLE_CLOSED_ENTRIES,
           CommandId.TOGGLE_ENTRIES_COLUMN,
-          CommandId.TOGGLE_IMAGES);
+          CommandId.TOGGLE_IMAGES,
+          CommandId.SHOW_JOURNAL,
+          CommandId.SHOW_AGENDA,
+          CommandId.SHOW_WIKI);
 
   @Test
   void everyCommandIsThereDisabledWithAShortcutOfItsOwn() {

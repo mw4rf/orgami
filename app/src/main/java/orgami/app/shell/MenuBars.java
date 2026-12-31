@@ -100,6 +100,7 @@ final class MenuBars {
                     CommandId.INSERT_RULE)),
             menus.menu(
                 "menu.view",
+                Tab.COMMANDS,
                 List.of(
                     CommandId.SHOW_DAY,
                     CommandId.SHOW_THREE_DAYS,

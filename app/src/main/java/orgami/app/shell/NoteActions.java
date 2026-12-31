@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.util.Duration;
@@ -163,6 +164,9 @@ final class NoteActions {
   /** Why the text was not saved the last time. */
   private String reason = "";
 
+  private final ReadOnlyObjectWrapper<TextState> text =
+      new ReadOnlyObjectWrapper<>(this, "text", TextState.NONE);
+
   private final OrgEditor.Choices choices =
       new OrgEditor.Choices() {
         @Override
@@ -175,7 +179,7 @@ final class NoteActions {
         @Override
         public void discard() {
           if (disk instanceof Changed(Passage inFile, _)) {
-            disk = new Known();
+            setDisk(new Known());
             editor.clearNotice();
             editor.take(inFile, inFile.text());
             editor.requestFocus();
@@ -213,6 +217,7 @@ final class NoteActions {
     editor.setQuestions(actions.questions(clock));
     implementTextCommands();
     editor.focusedProperty().addListener((_, _, _) -> showSteps());
+    editor.modifiedProperty().addListener((_, _, _) -> tellText());
     window
         .commands()
         .on(
@@ -264,6 +269,34 @@ final class NoteActions {
         .on(CommandId.TOGGLE_IMAGES, editor::toggleImages, editor.focusedProperty(), reason);
     window.commands().checkedWhile(CommandId.TOGGLE_IMAGES, editor.imagesShownProperty());
     commands.forEach((id, action) -> window.commands().on(id, action, available, reason));
+  }
+
+  /** What became of the text that is open. */
+  ReadOnlyObjectProperty<TextState> textProperty() {
+    return text.getReadOnlyProperty();
+  }
+
+  private void setDisk(Disk value) {
+    disk = value;
+    tellText();
+  }
+
+  private void setReason(String value) {
+    reason = value;
+    tellText();
+  }
+
+  private void tellText() {
+    text.set(
+        switch (disk) {
+          case Changed _ -> TextState.notSaved(messages.text("note-editor.conflict.title"));
+          case Gone _ -> TextState.notSaved(messages.text("note-editor.gone.title"));
+          case Known _, Missing _ when !isOpen() -> TextState.NONE;
+          case Known _, Missing _ when editor.isModified() ->
+              reason.isEmpty() ? TextState.MODIFIED : TextState.notSaved(reason);
+          case Known _ -> TextState.SAVED;
+          case Missing _ -> TextState.NONE;
+        });
   }
 
   private void edited() {
@@ -323,7 +356,7 @@ final class NoteActions {
   private void reloadCrossed() {
     if (isOpen() && editor.isModified() && disk instanceof Known) {
       Passage inFile = editor.passage().orElseThrow();
-      disk = new Changed(inFile, true);
+      setDisk(new Changed(inFile, true));
       editor.tellConflict(inFile, choices);
     }
   }
@@ -385,6 +418,7 @@ final class NoteActions {
     state = now;
     startWith(new Known());
     editor.open(passage, state);
+    tellText();
   }
 
   /**
@@ -400,6 +434,7 @@ final class NoteActions {
         name,
         () -> create(editor::requestFocus),
         state);
+    tellText();
   }
 
   /** Has nothing open any more. What was open must have been left. */
@@ -408,22 +443,23 @@ final class NoteActions {
   }
 
   private void startWith(Disk start) {
-    disk = start;
+    setDisk(start);
     submitted = Optional.empty();
     refused = Optional.empty();
-    reason = "";
+    setReason("");
     creating = false;
     tried = false;
     opening++;
   }
 
   private void forget() {
-    disk = new Known();
+    setDisk(new Known());
     creating = false;
     opening++;
     waitsForSync = false;
     submitted = Optional.empty();
     editor.forget();
+    tellText();
   }
 
   // --- The files -------------------------------------------------------------
@@ -446,7 +482,7 @@ final class NoteActions {
       if (!editor.isComposing()) {
         note.in(now)
             .ifPresent(there -> {
-              disk = new Known();
+              setDisk(new Known());
               editor.created(there, now);
             });
       }
@@ -461,7 +497,7 @@ final class NoteActions {
     if (found.isPresent()) {
       compare(open, found.get());
     } else if (!(disk instanceof Gone)) {
-      disk = new Gone();
+      setDisk(new Gone());
       editor.tellGone(this::discard);
     }
     editor.follow(now);
@@ -491,7 +527,7 @@ final class NoteActions {
     boolean undone = disk instanceof Changed(_, boolean older) && older && editor.isModified();
     if (undone && found.text().equals(open.text())) {
       editor.rebase(found);
-      disk = new Changed(found, true);
+      setDisk(new Changed(found, true));
       return;
     }
     if (found.text().equals(open.text())) {
@@ -506,7 +542,7 @@ final class NoteActions {
     } else {
       boolean told =
           disk instanceof Changed(Passage before, _) && before.text().equals(found.text());
-      disk = new Changed(found, undone);
+      setDisk(new Changed(found, undone));
       if (!told) {
         editor.tellConflict(found, choices);
       }
@@ -515,7 +551,7 @@ final class NoteActions {
     if (!found.text().equals(open.text())) {
       submitted = Optional.empty();
     }
-    disk = new Known();
+    setDisk(new Known());
     if (!wasKnown) {
       editor.clearNotice();
     }
@@ -665,12 +701,12 @@ final class NoteActions {
   private void saved(
       Passage passage, String text, FileSnapshot written, Optional<FileSnapshot> completed) {
     editor.clearNotice();
-    reason = "";
+    setReason("");
     outline(written)
         .flatMap(passage::inWritten)
         .map(now -> completed.flatMap(this::outline).map(now::completed).orElse(now))
         .ifPresent(now -> {
-          disk = new Known();
+          setDisk(new Known());
           submitted = Optional.empty();
           if (editor.text().equals(text)) {
             editor.take(now);
@@ -748,7 +784,7 @@ final class NoteActions {
         refusals(outcome)
             .filter(reasons -> reasons.stream().allMatch(Refusal.ByOperation.class::isInstance))
             .flatMap(_ -> passage.problem(text, state.preferences()));
-    reason = actions.reason(outcome);
+    setReason(actions.reason(outcome));
     if (outcome instanceof Outcome.Blocked blocked
         && blocked.obstacle() == Outcome.Obstacle.SYNCHRONISING) {
       if (asked == Asked.USER) {
@@ -806,7 +842,7 @@ final class NoteActions {
                               messages.text("note-editor.conflict.identifier"),
                               List.of())));
       case CopyBelow.Result.Text(String both) -> {
-        disk = new Known();
+        setDisk(new Known());
         editor.clearNotice();
         editor.take(inFile, both);
         editor.requestFocus();
