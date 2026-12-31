@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import javafx.event.EventHandler;
@@ -224,6 +225,11 @@ final class PageSkin extends SkinBase<PageView> {
       }
     }
     return found;
+  }
+
+  /** Returns the row that the top of the page is in; nothing at its start or without rows. */
+  Optional<PageRow> top() {
+    return anchor <= 0 || anchor >= rows.size() ? Optional.empty() : Optional.of(rows.get(anchor));
   }
 
   void showAtTop(PageRow wanted) {

@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.function.BiFunction;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.AccessibleRole;
@@ -73,6 +75,7 @@ public final class PagePane extends Region {
   private final Background.Slot reading;
   private final Background.Slot listing;
   private final PageView page;
+  private final Label title = new Label();
   private final VBox rows = new VBox();
   private final VBox links;
   private final ScrollPane linked;
@@ -93,6 +96,15 @@ public final class PagePane extends Region {
   /** Whether the page gets the keyboard once it is read. */
   private boolean awaited;
 
+  /** What the page goes to once it is read. */
+  private OptionalInt toReveal = OptionalInt.empty();
+
+  /** The folders that a file is in, which are before the title of its page. */
+  private BiFunction<Path, WorkspaceContent, List<Where>> folders = (_, _) -> List.of();
+
+  /** Something below the links; null if there is none. */
+  private Node below;
+
   public PagePane(Background background, Messages messages, Owner owner) {
     this.messages = messages;
     this.owner = owner;
@@ -101,7 +113,7 @@ public final class PagePane extends Region {
     this.page = new PageView(messages);
     page.setOnRequest(owner::request);
     getStyleClass().add("page-pane");
-    Label title = new Label(messages.text("page.links"));
+    title.setText(messages.text("page.links"));
     title.getStyleClass().add("page-links-title");
     rows.getStyleClass().add("page-links-rows");
     links = new VBox(title, rows);
@@ -128,6 +140,21 @@ public final class PagePane extends Region {
     home = Optional.of(value);
   }
 
+  /**
+   * Sets what gives the steps between the tab and the title of a file. It is asked in the
+   * background.
+   */
+  public void setFolders(BiFunction<Path, WorkspaceContent, List<Where>> value) {
+    folders = value;
+  }
+
+  /** Puts something below the links to the page, which is there while it is visible. */
+  public void setBelow(Node node) {
+    below = node;
+    links.getChildren().add(node);
+    node.visibleProperty().addListener((_, _, _) -> showParts());
+  }
+
   // --- What is shown ---------------------------------------------------------
 
   /**
@@ -148,6 +175,9 @@ public final class PagePane extends Region {
     }
     if (same) {
       return;
+    }
+    if (!asked.equals(Optional.of(subject))) {
+      toReveal = OptionalInt.empty();
     }
     asked = Optional.of(subject);
     state = now;
@@ -183,13 +213,39 @@ public final class PagePane extends Region {
     }
     showParts();
     showLinks();
+    goToWanted();
     if (awaited && instead == null) {
       awaited = false;
       page.requestFocus();
     }
   }
 
+  /**
+   * Has the page that was asked for last start at a place in the text of its file, at once or as
+   * soon as it is read.
+   */
+  public void reveal(int offset) {
+    toReveal = OptionalInt.of(offset);
+    goToWanted();
+    requestLayout();
+  }
+
+  /** The page needs to be read and to have been laid out; the layout asks for it again. */
+  private void goToWanted() {
+    if (toReveal.isEmpty()
+        || busy
+        || page.contentProperty().get() == null
+        || page.getSkin() == null
+        || page.getHeight() <= 0) {
+      return;
+    }
+    int offset = toReveal.getAsInt();
+    toReveal = OptionalInt.empty();
+    page.reveal(offset);
+  }
+
   private void clear() {
+    toReveal = OptionalInt.empty();
     page.setContent(null);
     shown.set(Optional.empty());
     showLinks(LinkedFrom.NONE);
@@ -209,18 +265,20 @@ public final class PagePane extends Region {
             .isPresent();
     List<Where> above = new ArrayList<>(home.stream().toList());
     return switch (subject) {
-      case PageSubject.OfFile(Path path) ->
-          Optional.of(
-              new Read(
-                  subject,
-                  PageContent.of(
-                      file,
-                      PlaceNames.name(path, Optional.empty(), now.content()),
-                      now.preferences(),
-                      messages,
-                      now.today()),
-                  above,
-                  writable));
+      case PageSubject.OfFile(Path path) -> {
+        above.addAll(folders.apply(path, now.content()));
+        yield Optional.of(
+            new Read(
+                subject,
+                PageContent.of(
+                    file,
+                    PlaceNames.name(path, Optional.empty(), now.content()),
+                    now.preferences(),
+                    messages,
+                    now.today()),
+                above,
+                writable));
+      }
       case PageSubject.OfEntry(EntryInfo entry) ->
           EntryMatches.between(List.of(entry), List.of(file))
               .now(entry)
@@ -264,6 +322,7 @@ public final class PagePane extends Region {
 
   private void forget() {
     awaited = false;
+    toReveal = OptionalInt.empty();
     reading.cancel();
     listing.cancel();
     busy = false;
@@ -276,7 +335,12 @@ public final class PagePane extends Region {
   private void showParts() {
     boolean there = instead == null;
     page.setVisible(there && page.contentProperty().get() != null);
-    linked.setVisible(there && !from.rows().isEmpty() && page.isVisible());
+    boolean any = !from.rows().isEmpty();
+    title.setVisible(any);
+    title.setManaged(any);
+    rows.setVisible(any);
+    rows.setManaged(any);
+    linked.setVisible(there && page.isVisible() && (any || below != null && below.isVisible()));
     List<Node> all = new ArrayList<>(List.of(page, linked));
     if (!there) {
       all.add(instead);
@@ -431,6 +495,7 @@ public final class PagePane extends Region {
     double high = Math.min(wanted, height - room);
     page.resizeRelocate(left, top, width, high);
     linked.resizeRelocate(left, top + high, width, room);
+    goToWanted();
   }
 
   @Override

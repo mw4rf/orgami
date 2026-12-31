@@ -2,6 +2,7 @@ package orgami.app.journal;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
@@ -159,6 +160,13 @@ public final class PageView extends Control {
     if (getSkin() instanceof PageSkin skin) {
       skin.showAtTop(found);
     }
+  }
+
+  /** Where in the text of the file the top of what is in sight is; nothing at the start. */
+  public OptionalInt topOffset() {
+    return getSkin() instanceof PageSkin skin
+        ? skin.top().map(row -> OptionalInt.of(row.start())).orElseGet(OptionalInt::empty)
+        : OptionalInt.empty();
   }
 
   Messages messages() {
