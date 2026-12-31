@@ -57,7 +57,7 @@ public final class TimeGridView extends Control {
 
   public static final double MAX_ZOOM = 4;
 
-  private static final double ZOOM_STEP = 1.25;
+  static final double ZOOM_STEP = 1.25;
 
   private static final StyleablePropertyFactory<TimeGridView> FACTORY =
       new StyleablePropertyFactory<>(Control.getClassCssMetaData());
@@ -129,7 +129,7 @@ public final class TimeGridView extends Control {
   }
 
   /** The same day and entry, else the entry on another day, else the day alone. */
-  private static GridCursor moved(GridCursor before, TimeGridModel after, EntryMatches matches) {
+  static GridCursor moved(GridCursor before, TimeGridModel after, EntryMatches matches) {
     Optional<GridDay> sameDay =
         before
             .day()
@@ -148,8 +148,7 @@ public final class TimeGridView extends Control {
   }
 
   /** Finds an item on a day, one that is there for the same reason if there are several. */
-  private static Optional<GridCursor> find(
-      GridDay day, Predicate<GridItem> condition, GridItem like) {
+  static Optional<GridCursor> find(GridDay day, Predicate<GridItem> condition, GridItem like) {
     List<GridItem> found = day.items().filter(condition).toList();
     return found.stream()
         .filter(item -> like != null && item.hasKindOf(like))

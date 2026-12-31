@@ -4,6 +4,7 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.layout.Region;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.KeywordMark;
@@ -14,6 +15,9 @@ import orgami.app.theme.Tint;
  * item after another while the grid scrolls. An event of the calendar of the system has it too,
  * with a surface of its own. Where there is one line, the title follows the keyword; where there
  * are more, it is under the keyword and the time and takes the lines left.
+ *
+ * <p>One {@link #onLine} lies along the hours: midnight is at its left and right, its time comes
+ * first, its text is in the middle of its height, and a deadline has a sign.
  */
 final class EntryChip extends Region {
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
@@ -51,6 +55,9 @@ final class EntryChip extends Region {
   /** Whether the time comes first and stays, where the place of the chip does not say it. */
   private final boolean timeFirst;
 
+  /** Whether the hours go from left to right. */
+  private final boolean onLine;
+
   /** A node of its own, so that the stylesheet can make the colour pale with an opacity. */
   private final Region background = part("chip-background");
 
@@ -73,6 +80,9 @@ final class EntryChip extends Region {
   /** Only a task that is there because it is in the note of the day has it. */
   private Region page;
 
+  /** Only a deadline along the hours has it. */
+  private Region limit;
+
   private GridItem item;
   private DayArrangement.Place place;
   private boolean before;
@@ -85,8 +95,23 @@ final class EntryChip extends Region {
   }
 
   EntryChip(Messages messages, boolean timeFirst) {
+    this(messages, timeFirst, false);
+  }
+
+  /**
+   * Makes a chip that lies along the hours.
+   *
+   * @param timeStays whether the time stays where there is no room for the title beside it; that of
+   *     a deadline always does
+   */
+  static EntryChip onLine(Messages messages, boolean timeStays) {
+    return new EntryChip(messages, timeStays, true);
+  }
+
+  private EntryChip(Messages messages, boolean timeFirst, boolean onLine) {
     this.messages = messages;
     this.timeFirst = timeFirst;
+    this.onLine = onLine;
     getStyleClass().add("entry-chip");
     setAccessibleRole(AccessibleRole.LIST_ITEM);
     // Placed by the grid, and a layout root: a change inside does not lay out the grid.
@@ -166,6 +191,10 @@ final class EntryChip extends Region {
       page = part("chip-note");
       getChildren().add(page);
     }
+    if (onLine && where == DayArrangement.Place.DEADLINES && limit == null) {
+      limit = part("chip-limit");
+      getChildren().add(limit);
+    }
     setAccessibleRoleDescription(
         messages.text(
             value.event().isPresent()
@@ -180,6 +209,14 @@ final class EntryChip extends Region {
             + (before ? ", " + messages.text("calendar.item.continues-before") : "")
             + (after ? ", " + messages.text("calendar.item.continues-after") : ""));
     requestLayout();
+  }
+
+  /** Shows another time than that of the item, until the next item; nothing if it is empty. */
+  void showTime(String text) {
+    if (!time.getText().equals(text)) {
+      time.setText(text);
+      requestLayout();
+    }
   }
 
   private Region arrow(String styleClass) {
@@ -227,6 +264,10 @@ final class EntryChip extends Region {
 
   @Override
   protected void layoutChildren() {
+    if (onLine) {
+      layoutOnLine();
+      return;
+    }
     double width = getWidth();
     double height = getHeight();
     background.resizeRelocate(0, 0, width, height);
@@ -269,6 +310,124 @@ final class EntryChip extends Region {
       placeLine(lane ? 0 : top, lane ? height : Math.min(bottom - top, line), left, room);
     } else {
       placeLines(top, bottom, left, room, metaLine);
+    }
+  }
+
+  private void layoutOnLine() {
+    double width = getWidth();
+    double height = getHeight();
+    background.resizeRelocate(0, 0, width, height);
+    boolean deadline = place == DayArrangement.Place.DEADLINES;
+    boolean signed = false;
+    double signTop = Math.round((height - SIGN) / 2);
+    Region[] signs = {check, page, limit};
+    boolean[] wanted = {item.isClosed(), item.isOfNote(), deadline};
+    for (int i = 0; i < signs.length; i++) {
+      if (signs[i] != null) {
+        signs[i].setVisible(wanted[i] && !signed);
+        signs[i].resizeRelocate(4, signTop, SIGN, SIGN);
+        signed |= wanted[i];
+      }
+    }
+    bar.setVisible(!signed && !before);
+    bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
+    placeSideArrow(arrowBefore, before, 2);
+    placeSideArrow(arrowAfter, after, width - 6);
+    double left = signed ? LEFT + CHECK_ROOM : LEFT;
+    double room = width - left - RIGHT - (after ? 5 : 0);
+    if (sign != null) {
+      // Without room for it, the pale bar or the dashed frame says it. The keyword comes first.
+      double less = room - SIGN - GAP;
+      sign.setVisible(
+          item.isRepeat()
+              && less > 3 * title.lineHeight()
+              && (!hasRoomOnLine(room) || hasRoomOnLine(less)));
+      if (sign.isVisible()) {
+        sign.resizeRelocate(left + less + GAP, signTop, SIGN, SIGN);
+        room = less;
+      }
+    }
+    double line = title.lineHeight();
+    double metaLine = Math.max(keyword.lineHeight(), time.lineHeight());
+    boolean whole = lengthOnLine(true, true) <= room;
+    if (!whole && place == DayArrangement.Place.HOURS && height >= metaLine + line + 2) {
+      placeUnder(left, room, metaLine);
+      return;
+    }
+    double end = left + Math.max(0, room);
+    boolean withTime = !time.getText().isEmpty() && (whole || timeFirst || deadline);
+    boolean withKeyword = !keyword.getText().isEmpty() && (whole || hasRoomOnLine(room));
+    double x = placeBeside(time, withTime, left, 0, height, end);
+    x = placeBeside(keyword, withKeyword, x, 0, height, end);
+    title.setWrapText(false);
+    title.setAlignment(Pos.CENTER_LEFT);
+    title.setTextOverrun(overrunIn(end - x));
+    // After a time, less than a few letters is only an ellipsis.
+    title.setVisible(end - x > (x > left ? 2 * line : line / 2));
+    title.resizeRelocate(x, 0, Math.max(0, end - x), height);
+  }
+
+  /** Returns the width of the title with what comes before it. */
+  private double lengthOnLine(boolean withTime, boolean withKeyword) {
+    double length = title.wantedWidth();
+    for (ChipText text : new ChipText[] {time, keyword}) {
+      if (!text.getText().isEmpty() && (text == time ? withTime : withKeyword)) {
+        length += text.wantedWidth() + GAP;
+      }
+    }
+    return length;
+  }
+
+  /** In a very short bar, letters say more than an ellipsis in their place. */
+  private OverrunStyle overrunIn(double room) {
+    return room < 2 * title.lineHeight() ? OverrunStyle.CLIP : OverrunStyle.ELLIPSIS;
+  }
+
+  /** Whether the keyword fits with the title, or leaves enough for it. */
+  private boolean hasRoomOnLine(double room) {
+    double stays = timeFirst || place == DayArrangement.Place.DEADLINES ? time.wantedWidth() : 0;
+    double left = room - (stays > 0 ? stays + GAP : 0) - keyword.wantedWidth() - GAP;
+    return !keyword.getText().isEmpty()
+        && (left >= title.wantedWidth() || left > 4 * title.lineHeight());
+  }
+
+  /** Time and keyword above the title, as far as they fit; the time goes first. */
+  private void placeUnder(double left, double room, double metaLine) {
+    double end = left + Math.max(0, room);
+    double keywordWidth = keyword.wantedWidth();
+    double timeWidth = time.wantedWidth();
+    boolean withKeyword = keywordWidth > 0 && keywordWidth <= room;
+    boolean withTime = timeWidth > 0 && timeWidth + (withKeyword ? keywordWidth + GAP : 0) <= room;
+    double above = withKeyword || withTime ? metaLine : 0;
+    // Where a word would be cut in two, one line and its ellipsis say more.
+    title.setWrapText(title.widestWord() <= room);
+    title.setTextOverrun(overrunIn(room));
+    title.setAlignment(Pos.TOP_LEFT);
+    double titleHeight =
+        Math.min(getHeight() - 2 - above, title.prefHeight(Math.max(1, Math.floor(room))));
+    double y = Math.max(1, Math.round((getHeight() - above - titleHeight) / 2));
+    double x = placeBeside(time, withTime, left, y, metaLine, end);
+    placeBeside(keyword, withKeyword, x, y, metaLine, end);
+    title.setVisible(room > title.lineHeight() / 2);
+    title.resizeRelocate(left, y + above, Math.max(0, room), titleHeight);
+  }
+
+  /** Puts a text at a place if it is wanted, and returns where the next one starts. */
+  private static double placeBeside(
+      ChipText text, boolean shown, double x, double y, double height, double end) {
+    text.setVisible(shown);
+    if (!shown) {
+      return x;
+    }
+    double wanted = text.wantedWidth();
+    text.resizeRelocate(x, y, Math.max(0, Math.min(wanted, end - x)), height);
+    return Math.min(end, x + wanted + GAP);
+  }
+
+  private void placeSideArrow(Region arrow, boolean shown, double x) {
+    if (arrow != null) {
+      arrow.setVisible(shown);
+      arrow.resizeRelocate(x, Math.round((getHeight() - ARROW) / 2), 4, ARROW);
     }
   }
 

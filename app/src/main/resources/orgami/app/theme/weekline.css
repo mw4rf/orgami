@@ -1,0 +1,141 @@
+/*
+ * The week by lines, over calendar.css and events.css, whose chips it uses. No colour is written
+ * here.
+ */
+
+.week-lines {
+    -og-hour-width: 4.231em;
+    -og-day-height: 3em;
+    -og-lane-height: 1.692em;
+    -fx-background-color: -og-surface;
+}
+
+.compact .week-lines {
+    -og-hour-width: 3.692em;
+    -og-day-height: 2.462em;
+    -og-lane-height: 1.538em;
+}
+
+/* ---- Frame ------------------------------------------------------------------------------- */
+
+.today-line {
+    -fx-background-color: -og-accent;
+    -fx-opacity: 0.07;
+}
+
+.hour-tick {
+    -fx-background-color: -og-line-strong;
+}
+
+.week-lines:focused .day-heading:cursor > .day-heading-text {
+    -fx-background-color: -og-selected;
+}
+
+.week-lines:focus-visible .day-heading:cursor > .day-heading-text {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 5px;
+}
+
+/* As thin as the one that goes up and down */
+.week-lines > .scroll-bar:horizontal {
+    -fx-pref-height: 12px;
+    -fx-padding: 2px;
+}
+
+.week-lines > .scroll-bar:horizontal > .thumb {
+    -fx-background-insets: 1px 0 1px 0;
+}
+
+/* The times on the ruler: now, and that of what is dragged or drawn */
+.now-time, .held-time {
+    -fx-font-size: 0.846em;
+    -fx-font-weight: bold;
+    -fx-padding: 1px 6px 1px 6px;
+    -fx-background-radius: 5px;
+}
+
+.now-time {
+    -fx-text-fill: -og-surface;
+    -fx-background-color: -og-red;
+}
+
+.held-time {
+    -fx-text-fill: -og-text;
+    -fx-background-color: -og-accent, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 5px, 4px;
+}
+
+/* ---- Entries ----------------------------------------------------------------------------- */
+
+/* The sign of a deadline */
+.chip-limit {
+    -fx-shape: "M5 0L10 5L5 10L0 5z";
+    -fx-background-color: -og-tint;
+}
+
+/* What goes on over midnight is cut there, at the left and at the right */
+.week-lines .entry-chip:continues-before, .week-lines .entry-chip:continues-before > .chip-background {
+    -fx-background-radius: 0 5px 5px 0;
+}
+
+.week-lines .entry-chip:continues-after, .week-lines .entry-chip:continues-after > .chip-background {
+    -fx-background-radius: 5px 0 0 5px;
+}
+
+.week-lines .entry-chip:continues-before:continues-after,
+.week-lines .entry-chip:continues-before:continues-after > .chip-background,
+.week-lines .entry-chip:narrow, .week-lines .entry-chip:narrow > .chip-background {
+    -fx-background-radius: 0;
+}
+
+.week-lines .chip-arrow-before {
+    -fx-shape: "M4 0L0 4L4 8z";
+}
+
+.week-lines .chip-arrow-after {
+    -fx-shape: "M0 0L4 4L0 8z";
+}
+
+.week-lines .drawn-range {
+    -fx-alignment: center-left;
+    -fx-padding: 0 6px 0 6px;
+}
+
+.bar-handle {
+    -fx-background-color: -og-accent, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-cursor: h-resize;
+}
+
+.week-lines:focused .entry-chip:selected {
+    -fx-background-color: -og-tint, -og-surface;
+    -fx-background-insets: 0, 1px;
+}
+
+.week-lines:focus-visible .entry-chip:selected {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+}
+
+/* The frame of a repeated deadline stays dashed, inside the ring if there is one */
+.week-lines:focused .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-surface;
+    -fx-background-insets: 0;
+}
+
+.week-lines:focus-visible .entry-chip:selected:deadline:repeat {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: -1px, 1px;
+    -fx-border-insets: 1px;
+}
+
+.week-lines:focused .more-mark:selected {
+    -fx-background-color: -og-selected;
+}
+
+.week-lines:focus-visible .more-mark:selected {
+    -fx-background-color: -og-focus, -og-selected;
+    -fx-background-insets: -1px, 1px;
+}

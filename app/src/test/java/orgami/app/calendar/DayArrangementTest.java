@@ -73,6 +73,26 @@ class DayArrangementTest {
   }
 
   @Test
+  void oneLaneHasTheDeadlinesAfterTheWholeDays() {
+    String text =
+        entry("due", "DEADLINE: ", "17:00")
+            + entry("whole", "SCHEDULED: ", "")
+            + entry("last", "DEADLINE: ", "18:00")
+            + entry("a", "", "09:00-10:00");
+
+    assertEquals(
+        List.of("ALL_DAY 0 whole", "DEADLINES 1 due", "DEADLINES 2 last", "HOURS 540 a"),
+        DayArrangement.inOneLane(day(text), TWO_COLUMNS, 3).stops().stream()
+            .map(DayArrangementTest::text)
+            .toList());
+    assertEquals(
+        List.of("ALL_DAY 0 whole", "DEADLINES 1 +2", "HOURS 540 a"),
+        DayArrangement.inOneLane(day(text), TWO_COLUMNS, 2).stops().stream()
+            .map(DayArrangementTest::text)
+            .toList());
+  }
+
+  @Test
   void whatIsHiddenIsFoundBehindItsMark() {
     GridDay day =
         day(

@@ -4,13 +4,9 @@ import java.lang.ref.WeakReference;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,6 +40,8 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
+import orgami.app.calendar.ChipPool.Look;
+import orgami.app.calendar.ChipPool.Spot;
 import orgami.app.calendar.DayArrangement.Lane;
 import orgami.app.calendar.DayArrangement.Place;
 import orgami.app.calendar.DayArrangement.Stop;
@@ -80,9 +78,6 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     GESTURE
   }
 
-  /** What a node is for: an entry on one of the days. */
-  private record Spot(int day, GridItem item) {}
-
   /**
    * A chip under the pointer. The item is what a drag holds: the node may show another one as soon
    * as the grid scrolls.
@@ -105,42 +100,6 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
    * @param minute the minute of that day under the pointer
    */
   private record Blank(LocalDate day, double x, double y, double minute) {}
-
-  /**
-   * A range that the keyboard draws.
-   *
-   * @param anchor the minute of the day of the edge that stays
-   * @param head that of the edge that Shift and the arrows move, before or after the other
-   */
-  private record Reach(LocalDate day, int anchor, int head) {
-    /** Moves the edge over the other one if need be: there is always a range. */
-    Reach extended(int minutes) {
-      int wanted = Math.clamp(head + minutes, 0, DayPart.DAY_MINUTES);
-      if (wanted == anchor) {
-        wanted = Math.clamp(anchor + Integer.signum(minutes) * Slot.STEP, 0, DayPart.DAY_MINUTES);
-      }
-      return wanted == anchor ? this : new Reach(day, anchor, wanted);
-    }
-
-    /** Moves both edges, within the day. */
-    Reach moved(int minutes) {
-      int by =
-          Math.clamp(
-              minutes, -Math.min(anchor, head), DayPart.DAY_MINUTES - Math.max(anchor, head));
-      return new Reach(day, anchor + by, head + by);
-    }
-
-    Reach on(LocalDate other) {
-      return new Reach(other, anchor, head);
-    }
-
-    Slot slot() {
-      LocalDateTime midnight = day.atStartOfDay();
-      return new Slot(
-          midnight.plusMinutes(Math.min(anchor, head)),
-          Optional.of(midnight.plusMinutes(Math.max(anchor, head))));
-    }
-  }
 
   /** Lines of a lane, the one of "+N" included. */
   private static final int LANE_LINES = 4;
@@ -198,8 +157,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private final ScrollBar scrollBar = new ScrollBar();
   private final ContextMenu menu = new ContextMenu();
 
-  private final Pool chips;
-  private final Pool laneChips;
+  private final ChipPool chips;
+  private final ChipPool laneChips;
 
   private final DateGestures gestures;
 
@@ -249,7 +208,6 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private Scene listened;
   private boolean ticking;
-  private int bindings;
 
   /** A press that may become a drag, then where the chip was taken. */
   private Press press;
@@ -266,7 +224,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private Slot drawn;
 
   /** What the keyboard draws; null if it draws nothing. */
-  private Reach reach;
+  private DrawnReach reach;
 
   private double pointerX;
   private double pointerY;
@@ -286,8 +244,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     super(view);
     messages = view.messages();
     gestures = view.gestures();
-    chips = new Pool(hours);
-    laneChips = new Pool(lanes);
+    chips = new ChipPool(hours, messages, () -> new EntryChip(messages));
+    laneChips = new ChipPool(lanes, messages, () -> new EntryChip(messages));
     headings.getStyleClass().add("grid-headings");
     lanes.getStyleClass().add("grid-lanes");
     viewport.getStyleClass().add("grid-viewport");
@@ -899,138 +857,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   /** Returns how many times a chip was given another text so far. */
   int bindings() {
-    return bindings;
-  }
-
-  /** How a chip is drawn, beside its item. */
-  private record Look(Place place, boolean before, boolean after) {}
-
-  /** The chips and the "+N" of one parent, those not needed now included. */
-  private final class Pool {
-    private record Wanted(Look look, double x, double y, double width, double height) {}
-
-    private final Pane parent;
-    private final Map<Spot, Wanted> wanted = new LinkedHashMap<>();
-    private final Map<Spot, EntryChip> shown = new LinkedHashMap<>();
-    private final Deque<EntryChip> free = new ArrayDeque<>();
-    private final List<MoreMark> marks = new ArrayList<>();
-    private int marksUsed;
-
-    Pool(Pane parent) {
-      this.parent = parent;
-    }
-
-    void begin() {
-      wanted.clear();
-      marksUsed = 0;
-    }
-
-    void want(Spot spot, Look look, double x, double y, double chipWidth, double chipHeight) {
-      wanted.put(spot, new Wanted(look, x, y, chipWidth, chipHeight));
-    }
-
-    Optional<Node> nodeOf(Spot spot) {
-      return Optional.<Node>ofNullable(shown.get(spot))
-          .or(() ->
-              marks.stream()
-                  .limit(marksUsed)
-                  .filter(mark -> mark.day() == spot.day() && mark.items().contains(spot.item()))
-                  .<Node>map(mark -> mark)
-                  .findFirst());
-    }
-
-    void mark(GridCursor cursor) {
-      GridItem selected = cursor.item().orElse(null);
-      shown.forEach((spot, chip) -> {
-        chip.mark(spot.item() == selected, positions.get(spot));
-        chip.markAway(gestures.isAway(spot.item()));
-      });
-      for (MoreMark mark : marks.subList(0, marksUsed)) {
-        mark.mark(
-            selected != null && mark.items().contains(selected),
-            positions.get(new Spot(mark.day(), mark.items().getFirst())));
-      }
-    }
-
-    void more(
-        int day, List<GridItem> hidden, double x, double y, double markWidth, double markHeight) {
-      if (marksUsed == marks.size()) {
-        MoreMark mark = new MoreMark(messages);
-        marks.add(mark);
-        parent.getChildren().add(mark);
-      }
-      MoreMark mark = marks.get(marksUsed++);
-      mark.setVisible(true);
-      mark.show(day, hidden);
-      mark.resizeRelocate(x, y, markWidth, markHeight);
-    }
-
-    /** Gives a chip to each spot: its own, else one that looks the same, else any other. */
-    void end(boolean styled) {
-      for (int i = marksUsed; i < marks.size(); i++) {
-        marks.get(i).setVisible(false);
-      }
-      List<Map.Entry<Spot, EntryChip>> aside = new ArrayList<>();
-      for (Iterator<Map.Entry<Spot, EntryChip>> all = shown.entrySet().iterator();
-          all.hasNext(); ) {
-        Map.Entry<Spot, EntryChip> chip = all.next();
-        if (!wanted.containsKey(chip.getKey())) {
-          aside.add(Map.entry(chip.getKey(), chip.getValue()));
-          all.remove();
-        }
-      }
-      List<Spot> missing = new ArrayList<>();
-      wanted.forEach((spot, place) -> {
-        EntryChip chip = shown.get(spot);
-        if (chip == null) {
-          chip = reuse(aside, spot, place.look());
-        }
-        if (chip == null) {
-          missing.add(spot);
-        } else {
-          shown.put(spot, chip);
-          chip.place(place.x(), place.y(), place.width(), place.height());
-        }
-      });
-      // Only now, so that no spot takes the chip of one that is drawn already.
-      for (Map.Entry<Spot, EntryChip> chip : aside) {
-        chip.getValue().setVisible(false);
-        free.push(chip.getValue());
-      }
-      for (Spot spot : missing) {
-        Wanted place = wanted.get(spot);
-        EntryChip chip = take();
-        chip.show(spot.item(), place.look().place(), place.look().before(), place.look().after());
-        chip.place(place.x(), place.y(), place.width(), place.height());
-        chip.setVisible(true);
-        shown.put(spot, chip);
-        bindings++;
-        if (styled) {
-          chip.applyCss();
-        }
-      }
-    }
-
-    private EntryChip reuse(List<Map.Entry<Spot, EntryChip>> aside, Spot spot, Look look) {
-      for (Iterator<Map.Entry<Spot, EntryChip>> chips = aside.iterator(); chips.hasNext(); ) {
-        EntryChip chip = chips.next().getValue();
-        if (chip.looksLike(spot.item(), look.place(), look.before(), look.after())) {
-          chips.remove();
-          chip.replace(spot.item());
-          return chip;
-        }
-      }
-      return null;
-    }
-
-    private EntryChip take() {
-      if (!free.isEmpty()) {
-        return free.pop();
-      }
-      EntryChip chip = new EntryChip(messages);
-      parent.getChildren().add(chip);
-      return chip;
-    }
+    return chips.bindings() + laneChips.bindings();
   }
 
   // --- The cursor ------------------------------------------------------------
@@ -1078,8 +905,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private void markCursor() {
     GridCursor cursor = cursor();
-    chips.mark(cursor);
-    laneChips.mark(cursor);
+    chips.mark(cursor, positions, gestures::isAway);
+    laneChips.mark(cursor, positions, gestures::isAway);
     int day = day();
     for (int i = 0; i < dayHeadings.size(); i++) {
       dayHeadings.get(i).mark(i == day && cursor.item().isEmpty());
@@ -1246,7 +1073,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       LocalDate day = model.days().get(day()).date();
       gestures.clearNotice();
       int start = reachStart(day);
-      Reach first = new Reach(day, start, start).extended(minutes(event));
+      DrawnReach first = new DrawnReach(day, start, start).extended(minutes(event));
       show(first.head() == start ? first.extended(Slot.STEP) : first);
       return true;
     }
@@ -1303,7 +1130,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   /** Shows a range that the keyboard draws, and says it. */
-  private void show(Reach value) {
+  private void show(DrawnReach value) {
     reach = value;
     drawn = value.slot();
     When when = drawn.when();

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import orgami.app.calendar.layout.DayLayout;
 import orgami.app.calendar.layout.LayoutLimits;
 import orgami.app.calendar.layout.Overflow;
@@ -56,6 +57,36 @@ record DayArrangement(DayLayout<GridItem> timed, Lane allDay, Lane deadlines, Li
     List<Stop> stops = new ArrayList<>();
     addLane(Place.ALL_DAY, allDay, stops);
     addLane(Place.DEADLINES, deadlines, stops);
+    addHours(timed, stops);
+    return new DayArrangement(timed, allDay, deadlines, List.copyOf(stops));
+  }
+
+  /**
+   * The same with the deadlines after the whole days in one lane, which is {@link #allDay}; that of
+   * the deadlines is empty. A stop of the lane says of what kind its first item is.
+   */
+  static DayArrangement inOneLane(GridDay day, LayoutLimits limits, int laneLines) {
+    DayLayout<GridItem> timed =
+        DayLayout.of(day.timed(), day.date(), limits, Comparator.comparingInt(GridItem::rank));
+    int wholeDays = day.allDay().size();
+    Lane lane =
+        Lane.of(Stream.concat(day.allDay().stream(), day.deadlines().stream()).toList(), laneLines);
+    List<Stop> stops = new ArrayList<>();
+    for (int line = 0; line < lane.lines(); line++) {
+      boolean more = line == lane.shown().size();
+      stops.add(
+          new Stop(
+              line < wholeDays ? Place.ALL_DAY : Place.DEADLINES,
+              line,
+              line,
+              more ? lane.hidden() : List.of(lane.shown().get(line)),
+              more));
+    }
+    addHours(timed, stops);
+    return new DayArrangement(timed, lane, Lane.of(List.of(), laneLines), List.copyOf(stops));
+  }
+
+  private static void addHours(DayLayout<GridItem> timed, List<Stop> stops) {
     List<Stop> hours = new ArrayList<>();
     for (Placement<GridItem> placed : timed.placements()) {
       hours.add(
@@ -66,7 +97,6 @@ record DayArrangement(DayLayout<GridItem> timed, Lane allDay, Lane deadlines, Li
     }
     hours.sort(Comparator.comparingInt(Stop::at));
     stops.addAll(hours);
-    return new DayArrangement(timed, allDay, deadlines, List.copyOf(stops));
   }
 
   private static void addLane(Place place, Lane lane, List<Stop> stops) {

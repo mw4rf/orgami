@@ -52,6 +52,15 @@ class CalendarAccessibilityTest {
           return view;
         });
     look(
+        "week-lines",
+        () -> {
+          WeekLineView view = new WeekLineView(messages, () -> SampleGrid.DEMO_TODAY.atTime(14, 5));
+          view.show(SampleGrid.demo(SampleGrid.DEMO_WEEK, 7, Language.ENGLISH));
+          // As the window does: the keyboard is on a day.
+          view.goTo(SampleGrid.DEMO_TODAY);
+          return view;
+        });
+    look(
         "month",
         () -> {
           MonthGridView view = new MonthGridView(messages);
