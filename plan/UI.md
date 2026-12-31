@@ -531,7 +531,12 @@ and the one above disagree, this one holds.
   and going to a day is a step. The search kind Journal (`SearchKind.JOURNAL`, the
   command Search the Journal, `search-journal`) covers the notes of days and periods
   wherever they are, date trees and areas out of the agenda included; a result of a day
-  opens the level Day on it, one of a period the note of the period. Images in the
+  opens the level Day on it, one of a period the level of the period, with its note. The commands of the notes of
+  this week, month and year and the period links of the calendar go there too; the
+  other layouts open the note by itself. The heads of days one under another are
+  shortened by one rule (`DateWords.headings`): the year if it is known without it, the
+  name of the day, the month, then the day of the week; Today, Yesterday and Tomorrow
+  are never dropped. Images in the
   text are not drawn in the days, as in no page that is read.
 - **Narrow window**: under 40 times the size of the text the column goes above the note,
   its parts folded but Schedule and To do.
