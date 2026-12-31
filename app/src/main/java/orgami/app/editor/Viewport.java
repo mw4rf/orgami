@@ -32,8 +32,10 @@ import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.VLineTo;
+import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import orgami.app.controls.PageMeasures;
+import orgami.app.editor.AgeLines.AgeNode;
 import orgami.app.editor.LineMarks.Kind;
 import orgami.app.editor.LineMarks.Removed;
 import orgami.app.editor.LineStyler.LineStyle;
@@ -84,6 +86,9 @@ final class Viewport extends Region {
 
   /** The height of the sign of a place where something was removed. */
   private static final double GONE = 9;
+
+  /** Between an age and what is beside it. */
+  private static final double AGE_GAP = 4;
 
   /** The digits that the width of a character is taken from. */
   private static final String UNIT = "0000000000";
@@ -207,6 +212,23 @@ final class Viewport extends Region {
   /** What is beside the text: a lane for the changes, and room for others. */
   private final Pane margin = new Pane();
 
+  /** How old the lines are, or null while that is not shown. */
+  private AgeLines ages;
+
+  /** The lines that ages are being looked for, or null. */
+  private AgeLines awaited;
+
+  /** The ages in sight, beside the lane of the changes. */
+  private final Pane ageLane = new Pane();
+
+  /** Measures the ages. Away, but visible, or JavaFX would not style it. */
+  private final Text ageUnit = new Text();
+
+  private double agesWidth;
+
+  /** The font that the width is right for; null after other ages. */
+  private Font agesFont;
+
   private final Path addedShape = shape("change-added");
   private final Path addedLine = shape("change-added-line");
 
@@ -228,6 +250,12 @@ final class Viewport extends Region {
     addedLine.setViewOrder(-0.5);
     margin.setManaged(false);
     margin.setMouseTransparent(true);
+    ageLane.setManaged(false);
+    ageLane.setPickOnBounds(false);
+    ageLane.setCursor(Cursor.DEFAULT);
+    ageUnit.setManaged(false);
+    ageUnit.relocate(0, -100_000);
+    ageUnit.getStyleClass().add("line-age");
     pageUnit.getStyleClass().add("page-unit");
     pageUnit.setManaged(false);
     pageUnit.setVisible(false);
@@ -255,6 +283,8 @@ final class Viewport extends Region {
             rows,
             addedLine,
             margin,
+            ageLane,
+            ageUnit,
             gutter,
             caretShape,
             unit,
@@ -346,7 +376,8 @@ final class Viewport extends Region {
 
   /** What is free on each side of the text of a page, besides its own margins. */
   private double pageSide() {
-    return Math.floor((getWidth() - textWidth()) / 2);
+    double side = Math.floor((getWidth() - textWidth()) / 2);
+    return ages == null ? side : Math.max(ageRoom(), side);
   }
 
   /** Whether something is in what is above the first line. */
@@ -447,6 +478,126 @@ final class Viewport extends Region {
 
   LineMarks marks() {
     return marks;
+  }
+
+  // Ages
+
+  /** Has the lines followed as they are now, for the ages that are being looked for. */
+  void awaitAges() {
+    awaited = new AgeLines(document);
+  }
+
+  /**
+   * Shows how old the lines are that {@link #awaitAges} has seen, or nothing any more with null.
+   * What is in sight stays where it is as far as it can.
+   */
+  void setAges(LineAges newAges) {
+    if (newAges == null && ages == null) {
+      awaited = null;
+      return;
+    }
+    if (newAges != null && awaited == null) {
+      throw new IllegalStateException("nobody has waited for them");
+    }
+    keepingInPlace(() -> {
+      ages = newAges == null ? null : awaited;
+      awaited = null;
+      if (ages != null) {
+        ages.show(newAges);
+      }
+      agesFont = null;
+    });
+  }
+
+  /** How old a line is; empty while ages are not shown. */
+  Optional<LineAges.Age> ageOf(int line) {
+    return ages == null ? Optional.empty() : Optional.of(ages.at(line));
+  }
+
+  /** The room of the ages on the left, which is the same whatever is typed or scrolled. */
+  private double ageRoom() {
+    ageUnit.applyCss();
+    if (!ageUnit.getFont().equals(agesFont)) {
+      agesFont = ageUnit.getFont();
+      agesWidth = 0;
+      for (String text : ages.texts()) {
+        ageUnit.setText(text);
+        agesWidth = Math.max(agesWidth, ageUnit.getLayoutBounds().getWidth());
+      }
+      ageUnit.setText("");
+    }
+    return Math.ceil(agesWidth) + 2 * AGE_GAP;
+  }
+
+  /** Draws the age of the first line of each stretch of lines that are as old. */
+  private void drawAges() {
+    List<AgeNode> drawn = new ArrayList<>();
+    if (ages != null) {
+      double right =
+          page
+              ? pageSide() + 8 - AGE_GAP
+              : textLeft() - (numbersWidth() > 0 ? numbersWidth() : Beside.WIDTH + 2) - AGE_GAP;
+      LineAges.Age before = ageAbove(shown.getFirst());
+      double end = Double.NEGATIVE_INFINITY;
+      for (RowView view : shown) {
+        if (view.isAway()) {
+          continue;
+        }
+        RowText text = view.text();
+        for (int line = text.firstLine(); line <= text.lastLine(); line++) {
+          LineAges.Age age = ages.at(line);
+          if (age.equals(before)) {
+            continue;
+          }
+          before = age;
+          double middle =
+              view.getLayoutY()
+                  + (line == text.firstLine()
+                      ? view.middleOfVisualLine(0)
+                      : view.topOf(new TextPoint(line, 0)) + view.heightOfVisualLine() / 2);
+          if (middle < end && !drawn.isEmpty()) {
+            // Two lines of the file that are one of the page: the first one tells both.
+            drawn.getLast().add(age);
+            continue;
+          }
+          AgeNode node = ageNode(drawn.size());
+          node.show(age);
+          double height = node.getLayoutBounds().getHeight();
+          node.setX(Math.round(right - node.getLayoutBounds().getWidth()));
+          node.setY(Math.round(middle - height / 2));
+          end = middle + height;
+          drawn.add(node);
+        }
+      }
+    }
+    List<Node> nodes = ageLane.getChildren();
+    if (nodes.size() > drawn.size()) {
+      nodes.subList(drawn.size(), nodes.size()).clear();
+    }
+  }
+
+  private AgeNode ageNode(int index) {
+    List<Node> nodes = ageLane.getChildren();
+    if (index == nodes.size()) {
+      AgeNode node = new AgeNode();
+      nodes.add(node);
+      node.applyCss();
+    }
+    return (AgeNode) nodes.get(index);
+  }
+
+  /** The age of the line in sight above a row, if there is one: on a page a blank one is not. */
+  private LineAges.Age ageAbove(RowView view) {
+    int row = document.rowOfLine(view.line()) - 1;
+    while (page && row > 0 && document.line(document.lineOfRow(row)).isBlank()) {
+      row--;
+    }
+    return row < 0 ? null : ages.at(document.lineOfRow(row));
+  }
+
+  /** The ages in sight, from the top, for the tests. */
+  List<AgeNode> agesShown() {
+    return ageLane.getChildren().stream().map(AgeNode.class::cast).toList();
   }
 
   /** Changes what stands between the lines, with the line of the caret where it was. */
@@ -880,6 +1031,12 @@ final class Viewport extends Region {
   }
 
   private void follow(TextChange change) {
+    if (ages != null) {
+      ages.follow(change);
+    }
+    if (awaited != null) {
+      awaited.follow(change);
+    }
     marks = marks.follow(change.start().line(), change.oldEnd().line(), change.newEnd().line());
     if (change.addedLines() != 0 && !labels.isEmpty()) {
       labels.values().forEach(rows.getChildren()::remove);
@@ -1097,13 +1254,14 @@ final class Viewport extends Region {
 
   private double textWidth() {
     if (page) {
-      return Math.max(MIN_WRAP_WIDTH, PageMeasures.column(em(), pageColumns, getWidth()));
+      double wide = getWidth() - (ages == null ? 0 : ageRoom());
+      return Math.max(MIN_WRAP_WIDTH, PageMeasures.column(em(), pageColumns, wide));
     }
     double room = Math.max(MIN_WRAP_WIDTH, room() - gutterWidth());
     return isColumn() ? Math.min(room, columnWidth()) : room;
   }
 
-  /** What the numbers and the text have together. */
+  /** What the numbers, the ages and the text have together. */
   private double room() {
     return getWidth() - vertical.prefWidth(-1) - 2 * PADDING;
   }
@@ -1130,7 +1288,15 @@ final class Viewport extends Region {
     return !page && (columns > 0 || numbers != LineNumbers.OFF);
   }
 
+  /** What is beside the text: the ages and the numbers. */
   private double gutterWidth() {
+    double numbersWidth = numbersWidth();
+    return ages == null
+        ? numbersWidth
+        : ageRoom() + (numbersWidth > 0 ? numbersWidth : Beside.WIDTH + 2);
+  }
+
+  private double numbersWidth() {
     if (numbers() == LineNumbers.OFF) {
       return 0;
     }
@@ -1649,6 +1815,7 @@ final class Viewport extends Region {
     selectionShape.getElements().setAll(outline);
     drawCurrentLine(view, selection);
     drawMarks();
+    drawAges();
     drawNumbers(caret.line());
   }
 
@@ -1669,7 +1836,7 @@ final class Viewport extends Region {
     // Text that is scrolled sideways goes behind the numbers.
     double edge = textLeft() - GUTTER_GAP / 4;
     for (Node node : List.of(rows, selectionShape, caretShape, addedShape, addedLine)) {
-      if (on && !isWrapping()) {
+      if ((on || ages != null) && !isWrapping()) {
         Rectangle clip = node.getClip() instanceof Rectangle old ? old : new Rectangle();
         clip.setX(edge);
         clip.setWidth(getWidth());
@@ -1932,6 +2099,7 @@ final class Viewport extends Region {
     }
     betweenShown().forEach(between -> children.addAll(between.parts()));
     children.addAll(margin.getChildren());
+    children.addAll(ageLane.getChildren());
     return children;
   }
 }
