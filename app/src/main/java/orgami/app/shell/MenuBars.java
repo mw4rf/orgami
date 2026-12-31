@@ -122,6 +122,7 @@ final class MenuBars {
                     CommandId.TOGGLE_CLOSED_ENTRIES,
                     CommandId.TOGGLE_ENTRIES_COLUMN,
                     CommandId.TOGGLE_SYSTEM_EVENTS),
+                List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
                 List.of(CommandId.SHOW_REMINDERS),
                 List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
                 List.of(

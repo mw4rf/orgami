@@ -28,6 +28,7 @@ import orgami.app.model.TagFilter;
  * @param strip the size and place of the window as a strip, if it ever was one; the others are
  *     those of the wide window
  * @param columns the widths of the columns inside the pages, if the user has given them any
+ * @param calendar what the user has made larger or smaller in the calendar
  */
 public record WindowState(
     double width,
@@ -44,7 +45,8 @@ public record WindowState(
     boolean entriesColumn,
     TagFilter tags,
     Optional<StripFrame> strip,
-    ColumnWidths columns) {
+    ColumnWidths columns,
+    CalendarSizes calendar) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -96,6 +98,42 @@ public record WindowState(
         tags,
         Optional.empty(),
         ColumnWidths.NONE);
+  }
+
+  /** Makes the state of a window in whose calendar nothing was made larger or smaller. */
+  public WindowState(
+      double width,
+      double height,
+      Optional<Position> position,
+      boolean fullScreen,
+      PaneLayout panes,
+      Set<String> sidebarGroups,
+      Optional<Shown> shown,
+      List<CapturePlace> captured,
+      boolean closedEntries,
+      boolean systemEvents,
+      SidebarOrders sidebarOrders,
+      boolean entriesColumn,
+      TagFilter tags,
+      Optional<StripFrame> strip,
+      ColumnWidths columns) {
+    this(
+        width,
+        height,
+        position,
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown,
+        captured,
+        closedEntries,
+        systemEvents,
+        sidebarOrders,
+        entriesColumn,
+        tags,
+        strip,
+        columns,
+        CalendarSizes.NONE);
   }
 
   /** The top left corner of the window, on the whole of the screens. */
@@ -159,7 +197,8 @@ public record WindowState(
         entriesColumn,
         tags,
         strip,
-        columns);
+        columns,
+        calendar);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

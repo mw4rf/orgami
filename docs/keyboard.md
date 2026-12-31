@@ -124,6 +124,9 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Closed Entries in the Calendar | none | `toggle-closed-entries` |
 | Show Entries Beside the Calendar | none | `toggle-entries-column` |
 | Show System Events | none | `toggle-system-events` |
+| Zoom In | none | `zoom-in` |
+| Zoom Out | none | `zoom-out` |
+| Reset Zoom | none | `reset-zoom` |
 | Show Reminders | none | `show-reminders` |
 | Go to Today | `Cmd-T` | `go-today` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
@@ -262,6 +265,26 @@ In the hours, a move is written when you let go of `Alt`. Escape cancels it.
 While a new entry is drawn, the arrows alone move it by a quarter of an hour or by a day, and Page Up and
 Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new entry. Escape gives up.
 
+## In the Agenda of the Journal layout
+
+The calendar keeps its keys. In the week, whose hours go from left to right, Up and Down change the day,
+Left and Right the entry, and the same holds with `Alt` and with Shift.
+
+Tab goes from the week or the day to the edge of the panel under it, then to the text, to the tasks and to
+the pages.
+
+| Key | Effect |
+|---|---|
+| Up, Down | On the edge of the panel: change its height. In the tasks and the pages: another one |
+| Home, End | In the tasks and the pages: the first or the last one |
+| Space, Enter | On a task: check it, or open it again |
+| Enter | On the text: follow the link, fold the section, else edit the text. On a page: go there |
+| Escape | In the editor: save, and show the page again |
+
+In the month, Enter opens the day in place, and Enter again goes into its entries. Tab goes from the grid to
+the lines of the open day, to its note and to its linked pages. Enter on a line goes to the Journal on that
+day. Escape goes back to the grid, and Escape there closes the day.
+
 ## In the Journal
 
 Tab goes from the week to the lines of the day, then to the page and to what links to it.
@@ -312,6 +335,7 @@ Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that y
 | Values asked for by a state | Enter goes to the next value, `Cmd-Enter` changes the state, Escape gives up |
 | Palette | Up, Down, Page Up and Page Down move, Enter runs, Escape closes |
 | Sidebar or inspector over the page | Escape closes it, and the keyboard is back where it was. In a field or in the note editor, the first Escape is for the field or the editor. Tab stays in it |
+| Edge of the panel under the Agenda | Up and Down change its height |
 | Edge of the sidebar, of the inspector or of the list beside the calendar or a note | Left and Right change its width |
 
 ## The note editor

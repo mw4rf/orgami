@@ -17,11 +17,13 @@ import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.css.PseudoClass;
@@ -154,6 +156,10 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "entriesWidth", OptionalDouble.empty());
   private final ObjectProperty<OptionalDouble> dayListWidth =
       new SimpleObjectProperty<>(this, "dayListWidth", OptionalDouble.empty());
+  private final ObjectProperty<OptionalDouble> panelHeight =
+      new SimpleObjectProperty<>(this, "panelHeight", OptionalDouble.empty());
+  private final DoubleProperty hoursZoom = new SimpleDoubleProperty(this, "hoursZoom", 1);
+  private final DoubleProperty linesZoom = new SimpleDoubleProperty(this, "linesZoom", 1);
 
   /** The last state in which size and place were those that the user gave to the window. */
   private WindowState normal;
@@ -202,8 +208,11 @@ public final class MainWindow {
     tags.set(state.tags());
     entriesWidth.set(state.columns().entries());
     dayListWidth.set(state.columns().dayList());
+    panelHeight.set(state.calendar().panel());
+    hoursZoom.set(state.calendar().hours());
+    linesZoom.set(state.calendar().lines());
     normal = state;
-    status = new StatusBar(messages);
+    status = new StatusBar(messages, commands);
     scene = new Scene(root, state.width(), state.height());
     // A window takes its new size after a moment, its width and its height one after the other.
     for (ReadOnlyDoubleProperty size : List.of(scene.widthProperty(), scene.heightProperty())) {
@@ -331,7 +340,8 @@ public final class MainWindow {
                 ? Optional.of(
                     new StripFrame(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()))
                 : normal.strip(),
-            new ColumnWidths(entriesWidth.get(), dayListWidth.get()));
+            new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
+            new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()));
     return normal;
   }
 
@@ -355,7 +365,10 @@ public final class MainWindow {
             entriesColumn,
             tags,
             entriesWidth,
-            dayListWidth)) {
+            dayListWidth,
+            panelHeight,
+            hoursZoom,
+            linesZoom)) {
       value.addListener(_ -> {
         if (stage.isShowing()) {
           listener.accept(state());
@@ -572,6 +585,26 @@ public final class MainWindow {
   /** The width that the user has given to the list beside the note of a day, if any. */
   ObjectProperty<OptionalDouble> dayListWidthProperty() {
     return dayListWidth;
+  }
+
+  /** The height that the user has given to the part under the week and the day of the Agenda. */
+  ObjectProperty<OptionalDouble> panelHeightProperty() {
+    return panelHeight;
+  }
+
+  /** The zoom of the days side by side. */
+  DoubleProperty hoursZoomProperty() {
+    return hoursZoom;
+  }
+
+  /** The zoom of the week by lines. */
+  DoubleProperty linesZoomProperty() {
+    return linesZoom;
+  }
+
+  /** Has the buttons of the zoom in the line under the page, with how large it is; or not. */
+  void showZoom(OptionalDouble zoom) {
+    status.showZoom(zoom);
   }
 
   /** What a click on the notice about the preferences does. */

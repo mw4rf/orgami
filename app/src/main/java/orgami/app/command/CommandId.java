@@ -107,6 +107,10 @@ public enum CommandId {
   TOGGLE_CLOSED_ENTRIES(""),
   TOGGLE_ENTRIES_COLUMN(""),
   TOGGLE_SYSTEM_EVENTS(""),
+  // The hours of the calendar, which has the usual keys for them itself
+  ZOOM_IN(""),
+  ZOOM_OUT(""),
+  RESET_ZOOM(""),
   SHOW_REMINDERS(""),
   GO_TODAY("Cmd-T"),
   GO_BACK("Cmd-Alt-Left", "F7"),

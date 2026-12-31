@@ -21,7 +21,7 @@ import orgami.app.theme.Icon;
 
 /**
  * The title of the page under the {@link TopBar}, with what the page can be moved by: the period
- * before and after, and the views of the calendar. Hidden while the page has no title.
+ * before and after, today, and the views of the calendar. Hidden while the page has no title.
  */
 final class PageHead extends HBox {
   private static final List<CommandId> VIEWS =
@@ -30,6 +30,7 @@ final class PageHead extends HBox {
   private final List<ToggleButton> viewButtons;
   private final HBox views = new HBox();
   private final HBox steps;
+  private final Button today;
 
   /** Whether the page is one of the calendar. */
   private boolean inCalendar;
@@ -51,20 +52,22 @@ final class PageHead extends HBox {
     views.setMinWidth(USE_PREF_SIZE);
 
     Command back = commands.get(CommandId.GO_BACK);
-    Button today = new Button(messages.text("header.today"));
+    today = new Button(messages.text("header.today"));
     today.getStyleClass().add("quiet-button");
     bind(today, commands.get(CommandId.GO_TODAY));
     steps =
         new HBox(
             iconButton(back, Icon.BACK),
-            today,
             iconButton(commands.get(CommandId.GO_FORWARD), Icon.FORWARD));
     steps.getStyleClass().add("page-steps");
     steps.setMinWidth(USE_PREF_SIZE);
     steps.visibleProperty().bind(Bindings.not(back.disabled()));
     steps.managedProperty().bind(steps.visibleProperty());
+    today.setMinWidth(USE_PREF_SIZE);
+    today.visibleProperty().bind(steps.visibleProperty());
+    today.managedProperty().bind(steps.visibleProperty());
 
-    getChildren().addAll(name, views, steps);
+    getChildren().addAll(steps, name, today, views);
     setMinWidth(0);
     select(null);
   }
@@ -83,7 +86,9 @@ final class PageHead extends HBox {
   @Override
   protected void layoutChildren() {
     double others =
-        snappedLeftInset() + snappedRightInset() + (steps.isManaged() ? steps.prefWidth(-1) : 0);
+        snappedLeftInset()
+            + snappedRightInset()
+            + (steps.isManaged() ? steps.prefWidth(-1) + today.prefWidth(-1) : 0);
     boolean there = inCalendar && others * 2 + views.prefWidth(-1) <= getWidth();
     if (views.isManaged() != there) {
       views.setVisible(there);

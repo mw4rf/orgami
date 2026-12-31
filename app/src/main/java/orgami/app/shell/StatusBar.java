@@ -3,6 +3,7 @@ package orgami.app.shell;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
@@ -12,6 +13,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import orgami.app.command.Commands;
 import orgami.app.controls.ClockIndicator;
 import orgami.app.i18n.Messages;
 import orgami.app.theme.Icon;
@@ -33,6 +35,7 @@ final class StatusBar extends HBox {
   private Optional<ClockIndicator> clock = Optional.empty();
   private final Label file = new Label();
   private final Label text = new Label();
+  private final ZoomButtons zoom;
   private boolean narrow;
 
   /** Whether the line is about the page first, and about the workspace if there is room. */
@@ -41,8 +44,9 @@ final class StatusBar extends HBox {
   private Runnable onDiagnostics = () -> {};
   private Runnable onSettings = () -> {};
 
-  StatusBar(Messages messages) {
+  StatusBar(Messages messages, Commands commands) {
     this.messages = messages;
+    this.zoom = new ZoomButtons(messages, commands);
     getStyleClass().add("status-bar");
     diagnostics.getStyleClass().add("status-notice");
     safety.getStyleClass().add("status-notice");
@@ -108,7 +112,23 @@ final class StatusBar extends HBox {
     } else if (!getChildren().contains(text)) {
       getChildren().add(text);
     }
+    if (getChildren().contains(zoom)) {
+      // Always at the end of the line.
+      zoom.toFront();
+    }
     requestLayout();
+  }
+
+  /** Shows how large the hours of the page are, with the buttons that change it; or nothing. */
+  void showZoom(OptionalDouble value) {
+    if (value.isEmpty()) {
+      getChildren().remove(zoom);
+      return;
+    }
+    zoom.show(value.getAsDouble());
+    if (!getChildren().contains(zoom)) {
+      getChildren().add(zoom);
+    }
   }
 
   /** Sets the file that the page shows. */

@@ -9,10 +9,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
@@ -32,7 +34,9 @@ import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import orgami.app.calendar.HoursView;
 import orgami.app.calendar.MarkedDays;
 import orgami.app.calendar.Period;
 import orgami.app.command.Command;
@@ -50,11 +54,14 @@ import orgami.app.editor.org.LinkText;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
+import orgami.app.journal.AgendaPage;
+import orgami.app.journal.DayBand;
 import orgami.app.journal.FoundPage;
 import orgami.app.journal.FoundRow;
 import orgami.app.journal.JournalPage;
 import orgami.app.journal.PagePane;
 import orgami.app.journal.PageRequest;
+import orgami.app.journal.PageRow;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.PaneHost;
 import orgami.app.journal.WikiPage;
@@ -254,8 +261,39 @@ public final class Workbench {
     }
   }
 
-  /** The calendar, which keeps how much it shows and the date. */
-  private record Calendar() implements Place {}
+  /**
+   * The calendar, which keeps how much it shows and the date. It has a pane in the tab Agenda only,
+   * and is the same place in the other layouts.
+   */
+  private record Calendar() implements PanePlace {
+    @Override
+    public PaneHost host(Workbench window) {
+      return window.agendaPage;
+    }
+
+    @Override
+    public void show(Workbench window, Optional<Node> editor) {
+      window.showAgenda(editor);
+    }
+
+    @Override
+    public Place withoutTabs(Workbench window) {
+      return this;
+    }
+
+    @Override
+    public Optional<LocalDate> date(Workbench window) {
+      return Optional.of(window.calendar.date());
+    }
+
+    @Override
+    public void step(Workbench window, int periods) {
+      window.leaveNote(() -> {
+        window.calendar.step(periods);
+        window.go(new Calendar());
+      });
+    }
+  }
 
   private record File(Path path) implements Place {}
 
@@ -388,8 +426,25 @@ public final class Workbench {
   /** Whether the column is in sight and cannot be taken away. */
   private final BooleanBinding columnStays;
 
-  /** The calendar, below the note of the day that the user is on. */
-  private final VBox calendarPage;
+  /** The calendar, with the note of the day that the user is on. */
+  private final AgendaPage agendaPage;
+
+  /** The node of that page. */
+  private final Region calendarPage;
+
+  /** The day of the month that is open in place, or null. */
+  private DayBand band;
+
+  /** The first day of the month that it was opened in. */
+  private LocalDate bandMonth;
+
+  /** Whether the calendar shows hours, which can be zoomed. */
+  private final BooleanProperty hasHours = new SimpleBooleanProperty();
+
+  /**
+   * Whether the keyboard has been in the editor since it was opened, or since it was asked to go.
+   */
+  private boolean wasInEditor;
 
   private final DayNotePage dayPage;
 
@@ -555,6 +610,9 @@ public final class Workbench {
         shownHost().ifPresent(PaneHost::showLinks);
       }
       foundPage.linksFound();
+      if (band != null) {
+        band.listLinks();
+      }
     });
     this.calendar =
         new CalendarPage(
@@ -578,9 +636,17 @@ public final class Workbench {
     this.calendarNote =
         DayNotePane.inOneLine(
             background, messages, notebook::openDay, notebook::addToDay, periodNotes);
-    this.calendarPage = new VBox(calendarNote, calendarAndColumn);
-    calendarPage.getStyleClass().add("calendar-with-note");
-    VBox.setVgrow(calendarAndColumn, Priority.ALWAYS);
+    this.agendaPage =
+        new AgendaPage(
+            background,
+            messages,
+            calendarNote,
+            calendarAndColumn,
+            calendar,
+            links.workspace(),
+            paneOwner(),
+            agendaOwner());
+    this.calendarPage = agendaPage.node();
     this.dayPage = new DayNotePage(background, messages, periodNotes, handler);
     dayPage.agendaWidthProperty().bindBidirectional(window.dayListWidthProperty());
     this.systemEvents =
@@ -616,7 +682,7 @@ public final class Workbench {
     backlinks.setOnMentions(wikiPage::showMentions);
     this.hosts =
         List.of(
-            // The page of the tab Agenda (M12-T08).
+            agendaPage,
             // The page of the tab Wiki (M12-T09).
             wikiPage,
             // The page of the tab Journal.
@@ -701,6 +767,7 @@ public final class Workbench {
     implementCalendar(commands);
     implementDayNote(commands);
     implementTabs(commands);
+    implementAgenda(commands);
     String noOutline = messages.text("palette.reason.no-outline");
     commands.on(CommandId.BODY_PREVIEW, outline::toggleBodies, outlined, noOutline);
     commands.on(CommandId.FOLD_ALL, outline.outline()::foldAll, outlined, noOutline);
@@ -929,7 +996,7 @@ public final class Workbench {
         messages.text("palette.reason.no-calendar"));
     commands.checkedWhile(CommandId.TOGGLE_CLOSED_ENTRIES, closed);
     implementColumn(commands);
-    calendar.setOnSelection(this::updateSelected);
+    calendar.setOnSelection(this::followAgenda);
     calendar.setOnDate(() -> {
       if (place instanceof Calendar) {
         followCalendar();
@@ -1032,7 +1099,7 @@ public final class Workbench {
   private Optional<PaneHost> shownHost() {
     return shown == null
         ? Optional.empty()
-        : hosts.stream().filter(host -> host.node() == shown).findFirst();
+        : hosts.stream().filter(host -> host.node() == shown && host.hasPane()).findFirst();
   }
 
   /** The place that has a pane, where the editor may be in it. */
@@ -1185,6 +1252,10 @@ public final class Workbench {
 
   /** Has the place fit the layout, which may be another one since. */
   private void fitPlace() {
+    if (!window.hasTabs().get()) {
+      // No page has a pane there: the editor has the page for itself.
+      inPane = false;
+    }
     Place fitting = fitted(place);
     if (place instanceof DayNote && fitting instanceof Journal && notes.isOpen()) {
       if (notes.isUnsaved()) {
@@ -1255,20 +1326,7 @@ public final class Workbench {
 
       @Override
       public JournalPage.Note note(LocalDate day, SessionState now) {
-        if (!notebook.dailyProperty().get()) {
-          return new JournalPage.Note.None();
-        }
-        return switch (notebook.ofDay(day, now).orElseThrow()) {
-          case NotebookActions.OfDay.There there ->
-              new JournalPage.Note.There(
-                  there
-                      .passage()
-                      .entry()
-                      .<PageSubject>map(PageSubject.OfEntry::new)
-                      .orElseGet(() -> new PageSubject.OfFile(there.passage().path())));
-          case NotebookActions.OfDay.Missing _ -> new JournalPage.Note.Missing();
-          case NotebookActions.OfDay.Refused(String reason) -> new JournalPage.Note.Refused(reason);
-        };
+        return noteOf(day, now);
       }
 
       @Override
@@ -1284,12 +1342,31 @@ public final class Workbench {
     };
   }
 
+  /** What a page with a pane shows for the note of a day. */
+  private JournalPage.Note noteOf(LocalDate day, SessionState now) {
+    if (!notebook.dailyProperty().get()) {
+      return new JournalPage.Note.None();
+    }
+    return switch (notebook.ofDay(day, now).orElseThrow()) {
+      case NotebookActions.OfDay.There there ->
+          new JournalPage.Note.There(
+              there
+                  .passage()
+                  .entry()
+                  .<PageSubject>map(PageSubject.OfEntry::new)
+                  .orElseGet(() -> new PageSubject.OfFile(there.passage().path())));
+      case NotebookActions.OfDay.Missing _ -> new JournalPage.Note.Missing();
+      case NotebookActions.OfDay.Refused(String reason) -> new JournalPage.Note.Refused(reason);
+    };
+  }
+
   /** The page of the tab Journal. */
   JournalPage journalView() {
     return journalPage;
   }
 
-  // The tab Agenda. M12-T08 replaces its page.
+  // The tab Agenda: the calendar of every layout, which has a panel here for the week and the day,
+  // and opens a day of the month in place.
 
   private void openAgenda() {
     if (place instanceof Calendar) {
@@ -1303,6 +1380,244 @@ public final class Workbench {
 
   private static boolean isAgenda(Place page) {
     return page instanceof Calendar;
+  }
+
+  private void implementAgenda(Commands commands) {
+    agendaPage.panelHeightProperty().bindBidirectional(window.panelHeightProperty());
+    calendar.grid().zoomProperty().bindBidirectional(window.hoursZoomProperty());
+    calendar.lines().zoomProperty().bindBidirectional(window.linesZoomProperty());
+    calendar.grid().zoomProperty().subscribe(this::showZoom);
+    calendar.lines().zoomProperty().subscribe(this::showZoom);
+    String noHours = messages.text("palette.reason.no-hours");
+    commands.on(
+        CommandId.ZOOM_IN, () -> calendar.hours().ifPresent(HoursView::zoomIn), hasHours, noHours);
+    commands.on(
+        CommandId.ZOOM_OUT,
+        () -> calendar.hours().ifPresent(HoursView::zoomOut),
+        hasHours,
+        noHours);
+    commands.on(
+        CommandId.RESET_ZOOM,
+        () -> calendar.hours().ifPresent(HoursView::resetZoom),
+        hasHours,
+        noHours);
+    calendar.month().setOnCloseDay(this::closeBand);
+    calendarAndColumn
+        .focusWithinProperty()
+        .subscribe(focused -> {
+          if (focused && shown == calendarPage && isEditorInPane() && wasInEditor) {
+            // Once: a question about the text gives the keyboard back to where it was.
+            wasInEditor = false;
+            leavePane(() -> {});
+          }
+        });
+  }
+
+  /** The zoom has its buttons in the line under the page, which only a window with tabs has. */
+  private void showZoom() {
+    window.showZoom(
+        hasHours.get() && window.hasTabs().get()
+            ? calendar.hours().stream().mapToDouble(view -> view.zoomProperty().get()).findFirst()
+            : OptionalDouble.empty());
+  }
+
+  /**
+   * Shows the calendar, as the layout has it.
+   *
+   * @param editor what is in the place of the text of the panel
+   */
+  private void showAgenda(Optional<Node> editor) {
+    boolean tabs = window.hasTabs().get();
+    lastPage = new Calendar();
+    calendarSeen = true;
+    keepCalendarInFrame();
+    Period.Kind kind = calendar.kind();
+    boolean panel = tabs && (kind == Period.Kind.DAY || kind == Period.Kind.WEEK);
+    calendar.setByLines(tabs);
+    calendar.month().setOnOpenDay(tabs ? this::openBand : null);
+    calendar.show(filter, state, window.closedEntriesProperty().get());
+    showColumn();
+    followCalendar();
+    if (panel) {
+      agendaPage.showPanel(state, editor);
+    } else {
+      agendaPage.hidePanel();
+    }
+    if (band != null) {
+      if (tabs && kind == Period.Kind.MONTH && calendar.first().equals(bandMonth)) {
+        showBand();
+      } else {
+        closeBand();
+      }
+    }
+    show(filtered(calendar.title(state.today())), command(kind), calendarPage);
+  }
+
+  /** Something else is selected in the calendar, which may not be in sight. */
+  private void followAgenda() {
+    if (shown == calendarPage && state.phase() instanceof Ready) {
+      agendaPage.follow();
+      showLine();
+    }
+    updateSelected();
+  }
+
+  private AgendaPage.Owner agendaOwner() {
+    return new AgendaPage.Owner() {
+      @Override
+      public JournalPage.Note note(LocalDate day, SessionState now) {
+        return noteOf(day, now);
+      }
+
+      @Override
+      public void createNote(LocalDate day) {
+        notebook.createDay(
+            day,
+            () -> {
+              if (place instanceof Calendar
+                  && shownHost().isPresent()
+                  && calendar.date().equals(day)
+                  && calendar.selectedRows().isEmpty()) {
+                agendaPage.follow();
+                editPage(OptionalInt.empty());
+              }
+            });
+      }
+
+      @Override
+      public void check(PageRow.BoxPlace box) {
+        agendaPage.file().ifPresent(path -> pageActions.toggle(path, box));
+      }
+
+      @Override
+      public void toggle(EntryInfo entry) {
+        actions.toggle(List.of(entry));
+      }
+    };
+  }
+
+  /** Opens a day of the month in place, in that of the one that is open. */
+  private void openBand(LocalDate day) {
+    if (band != null) {
+      band.cancel();
+    }
+    DayBand[] made = new DayBand[1];
+    band =
+        new DayBand(
+            day,
+            background,
+            messages,
+            links.workspace(),
+            bandPaneOwner(() -> made[0]),
+            bandOwner());
+    made[0] = band;
+    band.setEvents(systemEvents);
+    bandMonth = calendar.first();
+    showBand();
+  }
+
+  /** The day opens once its content is there, so that its height does not jump. */
+  private void showBand() {
+    DayBand wanted = band;
+    band.show(
+        filter,
+        state,
+        () -> {
+          if (band == wanted) {
+            calendar.month().openDay(wanted.day(), wanted.node());
+          }
+        });
+  }
+
+  private void closeBand() {
+    if (band != null) {
+      band.cancel();
+      band = null;
+    }
+    calendar.month().closeDay();
+  }
+
+  private DayBand.Owner bandOwner() {
+    return new DayBand.Owner() {
+      @Override
+      public void close() {
+        closeBand();
+        calendar.requestFocus();
+      }
+
+      @Override
+      public void goTo(EntryInfo entry, LocalDate day) {
+        CaptureForm.follow(new SelectedEntry(entry), state.content())
+            .ifPresent(now -> showOnDay(now.info(), day));
+      }
+
+      @Override
+      public void showEvent(SystemEvent event, Node beside) {
+        systemEvents.show(event, beside);
+      }
+
+      @Override
+      public JournalPage.Note note(LocalDate day, SessionState now) {
+        return noteOf(day, now);
+      }
+
+      @Override
+      public void createNote(LocalDate day) {
+        notebook.createDay(
+            day,
+            () -> {
+              if (place instanceof Calendar && calendar.kind() == Period.Kind.MONTH) {
+                editNoteOf(day, OptionalInt.empty());
+              }
+            });
+      }
+    };
+  }
+
+  /** What the note in the band of a day asks: boxes are checked there, the text is not edited. */
+  private PagePane.Owner bandPaneOwner(Supplier<DayBand> of) {
+    PagePane.Owner common = paneOwner();
+    return new PagePane.Owner() {
+      @Override
+      public void request(PageRequest request) {
+        DayBand asking = of.get();
+        Optional<Path> path = asking.pane().asked().map(PageSubject::file);
+        switch (request) {
+          case PageRequest.Toggle(var box) -> path.ifPresent(at -> pageActions.toggle(at, box));
+          case PageRequest.Follow link -> path.ifPresent(at -> pageActions.follow(at, link));
+          case PageRequest.Edit(int offset) -> editNoteOf(asking.day(), OptionalInt.of(offset));
+          case PageRequest.Fold _ -> {}
+        }
+      }
+
+      @Override
+      public void open(Path path, Optional<EntryInfo> entry) {
+        common.open(path, entry);
+      }
+
+      @Override
+      public Optional<Backlinks> backlinks(WorkspaceContent content) {
+        return common.backlinks(content);
+      }
+    };
+  }
+
+  /** Goes to the Journal on a day, with its note in the editor. */
+  private void editNoteOf(LocalDate day, OptionalInt at) {
+    openDayPage(day);
+    if (place.equals(new Journal(day))) {
+      editPage(at);
+    }
+  }
+
+  /** The page of the tab Agenda, which is that of the calendar in every layout. */
+  AgendaPage agendaView() {
+    return agendaPage;
+  }
+
+  /** The day of the month that is open in place. */
+  Optional<DayBand> openedBand() {
+    return Optional.ofNullable(band);
   }
 
   // The tab Wiki.
@@ -1609,6 +1924,7 @@ public final class Workbench {
         .focusedProperty()
         .subscribe(focused -> {
           if (focused) {
+            wasInEditor = true;
             goInDayNote(true);
           }
         });
@@ -1717,7 +2033,15 @@ public final class Workbench {
   private void followCalendar() {
     month.goTo(calendar.date());
     month.setCurrent(calendar.date());
-    calendarNote.show(notesInCalendar(), state);
+    // The panel under the calendar has the note of the day.
+    boolean above =
+        !window.hasTabs().get()
+            || calendar.kind() != Period.Kind.DAY && calendar.kind() != Period.Kind.WEEK;
+    if (above) {
+      calendarNote.show(notesInCalendar(), state);
+    } else {
+      calendarNote.show(Optional.empty(), state);
+    }
     window
         .shownProperty()
         .set(
@@ -1828,6 +2152,9 @@ public final class Workbench {
       list.showEvents();
     } else if (shown == calendarPage) {
       calendar.showEvents();
+      if (band != null) {
+        band.showEvents();
+      }
       if (column.node().isVisible()) {
         column.page().showEvents();
       }
@@ -1984,7 +2311,7 @@ public final class Workbench {
     commands.on(
         CommandId.OPEN_IN_EDITOR,
         () -> {
-          if (shownHost().isPresent()) {
+          if (shownHost().isPresent() && !inColumn) {
             editPage(OptionalInt.empty());
           } else if (selected.get().isEmpty()) {
             state
@@ -2107,6 +2434,7 @@ public final class Workbench {
   private void edit(Passage passage, boolean onPage) {
     leaveNote(() -> {
       inPane = onPage && place instanceof PanePlace;
+      wasInEditor = false;
       saved = null;
       searchBox.stop();
       notes.open(passage, state);
@@ -2140,7 +2468,7 @@ public final class Workbench {
   }
 
   private void closeNote() {
-    Optional<PanePlace> page = panePlace();
+    Optional<PanePlace> page = panePlace().filter(pane -> pane.host(this).hasPane());
     if (page.isPresent()) {
       leaveNote(() -> {
         showPage();
@@ -2170,7 +2498,7 @@ public final class Workbench {
   }
 
   private void toggleDone() {
-    if (editing.get() || shownHost().isPresent() || onFoundPage.get()) {
+    if (editing.get() || shown != calendarPage && shownHost().isPresent() || onFoundPage.get()) {
       actions.toggle(selected.get());
     } else if (isOnCalendar()) {
       actions.handle(new RowIntent.ToggleDone(calendar.selectedRows()), list.list());
@@ -2184,6 +2512,7 @@ public final class Workbench {
     return editing.get()
         ? notes.node()
         : shownHost()
+            .filter(_ -> !inColumn)
             .map(PaneHost::selectedNode)
             .orElseGet(() ->
                 onFoundPage.get()
@@ -2288,13 +2617,13 @@ public final class Workbench {
 
   /** The same, unless the entries are selected in a calendar. */
   private Optional<AgendaListView> listInSight() {
-    return isOnCalendar() || shownHost().isPresent() || onFoundPage.get()
+    return isOnCalendar() || shown != calendarPage && shownHost().isPresent() || onFoundPage.get()
         ? Optional.empty()
         : Optional.of(shownList());
   }
 
   private void updateSelected() {
-    Optional<PaneHost> host = shownHost();
+    Optional<PaneHost> host = shownHost().filter(_ -> !inColumn);
     onNotePage.set(
         host.filter(page -> page.selectedEntries().isEmpty() && page.file().isPresent())
             .isPresent());
@@ -2351,13 +2680,15 @@ public final class Workbench {
   boolean isComplete() {
     return state.phase() instanceof Ready
         && sidebarReady
-        && (shownHost().filter(PaneHost::isReady).isPresent()
+        && (shown != calendarPage && shownHost().filter(PaneHost::isReady).isPresent()
             || shown == listPage
                 && list.list().statusProperty().get() == AgendaListView.Status.READY
             || shown == dayPage.node()
                 && dayPage.agenda().list().statusProperty().get() == AgendaListView.Status.READY
             || shown == calendarPage
                 && calendar.statusProperty().get() == CalendarPage.Status.READY
+                && (!agendaPage.hasPane() || agendaPage.isReady())
+                && (band == null || band.isReady())
                 && (!column.node().isVisible()
                     || column.page().list().statusProperty().get() == AgendaListView.Status.READY)
             || shown == outline.node()
@@ -2368,6 +2699,7 @@ public final class Workbench {
   boolean hasFailed() {
     return failures > 0
         || hosts.stream().anyMatch(PaneHost::hasFailed)
+        || band != null && band.hasFailed()
         || calendar.statusProperty().get() == CalendarPage.Status.FAILED
         || foundPage.hasFailed()
         || Stream.of(
@@ -2468,7 +2800,8 @@ public final class Workbench {
 
       @Override
       public Optional<Path> shownFile() {
-        return Workbench.this.shownFile();
+        // New entries do not go to a file because the user looks at an entry of it in the calendar.
+        return place instanceof Calendar ? Optional.empty() : Workbench.this.shownFile();
       }
 
       @Override
@@ -3255,7 +3588,9 @@ public final class Workbench {
       // The files are read again; the text waits for them.
       return;
     }
-    if (!(place instanceof Calendar)) {
+    boolean onCalendar =
+        place instanceof Calendar || panePlace().filter(Calendar.class::isInstance).isPresent();
+    if (!onCalendar) {
       calendar.cancel();
       calendarNote.show(Optional.empty(), state);
     }
@@ -3291,7 +3626,9 @@ public final class Workbench {
                     || shownHost().isPresent()
                         && panePlace().flatMap(pane -> pane.date(this)).isPresent()));
     inWiki.set(isReady && shown == wikiPage);
-    inCalendar.set(hasDays && place instanceof Calendar);
+    inCalendar.set(hasDays && onCalendar);
+    hasHours.set(inCalendar.get() && calendar.hours().isPresent());
+    showZoom();
     besideColumn.set(inCalendar.get() && hasPlacesForEntries());
     mark();
     showLine();
@@ -3354,15 +3691,6 @@ public final class Workbench {
         show(filtered(new DateWords(messages, state.today()).title(day)), listPage);
       }
       case PanePlace pane -> pane.show(this, Optional.empty());
-      case Calendar _ -> {
-        lastPage = place;
-        calendarSeen = true;
-        keepCalendarInFrame();
-        calendar.show(filter, state, window.closedEntriesProperty().get());
-        showColumn();
-        followCalendar();
-        show(filtered(calendar.title(state.today())), command(calendar.kind()), calendarPage);
-      }
       case File(Path path) -> showFile(path);
       case Search(String text) when tabbed.get() -> {
         if (!text.isBlank()) {
@@ -3574,7 +3902,8 @@ public final class Workbench {
    * @param kind the view of the calendar that it is, or null
    */
   private void show(String title, CommandId kind, Node node) {
-    Optional<PaneHost> host = hosts.stream().filter(page -> page.node() == node).findFirst();
+    Optional<PaneHost> host =
+        hosts.stream().filter(page -> page.node() == node && page.hasPane()).findFirst();
     window.showTitle(title, kind);
     window.showWidth(
         node == calendarPage && calendar.kind() != Period.Kind.LIST || host.isPresent()

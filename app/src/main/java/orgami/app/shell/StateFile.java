@@ -76,6 +76,9 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath INSPECTOR_WIDTH = PreferencePath.of("inspector", "width");
   private static final PreferencePath COLUMN_WIDTH = PreferencePath.of("entries_column", "width");
   private static final PreferencePath DAY_LIST_WIDTH = PreferencePath.of("day_list", "width");
+  private static final PreferencePath PANEL_HEIGHT = PreferencePath.of("agenda_panel", "height");
+  private static final PreferencePath HOURS_ZOOM = PreferencePath.of("calendar", "hours_zoom");
+  private static final PreferencePath LINES_ZOOM = PreferencePath.of("calendar", "lines_zoom");
   private static final PreferencePath VIEW = PreferencePath.of("last", "view");
   private static final PreferencePath FILE = PreferencePath.of("last", "file");
   private static final PreferencePath CALENDAR = PreferencePath.of("last", "calendar");
@@ -160,11 +163,15 @@ final class StateFile implements AutoCloseable {
             texts(document, TAGS),
             texts(document, WITHOUT_TAGS)),
         strip(document),
-        new ColumnWidths(width(document, COLUMN_WIDTH), width(document, DAY_LIST_WIDTH)));
+        new ColumnWidths(size(document, COLUMN_WIDTH), size(document, DAY_LIST_WIDTH)),
+        new CalendarSizes(
+            size(document, PANEL_HEIGHT),
+            size(document, HOURS_ZOOM).orElse(defaults.calendar().hours()),
+            size(document, LINES_ZOOM).orElse(defaults.calendar().lines())));
   }
 
-  /** The width that the user has given to a column; the column keeps to its limits by itself. */
-  private static OptionalDouble width(StateDocument document, PreferencePath path) {
+  /** The size that the user has given to a part, which keeps to its limits by itself. */
+  private static OptionalDouble size(StateDocument document, PreferencePath path) {
     return number(document, path)
         .filter(width -> width > 0)
         .map(OptionalDouble::of)
@@ -400,6 +407,12 @@ final class StateFile implements AutoCloseable {
     if (state.columns().dayList().isPresent()) {
       after = set(after, DAY_LIST_WIDTH, state.columns().dayList().getAsDouble());
     }
+    CalendarSizes calendar = state.calendar();
+    if (calendar.panel().isPresent()) {
+      after = set(after, PANEL_HEIGHT, calendar.panel().getAsDouble());
+    }
+    after = withZoom(after, HOURS_ZOOM, calendar.hours());
+    after = withZoom(after, LINES_ZOOM, calendar.lines());
     if (state.shown().isPresent()) {
       Shown shown = state.shown().get();
       after = set(after, VIEW, shown instanceof ShownView(String name) ? name : "");
@@ -437,6 +450,10 @@ final class StateFile implements AutoCloseable {
       StateDocument document, String word, LocalDate date, LocalDate seen) {
     StateDocument after = set(document, CALENDAR, word);
     return set(set(after, DATE, date.toString()), CALENDAR_SEEN, seen.toString());
+  }
+
+  private static StateDocument withZoom(StateDocument document, PreferencePath path, double zoom) {
+    return zoom == 1 && document.value(path).isEmpty() ? document : set(document, path, zoom);
   }
 
   private static StateDocument withTags(
