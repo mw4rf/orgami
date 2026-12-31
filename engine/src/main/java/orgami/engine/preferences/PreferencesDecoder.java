@@ -962,6 +962,9 @@ final class PreferencesDecoder {
 
   private InterfacePreferences userInterface(TableReader in) {
     InterfacePreferences defaults = InterfacePreferences.DEFAULTS;
+    in.checkNotEmpty("tabs");
+    List<InterfacePreferences.Tab> tabs =
+        in.someOf("tabs", defaults.tabs(), InterfacePreferences.Tab.values());
     return new InterfacePreferences(
         in.word("theme", defaults.theme(), InterfacePreferences.Theme.values()),
         in.textOrNone("user_stylesheet", defaults.userStylesheet(), TextRule.NOT_BLANK),
@@ -975,6 +978,13 @@ final class PreferencesDecoder {
         in.flag("notifications", defaults.notifications()),
         in.textOrNone(
             "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK),
+        in.word("start_page", defaults.startPage(), InterfacePreferences.StartPage.values()),
+        // None of the words is a tab: that is reported.
+        tabs.isEmpty() ? defaults.tabs() : tabs,
+        in.someOf("header_views", defaults.headerViews(), InterfacePreferences.HeaderView.values()),
+        in.someOf("status_items", defaults.statusItems(), InterfacePreferences.StatusItem.values()),
+        in.whole("focus_width", defaults.focusWidth(), 400, 2000),
+        in.whole("notices_seconds", defaults.noticesSeconds(), 0, 120),
         sidebar(section(in, "sidebar")),
         inspector(section(in, "inspector")),
         outline(section(in, "outline")),
@@ -988,6 +998,7 @@ final class PreferencesDecoder {
   }
 
   private static SidebarPreferences sidebar(TableReader in) {
+    SidebarPreferences defaults = SidebarPreferences.DEFAULTS;
     Set<String> seen = new HashSet<>();
     in.errorItems(
         "groups",
@@ -998,17 +1009,30 @@ final class PreferencesDecoder {
     return new SidebarPreferences(
         in.has("groups")
             ? in.words("groups", SidebarPreferences.Group.values())
-            : SidebarPreferences.DEFAULTS.groups(),
+            : defaults.groups(),
+        in.word("notes", defaults.notes(), SidebarPreferences.NotesLayout.values()),
+        in.flag("show_counts", defaults.showCounts()),
+        in.whole("recent_count", defaults.recentCount(), 0, SidebarPreferences.MOST_RECENT),
         in.word(
-            "notes", SidebarPreferences.DEFAULTS.notes(), SidebarPreferences.NotesLayout.values()));
+            "categories_order",
+            defaults.categoriesOrder(),
+            SidebarPreferences.CategoriesOrder.values()),
+        in.word("side", defaults.side(), SidebarPreferences.Side.values()),
+        in.someOf("month_marks", defaults.monthMarks(), SidebarPreferences.MonthMark.values()));
   }
 
   private static InspectorPreferences inspector(TableReader in) {
-    return new InspectorPreferences();
+    InspectorPreferences defaults = InspectorPreferences.DEFAULTS;
+    return new InspectorPreferences(
+        in.someOf("sections", defaults.sections(), InspectorPreferences.Section.values()),
+        in.flag("show_source", defaults.showSource()));
   }
 
   private static OutlinePreferences outline(TableReader in) {
-    return new OutlinePreferences();
+    OutlinePreferences defaults = OutlinePreferences.DEFAULTS;
+    return new OutlinePreferences(
+        in.flag("show_text", defaults.showText()),
+        in.whole("body_lines", defaults.bodyLines(), 1, 20));
   }
 
   private static StripPreferences strip(TableReader in) {

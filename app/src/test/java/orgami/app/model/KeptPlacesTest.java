@@ -87,4 +87,22 @@ class KeptPlacesTest {
     KeptPlaces places = pinned("secret").opened(place("secret"));
     assertFalse((places + " " + places.pinned()).contains("secret"));
   }
+
+  /** To have fewer in sight forgets none; to have more remembers more. */
+  @Test
+  void asManyAreKeptAsAreShownOrWere() {
+    KeptPlaces places = KeptPlaces.NONE;
+    for (int i = 0; i < 60; i++) {
+      places = places.opened(place("f" + i), 50);
+    }
+    assertEquals(50, places.recent().size());
+    places = places.opened(place("other"), 0);
+    assertEquals(50, places.recent().size());
+    assertEquals("other", names(places.recent()).getFirst());
+    KeptPlaces few = KeptPlaces.NONE;
+    for (int i = 0; i < 20; i++) {
+      few = few.opened(place("f" + i), 3);
+    }
+    assertEquals(KeptPlaces.REMEMBERED, few.recent().size());
+  }
 }

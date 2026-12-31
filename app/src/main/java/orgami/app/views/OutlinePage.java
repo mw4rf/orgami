@@ -81,6 +81,11 @@ public final class OutlinePage {
           && bodies == other.bodies;
     }
 
+    /** How many lines of the text of each entry are shown. */
+    int bodyLines() {
+      return bodies ? preferences.ui().outline().bodyLines() : 0;
+    }
+
     Request with(Optional<Query> query) {
       return new Request(path, file, preferences, tags, today, bodies, query);
     }
@@ -121,6 +126,10 @@ public final class OutlinePage {
   private final Map<Path, Kept> kept = new HashMap<>();
 
   private boolean bodies;
+
+  /** Whether the preferences want the texts at first, as they were read last. */
+  private boolean bodiesAtFirst;
+
   private Path path;
   private Request wanted;
 
@@ -219,6 +228,12 @@ public final class OutlinePage {
    */
   public void show(SessionState state, FileSnapshot file) {
     boolean another = !file.path().equals(path);
+    boolean wantsBodies = state.preferences().ui().outline().showText();
+    if (wantsBodies != bodiesAtFirst) {
+      // What the user has chosen since holds until the preferences say something else.
+      bodiesAtFirst = wantsBodies;
+      bodies = wantsBodies;
+    }
     if (another) {
       path = file.path();
       outline.show(Outline.EMPTY, new BitSet(), EntryMatches.SAME_FILES);
@@ -456,7 +471,7 @@ public final class OutlinePage {
                       request.file(),
                       new ViewRows(request.preferences(), messages, request.today()),
                       messages,
-                      request.bodies());
+                      request.bodyLines());
           return new Made(
               next,
               request

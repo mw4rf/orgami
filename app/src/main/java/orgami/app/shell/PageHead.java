@@ -22,6 +22,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.theme.Icon;
+import orgami.engine.preferences.InterfacePreferences.HeaderView;
 
 /**
  * The title of the page under the {@link TopBar}, with what the page can be moved by: the period
@@ -90,6 +91,19 @@ final class PageHead extends HBox {
     select(null);
   }
 
+  /** Has the buttons of these views only, among those that it has. */
+  void offer(List<HeaderView> wanted) {
+    views
+        .getChildren()
+        .setAll(
+            viewButtons.stream()
+                .filter(button ->
+                    wanted.stream()
+                        .anyMatch(view -> WindowHeader.command(view) == button.getUserData()))
+                .toList());
+    requestLayout();
+  }
+
   /** Marks the view that the page is; null if it is none of the calendar. */
   void select(CommandId kind) {
     CommandId view = kind == CommandId.SHOW_THREE_DAYS ? CommandId.SHOW_DAY : kind;
@@ -121,7 +135,10 @@ final class PageHead extends HBox {
         snappedLeftInset()
             + snappedRightInset()
             + (steps.isManaged() ? steps.prefWidth(-1) + today.prefWidth(-1) : 0);
-    boolean there = inCalendar && others * 2 + views.prefWidth(-1) <= getWidth();
+    boolean there =
+        inCalendar
+            && !views.getChildren().isEmpty()
+            && others * 2 + views.prefWidth(-1) <= getWidth();
     double room = getWidth() - others - (steps.isManaged() ? 2 : 0) * getSpacing();
     double beside = room - views.prefWidth(-1) - getSpacing();
     there &= shorter.isEmpty() || form(beside).isPresent();

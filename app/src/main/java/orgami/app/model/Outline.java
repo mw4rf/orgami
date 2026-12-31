@@ -32,9 +32,6 @@ import orgami.engine.preferences.StartupPreferences.Folding;
 public final class Outline {
   public static final Outline EMPTY = new Outline();
 
-  /** Enough to recognise a note. */
-  private static final int BODY_LINES = 3;
-
   /** The text before the first headline has no title that says what it is about. */
   private static final int FILE_LINES = 8;
 
@@ -76,7 +73,7 @@ public final class Outline {
     all = AgendaList.EMPTY;
   }
 
-  private Outline(FileOutline file, ViewRows rows, Messages messages, boolean withBodies) {
+  private Outline(FileOutline file, ViewRows rows, Messages messages, int bodyLines) {
     this.file = Optional.of(file);
     entries = file.entries();
     matches = entries.size();
@@ -106,11 +103,10 @@ public final class Outline {
       }
       int depth = depths[i];
       bodies.add(
-          withBodies
+          bodyLines > 0
               ? entry.entry().section().stream()
                   .flatMap(section ->
-                      BodyText.lines(
-                          file.file().document().source(), section.elements(), BODY_LINES)
+                      BodyText.lines(file.file().document().source(), section.elements(), bodyLines)
                           .stream())
                   .map(line -> new BodyLine(depth, line))
                   .toList()
@@ -227,11 +223,12 @@ public final class Outline {
   /**
    * Makes the outline of a file. Not on the JavaFX Application Thread: titles are parsed here.
    *
-   * @param bodies whether the first lines of the text of each entry are shown under it
+   * @param bodyLines how many of the first lines of the text of each entry are shown under it; 0
+   *     for none
    */
-  public static Outline of(FileOutline file, ViewRows rows, Messages messages, boolean bodies) {
+  public static Outline of(FileOutline file, ViewRows rows, Messages messages, int bodyLines) {
     Background.requireBackground();
-    return new Outline(file, rows, messages, bodies);
+    return new Outline(file, rows, messages, bodyLines);
   }
 
   private static Branch branch(

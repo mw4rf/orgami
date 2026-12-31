@@ -1,5 +1,6 @@
 package orgami.app.controls;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,7 +87,7 @@ public final class ThreePanes extends Region {
 
   private final BooleanProperty drawers = new SimpleBooleanProperty(this, "drawers");
 
-  /** Whether the sidebar comes from the right edge when it is a drawer. */
+  /** Whether the sidebar is at the right, or comes from there when it is a drawer. */
   private boolean sidebarOnRight;
 
   /** What a drawer leaves in sight of the content; 0 if it takes the whole width. */
@@ -184,10 +185,29 @@ public final class ThreePanes extends Region {
     requestLayout();
   }
 
-  /** Has the sidebar come from the right edge, or from the left one, when it is a drawer. */
+  /**
+   * Has the sidebar at the right, or at the left. Beside the content the inspector is then on the
+   * other side; as a drawer it always comes from the right.
+   */
   public void setSidebarOnRight(boolean value) {
     sidebarOnRight = value;
+    orderParts();
     requestLayout();
+  }
+
+  /** The focus goes from the left to the right. */
+  private void orderParts() {
+    List<Node> parts = List.of(sidebar, sidebarDivider, content, inspectorDivider, inspector);
+    List<Node> all = new ArrayList<>(isSwapped() ? parts.reversed() : parts);
+    all.add(veil);
+    if (!getChildren().equals(all)) {
+      // None of them leaves the window, so that the keyboard stays where it is.
+      all.forEach(Node::toFront);
+    }
+  }
+
+  private boolean isSwapped() {
+    return sidebarOnRight && !drawers.get();
   }
 
   /** Has the side panes beside the content, or as drawers over it, closed at first. */
@@ -197,6 +217,7 @@ public final class ThreePanes extends Region {
     }
     closeDrawer();
     drawers.set(value);
+    orderParts();
     requestLayout();
     Node owner = focusOwner.getValue();
     boolean hides =
@@ -421,11 +442,19 @@ public final class ThreePanes extends Region {
     }
     double height = getHeight();
     PaneLayout.Widths widths = layout.get().in(getWidth());
-    double left = Math.round(widths.sidebar());
-    sidebarDivider.direction = 1;
-    double right = Math.round(getWidth() - widths.inspector());
-    place(sidebar, sidebarDivider, 0, left, left);
-    place(inspector, inspectorDivider, right, getWidth() - right, right);
+    boolean swapped = isSwapped();
+    double left = Math.round(swapped ? widths.inspector() : widths.sidebar());
+    double right = Math.round(getWidth() - (swapped ? widths.sidebar() : widths.inspector()));
+    sidebarDivider.direction = swapped ? -1 : 1;
+    inspectorDivider.direction = swapped ? 1 : -1;
+    place(
+        swapped ? inspector : sidebar, swapped ? inspectorDivider : sidebarDivider, 0, left, left);
+    place(
+        swapped ? sidebar : inspector,
+        swapped ? sidebarDivider : inspectorDivider,
+        right,
+        getWidth() - right,
+        right);
     content.resizeRelocate(left, 0, right - left, height);
   }
 
@@ -441,6 +470,7 @@ public final class ThreePanes extends Region {
     double from = sidebarOnRight ? total - chosen : 0;
     sidebarDivider.direction = sidebarOnRight ? -1 : 1;
     place(sidebar, sidebarDivider, from, chosen, sidebarOnRight ? from : chosen);
+    inspectorDivider.direction = -1;
     place(inspector, inspectorDivider, total - right, right, total - right);
   }
 
@@ -569,7 +599,7 @@ public final class ThreePanes extends Region {
         event.consume();
       });
       setOnMouseDragged(event -> {
-        resizeTo(pressedWidth + direction * (place(event) - pressedAt));
+        resizeTo(pressedWidth + this.direction * (place(event) - pressedAt));
         event.consume();
       });
       setOnKeyPressed(this::keyPressed);
