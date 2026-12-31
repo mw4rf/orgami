@@ -11,6 +11,8 @@ import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
@@ -100,6 +102,9 @@ public final class JournalPage extends Region implements PaneHost {
 
     /** Whether an entry marks the day it was closed too, as in the calendar. */
     boolean countsClosed();
+
+    /** Goes where something under the note leads, once the text that is edited may be left. */
+    void open(UnderNote.Target target);
   }
 
   /**
@@ -123,6 +128,10 @@ public final class JournalPage extends Region implements PaneHost {
     }
   }
 
+  private final JournalHistory history = new JournalHistory();
+  private final ReadOnlyBooleanWrapper canGoBack = new ReadOnlyBooleanWrapper(this, "canGoBack");
+  private final ReadOnlyBooleanWrapper canGoForward =
+      new ReadOnlyBooleanWrapper(this, "canGoForward");
   private final Messages messages;
   private final Owner owner;
   private final Background.Slot slot;
@@ -131,6 +140,9 @@ public final class JournalPage extends Region implements PaneHost {
   private final DayColumn column;
   private final Region line = new Region();
   private final PagePane pane;
+
+  /** What is linked to the day, and the same day of earlier years. */
+  private final UnderNotePane under;
 
   /** Above the page of an entry: goes back to the note. */
   private final StackPane backRow = new StackPane();
@@ -262,6 +274,8 @@ public final class JournalPage extends Region implements PaneHost {
               }
             });
     pane = new PagePane(background, messages, paneOwner);
+    under = new UnderNotePane(background, messages, paneOwner::backlinks, owner::open);
+    pane.setBelowAll(under);
     pane.setHome(new PageView.Where(messages.text("topbar.tab.show-journal"), this::showNote));
     line.getStyleClass().add("journal-line");
     unit.setVisible(false);
@@ -399,6 +413,7 @@ public final class JournalPage extends Region implements PaneHost {
    * @param editor what is in the place of the page while a text is edited
    */
   public void show(LocalDate day, Filter filter, SessionState state, Optional<Node> editor) {
+    visit(JournalLevel.DAY, day);
     Asked wanted = new Asked(day, filter, state);
     boolean otherDay = asked == null || !asked.day().equals(day);
     week.show(day, state.today(), state.preferences().agenda().weekStart());
@@ -428,6 +443,64 @@ public final class JournalPage extends Region implements PaneHost {
     } else {
       note.show(day, owner.note(day, state), state, editor.get());
     }
+    showUnder();
+  }
+
+  // --- The places that were shown ----------------------------------------------
+
+  /**
+   * Remembers what is shown now, however one came to it. After {@link #step} it is the current
+   * place already.
+   */
+  private void visit(JournalLevel level, LocalDate date) {
+    history.visit(new JournalHistory.JournalPlace(level, date));
+    followHistory();
+  }
+
+  private void followHistory() {
+    canGoBack.set(history.canStep(-1));
+    canGoForward.set(history.canStep(1));
+  }
+
+  public ReadOnlyBooleanProperty canGoBackProperty() {
+    return canGoBack.getReadOnlyProperty();
+  }
+
+  public ReadOnlyBooleanProperty canGoForwardProperty() {
+    return canGoForward.getReadOnlyProperty();
+  }
+
+  /**
+   * Makes the place before or after the current one the current one, whose day {@link #show} is
+   * then to be given. The text must have been left.
+   */
+  public Optional<LocalDate> step(int direction) {
+    Optional<LocalDate> found = history.step(direction).map(JournalHistory.JournalPlace::date);
+    followHistory();
+    return found;
+  }
+
+  // --- Under the note ----------------------------------------------------------
+
+  /** The page of an entry has what links to the entry under it. */
+  private void showUnder() {
+    if (opened) {
+      under.hide();
+    } else {
+      under.show(asked.day(), asked.state());
+    }
+    pane.setLinksListed(opened);
+  }
+
+  @Override
+  public void showLinks() {
+    pane.showLinks();
+    under.showLinks();
+  }
+
+  /** What is under the note of the day. */
+  public UnderNotePane under() {
+    return under;
   }
 
   @Override
@@ -570,9 +643,11 @@ public final class JournalPage extends Region implements PaneHost {
     if (opened) {
       note.hide();
       pane.show(new PageSubject.OfEntry(selected.orElseThrow().entry()), asked.state());
+      showUnder();
       return;
     }
     note.show(asked.day(), owner.note(asked.day(), asked.state()), asked.state());
+    showUnder();
   }
 
   /** Draws the line of now where the clock says, as the end of a minute does. */
@@ -772,7 +847,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public boolean hasFailed() {
-    return failed || unmarked || pane.hasFailed();
+    return failed || unmarked || pane.hasFailed() || under.hasFailed();
   }
 
   // --- Layout ----------------------------------------------------------------

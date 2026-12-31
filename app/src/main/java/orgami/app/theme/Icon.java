@@ -48,6 +48,8 @@ public enum Icon {
   CLOCK("M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z M8 5v3.2l2.3 1.4"),
   /** A sheet with lines: a note. */
   NOTE("M3.5 2.5h9v11h-9z M6 5.5h4 M6 8h4 M6 10.5h2"),
+  /** Two marks of a quotation: words that name something. */
+  QUOTE("M7 8.5h-3.5v-3.5h3.5v3.5c0 1.6-.9 2.6-2.5 3 M13 8.5h-3.5v-3.5h3.5v3.5c0 1.6-.9 2.6-2.5 3"),
   /** An arrow that goes down into a tray: what is captured. */
   TRAY("M8 2.5v6 M5.3 6l2.7 2.7l2.7-2.7 M2.5 9.5v4h11v-4"),
   /** The mark of a heading of Org. */

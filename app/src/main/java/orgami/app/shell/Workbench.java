@@ -69,6 +69,7 @@ import orgami.app.journal.PageRow;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.PageView;
 import orgami.app.journal.PaneHost;
+import orgami.app.journal.UnderNote;
 import orgami.app.journal.WikiPage;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
@@ -1040,6 +1041,7 @@ public final class Workbench {
         CommandId.GO_FORWARD,
         () -> step(1),
         stepping(wikiPage.canGoForwardProperty(), "palette.reason.no-page-after"));
+    implementPlaces(commands);
     BooleanProperty closed = window.closedEntriesProperty();
     commands.on(
         CommandId.TOGGLE_CLOSED_ENTRIES,
@@ -1091,6 +1093,58 @@ public final class Workbench {
         inWiki,
         page,
         dated);
+  }
+
+  /** Back and Forward, between the places that were shown in the Journal or in the Wiki. */
+  private void implementPlaces(Commands commands) {
+    commands.on(
+        CommandId.PLACE_BACK,
+        () -> stepInPlaces(-1),
+        placeThere(
+            journalPage.canGoBackProperty(),
+            wikiPage.canGoBackProperty(),
+            "palette.reason.no-page-before"));
+    commands.on(
+        CommandId.PLACE_FORWARD,
+        () -> stepInPlaces(1),
+        placeThere(
+            journalPage.canGoForwardProperty(),
+            wikiPage.canGoForwardProperty(),
+            "palette.reason.no-page-after"));
+  }
+
+  private ObjectBinding<Optional<String>> placeThere(
+      ObservableBooleanValue ofJournal, ObservableBooleanValue ofWiki, String none) {
+    return Bindings.createObjectBinding(
+        () -> {
+          if (!inJournal.get() && !inWiki.get()) {
+            return Optional.of(messages.text("palette.reason.no-places"));
+          }
+          boolean isThere = (inWiki.get() ? ofWiki : ofJournal).get();
+          return isThere ? Optional.empty() : Optional.of(messages.text(none));
+        },
+        inJournal,
+        inWiki,
+        ofJournal,
+        ofWiki);
+  }
+
+  private void stepInPlaces(int direction) {
+    if (inWiki.get()) {
+      stepInWiki(direction);
+      return;
+    }
+    // What had the keyboard may be of the day that is left.
+    boolean inPage = journalPage.pane().isFocusWithin();
+    leaveNote(() ->
+        journalPage
+            .step(direction)
+            .ifPresent(day -> {
+              go(new Journal(day));
+              if (inPage) {
+                journalPage.pane().focusPage();
+              }
+            }));
   }
 
   // --- The tabs of the journal layout ----------------------------------------
@@ -1453,6 +1507,31 @@ public final class Workbench {
       @Override
       public boolean countsClosed() {
         return window.closedEntriesProperty().get();
+      }
+
+      @Override
+      public void open(UnderNote.Target target) {
+        switch (target) {
+          case UnderNote.Target.ToDay(LocalDate day, OptionalInt offset) ->
+              leaveNote(() -> {
+                openDayPage(day);
+                if (place.equals(new Journal(day))) {
+                  offset.ifPresent(journalPage.pane()::reveal);
+                }
+              });
+          case UnderNote.Target.ToEntry(EntryInfo entry, LocalDate day) ->
+              leaveNote(() ->
+                  CaptureForm.follow(new SelectedEntry(entry), state.content())
+                      .ifPresentOrElse(
+                          now -> showOnDay(now.info(), day), Workbench.this::showPage));
+          case UnderNote.Target.ToPlace(Path file, Optional<EntryInfo> entry, int offset) -> {
+            if (entry.isEmpty() && hasPageInWiki(file)) {
+              leaveNote(() -> openNote(file, offset));
+            } else {
+              Workbench.this.goTo(file, entry);
+            }
+          }
+        }
       }
     };
   }

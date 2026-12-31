@@ -547,3 +547,76 @@
     -fx-font-style: italic;
     -fx-text-fill: -og-text-secondary;
 }
+
+/* ---- Under the note of a day ---------------------------------------------------------------- */
+
+.under-note {
+    -fx-spacing: 14px;
+}
+
+.under-note-part {
+    -fx-spacing: 2px;
+}
+
+.under-note-head {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 8px;
+}
+
+.under-note-count, .under-note-kind {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.under-note-kind {
+    -fx-padding: 6px 0 0 0;
+}
+
+/* Its content is where the title starts, and not its ground. */
+.row-button {
+    -fx-alignment: top-left;
+    -fx-background-insets: 0 -8px 0 -8px;
+    -fx-padding: 3px 0 3px 0;
+    -og-icon: -og-accent-text;
+}
+
+.row-button-content {
+    -fx-alignment: top-left;
+    -fx-spacing: 8px;
+}
+
+.row-button:focus-visible, .under-note-all:focus-visible {
+    -fx-border-insets: -2px -8px -2px -8px;
+}
+
+/* Beside the first line, which is higher. */
+.row-button-content > .icon {
+    -fx-translate-y: 3px;
+}
+
+.under-note-name {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: true;
+}
+
+.under-note-place {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 0 0 8px;
+}
+
+.under-note-text {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.under-note-named {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.under-note-all {
+    -fx-text-fill: -og-accent-text;
+    -fx-background-insets: 0 -8px 0 -8px;
+    -fx-padding: 4px 0 4px 0;
+}

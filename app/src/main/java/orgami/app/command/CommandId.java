@@ -121,6 +121,10 @@ public enum CommandId {
   SHOW_SMALL_MONTH(""),
   GO_BACK("Cmd-Alt-Left", "F7"),
   GO_FORWARD("Cmd-Alt-Right", "F8"),
+  // Between the places that were shown. Cmd-[ and Cmd-] would take Control-[, which is Escape in
+  // the keys of Vim, where Control is Cmd
+  PLACE_BACK(""),
+  PLACE_FORWARD(""),
   BODY_PREVIEW("Cmd-Alt-B", "Cmd-Shift-B"),
   FOLD_ALL("Cmd-Alt-Up", "Shift-F7"),
   UNFOLD_ALL("Cmd-Alt-Down", "Shift-F8"),
