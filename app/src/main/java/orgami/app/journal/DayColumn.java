@@ -300,6 +300,7 @@ final class DayColumn extends VBox {
     List<DayPartNode> shown = new ArrayList<>();
     for (Group group : groups(value)) {
       List<Node> inPart = new ArrayList<>();
+      List<Node> under = new ArrayList<>();
       List<DayLineNode> entries = new ArrayList<>();
       for (Line line : group.lines()) {
         switch (line) {
@@ -312,10 +313,13 @@ final class DayColumn extends VBox {
           }
           case EventLine event -> inPart.add(new EventNode(event, messages, requests::show));
         }
+        if (!hours.has(line)) {
+          under.add(inPart.getLast());
+        }
       }
       DayPartNode part = known.computeIfAbsent(group.part(), this::part);
       if (isHours(group.part())) {
-        part.showInstead(group.name(), inPart.size(), hours, entries);
+        part.showInstead(group.name(), inPart.size(), hours, under, entries);
       } else {
         part.show(group.name(), inPart, entries);
       }
@@ -346,7 +350,7 @@ final class DayColumn extends VBox {
 
   /** The parts with a line, and Schedule without one if it is shown as hours. */
   private List<Group> groups(JournalDay value) {
-    if (!hours.onProperty().get()) {
+    if (!hours.isShown()) {
       return value.groups();
     }
     return value.journal().partsWith(NamedPart.SCHEDULE).stream()
@@ -362,9 +366,14 @@ final class DayColumn extends VBox {
         .toList();
   }
 
-  /** Whether a part has its lines in hours, where the keys of the lines do not go. */
+  /** Whether a part has hours above its lines. */
   private boolean isHours(Part part) {
-    return part == NamedPart.SCHEDULE && hours.onProperty().get();
+    return part == NamedPart.SCHEDULE && hours.isShown();
+  }
+
+  /** Whether an entry stands in the hours, where the keys of the lines do not go. */
+  private boolean isInHours(DayLineNode node) {
+    return isHours(node.line().part()) && hours.has(node.line());
   }
 
   private DayPartNode part(Part part) {
@@ -480,7 +489,7 @@ final class DayColumn extends VBox {
     if (selected >= 0) {
       place = inSight().indexOf(nodes.get(selected));
       DayLineNode node = nodes.get(selected);
-      if (isHours(node.line().part())) {
+      if (isInHours(node)) {
         if (!hours.grid().isFocused()) {
           reveal(hours);
         }
@@ -526,8 +535,8 @@ final class DayColumn extends VBox {
   private List<DayLineNode> inSight() {
     return parts.stream()
         .filter(DayPartNode::isOpen)
-        .filter(part -> !isHours(part.part()))
         .flatMap(part -> part.lines().stream())
+        .filter(node -> !isInHours(node))
         .toList();
   }
 
@@ -601,7 +610,7 @@ final class DayColumn extends VBox {
    */
   void bringToHours(List<EntryRow> rows, double sceneX, double sceneY, boolean fine) {
     Point2D at = scroll.sceneToLocal(sceneX, sceneY);
-    if (!hours.onProperty().get() || !isInLines(hours) || !scroll.contains(at)) {
+    if (!hours.isShown() || !isInLines(hours) || !scroll.contains(at)) {
       hours.sendAway();
       return;
     }
@@ -838,8 +847,8 @@ final class DayColumn extends VBox {
       List<Node> all = new ArrayList<>();
       for (DayPartNode part : parts) {
         all.add(part.head());
-        if (part.isOpen() && !isHours(part.part())) {
-          all.addAll(part.lines());
+        if (part.isOpen()) {
+          all.addAll(part.lines().stream().filter(node -> !isInHours(node)).toList());
         }
       }
       return all;

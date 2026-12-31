@@ -784,6 +784,68 @@ class JournalHoursTest {
             .findFirst());
   }
 
+  private static final String LOG = "[agenda]\nlog_mode = [\"closed\", \"clock\", \"state\"]\n";
+
+  /** What the head of Schedule says to a screen reader: its name and how many lines it has. */
+  private String head() {
+    return fx(() ->
+        page().lookupAll(".day-part-head").stream()
+            .map(Node::getAccessibleText)
+            .filter(text -> text != null && text.contains("Schedule"))
+            .findFirst()
+            .orElseThrow());
+  }
+
+  /** The state changes and the clocks are no blocks of the calendar. */
+  @Test
+  void whatTheHoursDoNotDrawStaysInLinesUnderThem() {
+    parts = "parts = [\"schedule\", \"to-do\"]\n";
+    JournalDays.write(files);
+    open(1000, LOG, WindowState.DEFAULT);
+    String listed = head();
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    awaitPage();
+    assertEquals(listed, head(), "as many as in the list");
+
+    Node state = line("Plan of the vegetable garden");
+    double under = fx(() -> grid().localToScene(grid().getLayoutBounds()).getMaxY());
+    assertTrue(fx(() -> state.localToScene(state.getLayoutBounds()).getMinY()) >= under);
+    HeadlessFx.click(scene, () -> state);
+    awaitPage();
+    assertEquals("Plan of the vegetable garden", selected());
+    assertEquals("", cursor(), "it is not in the hours");
+    type(KeyCode.UP);
+    assertEquals("Write the report of the survey", selected());
+    type(KeyCode.UP);
+    assertEquals("Reading group", selected());
+    type(KeyCode.DOWN);
+    assertEquals("Write the report of the survey", selected());
+
+    HeadlessFx.click(scene, () -> chip(grid(), "Mend the gate"));
+    awaitPage();
+    assertEquals("Mend the gate", selected());
+    assertEquals("Mend the gate", cursor());
+
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    awaitPage();
+    assertEquals(listed, head());
+    assertEquals("Mend the gate", selected());
+  }
+
+  @Test
+  void onlyADayAloneHasHours() {
+    open("");
+    assertTrue(showsHours());
+    run(CommandId.SHOW_JOURNAL_ALL);
+    awaitPage();
+    assertFalse(showsHours());
+    assertTrue(fx(() -> command(CommandId.TOGGLE_JOURNAL_HOURS).disabled().get()));
+    run(CommandId.SHOW_JOURNAL_DAY);
+    awaitPage();
+    assertTrue(showsHours());
+    assertFalse(fx(() -> command(CommandId.TOGGLE_JOURNAL_HOURS).disabled().get()));
+  }
+
   @Test
   void theHoursAreWellSaid() {
     AccessibilityAudit audit = new AccessibilityAudit();
@@ -800,6 +862,31 @@ class JournalHoursTest {
   }
 
   // --- To be looked at -------------------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource({
+    "1000, ENGLISH",
+    "1000, FRENCH",
+    "760, ENGLISH",
+    "760, FRENCH",
+    "540, ENGLISH",
+    "540, FRENCH"
+  })
+  void imagesOfTheLinesUnderTheHours(int width, Language language) {
+    messages = Messages.load(language);
+    parts = "parts = [\"schedule\", \"to-do\"]\n";
+    JournalDays.write(files);
+    open(width, LOG, WindowState.DEFAULT);
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    // It may be further down than the window goes, and comes into sight once it is selected.
+    Node state = line("Plan of the vegetable garden");
+    mouse(MouseEvent.MOUSE_PRESSED, state, centre(state));
+    mouse(MouseEvent.MOUSE_RELEASED, state, centre(state));
+    mouse(MouseEvent.MOUSE_CLICKED, state, centre(state));
+    awaitPage();
+    String end = "-" + width + "-" + language.name().substring(0, 2).toLowerCase(Locale.ROOT);
+    Snapshots.save("journal-hours-log" + end, scene);
+  }
 
   @ParameterizedTest
   @CsvSource({

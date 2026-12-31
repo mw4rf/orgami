@@ -3,6 +3,7 @@ package orgami.app.journal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -25,7 +26,9 @@ import orgami.app.calendar.TimeGridRequest;
 import orgami.app.calendar.TimeGridView;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.JournalDay.EntryLine;
+import orgami.app.journal.JournalDay.EventLine;
 import orgami.app.journal.JournalDay.Group;
+import orgami.app.journal.JournalDay.Line;
 import orgami.app.model.AgendaList;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.Filter;
@@ -44,8 +47,9 @@ import orgami.store.LogValue;
 
 /**
  * The part Schedule of a day as hours: the time grid of the calendar for that day alone, with the
- * entries that the part lists. What has no time stays in the other parts. It is made in the
- * background, a moment after the lines, and only while it is wanted.
+ * entries that the part lists. What has no time stays in the other parts, and what the calendar
+ * does not draw stays in lines under it. It is made in the background, only while it is wanted, and
+ * comes into sight together with the lines.
  */
 public final class DayHours extends StackPane {
   private static final Log LOG = Log.of(DayHours.class);
@@ -61,7 +65,7 @@ public final class DayHours extends StackPane {
 
   /** What the grid asks of the page. */
   interface Owner {
-    /** The line of Schedule that is selected. */
+    /** The line that is selected, if it stands in the hours. */
     Optional<EntryLine> selected();
 
     void select(EntryLine line);
@@ -84,7 +88,17 @@ public final class DayHours extends StackPane {
     }
   }
 
-  private record Answer(TimeGridModel model, EntryMatches matches) {}
+  /**
+   * The hours of a day, ready to be shown.
+   *
+   * @param left the lines of Schedule that are not in them
+   */
+  private record Made(Asked asked, TimeGridModel model, Set<Line> left, EntryMatches matches) {
+    @Override
+    public String toString() {
+      return "Made[" + asked + "]";
+    }
+  }
 
   private final BooleanProperty on = new SimpleBooleanProperty(this, "on");
   private final Messages messages;
@@ -95,11 +109,14 @@ public final class DayHours extends StackPane {
   /** For the size of the text. */
   private final Text unit = new Text(" ");
 
-  /** What is wanted; null for nothing. */
-  private Asked asked;
+  /** What was made last. */
+  private Optional<Made> made = Optional.empty();
 
-  /** What is in the grid; null for nothing. */
-  private Asked shown;
+  /** What is in sight; nothing while Schedule is a list. */
+  private Optional<Made> shown = Optional.empty();
+
+  /** The lines that stay under the hours. */
+  private Set<Line> left = Set.of();
 
   private boolean busy;
   private boolean failed;
@@ -120,16 +137,10 @@ public final class DayHours extends StackPane {
     unit.setVisible(false);
     unit.setManaged(false);
     getChildren().addAll(grid, unit);
-    grid.setVisible(false);
     grid.setHandler(this::handle);
     grid.selectionProperty().subscribe(this::moved);
     // The lines around it take the keyboard when they are pressed.
     addEventHandler(MouseEvent.MOUSE_PRESSED, MouseEvent::consume);
-    on.subscribe(value -> {
-      if (!value) {
-        forget();
-      }
-    });
   }
 
   /** Makes a time grid as the Journal has it. */
@@ -168,7 +179,11 @@ public final class DayHours extends StackPane {
   void bring(List<EntryRow> rows, double sceneX, double sceneY, boolean fine) {
     if (isShown()) {
       Point2D at = grid.sceneToLocal(sceneX, sceneY);
-      grid.bring(ComingEntries.of(rows, shown.state().preferences()), at.getX(), at.getY(), fine);
+      grid.bring(
+          ComingEntries.of(rows, shown.orElseThrow().asked().state().preferences()),
+          at.getX(),
+          at.getY(),
+          fine);
     }
   }
 
@@ -185,46 +200,71 @@ public final class DayHours extends StackPane {
   // --- For the page ----------------------------------------------------------
 
   /**
-   * Shows the hours of a day whose lines are in sight.
+   * Makes the hours of a day before its lines are shown, so that both come together: {@link #put}
+   * then shows them. Without hours, or if they are there already, it goes on at once.
    *
    * @param events those of the calendar of the system on the day
+   * @param then what is done once they are made, or cannot be
    */
-  void show(JournalDay day, SessionState state, List<SystemEvent> events) {
-    if (!on.get()) {
-      return;
-    }
+  void prepare(JournalDay day, SessionState state, List<SystemEvent> events, Runnable then) {
     Asked wanted = new Asked(day, state, events);
-    if (wanted.equals(asked)) {
+    if (!on.get() || made.filter(one -> one.asked().equals(wanted)).isPresent()) {
+      failed = false;
+      then.run();
       return;
     }
-    asked = wanted;
-    // Those of another day are not left there.
-    grid.setVisible(shown != null && shown.day().day().equals(day.day()));
     busy = true;
     AgendaList before = grid.modelProperty().get().rows();
     slot.submit(
-        () ->
-            new Answer(
-                model(wanted, messages),
-                EntryMatches.between(before, state.content().listedFiles())),
-        answer -> {
+        () -> make(wanted, before),
+        found -> {
           busy = false;
           failed = false;
-          shown = wanted;
-          following = true;
-          grid.show(answer.model(), answer.matches());
-          following = false;
-          grid.setVisible(true);
-          select();
+          made = Optional.of(found);
+          then.run();
         },
         failure -> {
           busy = false;
           failed = true;
-          shown = null;
-          grid.setVisible(false);
+          // All stays in the list then.
+          made = Optional.empty();
           // The message of an exception may hold a text of a file.
           LOG.error("The hours of a day could not be made: {0}", LogValue.type(failure));
+          then.run();
         });
+  }
+
+  /**
+   * Shows the hours that were made last, or none if they are not wanted.
+   *
+   * @return whether other lines than before stand in the hours, or none do any more
+   */
+  boolean put() {
+    Optional<Made> wanted = on.get() ? made : Optional.empty();
+    if (wanted.equals(shown)) {
+      return false;
+    }
+    boolean was = isShown();
+    Set<Line> before = left;
+    shown = wanted;
+    left = Set.of();
+    if (wanted.isPresent()) {
+      Made now = wanted.get();
+      left = now.left();
+      following = true;
+      grid.show(now.model(), now.matches());
+      following = false;
+    }
+    return was != isShown() || !before.equals(left);
+  }
+
+  private Made make(Asked wanted, AgendaList before) {
+    TimeGridModel model = model(wanted.day(), wanted.state(), wanted.events(), messages);
+    return new Made(
+        wanted,
+        model,
+        Set.copyOf(left(wanted.day(), model)),
+        EntryMatches.between(before, wanted.state().content().listedFiles()));
   }
 
   /** Makes the hours of a day with the entries that its part Schedule has. */
@@ -240,8 +280,23 @@ public final class DayHours extends StackPane {
         .in(all.only(reason -> listed.stream().anyMatch(item -> isSame(item, reason))));
   }
 
-  private static TimeGridModel model(Asked asked, Messages messages) {
-    return model(asked.day(), asked.state(), asked.events(), messages);
+  /**
+   * Returns the lines of Schedule that the hours do not have, in their order: the calendar draws
+   * neither the changes of state nor the clocks that the log mode lists.
+   */
+  static List<Line> left(JournalDay day, TimeGridModel model) {
+    List<AgendaItem> drawn = model.reasons();
+    List<SystemEvent> events = model.events();
+    return day.part(NamedPart.SCHEDULE).stream()
+        .flatMap(part -> part.lines().stream())
+        .filter(line ->
+            switch (line) {
+              case EntryLine entry ->
+                  entry.line().item().stream()
+                      .noneMatch(item -> drawn.stream().anyMatch(one -> isSame(item, one)));
+              case EventLine event -> !events.contains(event.row().event());
+            })
+        .toList();
   }
 
   /** A night is one block from its first day on, while each day has a line of its own for it. */
@@ -256,19 +311,27 @@ public final class DayHours extends StackPane {
   /** Shows nothing until there is another day. */
   void clear() {
     sendAway();
-    forget();
-  }
-
-  private void forget() {
-    slot.cancel();
-    asked = null;
-    busy = false;
+    cancel();
+    made = Optional.empty();
+    shown = Optional.empty();
+    left = Set.of();
     failed = false;
-    grid.setVisible(false);
   }
 
-  private boolean isShown() {
-    return on.get() && shown != null && grid.isVisible() && getScene() != null;
+  /** Drops what is being made: the lines are made again. */
+  void cancel() {
+    slot.cancel();
+    busy = false;
+  }
+
+  /** Whether the hours stand in the place of the lines. */
+  boolean isShown() {
+    return shown.isPresent();
+  }
+
+  /** Whether a line of Schedule stands in the hours, and not under them. */
+  boolean has(Line line) {
+    return isShown() && !left.contains(line);
   }
 
   boolean isReady() {
@@ -293,7 +356,7 @@ public final class DayHours extends StackPane {
     }
     following = true;
     if (wanted.isEmpty() || !grid.selectReason(item -> isSame(item, wanted.get()))) {
-      grid.goTo(shown.day().day());
+      grid.goTo(shown.orElseThrow().asked().day().day());
     }
     following = false;
   }
@@ -316,7 +379,10 @@ public final class DayHours extends StackPane {
     }
     Predicate<EntryLine> same =
         line -> line.line().item().filter(item -> isSame(item, reason.get())).isPresent();
-    lines(shown.day()).stream().filter(same).findFirst().ifPresent(owner::select);
+    lines(shown.orElseThrow().asked().day()).stream()
+        .filter(same)
+        .findFirst()
+        .ifPresent(owner::select);
     if (owner.selected().filter(same).isEmpty()) {
       // The text beside it was not left, or not yet.
       Platform.runLater(this::select);

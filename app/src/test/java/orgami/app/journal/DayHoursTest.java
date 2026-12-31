@@ -19,8 +19,10 @@ import org.junit.jupiter.api.io.TempDir;
 import orgami.app.calendar.TimeGridModel;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.journal.JournalDay.EventLine;
 import orgami.app.journal.JournalDay.Group;
+import orgami.app.journal.JournalDay.Line;
 import orgami.app.model.Filter;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
@@ -49,6 +51,11 @@ class DayHoursTest {
       <2027-02-03 Wed 08:00-08:20> <2027-02-03 Wed 18:00-18:20>
       """;
 
+  private static final String NO_DONE = "parts = [\"schedule\", \"to-do\"]\n";
+
+  private static final List<String> CLOCKS =
+      List.of("Reading group", "Write the report of the survey");
+
   @TempDir private Path directory;
   private final Messages messages = Messages.load(Language.ENGLISH);
   private TestWorkspace files;
@@ -66,7 +73,28 @@ class DayHoursTest {
     files.close();
   }
 
-  private void compare(String settings, String inJournal, LocalDate date, int least) {
+  private static Stream<EntryLine> entries(List<Line> lines) {
+    return lines.stream()
+        .flatMap(line -> line instanceof EntryLine entry ? Stream.of(entry) : Stream.empty());
+  }
+
+  private static String words(EntryLine line) {
+    return line.row().plainTitle()
+        + " "
+        + line.line().item().map(item -> item.span().toString()).orElse("");
+  }
+
+  private static List<String> sorted(Stream<EntryLine> lines) {
+    return lines.map(DayHoursTest::words).sorted().toList();
+  }
+
+  /**
+   * The hours and the lines under them are the list.
+   *
+   * @param left the titles of the lines that are to be under the hours
+   */
+  private void compare(
+      String settings, String inJournal, LocalDate date, int least, List<String> left) {
     files.preferences(
         JournalDays.preferences(files, settings)
             .replace("[ui.journal]\n", "[ui.journal]\n" + inJournal));
@@ -96,18 +124,18 @@ class DayHoursTest {
         CompletableFuture.supplyAsync(() -> DayHours.model(day, state, events, messages)).join();
 
     Group schedule = day.part(NamedPart.SCHEDULE).orElseThrow();
-    List<String> listed =
-        schedule.entries().stream()
-            .map(line -> line.row().plainTitle() + " " + line.line().item().orElseThrow().span())
+    List<Line> under = DayHours.left(day, hours);
+    assertTrue(schedule.entries().size() >= least, "entries: " + schedule.entries().size());
+    assertEquals(
+        sorted(schedule.entries().stream()),
+        Stream.concat(
+                hours.reasons().stream().map(item -> item.entry().title() + " " + item.span()),
+                entries(under).map(DayHoursTest::words))
             .sorted()
-            .toList();
-    List<String> shown =
-        hours.reasons().stream()
-            .map(item -> item.entry().title() + " " + item.span())
-            .sorted()
-            .toList();
-    assertTrue(listed.size() >= least, "entries: " + listed.size());
-    assertEquals(listed, shown);
+            .toList());
+    assertEquals(
+        schedule.lines().stream().filter(under::contains).toList(), under, "in their order");
+    assertEquals(left, entries(under).map(line -> line.row().plainTitle()).toList());
     assertEquals(
         schedule.lines().stream()
             .flatMap(line -> line instanceof EventLine event ? Stream.of(event) : Stream.empty())
@@ -119,17 +147,35 @@ class DayHoursTest {
 
   @Test
   void theHoursHaveTheEntriesOfTheList() {
-    compare("", "", TODAY, 9);
+    compare("", "", TODAY, 9, List.of());
   }
 
   /** The closed entries are in Schedule if no part has them. */
   @Test
   void theHoursHaveWhatWasClosedIfTheListHas() {
-    compare("[agenda]\nlog_mode = [\"closed\"]\n", "parts = [\"schedule\", \"to-do\"]\n", TODAY, 9);
+    compare(log("\"closed\""), NO_DONE, TODAY, 9, List.of());
+  }
+
+  /** The calendar draws none of these, and nothing of the list is to be missed. */
+  @Test
+  void whatTheHoursDoNotDrawIsLeftInLines() {
+    compare(log("\"state\""), NO_DONE, TODAY, 10, List.of("Plan of the vegetable garden"));
+    compare(log("\"clock\""), NO_DONE, TODAY, 10, CLOCKS);
+    compare(
+        log("\"closed\", \"clock\", \"state\""),
+        NO_DONE,
+        TODAY,
+        11,
+        List.of("Reading group", "Write the report of the survey", "Plan of the vegetable garden"));
+    compare(log("\"closed\", \"clock\", \"state\""), "", TODAY, 9, List.of());
+  }
+
+  private static String log(String modes) {
+    return "[agenda]\nlog_mode = [" + modes + "]\n";
   }
 
   @Test
   void anotherDayHasItsOwn() {
-    compare("", "", TODAY.minusDays(1), 1);
+    compare("", "", TODAY.minusDays(1), 1, List.of());
   }
 }

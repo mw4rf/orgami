@@ -56,8 +56,8 @@ The button with a clock, at the right of **Schedule**, shows that part as hours,
 with now in sight, another day from its first entry on. The choice stays when you quit. Drag a line of another part
 onto the hours to give it that time on the day shown. Drag an entry there to move it, or its end to make it
 longer. At the top or the bottom edge of the lines, a line that you hold brings the hours into sight. A click
-selects an entry, and a double click, or Enter, opens its page. The changes of state and the clocks that
-`agenda.log_mode` can add to the list are not in the hours, as they are not in the calendar.
+selects an entry, and a double click, or Enter, opens its page. What the calendar does not draw, such as the
+changes of state and the clocks that `agenda.log_mode` adds, stays in lines under the hours.
 
 At the right is the note of the day, and under it two lists.
 **Linked to this day** has the links that name the day, the inactive dates of the day, and the places that name

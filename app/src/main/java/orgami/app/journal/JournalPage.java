@@ -713,10 +713,11 @@ public final class JournalPage extends Region implements PaneHost {
   private void load() {
     Asked wanted = asked;
     busy = true;
+    hours.cancel();
     JournalDay.Request request = request(wanted.day(), wanted.filter(), wanted.state());
     slot.submit(
         () -> JournalDay.of(request, messages),
-        found -> show(found, wanted),
+        found -> hours.prepare(found, wanted.state(), request.events(), () -> show(found, wanted)),
         failure -> {
           busy = false;
           failed = true;
@@ -770,11 +771,11 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   private void show(JournalDay found) {
-    if (!Optional.of(found).equals(shown.get())) {
+    boolean others = hours.put();
+    if (others || !Optional.of(found).equals(shown.get())) {
       column.show(found, asked.state().preferences());
       shown.set(Optional.of(found));
     }
-    hours.show(found, asked.state(), eventsOf(asked.day()));
     boolean there = false;
     if (otherwise != null) {
       OptionalInt first = first(selected.map(Selected::entry), _ -> true);
@@ -1134,12 +1135,22 @@ public final class JournalPage extends Region implements PaneHost {
 
   /** The hours have come in the place of the lines, or the lines in theirs. */
   private void showHours() {
-    if (asked != null && shown.get().isPresent()) {
-      // The hours have no room under an entry.
-      unfolded = false;
-      column.show(shown.get().get(), asked.state().preferences());
-      hours.show(shown.get().get(), asked.state(), eventsOf(asked.day()));
-      markSelected();
+    if (busy) {
+      load();
+    } else if (asked != null && shown.get().isPresent()) {
+      JournalDay day = shown.get().get();
+      hours.cancel();
+      hours.prepare(
+          day,
+          asked.state(),
+          eventsOf(asked.day()),
+          () -> {
+            // The hours have no room under an entry.
+            unfolded = false;
+            hours.put();
+            column.show(day, asked.state().preferences());
+            markSelected();
+          });
     }
   }
 
@@ -1149,7 +1160,7 @@ public final class JournalPage extends Region implements PaneHost {
       return selected.stream()
           .flatMap(one -> indexOf(one).stream().boxed())
           .map(index -> entries().get(index))
-          .filter(line -> line.part() == NamedPart.SCHEDULE)
+          .filter(line -> line.part() == NamedPart.SCHEDULE && hours.has(line))
           .findFirst();
     }
 
