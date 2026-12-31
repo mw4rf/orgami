@@ -373,7 +373,9 @@ class VersionsTest {
     files.refresh(session, files.write("c.org", "* C\n"));
     session.synchronise();
     SyncState state =
-        await("asked", now -> now.records().getFirst().kind() != SyncRecord.Kind.BY_ITSELF);
+        await(
+            "asked",
+            now -> now.records().stream().anyMatch(one -> one.kind() != SyncRecord.Kind.BY_ITSELF));
     assertEquals(SyncRecord.Kind.ASKED_WITHOUT_REMOTE, state.records().getFirst().kind());
     assertTrue(state.records().getFirst().isGood());
     assertEquals(3, commits(files.root()));
@@ -451,7 +453,7 @@ class VersionsTest {
     write("b.org", "* B\n");
     pass(60);
     session.synchronise();
-    await("refused", now -> !now.records().getFirst().isGood());
+    await("refused", now -> !now.records().stream().allMatch(SyncRecord::isGood));
     files.close();
     assertEquals(List.of(), repositories.commands);
   }
@@ -946,7 +948,9 @@ class VersionsTest {
     });
     openQuiet(AUTO);
     session.synchronise();
-    await("asked", now -> now.records().getFirst().kind() == SyncRecord.Kind.ASKED);
+    await(
+        "asked",
+        now -> now.records().stream().anyMatch(one -> one.kind() == SyncRecord.Kind.ASKED));
     session.checkConnection();
     HeadlessFx.waitUntil("checked", () -> session.connectionProperty().get().report().isPresent());
 

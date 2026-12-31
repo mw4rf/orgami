@@ -353,6 +353,20 @@ class VersionsWindowTest {
     attemptAgain("fetch", Standing.Kind.UP_TO_DATE);
   }
 
+  /** The run that mends it has nothing to do, and is no line of the log. */
+  @Test
+  void whatWasAskedInVainIsForgottenOnceTheRemoteAnswers() throws IOException {
+    openQuiet(Messages.Language.ENGLISH);
+    Path away = directory.resolve("away.git");
+    Files.move(repositories.remote, away);
+    at.run(CommandId.SYNC);
+    HeadlessFx.waitUntil("told", () -> !at.banners().isEmpty());
+    await(Standing.Kind.NO_NETWORK);
+    Files.move(away, repositories.remote);
+    attemptAgain("fetch", Standing.Kind.UP_TO_DATE);
+    assertEquals(List.of(), at.banners());
+  }
+
   @Test
   @DisabledOnOs(OS.WINDOWS)
   void aPushThatIsRefusedIsToldOnceOverTenAttempts() throws IOException {
