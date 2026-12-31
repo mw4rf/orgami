@@ -408,6 +408,10 @@ class VersionsTest {
             .map(SyncRecord::kind)
             .toList());
     assertTrue(sync().records().stream().allMatch(SyncRecord::isGood));
+    // What was written while the first one was made is told in the second.
+    assertTrue(
+        repositories.git(files.root(), "log", "-1", "--format=%s").contains("1 state"),
+        () -> repositories.git(files.root(), "log", "--format=%s"));
   }
 
   // --- What does not run -------------------------------------------------------
