@@ -416,14 +416,19 @@ class PreferencesWindowTest {
       }
       default -> throw new AssertionError(editor.getClass());
     }
-    if (!path.toString().startsWith("priorities.")) { // These are valid together only.
+    // These are valid together only, and the templates have a page after that of their default.
+    if (!path.toString().startsWith("priorities.")
+        && !path.toString().equals("capture.default_template")) {
       assertEquals("", message(path), path.toString());
     }
   }
 
   private static boolean isBoxOf(CheckBox box, String word) {
-    return box.getText()
-        .equals(Messages.load(Language.ENGLISH).text("preferences.choice.log-mode." + word));
+    Messages messages = Messages.load(Language.ENGLISH);
+    return Stream.of("log-mode", "row-dates")
+        .map(set -> "preferences.choice." + set + "." + word)
+        .filter(key -> messages.find(key).isPresent())
+        .anyMatch(key -> box.getText().equals(messages.text(key)));
   }
 
   private static String asText(Object value) {

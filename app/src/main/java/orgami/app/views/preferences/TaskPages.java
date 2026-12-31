@@ -1,5 +1,6 @@
 package orgami.app.views.preferences;
 
+import static orgami.app.views.preferences.Declaring.ABSENT;
 import static orgami.app.views.preferences.Declaring.NONE;
 import static orgami.app.views.preferences.Declaring.color;
 import static orgami.app.views.preferences.Declaring.free;
@@ -14,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import orgami.engine.preferences.ListPreferences;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.TodoPreferences;
@@ -32,7 +34,7 @@ final class TaskPages {
   private TaskPages() {}
 
   static List<Page> pages() {
-    return List.of(states(), tags(), priorities(), properties());
+    return List.of(states(), tags(), priorities(), properties(), lists());
   }
 
   // --- States ----------------------------------------------------------------
@@ -91,7 +93,7 @@ final class TaskPages {
   }
 
   /** The words of the sequences. */
-  private static Set<String> words(PreferenceStore store) {
+  static Set<String> words(PreferenceStore store) {
     Set<String> all = new LinkedHashSet<>();
     for (Map<?, ?> item : store.items(PreferencePath.of("todo", "sequence"))) {
       all.addAll(texts(item.get("active")));
@@ -211,5 +213,50 @@ final class TaskPages {
                 Field.lines("property.values", List.of()).withOrg("org-global-properties"),
                 Field.flag("property.inherit", false).withOrg("org-use-property-inheritance"),
                 Field.flag("property.read_only", false))));
+  }
+
+  // --- Lists -----------------------------------------------------------------
+
+  private static Page lists() {
+    ListPreferences defaults = NONE.lists();
+    List<String> dates = Field.words(ListPreferences.Date.values());
+    return Page.of(
+        Category.TASKS,
+        "tasks/lists",
+        Block.of(
+            "rows",
+            Field.choice("lists.tags", "row-tags", ListPreferences.Tags.values(), defaults.tags())
+                .withOrg("org-agenda-show-inherited-tags"),
+            Field.flag("lists.show_category", defaults.showCategory()),
+            Field.flag("lists.show_priority", defaults.showPriority()),
+            Field.of("lists.dates", new Field.Checks("row-dates", dates), dates),
+            Field.flag("lists.habit_graph", defaults.habitGraph())),
+        Block.of(
+            "look",
+            Field.choice(
+                "lists.done_style",
+                "done-style",
+                ListPreferences.DoneStyle.values(),
+                defaults.doneStyle()),
+            Field.of("lists.soon_days", new Field.Whole(), ABSENT)),
+        Block.of(
+            "clicks",
+            Field.choice(
+                "lists.open_with",
+                "open-with",
+                ListPreferences.OpenWith.values(),
+                defaults.openWith()),
+            Field.choice(
+                "lists.open_in", "open-in", ListPreferences.OpenIn.values(), defaults.openIn()),
+            Field.choice(
+                "lists.keyword_click",
+                "keyword-click",
+                ListPreferences.KeywordClick.values(),
+                defaults.keywordClick())),
+        Block.of(
+            "order",
+            Field.words("lists.default_sort", defaults.defaultSort())
+                .withOrg("org-agenda-sorting-strategy"),
+            Field.flag("lists.sticky_titles", defaults.stickyTitles())));
   }
 }
