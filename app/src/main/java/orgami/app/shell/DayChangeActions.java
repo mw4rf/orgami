@@ -118,7 +118,7 @@ final class DayChangeActions {
                 line.target().deleted() ? "changed-day.sheet.deleted" : "changed-day.sheet.gone",
                 date),
             messages,
-            linksFrom(close),
+            linksFrom(links, close),
             close);
     sheet[0].reader().setImages(background, session.home());
     window.sheets().open(sheet[0]);
@@ -177,7 +177,7 @@ final class DayChangeActions {
   }
 
   /** What a link leads to is behind the sheet, which is closed first. */
-  private LinkCommands linksFrom(Runnable close) {
+  static LinkCommands linksFrom(LinkActions links, Runnable close) {
     LinkCommands following = links.onlyFollowing();
     return new LinkCommands() {
       @Override

@@ -376,6 +376,42 @@ class StateFileTest {
     assertEquals(new SidebarOrders(order, order), open(NEVER).read().sidebarOrders());
   }
 
+  @Test
+  void theAgeOfTheTextIsWrittenOnceItWasAskedFor() throws IOException {
+    save(STATE);
+    assertFalse(Files.readString(file()).contains("text_age"));
+    WindowState on = withAge(true);
+    save(on);
+    assertEquals(on, open(NEVER).read());
+    save(withAge(false));
+    assertTrue(Files.readString(file()).contains("text_age = false"));
+    assertEquals(withAge(false), open(NEVER).read());
+  }
+
+  private static WindowState withAge(boolean shown) {
+    return new WindowState(
+        STATE.width(),
+        STATE.height(),
+        STATE.position(),
+        STATE.fullScreen(),
+        STATE.panes(),
+        STATE.sidebarGroups(),
+        STATE.shown(),
+        STATE.captured(),
+        STATE.closedEntries(),
+        STATE.systemEvents(),
+        STATE.sidebarOrders(),
+        STATE.entriesColumn(),
+        STATE.tags(),
+        STATE.strip(),
+        STATE.columns(),
+        STATE.calendar(),
+        STATE.refiled(),
+        STATE.journal(),
+        STATE.received(),
+        shown);
+  }
+
   private static WindowState showing(Shown shown) {
     return new WindowState(
         STATE.width(),

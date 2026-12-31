@@ -10,6 +10,7 @@ import orgami.app.editor.LineMarks.Label;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.engine.history.ChangedEntry;
+import orgami.engine.history.EntryEvent;
 import orgami.engine.history.EntryFact;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.OrgTimestamp;
@@ -81,6 +82,20 @@ final class FactWords {
           List.of(plain(to < from ? "history.marks.promoted" : "history.marks.demoted"));
       case EntryFact.Moved(List<String> from, List<String> to) -> List.of(moved(from, to));
       case EntryFact.Log _, EntryFact.Body _ -> List.of();
+    };
+  }
+
+  /** What happened to an entry, as its history tells it. */
+  List<Label> labels(EntryEvent.What what) {
+    return switch (what) {
+      case EntryEvent.What.Made _ -> List.of(plain("history.entry.made"));
+      case EntryEvent.What.Changed(EntryFact.Body _) -> List.of(plain("history.entry.text"));
+      case EntryEvent.What.Changed(EntryFact fact) -> of(fact);
+      case EntryEvent.What.Moved(Optional<String> file, List<String> from, List<String> to) ->
+          List.of(
+              file.map(path ->
+                      named("history.entry.from-file", path.substring(path.lastIndexOf('/') + 1)))
+                  .orElseGet(() -> moved(from, to)));
     };
   }
 

@@ -141,6 +141,8 @@ public enum CommandId {
   SHOW_CHANGES_SINCE(""),
   NEXT_CHANGE(""),
   PREVIOUS_CHANGE(""),
+  SHOW_ENTRY_HISTORY(""),
+  TOGGLE_TEXT_AGE(""),
   NEW_NOTE_HERE(""),
   NEW_FOLDER(""),
   RENAME_FILE(""),
@@ -225,6 +227,7 @@ public enum CommandId {
     return switch (this) {
       case TOGGLE_IMAGES, TOGGLE_CLOSED_ENTRIES, TOGGLE_ENTRIES_COLUMN, TOGGLE_SYSTEM_EVENTS ->
           true;
+      case TOGGLE_TEXT_AGE -> true;
       case LAYOUT_JOURNAL, LAYOUT_PANES, LAYOUT_FOCUS, LAYOUT_PLANNER, LAYOUT_STRIP -> true;
       default -> false;
     };
@@ -302,6 +305,8 @@ public enum CommandId {
           SHOW_DELETED_NOTES,
           SHOW_REMINDERS ->
           true;
+      // They read git, and the second one has the window remember that it is on.
+      case SHOW_ENTRY_HISTORY, TOGGLE_TEXT_AGE -> false;
       case CHOOSE_WORKSPACE,
           SYNC,
           SHOW_SYNC_LOG,

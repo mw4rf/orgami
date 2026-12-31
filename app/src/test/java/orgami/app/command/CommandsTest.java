@@ -110,6 +110,8 @@ class CommandsTest {
           CommandId.SHOW_CHANGES_SINCE,
           CommandId.NEXT_CHANGE,
           CommandId.PREVIOUS_CHANGE,
+          CommandId.SHOW_ENTRY_HISTORY,
+          CommandId.TOGGLE_TEXT_AGE,
           CommandId.TOGGLE_CLOSED_ENTRIES,
           CommandId.TOGGLE_ENTRIES_COLUMN,
           CommandId.TOGGLE_IMAGES,

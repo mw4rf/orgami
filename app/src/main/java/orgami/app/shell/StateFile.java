@@ -88,6 +88,7 @@ final class StateFile implements AutoCloseable {
   private static final String NOTE = "note";
 
   private static final PreferencePath CLOSED = PreferencePath.of("last", "closed_entries");
+  private static final PreferencePath TEXT_AGE = PreferencePath.of("last", "text_age");
   private static final PreferencePath EVENTS = PreferencePath.of("last", "system_events");
   private static final PreferencePath COLUMN = PreferencePath.of("last", "entries_column");
   private static final PreferencePath DATE = PreferencePath.of("last", "date");
@@ -188,7 +189,8 @@ final class StateFile implements AutoCloseable {
             text(document, EXCHANGE).flatMap(Received.Range::read),
             texts(document, UNOPENED).stream()
                 .flatMap(text -> Received.Range.read(text).stream())
-                .toList()));
+                .toList()),
+        flag(document, TEXT_AGE).orElse(defaults.textAge()));
   }
 
   private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
@@ -505,6 +507,9 @@ final class StateFile implements AutoCloseable {
     }
     if (state.closedEntries() || after.value(CLOSED).isPresent()) {
       after = set(after, CLOSED, state.closedEntries());
+    }
+    if (state.textAge() || after.value(TEXT_AGE).isPresent()) {
+      after = set(after, TEXT_AGE, state.textAge());
     }
     if (!state.systemEvents() || after.value(EVENTS).isPresent()) {
       after = set(after, EVENTS, state.systemEvents());

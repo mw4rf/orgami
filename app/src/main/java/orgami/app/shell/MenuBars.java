@@ -94,7 +94,8 @@ final class MenuBars {
             List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL),
             StructureActions.FILING,
             StructureActions.PLACE,
-            StructureActions.REMOVAL),
+            StructureActions.REMOVAL,
+            List.of(CommandId.SHOW_ENTRY_HISTORY)),
         menus.menu(
             "menu.format",
             List.of(
@@ -161,7 +162,8 @@ final class MenuBars {
                 CommandId.SHOW_CHANGES,
                 CommandId.SHOW_CHANGES_SINCE,
                 CommandId.NEXT_CHANGE,
-                CommandId.PREVIOUS_CHANGE),
+                CommandId.PREVIOUS_CHANGE,
+                CommandId.TOGGLE_TEXT_AGE),
             List.of(CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),
             TagFilterActions.ALL,
             Stream.concat(

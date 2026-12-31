@@ -334,7 +334,7 @@ public final class PastView {
    * it. The bar says so if there is no such version, and the note stays as it is now.
    *
    * @param version one that {@link orgami.engine.history} gave for this note; {@link VersionId.Now}
-   *     for the note as it is
+   *     for the note as it is, with what is typed in it
    * @param sight what is brought into view in the text of the version
    * @param compared what the version is compared with; {@link Against.Given} holds only as long as
    *     this version is shown
@@ -350,11 +350,26 @@ public final class PastView {
           if (version instanceof VersionId.Now) {
             backToNow();
             against.set(compared);
+            goTo(sight);
             return;
           }
           request = Optional.of(new Request(version, sight, compared));
           answer();
         });
+  }
+
+  /** Brings something into view in the text of today, which may not be saved. */
+  private void goTo(Sight sight) {
+    Passage open = today.passage().orElse(null);
+    if (open == null || sight instanceof Sight.Nothing) {
+      return;
+    }
+    String typed = today.text();
+    FileOutline now = FileOutline.of(open.with(typed, host.state().preferences()));
+    int start = open.startWith(typed);
+    find(now, new Spot.Wanted(sight))
+        .filter(span -> span.start() >= start && span.end() <= start + typed.length())
+        .ifPresent(span -> today.select(new Span(span.start() - start, span.end() - start)));
   }
 
   /** Has the bar over a note, then does something. */
@@ -709,7 +724,8 @@ public final class PastView {
     return Stream.concat(entry.outlinePath().stream(), Stream.of(entry.title())).toList();
   }
 
-  private static Optional<EntryInfo> find(FileOutline outline, Sight.Entry wanted) {
+  /** Finds an entry in a version, or in the note as it is now. */
+  public static Optional<EntryInfo> find(FileOutline outline, Sight.Entry wanted) {
     return wanted
         .id()
         .flatMap(id ->

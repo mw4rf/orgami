@@ -36,6 +36,7 @@ import orgami.engine.preferences.RefilePreferences;
  *     preferences want them kept
  * @param journal how the user has the day of the Journal
  * @param received what other machines brought: identifiers of commits only
+ * @param textAge whether the age of the lines is beside the text of a note
  */
 public record WindowState(
     double width,
@@ -56,7 +57,8 @@ public record WindowState(
     CalendarSizes calendar,
     List<CapturePlace> refiled,
     JournalChoices journal,
-    Received received) {
+    Received received,
+    boolean textAge) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -270,6 +272,50 @@ public record WindowState(
         Received.NONE);
   }
 
+  /** Makes the state of a window whose texts do not say how old their lines are. */
+  public WindowState(
+      double width,
+      double height,
+      Optional<Position> position,
+      boolean fullScreen,
+      PaneLayout panes,
+      Set<String> sidebarGroups,
+      Optional<Shown> shown,
+      List<CapturePlace> captured,
+      boolean closedEntries,
+      boolean systemEvents,
+      SidebarOrders sidebarOrders,
+      boolean entriesColumn,
+      TagFilter tags,
+      Optional<StripFrame> strip,
+      ColumnWidths columns,
+      CalendarSizes calendar,
+      List<CapturePlace> refiled,
+      JournalChoices journal,
+      Received received) {
+    this(
+        width,
+        height,
+        position,
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown,
+        captured,
+        closedEntries,
+        systemEvents,
+        sidebarOrders,
+        entriesColumn,
+        tags,
+        strip,
+        columns,
+        calendar,
+        refiled,
+        journal,
+        received,
+        false);
+  }
+
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
 
@@ -340,7 +386,8 @@ public record WindowState(
         calendar,
         refiled,
         journal,
-        received);
+        received,
+        textAge);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */
