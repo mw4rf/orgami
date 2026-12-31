@@ -9,6 +9,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.store.JournaledWrite;
 
@@ -21,6 +23,8 @@ import orgami.store.JournaledWrite;
 public final class CommitSummary {
   /** What is said when nothing is known. */
   static final String UNKNOWN = "update";
+
+  private static final String ELSEWHERE = " changed elsewhere";
 
   private CommitSummary() {}
 
@@ -128,9 +132,24 @@ public final class CommitSummary {
     List<String> parts = new ArrayList<>();
     counted.forEach((kind, them) -> parts.add(kind.counted(them.size())));
     if (!elsewhere.isEmpty()) {
-      parts.add(elsewhere.size() + " changed elsewhere");
+      parts.add(elsewhere.size() + ELSEWHERE);
     }
     return parts.isEmpty() ? UNKNOWN : String.join(", ", parts);
+  }
+
+  /**
+   * A regular expression for all that {@link #of} may say, whatever the writes. It takes the parts
+   * in any order: an earlier orgami may have had another one.
+   */
+  static String expression() {
+    Stream<String> words =
+        Stream.of(Kind.values()).flatMap(kind -> Stream.of(" " + kind.one, " " + kind.several));
+    String part =
+        Stream.concat(words, Stream.of(ELSEWHERE))
+            .distinct()
+            .map(Pattern::quote)
+            .collect(Collectors.joining("|", "[0-9]+(?:", ")"));
+    return "(?:" + Pattern.quote(UNKNOWN) + "|" + part + "(?:, " + part + ")*)";
   }
 
   /** Whether a place is one of these, a folder around one of them, or in a folder among them. */

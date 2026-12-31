@@ -20,6 +20,8 @@ public record SyncRecord(Instant time, Map<SyncStep, Duration> durations, End en
     ASKED,
     /** The same, in a repository without a remote: only a version was made. */
     ASKED_WITHOUT_REMOTE,
+    /** The user has marked a version: only a commit was made. The sheet of the name tells. */
+    MARKED,
     /** It was due. */
     BY_ITSELF
   }

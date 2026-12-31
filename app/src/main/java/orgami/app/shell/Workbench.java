@@ -967,6 +967,16 @@ public final class Workbench {
     new CalendarActions(window, session, messages, ready);
     this.reports = new ReportActions(window, session, messages, list, listed);
     new SyncActions(window, session, background, messages, ready);
+    new NamedVersionActions(
+        window,
+        session,
+        background,
+        messages,
+        ready,
+        notes,
+        this::versions,
+        file,
+        note -> names(state.content()).name(note, Optional.empty()));
     new ConnectionActions(window, session, messages, ready, this::checkConnection);
     new ReminderActions(window, session, messages, ready, this::goTo);
     this.clocks =

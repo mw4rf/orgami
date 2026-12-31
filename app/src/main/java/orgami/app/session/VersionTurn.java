@@ -25,6 +25,7 @@ import orgami.engine.sync.SyncLook;
 import orgami.engine.sync.SyncRequest;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.engine.sync.VersionName;
 import orgami.engine.sync.VersionRhythm;
 import orgami.engine.sync.VersionRhythm.Due;
 import orgami.store.GitIndexLock;
@@ -153,6 +154,18 @@ final class VersionTurn {
     look();
     if (failure.isEmpty() && ground.git().push()) {
       send();
+    }
+  }
+
+  /** Makes a version with a name, whatever is known of git: the user is told what git says. */
+  void mark(VersionName name) {
+    Instant from = journalNow();
+    Instant began = clock.instant();
+    SyncResult result = ground.sync().mark(ground.request(), name.words());
+    results.add(result);
+    learnCommit(failure(result), from, began);
+    if (Knowledge.isAutomatic(ground.git())) {
+      look();
     }
   }
 

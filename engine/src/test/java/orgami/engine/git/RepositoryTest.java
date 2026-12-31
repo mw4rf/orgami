@@ -235,6 +235,7 @@ class RepositoryTest {
     assertEquals(List.of(), repository.versions(file).rest());
     assertEquals(List.of(), repository.deleted(List.of(empty)).rest());
     assertEquals(List.of(), repository.between(Instant.EPOCH, Instant.now()).rest());
+    assertEquals(List.of(), repository.commits(_ -> true).rest());
     Listing<CommitChanges> mentions = mentions(repository, "a", Optional.empty(), 5);
     assertEquals(List.of(), mentions.rest());
     assertEquals(Optional.empty(), mentions.stopped());
@@ -524,6 +525,25 @@ class RepositoryTest {
 
     assertEquals(List.of("", subject + " second"), subjects(versions));
     assertEquals("M a.org", versions.getLast().commit().author());
+  }
+
+  @Test
+  void theCommitsThatAreWantedComeInPagesWithTheirWords() throws Exception {
+    String odd = "@:\"%x00 M\ta.org \u00e9\u4e2d";
+    git(here, "commit", "--quiet", "--allow-empty", "-m", odd);
+    Repositories.write(here, "a.org", "a\n");
+    git(here, "add", "a.org");
+    git(here, "commit", "--quiet", "-m", "not this one");
+    git(here, "commit", "--quiet", "--allow-empty", "-m", "--amend\nsecond\n\nbody");
+
+    Repository repository = open(here);
+    try (Listing<Commit> commits =
+        repository.commits(commit -> !commit.subject().equals("not this one"))) {
+      assertEquals(
+          List.of("--amend second", odd), commits.next(2).stream().map(Commit::subject).toList());
+      assertEquals(List.of("start"), commits.next(2).stream().map(Commit::subject).toList());
+    }
+    assertEquals(4, repository.commits(_ -> true).rest().size());
   }
 
   @Test

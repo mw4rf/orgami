@@ -29,6 +29,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Export Report… | none | `export-report` |
 | Sync | none | `sync` |
 | Show Sync Log | none | `show-sync-log` |
+| Mark This Version… | none | `mark-version` |
 | Choose Between Two Versions… | none | `resolve-conflict` |
 | Check the Connection | none | `check-connection` |
 | Create a Repository Here… | none | `create-repository` |
@@ -161,6 +162,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show Last Change | none | `show-last-change` |
 | Show Backups | none | `show-backups` |
 | Show History | `Cmd-Y` | `show-history` |
+| Go to Named Version… | none | `go-to-named-version` |
 | Show Changes | none | `show-changes` |
 | Show Changes Since… | none | `show-changes-since` |
 | Next Change | none | `next-change` |

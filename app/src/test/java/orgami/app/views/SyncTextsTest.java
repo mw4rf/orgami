@@ -45,6 +45,19 @@ class SyncTextsTest {
   }
 
   /** A text that is missing throws; two failures with the same words would be of no help. */
+  @Test
+  void aVersionThatWasMarkedIsNotSaidToBeSynchronised() {
+    SyncTexts texts = new SyncTexts(Messages.load(Messages.Language.ENGLISH));
+    SyncRecord good = ran(new StepResult.Done(SyncStep.COMMIT, 1));
+    SyncRecord bad = failed(SyncFailure.COMMIT_REFUSED);
+    assertEquals(
+        "Version marked",
+        texts.outcome(new SyncRecord(TIME, Map.of(), good.end(), SyncRecord.Kind.MARKED)));
+    assertEquals(
+        "Version not marked: the commit was refused",
+        texts.outcome(new SyncRecord(TIME, Map.of(), bad.end(), SyncRecord.Kind.MARKED)));
+  }
+
   @ParameterizedTest
   @EnumSource
   void everyFailureSaysWhyAndWhatToDo(Language language) {

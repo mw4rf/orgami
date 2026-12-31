@@ -398,7 +398,9 @@ public final class AccessibilityAudit {
 
   /**
    * Looks for texts that have no room. Titles of entries are left out: they are cut where the
-   * window ends, at any size. Call it on the JavaFX Application Thread.
+   * window ends, at any size. So are the words of a version beside its mark on the line of time,
+   * which are whole in the name of the mark, in its tooltip and below the line. Call it on the
+   * JavaFX Application Thread.
    */
   public void readSizes(String page, Node root) {
     for (Node node : everything(root).filter(AccessibilityAudit::isInSight).toList()) {
@@ -423,7 +425,8 @@ public final class AccessibilityAudit {
     return Stream.iterate(node, one -> one != null, Node::getParent)
         .anyMatch(one ->
             one.getAccessibleRole() == AccessibleRole.LIST_ITEM
-                || one.getStyleClass().contains("agenda-list"));
+                || one.getStyleClass().contains("agenda-list")
+                || one.getStyleClass().contains("version-words"));
   }
 
   // --- Contrast ----------------------------------------------------------------

@@ -21,6 +21,11 @@
     -fx-font-weight: bold;
 }
 
+.time-name {
+    -fx-text-fill: -og-text;
+    -fx-font-weight: bold;
+}
+
 .time-changes, .time-nothing, .time-limit {
     -fx-text-fill: -og-text-secondary;
 }
@@ -59,6 +64,11 @@
     -fx-background-color: -og-surface;
 }
 
+/* The words of a version that somebody named */
+.version-day.version-words {
+    -fx-text-fill: -og-text;
+}
+
 /* A dot; that of the version shown is a tall bar, that of now a square */
 .version-mark {
     -fx-background-color: -og-text-faint;
@@ -83,6 +93,23 @@
 
 .version-mark.version-now:selected {
     -fx-background-insets: 2 3 2 3;
+}
+
+/* Named by somebody: a lozenge, larger than a dot, and taller while the version is shown */
+.version-mark.version-named {
+    -fx-shape: "M 5 0 L 10 5 L 5 10 L 0 5 Z";
+    -fx-background-color: -og-text-secondary;
+    -fx-background-radius: 0;
+    -fx-background-insets: 5 1 5 1;
+}
+
+.version-mark.version-named:hover {
+    -fx-background-color: -og-text;
+}
+
+.version-mark.version-named:selected {
+    -fx-background-color: -og-accent;
+    -fx-background-insets: 1 1 1 1;
 }
 
 /* The page of a version */
@@ -112,6 +139,21 @@
 .deleted-note {
     -fx-border-color: -og-line;
     -fx-border-width: 1;
+}
+
+/* The versions of a note with a name */
+.mark-version {
+    -fx-pref-width: 460px;
+}
+
+.named-versions {
+    -fx-pref-width: 460px;
+}
+
+.named-versions .backup-list {
+    -fx-pref-width: 412px;
+    -fx-pref-height: 260px;
+    -fx-min-height: 60px;
 }
 
 /* What the search page shows of the past: lines as those of the other kinds */

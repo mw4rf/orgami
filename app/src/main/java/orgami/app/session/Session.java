@@ -86,6 +86,8 @@ import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncRequest;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.engine.sync.VersionName;
+import orgami.engine.sync.VersionNames;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.engine.write.EntryIdentifiers;
@@ -464,6 +466,18 @@ public final class Session implements AutoCloseable {
    */
   public void rehearseAgain(Consumer<Optional<NeedsChoice>> done) {
     post(() -> versions.rehearse(choice -> Platform.runLater(() -> done.accept(choice))));
+  }
+
+  /**
+   * Makes a version of the folder as it is now, under words of the user, and also if nothing has
+   * changed. It holds no write, and goes to the remote with the next exchange. Waits for the end of
+   * what git does now.
+   *
+   * @param done receives the end on the JavaFX Application Thread, after {@link #syncProperty} has
+   *     changed. Never called if the session is closed meanwhile
+   */
+  public void mark(VersionName name, Consumer<Marking> done) {
+    post(() -> versions.mark(name, marking -> Platform.runLater(() -> done.accept(marking))));
   }
 
   /** What asks the user for ssh while git runs; empty if nothing does. */
@@ -1382,7 +1396,8 @@ public final class Session implements AutoCloseable {
     history =
         new HistoryAccess(
             directory -> environment.history().apply(directory, gitEnvironment(ofGit)),
-            new BackupReader(current.workspace, Optional.of(environment.dataDirectory())));
+            new BackupReader(current.workspace, Optional.of(environment.dataDirectory())),
+            new VersionNames(ofGit.commitMessage()));
     Preferences preferences = current.preferences;
     Environment.Writing writing = environment.writing();
     writer.prepare(

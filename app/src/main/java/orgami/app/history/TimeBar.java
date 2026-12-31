@@ -58,6 +58,9 @@ final class TimeBar extends VBox {
   /** In the place of the line of time: why there is none. */
   private final Label nothing = new Label();
 
+  /** The words that somebody gave to the version. */
+  private final Label name = new Label();
+
   private final Label readOnly = new Label();
   private final Label changes = new Label();
   private final Label trouble = new Label();
@@ -105,6 +108,8 @@ final class TimeBar extends VBox {
     line = new HBox(older, strip, newer, when, nothing, now, close);
     line.getStyleClass().add("time-line");
 
+    name.getStyleClass().add("time-name");
+    name.setMinWidth(0);
     readOnly.getStyleClass().add("time-read-only");
     readOnly.setMinWidth(USE_PREF_SIZE);
     changes.getStyleClass().add("time-changes");
@@ -118,7 +123,8 @@ final class TimeBar extends VBox {
     retry.setMinWidth(USE_PREF_SIZE);
     retry.setOnAction(_ -> owner.tryAgain());
     actions = new BarActions(messages);
-    FlowPane said = new FlowPane(8, 0, readOnly, changes, trouble, retry);
+    FlowPane said = new FlowPane(8, 0, name, readOnly, changes, trouble, retry);
+    name.maxWidthProperty().bind(said.widthProperty());
     changes.maxWidthProperty().bind(said.widthProperty());
     trouble.maxWidthProperty().bind(said.widthProperty());
     said.getStyleClass().add("time-below");
@@ -126,7 +132,7 @@ final class TimeBar extends VBox {
     limit.getStyleClass().add("time-limit");
     limit.setWrapText(true);
     limit.setMinHeight(USE_PREF_SIZE);
-    for (Label label : List.of(when, nothing, readOnly, changes, trouble, limit)) {
+    for (Label label : List.of(when, nothing, name, readOnly, changes, trouble, limit)) {
       label.managedProperty().bind(label.visibleProperty());
       label.visibleProperty().bind(label.textProperty().isNotEmpty());
     }
@@ -271,6 +277,11 @@ final class TimeBar extends VBox {
   protected void layoutChildren() {
     fit();
     super.layoutChildren();
+  }
+
+  /** Says how somebody called the version that is marked; empty if nobody did. */
+  void showName(String text) {
+    name.setText(text);
   }
 
   /** Says that the text is one of the past; empty for that of now. */

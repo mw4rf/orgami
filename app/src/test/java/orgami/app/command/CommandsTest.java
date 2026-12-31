@@ -66,6 +66,7 @@ class CommandsTest {
           CommandId.REVEAL_FILE,
           CommandId.SHOW_TRASH,
           CommandId.SHOW_DELETED_NOTES,
+          CommandId.GO_TO_NAMED_VERSION,
           CommandId.LAYOUT_JOURNAL,
           CommandId.LAYOUT_PANES,
           CommandId.LAYOUT_FOCUS,

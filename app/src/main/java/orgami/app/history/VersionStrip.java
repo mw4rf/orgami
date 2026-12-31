@@ -27,7 +27,9 @@ import orgami.engine.history.Version;
 
 /**
  * The line of time: a mark for each version, the newest at the right, those of a day after its
- * name, and at the end the note as it is now. Only the marks and names in sight are nodes.
+ * name, and at the end the note as it is now. That of a version with a name is larger and has
+ * another shape, and as much of the words as there is room for is after it. Only the marks and
+ * names in sight are nodes.
  *
  * <p>A version is known here by its place in the list, 0 for the newest one; {@link #NOW} is the
  * note as it is. Everything is placed by its distance from the right end, so that older versions
@@ -48,10 +50,19 @@ final class VersionStrip extends Region {
   /** Between the last mark of a day and the name of the next one. */
   private static final double BETWEEN = 12;
 
+  /** Before and after the words of a version. */
+  private static final double AROUND_WORDS = 3;
+
+  /** What the words of a version may take of the line; they are whole elsewhere. */
+  private static final double MOST_WORDS = 120;
+
   private static final double HEIGHT = 24;
 
   /** Left free at both ends, for the frame of the focus. */
   private static final double EDGE = 6;
+
+  /** The part of it that the frame of the focus takes. */
+  private static final double FRAME = 3;
 
   /**
    * A name on the line.
@@ -93,6 +104,7 @@ final class VersionStrip extends Region {
   private final Region line = new Region();
   private final List<Mark> marks = new ArrayList<>();
   private final List<Label> names = new ArrayList<>();
+  private final List<Label> words = new ArrayList<>();
 
   /** The one of the version that is shown, which a screen reader is told of; always there. */
   private final Mark chosen;
@@ -102,7 +114,7 @@ final class VersionStrip extends Region {
   private final Map<String, Double> widths = new HashMap<>();
 
   private List<Version> versions = List.of();
-  private VersionWords words;
+  private VersionWords said;
 
   /** The distance of each mark's right side from the right end; ascending. */
   private double[] places = new double[0];
@@ -163,9 +175,9 @@ final class VersionStrip extends Region {
   }
 
   /** Takes a list that has grown or is another one. */
-  void show(List<Version> wanted, VersionWords said) {
+  void show(List<Version> wanted, VersionWords saidBy) {
     versions = wanted;
-    words = said;
+    said = saidBy;
     stale = true;
     requestLayout();
     notifyAccessibleAttributeChanged(AccessibleAttribute.ITEM_COUNT);
@@ -187,17 +199,32 @@ final class VersionStrip extends Region {
   private void name(Mark mark, int index) {
     mark.index = index;
     boolean now = index == NOW;
-    if (now != mark.getStyleClass().contains("version-now")) {
-      if (now) {
-        mark.getStyleClass().add("version-now");
-      } else {
-        mark.getStyleClass().remove("version-now");
-      }
-    }
+    look(mark, "version-now", now);
+    look(mark, "version-named", !now && !wordsOf(index).isEmpty());
     mark.setAccessibleText(
         now
             ? messages.text("history.now.mark")
-            : index < versions.size() ? words.whole(versions.get(index)) : "");
+            : index < versions.size() ? said.whole(versions.get(index)) : "");
+  }
+
+  private static void look(Mark mark, String styleClass, boolean wanted) {
+    if (wanted != mark.getStyleClass().contains(styleClass)) {
+      if (wanted) {
+        mark.getStyleClass().add(styleClass);
+      } else {
+        mark.getStyleClass().remove(styleClass);
+      }
+    }
+  }
+
+  /** What stands beside the mark of a version; empty for most. */
+  private String wordsOf(int index) {
+    return index < versions.size() ? versions.get(index).name().orElse("") : "";
+  }
+
+  private double widthOfWords(int index) {
+    String text = wordsOf(index);
+    return text.isEmpty() ? 0 : Math.min(MOST_WORDS, width(text));
   }
 
   // --- Places ----------------------------------------------------------------
@@ -227,12 +254,14 @@ final class VersionStrip extends Region {
     List<Day> found = new ArrayList<>();
     double at = MARK + BETWEEN;
     for (int i = 0; i < places.length; ) {
-      LocalDate day = words.day(versions.get(i));
-      for (; i < places.length && words.day(versions.get(i)).equals(day); i++) {
+      LocalDate day = said.day(versions.get(i));
+      for (; i < places.length && said.day(versions.get(i)).equals(day); i++) {
+        double beside = widthOfWords(i);
+        at += beside == 0 ? 0 : beside + 2 * AROUND_WORDS;
         places[i] = at;
         at += MARK;
       }
-      String name = words.day(day);
+      String name = said.day(day);
       double width = width(name);
       found.add(new Day(name, at + GAP, width));
       at += GAP + width + BETWEEN;
@@ -276,16 +305,30 @@ final class VersionStrip extends Region {
         Math.max(0, x(0) - Math.max(EDGE, x(whole))),
         1);
     int used = 0;
+    int usedWords = 0;
     // The first one whose left side is in sight, from the right.
     int first = Arrays.binarySearch(places, scrolled - MARK);
     first = first < 0 ? -first - 1 : first;
     if (selected != NOW && scrolled < MARK) {
       place(used++, NOW, top);
     }
-    for (int i = first; i < places.length && places[i] < scrolled + room(); i++) {
-      if (i != selected) {
-        place(used++, i, top);
+    int next = first;
+    for (; next < places.length && places[next] < scrolled + room(); next++) {
+      if (next != selected) {
+        place(used++, next, top);
       }
+      if (!wordsOf(next).isEmpty()) {
+        placeWords(usedWords++, next, top);
+      }
+    }
+    // The words may begin in sight although their mark is not, as the name of a day.
+    if (next < places.length
+        && !wordsOf(next).isEmpty()
+        && places[next] - widthOfWords(next) < scrolled + room()) {
+      placeWords(usedWords++, next, top);
+    }
+    for (int i = usedWords; i < words.size(); i++) {
+      words.get(i).setVisible(false);
     }
     if (selected < places.length) {
       name(chosen, selected);
@@ -310,6 +353,34 @@ final class VersionStrip extends Region {
     mark.resizeRelocate(x(placeOf(index) + MARK), top, MARK, HEIGHT);
   }
 
+  /** Has the words of a version after its mark, where a newer one would be. */
+  private void placeWords(int node, int index, double top) {
+    if (node == words.size()) {
+      words.add(label("version-words"));
+    }
+    Label label = words.get(node);
+    label.setText(wordsOf(index));
+    label.setVisible(true);
+    put(label, x(placeOf(index)) + AROUND_WORDS, top, widthOfWords(index));
+  }
+
+  /** Places a text, which is cut at the ends of the line: it covers what is behind it. */
+  private void put(Label label, double x, double top, double width) {
+    label.resizeRelocate(x, top, width, HEIGHT);
+    double from = Math.max(0, FRAME - x);
+    double to = Math.min(width, getWidth() - FRAME - x);
+    label.setClip(new Rectangle(from, 0, Math.max(0, to - from), HEIGHT));
+  }
+
+  private Label label(String styleClass) {
+    Label label = new Label();
+    label.getStyleClass().addAll("version-day", styleClass);
+    label.setManaged(false);
+    label.setMouseTransparent(true);
+    getChildren().add(label);
+    return label;
+  }
+
   private void placeNames(double top) {
     int low = 0;
     int high = days.size();
@@ -324,18 +395,13 @@ final class VersionStrip extends Region {
     int used = 0;
     for (int i = low; i < days.size() && days.get(i).right() < scrolled + room(); i++) {
       if (used == names.size()) {
-        Label label = new Label();
-        label.getStyleClass().add("version-day");
-        label.setManaged(false);
-        label.setMouseTransparent(true);
-        names.add(label);
-        getChildren().add(label);
+        names.add(label("version-date"));
       }
       Day day = days.get(i);
       Label label = names.get(used++);
       label.setText(day.name());
       label.setVisible(true);
-      label.resizeRelocate(x(day.right() + day.width()), top, day.width(), HEIGHT);
+      put(label, x(day.right() + day.width()), top, day.width());
     }
     for (int i = used; i < names.size(); i++) {
       names.get(i).setVisible(false);
@@ -375,6 +441,11 @@ final class VersionStrip extends Region {
   /** The names of the days that are drawn. */
   List<String> days() {
     return names.stream().filter(Node::isVisible).map(Label::getText).toList();
+  }
+
+  /** The words that are drawn beside the marks of versions with a name. */
+  List<String> words() {
+    return words.stream().filter(Node::isVisible).map(Label::getText).toList();
   }
 
   /** The place of the version that is shown; empty while the list does not have it. */

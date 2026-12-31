@@ -37,6 +37,8 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.history.TimelineSource;
+import orgami.app.history.VersionSource;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.TestRepositories;
@@ -45,8 +47,10 @@ import orgami.app.write.Change;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.git.GitEnvironment;
+import orgami.engine.git.GitProcess;
 import orgami.engine.git.ProcessStarter;
 import orgami.engine.index.WrittenPath;
+import orgami.engine.preferences.HistoryPreferences;
 import orgami.engine.sync.ConflictedFile;
 import orgami.engine.sync.FileResolution;
 import orgami.engine.sync.GitSync;
@@ -55,7 +59,9 @@ import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.engine.sync.VersionName;
 import orgami.engine.sync.VersionRhythm.Result;
+import orgami.store.Log;
 
 /**
  * Versions that are made and exchanged by themselves: the real git on temporary repositories, and a
@@ -855,6 +861,144 @@ class VersionsTest {
           default -> Result.FAILED;
         };
     assertEquals(expected, Knowledge.resultOf(failure));
+  }
+
+  // --- A version with a name ----------------------------------------------------
+
+  private Marking mark(String words) {
+    return ask(done -> session.mark(new VersionName(words), done));
+  }
+
+  private String lastSubject(Path repository) {
+    return repositories.git(repository, "log", "-1", "--format=%s", "main");
+  }
+
+  /** The names of the versions of a note, as the bar of time gets them. */
+  private List<String> named(Path clone) throws Exception {
+    HistoryAccess access =
+        new HistoryAccess(
+            where -> new GitProcess(repositories.starter(), where, GitEnvironment.inherited()),
+            session.history().orElseThrow().vault());
+    try (VersionSource source =
+        TimelineSource.of(clone.resolve("a.org"), access, HistoryPreferences.DEFAULTS, clock)) {
+      return source.next(50).stream().flatMap(version -> version.name().stream()).toList();
+    }
+  }
+
+  @Test
+  void aMarkedVersionIsListedWithItsWordsOnBothMachines() throws Exception {
+    open(MANUAL);
+    files.edit(file, "First", "Ours");
+    assertInstanceOf(Marking.Marked.class, mark("Before the move"));
+    assertEquals("* TODO Ours", files.read(file).lines().findFirst().orElseThrow());
+    assertEquals("", repositories.git(files.root(), "status", "--porcelain"));
+    // Nothing waits any more: a commit without changes.
+    assertInstanceOf(Marking.Marked.class, mark("--amend"));
+    assertEquals(3, commits(files.root()));
+    assertFalse(ran("fetch") || ran("push"));
+    assertEquals(1, commits(repositories.remote));
+
+    session.synchronise();
+    HeadlessFx.waitUntil("sent", () -> commits(repositories.remote) == 3);
+    repositories.git(repositories.there, "pull", "--quiet");
+    List<String> expected = List.of("--amend", "Before the move", "start");
+    assertEquals(expected, named(files.root()));
+    assertEquals(expected, named(repositories.there));
+  }
+
+  @Test
+  void aVersionThatIsMarkedByItsWordsGoesWithTheNextExchangeByItself() {
+    openQuiet(AUTO);
+    assertInstanceOf(Marking.Marked.class, mark("Before the move"));
+    SyncRecord record = sync().records().getFirst();
+    assertEquals(SyncRecord.Kind.MARKED, record.kind());
+    assertTrue(record.isGood());
+    assertEquals(1, sync().standing().toSend());
+    pass(15);
+    HeadlessFx.waitUntil("sent", () -> commits(repositories.remote) == 2);
+    assertEquals("Before the move", lastSubject(repositories.remote));
+  }
+
+  @Test
+  void aMarkWaitsForTheRunBeforeAndHoldsNoWrite() {
+    openQuiet(AUTO);
+    holdAt("pre-commit");
+    write("b.org", "* B\n");
+    pass(5);
+    awaitHeld();
+    AtomicReference<Marking> end = new AtomicReference<>();
+    HeadlessFx.run(() -> session.mark(new VersionName("Before the move"), end::set));
+    assertTrue(submit(Change.state(entry("First"), Optional.of("DONE"))).goesOn());
+    assertEquals(null, end.get());
+    letGo();
+    HeadlessFx.waitUntil("marked", () -> end.get() != null);
+    assertInstanceOf(Marking.Marked.class, end.get());
+    assertEquals(1, most.get());
+    assertEquals("Before the move", lastSubject(files.root()));
+  }
+
+  @Test
+  void noVersionIsMarkedWhileSomethingStandsInTheWay() {
+    open("[safety]\ndry_run = true\n");
+    assertEquals(new Marking.NotStarted(SyncRecord.Reason.DRY_RUN), mark("Before"));
+    files.preferences(
+        "[git]\nenabled = false\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n");
+    session = files.open();
+    assertEquals(new Marking.NoGit(), mark("Before"));
+    files.preferences(preferences(files.root(), MANUAL));
+    session = files.open();
+    files.preferences(preferences(files.root(), "commit = \"never heard of\"\n"));
+    session.refresh();
+    TestWorkspace.await(session, SessionState::hasInvalidPreferences);
+    assertEquals(new Marking.NotStarted(SyncRecord.Reason.INVALID_PREFERENCES), mark("Before"));
+    assertEquals(List.of(), repositories.commands);
+    assertEquals(1, commits(files.root()));
+  }
+
+  @Test
+  void noVersionIsMarkedWhileAConflictWaits() {
+    meetConflict();
+    long before = commits(files.root());
+    assertEquals(new Marking.ConflictWaits(), mark("Before the choice"));
+    assertEquals(before, commits(files.root()));
+  }
+
+  @Test
+  void whatGitRefusesIsTold() throws IOException {
+    open(MANUAL);
+    Files.move(files.root().resolve(".git"), directory.resolve("aside"));
+    assertEquals(new Marking.Failed(SyncFailure.NOT_A_REPOSITORY), mark("Before"));
+    Files.move(directory.resolve("aside"), files.root().resolve(".git"));
+    Files.writeString(files.root().resolve(".git/MERGE_HEAD"), head(files.root()) + "\n");
+    assertEquals(new Marking.Failed(SyncFailure.UNFINISHED_OPERATION), mark("Before"));
+    assertEquals(1, commits(files.root()));
+  }
+
+  /** The words are in the commit, and nowhere in what orgami writes or tells of itself. */
+  @Test
+  void theWordsAreInNoLogAndNoFileOfOrgami() throws IOException {
+    List<String> lines = new CopyOnWriteArrayList<>();
+    Log.sendTo(Optional.of((_, _, line) -> lines.add(line)));
+    try {
+      openQuiet(AUTO);
+      assertInstanceOf(Marking.Marked.class, mark("Heronry"));
+      repositories.hook("pre-commit", "echo Heronry >&2; exit 1");
+      assertEquals(new Marking.Failed(SyncFailure.COMMIT_REFUSED), mark("Heronry again"));
+      lines.add(sync().toString() + sync().records());
+    } finally {
+      files.close();
+      Log.sendTo(Optional.empty());
+    }
+    assertTrue(lines.size() > 1);
+    assertTrue(lines.stream().noneMatch(line -> line.contains("Heronry")), lines::toString);
+    try (var all = Files.walk(files.data())) {
+      for (Path one : all.filter(Files::isRegularFile).toList()) {
+        String text = new String(Files.readAllBytes(one), StandardCharsets.ISO_8859_1);
+        assertFalse(text.contains("Heronry"), one::toString);
+      }
+    }
   }
 
   @Test

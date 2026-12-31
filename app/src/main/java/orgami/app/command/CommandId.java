@@ -16,6 +16,9 @@ public enum CommandId {
   SAVE("Cmd-S"),
   SYNC(""),
   SHOW_SYNC_LOG(""),
+  // A version with a name
+  MARK_VERSION(""),
+  GO_TO_NAMED_VERSION(""),
   RESOLVE_CONFLICT(""),
   CHECK_CONNECTION(""),
   CREATE_REPOSITORY(""),
@@ -220,6 +223,7 @@ public enum CommandId {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
       case RESOLVE_CONFLICT, CHECK_CONNECTION, CREATE_REPOSITORY -> true;
+      case MARK_VERSION -> true;
       case SHOW_CHANGES -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
       case LINK_TO_NOTE, NEW_NOTE, SHOW_DAY_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
@@ -260,6 +264,9 @@ public enum CommandId {
       case CAPTURE, SAVE, UNDO, REDO, RENAME_TAG, MERGE_TAG, REMOVE_TAG, RENAME_KEYWORD -> true;
       // It makes a repository in the folder and commits its files: not while the past is shown.
       case CREATE_REPOSITORY -> true;
+      // It commits the folder as it is now, which is not what is shown then. It changes no note.
+      case MARK_VERSION -> true;
+      case GO_TO_NAMED_VERSION -> false;
       // The merge that the choice ends changes the files of the notes.
       case RESOLVE_CONFLICT -> true;
       // The first two write the file, the last one the text of today.

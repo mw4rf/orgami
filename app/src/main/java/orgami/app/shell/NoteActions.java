@@ -1032,6 +1032,23 @@ final class NoteActions {
     }
   }
 
+  /**
+   * Saves what is typed if there is no doubt about it, then goes on, saved or not: {@link
+   * #isUnsaved} tells. The editor stays as it is.
+   */
+  void saveThen(Runnable then) {
+    if (isOpen() && editor.isModified() && isBusy()) {
+      afterwards.add(() -> saveThen(then));
+    } else if (isOpen()
+        && maySaveByItself()
+        && editor.isWritable()
+        && !refused.equals(Optional.of(editor.text()))) {
+      save(Asked.LEAVING, then);
+    } else {
+      then.run();
+    }
+  }
+
   /** Saves what is typed when the window is left, if there is no doubt about it. */
   void leaveWindow() {
     if (isOpen()
