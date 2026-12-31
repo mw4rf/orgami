@@ -98,6 +98,43 @@
     -fx-background-color: -og-hover;
 }
 
+/* ---- An entry over several days --------------------------------------------------------------- */
+
+/* What is under the bar, on each of its days */
+.month-grid .month-cell > .entry-chip:covered {
+    -fx-opacity: 0;
+}
+
+/* Cut where the week ends, at the left and at the right */
+.month-bar:continues-before, .month-bar:continues-before > .chip-background {
+    -fx-background-radius: 0 5px 5px 0;
+}
+
+.month-bar:continues-after, .month-bar:continues-after > .chip-background {
+    -fx-background-radius: 5px 0 0 5px;
+}
+
+.month-bar:continues-before:continues-after,
+.month-bar:continues-before:continues-after > .chip-background {
+    -fx-background-radius: 0;
+}
+
+.month-bar > .chip-arrow-before {
+    -fx-shape: "M4 0L0 4L4 8z";
+}
+
+.month-bar > .chip-arrow-after {
+    -fx-shape: "M0 0L4 4L0 8z";
+}
+
+.month-bar:outside > .chip-background {
+    -fx-opacity: 0.07;
+}
+
+.month-bar:outside > .chip-title, .month-bar:outside > .chip-time {
+    -fx-text-fill: -og-text-faint;
+}
+
 /* ---- Entries of a month, as in the time grid --------------------------------------------- */
 
 .month-grid .entry-chip:selected > .chip-background {

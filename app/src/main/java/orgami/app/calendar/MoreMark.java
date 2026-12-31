@@ -51,6 +51,11 @@ final class MoreMark extends Region {
                 "calendar.more.name.mixed", SystemEventItems.count(hidden.stream(), messages)));
   }
 
+  /** Returns the width that a number needs with some room at its sides. */
+  double wantedWidth() {
+    return label.wantedWidth() + 8;
+  }
+
   void mark(boolean value, int position) {
     index = position;
     if (selected != value) {

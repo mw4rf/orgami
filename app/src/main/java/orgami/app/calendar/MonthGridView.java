@@ -7,9 +7,11 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.css.CssMetaData;
@@ -75,6 +77,7 @@ public final class MonthGridView extends Control {
   private final ObjectProperty<Node> band = new SimpleObjectProperty<>(this, "band");
   private Optional<Consumer<LocalDate>> onOpenDay = Optional.empty();
   private Runnable onCloseDay = () -> {};
+  private final BooleanProperty daysJoined = new SimpleBooleanProperty(this, "daysJoined");
 
   /** A day of another month, whose model has been asked for. */
   private Optional<LocalDate> awaited = Optional.empty();
@@ -270,6 +273,15 @@ public final class MonthGridView extends Control {
 
   void create(LocalDate day) {
     onCreate.accept(When.day(OrgDate.of(day)));
+  }
+
+  /**
+   * Whether an entry of several days is one bar over them, and a day that has room for one line has
+   * its first entry there with "+N" beside it. Without it, as at first, every day has a chip for
+   * each of its entries, and its last line is for "+N".
+   */
+  public BooleanProperty daysJoinedProperty() {
+    return daysJoined;
   }
 
   /**

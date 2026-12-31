@@ -815,6 +815,34 @@ class AgendaPageTest {
     awaitPage();
   }
 
+  /** Only the month of this layout joins the days of an entry. */
+  @Test
+  void anEntryOfSeveralDaysIsABarThatOpensTheDayUnderThePointer() {
+    files.write("trip.org", "* Walk along the coast\n<2026-12-08 Tue>--<2026-12-11 Fri>\n");
+    openMonth();
+    assertEquals(
+        1,
+        fx(() ->
+            workbench.calendar().month().lookupAll(".month-bar").stream()
+                .filter(EntryWindow::isInSight)
+                .count()));
+    LocalDate day = LocalDate.of(2026, 12, 10);
+    HeadlessFx.click(
+        scene,
+        () ->
+            workbench.calendar().month().lookupAll(".month-cell > .entry-chip").stream()
+                .filter(EntryWindow::isInSight)
+                .filter(chip -> chip.getAccessibleText().contains("3/4"))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.waitUntil("open", () -> opened().equals(Optional.of(day)));
+    awaitPage();
+    assertEquals(
+        "Walk along the coast",
+        fx(() ->
+            workbench.calendar().month().selectionProperty().get().item().orElseThrow().title()));
+  }
+
   @Test
   void aDayOpensAndClosesByKeys() {
     openMonth();

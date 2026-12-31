@@ -31,6 +31,7 @@ final class EntryChip extends Region {
   private static final PseudoClass SYSTEM_EVENT = PseudoClass.getPseudoClass("event");
   private static final PseudoClass AWAY = PseudoClass.getPseudoClass("away");
   private static final PseudoClass WRITING = PseudoClass.getPseudoClass("waiting");
+  private static final PseudoClass COVERED = PseudoClass.getPseudoClass("covered");
   private static final PseudoClass NARROW = PseudoClass.getPseudoClass("narrow");
 
   /**
@@ -57,6 +58,12 @@ final class EntryChip extends Region {
 
   /** Whether the hours go from left to right. */
   private final boolean onLine;
+
+  /** Whether it goes over several days of a month. */
+  private boolean acrossDays;
+
+  /** Whether the time goes where the first word of the title has no room after it. */
+  private boolean timeYields;
 
   /** A node of its own, so that the stylesheet can make the colour pale with an opacity. */
   private final Region background = part("chip-background");
@@ -106,6 +113,19 @@ final class EntryChip extends Region {
    */
   static EntryChip onLine(Messages messages, boolean timeStays) {
     return new EntryChip(messages, timeStays, true);
+  }
+
+  /**
+   * Makes a chip that draws an entry over several days of a month. It is only looked at: the days
+   * have a chip each, which is under it.
+   */
+  static EntryChip acrossDays(Messages messages) {
+    EntryChip chip = new EntryChip(messages, false, true);
+    chip.acrossDays = true;
+    chip.getStyleClass().add("month-bar");
+    chip.setAccessibleRole(AccessibleRole.NODE);
+    chip.setMouseTransparent(true);
+    return chip;
   }
 
   private EntryChip(Messages messages, boolean timeFirst, boolean onLine) {
@@ -195,6 +215,10 @@ final class EntryChip extends Region {
       limit = part("chip-limit");
       getChildren().add(limit);
     }
+    requestLayout();
+    if (acrossDays) {
+      return;
+    }
     setAccessibleRoleDescription(
         messages.text(
             value.event().isPresent()
@@ -208,7 +232,6 @@ final class EntryChip extends Region {
         value.description()
             + (before ? ", " + messages.text("calendar.item.continues-before") : "")
             + (after ? ", " + messages.text("calendar.item.continues-after") : ""));
-    requestLayout();
   }
 
   /** Shows another time than that of the item, until the next item; nothing if it is empty. */
@@ -243,6 +266,22 @@ final class EntryChip extends Region {
   /** Whether the item was dropped here, and the file does not have it yet. */
   void markWriting(boolean writing) {
     pseudoClassStateChanged(WRITING, writing);
+  }
+
+  /** Whether another chip draws it; the pointer and a screen reader find it as before. */
+  boolean isCovered() {
+    return getPseudoClassStates().contains(COVERED);
+  }
+
+  void markCovered(boolean value) {
+    pseudoClassStateChanged(COVERED, value);
+  }
+
+  void setTimeYields(boolean value) {
+    if (timeYields != value) {
+      timeYields = value;
+      requestLayout();
+    }
   }
 
   DayArrangement.Place where() {
@@ -362,7 +401,7 @@ final class EntryChip extends Region {
             && (whole
                 || timeFirst
                 || deadline
-                || place == DayArrangement.Place.HOURS
+                || (place == DayArrangement.Place.HOURS || acrossDays)
                     && time.wantedWidth() + GAP + leastTitle() <= beside);
     double x = placeBeside(time, withTime, left, 0, height, end);
     x = placeBeside(keyword, withKeyword, x, 0, height, end);
@@ -464,9 +503,13 @@ final class EntryChip extends Region {
     if (!oneLine) {
       return width > 0 && width <= room;
     }
-    double timeWidth = timeFirst ? time.wantedWidth() : 0;
+    double timeWidth = leadsWithTime(room) ? time.wantedWidth() : 0;
     double left = Math.max(0, room) - (timeWidth > 0 ? timeWidth + GAP : 0);
     return width > 0 && left - width - GAP > 4 * title.lineHeight();
+  }
+
+  private boolean leadsWithTime(double room) {
+    return timeFirst && (!timeYields || time.wantedWidth() + GAP + leastTitle() <= room);
   }
 
   /** Keyword, title, then the time if the title leaves room for it. */
@@ -475,7 +518,8 @@ final class EntryChip extends Region {
     double end = left + Math.max(0, room);
     double line = title.lineHeight();
     double timeWidth = time.wantedWidth();
-    if (timeFirst && timeWidth > 0) {
+    boolean leads = leadsWithTime(room) && timeWidth > 0;
+    if (leads) {
       time.resizeRelocate(x, top, Math.min(timeWidth, end - x), height);
       x += timeWidth + GAP;
     }
@@ -488,7 +532,9 @@ final class EntryChip extends Region {
     }
     boolean withTime =
         timeWidth > 0
-            && (timeFirst || end - x - timeWidth - GAP >= Math.min(title.wantedWidth(), 8 * line));
+            && (leads
+                || !timeFirst
+                    && end - x - timeWidth - GAP >= Math.min(title.wantedWidth(), 8 * line));
     time.setVisible(withTime);
     if (withTime && !timeFirst) {
       time.resizeRelocate(end - timeWidth, top, timeWidth, height);
@@ -497,7 +543,7 @@ final class EntryChip extends Region {
     title.setWrapText(false);
     title.setAlignment(Pos.CENTER_LEFT);
     // After a time, less than a few letters is only an ellipsis.
-    title.setVisible(end - x > (timeFirst && timeWidth > 0 ? 2 * line : line / 2));
+    title.setVisible(end - x > (leads ? 2 * line : line / 2));
     title.resizeRelocate(x, top, Math.max(0, end - x), height);
   }
 

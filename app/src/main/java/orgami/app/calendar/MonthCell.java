@@ -10,7 +10,7 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
-import orgami.app.calendar.DayArrangement.Lane;
+import orgami.app.calendar.MonthLines.Shown;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 
@@ -31,7 +31,7 @@ final class MonthCell extends Region {
   private final MoreMark more;
 
   private MonthDay day;
-  private Lane lane = new Lane(List.of(), List.of());
+  private MonthLines.Day lane = MonthLines.Day.EMPTY;
   private String shortNumber = "";
   private String longNumber = "";
   private double lineHeight;
@@ -120,16 +120,17 @@ final class MonthCell extends Region {
    * Gives a chip to the entries for which there is room. A chip that shows the same already is not
    * written again.
    *
-   * @param lines 1 or more
+   * @param lines what is on which line
    * @param first the position of the day; its entries follow
    * @param styled whether the CSS pass is over: the chips that get another text now would be drawn
    *     once with the styles of the one before
    */
-  void fill(int lines, int index, int first, boolean styled) {
-    lane = Lane.of(day.items(), lines);
+  void fill(MonthLines.Day lines, int index, int first, boolean styled) {
+    lane = lines;
     position = first;
     for (int i = 0; i < lane.shown().size(); i++) {
-      GridItem item = lane.shown().get(i);
+      Shown shown = lane.shown().get(i);
+      GridItem item = shown.item();
       DayArrangement.Place place =
           item.isDeadline() ? DayArrangement.Place.DEADLINES : DayArrangement.Place.ALL_DAY;
       boolean added = i == chips.size();
@@ -148,6 +149,13 @@ final class MonthCell extends Region {
           chip.applyCss();
         }
       }
+      chip.setTimeYields(lane.beside());
+      if (chip.isCovered() != shown.joined()) {
+        chip.markCovered(shown.joined());
+        if (styled) {
+          chip.applyCss();
+        }
+      }
       chip.setVisible(true);
     }
     for (int i = lane.shown().size(); i < chips.size(); i++) {
@@ -158,6 +166,21 @@ final class MonthCell extends Region {
       more.show(index, lane.hidden());
     }
     requestLayout();
+  }
+
+  /** Returns how wide a "+N" beside an entry is, with the gap between them. */
+  double markRoom() {
+    return more.wantedWidth() + GAP;
+  }
+
+  /**
+   * Whether a cell has room for a "+N" beside a few letters of an entry.
+   *
+   * @param width of a cell
+   * @param letters the room for the entry
+   */
+  boolean hasRoomBeside(double width, double letters) {
+    return width - 2 * GAP - 1 - markRoom() >= letters;
   }
 
   void setLineHeight(double value) {
@@ -174,19 +197,37 @@ final class MonthCell extends Region {
 
   /** Returns how many chips and marks there are, the day itself left out. */
   int stops() {
-    return lane.lines();
+    return lane.shown().size() + (lane.hidden().isEmpty() ? 0 : 1);
   }
 
-  /** Returns which line shows or hides an entry, or -1. */
+  /**
+   * Returns which stop shows or hides an entry, or -1. The stops are the chips and the "+N", from
+   * the top.
+   */
   int lineOf(GridItem item) {
-    int line = lane.shown().indexOf(item);
+    int line = stopOf(item);
     return line < 0 && lane.hidden().contains(item) ? lane.shown().size() : line;
   }
 
-  /** Returns where the cursor is when it is on a line. */
+  private int stopOf(GridItem item) {
+    for (int i = 0; i < lane.shown().size(); i++) {
+      if (lane.shown().get(i).item() == item) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  /** Returns the line, from the top, on which the chip of an entry is; 0 without a chip. */
+  int rowOf(GridItem item) {
+    int stop = stopOf(item);
+    return stop < 0 ? 0 : lane.shown().get(stop).line();
+  }
+
+  /** Returns where the cursor is when it is on a stop. */
   GridCursor cursorAt(int line) {
     boolean hidden = line >= lane.shown().size();
-    GridItem item = hidden ? lane.hidden().getFirst() : lane.shown().get(line);
+    GridItem item = hidden ? lane.hidden().getFirst() : lane.shown().get(line).item();
     return new GridCursor(Optional.of(day.date()), Optional.of(item), hidden);
   }
 
@@ -194,21 +235,21 @@ final class MonthCell extends Region {
     return line == lane.shown().size();
   }
 
-  /** Returns the chip or the "+N" of a line; the day itself for -1. */
+  /** Returns the chip or the "+N" of a stop; the day itself for -1. */
   Node nodeAt(int line) {
     return line < 0 ? this : isMore(line) ? more : chips.get(line);
   }
 
   /** Returns the chip of an entry, if there is room for one. */
   Optional<EntryChip> chipOf(GridItem item) {
-    int line = lane.shown().indexOf(item);
+    int line = stopOf(item);
     return line < 0 ? Optional.empty() : Optional.of(chips.get(line));
   }
 
   /** Makes the chips pale whose entries are drawn elsewhere. */
   void markAway(Predicate<GridItem> away) {
     for (int i = 0; i < lane.shown().size(); i++) {
-      chips.get(i).markAway(away.test(lane.shown().get(i)));
+      chips.get(i).markAway(away.test(lane.shown().get(i).item()));
     }
   }
 
@@ -247,10 +288,25 @@ final class MonthCell extends Region {
     }
     number.resizeRelocate(1 + GAP, 2, Math.min(room, Math.ceil(number.prefWidth(-1))), top - 4);
     double chipWidth = Math.max(0, room);
+    double markWidth = lane.beside() ? markRoom() : 0;
     for (int i = 0; i < lane.shown().size(); i++) {
-      chips.get(i).place(1 + GAP, top + i * lineHeight, chipWidth, lineHeight - 2);
+      Shown shown = lane.shown().get(i);
+      double y = top + shown.line() * lineHeight;
+      if (shown.joined()) {
+        // A bar goes on over the line between two days.
+        chips
+            .get(i)
+            .place(0, y, getWidth() - (markWidth > 0 ? markWidth + GAP : 0), lineHeight - 2);
+      } else {
+        chips.get(i).place(1 + GAP, y, chipWidth - markWidth, lineHeight - 2);
+      }
     }
-    more.resizeRelocate(1 + GAP, top + lane.shown().size() * lineHeight, chipWidth, lineHeight - 2);
+    double moreWidth = lane.beside() ? markWidth - GAP : chipWidth;
+    more.resizeRelocate(
+        1 + GAP + chipWidth - moreWidth,
+        top + lane.moreLine() * lineHeight,
+        moreWidth,
+        lineHeight - 2);
   }
 
   @Override

@@ -1445,6 +1445,7 @@ public final class Workbench {
     boolean panel = tabs && (kind == Period.Kind.DAY || kind == Period.Kind.WEEK);
     calendar.setByLines(tabs);
     calendar.grid().dayNamedAboveProperty().set(tabs);
+    calendar.month().daysJoinedProperty().set(tabs);
     calendar.month().setOnOpenDay(tabs ? this::openBand : null);
     calendar.show(filter, state, window.closedEntriesProperty().get());
     showColumn();

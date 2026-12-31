@@ -189,6 +189,37 @@ class JournalFitTest {
     awaitPage();
   }
 
+  private void resize(double height) {
+    HeadlessFx.run(() -> window.stage().setHeight(height));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** Entries of several days, and days with more than their lines. */
+  private void addToTheMonth() {
+    files.write(
+        "trips.org",
+        """
+        * TODO Walk along the coast with the neighbours
+        <2026-09-23 Wed>--<2026-09-30 Wed>
+        * Night at the observatory
+        <2026-09-11 Fri 21:00>--<2026-09-12 Sat 06:30>
+        * Fair
+        <2026-09-12 Sat>--<2026-09-13 Sun>
+        * Market of the village
+        <2026-09-16 Wed 10:15>
+        * Choir
+        <2026-09-16 Wed 18:00>
+        """);
+    session.refresh();
+    HeadlessFx.waitUntil(
+        "trips",
+        () ->
+            fx(() ->
+                workbench.calendar().month().lookupAll(".month-bar").stream()
+                    .anyMatch(EntryWindow::isInSight)));
+    awaitPage();
+  }
+
   private void search(String text) {
     HeadlessFx.run(() -> workbench.foundPage().field().setText(text));
     HeadlessFx.waitUntil("results", workbench.foundPage()::isReady);
@@ -332,7 +363,10 @@ class JournalFitTest {
   }
 
   private static String name(Node node) {
-    String text = node instanceof Text one ? one.getText() : ((Labeled) node).getText();
+    String text =
+        node instanceof Text one
+            ? one.getText()
+            : node instanceof Labeled label ? label.getText() : node.getAccessibleText();
     StringBuilder path = new StringBuilder();
     int steps = 0;
     for (Node one = node; one != null && steps < 5; one = one.getParent(), steps++) {
@@ -380,6 +414,12 @@ class JournalFitTest {
         () -> workbench.calendar().month().openedDayProperty().get().equals(Optional.of(TODAY)));
     awaitPage();
     check("month-day");
+    HeadlessFx.run(workbench.calendar().month()::closeDay);
+    addToTheMonth();
+    check("month-bars");
+    resize(420);
+    check("month-one-line");
+    resize(760);
     run(CommandId.SHOW_WIKI);
     check("wiki");
     HeadlessFx.run(() -> {
