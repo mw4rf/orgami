@@ -19,6 +19,7 @@ import static orgami.store.WriteSequence.text;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -611,5 +612,71 @@ class BackupsTest {
     WriteDetails details = await(desk.coordinator.details(written.undo())).orElseThrow();
     assertTrue(details.creation());
     assertEquals(List.of("+* N\n"), changed(details.diff().orElseThrow()));
+  }
+
+  // --- The writes since an instant -------------------------------------------
+
+  @Test
+  void theWritesSinceAnInstantAreListedWithoutWhatTheyWrote() {
+    Desk desk = new Desk(ops, 1);
+    written(desk.write(addLine("marker")));
+    int calls = ops.calls().size();
+    Instant time = Instant.parse("2026-01-02T03:05:05.678Z");
+
+    List<JournaledWrite> writes = await(desk.coordinator.writesSince(time)).orElseThrow();
+    assertEquals(
+        List.of(new JournaledWrite("add-line", FILE, Optional.empty(), time, Optional.empty())),
+        writes);
+    assertFalse(writes.toString().contains("marker"));
+    assertEquals(Optional.of(List.of()), await(desk.coordinator.writesSince(time.plusMillis(1))));
+    assertNoMutationSince(calls);
+  }
+
+  @Test
+  void theWritesOfAPairAreKnownToBelongTogether() {
+    Desk desk = new Desk(ops, 1);
+    await(desk.coordinator.submitPair(addLine("one"), addLine(OTHER, OTHER_OLD, 0, "two")));
+    List<JournaledWrite> writes = await(desk.coordinator.writesSince(Instant.EPOCH)).orElseThrow();
+    assertEquals(List.of(FILE, OTHER), writes.stream().map(JournaledWrite::file).toList());
+    assertTrue(writes.getFirst().pair().isPresent());
+    assertEquals(writes.getFirst().pair(), writes.getLast().pair());
+  }
+
+  @Test
+  void aMoveIsListedWithBothPlacesAndARefusedWriteIsNot() {
+    Desk desk = new Desk(ops, 1);
+    Path to = ORG.resolve("moved.org");
+    FileOperation move = new FileOperation.MoveFile(FILE, to, Fingerprint.of(bytes(OLD)), false);
+    assertInstanceOf(FileResult.Done.class, await(desk.coordinator.submit(FileCommand.of(move))));
+    assertInstanceOf(Refused.class, desk.write(addLine("lost")));
+    assertEquals(
+        List.of(Optional.of(to)),
+        await(desk.coordinator.writesSince(Instant.EPOCH)).orElseThrow().stream()
+            .map(JournaledWrite::movedTo)
+            .toList());
+  }
+
+  @Test
+  void aWriteThatFailedIsNotListedAndOneThatIsNotConfirmedIs() {
+    Set<Kind> failing = EnumSet.noneOf(Kind.class);
+    Desk desk =
+        new Desk(
+            new FaultyFileOps(
+                memory,
+                call ->
+                    failing.contains(call.kind())
+                            && call.paths().stream().anyMatch(path -> path.startsWith(ORG))
+                        ? Action.FAIL_WITHOUT_EFFECT
+                        : Action.PASS),
+            1);
+    failing.add(Kind.MOVE);
+    assertInstanceOf(Refused.class, desk.write(addLine("lost")));
+    failing.clear();
+    assertEquals(Optional.of(List.of()), await(desk.coordinator.writesSince(Instant.EPOCH)));
+
+    failing.add(Kind.FORCE_DIRECTORY);
+    assertInstanceOf(ReplacedNotConfirmed.class, desk.write(addLine("first")));
+    failing.clear();
+    assertEquals(1, await(desk.coordinator.writesSince(Instant.EPOCH)).orElseThrow().size());
   }
 }

@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,8 @@ import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Utf8;
 import orgami.orgcore.tree.Document;
 import orgami.store.JournalRecord.Begin;
+import orgami.store.JournalRecord.PairMember;
+import orgami.store.JournalRecord.Relocation;
 import orgami.store.Operation.Outcome;
 import orgami.store.WriteCoordinator.RestoreRefusals;
 
@@ -151,6 +154,25 @@ final class Backups {
             begin.after(),
             begin.creation(),
             contentAfter(begin).flatMap(after -> diff(begin, after))));
+  }
+
+  /**
+   * Lists the writes that began at an instant or after it, in their order. One that was not
+   * confirmed is among them, since its file may have been replaced.
+   */
+  List<JournaledWrite> writesSince(Instant since) throws FileOpsException {
+    return journal.readBackTo(since).transactions().stream()
+        .filter(one -> one.committed() || one.completion().isEmpty() && one.unconfirmed())
+        .map(Journal.Transaction::begin)
+        .filter(begin -> !begin.time().isBefore(since))
+        .map(begin ->
+            new JournaledWrite(
+                begin.operation(),
+                begin.file(),
+                begin.relocation().map(Relocation::to).filter(to -> !to.equals(begin.file())),
+                begin.time(),
+                begin.pair().map(PairMember::pair)))
+        .toList();
   }
 
   /** Nobody keeps the content after a write as such: the file may have it, or the next backup. */
