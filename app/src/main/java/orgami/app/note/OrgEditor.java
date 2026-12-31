@@ -102,6 +102,10 @@ public final class OrgEditor {
           "(?:[ \\t]*(?:[-+]|[0-9A-Za-z]+[.)])|[ \\t]+\\*)[ \\t]+(?:\\[@[^\\]]*\\][ \\t]+)?(\\[[ Xx-]\\])");
 
   private final Messages messages;
+
+  /** Whether the text can never be changed: it is an earlier one, whatever the file allows. */
+  private final boolean onlyReads;
+
   private final EditorControl control;
   private final KeyLayer layer;
   private final OrgMode mode;
@@ -183,7 +187,21 @@ public final class OrgEditor {
   private Mark refused;
 
   public OrgEditor(Messages messages) {
+    this(messages, false);
+  }
+
+  /**
+   * Makes an editor that shows texts that are not those of the files: earlier versions. It is as
+   * another one for reading, selecting, folding and following links, and nothing changes the text
+   * or saves it, whatever its keys and its commands are.
+   */
+  public static OrgEditor reader(Messages messages) {
+    return new OrgEditor(messages, true);
+  }
+
+  private OrgEditor(Messages messages, boolean onlyReads) {
     this.messages = messages;
+    this.onlyReads = onlyReads;
     control = new EditorControl(messages);
     layer = new KeyLayer(control, messages);
     mode = OrgMode.install(layer, this::settings);
@@ -248,6 +266,10 @@ public final class OrgEditor {
                         above.visibleProperty(),
                         leave.widthProperty())));
     header.getChildren().addAll(about, space, leave, mark, indicator, save, close);
+    if (onlyReads) {
+      // What leaves it is above it.
+      header.getChildren().removeAll(leave, mark, save, close);
+    }
     header.getStyleClass().add("note-header");
     above.getStyleClass().add("note-header-above");
     above.setVisible(false);
@@ -301,6 +323,10 @@ public final class OrgEditor {
       narrow = value;
       (narrow ? header : above).getChildren().remove(about);
       (narrow ? above : header).getChildren().addFirst(about);
+      if (onlyReads) {
+        showHeader();
+        return;
+      }
       // Under the title, and not anywhere between it and the buttons.
       header.getChildren().remove(leave);
       header.getChildren().add(header.getChildren().indexOf(space) + (narrow ? 0 : 1), leave);
@@ -593,11 +619,12 @@ public final class OrgEditor {
     nameRefusal();
     FileSnapshot file = state.content().files().get(passage.path());
     // The file of a missing note may be there with other ones.
-    boolean mayWrite = file == null ? missing != null : file.readOnlyReasons().isEmpty();
+    boolean mayWrite =
+        !onlyReads && (file == null ? missing != null : file.readOnlyReasons().isEmpty());
     writable.set(mayWrite);
     control.editableProperty().set(mayWrite);
     readOnly.setText(
-        file == null
+        file == null || onlyReads
             ? ""
             : messages.text("file.read-only")
                 + "\n"
@@ -608,8 +635,17 @@ public final class OrgEditor {
   }
 
   private void describe(SessionState state) {
-    String fileTitle = OutlinePage.title(state, passage.path());
     String name = passage.path().getFileName().toString();
+    String fileTitle =
+        onlyReads
+            // The one that it had then.
+            ? passage
+                .file()
+                .settings()
+                .title()
+                .filter(text -> !text.isBlank())
+                .orElseGet(() -> name.replaceFirst("\\.org$", ""))
+            : OutlinePage.title(state, passage.path());
     title.setText(
         missing != null
             ? missing
@@ -1477,6 +1513,12 @@ public final class OrgEditor {
     control.moveTo(control.document().pointAt(offset));
   }
 
+  /** Selects a part of {@link #text}, and brings it into sight. */
+  public void select(Span part) {
+    control.select(
+        control.document().pointAt(part.start()), control.document().pointAt(part.end()));
+  }
+
   /** Puts the caret at the end of what is read on the page. */
   public void moveToEnd() {
     TextDocument document = control.document();
@@ -1504,6 +1546,15 @@ public final class OrgEditor {
   /** Where the line of the caret is in {@link #node}, in sight or not. */
   public double caretY() {
     return control.getLayoutY() + control.caretY();
+  }
+
+  /**
+   * Where the line of the caret is in the text in sight, for {@link #showCaretAt}; a third of the
+   * way down if it is not in sight.
+   */
+  public double caretInText() {
+    double y = control.caretY();
+    return y >= 0 && y < control.getHeight() ? y : Math.floor(control.getHeight() / 3);
   }
 
   /** Where the page that was written last stood when it was left. */

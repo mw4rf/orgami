@@ -37,6 +37,8 @@ import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.theme.ColorPalette;
 import orgami.app.work.Background;
+import orgami.engine.git.GitEnvironment;
+import orgami.engine.git.GitProcess;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
@@ -105,6 +107,16 @@ public final class TestWorkspace implements AutoCloseable {
             throw new IOException("no git in this test");
           },
           GitSync.Limits.DEFAULT);
+
+  /** What runs git to read versions; there is none unless a test gives one. */
+  public Function<Path, GitProcess> history =
+      directory ->
+          new GitProcess(
+              _ -> {
+                throw new IOException("no git in this test");
+              },
+              directory,
+              GitEnvironment.inherited());
 
   public Executor loader = loader();
 
@@ -271,6 +283,7 @@ public final class TestWorkspace implements AutoCloseable {
                 },
                 new Environment.Writing(clock, policy, opening),
                 git,
+                history,
                 lastSeen,
                 globalShortcut,
                 () -> "herons",

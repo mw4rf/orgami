@@ -54,6 +54,8 @@ import orgami.app.controls.SideColumn;
 import orgami.app.controls.SidebarView;
 import orgami.app.editor.org.LinkText;
 import orgami.app.editor.text.TextPoint;
+import orgami.app.history.TimelineSource;
+import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
 import orgami.app.journal.AgendaPage;
@@ -100,6 +102,7 @@ import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
 import orgami.app.session.FolderOutcome;
+import orgami.app.session.HistoryAccess;
 import orgami.app.session.Session;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
@@ -131,6 +134,7 @@ import orgami.app.write.DateEditor;
 import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
+import orgami.engine.git.GitException;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.Backlinks;
@@ -140,6 +144,7 @@ import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
 import orgami.engine.preferences.CalendarPreferences;
+import orgami.engine.preferences.HistoryPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ListPreferences.OpenIn;
 import orgami.engine.preferences.NotePeriod;
@@ -590,9 +595,12 @@ public final class Workbench {
             session.clock(),
             background,
             session.home(),
+            this::versions,
+            this::editWhole,
             this::closeNote);
     this.links = new LinkActions(window, session, background, messages, actions, this::follow);
     notes.editor().setLinks(links);
+    notes.past().reader().setLinks(links.onlyFollowing());
     MentionActions mentions =
         new MentionActions(window, session, background, messages, actions, links, notes);
     this.backlinks =
@@ -2004,9 +2012,11 @@ public final class Workbench {
 
   /** What the editor has side by side is one above the other in a strip. */
   private void fitPages(Arrangement arrangement) {
-    notes.editor().setNarrow(arrangement.frame() == Arrangement.Frame.STRIP);
-    // With tabs it is in a pane, which may be narrow in a wide window.
-    notes.editor().setFitting(arrangement.head() == Arrangement.Head.TABS);
+    for (OrgEditor editor : List.of(notes.editor(), notes.past().reader())) {
+      editor.setNarrow(arrangement.frame() == Arrangement.Frame.STRIP);
+      // With tabs it is in a pane, which may be narrow in a wide window.
+      editor.setFitting(arrangement.head() == Arrangement.Head.TABS);
+    }
   }
 
   /** A window that is too narrow for several days has the first one that matters: the same date. */
@@ -2078,6 +2088,17 @@ public final class Workbench {
             goInDayNote(true);
           }
         });
+    // The bar and the versions of the past stand where the text does.
+    notes
+        .past()
+        .node()
+        .focusWithinProperty()
+        .subscribe(focused -> {
+          if (focused && notes.past().isShowing()) {
+            goInDayNote(true);
+          }
+        });
+    notes.past().pastProperty().subscribe(_ -> updateSelected());
     dayPage
         .agenda()
         .list()
@@ -2535,6 +2556,7 @@ public final class Workbench {
   }
 
   private void implementEditor(Commands commands) {
+    implementHistory(commands);
     commands.on(
         CommandId.LINK_TO_NOTE,
         this::linkToNote,
@@ -2588,6 +2610,56 @@ public final class Workbench {
           }
         });
     commands.on(CommandId.CLOSE_WINDOW, this::closeWindow);
+  }
+
+  // The versions of a note.
+
+  /** Not for the JavaFX thread. */
+  private VersionSource versions(Path note, HistoryPreferences preferences) throws GitException {
+    HistoryAccess access =
+        session.history().orElseThrow(() -> new GitException(GitException.Kind.INTERRUPTED));
+    return TimelineSource.of(note, access, preferences, session.clock());
+  }
+
+  private void implementHistory(Commands commands) {
+    commands.on(
+        CommandId.SHOW_HISTORY,
+        this::showHistory,
+        ready
+            .and(window.sheets().openProperty().not())
+            .and(Bindings.createBooleanBinding(() -> file.get().isPresent(), file)),
+        messages.text("palette.reason.no-file"));
+  }
+
+  /**
+   * Shows the bar over the note that is open, or opens the one in sight; a bar that is there gets
+   * the keyboard.
+   */
+  private void showHistory() {
+    if (isInText() && notes.past().isShowing()) {
+      notes.past().focusBar();
+    } else {
+      notes.past().show(file.get().orElseThrow());
+    }
+  }
+
+  /** Opens a note for its versions, on its page if the window has one for it. */
+  private void editWhole(Path path, Runnable then) {
+    leaveNote(() -> {
+      Optional<Passage> whole = state.content().outline(path).map(Passage::wholeFile);
+      if (whole.isEmpty()) {
+        showPage();
+        notebook.tellNotRead(path);
+        return;
+      }
+      if (hasPageInWiki(path) && !isOnPage(whole.get())) {
+        go(new Wiki(Optional.of(path)));
+      }
+      edit(whole.get());
+      if (notes.file().equals(Optional.of(path))) {
+        then.run();
+      }
+    });
   }
 
   /** Opens an entry with its child entries, once what is typed in the inspector is written. */
@@ -3890,15 +3962,15 @@ public final class Workbench {
     } else if (shown == outline.node()) {
       outline.outline().list().requestFocus();
     } else if (shown == notes.node()) {
-      notes.editor().requestFocus();
+      notes.requestFocus();
     } else if (shown == dayPage.node()) {
       if (notes.isOpen()) {
-        notes.editor().requestFocus();
+        notes.requestFocus();
       } else {
         dayPage.agenda().list().requestFocus();
       }
     } else if (isEditorInPane()) {
-      notes.editor().requestFocus();
+      notes.requestFocus();
     } else if (shownHost().isPresent()) {
       shownHost().get().focusContent();
     } else if (shown == linkMap.node()) {

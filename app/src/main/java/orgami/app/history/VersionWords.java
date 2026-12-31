@@ -1,0 +1,115 @@
+package orgami.app.history;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import orgami.app.i18n.Messages;
+import orgami.app.model.DateWords;
+import orgami.app.views.WriteTexts;
+import orgami.engine.history.NoteChanges;
+import orgami.engine.history.Version;
+import orgami.orgcore.timestamp.ClockTime;
+
+/** Says versions in the language of the interface, as seen from a day. Immutable. */
+final class VersionWords {
+  private final Messages messages;
+  private final ZoneId zone;
+  private final DateWords dates;
+
+  VersionWords(Messages messages, LocalDate today, ZoneId zone) {
+    this.messages = messages;
+    this.zone = zone;
+    this.dates = new DateWords(messages, today);
+  }
+
+  private LocalDateTime time(Version version) {
+    return LocalDateTime.ofInstant(version.instant(), zone);
+  }
+
+  LocalDate day(Version version) {
+    return time(version).toLocalDate();
+  }
+
+  /** The name of a day over its versions. */
+  String day(LocalDate day) {
+    return dates.date(day);
+  }
+
+  private String clock(Version version) {
+    LocalDateTime time = time(version);
+    return dates.time(new ClockTime(time.getHour(), time.getMinute()), Optional.empty());
+  }
+
+  /** The day, relative if it is a recent one, and the time. */
+  String when(Version version) {
+    return messages.text("history.when", dates.relative(day(version)), clock(version));
+  }
+
+  /** The day by its date, whatever day it is now, and the time. */
+  String date(Version version) {
+    return messages.text("history.when", dates.dayMonthAndYear(day(version)), clock(version));
+  }
+
+  /** The day with its name, and the time to the second. */
+  String exactly(Version version) {
+    LocalDateTime time = time(version);
+    return messages.text(
+        "history.when", dates.full(time.toLocalDate()), dates.exact(time.toLocalTime()));
+  }
+
+  /** Where it comes from. */
+  String origin(Version version) {
+    return switch (version.origin()) {
+      case Version.Origin.ThisMachine _ -> messages.text("history.origin.this-machine");
+      case Version.Origin.OtherAuthor(String name) ->
+          name.isBlank() ? messages.text("history.origin.unnamed") : name;
+      case Version.Origin.OrgamiWrite(String operation) ->
+          messages.text("history.origin.orgami", WriteTexts.operation(operation, messages));
+      case Version.Origin.ChangedElsewhere _ -> messages.text("history.origin.elsewhere");
+      case Version.Origin.Now _ -> messages.text("history.now");
+    };
+  }
+
+  /** When it was made and where it comes from, for the line beside the versions. */
+  String shortly(Version version) {
+    return about(version, when(version));
+  }
+
+  /** The same with the full date and time, for a tooltip and a screen reader. */
+  String whole(Version version) {
+    return about(version, exactly(version));
+  }
+
+  private String about(Version version, String when) {
+    return Stream.concat(version.name().stream(), Stream.of(when, origin(version)))
+        .collect(Collectors.joining(" · "));
+  }
+
+  /** That the note is as it was then, and cannot be changed. */
+  String readOnly(Version version) {
+    return messages.text("history.read-only", date(version));
+  }
+
+  /** What changed, in counts. */
+  String changes(NoteChanges.Summary summary) {
+    String counts =
+        Stream.of(
+                count("done", summary.tasksDone()),
+                count("added", summary.entriesAdded()),
+                count("removed", summary.entriesRemoved()),
+                count("moved", summary.entriesMoved()),
+                count("dates", summary.datesChanged()),
+                count("passages", summary.passagesChanged()))
+            .flatMap(List::stream)
+            .collect(Collectors.joining(", "));
+    return counts.isEmpty() ? messages.text("history.changes.small") : counts;
+  }
+
+  private List<String> count(String what, int number) {
+    return number == 0 ? List.of() : List.of(messages.count("history.changes." + what, number));
+  }
+}

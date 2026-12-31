@@ -81,6 +81,7 @@ import orgami.engine.view.AgendaSource;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.engine.write.EntryIdentifiers;
 import orgami.engine.write.OperationRequests;
+import orgami.store.BackupReader;
 import orgami.store.ChangeDetector;
 import orgami.store.ExportFile;
 import orgami.store.FileContent;
@@ -270,6 +271,9 @@ public final class Session implements AutoCloseable {
 
   private Opened opened;
 
+  /** For the folders that are open; null while none are. Read from any thread. */
+  private volatile HistoryAccess history;
+
   /** Whether the preferences turned the wake-ups off when folders were opened last. */
   private boolean unwatched;
 
@@ -368,6 +372,14 @@ public final class Session implements AutoCloseable {
   /** Where the synchronisations are. To be read on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<SyncState> syncProperty() {
     return synchronisation.stateProperty();
+  }
+
+  /**
+   * What reads the versions of the notes in the folder that is open; empty while none is. From any
+   * thread.
+   */
+  public Optional<HistoryAccess> history() {
+    return Optional.ofNullable(history);
   }
 
   /** What asks the user for ssh while git runs; empty if nothing does. */
@@ -981,6 +993,7 @@ public final class Session implements AutoCloseable {
       opened.detector.close();
       opened.coordinator.ifPresent(coordinator -> released = coordinator.shutDown());
       opened = null;
+      history = null;
     }
   }
 
@@ -1219,6 +1232,10 @@ public final class Session implements AutoCloseable {
    * backups that the user may have asked to keep for longer than the defaults say.
    */
   private void prepareWrites(Opened current) {
+    history =
+        new HistoryAccess(
+            environment.history(),
+            new BackupReader(current.workspace, Optional.of(environment.dataDirectory())));
     Preferences preferences = current.preferences;
     Environment.Writing writing = environment.writing();
     writer.prepare(

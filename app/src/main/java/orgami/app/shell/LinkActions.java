@@ -322,6 +322,22 @@ final class LinkActions implements LinkCommands {
     follow(passage, typed, link, tell, goTo);
   }
 
+  /** The same for an earlier version of a note: it makes no link and offers no new note. */
+  LinkCommands onlyFollowing() {
+    return new LinkCommands() {
+      @Override
+      public void follow(Passage passage, String typed, LinkText link, Consumer<String> tell) {
+        followOnly(passage, link, tell);
+      }
+
+      @Override
+      public void ask(
+          Passage passage, BooleanSupplier unsaved, String selected, LinkCommands.Place place) {
+        place.leave("");
+      }
+    };
+  }
+
   /** Does the same for a link of a text that is only looked at: nothing is offered. */
   void followOnly(Passage passage, LinkText link, Consumer<String> tell) {
     follow(passage, passage.text(), link, tell, goTo, false);

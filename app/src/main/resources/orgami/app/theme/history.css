@@ -1,0 +1,94 @@
+/*
+ * The bar of time over a note and what stands under it. After orgami.css, which has the tokens.
+ */
+.time-bar {
+    -fx-background-color: -og-line, -og-window;
+    -fx-background-insets: 0, 0 0 1 0;
+    -fx-padding: 6 12 7 12;
+    -fx-spacing: 2;
+}
+
+.time-line, .time-below {
+    -fx-spacing: 8;
+    -fx-alignment: center-left;
+}
+
+.time-when {
+    -fx-text-fill: -og-text;
+    -fx-font-weight: bold;
+}
+
+.time-changes, .time-nothing, .time-limit {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.time-trouble {
+    -fx-text-fill: -og-red;
+}
+
+.time-read-only {
+    -fx-text-fill: -og-text;
+}
+
+/* The versions */
+.version-strip {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+}
+
+.version-strip:focused {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: 0, 2;
+}
+
+.version-line {
+    -fx-background-color: -og-line-strong;
+}
+
+.version-day {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-background-color: -og-window;
+    -fx-padding: 0;
+}
+
+.version-strip:focused .version-day {
+    -fx-background-color: -og-surface;
+}
+
+/* A dot; that of the version shown is a tall bar, that of now a square */
+.version-mark {
+    -fx-background-color: -og-text-faint;
+    -fx-background-radius: 6;
+    -fx-background-insets: 7 3 7 3;
+}
+
+.version-mark:hover {
+    -fx-background-color: -og-text;
+}
+
+.version-mark.version-now {
+    -fx-background-radius: 0;
+    -fx-background-insets: 7 3 7 3;
+}
+
+.version-mark:selected {
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 0;
+    -fx-background-insets: 2 5 2 5;
+}
+
+.version-mark.version-now:selected {
+    -fx-background-insets: 2 3 2 3;
+}
+
+/* The page of a version */
+.past-head {
+    -fx-padding: 26 28 4 28;
+}
+
+.past-title {
+    -fx-font-size: 2.2em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}

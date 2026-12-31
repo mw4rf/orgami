@@ -31,7 +31,7 @@ public final class Command {
   private final List<Refusal> refusals = new ArrayList<>();
 
   /** A condition that disables the command, and what the user is told of it. */
-  private record Refusal(ObservableBooleanValue condition, String reason) {}
+  private record Refusal(ObservableBooleanValue condition, Supplier<String> reason) {}
 
   /**
    * @param reason why it is disabled as long as it has no action
@@ -86,7 +86,7 @@ public final class Command {
     return refusals.stream()
         .filter(refusal -> refusal.condition().get())
         .findFirst()
-        .map(Refusal::reason)
+        .map(refusal -> refusal.reason().get())
         .or(() -> Optional.of(reason.get()))
         .filter(text -> disabled.get() && !text.isEmpty());
   }
@@ -128,7 +128,7 @@ public final class Command {
    * Disables the command while a condition holds, whatever else it needs. Of several conditions
    * that hold, the first one that was given is told.
    */
-  void refuseWhile(ObservableBooleanValue condition, String why) {
+  void refuseWhile(ObservableBooleanValue condition, Supplier<String> why) {
     refusals.add(new Refusal(condition, why));
     followConditions();
   }

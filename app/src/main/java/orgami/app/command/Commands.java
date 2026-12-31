@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
@@ -125,6 +126,15 @@ public final class Commands {
    *     refusals the first one that holds is told
    */
   public void refuseWhile(CommandId id, ObservableBooleanValue condition, String reason) {
+    refuseWhile(id, condition, () -> reason);
+  }
+
+  /**
+   * Does the same with words that are not always the same.
+   *
+   * @param reason is asked whenever the user is told
+   */
+  public void refuseWhile(CommandId id, ObservableBooleanValue condition, Supplier<String> reason) {
     commands.get(id).refuseWhile(condition, reason);
   }
 
