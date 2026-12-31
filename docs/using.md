@@ -128,7 +128,8 @@ pages that it links to and that link to it. With nothing selected, it is about t
 place of the tasks the lines of the day, in the same parts as in the Journal. A part that you fold here is
 folded there too. A task can be checked there, and the text [written](#reading-and-editing-a-page) in its
 place: it then has the whole panel. The button beside the title **Pages** opens the first note among them in
-the Wiki. Drag the upper edge of the panel to change its height, which is remembered.
+the Wiki. Drag the upper edge of the panel to change its height, which is remembered. In the note of the day, a
+heading with a state has its box or its ring, as in the Journal.
 
 **The month** opens a day in place: click the day, and its lines, its note and the linked pages appear under
 its week. The lines are those of the Journal on that day, in the same parts, with the count of what is done

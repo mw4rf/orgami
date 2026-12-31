@@ -10,7 +10,6 @@ import javafx.scene.layout.StackPane;
 import orgami.app.controls.TaskMark;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.theme.Icon;
 
 /**
  * The mark of an entry among the lines of a day: the state of a task, round beside a time and

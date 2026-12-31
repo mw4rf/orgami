@@ -242,9 +242,9 @@ public final class PagePane extends Region {
     showParts();
   }
 
-  /** Has the headings that have a state show the mark of a task, which marks them done. */
-  void setMarksTasks() {
-    page.marksTasksProperty().set(true);
+  /** Has the headings that have a state show the mark of a task, which marks them done, or not. */
+  void setMarksTasks(boolean value) {
+    page.marksTasksProperty().set(value);
   }
 
   /** Does the same for something that is also below what is in the place of the page. */

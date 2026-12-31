@@ -77,7 +77,7 @@ public final class JournalNote {
     this.messages = messages;
     this.owner = owner;
     pane = page.pane();
-    pane.setMarksTasks();
+    pane.setMarksTasks(true);
     head = new NoteHead(messages, commands, owner);
     field.getStyleClass().add("journal-add");
     field.setPromptText(messages.text("journal.add.prompt"));
