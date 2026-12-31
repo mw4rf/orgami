@@ -3,7 +3,7 @@ package orgami.app.views.preferences;
 import java.util.stream.Stream;
 import javafx.scene.Node;
 
-/** A part of a pane, which shows some keys of the file and changes them. */
+/** What stands on a page, which shows some keys of the file and changes them. */
 interface Section {
   Node node();
 
