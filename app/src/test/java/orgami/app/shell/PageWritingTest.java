@@ -38,6 +38,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
@@ -388,9 +389,18 @@ class PageWritingTest {
     assertEquals(HOUSE, files.read(house));
   }
 
-  @Test
-  void theLinesStayWhereTheyAre() {
-    openVisit("");
+  /** The preferences of the page are for both of its faces; those of the editor for neither. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        "[ui.page]\ntext_width = 45\n",
+        "[ui.fonts]\npage_line_spacing = 0.8\n",
+        "[editor]\nwrap = false\nline_numbers = \"absolute\"\ntext_width = 40\nfold_blocks = true\n"
+            + "[ui.fonts]\neditor_scale = 2\neditor_line_spacing = 1\n"
+      })
+  void theLinesStayWhereTheyAre(String settings) {
+    openVisit(settings);
     Map<String, Double> read = places();
     double line = fx(() -> words("scaffold").getLayoutBounds().getHeight());
     clickIn("kitchen", 0);

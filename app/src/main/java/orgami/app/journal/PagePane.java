@@ -226,12 +226,7 @@ public final class PagePane extends Region {
    * stays until the new one is read; of the same subject, so do its place and its folds.
    */
   public void show(PageSubject subject, SessionState now) {
-    boolean same =
-        asked.equals(Optional.of(subject))
-            && state != null
-            && state.content() == now.content()
-            && state.preferences().equals(now.preferences())
-            && state.today().equals(now.today());
+    boolean same = asked.equals(Optional.of(subject)) && isAsOf(now);
     if (instead != null) {
       left = isEditor() && writer != null ? writer.left() : Optional.empty();
       instead = null;
@@ -418,9 +413,17 @@ public final class PagePane extends Region {
   public void showEditor(Node node, SessionState now) {
     prepareWriter();
     put(node, true);
-    if (asked.isPresent() && (state == null || state.content() != now.content())) {
+    if (asked.isPresent() && !isAsOf(now)) {
       read(asked.get(), now);
     }
+  }
+
+  /** Whether the page would be the same if it was read in another state. */
+  private boolean isAsOf(SessionState now) {
+    return state != null
+        && state.content() == now.content()
+        && state.preferences().equals(now.preferences())
+        && state.today().equals(now.today());
   }
 
   private void put(Node node, boolean isEditor) {

@@ -109,6 +109,17 @@ class DateWordsTest {
     return read.preferences().dates();
   }
 
+  @Test
+  void theNameOfTheNoteOfADayHasTheFormatToo() {
+    LocalDate near = LocalDate.of(2026, 1, 12);
+    LocalDate far = LocalDate.of(2025, 1, 12);
+    DateWords iso = asked(Language.ENGLISH, "format = \"iso\"");
+    assertEquals("Journal of 2026-01-12", iso.journal(near));
+    DateWords numeric = asked(Language.FRENCH, "format = \"numeric\"");
+    assertEquals("Journal du 12/01", numeric.journal(near));
+    assertEquals("Journal du 12/01/2025", numeric.journal(far));
+  }
+
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',

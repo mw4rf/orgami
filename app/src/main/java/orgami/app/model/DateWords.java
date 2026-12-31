@@ -96,6 +96,9 @@ public final class DateWords {
 
   /** Names the note of a day: with the month in full, and the year if it is not the present one. */
   public String journal(LocalDate day) {
+    if (asked.format() != DatePreferences.Format.TEXT) {
+      return messages.text("date.journal.figures", date(day));
+    }
     String month = messages.text("month." + day.getMonthValue());
     return day.getYear() == today.getYear()
         ? messages.text("date.journal", number(day), month)

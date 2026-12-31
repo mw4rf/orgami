@@ -3103,6 +3103,13 @@ public final class Workbench {
     actions.inspect(selectedEntries(), after);
     captures.follow(after);
     backlinks.follow(after.content(), after.preferences().links());
+    if (before != null
+        && (!before.preferences().dates().equals(after.preferences().dates())
+            || !before.preferences().notes().equals(after.preferences().notes())
+            || !before.today().equals(after.today()))) {
+      // The notes of days are called by their date.
+      backlinks.namesChanged();
+    }
     if (another) {
       focusContent();
     }
