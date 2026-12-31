@@ -215,8 +215,8 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   or Left and Right choose a day, Previous and Next go by a week, Go to Today comes back.
 - Left column, about a third: the number of the day, large, with the weekday and the month
   and year; then the lines of that day in the agenda that have a time, in order: time, the
-  mark of the state (done: checked and struck; open; the one that is under way now is
-  filled), title, and under it in italics the category or the heading above. On today a
+  mark of the state (done: checked and struck; open; an open task that is under way now
+  has a ring with a dot, here and in the band of the month), title, and under it in italics the category or the heading above. On today a
   dashed line with the time stands between what is past and what is to come. Then **To
   do**: the other lines of the day in the agenda (no time, late, deadlines in their warning
   period), each with a box that marks it done and, for a deadline, a flag and its date.
@@ -942,6 +942,21 @@ the name of the file; a folder of a declared kind gives the template of that kin
 is no offer when the folder of the note is missing and the preferences do not name it
 (`SAFETY.md`), nor in the preview of the search, which is only read. The banner is one for
 all offers and leaves as the other banners of information do.
+
+A link that has only a name, `[[Plan of the room]]`, leads to what has this name in its
+file, as in Org (a heading, a target, a `#+name:`), else to the note of `notes.roots`
+with this title or file name (M12-T13; letter case and extra spaces ignored): the one in
+the folder of the link, else the first by path, and the user is told when there are
+several. Org itself never looks in another file; orgami only goes on where Org finds
+nothing. `[[*Heading]]`, `[[#id]]` and `file:…::name` never go to a note. Following,
+linked pages, the map and the mentions share this one rule (the engine's resolver; the
+CLI's does not look for notes by name). When no note has the name, the same banner
+offers to create it in the first folder of `notes.roots`; the linking file is never
+written, and renaming a note does not rewrite the links by name. On a read page such a
+link without description is shown as `[[name]]` and said without the brackets. With
+tabs, the note of a day whose title is only its date is called "Journal of 12 January"
+wherever pages are listed (with the year when it is not the present one); its own page
+keeps its title.
 
 ## 9. Theming
 

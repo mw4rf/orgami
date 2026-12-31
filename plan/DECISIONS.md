@@ -1069,3 +1069,27 @@ on the screen) and after `./gradlew :app:packageApp` (trained off the screen, th
 like the other); if the difference matters, `./og package dmg -Porgami.training=screen`
 makes the installer with the other cache. Without a logged-in session (a remote shell on a
 machine where nobody is logged in) the command is untried.
+
+## DEC-048 — In the journal layout the text is written in the page
+
+Date: 2026-12-31. Owner's request after seeing the layout: every function of the drawing
+of the Journal, where a caret stands in the rendered page and the bottom line says Saved.
+
+Decision:
+
+1. **Point 3 of DEC-045 is taken back for the journal layout.** A page is written where
+   it is read: the note editor gets a page face — the same document of Org text, the
+   same commands and the same way through the gate, drawn as the page is, with the marks
+   of Org hidden except on the line of the caret. It is not a second editor and not a
+   model of the text other than the Org text; nothing is hidden that the caret cannot
+   reach (M12-T12).
+2. **The page saves by itself**: after a pause in typing, on leaving, and where the
+   editor already did; never under a dry run, never a refused text again (`SAFETY.md` §7
+   is unchanged: the same hashes, conflict choices and refusals).
+3. **A link by name leads to the note of that name** where Org finds nothing in the
+   file (M12-T13). Org is not contradicted: it would find nothing. The linking file is
+   never rewritten.
+4. The other layouts keep the note editor as it is.
+
+Rules out: a rich-text model that is converted to Org when saved; hiding text that the
+keyboard cannot reach; a save that goes round the gate.
