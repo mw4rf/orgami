@@ -56,6 +56,7 @@ public final class SettingsSummary {
                 given.todo().sequences().stream()
                     .mapToInt(sequence -> sequence.active().size() + sequence.done().size())
                     .sum())),
+        section("checkboxes", given.checkboxes(), STANDARD.checkboxes()),
         section(
             "tags",
             given.tags(),
@@ -80,12 +81,14 @@ public final class SettingsSummary {
             code("redeadline", given.log().redeadline()),
             code("repeat", given.log().repeat()),
             flag("states_order_reversed", given.log().statesOrderReversed())),
+        section("clock", given.clock(), STANDARD.clock()),
         section(
             "format",
             given.format(),
             STANDARD.format(),
             code("blank_before_new_entry", given.format().blankBeforeNewEntry()),
             flag("adapt_indentation", given.format().adaptIndentation())),
+        section("durations", given.durations(), STANDARD.durations()),
         section(
             "ids",
             given.ids(),
@@ -98,6 +101,7 @@ public final class SettingsSummary {
             given.startup(),
             STANDARD.startup(),
             code("folded", given.startup().folded())),
+        section("dates", given.dates(), STANDARD.dates()),
         section(
             "property",
             given.properties(),
@@ -111,6 +115,10 @@ public final class SettingsSummary {
             flag("skip_deadline_if_done", given.agenda().skipDeadlineIfDone()),
             flag("skip_timestamp_if_done", given.agenda().skipTimestampIfDone())),
         section("view", given.views(), STANDARD.views(), count("views", given.views())),
+        section("lists", given.lists(), STANDARD.lists()),
+        section("search", given.search(), STANDARD.search()),
+        section("command_palette", given.commandPalette(), STANDARD.commandPalette()),
+        section("edit", given.edit(), STANDARD.edit()),
         section(
             "projects",
             given.projects(),
@@ -152,11 +160,14 @@ public final class SettingsSummary {
             code("weekly", given.notes().weekly().mode()),
             code("monthly", given.notes().monthly().mode()),
             code("yearly", given.notes().yearly().mode())),
+        section("links", given.links(), STANDARD.links()),
         section(
             "reminder",
             given.reminders(),
             STANDARD.reminders(),
             count("reminders", given.reminders())),
+        section("notifications", given.notifications(), STANDARD.notifications()),
+        section("menu_bar", given.menuBar(), STANDARD.menuBar()),
         section(
             "git",
             given.git(),
@@ -172,6 +183,7 @@ public final class SettingsSummary {
             given("output", given.ical().output(), STANDARD.ical().output()),
             given("include", given.ical().include(), STANDARD.ical().include()),
             flag("include_holidays", given.ical().includeHolidays())),
+        section("report", given.report(), STANDARD.report()),
         section(
             "calendar",
             given.calendar(),

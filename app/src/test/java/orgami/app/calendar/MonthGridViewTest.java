@@ -853,19 +853,6 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
   }
 
   private static InterfacePreferences compact() {
-    InterfacePreferences standard = TestWorkspace.PANES;
-    return new InterfacePreferences(
-        standard.theme(),
-        standard.userStylesheet(),
-        standard.language(),
-        InterfacePreferences.Density.COMPACT,
-        standard.palette(),
-        standard.layout(),
-        standard.fontScale(),
-        standard.menuBarItem(),
-        standard.notifications(),
-        standard.globalCaptureShortcut(),
-        standard.sidebar(),
-        standard.strip());
+    return TestWorkspace.PANES.with(InterfacePreferences.Density.COMPACT);
   }
 }

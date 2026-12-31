@@ -21,11 +21,16 @@ public record InterfacePreferences(
     String palette,
     Layout layout,
     double fontScale,
+    FontPreferences fonts,
     boolean menuBarItem,
     boolean notifications,
     Optional<String> globalCaptureShortcut,
     SidebarPreferences sidebar,
-    StripPreferences strip) {
+    InspectorPreferences inspector,
+    OutlinePreferences outline,
+    StripPreferences strip,
+    PagePreferences page,
+    JournalPreferences journal) {
   public static final InterfacePreferences DEFAULTS =
       new InterfacePreferences(
           Theme.SYSTEM,
@@ -35,27 +40,73 @@ public record InterfacePreferences(
           "",
           Layout.JOURNAL,
           1.0,
+          FontPreferences.DEFAULTS,
           true,
           true,
           Optional.empty(),
           SidebarPreferences.DEFAULTS,
-          StripPreferences.DEFAULTS);
+          InspectorPreferences.DEFAULTS,
+          OutlinePreferences.DEFAULTS,
+          StripPreferences.DEFAULTS,
+          PagePreferences.DEFAULTS,
+          JournalPreferences.DEFAULTS);
+
+  /** Returns the same preferences with other colours of the window. */
+  public InterfacePreferences with(Theme other) {
+    return with(other, userStylesheet, density, palette, layout, fontScale);
+  }
+
+  /** Returns the same preferences with another space between rows. */
+  public InterfacePreferences with(Density other) {
+    return with(theme, userStylesheet, other, palette, layout, fontScale);
+  }
 
   /** Returns the same preferences with another layout. */
   public InterfacePreferences with(Layout other) {
+    return with(theme, userStylesheet, density, palette, other, fontScale);
+  }
+
+  /** Returns the same preferences with another CSS file, or without any. */
+  public InterfacePreferences withUserStylesheet(Optional<String> other) {
+    return with(theme, other, density, palette, layout, fontScale);
+  }
+
+  /** Returns the same preferences with another palette. */
+  public InterfacePreferences withPalette(String other) {
+    return with(theme, userStylesheet, density, other, layout, fontScale);
+  }
+
+  /** Returns the same preferences with another size of the text. */
+  public InterfacePreferences withFontScale(double other) {
+    return with(theme, userStylesheet, density, palette, layout, other);
+  }
+
+  /** The only copy, so that a new component is added in one place. */
+  private InterfacePreferences with(
+      Theme theme,
+      Optional<String> userStylesheet,
+      Density density,
+      String palette,
+      Layout layout,
+      double fontScale) {
     return new InterfacePreferences(
         theme,
         userStylesheet,
         language,
         density,
         palette,
-        other,
+        layout,
         fontScale,
+        fonts,
         menuBarItem,
         notifications,
         globalCaptureShortcut,
         sidebar,
-        strip);
+        inspector,
+        outline,
+        strip,
+        page,
+        journal);
   }
 
   /** The colours of the window. */

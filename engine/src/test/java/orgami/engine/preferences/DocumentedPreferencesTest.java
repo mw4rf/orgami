@@ -76,13 +76,24 @@ class DocumentedPreferencesTest {
                       .collect(Collectors.joining())));
       for (String key : read) {
         String path = table.isEmpty() ? key : table + "." + key;
-        if (documented.stream().noneMatch(known -> isAtOrBelow(known, path))) {
+        if (documented.stream().noneMatch(known -> isAtOrBelow(known, path))
+            && !isTableWithoutKey(path, words)) {
           missing.add(path);
         }
       }
     }
 
     assertEquals(Set.of(), missing, "read, but not in docs/configuration.md");
+  }
+
+  /**
+   * Whether a table is read, but none of its keys yet: there is nothing to document. With its first
+   * key it is documented like any other.
+   */
+  private static boolean isTableWithoutKey(String path, Set<String> words) {
+    String lines =
+        words.stream().map(DocumentedPreferencesTest::line).collect(Collectors.joining());
+    return unknown(table(path) + lines).equals(words);
   }
 
   /** The default is the last code of the second column, written as in the file. */

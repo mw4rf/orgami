@@ -147,20 +147,7 @@ class ColorPaletteTest {
         ColorPalette.read(css("-og-red: lime; -og-window: -og-red;", "-og-window: navy;")).sheet();
     Path own = Files.writeString(directory.resolve("own.css"), ".root { -og-red: orange; }");
     InterfacePreferences plain = TestWorkspace.inPalette(sheet, TestWorkspace.PANES);
-    InterfacePreferences changed =
-        new InterfacePreferences(
-            plain.theme(),
-            Optional.of(own.toString()),
-            plain.language(),
-            plain.density(),
-            plain.palette(),
-            plain.layout(),
-            plain.fontScale(),
-            plain.menuBarItem(),
-            plain.notifications(),
-            plain.globalCaptureShortcut(),
-            plain.sidebar(),
-            plain.strip());
+    InterfacePreferences changed = plain.withUserStylesheet(Optional.of(own.toString()));
     HeadlessFx.run(() -> {
       Scene scene = new Scene(new Pane());
       Theme.apply(scene, plain);

@@ -36,9 +36,6 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
-import orgami.engine.preferences.InterfacePreferences.Language;
-import orgami.engine.preferences.SidebarPreferences;
-import orgami.engine.preferences.StripPreferences;
 
 @ExtendWith(HeadlessFx.class)
 class ThemeTest {
@@ -329,19 +326,12 @@ class ThemeTest {
     HeadlessFx.run(() -> {
       Theme.apply(
           scene,
-          new InterfacePreferences(
-              InterfacePreferences.Theme.DARK,
-              Optional.of(own.toString()),
-              Language.SYSTEM,
-              Density.COMPACT,
-              "",
-              InterfacePreferences.Layout.PANES,
-              2,
-              true,
-              true,
-              Optional.empty(),
-              SidebarPreferences.DEFAULTS,
-              StripPreferences.DEFAULTS));
+          InterfacePreferences.DEFAULTS
+              .with(InterfacePreferences.Theme.DARK)
+              .withUserStylesheet(Optional.of(own.toString()))
+              .with(Density.COMPACT)
+              .with(InterfacePreferences.Layout.PANES)
+              .withFontScale(2));
       scene.getRoot().applyCss();
     });
 

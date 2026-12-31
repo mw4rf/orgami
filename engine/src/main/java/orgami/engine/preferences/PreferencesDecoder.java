@@ -66,24 +66,36 @@ final class PreferencesDecoder {
         new Preferences(
             workspace(section(root, "workspace")),
             todo,
+            checkboxes(section(root, "checkboxes")),
             tags(section(root, "tags")),
             priorities(section(root, "priorities")),
             log(section(root, "log")),
+            clock(section(root, "clock")),
             format(section(root, "format")),
+            durations(section(root, "durations")),
             ids(section(root, "ids")),
             startup(section(root, "startup")),
+            dates(section(root, "dates")),
             properties,
             agenda(section(root, "agenda")),
             views(root, properties),
+            lists(section(root, "lists")),
+            search(section(root, "search")),
+            commandPalette(section(root, "command_palette")),
+            edit(section(root, "edit")),
             projects(section(root, "projects")),
             capture(section(root, "capture"), todo),
             refile(section(root, "refile")),
             archive(section(root, "archive")),
             attach(section(root, "attach")),
             notes(section(root, "notes")),
+            links(section(root, "links")),
             root.tables("reminder", List.of(), this::reminder),
+            notifications(section(root, "notifications")),
+            menuBar(section(root, "menu_bar")),
             git(section(root, "git")),
             ical(section(root, "ical")),
+            report(section(root, "report")),
             calendar(section(root, "calendar")),
             safety(section(root, "safety")),
             emacs(section(root, "emacs")),
@@ -236,6 +248,10 @@ final class PreferencesDecoder {
             first -> in.warning(field, Phrase.of(Kind.SELECTION_KEY_TAKEN, Phrase.quoted(first))));
   }
 
+  private static CheckboxPreferences checkboxes(TableReader in) {
+    return new CheckboxPreferences();
+  }
+
   private static TagPreferences tags(TableReader in) {
     TagPreferences defaults = TagPreferences.DEFAULTS;
     Map<String, String> keys = in.textByKey("key", TextRule.TAG, TextRule.SELECTION_KEY);
@@ -331,6 +347,10 @@ final class PreferencesDecoder {
         .orElse(new ClockDrawer.Body());
   }
 
+  private static ClockPreferences clock(TableReader in) {
+    return new ClockPreferences();
+  }
+
   private static FormatPreferences format(TableReader in) {
     FormatPreferences defaults = FormatPreferences.DEFAULTS;
     TextRule language = new TextRule(Kind.LANGUAGE, text -> parseLanguage(text).isPresent());
@@ -362,6 +382,10 @@ final class PreferencesDecoder {
     }
   }
 
+  private static DurationPreferences durations(TableReader in) {
+    return new DurationPreferences();
+  }
+
   private static IdPreferences ids(TableReader in) {
     IdPreferences defaults = IdPreferences.DEFAULTS;
     return new IdPreferences(
@@ -377,6 +401,10 @@ final class PreferencesDecoder {
             StartupPreferences.DEFAULTS.folded(),
             Folding.values(),
             Map.of("fold", Folding.FOLD, "nofold", Folding.NO_FOLD)));
+  }
+
+  private static DatePreferences dates(TableReader in) {
+    return new DatePreferences();
   }
 
   private static List<TypedProperty> properties(TableReader root) {
@@ -597,6 +625,22 @@ final class PreferencesDecoder {
     return properties.stream().filter(p -> p.key().equalsIgnoreCase(key)).findFirst();
   }
 
+  private static ListPreferences lists(TableReader in) {
+    return new ListPreferences();
+  }
+
+  private static SearchPreferences search(TableReader in) {
+    return new SearchPreferences();
+  }
+
+  private static CommandPalettePreferences commandPalette(TableReader in) {
+    return new CommandPalettePreferences();
+  }
+
+  private static EditPreferences edit(TableReader in) {
+    return new EditPreferences();
+  }
+
   private static ProjectPreferences projects(TableReader in) {
     ProjectPreferences defaults = ProjectPreferences.DEFAULTS;
     return new ProjectPreferences(
@@ -782,6 +826,10 @@ final class PreferencesDecoder {
         in.texts("also_named", defaults.alsoNamed(), name));
   }
 
+  private static LinkPreferences links(TableReader in) {
+    return new LinkPreferences();
+  }
+
   private ReminderPreferences reminder(TableReader in) {
     return new ReminderPreferences(
         in.required("query", TextRule.NOT_BLANK),
@@ -806,6 +854,14 @@ final class PreferencesDecoder {
             .findFirst()
             .orElseThrow();
     return new LeadTime(Integer.parseInt(text.substring(0, digits)), unit);
+  }
+
+  private static NotificationPreferences notifications(TableReader in) {
+    return new NotificationPreferences();
+  }
+
+  private static MenuBarPreferences menuBar(TableReader in) {
+    return new MenuBarPreferences();
   }
 
   private static AttachPreferences attach(TableReader in) {
@@ -841,12 +897,51 @@ final class PreferencesDecoder {
         in.flag("include_holidays", defaults.includeHolidays()));
   }
 
-  private static CalendarPreferences calendar(TableReader in) {
+  private static ReportPreferences report(TableReader in) {
+    return new ReportPreferences();
+  }
+
+  private CalendarPreferences calendar(TableReader in) {
     CalendarPreferences defaults = CalendarPreferences.DEFAULTS;
     return new CalendarPreferences(
         in.flag("system_events", defaults.systemEvents()),
         in.texts("system_calendars", defaults.systemCalendars(), TextRule.NOT_BLANK),
-        in.texts("ics", defaults.ics(), TextRule.LOCAL_PATH));
+        in.texts("ics", defaults.ics(), TextRule.LOCAL_PATH),
+        calendarHours(section(in, "hours")),
+        calendarWeek(section(in, "week")),
+        calendarMonth(section(in, "month")),
+        calendarList(section(in, "list")),
+        calendarYear(section(in, "year")),
+        calendarEntries(section(in, "entries")),
+        calendarGestures(section(in, "gestures")));
+  }
+
+  private static CalendarHours calendarHours(TableReader in) {
+    return new CalendarHours();
+  }
+
+  private static CalendarWeek calendarWeek(TableReader in) {
+    return new CalendarWeek();
+  }
+
+  private static CalendarMonth calendarMonth(TableReader in) {
+    return new CalendarMonth();
+  }
+
+  private static CalendarList calendarList(TableReader in) {
+    return new CalendarList();
+  }
+
+  private static CalendarYear calendarYear(TableReader in) {
+    return new CalendarYear();
+  }
+
+  private static CalendarEntries calendarEntries(TableReader in) {
+    return new CalendarEntries();
+  }
+
+  private static CalendarGestures calendarGestures(TableReader in) {
+    return new CalendarGestures();
   }
 
   private static SafetyPreferences safety(TableReader in) {
@@ -875,12 +970,21 @@ final class PreferencesDecoder {
         in.text("palette", defaults.palette(), TextRule.ANY),
         in.word("layout", defaults.layout(), InterfacePreferences.Layout.values()),
         in.positive("font_scale", defaults.fontScale()),
+        fonts(section(in, "fonts")),
         in.flag("menu_bar_item", defaults.menuBarItem()),
         in.flag("notifications", defaults.notifications()),
         in.textOrNone(
             "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK),
         sidebar(section(in, "sidebar")),
-        strip(section(in, "strip")));
+        inspector(section(in, "inspector")),
+        outline(section(in, "outline")),
+        strip(section(in, "strip")),
+        page(section(in, "page")),
+        journal(section(in, "journal")));
+  }
+
+  private static FontPreferences fonts(TableReader in) {
+    return new FontPreferences();
   }
 
   private static SidebarPreferences sidebar(TableReader in) {
@@ -899,11 +1003,27 @@ final class PreferencesDecoder {
             "notes", SidebarPreferences.DEFAULTS.notes(), SidebarPreferences.NotesLayout.values()));
   }
 
+  private static InspectorPreferences inspector(TableReader in) {
+    return new InspectorPreferences();
+  }
+
+  private static OutlinePreferences outline(TableReader in) {
+    return new OutlinePreferences();
+  }
+
   private static StripPreferences strip(TableReader in) {
     StripPreferences defaults = StripPreferences.DEFAULTS;
     return new StripPreferences(
         in.word("side", defaults.side(), StripPreferences.Side.values()),
         in.flag("on_top", defaults.onTop()));
+  }
+
+  private static PagePreferences page(TableReader in) {
+    return new PagePreferences();
+  }
+
+  private static JournalPreferences journal(TableReader in) {
+    return new JournalPreferences();
   }
 
   private static EditorPreferences editor(TableReader in) {

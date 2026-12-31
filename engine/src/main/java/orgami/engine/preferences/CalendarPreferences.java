@@ -12,9 +12,28 @@ import java.util.List;
  *     start with {@code ~}, or at the folder of the preferences
  */
 public record CalendarPreferences(
-    boolean systemEvents, List<String> systemCalendars, List<String> ics) {
+    boolean systemEvents,
+    List<String> systemCalendars,
+    List<String> ics,
+    CalendarHours hours,
+    CalendarWeek week,
+    CalendarMonth month,
+    CalendarList list,
+    CalendarYear year,
+    CalendarEntries entries,
+    CalendarGestures gestures) {
   public static final CalendarPreferences DEFAULTS =
-      new CalendarPreferences(false, List.of(), List.of());
+      new CalendarPreferences(
+          false,
+          List.of(),
+          List.of(),
+          CalendarHours.DEFAULTS,
+          CalendarWeek.DEFAULTS,
+          CalendarMonth.DEFAULTS,
+          CalendarList.DEFAULTS,
+          CalendarYear.DEFAULTS,
+          CalendarEntries.DEFAULTS,
+          CalendarGestures.DEFAULTS);
 
   public CalendarPreferences {
     systemCalendars = List.copyOf(systemCalendars);

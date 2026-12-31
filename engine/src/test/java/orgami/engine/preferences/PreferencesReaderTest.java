@@ -98,6 +98,18 @@ class PreferencesReaderTest {
     assertEquals(defaults.emacs(), shown.emacs());
     assertEquals(defaults.ui(), shown.ui());
     assertEquals(defaults.editor(), shown.editor());
+    assertEquals(defaults.checkboxes(), shown.checkboxes());
+    assertEquals(defaults.clock(), shown.clock());
+    assertEquals(defaults.durations(), shown.durations());
+    assertEquals(defaults.dates(), shown.dates());
+    assertEquals(defaults.lists(), shown.lists());
+    assertEquals(defaults.search(), shown.search());
+    assertEquals(defaults.commandPalette(), shown.commandPalette());
+    assertEquals(defaults.edit(), shown.edit());
+    assertEquals(defaults.links(), shown.links());
+    assertEquals(defaults.notifications(), shown.notifications());
+    assertEquals(defaults.menuBar(), shown.menuBar());
+    assertEquals(defaults.report(), shown.report());
   }
 
   @Test
@@ -128,6 +140,7 @@ class PreferencesReaderTest {
                         List.of("Area", "Depth"))),
                 true,
                 true),
+            CheckboxPreferences.DEFAULTS,
             new TagPreferences(
                 List.of("été", "@home"),
                 false,
@@ -148,10 +161,13 @@ class PreferencesReaderTest {
                 LogMode.NONE,
                 false,
                 new ClockDrawer.Named("CLOCK")),
+            ClockPreferences.DEFAULTS,
             new FormatPreferences(
                 Locale.FRENCH, "%s = %s", FormatPreferences.BlankBeforeEntry.ALWAYS, true, 2),
+            DurationPreferences.DEFAULTS,
             new IdPreferences(IdPreferences.Ensure.TOUCHED, IdPreferences.LetterCase.UPPER, true),
             new StartupPreferences(StartupPreferences.Folding.CONTENT),
+            DatePreferences.DEFAULTS,
             List.of(
                 new TypedProperty(
                     "Area", "Surface", TypedProperty.Type.DECIMAL, List.of(), true, true),
@@ -203,6 +219,10 @@ class PreferencesReaderTest {
                             List.of(),
                             List.of(),
                             Optional.empty())))),
+            ListPreferences.DEFAULTS,
+            SearchPreferences.DEFAULTS,
+            CommandPalettePreferences.DEFAULTS,
+            EditPreferences.DEFAULTS,
             new ProjectPreferences("tag:project", List.of("GROW", "*"), List.of("*"), "now"),
             new CapturePreferences(
                 Position.ASK,
@@ -265,6 +285,7 @@ class PreferencesReaderTest {
                     List.of("{id}"),
                     "years.org",
                     List.of("{yyyy}.txt"))),
+            LinkPreferences.DEFAULTS,
             List.of(
                 new ReminderPreferences(
                     "tag:sun",
@@ -274,10 +295,22 @@ class PreferencesReaderTest {
                         new LeadTime(1, Unit.DAY),
                         new LeadTime(3, Unit.WEEK)),
                     LocalTime.of(23, 59))),
+            NotificationPreferences.DEFAULTS,
+            MenuBarPreferences.DEFAULTS,
             new GitPreferences(true, "~/garden", "watered"),
             new IcalPreferences(true, "~/garden.ics", "tag:shade", true),
+            ReportPreferences.DEFAULTS,
             new CalendarPreferences(
-                true, List.of("Garden club", "Été"), List.of("~/calendars", "work.ics")),
+                true,
+                List.of("Garden club", "Été"),
+                List.of("~/calendars", "work.ics"),
+                CalendarHours.DEFAULTS,
+                CalendarWeek.DEFAULTS,
+                CalendarMonth.DEFAULTS,
+                CalendarList.DEFAULTS,
+                CalendarYear.DEFAULTS,
+                CalendarEntries.DEFAULTS,
+                CalendarGestures.DEFAULTS),
             new SafetyPreferences(1, 2, true),
             new EmacsPreferences(EmacsPreferences.LockFiles.REFUSE),
             new InterfacePreferences(
@@ -288,6 +321,7 @@ class PreferencesReaderTest {
                 "moss",
                 InterfacePreferences.Layout.PLANNER,
                 2.0,
+                FontPreferences.DEFAULTS,
                 false,
                 false,
                 Optional.of("Cmd-Shift-N"),
@@ -297,7 +331,11 @@ class PreferencesReaderTest {
                         SidebarPreferences.Group.VIEWS,
                         SidebarPreferences.Group.RECENT),
                     SidebarPreferences.NotesLayout.FLAT),
-                new StripPreferences(StripPreferences.Side.LEFT, true)),
+                InspectorPreferences.DEFAULTS,
+                OutlinePreferences.DEFAULTS,
+                new StripPreferences(StripPreferences.Side.LEFT, true),
+                PagePreferences.DEFAULTS,
+                JournalPreferences.DEFAULTS),
             new EditorPreferences(
                 EditorPreferences.Keymap.VIM, EditorPreferences.InlineImages.ALWAYS),
             new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
@@ -367,6 +405,45 @@ class PreferencesReaderTest {
     assertEquals(InterfacePreferences.Layout.JOURNAL, ui.layout());
     assertEquals("", ui.palette());
     assertEquals(new StripPreferences(StripPreferences.Side.RIGHT, false), ui.strip());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "dates",
+        "lists",
+        "search",
+        "command_palette",
+        "edit",
+        "links",
+        "clock",
+        "notifications",
+        "menu_bar",
+        "report",
+        "durations",
+        "checkboxes",
+        "ui.fonts",
+        "ui.inspector",
+        "ui.outline",
+        "ui.page",
+        "ui.journal",
+        "calendar.hours",
+        "calendar.week",
+        "calendar.month",
+        "calendar.list",
+        "calendar.year",
+        "calendar.entries",
+        "calendar.gestures"
+      })
+  void aTableWithoutKeyIsKnownAndItsKeysAreNot(String table) {
+    assertEquals(
+        new PreferencesResult(Preferences.DEFAULTS, List.of()), reader.read("[" + table + "]\n"));
+
+    PreferencesResult result = reader.read("[" + table + "]\n\n  zz = 1\n");
+    assertFalse(result.hasErrors());
+    assertEquals(
+        List.of("line 3, column 3: " + table + ".zz: unknown key, ignored"),
+        result.problems().stream().map(PreferenceProblem::toString).toList());
   }
 
   @Test

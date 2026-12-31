@@ -309,19 +309,9 @@ public final class Session implements AutoCloseable {
    */
   public InterfacePreferences appearance(Preferences preferences) {
     InterfacePreferences ui = preferences.ui();
-    return new InterfacePreferences(
-        ui.theme(),
-        ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString),
-        ui.language(),
-        ui.density(),
-        state.get().palettes().shown(ui.palette()),
-        ui.layout(),
-        ui.fontScale(),
-        ui.menuBarItem(),
-        ui.notifications(),
-        ui.globalCaptureShortcut(),
-        ui.sidebar(),
-        ui.strip());
+    return ui.withUserStylesheet(
+            ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString))
+        .withPalette(state.get().palettes().shown(ui.palette()));
   }
 
   /** Whether the preferences that apply are those without any file. */
@@ -976,24 +966,36 @@ public final class Session implements AutoCloseable {
     return new Preferences(
         preferences.workspace(),
         preferences.todo(),
+        preferences.checkboxes(),
         preferences.tags(),
         preferences.priorities(),
         preferences.log(),
+        preferences.clock(),
         preferences.format(),
+        preferences.durations(),
         preferences.ids(),
         preferences.startup(),
+        none.dates(),
         preferences.properties(),
         preferences.agenda(),
         preferences.views(),
+        preferences.lists(),
+        preferences.search(),
+        none.commandPalette(),
+        preferences.edit(),
         preferences.projects(),
         preferences.capture(),
         preferences.refile(),
         preferences.archive(),
         none.attach(),
         preferences.notes(),
+        preferences.links(),
         preferences.reminders(),
+        preferences.notifications(),
+        none.menuBar(),
         preferences.git(),
         preferences.ical(),
+        none.report(),
         none.calendar(),
         preferences.safety(),
         preferences.emacs(),

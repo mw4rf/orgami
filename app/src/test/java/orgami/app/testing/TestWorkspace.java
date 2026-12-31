@@ -235,19 +235,7 @@ public final class TestWorkspace implements AutoCloseable {
 
   /** Returns what a window is built with, in other colours. */
   public static InterfacePreferences inPalette(String palette, InterfacePreferences other) {
-    return new InterfacePreferences(
-        other.theme(),
-        other.userStylesheet(),
-        other.language(),
-        other.density(),
-        palette,
-        other.layout(),
-        other.fontScale(),
-        other.menuBarItem(),
-        other.notifications(),
-        other.globalCaptureShortcut(),
-        other.sidebar(),
-        other.strip());
+    return other.withPalette(palette);
   }
 
   /** Returns the file of a palette that gives every token the same colour. */
