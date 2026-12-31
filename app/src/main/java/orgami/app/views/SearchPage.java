@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.css.PseudoClass;
@@ -13,20 +12,18 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.RadioMenuItem;
-import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.MessagePane;
-import orgami.app.controls.SpokenField;
 import orgami.app.i18n.Messages;
+import orgami.app.journal.SearchSaving;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
@@ -61,9 +58,7 @@ public final class SearchPage {
   private final MenuButton grouping = new MenuButton();
   private final ToggleGroup groups = new ToggleGroup();
   private final GridPane bar;
-  private final TextField name = new SpokenField();
-  private final Label saveProblem = new Label();
-  private final HBox saving;
+  private final SearchSaving saving;
   private final Node help;
   private final VBox page;
   private final ReadOnlyBooleanWrapper savable = new ReadOnlyBooleanWrapper(this, "savable");
@@ -145,27 +140,17 @@ public final class SearchPage {
     grouping.textProperty().subscribe(place);
     count.textProperty().subscribe(place);
 
-    name.setPromptText(messages.text("search.save.name"));
-    name.setAccessibleText(messages.text("search.save.name"));
-    name.setOnAction(_ -> save());
-    name.setPrefColumnCount(16);
-    saveProblem.getStyleClass().add("save-problem");
-    saveProblem.setWrapText(true);
-    saveProblem.setMaxWidth(Double.MAX_VALUE);
-    saveProblem.setMinHeight(Region.USE_PREF_SIZE);
-    Button confirm = button("search.save.confirm", this::save);
-    confirm
-        .disableProperty()
-        .bind(
-            Bindings.createBooleanBinding(
-                () -> !savable.get() || name.getText().isBlank(), savable, name.textProperty()));
-    saving = bar(name, confirm, button("search.save.cancel", this::stopSaving));
+    saving = new SearchSaving(messages, savable, () -> list().requestFocus());
+    saving.setTaken(name ->
+        Views.of(asked.state().preferences()).stream().anyMatch(view -> view.name().equals(name)));
+    saving.setOnSave(this::save);
+    saving.visibleProperty().subscribe(value -> show(bar, !value));
 
     help = new MessagePane(messages.text("search.help.title"), messages.text("search.help.text"));
     StackPane content = new StackPane(results.node(), help);
     content.setMinSize(0, 0);
     VBox.setVgrow(content, Priority.ALWAYS);
-    page = new VBox(bar, saving, saveProblem, content);
+    page = new VBox(bar, saving, content);
     page.getStyleClass().add("search-page");
     page.addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
 
@@ -223,7 +208,7 @@ public final class SearchPage {
     stale(false);
     help.setVisible(false);
     results.node().setVisible(true);
-    showSaving(false);
+    saving.close();
   }
 
   /** Drops the results that are on their way. Those in sight stay. */
@@ -241,7 +226,7 @@ public final class SearchPage {
     Asked now = new Asked(text.strip(), filter, state);
     if (asked != null && !asked.text().equals(now.text())) {
       // The name was for another query.
-      showSaving(false);
+      saving.close();
     }
     slot.submit(
         () -> QueryParser.parse(text, state.preferences().properties()),
@@ -349,58 +334,21 @@ public final class SearchPage {
   /** Asks for the name of the view that the search becomes. */
   public void startSaving() {
     if (savable.get()) {
-      showSaving(true);
-      name.requestFocus();
+      saving.open("");
     }
   }
 
-  private void stopSaving() {
-    showSaving(false);
-    list().requestFocus();
-  }
-
-  private void showSaving(boolean value) {
-    if (value != saving.isVisible()) {
-      name.clear();
-    }
-    tell("");
-    name.setDisable(false);
-    show(saving, value);
-    show(bar, !value);
-  }
-
-  private void tell(String problem) {
-    saveProblem.setText(problem);
-    show(saveProblem, !problem.isEmpty());
-  }
-
-  private void save() {
-    String wanted = name.getText().strip();
-    if (wanted.isEmpty() || !savable.get() || name.isDisabled()) {
-      return;
-    }
-    if (Views.of(asked.state().preferences()).stream()
-        .anyMatch(view -> view.name().equals(wanted))) {
-      tell(messages.text("search.save.taken"));
-      return;
-    }
-    tell("");
-    name.setDisable(true);
+  private void save(String name, Consumer<String> failed) {
     // What the sidebar adds is in the query of the view: it shows what is seen here.
     ViewPreferences shown = asked.filter().in(results.arranged(), asked.state().preferences());
-    onSave.accept(
-        new ViewPreferences(wanted, Optional.empty(), shown.blocks()),
-        reason -> {
-          name.setDisable(false);
-          tell(messages.text("search.save.failed", reason));
-          name.requestFocus();
-        });
+    onSave.accept(new ViewPreferences(name, Optional.empty(), shown.blocks()), failed);
   }
 
   private void keyPressed(KeyEvent event) {
     if (event.getCode() == KeyCode.ESCAPE) {
-      if (saving.isVisible()) {
-        stopSaving();
+      if (saving.isOpen()) {
+        saving.close();
+        list().requestFocus();
       } else {
         onLeave.run();
       }
@@ -409,12 +357,6 @@ public final class SearchPage {
   }
 
   // --- Parts -----------------------------------------------------------------
-
-  private static HBox bar(Node... parts) {
-    HBox bar = new HBox(parts);
-    bar.getStyleClass().add("search-bar");
-    return bar;
-  }
 
   private Button button(String key, Runnable action) {
     Button button = new Button(messages.text(key));
