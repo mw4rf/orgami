@@ -946,9 +946,8 @@ class CalendarWindowTest {
     assertEquals("a.org: move of a date", awaitChange());
     assertEquals(List.of(), banners());
     assertEquals(text, files.read(file));
-    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.waitUntil("nothing waits", () -> !isMoving(calendar().grid()));
     assertEquals("", notice());
-    assertFalse(isMoving(calendar().grid()));
   }
 
   @Test
@@ -961,8 +960,7 @@ class CalendarWindowTest {
     double left = leftOf(chip);
     HeadlessFx.drag(chip, fx(() -> chip.getParent().getLayoutBounds()).getWidth(), 0);
     assertEquals("a.org: move of a date", awaitChange());
-    HeadlessFx.awaitLayout(scene);
-    assertFalse(isMoving(calendar().month()));
+    HeadlessFx.waitUntil("nothing waits", () -> !isMoving(calendar().month()));
     assertEquals(left, leftOf(chip("Walk")), 1);
     assertEquals("", notice());
     assertEquals(List.of(), banners());
