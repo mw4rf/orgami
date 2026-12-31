@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Point2D;
@@ -20,6 +21,8 @@ import orgami.app.calendar.CalendarChanges;
 import orgami.app.calendar.ComingEntries;
 import orgami.app.calendar.EntryColors;
 import orgami.app.calendar.GridCursor;
+import orgami.app.calendar.GridItem;
+import orgami.app.calendar.HoursView;
 import orgami.app.calendar.MonthGridModel;
 import orgami.app.calendar.MonthGridRequest;
 import orgami.app.calendar.MonthGridView;
@@ -31,6 +34,7 @@ import orgami.app.calendar.TimeGridView;
 import orgami.app.calendar.TimelinePeriod;
 import orgami.app.calendar.TimelineRequest;
 import orgami.app.calendar.TimelineView;
+import orgami.app.calendar.WeekLineView;
 import orgami.app.calendar.YearRequest;
 import orgami.app.calendar.YearView;
 import orgami.app.controls.MessagePane;
@@ -72,6 +76,10 @@ public final class CalendarPage {
   private final Background.Slot slot;
   private final StackPane pane = new StackPane();
   private final TimeGridView grid;
+
+  /** In the place of the grid for a week, where the window wants it. */
+  private final WeekLineView lines;
+
   private final MonthGridView month;
   private final YearView year;
   private final TimelineView timeline;
@@ -91,6 +99,10 @@ public final class CalendarPage {
 
   private SessionState state;
   private boolean closed;
+
+  /** Whether a week is shown by lines. */
+  private boolean byLines;
+
   private EventSource events = EventSource.NONE;
 
   /** Whether the user has asked for the date, to which the view is still to go. */
@@ -118,16 +130,19 @@ public final class CalendarPage {
     this.date = today;
     this.period = new Period(Kind.DAY, today);
     this.grid = new TimeGridView(messages, clock);
+    this.lines = new WeekLineView(messages, clock);
     this.month = new MonthGridView(messages);
     this.year = new YearView(messages);
     this.timeline = new TimelineView(messages);
     pane.getStyleClass().add("calendar-page");
-    grid.setDateChanges(changes);
+    for (HoursView hours : List.of(grid, lines)) {
+      hours.setDateChanges(changes);
+      hours.setHandler(handler);
+      hours.selectionProperty().subscribe(cursor -> moved(cursor.day()));
+    }
     month.setDateChanges(changes);
-    grid.setHandler(handler);
     month.setHandler(handler);
     timeline.setHandler(handler);
-    grid.selectionProperty().subscribe(cursor -> moved(cursor.day()));
     month.selectionProperty().subscribe(cursor -> moved(cursor.day()));
     timeline.selectionProperty().subscribe(cursor -> moved(cursor.day()));
     year.dayProperty().subscribe(this::moved);
@@ -160,9 +175,10 @@ public final class CalendarPage {
                 ? EntryColors.of(state.preferences()).of(rows.getFirst().entry())
                 : Tint.NEUTRAL,
             state.preferences().agenda().defaultEventMinutes());
-    if (inSight(grid)) {
-      Point2D at = grid.sceneToLocal(sceneX, sceneY);
-      grid.bring(entries, at.getX(), at.getY(), fine);
+    Optional<HoursView> hours = hoursInSight();
+    if (hours.isPresent()) {
+      Point2D at = node(hours.get()).sceneToLocal(sceneX, sceneY);
+      hours.get().bring(entries, at.getX(), at.getY(), fine);
     } else if (inSight(month)) {
       Point2D at = month.sceneToLocal(sceneX, sceneY);
       month.bring(entries, at.getX(), at.getY());
@@ -171,25 +187,61 @@ public final class CalendarPage {
 
   /** Returns the place where the entries of a list are now, and forgets them. */
   public Optional<TimeBlock> takeIn() {
-    return inSight(grid)
-        ? grid.takeIn()
-        : inSight(month) ? month.takeIn() : Optional.<TimeBlock>empty();
+    return hoursInSight()
+        .map(HoursView::takeIn)
+        .orElseGet(() -> inSight(month) ? month.takeIn() : Optional.empty());
   }
 
   /** Forgets the entries of a list, which are not over the calendar any more. */
   public void sendAway() {
     grid.sendAway();
+    lines.sendAway();
     month.sendAway();
   }
 
   /** Tells the user, in the calendar, why entries cannot come; an empty text tells no more. */
   public void refuse(String why) {
     grid.refuse(why);
+    lines.refuse(why);
     month.refuse(why);
   }
 
   public TimeGridView grid() {
     return grid;
+  }
+
+  /** The week by lines; see {@link #setByLines}. */
+  public WeekLineView lines() {
+    return lines;
+  }
+
+  /** Has a week by lines, or else its days side by side. {@link #show} is expected next. */
+  public void setByLines(boolean value) {
+    if (byLines != value) {
+      byLines = value;
+      // The view that comes is on another day, or on none.
+      going |= period.kind() == Kind.WEEK;
+    }
+  }
+
+  /** The days with their hours that the period is shown in; nothing for the other kinds. */
+  public Optional<HoursView> hours() {
+    return switch (period.kind()) {
+      case DAY, THREE_DAYS -> Optional.of(grid);
+      case WEEK -> Optional.of(byLines ? lines : grid);
+      case MONTH, YEAR, LIST -> Optional.empty();
+    };
+  }
+
+  private Optional<HoursView> hoursInSight() {
+    return Stream.<HoursView>of(grid, lines).filter(view -> inSight(node(view))).findFirst();
+  }
+
+  private static Node node(HoursView view) {
+    return switch (view) {
+      case TimeGridView side -> side;
+      case WeekLineView line -> line;
+    };
   }
 
   public MonthGridView month() {
@@ -231,6 +283,7 @@ public final class CalendarPage {
   /** Sets what is told of the date of a new entry that the user asks for at an empty place. */
   public void setOnCreate(Consumer<When> action) {
     grid.setOnCreate(action);
+    lines.setOnCreate(action);
     month.setOnCreate(action);
   }
 
@@ -303,14 +356,24 @@ public final class CalendarPage {
     return cursor().flatMap(GridCursor::row).stream().toList();
   }
 
+  /** The time of the entry that the user is on, as its chip says it; empty without a time. */
+  public String selectedTime() {
+    return cursor()
+        .filter(at -> at.row().isPresent())
+        .flatMap(GridCursor::item)
+        .map(GridItem::time)
+        .orElse("");
+  }
+
   private Optional<GridCursor> cursor() {
-    return inSight(grid)
-        ? Optional.of(grid.selectionProperty().get())
-        : inSight(month)
-            ? Optional.of(month.selectionProperty().get())
-            : inSight(timeline)
-                ? Optional.of(timeline.selectionProperty().get())
-                : Optional.empty();
+    return hoursInSight()
+        .map(view -> view.selectionProperty().get())
+        .or(() ->
+            inSight(month)
+                ? Optional.of(month.selectionProperty().get())
+                : inSight(timeline)
+                    ? Optional.of(timeline.selectionProperty().get())
+                    : Optional.empty());
   }
 
   /**
@@ -318,7 +381,10 @@ public final class CalendarPage {
    * there.
    */
   public Node selectedNode() {
-    Node view = inSight(month) ? month : inSight(timeline) ? timeline : grid;
+    Node view =
+        inSight(month)
+            ? month
+            : inSight(timeline) ? timeline : hoursInSight().map(CalendarPage::node).orElse(grid);
     boolean selected = cursor().filter(at -> !at.more() && at.item().isPresent()).isPresent();
     return !selected
             || !(view.queryAccessibleAttribute(AccessibleAttribute.FOCUS_ITEM) instanceof Node chip)
@@ -362,7 +428,8 @@ public final class CalendarPage {
     List<FileOutline> files = state.content().listedFiles();
     switch (wanted.kind()) {
       case DAY, THREE_DAYS, WEEK -> {
-        AgendaList before = grid.modelProperty().get().rows();
+        HoursView hours = hours().orElseThrow();
+        AgendaList before = hours.modelProperty().get().rows();
         int days = (int) (wanted.last().toEpochDay() - wanted.first().toEpochDay()) + 1;
         TimeGridRequest request =
             TimeGridRequest.of(wanted.first(), days, filter, state).withClosed(closed);
@@ -373,8 +440,10 @@ public final class CalendarPage {
                     shownEvents.in(request.evaluate(messages, colors)),
                     EntryMatches.between(before, files)),
             answer -> {
-              grid.show(answer.model(), answer.matches());
-              settle(grid, () -> grid.selectionProperty().get().day(), () -> grid.goTo(date));
+              hours.show(answer.model(), answer.matches());
+              hoursInSight().filter(from -> from != hours).ifPresent(from -> follow(from, hours));
+              settle(
+                  node(hours), () -> hours.selectionProperty().get().day(), () -> hours.goTo(date));
             });
       }
       case MONTH -> {
@@ -462,6 +531,16 @@ public final class CalendarPage {
           }
           put(timeline);
         });
+  }
+
+  /** Another view of the hours takes the place of one: the user stays on the same entry. */
+  private void follow(HoursView from, HoursView to) {
+    Optional<EntryRow> row = from.selectionProperty().get().row();
+    if (row.isEmpty()
+        || !to.select(one -> one.entry() == row.get().entry())
+        || !to.selectionProperty().get().day().equals(Optional.of(date))) {
+      to.goTo(date);
+    }
   }
 
   /** Goes to the date if the user has asked for it, and else stays where the view is. */

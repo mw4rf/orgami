@@ -57,7 +57,7 @@ import orgami.engine.operations.When;
  * days then scroll. Both come from the stylesheet, as does {@code -og-lane-height}, the height of
  * an entry without a time.
  */
-public final class WeekLineView extends Control {
+public final class WeekLineView extends Control implements HoursView {
   private static final StyleablePropertyFactory<WeekLineView> FACTORY =
       new StyleablePropertyFactory<>(Control.getClassCssMetaData());
 
@@ -120,6 +120,7 @@ public final class WeekLineView extends Control {
    *
    * @param matches says what the entries shown so far are in the new model
    */
+  @Override
   public void show(TimeGridModel value, EntryMatches matches) {
     GridCursor moved =
         gestures
@@ -131,11 +132,13 @@ public final class WeekLineView extends Control {
     describe();
   }
 
+  @Override
   public ReadOnlyObjectProperty<TimeGridModel> modelProperty() {
     return model.getReadOnlyProperty();
   }
 
   /** Where the user is. */
+  @Override
   public ReadOnlyObjectProperty<GridCursor> selectionProperty() {
     return cursor.getReadOnlyProperty();
   }
@@ -156,6 +159,7 @@ public final class WeekLineView extends Control {
   }
 
   /** Selects the first entry that a condition accepts and brings it into view. */
+  @Override
   public boolean select(Predicate<EntryRow> condition) {
     Optional<GridCursor> found =
         model.get().days().stream()
@@ -166,6 +170,7 @@ public final class WeekLineView extends Control {
   }
 
   /** Goes to a day, without an entry. Does nothing if it is not shown. */
+  @Override
   public void goTo(LocalDate day) {
     if (model.get().days().stream().anyMatch(shown -> shown.date().equals(day))) {
       cursor.set(GridCursor.on(day));
@@ -173,18 +178,22 @@ public final class WeekLineView extends Control {
   }
 
   /** How many times wider than usual the hours are, within the limits. */
+  @Override
   public DoubleProperty zoomProperty() {
     return zoom;
   }
 
+  @Override
   public void zoomIn() {
     zoom.set(zoom.get() * TimeGridView.ZOOM_STEP);
   }
 
+  @Override
   public void zoomOut() {
     zoom.set(zoom.get() / TimeGridView.ZOOM_STEP);
   }
 
+  @Override
   public void resetZoom() {
     zoom.set(1);
   }
@@ -198,16 +207,19 @@ public final class WeekLineView extends Control {
     return now.getReadOnlyProperty();
   }
 
+  @Override
   public void setHandler(RowIntent.Handler handler) {
     this.handler = handler;
   }
 
   /** Lets the user move and resize entries; before that, nothing can be dragged. */
+  @Override
   public void setDateChanges(CalendarChanges changes) {
     gestures.setChanges(changes);
   }
 
   /** Lets the user ask for a new entry at an empty place, and sets what is told of its date. */
+  @Override
   public void setOnCreate(Consumer<When> action) {
     onCreate = Optional.of(action);
   }
@@ -222,6 +234,7 @@ public final class WeekLineView extends Control {
    * @param x in this view, as {@code y}; outside of the days, they are nowhere
    * @param fine whether to take the finer steps
    */
+  @Override
   public void bring(ComingEntries entries, double x, double y, boolean fine) {
     if (getSkin() instanceof WeekLineSkin skin) {
       skin.bring(entries, x, y, fine);
@@ -229,6 +242,7 @@ public final class WeekLineView extends Control {
   }
 
   /** Returns the place where the entries of a list are now, and forgets them. */
+  @Override
   public Optional<TimeBlock> takeIn() {
     Optional<TimeBlock> place = gestures.comingTo();
     sendAway();
@@ -236,6 +250,7 @@ public final class WeekLineView extends Control {
   }
 
   /** Forgets the entries of a list: they are not over this calendar any more. */
+  @Override
   public void sendAway() {
     if (getSkin() instanceof WeekLineSkin skin) {
       skin.sendAway();
@@ -243,6 +258,7 @@ public final class WeekLineView extends Control {
   }
 
   /** Tells the user, in the calendar, why something is not possible; nothing if it is empty. */
+  @Override
   public void refuse(String why) {
     if (why.isEmpty()) {
       gestures.clearNotice();

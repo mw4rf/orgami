@@ -297,10 +297,14 @@ public final class MonthGridView extends Control {
     band.set(null);
   }
 
-  /** Sets what is told when the user asks to open a day; before that, a click only selects. */
+  /**
+   * Sets what is told when the user asks to open a day.
+   *
+   * @param action null if no day opens, as at first: a click then only selects
+   */
   public void setOnOpenDay(Consumer<LocalDate> action) {
-    onOpenDay = Optional.of(action);
-    setAccessibleHelp(messages.text("month.band.help"));
+    onOpenDay = Optional.ofNullable(action);
+    setAccessibleHelp(messages.text(action == null ? "months.grid.help" : "month.band.help"));
   }
 
   /** Sets what is told when the user asks to close the open day. */
