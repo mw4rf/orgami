@@ -252,7 +252,23 @@ public final class SettingsSummary {
             flag("system_events", given.calendar().systemEvents()),
             // Only how many: the names are those of the user's calendars.
             count("system_calendars", given.calendar().systemCalendars()),
-            count("ics", given.calendar().ics())),
+            count("ics", given.calendar().ics()),
+            count("hidden_calendars", given.calendar().hiddenCalendars()),
+            flag("all_day_events", given.calendar().allDayEvents()),
+            flag("events_in_lists", given.calendar().eventsInLists()),
+            code("default_view", given.calendar().defaultView()),
+            code("reopen_at", given.calendar().reopenAt()),
+            Fact.of("days_count", given.calendar().daysCount()),
+            // A query may have words of the user.
+            given("plan_query", given.calendar().planQuery(), STANDARD.calendar().planQuery()),
+            flag("note_line", given.calendar().noteLine()),
+            given("hours", given.calendar().hours(), STANDARD.calendar().hours()),
+            given("week", given.calendar().week(), STANDARD.calendar().week()),
+            given("month", given.calendar().month(), STANDARD.calendar().month()),
+            given("list", given.calendar().list(), STANDARD.calendar().list()),
+            given("year", given.calendar().year(), STANDARD.calendar().year()),
+            given("entries", given.calendar().entries(), STANDARD.calendar().entries()),
+            given("gestures", given.calendar().gestures(), STANDARD.calendar().gestures())),
         section(
             "safety", given.safety(), STANDARD.safety(), flag("dry_run", given.safety().dryRun())),
         section(

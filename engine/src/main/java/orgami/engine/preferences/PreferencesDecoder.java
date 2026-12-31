@@ -983,6 +983,14 @@ final class PreferencesDecoder {
         in.flag("system_events", defaults.systemEvents()),
         in.texts("system_calendars", defaults.systemCalendars(), TextRule.NOT_BLANK),
         in.texts("ics", defaults.ics(), TextRule.LOCAL_PATH),
+        in.texts("hidden_calendars", defaults.hiddenCalendars(), TextRule.NOT_BLANK),
+        in.flag("all_day_events", defaults.allDayEvents()),
+        in.flag("events_in_lists", defaults.eventsInLists()),
+        in.word("default_view", defaults.defaultView(), CalendarPreferences.View.values()),
+        in.word("reopen_at", defaults.reopenAt(), CalendarPreferences.ReopenAt.values()),
+        in.whole("days_count", defaults.daysCount(), 2, 6),
+        in.text("plan_query", defaults.planQuery(), TextRule.NOT_BLANK),
+        in.flag("note_line", defaults.noteLine()),
         calendarHours(section(in, "hours")),
         calendarWeek(section(in, "week")),
         calendarMonth(section(in, "month")),
@@ -993,31 +1001,67 @@ final class PreferencesDecoder {
   }
 
   private static CalendarHours calendarHours(TableReader in) {
-    return new CalendarHours();
+    CalendarHours defaults = CalendarHours.DEFAULTS;
+    return new CalendarHours(
+        in.word("open_at", defaults.openAt(), CalendarHours.OpenAt.values()),
+        in.flag("shade_outside", defaults.shadeOutside()),
+        in.flag("show_now", defaults.showNow()),
+        in.whole("lane_lines", defaults.laneLines(), 1, CalendarHours.MOST_LANE_LINES),
+        in.word("deadlines", defaults.deadlines(), CalendarHours.Deadlines.values()),
+        in.whole("max_columns", defaults.maxColumns(), 1, CalendarHours.MOST_COLUMNS));
   }
 
   private static CalendarWeek calendarWeek(TableReader in) {
-    return new CalendarWeek();
+    CalendarWeek defaults = CalendarWeek.DEFAULTS;
+    return new CalendarWeek(
+        in.word("style", defaults.style(), CalendarWeek.Style.values()),
+        in.word("starts_on", defaults.startsOn(), CalendarWeek.StartsOn.values()));
   }
 
   private static CalendarMonth calendarMonth(TableReader in) {
-    return new CalendarMonth();
+    CalendarMonth defaults = CalendarMonth.DEFAULTS;
+    return new CalendarMonth(
+        in.flag("week_numbers", defaults.weekNumbers()),
+        in.word("weeks", defaults.weeks(), CalendarMonth.Weeks.values()),
+        in.flag("show_end_time", defaults.showEndTime()),
+        in.word("other_months", defaults.otherMonths(), CalendarMonth.OtherMonths.values()),
+        in.flag("click_opens_day", defaults.clickOpensDay()));
   }
 
   private static CalendarList calendarList(TableReader in) {
-    return new CalendarList();
+    CalendarList defaults = CalendarList.DEFAULTS;
+    return new CalendarList(
+        in.flag("empty_days", defaults.emptyDays()), in.whole("days", defaults.days(), 7, 365));
   }
 
   private static CalendarYear calendarYear(TableReader in) {
-    return new CalendarYear();
+    CalendarYear defaults = CalendarYear.DEFAULTS;
+    return new CalendarYear(
+        in.wholes(
+            "steps",
+            defaults.steps(),
+            CalendarYear::areSteps,
+            Phrase.of(Kind.RISING_NUMBERS, CalendarYear.STEPS)),
+        in.word("click_opens", defaults.clickOpens(), CalendarYear.Opens.values()));
   }
 
   private static CalendarEntries calendarEntries(TableReader in) {
-    return new CalendarEntries();
+    CalendarEntries defaults = CalendarEntries.DEFAULTS;
+    return new CalendarEntries(
+        in.word("done_look", defaults.doneLook(), CalendarEntries.DoneLook.values()),
+        in.has("show") ? in.words("show", CalendarEntries.Detail.values()) : defaults.show());
   }
 
   private static CalendarGestures calendarGestures(TableReader in) {
-    return new CalendarGestures();
+    CalendarGestures defaults = CalendarGestures.DEFAULTS;
+    return new CalendarGestures(
+        in.oneOf("drag_step_minutes", defaults.dragStepMinutes(), CalendarGestures.DRAG_STEPS),
+        in.oneOf("fine_step_minutes", defaults.fineStepMinutes(), CalendarGestures.FINE_STEPS),
+        in.flag("drag_entries", defaults.dragEntries()),
+        in.word("open_with", defaults.openWith(), CalendarGestures.OpenWith.values()),
+        in.flag("double_click_creates", defaults.doubleClickCreates()),
+        in.flag("new_entry_with_end", defaults.newEntryWithEnd()),
+        in.flag("drop_adds_end", defaults.dropAddsEnd()));
   }
 
   private static SafetyPreferences safety(TableReader in) {

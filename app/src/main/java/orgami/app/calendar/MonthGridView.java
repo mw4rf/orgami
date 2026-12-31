@@ -30,9 +30,9 @@ import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.OrgDate;
 
 /**
- * A month as six weeks (plan/UI.md §5). It shows a {@link MonthGridModel}, remembers where the user
- * is, and hands what the user asks for to a {@link RowIntent.Handler}, as {@link TimeGridView}
- * does; what is dragged goes to {@link CalendarChanges}.
+ * A month as weeks (plan/UI.md §5). It shows a {@link MonthGridModel}, remembers where the user is,
+ * and hands what the user asks for to a {@link RowIntent.Handler}, as {@link TimeGridView} does;
+ * what is dragged goes to {@link CalendarChanges}.
  *
  * <p>Keys: the arrows go by day and by week, Home and End to the ends of the week, with Command to
  * those of the month, Page Up and Down to the same day of the month before or after. Enter goes
@@ -164,7 +164,7 @@ public final class MonthGridView extends Control {
     cursor.set(value);
   }
 
-  /** Goes to a day, for which another month is asked for if it is not one of the six weeks. */
+  /** Goes to a day, for which another month is asked for if it is not shown. */
   void moveTo(LocalDate day) {
     if (model.get().indexOf(day) >= 0) {
       moveTo(GridCursor.on(day));

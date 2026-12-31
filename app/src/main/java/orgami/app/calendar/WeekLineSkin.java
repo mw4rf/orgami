@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -51,6 +52,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.write.TimeBlock;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.CalendarHours;
 import orgami.engine.preferences.DatePreferences.Clock;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
@@ -97,8 +99,6 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
    * @param minute the minute of that day under the pointer
    */
   private record Blank(LocalDate day, double x, double y, double minute) {}
-
-  private static final int MOST_ROWS = 8;
 
   /** Between a line and its bars, and from the lane to the hours. */
   private static final double GAP = 3;
@@ -558,7 +558,11 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     setRange(scrollBar, geometry.width(), viewWidth, hourWidth);
     if (!opened && !model.days().isEmpty() && viewHeight > 0) {
       opened = true;
-      scrollTo(geometry.x(day.start() * 60) - halfName());
+      OptionalInt present = opensAtNow();
+      scrollTo(
+          present.isPresent()
+              ? geometry.x(present.getAsInt()) - viewWidth / 3
+              : geometry.x(day.start() * 60) - halfName());
       bringDayIntoView(firstDay());
     } else if (before != hourWidth) {
       scrollTo(geometry.x(middle) - viewWidth / 2);
@@ -593,6 +597,15 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     widestHour = hourNames.get(messages.dates().clock() == Clock.HOURS_12 ? 22 : 23);
   }
 
+  /** Returns the minute of the day that it is, if the lines open there. */
+  private OptionalInt opensAtNow() {
+    LocalDateTime now = getSkinnable().nowProperty().get();
+    return model.hours().look().openAt() == CalendarHours.OpenAt.NOW
+            && dayOf(now.toLocalDate()) >= 0
+        ? OptionalInt.of(now.getHour() * 60 + now.getMinute())
+        : OptionalInt.empty();
+  }
+
   /** The room that the name of an hour takes on each side of its line. */
   private double halfName() {
     return Math.ceil(widestHour.prefWidth(-1) / 2) + 4;
@@ -608,7 +621,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   }
 
   private DayArrangement arranged(GridDay day, int minimum, int laneLines, double room) {
-    int rows = (int) Math.clamp(Math.floor(room / rowHeight()), 1, MOST_ROWS);
+    int rows =
+        (int) Math.clamp(Math.floor(room / rowHeight()), 1, model.hours().look().maxColumns());
     return DayArrangement.inOneLane(
         day, new LayoutLimits(model.hours().defaultLength(), minimum, rows), laneLines);
   }
@@ -681,6 +695,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         namesWidth + GAP + 1, nameTop, Math.max(0, left - namesWidth - GAP - 1), nameHeight);
     laneName.setVisible(!model.days().isEmpty());
     double high = geometry.height();
+    early.setVisible(model.hours().look().shadeOutside());
+    late.setVisible(model.hours().look().shadeOutside());
     early.resizeRelocate(0, 0, geometry.x(model.hours().start() * 60), high);
     double end = geometry.x(model.hours().end() * 60);
     late.resizeRelocate(end, 0, geometry.width() - end, high);
@@ -809,7 +825,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
 
   /** The place of a bar says its time; on today it is said, without its end. */
   private String time(int day, DayPart<GridItem> part) {
-    return model.days().get(day).date().equals(model.today())
+    return part.key().showsTime()
+            && model.days().get(day).date().equals(model.today())
             && !part.continuesBefore()
             && part.start() < DayPart.DAY_MINUTES
         ? time(part.start())
@@ -823,7 +840,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   /** Draws the line of now and the times over the hours. The names that they cover give way. */
   private void placeTimes() {
     LocalDateTime now = getSkinnable().nowProperty().get();
-    boolean shown = dayOf(now.toLocalDate()) >= 0;
+    boolean shown = model.hours().look().showNow() && dayOf(now.toLocalDate()) >= 0;
     int minute = now.getHour() * 60 + now.getMinute();
     nowLine.setVisible(shown);
     nowTime.setVisible(shown);
@@ -1041,7 +1058,10 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   }
 
   private void modelChanged() {
+    CalendarHours.OpenAt before = model.hours().look().openAt();
     model = getSkinnable().modelProperty().get();
+    // Who chooses another place to open at sees it at once.
+    opened &= model.hours().look().openAt() == before;
     words = new DateWords(messages, model.today());
     // Until the next pulse, keys and clicks find no days rather than those of the last model.
     arrangements = List.of();
@@ -1272,13 +1292,16 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       LocalDate day = model.days().get(day()).date();
       gestures.clearNotice();
       int start = reachStart(day);
-      DrawnReach first = new DrawnReach(day, start, start).extended(minutes(event));
-      show(first.head() == start ? first.extended(Slot.STEP) : first);
+      DrawnReach first = new DrawnReach(day, start, start).extended(minutes(event), step());
+      show(first.head() == start ? first.extended(step(), step()) : first);
       return true;
     }
     switch (event.getCode()) {
       case LEFT, RIGHT, PAGE_UP, PAGE_DOWN ->
-          show(event.isShiftDown() ? reach.extended(minutes(event)) : reach.moved(minutes(event)));
+          show(
+              event.isShiftDown()
+                  ? reach.extended(minutes(event), step())
+                  : reach.moved(minutes(event)));
       case UP, DOWN -> {
         int step = event.getCode() == KeyCode.UP ? -1 : 1;
         int next = Math.clamp(dayOf(reach.day()) + step, 0, arrangements.size() - 1);
@@ -1298,12 +1321,17 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     return true;
   }
 
-  private static int minutes(KeyEvent event) {
+  /** The step of the keys, in minutes. */
+  private int step() {
+    return model.hours().step(false);
+  }
+
+  private int minutes(KeyEvent event) {
     return switch (event.getCode()) {
-      case LEFT -> -Slot.STEP;
+      case LEFT -> -step();
       case PAGE_UP -> -60;
       case PAGE_DOWN -> 60;
-      default -> Slot.STEP;
+      default -> step();
     };
   }
 
@@ -1325,7 +1353,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         && present < geometry.minuteAt(scrolled() + viewWidth)) {
       minute = present;
     }
-    return Math.min(minute - minute % Slot.STEP, DayPart.DAY_MINUTES - Slot.STEP);
+    return Math.min(minute - minute % step(), DayPart.DAY_MINUTES - step());
   }
 
   /** Shows a range that the keyboard draws, and says it. */
@@ -1338,8 +1366,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     gestures.tell(told);
     boolean before = value.head() < value.anchor();
     bringIntoView(
-        before ? value.head() : value.head() - Slot.STEP,
-        before ? value.head() + Slot.STEP : value.head());
+        before ? value.head() : value.head() - step(),
+        before ? value.head() + step() : value.head());
     changed(Change.GESTURE);
     getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
   }
@@ -1496,15 +1524,18 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     }
     EntryChip chip = chipAt(event);
     MoreMark mark = ancestor(event, MoreMark.class);
-    if (chip != null && event.getClickCount() == chip.item().clicks()) {
+    if (chip != null && event.getClickCount() == chip.item().clicks(model.hours().gestures())) {
       getSkinnable().emit(chip.item().open());
     } else if (mark != null) {
       showHidden(mark);
-    } else if (chip == null && event.getClickCount() == 2 && isOnDays(event)) {
+    } else if (chip == null
+        && event.getClickCount() == 2
+        && model.hours().gestures().doubleClickCreates()
+        && isOnDays(event)) {
       LocalDate day = dateAt(event.getY());
       create(
           event.getX() >= left
-              ? Slot.at(day, minuteAt(event.getX()), Slot.STEP).when()
+              ? model.hours().entryAt(day, minuteAt(event.getX()))
               : When.day(OrgDate.of(day)));
     }
   }
@@ -1586,7 +1617,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     if (blank != null
         && drawn == null
         && Math.hypot(pointerX - blank.x(), pointerY - blank.y()) >= DRAG_START) {
-      drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), Slot.STEP);
+      drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), step());
       changed(Change.GESTURE);
     }
     followPointer();
@@ -1627,9 +1658,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
           new TimeBlock(
               day,
               inHours
-                  ? Slot.at(day, minuteAt(pointerX), fine ? Slot.FINE_STEP : Slot.STEP)
-                      .when()
-                      .start()
+                  ? Slot.at(day, minuteAt(pointerX), model.hours().step(fine)).when().start()
                   : Optional.empty()));
     } else {
       gestures.sendAway();
@@ -1648,8 +1677,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     }
     if (drawn != null && !arrangements.isEmpty()) {
       Slot now =
-          Slot.drawn(
-              blank.day(), blank.minute(), minuteAt(pointerX), fine ? Slot.FINE_STEP : Slot.STEP);
+          Slot.drawn(blank.day(), blank.minute(), minuteAt(pointerX), model.hours().step(fine));
       if (!now.equals(drawn)) {
         drawn = now;
         changed(Change.GESTURE);

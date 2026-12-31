@@ -471,6 +471,40 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. During a dry run, only those of `calendar.ics` are |
 | `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars, of the system and of files. Empty: of all |
 | `calendar.ics` | list of paths, `[]` | With `system_events`, also the events of these [calendar files](using.md#calendar-files), on every system. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
+| `calendar.hidden_calendars` | list of names, `[]` | Never the events of these calendars |
+| `calendar.all_day_events` | true or false, `true` | Show the events that last whole days |
+| `calendar.events_in_lists` | true or false, `true` | Show the events in the lists of days too, not only in the calendar. So do the days of `agenda.holiday` |
+| `calendar.default_view` | `"day"`, `"days"`, `"week"`, `"month"`, `"year"` or `"list"`, `"week"` | What the calendar shows as long as nothing was shown before. If the key is in the file, a window of the `"panes"` layout without a past opens on the calendar with this view, and `agenda.default_span` does not count. `"days"` is the view of `calendar.days_count` |
+| `calendar.reopen_at` | `"same-day"`, `"today"` or `"last"`, `"same-day"` | The date of the calendar when the window opens again. `"same-day"`: the one that was shown, but today if that was the today of another day. `"today"`: always today. `"last"`: always the one that was shown. The `"journal"` and `"planner"` layouts always open on today |
+| `calendar.days_count` | 2 to 6, `3` | How many days the view of a few days has. Its command has this number in its name |
+| `calendar.plan_query` | query, `"todo:active and sched:none"` | The entries that the column beside the calendar offers first, to be dragged to a date |
+| `calendar.note_line` | true or false, `true` | Show the line of the note of the day, week, month or year in the calendar |
+| `calendar.hours.open_at` | `"day-start"` or `"now"`, `"day-start"` | The hour at which a day or a week opens: `agenda.day_start_hour`, or the time that it is if today is shown |
+| `calendar.hours.shade_outside` | true or false, `true` | Shade the hours before `agenda.day_start_hour` and from `agenda.day_end_hour` on |
+| `calendar.hours.show_now` | true or false, `true` | Draw a line at the time that it is |
+| `calendar.hours.lane_lines` | 1 to 20, `4` | How many lines the entries without a time take at most above the hours, where the days are columns. If there are more, the last line is a number that opens them all |
+| `calendar.hours.deadlines` | `"lane"` or `"with-all-day"`, `"lane"` | Deadlines without a time have a lane of their own, or stand among the other entries without a time |
+| `calendar.hours.max_columns` | 1 to 8, `8` | How many entries of the same time stand side by side. The others are behind a number |
+| `calendar.week.style` | `"layout"`, `"columns"` or `"lines"`, `"layout"` | The days as columns or as lines. `"layout"`: as `ui.layout` has them, lines in `"journal"` and columns in the others |
+| `calendar.week.starts_on` | `"week-start"` or `"today"`, `"week-start"` | The first day of the week that the calendar shows: that of `agenda.week_start`, or the day of the week that today is |
+| `calendar.month.week_numbers` | true or false, `true` | Show the numbers of the weeks beside the month |
+| `calendar.month.weeks` | `"six"` or `"needed"`, `"six"` | Six weeks for every month, or only those that have a day of it |
+| `calendar.month.show_end_time` | true or false, `false` | Show when an entry ends, not only when it starts |
+| `calendar.month.other_months` | `"pale"` or `"hidden"`, `"pale"` | The days before and after the month are pale, or left empty |
+| `calendar.month.click_opens_day` | true or false, `true` | In the `"journal"` layout, a click on a day opens it under its week. Otherwise it only selects the day. Enter always opens it |
+| `calendar.list.empty_days` | true or false, `false` | List the days without entry too |
+| `calendar.list.days` | 7 to 365, `60` | How many days the list reads at once. It reads on as you scroll |
+| `calendar.year.steps` | four whole numbers, each greater than the one before, `[1, 2, 4, 7]` | From how many entries on a day of the year gets each of its four tints |
+| `calendar.year.click_opens` | `"day"`, `"week"` or `"month"`, `"day"` | What a click on a day of the year opens |
+| `calendar.entries.done_look` | `"dim"`, `"strike"` or `"normal"`, `"dim"` | Finished entries are pale, struck through, or like the others |
+| `calendar.entries.show` | list of `"time"` and `"keyword"`, `["time", "keyword"]` | What an entry shows beside its title |
+| `calendar.gestures.drag_step_minutes` | 5, 10, 15, 20, 30 or 60, `15` | The step of the times that the mouse and the keys choose |
+| `calendar.gestures.fine_step_minutes` | 1, 5, 10 or 15, `5` | The same with `Alt` held, for the mouse |
+| `calendar.gestures.drag_entries` | true or false, `true` | Entries can be moved and lengthened with the mouse. The keys always can |
+| `calendar.gestures.open_with` | `"double-click"` or `"click"`, `"double-click"` | What opens an entry of the calendar |
+| `calendar.gestures.double_click_creates` | true or false, `true` | A double-click on an empty place starts an entry. Drawing a time with the mouse always does |
+| `calendar.gestures.new_entry_with_end` | true or false, `false` | An entry started with a double-click among the hours has an end, after `agenda.default_event_minutes` |
+| `calendar.gestures.drop_adds_end` | true or false, `true` | An entry without a time that is dropped on an hour gets an end, after `agenda.default_event_minutes` |
 
 See [Git and calendar export](git-and-export.md) and [Reminders](using.md#reminders). Reminders are shown in
 the window of orgami, while it runs, and as notifications of the system if `ui.notifications` is true.

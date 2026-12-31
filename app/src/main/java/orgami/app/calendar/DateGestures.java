@@ -207,9 +207,9 @@ final class DateGestures {
                 : Optional.empty());
   }
 
-  /** Returns the parts of an item on the grid that can be held apart from the whole. */
+  /** Returns the parts of an item on the grid that the mouse can hold apart from the whole. */
   List<Part> edges(GridItem item) {
-    if (!isEnabled() || obstacle(item).isPresent()) {
+    if (!isEnabled() || !model.hours().gestures().dragEntries() || obstacle(item).isPresent()) {
       return List.of();
     }
     Optional<Slot> slot = timedSlot(new MovableDate(item), item);
@@ -256,6 +256,9 @@ final class DateGestures {
   boolean take(GridItem item, Place place, LocalDate day, Part part, boolean keys) {
     hold = null;
     clearNotice();
+    if (!keys && !model.hours().gestures().dragEntries()) {
+      return false;
+    }
     if (!isEnabled() || model.days().stream().noneMatch(shown -> shown.contains(item))) {
       return false;
     }
@@ -296,7 +299,7 @@ final class DateGestures {
   void drag(LocalDate day, double minutes, boolean fine) {
     Move move = hold.move;
     long days = ChronoUnit.DAYS.between(move.day, day);
-    int step = fine ? Slot.FINE_STEP : Slot.STEP;
+    int step = model.hours().step(fine);
     LocalDateTime end = move.from.shownEnd(model.hours().defaultLength());
     place(
         switch (hold.part) {
@@ -340,10 +343,12 @@ final class DateGestures {
       return;
     }
     long limit = move.date.lastEnd();
+    int step = model.hours().step(false);
+    LocalDateTime shownEnd = move.to.shownEnd(model.hours().defaultLength());
     place(
         end
-            ? move.to.endStepped(move.to.shownEnd(model.hours().defaultLength()), direction, limit)
-            : move.to.stepped(direction, limit));
+            ? move.to.endStepped(shownEnd, direction, step, limit)
+            : move.to.stepped(direction, step, limit));
     sayPlace();
   }
 
@@ -468,6 +473,7 @@ final class DateGestures {
       MonthGridModel value, EntryMatches matches, Optional<GridItem> selected) {
     List<GridDay> days =
         value.days().stream()
+            .filter(day -> value.isShown(day.date()))
             .map(day ->
                 new GridDay(
                     day.date(),
@@ -475,10 +481,11 @@ final class DateGestures {
                     day.items().stream().filter(item -> !item.isDeadline()).toList(),
                     day.items().stream().filter(GridItem::isDeadline).toList()))
             .toList();
-    return show(
-        new TimeGridModel(days, value.rows(), TimeGridModel.EMPTY.hours(), value.today()),
-        matches,
-        selected);
+    TimeGridModel.Hours none = TimeGridModel.EMPTY.hours();
+    TimeGridModel.Hours hours =
+        new TimeGridModel.Hours(
+            none.start(), none.end(), none.defaultLength(), none.look(), value.look().gestures());
+    return show(new TimeGridModel(days, value.rows(), hours, value.today()), matches, selected);
   }
 
   /**

@@ -134,6 +134,7 @@ import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
+import orgami.engine.preferences.CalendarPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ListPreferences.OpenIn;
 import orgami.engine.preferences.NotePeriod;
@@ -160,6 +161,7 @@ public final class Workbench {
   /** The part of the page that the entries beside the calendar take by themselves. */
   private static final double LARGEST_COLUMN = 1.0 / 3;
 
+  private static final PreferencePath DEFAULT_VIEW = PreferencePath.of("calendar", "default_view");
   private static final PreferencePath SPAN = PreferencePath.of("agenda", "default_span");
 
   /** What is made in the background, for the log. */
@@ -1015,7 +1017,13 @@ public final class Workbench {
       }
     });
     calendar.setOnDay(day -> {
-      calendar.go(Period.Kind.DAY, day);
+      calendar.go(
+          switch (state.preferences().calendar().year().clickOpens()) {
+            case DAY -> Period.Kind.DAY;
+            case WEEK -> Period.Kind.WEEK;
+            case MONTH -> Period.Kind.MONTH;
+          },
+          day);
       goAndFocus(new Calendar());
     });
   }
@@ -1382,7 +1390,10 @@ public final class Workbench {
       focusContent();
       return;
     }
-    Period.Kind kind = calendarSeen ? calendar.kind() : Period.Kind.WEEK;
+    Period.Kind kind =
+        calendarSeen
+            ? calendar.kind()
+            : Period.Kind.of(state.preferences().calendar().defaultView());
     leaveNote(
         () -> showCalendar(kind, place instanceof Day(LocalDate day) ? day : calendar.date()));
   }
@@ -1442,7 +1453,12 @@ public final class Workbench {
     keepCalendarInFrame();
     Period.Kind kind = calendar.kind();
     boolean panel = tabs && (kind == Period.Kind.DAY || kind == Period.Kind.WEEK);
-    calendar.setByLines(tabs);
+    calendar.setByLines(
+        switch (state.preferences().calendar().week().style()) {
+          case LAYOUT -> tabs;
+          case COLUMNS -> false;
+          case LINES -> true;
+        });
     calendar.grid().dayNamedAboveProperty().set(tabs);
     calendar.month().setOnOpenDay(tabs ? this::openBand : null);
     calendar.show(filter, state, window.closedEntriesProperty().get());
@@ -2012,6 +2028,17 @@ public final class Workbench {
     }
   }
 
+  /** The command for some days says how many they are. */
+  private void nameDays(int count) {
+    window
+        .commands()
+        .rename(
+            CommandId.SHOW_THREE_DAYS,
+            count == CalendarPreferences.DEFAULTS.daysCount()
+                ? messages.text("command.show-three-days")
+                : messages.text("calendar.show-days", count));
+  }
+
   private static CommandId command(Period.Kind kind) {
     return switch (kind) {
       case DAY -> CommandId.SHOW_DAY;
@@ -2074,7 +2101,7 @@ public final class Workbench {
               case DAY, WEEK, MONTH -> false;
               case THREE_DAYS, YEAR, LIST -> true;
             };
-    if (above) {
+    if (above && state.preferences().calendar().noteLine()) {
       calendarNote.show(notesInCalendar(), state);
     } else {
       calendarNote.show(Optional.empty(), state);
@@ -2904,6 +2931,7 @@ public final class Workbench {
     messages.setDates(after.preferences().dates());
     actions.follow(after);
     systemEvents.follow(after);
+    nameDays(after.preferences().calendar().daysCount());
     ready.set(after.phase() instanceof Ready);
     boolean opening = before == null || !(before.phase() instanceof Ready);
     boolean same =
@@ -3071,7 +3099,7 @@ public final class Workbench {
         calendar.go(
             window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last
                 ? last.kind()
-                : Period.Kind.of(state.preferences().agenda().defaultSpan()),
+                : firstKind(),
             state.today());
         yield new Calendar();
       }
@@ -3111,7 +3139,8 @@ public final class Workbench {
       case WindowState.ShownView(String name) -> new View(name);
       case WindowState.ShownFile(Path path) -> startsWithLast() ? pageOf(path) : new File(path);
       case WindowState.ShownCalendar around -> {
-        calendar.go(around.kind(), around.dateOn(state.today()));
+        calendar.go(
+            around.kind(), around.dateOn(state.today(), state.preferences().calendar().reopenAt()));
         yield new Calendar();
       }
       case WindowState.ShownNote note when notebook.dailyProperty().get() ->
@@ -3125,14 +3154,33 @@ public final class Workbench {
 
   /**
    * Returns what is shown while nothing is remembered: the calendar if the preferences file itself
-   * says with which span, else the first view.
+   * says with which view or span, else the first view.
    */
   private Place first() {
-    if (session.documentProperty().get().flatMap(document -> document.value(SPAN)).isEmpty()) {
+    CalendarPreferences wanted = state.preferences().calendar();
+    if (isInFile(DEFAULT_VIEW)) {
+      calendar.go(Period.Kind.of(wanted.defaultView()), state.today());
+      return new Calendar();
+    }
+    if (!isInFile(SPAN)) {
       return new Start();
     }
-    calendar.go(Period.Kind.of(state.preferences().agenda().defaultSpan()), state.today());
+    calendar.go(
+        Period.Kind.of(state.preferences().agenda().defaultSpan(), wanted.daysCount()),
+        state.today());
     return new Calendar();
+  }
+
+  /** Returns the view of a calendar that nothing remembers: that of the file, else the span. */
+  private Period.Kind firstKind() {
+    CalendarPreferences wanted = state.preferences().calendar();
+    return isInFile(DEFAULT_VIEW)
+        ? Period.Kind.of(wanted.defaultView())
+        : Period.Kind.of(state.preferences().agenda().defaultSpan(), wanted.daysCount());
+  }
+
+  private boolean isInFile(PreferencePath key) {
+    return session.documentProperty().get().flatMap(document -> document.value(key)).isPresent();
   }
 
   /** Whether something must be explained before anything else is shown. */

@@ -15,15 +15,16 @@ import orgami.app.model.ViewRows;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.CalendarMonth;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.ViewResult;
 
 /**
- * Asks for the six weeks of a month. Each day has the lines that the agenda of the engine gives for
- * it, in its order: scheduled dates, deadlines, timestamps, and every range on each of its days. As
- * in the time grid, the reminders of today are left out except those of a repeat that is due today,
+ * Asks for the weeks of a month. Each day has the lines that the agenda of the engine gives for it,
+ * in its order: scheduled dates, deadlines, timestamps, and every range on each of its days. As in
+ * the time grid, the reminders of today are left out except those of a repeat that is due today,
  * which are at its time or after the others, and so are the records of the log and the expressions
  * of the diary.
  *
@@ -74,22 +75,27 @@ public record MonthGridRequest(
     Background.requireBackground();
     LocalDate first =
         month.atDay(1).with(TemporalAdjusters.previousOrSame(preferences.agenda().weekStart()));
-    int count = MonthGridModel.WEEKS * 7;
+    MonthGridModel.Look look = MonthGridModel.Look.of(preferences);
+    int count = 7 * weeks(first, look);
     ViewResult result =
         CalendarItems.ask(
             first, first.plusDays(count - 1), filter, preferences, files, agenda, today, closed);
     // Without groups and titles, there is a line for each row of the result, in the same order.
     AgendaList list = ViewRows.whole(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
-    CalendarItems texts = new CalendarItems(messages, colors, today);
+    CalendarItems texts =
+        new CalendarItems(messages, colors, today, preferences.calendar().entries());
     List<List<GridItem>> items =
         Stream.<List<GridItem>>generate(ArrayList::new).limit(count).toList();
     for (int i = 0; i < reasons.size(); i++) {
       AgendaItem reason = reasons.get(i);
       if (CalendarItems.isOnItsDay(reason, closed)) {
         int day = (int) (reason.day().orElseThrow().toEpochDay() - first.toEpochDay());
-        // The chip has the time without its end, for which a day of a month has no room.
-        items.get(day).add(texts.line(i, (EntryRow) list.items().get(i), reason, false));
+        if (YearMonth.from(first.plusDays(day)).equals(month) || !hidesOthers(look)) {
+          // By default the chip has the time without its end, for which a day has little room.
+          boolean withEnd = look.month().showEndTime();
+          items.get(day).add(texts.line(i, (EntryRow) list.items().get(i), reason, withEnd));
+        }
       }
     }
     List<MonthDay> days = new ArrayList<>();
@@ -97,7 +103,18 @@ public record MonthGridRequest(
       items.get(i).sort(Comparator.comparing(GridItem::reason, CalendarItems.ORDER));
       days.add(new MonthDay(first.plusDays(i), items.get(i)));
     }
-    return new MonthGridModel(month, days, list, today);
+    return new MonthGridModel(month, days, list, today, look);
+  }
+
+  private static boolean hidesOthers(MonthGridModel.Look look) {
+    return look.month().otherMonths() == CalendarMonth.OtherMonths.HIDDEN;
+  }
+
+  private int weeks(LocalDate first, MonthGridModel.Look look) {
+    return switch (look.month().weeks()) {
+      case SIX -> MonthGridModel.WEEKS;
+      case NEEDED -> (int) (month.atEndOfMonth().toEpochDay() - first.toEpochDay()) / 7 + 1;
+    };
   }
 
   /** Describes the period only. */

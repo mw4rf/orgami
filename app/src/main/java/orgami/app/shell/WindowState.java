@@ -11,6 +11,7 @@ import orgami.app.controls.PaneLayout;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrders;
 import orgami.app.model.TagFilter;
+import orgami.engine.preferences.CalendarPreferences.ReopenAt;
 
 /**
  * What a window remembers. A value; {@link StateFile} keeps it between two starts.
@@ -154,8 +155,13 @@ public record WindowState(
    * @param seen the day on which it was shown
    */
   public record ShownCalendar(Period.Kind kind, LocalDate date, LocalDate seen) implements Shown {
-    LocalDate dateOn(LocalDate today) {
-      return WindowState.dateOn(today, date, seen);
+    /** Returns the date with which the calendar comes back when the window opens again. */
+    LocalDate dateOn(LocalDate today, ReopenAt wanted) {
+      return switch (wanted) {
+        case SAME_DAY -> WindowState.dateOn(today, date, seen);
+        case TODAY -> today;
+        case LAST -> date;
+      };
     }
   }
 

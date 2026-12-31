@@ -56,6 +56,20 @@ class TimelineWindowTest {
     assertEquals(Optional.of(wider(wanted, 60, 60)), window.near(true, true));
   }
 
+  @Test
+  void asManyDaysAsWantedAreAskedForAtATime() {
+    window.setDays(TimelinePeriod.STEP);
+    assertEquals(Optional.of(FIRST), window.wanted());
+
+    window.setDays(10);
+    // Those that are there were asked for with the other number.
+    assertEquals(Optional.empty(), window.wanted());
+    TimelinePeriod ten = new TimelinePeriod(TODAY.minusDays(10), TODAY.plusDays(10));
+    assertEquals(ten, window.jump(TODAY));
+    window.show(model(ten, TODAY));
+    assertEquals(Optional.of(wider(ten, 10, 10)), window.near(true, true));
+  }
+
   /** Else a workspace whose past is empty would be asked for the past forever. */
   @Test
   void whereThereIsNothingItStopsUntilTheUserGoesOn() {

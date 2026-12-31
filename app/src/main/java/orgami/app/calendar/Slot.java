@@ -18,12 +18,6 @@ import orgami.orgcore.timestamp.OrgDate;
  * @param end nothing for a time without range and for a whole day
  */
 record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
-  /** Minutes between two places of an edge. */
-  static final int STEP = 15;
-
-  /** The same for who wants it finer. */
-  static final int FINE_STEP = 5;
-
   static Slot day(LocalDate day) {
     return new Slot(day.atStartOfDay(), Optional.empty());
   }
@@ -127,8 +121,8 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
   }
 
   /** Moves by one step, to the next time that is on one, within the day. */
-  Slot stepped(int direction, long limit) {
-    LocalDateTime wanted = next(start, direction);
+  Slot stepped(int direction, int step, long limit) {
+    LocalDateTime wanted = next(start, direction, step);
     long length = length().map(Duration::toMinutes).orElse(0L);
     return wanted.toLocalDate().equals(start.toLocalDate()) && minuteOfDay(wanted) + length <= limit
         ? startingAt(wanted)
@@ -136,9 +130,9 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
   }
 
   /** Moves the end by one step. */
-  Slot endStepped(LocalDateTime shown, int direction, long limit) {
-    LocalDateTime wanted = next(shown, direction);
-    return wanted.isBefore(start.plusMinutes(STEP)) || wanted.isAfter(lastEnd(STEP, limit))
+  Slot endStepped(LocalDateTime shown, int direction, int step, long limit) {
+    LocalDateTime wanted = next(shown, direction, step);
+    return wanted.isBefore(start.plusMinutes(step)) || wanted.isAfter(lastEnd(step, limit))
         ? this
         : new Slot(start, Optional.of(wanted));
   }
@@ -160,10 +154,10 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
     return time.toLocalDate().atStartOfDay().plusMinutes(wanted);
   }
 
-  private static LocalDateTime next(LocalDateTime time, int direction) {
+  private static LocalDateTime next(LocalDateTime time, int direction, int step) {
     return direction > 0
-        ? floor(time, STEP).plusMinutes(STEP)
-        : ceiling(time, STEP).minusMinutes(STEP);
+        ? floor(time, step).plusMinutes(step)
+        : ceiling(time, step).minusMinutes(step);
   }
 
   private static LocalDateTime floor(LocalDateTime time, int step) {

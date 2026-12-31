@@ -17,6 +17,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.EventWords;
 import orgami.app.platform.SystemEvent;
 import orgami.app.theme.Tint;
+import orgami.engine.preferences.CalendarEntries;
 
 /**
  * Puts the events of the calendar of the system among the entries of a view that is ready. The
@@ -34,8 +35,17 @@ public final class SystemEventItems {
 
   private final List<SystemEvent> events;
   private final Messages messages;
+  private final CalendarEntries look;
 
   public SystemEventItems(List<SystemEvent> events, Messages messages) {
+    this(events, messages, CalendarEntries.DEFAULTS);
+  }
+
+  /**
+   * @param look what the preferences have an entry show, which an event does too
+   */
+  public SystemEventItems(List<SystemEvent> events, Messages messages, CalendarEntries look) {
+    this.look = look;
     this.events = events.stream().sorted(ORDER).toList();
     this.messages = messages;
   }
@@ -83,10 +93,16 @@ public final class SystemEventItems {
     return new MonthGridModel(
         model.month(),
         model.days().stream()
-            .map(day -> new MonthDay(day.date(), among(day.items(), day.date(), false, words)))
+            .map(day ->
+                model.isShown(day.date())
+                    ? new MonthDay(
+                        day.date(),
+                        among(day.items(), day.date(), model.look().month().showEndTime(), words))
+                    : day)
             .toList(),
         model.rows(),
-        model.today());
+        model.today(),
+        model.look());
   }
 
   /** A day that has events only is there too. */
@@ -113,7 +129,8 @@ public final class SystemEventItems {
                 new TimelineDay(day.getKey(), among(day.getValue(), day.getKey(), true, words)))
             .toList(),
         model.rows(),
-        model.today());
+        model.today(),
+        model.gestures());
   }
 
   private static SystemEvent eventOf(GridItem item) {
@@ -181,7 +198,7 @@ public final class SystemEventItems {
         .collect(Collectors.joining(" "));
   }
 
-  private static GridItem item(
+  private GridItem item(
       int index, SystemEvent event, LocalDate day, String time, EventWords words) {
     return new GridItem(
         FIRST_RANK + index,
@@ -190,7 +207,8 @@ public final class SystemEventItems {
         words.title(event),
         Tint.of(event.color(), Tint.NEUTRAL),
         time,
-        words.description(event));
+        words.description(event),
+        look);
   }
 
   /** Says how much there is on a day: an event is not counted as an entry. */

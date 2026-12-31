@@ -14,6 +14,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /** Where a drag and a key take a time. */
 class SlotTest {
+  private static final int STEP = 15;
+  private static final int FINE_STEP = 5;
   private static final LocalDate DAY = LocalDate.of(2026, 3, 2);
   private static final long ONE_STAMP = 30 * 60 - 1;
 
@@ -49,21 +51,21 @@ class SlotTest {
     "9:00-23:00, 840, 15:45-29:45",
   })
   void theTimeThatResultsSnaps(String from, double minutes, String to) {
-    assertEquals(slot(to), slot(from).moved(DAY, 0, minutes, Slot.STEP, ONE_STAMP));
+    assertEquals(slot(to), slot(from).moved(DAY, 0, minutes, STEP, ONE_STAMP));
   }
 
   @Test
   void withTheFinerStepItSnapsToFiveMinutes() {
-    assertEquals(slot("10:20"), slot("10:05").moved(DAY, 0, 14, Slot.FINE_STEP, ONE_STAMP));
-    assertEquals(slot("10:05"), slot("10:05").moved(DAY, 0, 2, Slot.FINE_STEP, ONE_STAMP));
+    assertEquals(slot("10:20"), slot("10:05").moved(DAY, 0, 14, FINE_STEP, ONE_STAMP));
+    assertEquals(slot("10:05"), slot("10:05").moved(DAY, 0, 2, FINE_STEP, ONE_STAMP));
   }
 
   @Test
   void anotherDayKeepsTheTime() {
     Slot from = slot("23:50-24:20");
 
-    assertEquals(from.plusDays(3), from.moved(DAY, 3, 5, Slot.STEP, ONE_STAMP));
-    assertEquals(from.plusDays(-2), from.moved(DAY, -2, -7, Slot.STEP, ONE_STAMP));
+    assertEquals(from.plusDays(3), from.moved(DAY, 3, 5, STEP, ONE_STAMP));
+    assertEquals(from.plusDays(-2), from.moved(DAY, -2, -7, STEP, ONE_STAMP));
   }
 
   /** What is held is the part after midnight: it is the end that stays in the day. */
@@ -72,9 +74,9 @@ class SlotTest {
     LocalDate next = DAY.plusDays(1);
     Slot night = slot("22:00-30:30");
 
-    assertEquals(slot("24:15-32:45"), night.moved(next, 0, 135, Slot.STEP, Integer.MAX_VALUE));
-    assertEquals(slot("15:45-24:15"), night.moved(next, 0, -900, Slot.STEP, Integer.MAX_VALUE));
-    assertEquals(slot("39:30-48:00"), night.moved(next, 0, 1400, Slot.STEP, Integer.MAX_VALUE));
+    assertEquals(slot("24:15-32:45"), night.moved(next, 0, 135, STEP, Integer.MAX_VALUE));
+    assertEquals(slot("15:45-24:15"), night.moved(next, 0, -900, STEP, Integer.MAX_VALUE));
+    assertEquals(slot("39:30-48:00"), night.moved(next, 0, 1400, STEP, Integer.MAX_VALUE));
   }
 
   @ParameterizedTest
@@ -91,16 +93,15 @@ class SlotTest {
   void theEndSnapsToo(String from, double minutes, String to) {
     Slot slot = slot(from);
 
-    assertEquals(slot(to), slot.withEnd(slot.shownEnd(60), DAY, minutes, Slot.STEP, ONE_STAMP));
+    assertEquals(slot(to), slot.withEnd(slot.shownEnd(60), DAY, minutes, STEP, ONE_STAMP));
   }
 
   @Test
   void anEndMakesARangeOfATime() {
     Slot slot = slot("9:00");
 
-    assertEquals(
-        slot("9:00-10:30"), slot.withEnd(slot.shownEnd(60), DAY, 30, Slot.STEP, ONE_STAMP));
-    assertEquals(slot, slot.withEnd(slot.shownEnd(60), DAY, 3, Slot.STEP, ONE_STAMP));
+    assertEquals(slot("9:00-10:30"), slot.withEnd(slot.shownEnd(60), DAY, 30, STEP, ONE_STAMP));
+    assertEquals(slot, slot.withEnd(slot.shownEnd(60), DAY, 3, STEP, ONE_STAMP));
     assertEquals(time("24:00"), slot("23:30").shownEnd(60));
   }
 
@@ -109,10 +110,10 @@ class SlotTest {
     Slot one = slot("22:00-26:00");
     LocalDate next = DAY.plusDays(1);
 
-    assertEquals(slot("22:00-29:45"), one.withEnd(time("26:00"), next, 900, Slot.STEP, ONE_STAMP));
-    assertEquals(slot("22:00-24:00"), one.withEnd(time("26:00"), next, -900, Slot.STEP, ONE_STAMP));
+    assertEquals(slot("22:00-29:45"), one.withEnd(time("26:00"), next, 900, STEP, ONE_STAMP));
+    assertEquals(slot("22:00-24:00"), one.withEnd(time("26:00"), next, -900, STEP, ONE_STAMP));
     assertEquals(
-        slot("22:00-45:45"), one.withEnd(time("26:00"), next, 1300, Slot.STEP, Integer.MAX_VALUE));
+        slot("22:00-45:45"), one.withEnd(time("26:00"), next, 1300, STEP, Integer.MAX_VALUE));
   }
 
   @ParameterizedTest
@@ -125,7 +126,7 @@ class SlotTest {
     "10:05-12:00, 6, 10:05-12:00",
   })
   void theStartSnapsAndKeepsTheEnd(String from, double minutes, String to) {
-    assertEquals(slot(to), slot(from).withStart(minutes, Slot.STEP));
+    assertEquals(slot(to), slot(from).withStart(minutes, STEP));
   }
 
   @ParameterizedTest
@@ -138,7 +139,7 @@ class SlotTest {
     "15:45-29:45, 1, 15:45-29:45",
   })
   void aKeyGoesToTheNextStep(String from, int direction, String to) {
-    assertEquals(slot(to), slot(from).stepped(direction, ONE_STAMP));
+    assertEquals(slot(to), slot(from).stepped(direction, STEP, ONE_STAMP));
   }
 
   @ParameterizedTest
@@ -153,7 +154,7 @@ class SlotTest {
   void aKeyMovesTheEnd(String from, int direction, String to) {
     Slot slot = slot(from);
 
-    assertEquals(slot(to), slot.endStepped(slot.shownEnd(60), direction, ONE_STAMP));
+    assertEquals(slot(to), slot.endStepped(slot.shownEnd(60), direction, STEP, ONE_STAMP));
   }
 
   /** Whatever the distance, a range keeps its length, and what changed is on a step. */
@@ -166,7 +167,7 @@ class SlotTest {
       LocalDateTime from = DAY.atStartOfDay().plusMinutes(start);
       Slot slot = new Slot(from, Optional.of(from.plusMinutes(length)));
       double distance = random.nextInt(-2000, 2000);
-      int step = random.nextBoolean() ? Slot.STEP : Slot.FINE_STEP;
+      int step = random.nextBoolean() ? STEP : FINE_STEP;
 
       Slot moved = slot.moved(DAY, 2, distance, step, Integer.MAX_VALUE);
 
@@ -206,7 +207,7 @@ class SlotTest {
 
   @Test
   void aTimeIsTheStartOfItsStep() {
-    assertEquals(slot("9:15"), Slot.at(DAY, 9 * 60 + 29, Slot.STEP));
-    assertEquals(Optional.empty(), Slot.at(DAY, 9 * 60, Slot.STEP).when().end());
+    assertEquals(slot("9:15"), Slot.at(DAY, 9 * 60 + 29, STEP));
+    assertEquals(Optional.empty(), Slot.at(DAY, 9 * 60, STEP).when().end());
   }
 }

@@ -344,7 +344,9 @@ class PreferencesWindowTest {
       settle();
     } else {
       HeadlessFx.run(editor::chooseOther);
-      write(editor.other().orElseThrow(), value.toString().replaceFirst("^property:", ""));
+      String text =
+          value instanceof List<?> list ? asText(list).replace('\n', ' ') : value.toString();
+      write(editor.other().orElseThrow(), text.replaceFirst("^property:", ""));
     }
   }
 

@@ -100,6 +100,7 @@ final class SampleMonth {
     return preferences("[agenda]\nweek_start = \"" + day.name().toLowerCase(Locale.ROOT) + "\"\n");
   }
 
+  /** Reads preferences, which have to be right. */
   static Preferences preferences(String text) {
     return new PreferencesReader().read(text).preferences();
   }

@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import orgami.app.model.AgendaList;
+import orgami.engine.preferences.CalendarGestures;
 
 /**
  * What a timeline shows. Immutable, and made in the background by a {@link TimelineRequest}.
@@ -16,9 +17,14 @@ import orgami.app.model.AgendaList;
  * @param days those that have an entry, and today, in order
  * @param rows every entry of the days, for {@link orgami.app.model.EntryMatches#between}
  * @param today the day that is marked as such
+ * @param gestures what the mouse does
  */
 public record TimelineModel(
-    TimelinePeriod period, List<TimelineDay> days, AgendaList rows, LocalDate today) {
+    TimelinePeriod period,
+    List<TimelineDay> days,
+    AgendaList rows,
+    LocalDate today,
+    CalendarGestures gestures) {
   /** What is shown before the first model is there. */
   public static final TimelineModel EMPTY =
       new TimelineModel(
@@ -29,6 +35,12 @@ public record TimelineModel(
 
   public TimelineModel {
     days = List.copyOf(days);
+  }
+
+  /** Days where the mouse does what the preferences have by default. */
+  public TimelineModel(
+      TimelinePeriod period, List<TimelineDay> days, AgendaList rows, LocalDate today) {
+    this(period, days, rows, today, CalendarGestures.DEFAULTS);
   }
 
   /** Returns the place of the first day that is not before a day: the number of days if none is. */

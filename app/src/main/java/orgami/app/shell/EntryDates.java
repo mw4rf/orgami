@@ -156,7 +156,7 @@ final class EntryDates implements DateEditor, DatePicker {
     if (isObstructed(entries)) {
       return;
     }
-    int length = state.get().preferences().agenda().defaultEventMinutes();
+    int length = TimeBlock.addedMinutes(state.get().preferences());
     if (entries.size() > 1) {
       several.change(
           entries,
