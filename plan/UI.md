@@ -138,6 +138,11 @@ Focus                          Planner                        Strip
   field shortens first, then the choice of views goes, and the title is cut last. The
   list beside a day's note goes under it in a page narrower than 800 px × the text size.
   A list that has the keyboard without a current row shows the ring of the application.
+- With any font (M11-T05): in the strip, Previous and Next, then Today, are left to the
+  menu before a button is cut; the names of the menus come nearer, then go down to 10 px,
+  the smallest text of the interface. No part makes the content wider than the window: a
+  button name wider than its pane takes several lines, and the palette hides the keys of a
+  command before it cuts its name.
 - **Strip**: a narrow window (360 px, 300 to 520) against an edge of the screen, with its
   own remembered frame, above the other windows if `ui.strip.on_top` is set. The search
   field is a second row of the header. Lists, the day, its note, the outline, the search
