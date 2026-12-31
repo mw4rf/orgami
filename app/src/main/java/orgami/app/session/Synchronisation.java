@@ -141,10 +141,20 @@ final class Synchronisation {
   CompletionStage<Void> close() {
     if (!over.isDone()) {
       Thread running = thread;
-      CompletableFuture.delayedExecutor(LAST_CHANCE.toMillis(), TimeUnit.MILLISECONDS)
-          .execute(running::interrupt);
+      unlessOver(over, LAST_CHANCE, running::interrupt);
     }
     return over;
+  }
+
+  /**
+   * Runs something after a time, unless something else is over by then. Nothing is kept from then
+   * on: what waits here holds a thread, and with it a whole session that may be closed.
+   */
+  static void unlessOver(CompletableFuture<?> over, Duration wait, Runnable late) {
+    CompletableFuture<Void> timer = new CompletableFuture<>();
+    timer.thenRun(late);
+    timer.completeOnTimeout(null, Math.max(0, wait.toMillis()), TimeUnit.MILLISECONDS);
+    over.whenComplete((_, _) -> timer.cancel(false));
   }
 
   /** Holds the writes of the application, and measures the steps. For the thread of git. */

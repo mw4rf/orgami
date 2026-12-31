@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -739,6 +740,22 @@ class VersionsTest {
     files.close();
     assertEquals(2, commits(files.root()));
     assertFalse(ran("push"));
+  }
+
+  /** The time that quitting may take is no time to keep a session that has ended. */
+  @Test
+  void aClosedSessionIsNotKeptForTheRestOfTheTime() {
+    openQuiet("quit_seconds = 60\n");
+    WeakReference<Session> ended = new WeakReference<>(session);
+    files.close();
+    session = null;
+    HeadlessFx.waitUntil(
+        "gone",
+        Duration.ofSeconds(20),
+        () -> {
+          System.gc();
+          return ended.get() == null;
+        });
   }
 
   // --- Where git is found ------------------------------------------------------------

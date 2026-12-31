@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
@@ -469,7 +468,8 @@ final class Versions {
                 over.complete(null);
               }
             });
-    after(
+    Synchronisation.unlessOver(
+        over,
         forExchange,
         () -> {
           late.set(true);
@@ -477,12 +477,10 @@ final class Versions {
             thread.interrupt();
           }
         });
-    after(forExchange.compareTo(LAST_COMMIT) > 0 ? forExchange : LAST_COMMIT, thread::interrupt);
+    Synchronisation.unlessOver(
+        over,
+        forExchange.compareTo(LAST_COMMIT) > 0 ? forExchange : LAST_COMMIT,
+        thread::interrupt);
     return over;
-  }
-
-  private static void after(Duration wait, Runnable work) {
-    CompletableFuture.delayedExecutor(Math.max(0, wait.toMillis()), TimeUnit.MILLISECONDS)
-        .execute(work);
   }
 }
