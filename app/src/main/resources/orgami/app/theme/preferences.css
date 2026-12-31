@@ -467,3 +467,61 @@
     -fx-stroke: transparent;
     -fx-opacity: 0.22;
 }
+
+/* ---- The check of the connection ------------------------------------------------------------- */
+
+.connection {
+    -fx-spacing: 8px;
+    -fx-padding: 11px 0 0 0;
+    -fx-border-color: -og-line transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.connection-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
+.connection-line {
+    -fx-spacing: 12px;
+    -fx-padding: 9px 0 9px 0;
+    -fx-border-color: -og-line transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+/* As wide as the longest of the words, so that the texts begin at one place */
+.connection-sign-place {
+    -fx-min-width: 6.5em;
+    -fx-pref-width: 6.5em;
+}
+
+.connection-sign {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.connection-line.fails > .connection-sign-place > .connection-sign {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-notice;
+}
+
+.connection-words {
+    -fx-spacing: 3px;
+}
+
+.connection-item {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.connection-reason {
+    -fx-text-fill: -og-text;
+}
+
+.connection-fact {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.connection-details {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 0.923em;
+}

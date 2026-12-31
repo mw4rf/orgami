@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import orgami.engine.git.GitEnvironment;
 import orgami.engine.git.GitProcess;
 import orgami.engine.git.ProcessStarter;
@@ -137,6 +138,16 @@ public final class GitSync {
     } finally {
       running.remove(real);
     }
+  }
+
+  /**
+   * What runs the same git in a directory, for what is no synchronisation: the check of the
+   * connection and a new repository.
+   *
+   * @param environment where git and the agent of ssh are found
+   */
+  public Function<Path, GitProcess> runner(GitEnvironment environment) {
+    return directory -> new GitProcess(starter, directory, environment);
   }
 
   private static SyncResult refused(SyncFailure reason) {

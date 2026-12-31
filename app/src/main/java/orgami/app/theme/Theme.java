@@ -184,7 +184,8 @@ public final class Theme {
           ".source-text",
           ".page-run-code",
           ".page-fixed",
-          ".sync-message");
+          ".sync-message",
+          ".connection-details");
 
   /** What has the face of the system inside of these. */
   private static final String AMONG_MONOSPACED = ".page-caption, .diff-line:gap .diff-text";

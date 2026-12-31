@@ -25,6 +25,7 @@ import orgami.engine.preferences.PreferencePath;
  * @param palettes the names of the palettes that the user has, asked when they are offered
  * @param renameKeyword the command that gives a keyword another name in the files
  * @param setting finds what the catalogue knows of a place in the file
+ * @param connection the check of the connection with the remote
  * @param leaveForKeyword closes the window, then runs that command, which asks in the main window
  */
 record Context(
@@ -40,6 +41,7 @@ record Context(
     Supplier<List<String>> palettes,
     Command renameKeyword,
     Function<PreferencePath, Optional<Setting>> setting,
+    ConnectionSection.Source connection,
     Runnable leaveForKeyword) {
   Host host() {
     return new Host(place.get(), system);

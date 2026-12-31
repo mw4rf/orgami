@@ -16,8 +16,11 @@ import orgami.engine.preferences.ReportPreferences;
 final class SyncPages {
   private SyncPages() {}
 
+  /** The page of git, with the check of the connection. */
+  static final Page GIT = git();
+
   static List<Page> pages() {
-    return List.of(git(), history(), calendarExport(), reports());
+    return List.of(GIT, history(), calendarExport(), reports());
   }
 
   private static Page git() {
@@ -45,12 +48,15 @@ final class SyncPages {
             Field.flag("git.push", defaults.push())),
         Block.of(
             "program",
-            Field.text("git.executable", defaults.executable()),
-            Field.choice(
-                "git.environment",
-                "git-environment",
-                GitPreferences.Environment.values(),
-                defaults.environment())));
+            Part.fields(
+                Field.text("git.executable", defaults.executable()),
+                Field.choice(
+                    "git.environment",
+                    "git-environment",
+                    GitPreferences.Environment.values(),
+                    defaults.environment())),
+            Part.other(
+                context -> new ConnectionSection(context.connection(), context.messages()))));
   }
 
   private static Field rhythm(String id, GitPreferences.Rhythm fallback) {
