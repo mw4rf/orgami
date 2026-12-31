@@ -50,6 +50,11 @@ public final class WorkspaceLinks {
     return Notes.folders(content.roots(), preferences.get());
   }
 
+  /** Returns what the preferences say now of the notes and the days that links can name. */
+  public NotePreferences notes() {
+    return preferences.get();
+  }
+
   /** Returns the days that links can name, as the preferences are now. */
   public LinkedDays days(WorkspaceContent content) {
     return LinkedDays.of(preferences.get(), content.roots());

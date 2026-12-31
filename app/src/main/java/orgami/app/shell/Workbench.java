@@ -67,6 +67,7 @@ import orgami.app.journal.PageRow;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.PageView;
 import orgami.app.journal.PaneHost;
+import orgami.app.journal.UnderNote;
 import orgami.app.journal.WikiPage;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
@@ -1443,6 +1444,31 @@ public final class Workbench {
       @Override
       public boolean countsClosed() {
         return window.closedEntriesProperty().get();
+      }
+
+      @Override
+      public void open(UnderNote.Target target) {
+        switch (target) {
+          case UnderNote.Target.ToDay(LocalDate day, OptionalInt offset) ->
+              leaveNote(() -> {
+                openDayPage(day);
+                if (place.equals(new Journal(day))) {
+                  offset.ifPresent(journalPage.pane()::reveal);
+                }
+              });
+          case UnderNote.Target.ToEntry(EntryInfo entry, LocalDate day) ->
+              leaveNote(() ->
+                  CaptureForm.follow(new SelectedEntry(entry), state.content())
+                      .ifPresentOrElse(
+                          now -> showOnDay(now.info(), day), Workbench.this::showPage));
+          case UnderNote.Target.ToPlace(Path file, Optional<EntryInfo> entry, int offset) -> {
+            if (entry.isEmpty() && hasPageInWiki(file)) {
+              leaveNote(() -> openNote(file, offset));
+            } else {
+              Workbench.this.goTo(file, entry);
+            }
+          }
+        }
       }
     };
   }

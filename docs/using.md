@@ -50,8 +50,14 @@ or its category. At the right stands why the line is there: how late it is, how 
 a range, the time clocked. A flag is for a deadline. A click on the mark of a task marks it done, or opens it
 again. An open task that is under way now has a ring with a dot. An entry that is no task has a dot instead.
 
-At the right is the note of the day, or an offer to create it, and under **Links to here** what links to it.
-It stays there while you select lines. A double click on a line, or Enter, opens the page of its entry in the
+At the right is the note of the day, or an offer to create it, and under it two lists.
+**Linked to this day** has the links that name the day, the inactive dates of the day, and the places that name
+the note without a link, each with its line. A day without a note has its links and its dates too. Ten of each
+kind are shown at first; **Show all** shows the others. **On this day** has the notes of the same day of earlier
+years. A click on a row, or Enter, opens the day or the note, or shows the entry on its day. An entry without a
+date is shown in its file. `ui.journal.linked` and `ui.journal.on_this_day` choose what is listed.
+
+The note stays there while you select lines. A double click on a line, or Enter, opens the page of its entry in the
 place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
 In a narrow window the page is under the lines, and only Schedule and To do are open.
 
@@ -589,7 +595,7 @@ follows the link at the caret.
 
 With `ids.link_with_id = true`, a link uses the ID of the entry, and the entry gets one if it has none.
 Without it, orgami uses the title, as Org does. The inspector lists the places that link to the selected
-entry, or to the file. A page of the Journal and of the Wiki has them under **Links to here**.
+entry, or to the file. A page of the Wiki, and that of an entry in the Journal, has them under **Links to here**.
 
 **Mentions.** Below them, the inspector and the Wiki list the places that name the entry or the file without a link: whole words,
 whatever their letter case, of at least three letters or digits. Words in a formula, in code or in a citation
