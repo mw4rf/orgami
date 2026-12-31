@@ -55,6 +55,16 @@ otherwise it is put back. Only that
 one bundle is ever moved or deleted, and links are never followed. The bundle has the limits
 of §2: on a machine without the packaging JDK's libraries it is not self-contained.
 
+**The second launcher (M15-T03).** The image has a second launcher, `orgami-askpass`
+(`jpackage --add-launcher`), beside the first: ssh and git start it to ask a passphrase or
+a confirmation, and it passes the question to the window of orgami through a socket of the
+user's own. Its main class is `orgami.engine.askpass.Main`, which needs `java.base` alone:
+no window, no Dock icon, no JavaFX. The packaging rules check both launchers. Verified on
+macOS (it asks after 0.06 s and is not listed by the system as an application while it
+waits); on Windows and Linux the second launcher, sockets of the Unix kind on Windows and
+the single shortcut of the installer are still to verify (§7). A build that is not
+packaged uses a script of the build in the data directory instead.
+
 ## 2. Runtime image
 
 - `jlink` with the modules reported by `jdeps` for the application, plus the JavaFX modules

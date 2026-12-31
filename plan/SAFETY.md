@@ -330,6 +330,14 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   at any step leaves the folder as it was. The resolved text of an Org file is made of
   slices of the three versions and passes the gate's checks of content before it becomes
   an object. Reading a history takes no lock and changes neither a file nor the index.
+- **The questions of ssh (M15-T03).** A run of git that may ask gets a socket of its own
+  in `<data>/ask/` (a folder for the user alone, the socket too) and a random word of 256
+  bits in its environment; `store.QuestionFiles` is the only writer there and never
+  writes an Org file. A question without the word is refused and counted. The words of
+  the question and the answer are in no log and no file; the answer is given once and
+  cleared. A user who has an `SSH_ASKPASS` or a `GIT_ASKPASS` keeps it: orgami offers
+  nothing. Known: JavaFX may keep copies of what is typed in a field; the time taken to
+  answer counts in the limit of the run of git, which then ends as a run without answer.
   orgami gives git only the commands of a closed list (`M15.md`, `GitCommandsTest`): none
   throws work away or rewrites history. The text of a version is file text: in memory
   only, never logged, never in a file of orgami's.
