@@ -1343,6 +1343,11 @@ inactive_timestamps = false         # org-agenda-include-inactive-timestamps
   do not read the key. An inactive date cannot be moved in a calendar. Seen with the
   cases: the dates of a habit are sorted by the urgency of the habit, with the key or
   without.
+  In the Journal (M14-T02) an inactive date comes after everything else: it takes its
+  entry from no part and adds no line to an entry that stands in a part for another
+  reason; an entry that nothing else puts on the day is placed as by an active date. The
+  date of a line that Done lists (a stopped clock, a change of state, a note of a logbook,
+  `CLOSED`) is in no other part. The count of the day is the same with the key or without.
 
 As built (M14-T01):
 
