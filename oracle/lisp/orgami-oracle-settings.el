@@ -61,6 +61,7 @@
     (org-cycle-hide-block-startup)
     (org-src-fontify-natively)
     (org-fontify-done-headline)
+    (org-hide-leading-stars)
     (org-startup-folded)
     (org-read-date-prefer-future orgami-oracle--boolean "dates.prefer_future")
     (org-agenda-timegrid-use-ampm)

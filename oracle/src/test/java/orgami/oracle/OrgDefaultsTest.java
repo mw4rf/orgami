@@ -184,6 +184,7 @@ class OrgDefaultsTest {
     org.put("org-cycle-hide-block-startup", flag(editor.foldBlocks()));
     org.put("org-src-fontify-natively", flag(editor.highlightCode()));
     org.put("org-fontify-done-headline", flag(editor.fadeDoneHeadlines()));
+    org.put("org-hide-leading-stars", flag(editor.hideLeadingStars()));
     org.put("org-startup-folded", new Symbol(preferences.startup().folded().word()));
     org.put("org-read-date-prefer-future", flag(preferences.dates().preferFuture()));
     org.put(

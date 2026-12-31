@@ -2,7 +2,8 @@
  * The editor control, loaded by the control itself under every other stylesheet. The colours are
  * tokens of theme/orgami.css. Style classes: .line (one line of the document), .text (its runs),
  * .selection, .caret, .composed and .composed-selected (input methods), .fold-mark,
- * .picture and .picture-told (below a line). Those of Org text are below.
+ * .picture and .picture-told (below a line), .line-number (:current for that of the caret),
+ * .current-line (behind it). Those of Org text are below.
  */
 .org-editor {
     -fx-font-family: "Monospaced";
@@ -27,6 +28,12 @@
     -fx-stroke-width: 1px;
 }
 
+/* A surface that every colour of the text is readable on. */
+.org-editor .current-line { -fx-fill: -og-hover; }
+
+.org-editor .line-number { -fx-fill: -og-text-faint; }
+.org-editor .line-number:current { -fx-fill: -og-text; }
+
 /* Over the character, which stays readable. */
 .org-editor .caret:block { -fx-opacity: 0.45; }
 
@@ -50,6 +57,8 @@
 .org-editor .org-block-line { -fx-background-color: -og-block; }
 
 .org-editor .text.org-stars { -fx-fill: -og-text-faint; }
+/* Not the colour of the background, which is not the same everywhere. */
+.org-editor .text.org-stars-hidden { -fx-fill: transparent; }
 .org-editor .text.org-todo { -fx-fill: -og-open; }
 .org-editor .text.org-done { -fx-fill: -og-done; }
 .org-editor .text.org-priority { -fx-fill: -og-orange; }

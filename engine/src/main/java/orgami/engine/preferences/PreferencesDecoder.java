@@ -1279,7 +1279,8 @@ final class PreferencesDecoder {
         in.flag("links_here", defaults.linksHere()),
         in.word("sections", defaults.sections(), PagePreferences.Sections.values()),
         in.has("facts") ? in.words("facts", PagePreferences.Fact.values()) : defaults.facts(),
-        in.flag("keep_line_breaks", defaults.keepLineBreaks()));
+        in.flag("keep_line_breaks", defaults.keepLineBreaks()),
+        in.whole("text_width", defaults.textWidth(), 0, 200));
   }
 
   private static JournalPreferences journal(TableReader in) {
@@ -1320,6 +1321,16 @@ final class PreferencesDecoder {
         in.flag("fade_done_headlines", defaults.fadeDoneHeadlines()),
         in.flag("level_colors", defaults.levelColors()),
         in.word("search_case", defaults.searchCase(), EditorPreferences.SearchCase.values()),
-        in.flag("kills_to_clipboard", defaults.killsToClipboard()));
+        in.flag("kills_to_clipboard", defaults.killsToClipboard()),
+        in.whole("text_width", defaults.textWidth(), 0, 400),
+        in.flag("highlight_current_line", defaults.highlightCurrentLine()),
+        in.word("line_numbers", defaults.lineNumbers(), EditorPreferences.LineNumbers.values()),
+        in.flag("auto_pair", defaults.autoPair()),
+        in.flag("hide_leading_stars", defaults.hideLeadingStars()),
+        in.word(
+            "enter_on_empty_item",
+            defaults.enterOnEmptyItem(),
+            EditorPreferences.EmptyItem.values()),
+        in.whole("autosave_seconds", defaults.autosaveSeconds(), 0, 600));
   }
 }

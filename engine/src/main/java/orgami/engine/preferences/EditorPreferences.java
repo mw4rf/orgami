@@ -23,6 +23,13 @@ package orgami.engine.preferences;
  * @param levelColors whether each level of headlines has its colour
  * @param searchCase of the search of the Emacs and Vim key maps
  * @param killsToClipboard whether what the Emacs and Vim key maps take is on the clipboard too
+ * @param textWidth how many characters wide the text is at most, in the middle; 0 for all the width
+ * @param highlightCurrentLine whether the line of the caret has another background
+ * @param lineNumbers the numbers beside the lines
+ * @param autoPair whether an opening bracket or quotation mark brings the closing one
+ * @param hideLeadingStars whether only the last star of a headline is seen
+ * @param enterOnEmptyItem what Enter does in an item without text, if it continues lists
+ * @param autosaveSeconds how long after the last change the text is saved; 0 for never
  */
 public record EditorPreferences(
     Keymap keymap,
@@ -45,7 +52,14 @@ public record EditorPreferences(
     boolean fadeDoneHeadlines,
     boolean levelColors,
     SearchCase searchCase,
-    boolean killsToClipboard) {
+    boolean killsToClipboard,
+    int textWidth,
+    boolean highlightCurrentLine,
+    LineNumbers lineNumbers,
+    boolean autoPair,
+    boolean hideLeadingStars,
+    EmptyItem enterOnEmptyItem,
+    int autosaveSeconds) {
   public static final EditorPreferences DEFAULTS =
       new EditorPreferences(
           Keymap.MACOS,
@@ -68,7 +82,14 @@ public record EditorPreferences(
           true,
           true,
           SearchCase.SMART,
-          true);
+          true,
+          0,
+          false,
+          LineNumbers.OFF,
+          false,
+          false,
+          EmptyItem.NEWLINE,
+          0);
 
   /** The key bindings of the note editor (DEC-032). */
   public enum Keymap implements PreferenceWord {
@@ -153,6 +174,43 @@ public record EditorPreferences(
     private final String word;
 
     SearchCase(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** The numbers beside the lines, which are those of the file. */
+  public enum LineNumbers implements PreferenceWord {
+    OFF("off"),
+    ABSOLUTE("absolute"),
+    /** How far each line is from that of the caret, which has its own number. */
+    RELATIVE("relative");
+
+    private final String word;
+
+    LineNumbers(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** What Enter does in an item of a list that has no text. */
+  public enum EmptyItem implements PreferenceWord {
+    NEWLINE("newline"),
+    /** The item goes out one level, and at the first one the list ends. */
+    END_LIST("end-list");
+
+    private final String word;
+
+    EmptyItem(String word) {
       this.word = word;
     }
 

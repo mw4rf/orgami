@@ -9,11 +9,12 @@ import java.util.List;
  * @param sections how the sections are when a page is opened
  * @param facts what is said of an entry with its title; the order has no meaning
  * @param keepLineBreaks whether the lines of a paragraph end where they do in the file
+ * @param textWidth how wide the page is at most, in the middle, in ems; 0 for all the width
  */
 public record PagePreferences(
-    boolean linksHere, Sections sections, List<Fact> facts, boolean keepLineBreaks) {
+    boolean linksHere, Sections sections, List<Fact> facts, boolean keepLineBreaks, int textWidth) {
   public static final PagePreferences DEFAULTS =
-      new PagePreferences(true, Sections.OPEN, List.of(Fact.values()), false);
+      new PagePreferences(true, Sections.OPEN, List.of(Fact.values()), false, 0);
 
   public PagePreferences {
     facts = List.copyOf(facts);

@@ -121,6 +121,7 @@ final class FoundPreview extends HBox {
                           words.file(wanted),
                           () -> onGo.accept(wanted.file().file().path(), Optional.empty())),
                       new Where(title, () -> onOpen.accept(wanted))));
+          page.textWidthProperty().set(of.preferences().ui().page().textWidth());
           page.setContent(content);
         },
         failure -> LOG.error("A result could not be shown: {0}", LogValue.type(failure)));

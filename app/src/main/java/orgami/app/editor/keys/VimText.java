@@ -2,6 +2,7 @@ package orgami.app.editor.keys;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 import orgami.app.editor.keys.VimMotion.Reach;
 import orgami.app.editor.keys.VimMotion.Target;
 import orgami.app.editor.keys.VimMotion.Use;
@@ -16,9 +17,14 @@ import orgami.app.editor.text.TextPoint;
  */
 final class VimText {
   private final TextDocument document;
+  private final IntUnaryOperator lines;
 
-  VimText(TextDocument document) {
+  /**
+   * @param lines the line that has a number, from 1
+   */
+  VimText(TextDocument document, IntUnaryOperator lines) {
     this.document = document;
+    this.lines = lines;
   }
 
   // Characters
@@ -129,8 +135,9 @@ final class VimText {
       case "0" -> (at, count, use) -> Target.exclusive(new TextPoint(at.line(), 0));
       case "^" -> (at, count, use) -> Target.exclusive(firstText(at.line()));
       case "$" -> this::lineEnd;
-      case "G" -> (at, count, use) -> line(count == 0 ? Lines.last(document) : count - 1);
-      case "gg" -> (at, count, use) -> line(times(count) - 1);
+      case "G" ->
+          (at, count, use) -> line(count == 0 ? Lines.last(document) : lines.applyAsInt(count));
+      case "gg" -> (at, count, use) -> line(count == 0 ? 0 : lines.applyAsInt(count));
       case "{" -> (at, count, use) -> paragraph(at, times(count), false);
       case "}" -> (at, count, use) -> paragraph(at, times(count), true);
       default -> null;

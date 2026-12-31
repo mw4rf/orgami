@@ -456,7 +456,8 @@ class PreferencesReaderTest {
                     false,
                     PagePreferences.Sections.STARTUP,
                     List.of(PagePreferences.Fact.STATE, PagePreferences.Fact.DATES),
-                    true),
+                    true,
+                    45),
                 new JournalPreferences(
                     List.of(JournalPreferences.Part.TO_DO, JournalPreferences.Part.SCHEDULE),
                     JournalPreferences.LineDetail.CATEGORY)),
@@ -481,7 +482,14 @@ class PreferencesReaderTest {
                 false,
                 false,
                 EditorPreferences.SearchCase.EXACT,
-                false),
+                false,
+                80,
+                true,
+                EditorPreferences.LineNumbers.RELATIVE,
+                true,
+                true,
+                EditorPreferences.EmptyItem.END_LIST,
+                30),
             new DiagnosticPreferences(
                 List.of("GARDEN", "ÉTÉ"), List.of("unknown-tag", "diary-expression")),
             Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));

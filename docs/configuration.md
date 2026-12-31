@@ -617,6 +617,7 @@ Without a rule there are none.
 | `ui.page.sections` | `"open"` or `"startup"`, `"open"` | How the sections of a page are when it is opened. `"startup"`: folded as the line `#+STARTUP:` of the file says, or else `startup.folded`. The text of a section that has others stays in sight where these are shown |
 | `ui.page.facts` | list among `"state"`, `"priority"`, `"tags"` and `"dates"`, `["state", "priority", "tags", "dates"]` | What a page says of an entry with its title. One that is left out is not shown; their order does not change |
 | `ui.page.keep_line_breaks` | true or false, `false` | End the lines of a paragraph where they end in the file. Without it a paragraph goes on to the edge of the page |
+| `ui.page.text_width` | whole number from 0 to 200, `0` | How wide the text of a page is at most, in the middle, in ems: the size of its letters. `0`: all the width |
 | `ui.journal.parts` | list among `"schedule"` and `"to-do"`, each at most once and at least one; `["schedule", "to-do"]` | What a day of the Journal lists, in this order: what has a time with the events of the calendar, and the other entries. One that is left out is not shown |
 | `ui.journal.line_detail` | `"place"`, `"category"` or `"none"`, `"place"` | What is under the title of a line that has a time: the heading above the entry, or its category if there is none; always the category; or nothing |
 | `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
@@ -640,6 +641,13 @@ Without a rule there are none.
 | `editor.level_colors` | true or false, `true` | Give each level of headings its colour |
 | `editor.search_case` | `"smart"`, `"ignore"` or `"exact"`, `"smart"` | Whether capital letters count in the searches of the Emacs and Vim keys. `"smart"`: only if what is searched has one |
 | `editor.kills_to_clipboard` | true or false, `true` | What the Emacs and Vim keys cut or copy goes on the clipboard too, and they paste what is there. Without it the two are apart |
+| `editor.text_width` | whole number from 0 to 400, `0` | How many characters wide the text is at most, in the middle of the note editor. `0`: all the width. The file is not changed. Without `editor.wrap` it has no effect |
+| `editor.highlight_current_line` | true or false, `false` | Give the line of the caret another background, while the editor has the keyboard and nothing is selected |
+| `editor.line_numbers` | `"off"`, `"absolute"` or `"relative"`, `"off"` | Number the lines in the margin, as they are numbered in the file, also where only an entry of it is shown. `"relative"`: how far each line is from that of the caret, which shows its own number |
+| `editor.auto_pair` | true or false, `false` | An opening `(`, `[`, `{` or `"` brings the closing one, or goes around what is selected; the closing one that is typed is then passed over, and Backspace between the two deletes both. Nothing is added before a letter, a digit or the same character, nor for `"` after a letter or a digit or to end a quotation. In the Vim keys, while text is typed |
+| `editor.hide_leading_stars` | true or false, `false` | Show only the last star of a heading. The others keep their place in the text |
+| `editor.enter_on_empty_item` | `"newline"` or `"end-list"`, `"newline"` | What Enter does in an item of a list without text. `"end-list"`: it goes out one level, and at the first level it goes and the list ends. Without `editor.continue_lists` it has no effect |
+| `editor.autosave_seconds` | whole number from 0 to 600, `0` | Save a note this many seconds after the last change. `0`: only when the note or the window is left, or with Save |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
 | `diagnostics.off` | list of kinds, `[]` | The kinds of notices that are not looked for: `"setup-file-ignored"`, `"probable-keyword"`, `"invalid-property"`, `"duplicate-id"`, `"unknown-tag"`, `"planning-in-body"`, `"planning-letter-case"`, `"priority-letter-case"`, `"day-name-mismatch"`, `"diary-expression"`, `"unreadable-habit"`, `"tag-expression"`, `"group-contains-itself"`. The problems of the preferences, and what orgami refused, always show |
 | `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
@@ -847,6 +855,7 @@ and orgami write the same change in two different ways.
 | `org-mouse-1-follows-link` | `editor.click_follows_link`, without a delay |
 | `org-src-fontify-natively` | `editor.highlight_code` |
 | `org-fontify-done-headline` | `editor.fade_done_headlines` |
+| `org-hide-leading-stars` | `editor.hide_leading_stars` |
 | `org-link-file-path-type` | `links.file_paths`; `adaptive`, the default of Org, has no value here |
 
 ## The Org variables left at their default

@@ -8,8 +8,10 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -73,6 +75,7 @@ public final class PageView extends Control {
       new SimpleObjectProperty<>(this, "where", List.of());
   private final StringProperty when = new SimpleStringProperty(this, "when", "");
   private final StringProperty lineForTitle = new SimpleStringProperty(this, "lineForTitle", "");
+  private final IntegerProperty textWidth = new SimpleIntegerProperty(this, "textWidth");
   private final BooleanProperty boxesDisabled = new SimpleBooleanProperty(this, "boxesDisabled");
   private final BooleanProperty editOffered = new SimpleBooleanProperty(this, "editOffered", true);
   private final Set<String> folded = new HashSet<>();
@@ -116,6 +119,19 @@ public final class PageView extends Control {
   /** A line that is drawn in the place of the title, in the size of the text; empty for none. */
   StringProperty lineForTitleProperty() {
     return lineForTitle;
+  }
+
+  /**
+   * How wide the text is at most, in ems of its own size; 0 for the whole width. A narrower text is
+   * in the middle.
+   */
+  public IntegerProperty textWidthProperty() {
+    return textWidth;
+  }
+
+  /** What is free on each side of the text in a page of some width, besides its own margins. */
+  double sideOf(double width) {
+    return getSkin() instanceof PageSkin skin ? skin.sideOf(width) : 0;
   }
 
   /** Whether the boxes are shown and cannot be checked, as in a preview or a read-only file. */

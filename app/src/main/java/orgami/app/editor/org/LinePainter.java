@@ -172,6 +172,11 @@ final class LinePainter {
       case WHITESPACE, TRAILING_WHITESPACE, LINE_END, BYTE_ORDER_MARK -> {}
       case TITLE -> ranges.addWithin(title((HeadlineLine) parent), part.start(), part.end());
       case TERM -> addInline(ranges, part, List.of(OrgStyles.TERM));
+      case STARS -> {
+        int last = preferences.hideLeadingStars() ? token.span().end() - 1 : part.start();
+        add(ranges, new Span(part.start(), last), List.of(OrgStyles.STARS, OrgStyles.STARS_HIDDEN));
+        add(ranges, new Span(last, part.end()), List.of(OrgStyles.STARS));
+      }
       case TEXT -> {
         switch (parent) {
           case Block block -> paintContents(token, block, line, part, ranges);
