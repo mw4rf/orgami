@@ -228,6 +228,12 @@ public final class PreferencesWindow {
     stage.requestFocus();
   }
 
+  /** Shows the window at the page of the notes of weeks, months and years. */
+  public void showPeriodicNotes() {
+    show();
+    navigation.show(Catalog.page("notes/periodic"));
+  }
+
   /**
    * Leaves the field that is written in, then hides the window once the file has answered: a text
    * that is typed is written if the file is valid with it, and else dropped, as are the values that

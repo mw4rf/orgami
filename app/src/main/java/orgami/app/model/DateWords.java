@@ -107,6 +107,37 @@ public final class DateWords {
     return messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));
   }
 
+  /**
+   * Returns the days from one to another as a part of a sentence, such as {@code 30 November to 6
+   * December 2026}, then a shorter form. What both have in common is said once.
+   */
+  public List<String> ranges(LocalDate first, LocalDate last) {
+    if (asked.format() != DatePreferences.Format.TEXT) {
+      return List.of(
+          messages.text("date.from-to", dayMonthAndYear(first), dayMonthAndYear(last)),
+          messages.text("calendar.window.days", dayAndMonth(first), dayAndMonth(last)));
+    }
+    return Stream.of("month.", "month.short.")
+        .map(months -> {
+          String month = messages.text(months + first.getMonthValue());
+          String start =
+              first.getYear() != last.getYear()
+                  ? messages.text("date.short-year", number(first), month, year(first))
+                  : first.getMonth() != last.getMonth()
+                      ? messages.text("date.short", number(first), month)
+                      : number(first);
+          return messages.text(
+              "date.from-to",
+              start,
+              messages.text(
+                  "date.short-year",
+                  number(last),
+                  messages.text(months + last.getMonthValue()),
+                  year(last)));
+        })
+        .toList();
+  }
+
   /** Names the note of a day: with the month in full, and the year if it is not the present one. */
   public String journal(LocalDate day) {
     if (asked.format() != DatePreferences.Format.TEXT) {

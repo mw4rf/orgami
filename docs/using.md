@@ -75,7 +75,23 @@ A double click on a line, or Enter, opens the page of its entry in the
 place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
 In a narrow window the page is under the lines, and only Schedule and To do are open.
 
-**All**, at the left of the week, shows the days one under another: every day that has a note, each with its
+**Week**, **Month** and **Year**, at the left of the week, show a longer time in the same way. The row at the top
+then has the weeks, the months or the years around the one that is shown, and **Previous**, **Next** and **Go to
+Today** go by them. Under it, at the left, is what the period has: how many tasks are done of how many, the time
+that was clocked, then a row for each day of the week, each week of the month or each month of the year, with its
+own figures, the holidays, a dot for entries and a turned corner for a note. A click on a row, or Enter, goes to
+that day, week or month; **View > Back** returns.
+
+Under the rows are the properties of `notes.daily.properties`, added up over the days that have a value: the total
+and the mean of numbers and durations, and for others on how many days there is one. Without such properties there
+is no table.
+
+At the right is the note of the week, the month or the year, read and written as the note of a day is, or an offer
+to create it. Notes of periods are off at first: the page then says so, and a button opens the preferences where you
+turn them on. Under the note are the days of the period that have one, one under another. The note of a week is that
+of the week from Monday to Sunday, also if your weeks start on another day; the page then says which one it is.
+
+**All** shows the days one under another: every day that has a note, each with its
 date, how many of its tasks are done, the time that was clocked, and its note. Today is there too, without a
 note as well. `ui.journal.stream_order` says whether the newest or the oldest day comes first. Boxes are
 checked there and links followed. A click in a text opens the day with the caret at that place, the pencil at

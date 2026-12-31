@@ -47,6 +47,16 @@ interface RowLevel {
     return true;
   }
 
+  /** Whether the first and the last cell may be left out where even the shortest names are cut. */
+  default boolean isTrimmed() {
+    return false;
+  }
+
+  /** Whether what is said of a cell is shown at the pointer too, as its name does not say it. */
+  default boolean isExplained() {
+    return false;
+  }
+
   /** What the keys do, for a screen reader. */
   String help();
 }

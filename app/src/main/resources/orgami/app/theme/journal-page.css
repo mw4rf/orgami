@@ -663,3 +663,142 @@
     -fx-background-insets: 0 -8px 0 -8px;
     -fx-padding: 4px 0 4px 0;
 }
+
+/* ---- A week, a month, a year ------------------------------------------------------------------ */
+
+.period-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 10px;
+    -fx-padding: 14px 14px 6px 20px;
+}
+
+.period-name {
+    -fx-font-size: 2.133em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+}
+
+.period-detail {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-note-week {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 14px 8px 20px;
+}
+
+/* The note is under the rows: the head is a row. */
+.period-column:stacked > .period-head {
+    -fx-alignment: baseline-left;
+    -fx-padding: 4px 14px 4px 20px;
+}
+
+.period-column:stacked .period-name {
+    -fx-font-size: 1.6em;
+}
+
+.period-column:stacked .day-column-summary {
+    -fx-padding: 0;
+}
+
+.period-content {
+    -fx-background-color: -og-surface;
+    -fx-spacing: 14px;
+    -fx-padding: 8px 8px 16px 8px;
+}
+
+.period-rows {
+    -fx-spacing: 1px;
+}
+
+.period-row {
+    -fx-padding: 4px 10px 4px 10px;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.period-row:hover {
+    -fx-background-color: -og-hover;
+}
+
+.period-rows:focus-visible > .period-row:selected {
+    -fx-border-color: -og-focus;
+}
+
+.period-row-name {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-text;
+}
+
+.period-row:today > .period-row-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+}
+
+.period-row-names {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 0 2px 0;
+}
+
+.period-row-figure {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+/* The number of a day, with room for its marks: that of a day of a week by its name, and those of
+   the days of a week in a row under it. */
+.period-day {
+    -fx-pref-width: 2.133em;
+    -fx-padding: 3px 0 6px 0;
+}
+
+.period-day-number {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-day:today > .period-day-number {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: true;
+}
+
+.period-table {
+    -fx-hgap: 14px;
+    -fx-vgap: 4px;
+    -fx-padding: 0 12px 0 12px;
+}
+
+.period-table-head {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-table-name, .period-table-figure {
+    -fx-text-fill: -og-text;
+}
+
+.period-table-days {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-table-out {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-notice;
+}
+
+/* The days are under it as wide as their own page: the line is that of the title. */
+.period-days-title {
+    -fx-border-color: -og-line-strong transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-border-insets: 8px 28px 0 28px;
+    -fx-padding: 10px 0 2px 0;
+}

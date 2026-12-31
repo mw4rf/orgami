@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
 import javafx.scene.AccessibleAction;
@@ -29,6 +30,7 @@ import orgami.app.controls.DaySigns;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DayMarks;
 import orgami.app.theme.Icon;
+import orgami.engine.preferences.NotePeriod;
 
 /**
  * The row over the page of the Journal: the choice of the level, if there is one, then the cells of
@@ -37,8 +39,9 @@ import orgami.app.theme.Icon;
  * and the marks of the small month. The cells are one stop for the Tab key: Left and Right choose
  * one, Page Up and Page Down go by a row, Home goes to today.
  *
- * <p>No name is cut: where the cells have no room, the word of the button that goes to today is a
- * shorter one, then all their names are.
+ * <p>No name is cut: where the cells have no room, the levels are in a menu, then the word of the
+ * button that goes to today is a shorter one, then all their names are. Whether there is the menu
+ * depends on the width alone, not on the level.
  */
 final class WeekRow extends HBox {
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
@@ -68,6 +71,11 @@ final class WeekRow extends HBox {
 
   /** The room that the widest cell takes in each form, in {@link #measured}. */
   private final List<Double> widest = new ArrayList<>();
+
+  /**
+   * What the days of a week and the shortest names of months take, with the words of the levels.
+   */
+  private double wanted;
 
   /** What the cells are; null before the first day is shown. */
   private RowLevel level;
@@ -219,12 +227,21 @@ final class WeekRow extends HBox {
     List<Node> there = getManagedChildren();
     double others = snappedLeftInset() + snappedRightInset() + (there.size() - 1) * getSpacing();
     for (Node child : there) {
-      if (child != cells && child != toToday) {
+      if (child != cells && child != toToday && child != levels) {
         others += Math.ceil(child.prefWidth(-1));
       }
     }
     double room = getWidth() - others - cells.snappedLeftInset() - cells.snappedRightInset();
+    boolean words =
+        cells.all.size() * (cells.all.getFirst().insets() + wanted)
+            <= room - levels.widthOfWords() - widthOfToday(todayWords.getLast());
+    levels.setCompact(!words);
+    room -= Math.ceil(levels.prefWidth(-1));
     Shown shown = longest(room);
+    cells.trim(
+        level.isTrimmed()
+            && cells.all.size() * (cells.all.getFirst().insets() + widest.get(shown.form()))
+                > room - widthOfToday(shown.today()));
     if (!toToday.getText().equals(shown.today())) {
       toToday.setText(shown.today());
     }
@@ -262,6 +279,15 @@ final class WeekRow extends HBox {
       return;
     }
     measured = bold;
+    wanted =
+        Stream.of(
+                    new WeekDays(messages, DayOfWeek.MONDAY).widest(0, text -> width(text, bold)),
+                    new PeriodCells(messages, NotePeriod.MONTH, DayOfWeek.MONDAY)
+                        .widest(2, text -> width(text, bold)))
+                .mapToDouble(Math::ceil)
+                .max()
+                .orElseThrow()
+            + 1;
     widest.clear();
     for (int form = 0; form < level.forms(); form++) {
       widest.add(Math.ceil(level.widest(form, text -> width(text, bold))) + 1);
@@ -281,6 +307,9 @@ final class WeekRow extends HBox {
     private RowLevel.Cell shown;
     private int form;
 
+    /** Null if there is nothing to explain. */
+    private Tooltip tooltip;
+
     CellNode() {
       getStyleClass().add("week-day");
       setAccessibleRole(AccessibleRole.BUTTON);
@@ -295,9 +324,23 @@ final class WeekRow extends HBox {
       shown = value;
       use(form);
       setAccessibleText(spoken());
+      explain(level.isExplained() ? value.spoken() : "");
       signs.show(marked(), value.day());
       pseudoClassStateChanged(SELECTED, value.current());
       pseudoClassStateChanged(TODAY, value.now());
+    }
+
+    private void explain(String text) {
+      if (!text.isEmpty() && tooltip == null) {
+        tooltip = new Tooltip();
+        Tooltip.install(this, tooltip);
+      } else if (text.isEmpty() && tooltip != null) {
+        Tooltip.uninstall(this, tooltip);
+        tooltip = null;
+      }
+      if (tooltip != null) {
+        tooltip.setText(text);
+      }
     }
 
     String spoken() {
@@ -348,6 +391,12 @@ final class WeekRow extends HBox {
       setOnKeyPressed(this::pressed);
     }
 
+    /** Leaves the first and the last one out, or not. */
+    void trim(boolean value) {
+      all.getFirst().setVisible(!value);
+      all.getLast().setVisible(!value);
+    }
+
     void show(List<RowLevel.Cell> wanted) {
       if (all.size() != wanted.size()) {
         all.clear();
@@ -392,10 +441,11 @@ final class WeekRow extends HBox {
       double width = getWidth() - left - snappedRightInset();
       double top = snappedTopInset();
       double height = getHeight() - top - snappedBottomInset();
-      for (int i = 0; i < all.size(); i++) {
-        double x = Math.round(left + i * width / all.size());
-        double end = Math.round(left + (i + 1) * width / all.size());
-        all.get(i).resizeRelocate(x, top, end - x, height);
+      List<CellNode> there = all.stream().filter(Node::isVisible).toList();
+      for (int i = 0; i < there.size(); i++) {
+        double x = Math.round(left + i * width / there.size());
+        double end = Math.round(left + (i + 1) * width / there.size());
+        there.get(i).resizeRelocate(x, top, end - x, height);
       }
     }
 

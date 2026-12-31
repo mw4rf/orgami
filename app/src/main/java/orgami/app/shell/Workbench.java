@@ -249,7 +249,7 @@ public final class Workbench {
       if (window.isAmongDays()) {
         window.journalPage.stepMonths(periods);
       } else {
-        window.goToDay(day.plusWeeks(periods));
+        window.goToDay(window.journalPage.level().step(day, periods));
       }
     }
   }
@@ -1163,7 +1163,7 @@ public final class Workbench {
               go(new Journal(to.date()));
               if (inPage && journalPage.hasPane()) {
                 journalPage.pane().focusPage();
-              } else if (inJournalPage && !journalPage.isFocusWithin()) {
+              } else if (inJournalPage && !journalPage.isFocusInSight()) {
                 // It was in what the other level has shown.
                 journalPage.focusContent();
               }
@@ -1482,6 +1482,9 @@ public final class Workbench {
       CommandId id =
           switch (level) {
             case DAY -> CommandId.SHOW_JOURNAL_DAY;
+            case WEEK -> CommandId.SHOW_JOURNAL_WEEK;
+            case MONTH -> CommandId.SHOW_JOURNAL_MONTH;
+            case YEAR -> CommandId.SHOW_JOURNAL_YEAR;
             case ALL -> CommandId.SHOW_JOURNAL_ALL;
           };
       commands.on(id, () -> showLevel(level), ready, messages.text("palette.reason.no-folder"));
@@ -1496,12 +1499,25 @@ public final class Workbench {
       focusContent();
       return;
     }
+    showLevel(
+        level,
+        () ->
+            panePlace()
+                .filter(Workbench::isJournal)
+                .flatMap(pane -> pane.date(this))
+                .orElse(state.today()));
+  }
+
+  /**
+   * Goes to the Journal on the week, the month or the year of a day, with its figures and its note.
+   */
+  public void showPeriod(NotePeriod kind, LocalDate day) {
+    showLevel(JournalLevel.of(kind), () -> day);
+  }
+
+  private void showLevel(JournalLevel level, Supplier<LocalDate> on) {
     leaveNote(() -> {
-      LocalDate day =
-          panePlace()
-              .filter(Workbench::isJournal)
-              .flatMap(pane -> pane.date(this))
-              .orElse(state.today());
+      LocalDate day = on.get();
       journalPage.selectNone();
       setLevel(level);
       go(new Journal(day));
@@ -1535,6 +1551,42 @@ public final class Workbench {
           case PageRequest.Write _ -> editNoteOf(day, OptionalInt.empty());
           case PageRequest.Fold _ -> {}
         }
+      }
+    };
+  }
+
+  private JournalPage.Periods periodOwner() {
+    return new JournalPage.Periods() {
+      @Override
+      public JournalPage.Note note(NotePeriod kind, LocalDate day, SessionState now) {
+        return notebook
+            .ofPeriod(kind, day, now)
+            .map(of -> noteOf(of, now))
+            .orElseGet(JournalPage.Note.None::new);
+      }
+
+      @Override
+      public void createNote(NotePeriod kind, LocalDate day) {
+        Place page = place;
+        notebook.createPeriod(
+            kind,
+            day,
+            () -> {
+              if (place.equals(page) && journalPage.level() == JournalLevel.of(kind)) {
+                editPage(OptionalInt.empty());
+              }
+            });
+      }
+
+      @Override
+      public void open(JournalLevel level, LocalDate day) {
+        showLevel(level, () -> day);
+      }
+
+      @Override
+      public void showSettings() {
+        showPreferences();
+        preferences.showPeriodicNotes();
       }
     };
   }
@@ -1603,6 +1655,11 @@ public final class Workbench {
       }
 
       @Override
+      public JournalPage.Periods periods() {
+        return periodOwner();
+      }
+
+      @Override
       public void open(UnderNote.Target target) {
         switch (target) {
           case UnderNote.Target.ToDay(LocalDate day, OptionalInt offset) ->
@@ -1650,7 +1707,11 @@ public final class Workbench {
     if (!notebook.dailyProperty().get()) {
       return new JournalPage.Note.None();
     }
-    return switch (notebook.ofDay(day, now).orElseThrow()) {
+    return noteOf(notebook.ofDay(day, now).orElseThrow(), now);
+  }
+
+  private static JournalPage.Note noteOf(NotebookActions.OfDay of, SessionState now) {
+    return switch (of) {
       case NotebookActions.OfDay.There there ->
           new JournalPage.Note.There(
               there
