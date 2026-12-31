@@ -24,6 +24,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Move to Trash | none | `trash-file` |
 | Show in the File Manager | none | `reveal-file` |
 | Trash… | none | `show-trash` |
+| Deleted Notes… | none | `show-deleted-notes` |
 | Copy Report | none | `copy-report` |
 | Export Report… | none | `export-report` |
 | Sync | none | `sync` |
@@ -49,6 +50,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Results: Tasks | none | `search-tasks` |
 | Results: Notes | none | `search-notes` |
 | Results: Links | none | `search-links` |
+| Results: Past | none | `search-past` |
 | Rename Tag… | none | `rename-tag` |
 | Merge Tag… | none | `merge-tag` |
 | Remove Tag… | none | `remove-tag` |

@@ -40,6 +40,7 @@ import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.MessagePane;
+import orgami.app.history.PastResults;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.SearchWords.Read;
 import orgami.app.model.EntryMatches;
@@ -66,7 +67,8 @@ import orgami.store.LogValue;
  * The search page of the journal layout (plan/UI.md §3 and §4): the field with the query, the kinds
  * of results, the results by day, the selected one as a page, and the keys. The keyboard stays in
  * the field while the arrows choose a result, as in the palette. As long as a query is not valid,
- * the results of the last valid one stay, faded. Used on the JavaFX Application Thread.
+ * the results of the last valid one stay, faded. Of the kind Past it shows what git finds, while
+ * that page and that kind are in sight only. Used on the JavaFX Application Thread.
  */
 public final class FoundPage {
   private static final Log LOG = Log.of(FoundPage.class);
@@ -81,6 +83,7 @@ public final class FoundPage {
   private final SearchField query;
   private final ListView<FoundRow> list = new ListView<>();
   private final FoundPreview preview;
+  private final PastResults past;
   private final SearchSaving saving;
   private final HBox choices = new HBox();
   private final Label count = new Label();
@@ -88,6 +91,7 @@ public final class FoundPage {
   private final StackPane message = new StackPane();
   private final Node start;
   private final Node help;
+  private final Node startOfPast;
   private final FoundPane pane;
   private final ObjectProperty<SearchKind> kind =
       new SimpleObjectProperty<>(this, "kind", SearchKind.ALL);
@@ -103,6 +107,9 @@ public final class FoundPage {
 
   /** The last valid query with what it was asked of; null before there is one. */
   private Asked asked;
+
+  /** What the window has asked for last; null before, and after a new start. */
+  private Shown shown;
 
   /** What was found for it. */
   private FoundRows found = FoundRows.NONE;
@@ -143,13 +150,30 @@ public final class FoundPage {
     }
   }
 
+  /**
+   * @param text as it was typed
+   */
+  private record Shown(String text, Filter filter, SessionState state) {
+    @Override
+    public String toString() {
+      return "Shown[length=" + text.length() + "]";
+    }
+  }
+
   /** The results with the place of the entry that was selected among them. */
   private record Answer(FoundRows rows, Optional<EntryInfo> selected) {}
 
   /**
    * @param overlay what lies over the content of the window
+   * @param past shows the kind Past
    */
-  public FoundPage(Background background, Commands commands, StackPane overlay, Messages messages) {
+  public FoundPage(
+      Background background,
+      Commands commands,
+      StackPane overlay,
+      PastResults past,
+      Messages messages) {
+    this.past = past;
     this.messages = messages;
     this.slot = background.slot();
     this.words = new SearchWords(messages);
@@ -158,6 +182,7 @@ public final class FoundPage {
     this.saving = new SearchSaving(messages, savable, this::focusField);
 
     query.setOnTyping(() -> {
+      past.stop();
       slot.cancel();
       busy = true;
       moved = false;
@@ -205,14 +230,18 @@ public final class FoundPage {
             messages.text("search.page.help.title"), messages.text("search.page.help.text"));
     this.help =
         new MessagePane(messages.text("search.help.title"), messages.text("search.help.text"));
+    this.startOfPast =
+        new MessagePane(messages.text("past.help.title"), messages.text("past.help.text"));
     message.setMouseTransparent(true);
-    StackPane results = new StackPane(list, message);
+    StackPane results = new StackPane(list, message, past);
     results.setMinSize(0, 0);
 
     this.pane = new FoundPane(query, results, preview, choices, saving, keys());
     pane.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
     preview.focusWithinProperty().addListener((_, _, _) -> showEscape());
     preview.setOnOpen(row -> onOpen.accept(row));
+    past.statusProperty().addListener((_, _, _) -> tellPast());
+    past.spokenProperty().addListener((_, _, _) -> tellPast());
     start(SearchPreferences.DEFAULTS);
   }
 
@@ -223,6 +252,7 @@ public final class FoundPage {
     all.put(CommandId.SEARCH_TASKS, SearchKind.TASKS);
     all.put(CommandId.SEARCH_NOTES, SearchKind.NOTES);
     all.put(CommandId.SEARCH_LINKS, SearchKind.LINKS);
+    all.put(CommandId.SEARCH_PAST, SearchKind.PAST);
     return all;
   }
 
@@ -329,7 +359,7 @@ public final class FoundPage {
 
   /** Whether the results are those of the query in the field, and of the files. */
   public boolean isReady() {
-    return !busy && !query.isPending();
+    return !busy && !query.isPending() && !(isPast() && past.runningProperty().get());
   }
 
   /** Whether the results could not be found; the log says why. */
@@ -341,6 +371,8 @@ public final class FoundPage {
   public void start(SearchPreferences preferences) {
     slot.cancel();
     query.stop();
+    past.clear();
+    shown = null;
     asked = null;
     found = new FoundRows("", List.of(), List.of(), found.links());
     kind.set(SearchKind.valueOf(preferences.kind().name()));
@@ -349,7 +381,13 @@ public final class FoundPage {
     busy = false;
     saving.close();
     list.getItems().clear();
+    arrange();
     showSelected();
+  }
+
+  /** The page is left: git looks for nothing more. What it has found is there when it is back. */
+  public void leave() {
+    past.stop();
   }
 
   /** Gives the keyboard to the field, with all that is in it selected. */
@@ -367,10 +405,15 @@ public final class FoundPage {
   public void show(String text, Filter filter, SessionState state) {
     query.show(text);
     slot.cancel();
+    shown = new Shown(text, filter, state);
     previews = state.preferences().search().preview();
-    keysLine.setInUse(previewKey, previews);
+    keysLine.setInUse(previewKey, previews && !isPast());
     if (query.isPending()) {
       // Another one is being typed.
+      return;
+    }
+    if (isPast()) {
+      showPast(text, state);
       return;
     }
     Read read = words.read(text);
@@ -414,6 +457,62 @@ public final class FoundPage {
           load();
         }
       }
+    }
+  }
+
+  /** The words are no query here, so none is wrong, and none makes a view. */
+  private void showPast(String text, SessionState state) {
+    busy = false;
+    wrong = false;
+    savable.set(false);
+    saving.close();
+    query.mark(Optional.empty());
+    said = new FoundWords(messages, state);
+    past.search(text, state);
+    arrange();
+    showSelected();
+    tellPast();
+  }
+
+  private boolean isPast() {
+    return kind.get() == SearchKind.PAST;
+  }
+
+  /** Has the results in sight that the kind has. */
+  private void arrange() {
+    boolean isPast = isPast();
+    past.setVisible(isPast);
+    if (isPast) {
+      list.setVisible(false);
+      boolean blank = shown == null || shown.text().isBlank();
+      message.getChildren().setAll(blank ? List.of(startOfPast) : List.of());
+      past.setVisible(!blank);
+    }
+    keysLine.setInUse(previewKey, previews && !isPast);
+  }
+
+  private void tellPast() {
+    if (isPast()) {
+      count.setText(past.statusProperty().get());
+      String spoken = past.spokenProperty().get();
+      field().setAccessibleHelp(spoken.isEmpty() ? null : spoken);
+    }
+  }
+
+  private void kindChanged(SearchKind before, SearchKind now) {
+    saving.close();
+    if (before != SearchKind.PAST && now != SearchKind.PAST) {
+      showRows(selected.get().flatMap(FoundRow::entry));
+      return;
+    }
+    if (now != SearchKind.PAST) {
+      past.stop();
+    }
+    arrange();
+    if (shown == null) {
+      showSelected();
+    } else {
+      show(shown.text(), shown.filter(), shown.state());
     }
   }
 
@@ -510,11 +609,11 @@ public final class FoundPage {
   }
 
   private void showSelected() {
-    FoundRow row = list.getSelectionModel().getSelectedItem();
+    FoundRow row = isPast() ? null : list.getSelectionModel().getSelectedItem();
     selected.set(Optional.ofNullable(row));
     preview.show(row, asked == null ? null : asked.state(), said);
     pane.setPreviewed(previews && row != null);
-    if (!wrong) {
+    if (!wrong && !isPast()) {
       // A screen reader stays in the field: it tells what Enter would open.
       field().setAccessibleHelp(row == null ? null : said.spoken(row));
     }
@@ -588,13 +687,15 @@ public final class FoundPage {
 
   private boolean takeInField(KeyCode code) {
     switch (code) {
-      case UP -> move(-1);
-      case DOWN -> move(1);
-      case PAGE_UP -> move(1 - lines());
-      case PAGE_DOWN -> move(lines() - 1);
+      case UP -> step(-1);
+      case DOWN -> step(1);
+      case PAGE_UP -> step(1 - (isPast() ? past.lines() : lines()));
+      case PAGE_DOWN -> step((isPast() ? past.lines() : lines()) - 1);
       case ENTER -> {
         query.flush();
-        if (busy) {
+        if (isPast()) {
+          past.open();
+        } else if (busy) {
           opens = true;
         } else if (!wrong) {
           open();
@@ -605,6 +706,14 @@ public final class FoundPage {
       }
     }
     return true;
+  }
+
+  private void step(int lines) {
+    if (isPast()) {
+      past.move(lines);
+    } else {
+      move(lines);
+    }
   }
 
   private void escape() {
@@ -689,10 +798,7 @@ public final class FoundPage {
     });
     kinds.getChildren().setAll(buttons);
     kinds.setMinWidth(Region.USE_PREF_SIZE);
-    kind.addListener((_, _, _) -> {
-      saving.close();
-      showRows(selected.get().flatMap(FoundRow::entry));
-    });
+    kind.addListener((_, before, now) -> kindChanged(before, now));
 
     Button save = new Button(messages.text("search.page.save"), Icon.BOOKMARK.node());
     save.getStyleClass().add("quiet-button");
@@ -759,7 +865,7 @@ public final class FoundPage {
     Query dated = new Query.Dated(DateField.ACTIVE, DateTest.Presence.ANY);
     Optional<Query> of =
         switch (kind.get()) {
-          case ALL, LINKS -> Optional.empty();
+          case ALL, LINKS, PAST -> Optional.empty();
           case AGENDA ->
               Optional.of(
                   asksFor(whole, DateField.CLOSED)

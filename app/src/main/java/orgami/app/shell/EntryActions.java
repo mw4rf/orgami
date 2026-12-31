@@ -38,6 +38,9 @@ import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.NoteSheet;
+import orgami.app.history.DeletedNotesSheet;
+import orgami.app.history.PastFolder;
+import orgami.app.history.PastTarget;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.DateMark;
@@ -96,6 +99,7 @@ import orgami.store.WriteResult;
 final class EntryActions {
   private final MainWindow window;
   private final Writer writer;
+  private final Background background;
   private final Messages messages;
   private final WriteBanners banners;
   private final InspectorPane inspector;
@@ -132,6 +136,7 @@ final class EntryActions {
       SessionState state) {
     this.window = window;
     this.writer = writer;
+    this.background = background;
     this.messages = messages;
     this.overriding = writer::submitOverriding;
     this.banners =
@@ -895,6 +900,47 @@ final class EntryActions {
     this.<Optional<Outcome>>open(
         written -> written.ifPresent(this::tell),
         close -> new BackupSheet(file, messages, banners, source, close));
+  }
+
+  /**
+   * Shows the notes that were deleted, one of which may be made again.
+   *
+   * @param found a version in a note that is gone, to be shown first
+   * @param opens opens the note that was made
+   */
+  void showDeleted(
+      PastFolder folder,
+      Path home,
+      Clock clock,
+      Optional<PastTarget.Gone> found,
+      Consumer<Path> opens) {
+    DeletedNotesSheet.Host host =
+        new DeletedNotesSheet.Host() {
+          @Override
+          public SessionState state() {
+            return state;
+          }
+
+          @Override
+          public String name(Path file) {
+            String name = FileNames.of(state.content().roots(), file);
+            return name.isEmpty() ? file.getFileName().toString() : name;
+          }
+
+          @Override
+          public void restore(Path file, WriteRequest request, Consumer<Outcome> done) {
+            writer.restore(file, request, done);
+          }
+        };
+    this.<Optional<DeletedNotesSheet.Restored>>open(
+        restored ->
+            restored.ifPresent(note -> {
+              tell(note.outcome());
+              opens.accept(note.file());
+            }),
+        close ->
+            new DeletedNotesSheet(
+                folder, background, home, messages, banners, clock, host, found, close));
   }
 
   /** Returns the key of the title of what asks a question. */
