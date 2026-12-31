@@ -23,7 +23,6 @@ import orgami.app.controls.ListFocusRing;
 import orgami.app.i18n.Messages;
 import orgami.app.work.Background;
 import orgami.engine.history.Version;
-import orgami.engine.history.VersionId;
 import orgami.engine.preferences.HistoryPreferences;
 
 /**
@@ -36,7 +35,7 @@ public final class NamedVersionsSheet extends VBox {
   private final VersionWords words;
   private final VersionLoader loader;
   private final boolean mayMark;
-  private final Consumer<VersionId> open;
+  private final Consumer<Version> open;
   private final ListView<Version> list = new ListView<>();
   private final Label state = new Label();
   private final Button show;
@@ -45,7 +44,7 @@ public final class NamedVersionsSheet extends VBox {
   /**
    * @param title what the window calls the note
    * @param mayMark whether there is a command that names a version
-   * @param finder is asked in the background
+   * @param finder is asked in the background; the sheet lists those of its versions with a name
    * @param open receives the version that the user has chosen; the sheet is still open then
    * @param close called when the user chooses none
    */
@@ -59,7 +58,7 @@ public final class NamedVersionsSheet extends VBox {
       Background background,
       LocalDate today,
       ZoneId zone,
-      Consumer<VersionId> open,
+      Consumer<Version> open,
       Runnable close) {
     this.messages = messages;
     this.words = new VersionWords(messages, today, zone);
@@ -130,7 +129,7 @@ public final class NamedVersionsSheet extends VBox {
   private void choose() {
     Version version = list.getSelectionModel().getSelectedItem();
     if (version != null) {
-      open.accept(version.id());
+      open.accept(version);
     }
   }
 

@@ -10,8 +10,9 @@ import orgami.engine.preferences.Placeholders;
 
 /**
  * Tells the commits whose subject somebody wrote from those that orgami made by itself. Git keeps
- * nothing that says it, so the subject alone does: one that the text of {@code git.commit_message}
- * could have become, whatever the day, the machine and the files, is not a name.
+ * nothing that says it, so the subject alone does, whether the commit is a {@link Commit#isMark
+ * mark} or not: one that the text of {@code git.commit_message} could have become, whatever the
+ * day, the machine and the files, is not a name.
  *
  * <p>Known limits, accepted:
  *

@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.git.Commit;
 import orgami.engine.git.Content;
 import orgami.engine.git.FileVersion;
 import orgami.engine.git.GitException;
@@ -535,9 +536,16 @@ class TimelineTest {
     return Character.isUpperCase(subject.charAt(0));
   }
 
+  /** As orgami marks a version. */
   private void markAt(Path where, int minutes, String words) throws IOException {
     repositories.git(
-        where, "commit", "--quiet", "--allow-empty", "--date=" + at(minutes), "--message=" + words);
+        where,
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "--date=" + at(minutes),
+        "--message=" + words,
+        "--message=" + Commit.MARK);
   }
 
   private static List<String> said(List<Version> versions) {
@@ -633,7 +641,54 @@ class TimelineTest {
     assertEquals(List.of("commit", "other", "Marked", "commit"), said(timeline.next(9)));
   }
 
-  /** Every commit of a repository that is kept by hand has a name; the time is for the report. */
+  /**
+   * In a repository that is kept by hand every commit has a name. The bar of a note has those that
+   * touched it and the marks of orgami; all the others are found when they are asked for.
+   */
+  @Test
+  void theCommitsMadeByHandForOtherNotesAreNotInTheBar() throws Exception {
+    int count = 300;
+    StringBuilder stream = new StringBuilder();
+    for (int i = 1; i <= count; i++) {
+      boolean touches = i == 1 || i == 100 || i == 200;
+      String message =
+          "By me " + i + (i == 150 ? "\n\nWhy.\n\nSigned-off-by: Me\n" + Commit.MARK : "") + "\n";
+      stream.append("commit refs/heads/main\nmark :").append(i);
+      stream.append("\ncommitter Test <test@example.invalid> ").append(1_600_000_000L + i * 60L);
+      stream.append(" +0000\ndata ").append(message.length()).append("\n").append(message);
+      stream.append(i > 1 ? "from :" + (i - 1) + "\n" : "");
+      stream.append("M 100644 inline ").append(touches ? NOTE : "other-" + i + ".org");
+      stream.append("\ndata 4\n").append(1000 + i).append("\n");
+    }
+    Path notes = newRepository("by-hand", "sha1");
+    fastImport(notes, input -> input.write(stream.toString().getBytes(StandardCharsets.UTF_8)));
+    markAt(notes, 0, "Marked in orgami");
+
+    long begin = System.nanoTime();
+    Timeline timeline = timeline(notes, NOTE, HistoryPreferences.DEFAULTS, TimelineTest::isWritten);
+    List<Version> versions = timeline.next(count);
+    System.out.printf(
+        "Timeline: %d versions among %d commits by hand after %d ms%n",
+        versions.size(), count, (System.nanoTime() - begin) / 1_000_000);
+    assertEquals(
+        List.of("Marked in orgami", "By me 200", "By me 150", "By me 100", "By me 1"),
+        said(versions));
+    assertEquals(List.of("1200", "1200", "1100", "1100", "1001"), texts(timeline, versions));
+
+    List<Version> all =
+        timeline(
+                notes,
+                Optional.of(open(notes)),
+                NOTE,
+                HistoryPreferences.DEFAULTS,
+                TimelineTest::isWritten,
+                Timeline.Untouched.ALL_NAMED)
+            .next(2 * count);
+    assertEquals(count + 1, all.size());
+    assertEquals(List.of("Marked in orgami", "By me 300", "By me 299"), said(all).subList(0, 3));
+  }
+
+  /** The time is for the report. */
   @Test
   void manyNamedCommitsComeInPages() throws Exception {
     int count = 3000;
@@ -647,7 +702,14 @@ class TimelineTest {
     Path notes = newRepository("many", "sha1");
     fastImport(notes, input -> input.write(stream.toString().getBytes(StandardCharsets.UTF_8)));
 
-    Timeline timeline = timeline(notes, NOTE, HistoryPreferences.DEFAULTS, TimelineTest::isWritten);
+    Timeline timeline =
+        timeline(
+            notes,
+            Optional.of(open(notes)),
+            NOTE,
+            HistoryPreferences.DEFAULTS,
+            TimelineTest::isWritten,
+            Timeline.Untouched.ALL_NAMED);
     long begin = System.nanoTime();
     assertEquals(50, timeline.next(50).size());
     long first = System.nanoTime();
@@ -727,6 +789,16 @@ class TimelineTest {
       String name,
       HistoryPreferences preferences,
       Predicate<String> isNamed) {
+    return timeline(root, repository, name, preferences, isNamed, Timeline.Untouched.MARKS);
+  }
+
+  private Timeline timeline(
+      Path root,
+      Optional<Repository> repository,
+      String name,
+      HistoryPreferences preferences,
+      Predicate<String> isNamed,
+      Timeline.Untouched untouched) {
     Timeline timeline =
         Timeline.of(
             root.resolve(name),
@@ -735,6 +807,7 @@ class TimelineTest {
             new Timeline.Settings(
                 "Test"::equals,
                 Optional.of(commit -> isNamed.test(commit.subject())),
+                untouched,
                 preferences,
                 Instant::now));
     opened.add(timeline);

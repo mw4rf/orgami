@@ -83,6 +83,7 @@ public enum GitCommand {
           "core.fsmonitor=false",
           "log.showSignature=false",
           "log.follow=false",
+          "trailer.separators=:",
           "blame.ignoreRevsFile=");
 
   /** The options that throw work away or rewrite history. */

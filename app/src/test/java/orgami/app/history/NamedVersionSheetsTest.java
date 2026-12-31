@@ -31,7 +31,6 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.git.GitException;
 import orgami.engine.history.Version;
-import orgami.engine.history.VersionId;
 import orgami.engine.preferences.HistoryPreferences;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.VersionName;
@@ -165,7 +164,7 @@ class NamedVersionSheetsTest {
   // --- The list ------------------------------------------------------------------
 
   private final FakeVersions versions = new FakeVersions();
-  private final List<VersionId> chosen = new ArrayList<>();
+  private final List<Version> chosen = new ArrayList<>();
   private NamedVersionsSheet names;
 
   private void add(String... words) {
@@ -222,7 +221,7 @@ class NamedVersionSheetsTest {
     HeadlessFx.waitUntil("list", () -> rows().getItems().size() == 2);
     HeadlessFx.awaitLayout(scene);
     HeadlessFx.type(KeyCode.DOWN, KeyCode.ENTER);
-    assertEquals(List.of(versions.versions.get(3).id()), chosen);
+    assertEquals(List.of(versions.versions.get(3)), chosen);
     HeadlessFx.run(() -> ((Button) names.lookup(".primary-button")).fire());
     assertEquals(2, chosen.size());
     assertEquals(

@@ -85,8 +85,13 @@ public final class PastView {
     record Wanted(Sight sight) implements Spot {}
   }
 
-  /** What {@link #open} asked for, until the list has the version. */
-  private record Request(VersionId version, Sight sight, Against against) {}
+  /**
+   * What {@link #open} asked for, until the list has the version.
+   *
+   * @param unlisted the version itself, to be shown also if the list has it not
+   */
+  private record Request(
+      VersionId version, Sight sight, Against against, Optional<Version> unlisted) {}
 
   /**
    * A version that was read.
@@ -340,6 +345,21 @@ public final class PastView {
    *     this version is shown
    */
   public void open(Path file, VersionId version, Sight sight, Against compared) {
+    open(file, version, sight, compared, Optional.empty());
+  }
+
+  /**
+   * As {@link #open(Path, VersionId, Sight, Against)}, for a version with a name that the bar may
+   * leave out because its commit did not touch the note. The note is shown as it was then, under
+   * the words of that version; the mark that is chosen is that of the version of the bar that it
+   * still was.
+   */
+  public void open(Path file, Version version) {
+    open(file, version.id(), new Sight.Nothing(), new Against.Before(), Optional.of(version));
+  }
+
+  private void open(
+      Path file, VersionId version, Sight sight, Against compared, Optional<Version> unlisted) {
     Objects.requireNonNull(sight);
     Objects.requireNonNull(compared);
     ready(
@@ -353,7 +373,7 @@ public final class PastView {
             goTo(sight);
             return;
           }
-          request = Optional.of(new Request(version, sight, compared));
+          request = Optional.of(new Request(version, sight, compared, unlisted));
           answer();
         });
   }
@@ -533,9 +553,9 @@ public final class PastView {
   /** The version before one of the list, if it is known by now. */
   public Optional<Version> before(Version version) {
     List<Version> all = loader.versions();
-    OptionalInt at = placeOf(all, version.id());
-    return at.isPresent() && at.getAsInt() + 1 < all.size()
-        ? Optional.of(all.get(at.getAsInt() + 1))
+    OptionalInt at = placeBefore(all, version);
+    return at.isPresent() && at.getAsInt() < all.size()
+        ? Optional.of(all.get(at.getAsInt()))
         : Optional.empty();
   }
 
@@ -600,6 +620,28 @@ public final class PastView {
         .findFirst();
   }
 
+  /**
+   * The place of the version that the note still was at one that the list leaves out: the last
+   * commit before it, or the oldest version if the dates say that there is none.
+   */
+  private static OptionalInt placeUnder(List<Version> versions, Version unlisted) {
+    return IntStream.range(0, versions.size())
+        .filter(at ->
+            at == versions.size() - 1
+                || versions.get(at).id() instanceof VersionId.Commit
+                    && !versions.get(at).instant().isAfter(unlisted.instant()))
+        .findFirst();
+  }
+
+  /**
+   * The place of the version before one, which is the size of the list for the oldest; empty if the
+   * list has neither.
+   */
+  private static OptionalInt placeBefore(List<Version> versions, Version version) {
+    OptionalInt at = placeOf(versions, version.id());
+    return at.isPresent() ? OptionalInt.of(at.getAsInt() + 1) : placeUnder(versions, version);
+  }
+
   /** One commit has one content of the note, whatever its path was then. */
   private static boolean isSame(VersionId one, VersionId other) {
     return one instanceof VersionId.Commit(String a, _)
@@ -650,11 +692,12 @@ public final class PastView {
   }
 
   private int place() {
-    return wanted
-        .map(version -> placeOf(loader.versions(), version.id()))
-        .filter(OptionalInt::isPresent)
-        .map(OptionalInt::getAsInt)
-        .orElse(VersionStrip.NOW);
+    if (wanted.isEmpty()) {
+      return VersionStrip.NOW;
+    }
+    List<Version> versions = loader.versions();
+    OptionalInt at = placeOf(versions, wanted.get().id());
+    return (at.isPresent() ? at : placeUnder(versions, wanted.get())).orElse(VersionStrip.NOW);
   }
 
   /** Goes to the version that was asked for if the list has it by now. */
@@ -665,11 +708,16 @@ public final class PastView {
     Request asked = request.get();
     List<Version> versions = loader.versions();
     OptionalInt at = placeOf(versions, asked.version());
-    if (at.isPresent()) {
+    boolean isWhole = loader.state() == VersionLoader.State.COMPLETE;
+    Optional<Version> found =
+        at.isPresent()
+            ? Optional.of(versions.get(at.getAsInt()))
+            : asked.unlisted().filter(_ -> isWhole);
+    if (found.isPresent()) {
       request = Optional.empty();
-      go(versions.get(at.getAsInt()), new Spot.Wanted(asked.sight()));
+      go(found.get(), new Spot.Wanted(asked.sight()));
       against.set(asked.against());
-    } else if (loader.state() == VersionLoader.State.COMPLETE) {
+    } else if (isWhole) {
       backToNow();
       bar.showTrouble(messages.text("history.not-found"), false);
     }
@@ -897,11 +945,11 @@ public final class PastView {
     if (versions.isEmpty() || source == null || !wanted.equals(shown.get())) {
       return;
     }
-    OptionalInt at = wanted.isEmpty() ? OptionalInt.of(-1) : placeOf(versions, wanted.get().id());
+    OptionalInt at = wanted.isEmpty() ? OptionalInt.of(0) : placeBefore(versions, wanted.get());
     if (at.isEmpty()) {
       return;
     }
-    int before = at.getAsInt() + 1;
+    int before = at.getAsInt();
     Against with = wanted.isEmpty() ? new Against.Before() : against.get();
     if (with instanceof Against.Before && before == versions.size()) {
       if (loader.state() == VersionLoader.State.COMPLETE) {

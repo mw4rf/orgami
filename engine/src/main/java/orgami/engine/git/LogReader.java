@@ -25,7 +25,15 @@ final class LogReader {
   /** What a commit begins with. A file begins with a colon. */
   private static final String COMMIT = "@";
 
-  static final String FORMAT = "--format=" + COMMIT + "%H%x00%P%x00%at%x00%an%x00%s";
+  /**
+   * The values of {@link Commit#MARK_KEY}, one on each line. Git has these options since 2.22, and
+   * orgami needs 2.27. What separates a key from its value is a setting of the user, which {@link
+   * Repository} turns off.
+   */
+  private static final String MARKS =
+      "%(trailers:key=" + Commit.MARK_KEY + ",valueonly,unfold,separator=%x0A)";
+
+  static final String FORMAT = "--format=" + COMMIT + "%H%x00%P%x00%at%x00%an%x00%s%x00" + MARKS;
 
   /** No name and no subject is as long; what is longer is not an answer of git. */
   private static final int MAX_FIELD = 4 * 1024 * 1024;
@@ -117,12 +125,14 @@ final class LogReader {
     String time = more();
     String author = more();
     String subject = more();
+    boolean isMark = more().lines().map(String::strip).anyMatch(Commit.MARK_VALUE::equals);
     return new Commit(
         id,
         parents.isEmpty() ? List.of() : List.of(parents.split(" ")),
         instant(time),
         author,
-        subject);
+        subject,
+        isMark);
   }
 
   private List<ChangedFile> files() throws IOException, GitException {

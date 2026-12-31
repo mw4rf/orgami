@@ -546,6 +546,41 @@ class RepositoryTest {
     assertEquals(4, repository.commits(_ -> true).rest().size());
   }
 
+  /** Only the trailers of a message count: neither its subject nor a paragraph before others. */
+  @Test
+  void aMarkIsKnownByTheTrailerWhoeverWroteIt() throws Exception {
+    git(here, "commit", "--quiet", "--allow-empty", "-m", "marked", "-m", Commit.MARK);
+    git(
+        here,
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "-m",
+        "by hand",
+        "-m",
+        "Some words.",
+        "-m",
+        "Signed-off-by: Ann <ann@example.invalid>\nMarked-with: another\nmarked-with:orgami");
+    git(here, "commit", "--quiet", "--allow-empty", "-m", Commit.MARK);
+    git(
+        here,
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "-m",
+        "quoted",
+        "-m",
+        Commit.MARK,
+        "-m",
+        "End.");
+    git(here, "commit", "--quiet", "--allow-empty", "-m", "x", "-m", "Marked-with: another");
+
+    Repository repository = open(here);
+    assertEquals(
+        List.of("by hand", "marked"),
+        repository.commits(Commit::isMark).rest().stream().map(Commit::subject).toList());
+  }
+
   @Test
   void theSettingsOfTheUserDoNotChangeWhatIsRead() throws Exception {
     commit(here, "a.org", "one\ntwo\n", "one");
@@ -558,6 +593,7 @@ class RepositoryTest {
             "log.showSignature=true",
             "log.follow=true",
             "log.date=relative",
+            "trailer.separators==",
             "color.ui=always",
             "diff.renames=false",
             "diff.noprefix=true",
@@ -571,13 +607,17 @@ class RepositoryTest {
             "format.pretty=oneline",
             "core.quotePath=true",
             "core.pager=false")) {
-      String[] parts = setting.split("=");
+      String[] parts = setting.split("=", 2);
       git(here, "config", parts[0], parts[1]);
     }
+    git(here, "commit", "--quiet", "--allow-empty", "-m", "a mark", "-m", Commit.MARK);
     move("a.org", "b.org", "two");
     Repositories.write(here, "new.org", "new\n");
     Repository repository = open(here);
 
+    assertEquals(
+        List.of("a mark"),
+        repository.commits(Commit::isMark).rest().stream().map(Commit::subject).toList());
     assertEquals(
         List.of("two", "changed", "one"), subjects(repository.versions(Path.of("b.org")).rest()));
     assertEquals(
@@ -585,7 +625,7 @@ class RepositoryTest {
     assertEquals(changed, repository.ages(Path.of("b.org")).orElseThrow().get(1).commit());
     RepositoryState state = repository.state(List.of(Path.of("new.org")));
     assertEquals(Map.of(Path.of("new.org"), Uncommitted.NEW), state.files());
-    assertEquals(OptionalInt.of(3), state.toSend());
+    assertEquals(OptionalInt.of(4), state.toSend());
     String first = git(here, "rev-list", "--max-parents=0", "HEAD");
     assertEquals(2, repository.changed(first).size());
   }
@@ -897,7 +937,7 @@ class RepositoryTest {
     String id = "a".repeat(40);
     String file = ":100644 100644 " + id + " " + id + " M";
     String script =
-        ("printf '@" + id + "\\0\\0000\\0Ann\\0subject\\0\\n" + file + "\\0a.org\\0'; ")
+        ("printf '@" + id + "\\0\\0000\\0Ann\\0subject\\0\\0\\n" + file + "\\0a.org\\0'; ")
             + "exec sleep 60";
     Repository repository =
         open(

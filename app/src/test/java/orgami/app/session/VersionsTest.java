@@ -50,6 +50,7 @@ import orgami.app.write.SelectedEntry;
 import orgami.engine.git.GitEnvironment;
 import orgami.engine.git.GitProcess;
 import orgami.engine.git.ProcessStarter;
+import orgami.engine.history.Timeline;
 import orgami.engine.index.WrittenPath;
 import orgami.engine.preferences.HistoryPreferences;
 import orgami.engine.sync.ConflictedFile;
@@ -1024,7 +1025,12 @@ class VersionsTest {
             where -> new GitProcess(repositories.starter(), where, GitEnvironment.inherited()),
             session.history().orElseThrow().vault());
     try (VersionSource source =
-        TimelineSource.of(clone.resolve("a.org"), access, HistoryPreferences.DEFAULTS, clock)) {
+        TimelineSource.of(
+            clone.resolve("a.org"),
+            access,
+            Timeline.Untouched.MARKS,
+            HistoryPreferences.DEFAULTS,
+            clock)) {
       return source.next(50).stream().flatMap(version -> version.name().stream()).toList();
     }
   }

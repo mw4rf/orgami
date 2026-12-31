@@ -11,6 +11,7 @@ import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -19,8 +20,9 @@ import org.junit.jupiter.api.Test;
 class LogReaderTest {
   private static final String OLD = "0".repeat(39) + "1";
   private static final String NEW = "0".repeat(39) + "2";
-  private static final String FIRST = "@1\0\0" + "7\0Ann\0one\0\n" + file("M") + "\0a.org\0";
-  private static final String SECOND = "@2\0" + "1\0" + "8\0Ann\0\0\0" + merged("MM") + "\0b.org\0";
+  private static final String FIRST = "@1\0\0" + "7\0Ann\0one\0\0\n" + file("M") + "\0a.org\0";
+  private static final String SECOND =
+      "@2\0" + "1\0" + "8\0Ann\0\0\0\0" + merged("MM") + "\0b.org\0";
 
   @Test
   void aCommitIsGivenBeforeTheNextOneIsFound() {
@@ -67,12 +69,30 @@ class LogReaderTest {
   }
 
   @Test
+  void aMarkHasTheValueOfOrgamiAmongThoseOfItsTrailer() throws Exception {
+    LogReader reader =
+        reader(
+            "@1\0\0007\0Ann\0one\0orgami\0"
+                + "@2\0\0007\0Ann\0two\0other\n orgami\0\n"
+                + file("M")
+                + "\0a.org\0"
+                + "@3\0\0007\0Ann\0orgami\0orgami too\0"
+                + "@4\0\0007\0Ann\0orgami\0\0");
+    List<Boolean> marks = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      marks.add(reader.next().orElseThrow().commit().isMark());
+    }
+    assertEquals(List.of(true, true, false, false), marks);
+    assertEquals(Optional.empty(), reader.next());
+  }
+
+  @Test
   void theBlobIsTheOneAfterTheChange() throws Exception {
     LogReader reader =
         reader(
             FIRST
                 + SECOND
-                + ("@3\0" + "2\0" + "9\0Ann\0three\0\n")
+                + ("@3\0" + "2\0" + "9\0Ann\0three\0\0\n")
                 + (file("R090") + "\0a.org\0c.org\0")
                 + (file("D").replace(NEW, "0".repeat(40)) + "\0d.org\0")
                 + (file("M").replace("100755", "160000") + "\0e\0"));

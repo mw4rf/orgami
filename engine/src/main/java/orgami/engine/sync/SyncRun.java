@@ -18,6 +18,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.git.Commit;
 import orgami.engine.git.GitProcess;
 import orgami.store.GitIndexLock;
 import orgami.store.Log;
@@ -600,10 +601,22 @@ final class SyncRun {
     end(!toCommit.isEmpty() && commit(toCommit) ? toCommit.size() : 0);
   }
 
-  /** Commits these files, or none, with the words of the user. */
+  /** Commits these files, or none, with the words of the user, and says that it is a mark. */
   private void mark(Set<String> paths, String subject) throws GitFailure {
-    // Without a path git makes an empty commit, whatever else is in the index.
-    List<String> command = List.of("commit", "--quiet", "--only", "--allow-empty", "-m", subject);
+    // Without a path git makes an empty commit, whatever else is in the index. The settings of the
+    // user could have git drop words that begin as a comment, and the trailer would take their
+    // place.
+    List<String> command =
+        List.of(
+            "commit",
+            "--quiet",
+            "--only",
+            "--allow-empty",
+            "--cleanup=whitespace",
+            "-m",
+            subject,
+            "-m",
+            Commit.MARK);
     GitProcess.Answer answer =
         paths.isEmpty()
             ? git.ask(command, List.of())
