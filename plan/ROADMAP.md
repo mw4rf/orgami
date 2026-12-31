@@ -1,7 +1,7 @@
 # ROADMAP
 
-Fourteen milestones, executed in order (DEC-027); the last four were added after version
-1.0.0 (DEC-043, DEC-044, DEC-045, DEC-046). Each has its own file with tasks, acceptance
+Fifteen milestones, executed in order (DEC-027); the last five were added after version
+1.0.0 (DEC-043, DEC-044, DEC-045, DEC-046, DEC-049). Each has its own file with tasks, acceptance
 criteria, a demo scenario and exit criteria. The first four produce no window: they build
 the engine that makes the interface safe to write.
 
@@ -21,8 +21,9 @@ the engine that makes the interface safe to write.
 | M11 | Layouts | The window by choice as one column, as a planner of the day, or as a narrow strip; the owner's rule for the interface | 4 |
 | M12 | The journal layout | A new default interface: the journal of a day, an agenda by lines, a month that opens a day, a wiki, a search page; palettes of colours | 15 |
 | M13 | Preferences | Every aspect a preference, each explained; the Preferences window with a search field, a tree of categories and titled sections | 16 |
+| M14 | The journal of a day | The Journal as a daily journal: the note of the day at the heart, the day in parts beside it, links to a day, carrying over, properties of a day, hours, the days in a row, pages for the week, the month and the year | 20 |
 
-Total: 185 tasks.
+Total: 205 tasks.
 
 ## Dependencies between milestones
 
@@ -38,6 +39,8 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - M12 depends on M11 (the arrangement of the window, the drawers) and on M10 (the page of
   a day, the notes).
 - M13 depends on M12: its keys reach every part of the window.
+- M14 depends on M13 (its keys are delivered as M13 delivers a key) and on M12 (the page
+  written in place).
 - Packaging is exercised from M0 (spike) and at the end of every milestone from M5 on; M9
   finalises it.
 
@@ -53,6 +56,8 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - End of M11: the same window in four layouts.
 - End of M12: the journal layout, the default; the former interface by choice.
 - End of M13: every aspect is a preference, found by a search and explained.
+- End of M14: the Journal is a daily journal: a note for each day at the heart of the
+  page, and everything that concerns the day beside it.
 
 ## Gates between milestones
 

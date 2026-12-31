@@ -15,7 +15,8 @@ tables. It does not need Emacs to run.
 The reference for the look and the interaction model is NotePlan on macOS: a calm, spacious
 window with a sidebar, a calendar, lists, a daily note and a note editor. Since DEC-045 the
 default window is the journal layout (`UI.md` §3): the journal of a day, an agenda and a
-wiki under three tabs.
+wiki under three tabs. Since DEC-049 the Journal is a daily journal: the note of the day
+at the heart of the page, and beside it everything that concerns the day.
 
 orgami is **not** tailored to any workflow. Like Emacs, it ships with Org's own defaults and
 lets each user declare keywords, tags, properties, views, capture templates, reminders and
@@ -59,6 +60,7 @@ real, heavily customised setup that orgami must handle through configuration alo
 | Notebook (DEC-043, version 1.1) | A page for each day; notes in folders with order, pins and recent notes; rename, move and trash of files with links that follow; mentions, images, a map of the links; habits, stuck projects, dependencies, a closed list of diary dates, sparse tree; rename and merge of tags, tag hierarchy, rename of a keyword |
 | Layouts (DEC-044, DEC-045) | The journal layout by default: the journal of a day, an agenda, a wiki, a search page; by choice the three panes, one column, a planner of the day, or a narrow strip at the edge of the screen. Palettes of colours |
 | Preferences (DEC-046) | Every aspect a preference, each with a title and an explanation; a Preferences window with a search field, a tree of categories and titled sections |
+| Daily journal (DEC-049) | The Journal as the journal of a day: the note of the day written at the heart of the page; beside it the day in parts (schedule, to do, late, deadlines ahead, under way, earlier notes, habits, done, the user's own); links to a day and what is linked to it; the same day of earlier years; carrying over; properties of a day; hours with time blocks; the days in a row; pages for the week, the month and the year |
 | Delivery | macOS application for Apple Silicon: bundled runtime, AOT cache, signed app image |
 
 The workspace covers the whole Org directory of a user: agenda files of any kind, notes and
@@ -110,7 +112,7 @@ Unsupported constructs are still preserved and shown as text.
 | `TESTING.md` | Test strategy, oracle, fuzzing, UI tests | yes |
 | `GLOSSARY.md` | Vocabulary | informative |
 | `ROADMAP.md` | Milestones and their order | yes |
-| `M0.md` … `M13.md` | Tasks with acceptance criteria | yes |
+| `M0.md` … `M14.md` | Tasks with acceptance criteria | yes |
 | `examples/demo.org` | Anonymised demonstration file | fixture |
 | `examples/DEMO-NOTES.md` | Inventory of constructs in the demo file | informative |
 | `examples/preferences.toml` | Sample user configuration matching the demo file | fixture |

@@ -1128,3 +1128,55 @@ Decision:
 
 Rules out: a rich-text model that is converted to Org when saved; hiding text that the
 keyboard cannot reach; a save that goes round the gate.
+
+## DEC-049 — The Journal is a daily journal: milestone M14
+
+Status: Accepted (owner, 2026-12-31). Details provisional (lead), marked below.
+
+The owner asked that the Journal tab be a daily journal and not only a list of tasks: in
+the spirit of NotePlan, more elaborate, with the functions of Org's diary. A note for
+each day with text, links to the other notes and tasks of its own; by themselves, all the
+other tasks that concern the day, whether scheduled for it, under way, due or anything
+else; and whatever else serves that purpose, visible and within reach in the interface.
+It is milestone M14 (`M14.md`). The owner chose, from three drawings in words and four
+proposals:
+
+1. **The note of the day is the heart of the page and stays in sight**, at the right; the
+   day is a column at its left, in parts that say why a task is there: Schedule, To do,
+   Late, Deadlines ahead, Under way, Earlier notes, Habits, Done, and the user's own.
+   This amends the first drawing of DEC-045, where a selected line took the place of the
+   note.
+2. **A line of the column opens in its place** (its text, its boxes, its actions); its
+   whole page takes the place of the note only when asked, with a way back.
+3. **In this milestone too**: the days in a row, to read the journal; the hours with time
+   blocks in the column; properties of a day declared by the user; pages for the week,
+   the month and the year.
+4. **M13 is merged first**; the keys of this milestone are delivered as M13 delivers a key.
+
+What the lead adds, in the same spirit: links to a day and the dates that a text names
+(what is linked to a day), the notes of the same day of earlier years, an entry added
+from the page, completion of links while typing, a writing bar, carrying over the tasks
+of earlier notes, the small month and Go to Date.
+
+Rules that this decision sets:
+
+5. **No new way to write** (DEC-045, point 2, holds): every gesture of the page is an
+   operation that exists; looking creates nothing.
+6. **What is under way is the user's to say** (DEC-026): a range of days that holds
+   today, a clock that runs and, by choice, an entry scheduled in the past whose deadline
+   is to come are under way by themselves; a keyword is under way only through the query
+   `ui.journal.under_way`. No keyword, property or part of one user is built in.
+7. **Carrying over is offered, never done by itself**: the tasks left open in earlier
+   notes are listed on today, and one action moves them (a refile, one step for Undo).
+8. **A day is named in a text by a link to its note or by an inactive date**, both forms
+   that Emacs follows; orgami leads both to the Journal on that day.
+9. **The other layouts keep their day page.**
+
+Provisional choices of the lead: the names of the parts and of the keys (`CONFIG.md`
+§16); `scheduled_before_deadline = "under-way"` by default, in the Journal only; the
+levels Day, Week, Month, Year and All at the left of the row; the days in a row are read,
+and a click opens the day to write; the default list of parts has every built-in part.
+
+Rules out: a write that the user did not ask for (a note created by looking, tasks moved
+when a day begins); a second model of the text; a database of the journal beside the
+files.
