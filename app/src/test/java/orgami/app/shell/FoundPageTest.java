@@ -1,0 +1,627 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static orgami.app.shell.EntryWindow.fx;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.input.KeyCode;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.controls.AgendaListView;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.journal.FoundPage;
+import orgami.app.journal.FoundRow;
+import orgami.app.journal.SearchKind;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.AccessibilityAudit;
+import orgami.app.testing.AccessibilityBaseline;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.InterfacePreferences;
+
+/** The search page of the journal layout (plan/UI.md §3 and §4). */
+@ExtendWith(HeadlessFx.class)
+class FoundPageTest {
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 2);
+
+  /** Invented. */
+  private static final String CLUB =
+      """
+      #+CATEGORY: Club
+      * TODO Send the pond plan :garden:
+      DEADLINE: <2026-12-02 Wed 18:00>
+      The drawing of the pond is in the shed.
+      - [ ] Copy it
+      * Visit of the pond with the neighbours
+      <2026-12-02 Wed 14:00-15:30>
+      See [[file:notes/pond.org][the notes]].
+      * DONE Measure the pond
+      CLOSED: [2026-11-30 Mon 10:00]
+      * TODO Order pond liner :shop:
+      * Ideas for the pond
+      """;
+
+  private static final String POND =
+      """
+      #+title: The pond
+      What was decided, and what is still open.
+      * Shape of the pond
+      A long side to the south.
+      * TODO Choose the pond plants :garden:
+      * Neighbours
+      They would like to help.
+      """;
+
+  @TempDir private Path directory;
+  private Messages messages = Messages.load(Language.ENGLISH);
+  private TestWorkspace files;
+  private Session session;
+  private MainWindow window;
+  private Workbench workbench;
+  private Scene scene;
+  private Path club;
+  private Path pond;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    files.layout = Optional.empty();
+    files.today = TODAY;
+    files.clock = Clock.fixed(Instant.parse("2026-12-02T09:40:00Z"), ZoneOffset.UTC);
+  }
+
+  @AfterEach
+  void close() {
+    if (window != null) {
+      HeadlessFx.run(window.stage()::hide);
+    }
+    files.close();
+  }
+
+  // --- Support ---------------------------------------------------------------
+
+  private void preferences(String ui, String more) {
+    files.preferences(
+        "[ui]\n"
+            + ui
+            + "[notes]\nfile_id = false\nroots = [\"notes\"]\n[notes.daily]\ndirectory = \"days\"\n"
+            + "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n"
+            + more);
+  }
+
+  private void withPond() {
+    club = files.write("club.org", CLUB);
+    pond = files.write("notes/pond.org", POND);
+    files.write("notes/birds.org", "#+title: Birds\nThey drink at the [[file:pond.org][pond]].\n");
+    files.write("days/2026-12-02.org", "#+title: 2026-12-02\nFrost.\n");
+    preferences("", "");
+  }
+
+  private void open(double width, double height) {
+    session = files.session(Optional.empty());
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> false,
+              InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, Map.of()),
+              WindowState.DEFAULT);
+      workbench =
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
+    });
+    HeadlessFx.show(window.stage(), width, height);
+    scene = fx(() -> window.stage().getScene());
+    session.start();
+    TestWorkspace.await(session, one -> one.phase() instanceof Ready);
+    awaitNote();
+  }
+
+  private void awaitNote() {
+    HeadlessFx.waitUntil("note", () -> isInSight(workbench.notes().node()));
+    awaitList(workbench.dayPage().agenda().list());
+  }
+
+  private void awaitList(AgendaListView list) {
+    HeadlessFx.waitUntil(
+        "list",
+        () ->
+            list.getScene() != null && list.statusProperty().get() == AgendaListView.Status.READY);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private static boolean isInSight(Node node) {
+    return node != null && node.getScene() != null && EntryWindow.isInSight(node);
+  }
+
+  private void run(CommandId id) {
+    HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
+    HeadlessFx.run(window.commands().get(id)::run);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private FoundPage page() {
+    return workbench.foundPage();
+  }
+
+  private TextField field() {
+    return page().field();
+  }
+
+  private void write(String text) {
+    run(CommandId.SEARCH);
+    HeadlessFx.run(() -> {
+      field().setText(text);
+      field().end();
+    });
+    HeadlessFx.waitUntil("results", page()::isReady);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private static String title(FoundRow row) {
+    return row.entry()
+        .map(EntryInfo::title)
+        .orElseGet(() -> row.file().file().path().getFileName().toString());
+  }
+
+  private List<String> titles() {
+    return fx(() -> page().list().getItems().stream().map(FoundPageTest::title).toList());
+  }
+
+  private String selected() {
+    return fx(() -> page().selectedProperty().get().map(FoundPageTest::title).orElse(""));
+  }
+
+  private void choose(String title) {
+    HeadlessFx.run(() -> field().requestFocus());
+    int place = fx(() -> page().list().getSelectionModel().getSelectedIndex());
+    for (int i = titles().indexOf(title) - place; i > 0; i--) {
+      HeadlessFx.type(KeyCode.DOWN);
+    }
+    assertEquals(title, selected());
+  }
+
+  private static Stream<Node> all(Node node) {
+    return node instanceof Parent parent
+        ? Stream.concat(
+            Stream.of(node), parent.getChildrenUnmodifiable().stream().flatMap(FoundPageTest::all))
+        : Stream.of(node);
+  }
+
+  private List<String> texts(String type) {
+    return fx(() ->
+        all(page().node())
+            .filter(node -> node.getStyleClass().contains(type) && isInSight(node))
+            .map(node -> ((Labeled) node).getText())
+            .toList());
+  }
+
+  /** What is said of the query; the field of the other layouts has another one, out of sight. */
+  private Labeled problem() {
+    return scene.getRoot().lookupAll(".query-problem").stream()
+        .filter(Node::isVisible)
+        .map(Labeled.class::cast)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private Bounds bounds(Node node) {
+    return fx(() -> node.localToScene(node.getLayoutBounds()));
+  }
+
+  private void awaitPreview() {
+    HeadlessFx.waitUntil("preview", () -> page().node().lookup(".found-preview .page-run") != null);
+    HeadlessFx.waitUntil("links", () -> !texts("found-links-title").isEmpty());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private List<String> onDisk() {
+    return Stream.of(club, pond).map(files::read).toList();
+  }
+
+  // --- The query -----------------------------------------------------------------
+
+  /** The search of the other layouts is asked the same in {@link SearchTest}. */
+  @Test
+  void everyWayToAskFindsItsEntries() {
+    SearchQueries.write(files);
+    preferences("", SearchQueries.PREFERENCES);
+    open(1000, 700);
+    for (SearchQueries.Asked asked : SearchQueries.all()) {
+      write(asked.query());
+      HeadlessFx.waitUntil(
+          asked.query(),
+          Duration.ofSeconds(10),
+          () -> titles().stream().sorted().toList().equals(asked.titles()));
+    }
+    for (SearchQueries.Refused refused : SearchQueries.refused()) {
+      write(refused.query());
+      assertEquals(refused.problem(), fx(() -> problem().getText()));
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "ENGLISH, :shop:, tag:shop",
+    "ENGLISH, this week, date:this-week",
+    "FRENCH, cette semaine :shop:, date:this-week tag:shop",
+    "FRENCH, this week, date:this-week",
+    "FRENCH, demain, date:tomorrow"
+  })
+  void theAddedWaysToWriteAreTheSameQueries(Language language, String added, String query) {
+    messages = Messages.load(language);
+    SearchQueries.write(files);
+    preferences("", SearchQueries.PREFERENCES);
+    open(1000, 700);
+    write(added);
+    List<String> found = titles();
+    write(query);
+    assertEquals(titles(), found);
+  }
+
+  @Test
+  void anErrorIsToldWhereItIsAndTheLastResultsStay() {
+    withPond();
+    open(1000, 700);
+    write(":garden: nope:x");
+    Labeled problem = fx(this::problem);
+    assertEquals("unknown filter (character 10)", fx(problem::getText));
+    assertTrue(bounds(problem).getMinY() >= bounds(field()).getMaxY(), "under the field");
+    assertEquals(List.of(), titles());
+
+    write(":garden:");
+    assertFalse(fx(problem::isVisible));
+    assertEquals(2, titles().size());
+    write(":garden: and");
+    assertEquals("a condition is missing (character 13)", fx(problem::getText));
+    assertEquals(2, titles().size());
+    PseudoClass stale = PseudoClass.getPseudoClass("stale");
+    assertTrue(fx(() -> page().list().getPseudoClassStates().contains(stale)));
+    assertEquals(List.of("Results of the last valid query"), texts("found-count"));
+    assertTrue(fx(() -> window.commands().get(CommandId.SAVE_SEARCH).disabled().get()));
+    Snapshots.save("search-page-error", scene);
+
+    run(CommandId.SHOW_JOURNAL);
+    awaitNote();
+    assertFalse(fx(problem::isVisible), "it goes with the page");
+  }
+
+  /** A condition is a token once the caret is past it, and a text again when it goes back. */
+  @Test
+  void aConditionIsATokenUntilTheCaretIsInIt() {
+    withPond();
+    open(1000, 700);
+    write(":garden:");
+    assertEquals(0, tokens(), "it is being typed");
+    HeadlessFx.type(KeyCode.SPACE);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(1, tokens());
+    Node token = fx(() -> page().node().lookup(".found-token"));
+    assertTrue(bounds(token).getWidth() > 40);
+    HeadlessFx.type(KeyCode.BACK_SPACE);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(0, tokens());
+    HeadlessFx.type(KeyCode.BACK_SPACE);
+    assertEquals(":garden", fx(() -> field().getText()));
+  }
+
+  private int tokens() {
+    return fx(() ->
+        (int)
+            all(page().node())
+                .filter(node -> node.getStyleClass().contains("found-token"))
+                .count());
+  }
+
+  // --- The results ------------------------------------------------------------------
+
+  @Test
+  void theResultsAreByDayThenWithoutDateThenTheNotes() {
+    withPond();
+    open(1000, 700);
+    write("pond");
+    assertEquals(
+        List.of(
+            "Visit of the pond with the neighbours",
+            "Send the pond plan",
+            "Measure the pond",
+            "Order pond liner",
+            "Ideas for the pond",
+            "birds.org",
+            "pond.org",
+            "Shape of the pond",
+            "Choose the pond plants"),
+        titles());
+    assertEquals(List.of("Notes"), texts("found-group").stream().filter("Notes"::equals).toList());
+
+    run(CommandId.SEARCH_AGENDA);
+    assertEquals(List.of("Visit of the pond with the neighbours", "Send the pond plan"), titles());
+    run(CommandId.SEARCH_TASKS);
+    assertEquals(
+        List.of(
+            "Send the pond plan", "Measure the pond", "Order pond liner", "Choose the pond plants"),
+        titles());
+    run(CommandId.SEARCH_NOTES);
+    assertEquals(
+        List.of("birds.org", "pond.org", "Shape of the pond", "Choose the pond plants"), titles());
+    run(CommandId.SEARCH_LINKS);
+    assertEquals(List.of("Visit of the pond with the neighbours", "birds.org"), titles());
+    assertEquals(
+        List.of("Links"),
+        fx(() ->
+            all(page().node())
+                .filter(node -> node instanceof ToggleButton one && one.isSelected())
+                .map(node -> ((ToggleButton) node).getText())
+                .toList()));
+    assertEquals(SearchKind.LINKS, fx(() -> page().kindProperty().get()));
+  }
+
+  @Test
+  void theSelectionStaysWhenTheFilesChange() {
+    withPond();
+    open(1000, 700);
+    write("pond");
+    choose("Order pond liner");
+    files.write(
+        club,
+        CLUB.replace("* Ideas", "* TODO Fill the pond\n* Ideas").getBytes(StandardCharsets.UTF_8));
+    files.refresh(session, club);
+    HeadlessFx.waitUntil("changed", () -> titles().contains("Fill the pond"));
+    assertEquals("Order pond liner", selected());
+  }
+
+  /** There may be thousands: only the lines in sight are made. */
+  @Test
+  void manyResultsHaveFewCells() {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < 5000; i++) {
+      text.append("* TODO Row ").append(i).append('\n');
+    }
+    files.write("many.org", text.toString());
+    preferences("", "");
+    open(1000, 700);
+    write("row");
+    assertEquals(5000, titles().size());
+    assertTrue(
+        fx(() ->
+            all(page().node()).filter(node -> node.getStyleClass().contains("found-row")).count()
+                < 60));
+  }
+
+  // --- The preview ------------------------------------------------------------------
+
+  @Test
+  void theSelectedResultIsAPageToRead() {
+    withPond();
+    open(1000, 700);
+    List<String> before = onDisk();
+    write("shed");
+    assertEquals("Send the pond plan", selected());
+    awaitPreview();
+    assertEquals(List.of("Nothing links here"), texts("found-links-title"));
+    assertTrue(
+        fx(() -> all(page().node()).filter(CheckBox.class::isInstance).allMatch(Node::isDisabled)));
+
+    write("file:pond");
+    run(CommandId.SEARCH_NOTES);
+    choose("pond.org");
+    HeadlessFx.waitUntil(
+        "links", () -> texts("found-links-title").equals(List.of("2 links to here")));
+    HeadlessFx.run(() -> field().requestFocus());
+    HeadlessFx.type(KeyCode.TAB);
+    assertFalse(fx(() -> field().isFocused()));
+    assertTrue(fx(() -> isIn(page().node().lookup(".found-preview"), scene.getFocusOwner())));
+    assertTrue(texts("found-key-word").contains("Back to the search"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertTrue(fx(() -> field().isFocused()));
+    assertEquals("file:pond", fx(() -> field().getText()));
+    assertEquals(before, onDisk());
+  }
+
+  private static boolean isIn(Node node, Node one) {
+    return one != null && (one == node || isIn(node, one.getParent()));
+  }
+
+  // --- The keys -----------------------------------------------------------------------
+
+  @Test
+  void enterOpensEachResultWhereItLives() {
+    withPond();
+    open(1000, 700);
+    List<String> before = onDisk();
+
+    write("pond");
+    choose("Visit of the pond with the neighbours");
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("the day", () -> isInSight(workbench.dayPage().node()));
+    HeadlessFx.waitUntil(
+        "selected",
+        () ->
+            workbench.selectedEntriesProperty().get().stream()
+                .map(EntryInfo::title)
+                .toList()
+                .equals(List.of("Visit of the pond with the neighbours")));
+
+    write("pond");
+    choose("Order pond liner");
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitOutlineOf(club);
+    HeadlessFx.waitUntil(
+        "selected",
+        () ->
+            workbench.selectedEntriesProperty().get().stream()
+                .map(EntryInfo::title)
+                .toList()
+                .equals(List.of("Order pond liner")));
+
+    write("pond");
+    choose("pond.org");
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitOutlineOf(pond);
+
+    // The agenda of a day leaves out what is finished: it is shown in its file.
+    write("measure");
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "finished entry",
+        () ->
+            workbench.selectedEntriesProperty().get().stream()
+                .map(EntryInfo::title)
+                .toList()
+                .equals(List.of("Measure the pond")));
+    assertEquals(before, onDisk());
+  }
+
+  private void awaitOutlineOf(Path file) {
+    HeadlessFx.waitUntil(
+        "outline",
+        () ->
+            isInSight(workbench.outline().outline().list())
+                && scene.lookup(".status-file") instanceof Labeled label
+                && label.getText().equals(file.getFileName().toString()));
+  }
+
+  /** Enter right after the last letter opens what these letters find. */
+  @Test
+  void enterWaitsForTheResults() {
+    withPond();
+    open(1000, 700);
+    run(CommandId.SEARCH);
+    HeadlessFx.run(() -> field().setText("liner"));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitOutlineOf(club);
+  }
+
+  @Test
+  void escapeEmptiesTheFieldThenLeaves() {
+    withPond();
+    open(1000, 700);
+    write("pond");
+    assertTrue(texts("found-key-word").contains("Clear"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals("", fx(() -> field().getText()));
+    assertTrue(fx(() -> field().isFocused()));
+    assertEquals(List.of(), titles());
+    assertTrue(texts("found-key-word").contains("Leave"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNote();
+    assertFalse(fx(() -> isInSight(page().node())));
+  }
+
+  // --- The view -----------------------------------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource({
+    "SEARCH_ALL, tag:garden",
+    "SEARCH_AGENDA, tag:garden and date:any",
+    "SEARCH_TASKS, tag:garden and todo:any",
+    "SEARCH_NOTES, tag:garden and file:notes/"
+  })
+  void theSearchIsSavedAsAViewOfItsKind(CommandId kind, String query) {
+    withPond();
+    open(1000, 700);
+    List<String> before = onDisk();
+    write(":garden:");
+    run(kind);
+    run(CommandId.SAVE_SEARCH);
+    assertTrue(texts("found-key-word").contains("Cancel"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    assertEquals(":garden:", fx(() -> field().getText()), "Escape closed the row only");
+    run(CommandId.SAVE_SEARCH);
+    HeadlessFx.run(() -> ((TextField) scene.getFocusOwner()).setText("Garden"));
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "saved", () -> files.read(files.preferencesFile()).contains("name = \"Garden\""));
+    assertTrue(
+        files.read(files.preferencesFile()).contains("query = \"" + query + "\""),
+        files.read(files.preferencesFile()));
+    awaitList(workbench.list().list());
+    assertEquals(before, onDisk());
+  }
+
+  // --- To be looked at -----------------------------------------------------------------
+
+  /** Each is drawn in light and in dark. */
+  @ParameterizedTest
+  @CsvSource({"1000, ENGLISH", "760, ENGLISH", "1000, FRENCH", "640, FRENCH"})
+  void images(double width, Language language) {
+    messages = Messages.load(language);
+    withPond();
+    open(width, 700);
+    String name = "search-page-" + (int) width + "-" + language.name().toLowerCase(Locale.ROOT);
+    run(CommandId.SEARCH);
+    Snapshots.save(name + "-empty", scene);
+    write("todo:any " + (language == Language.FRENCH ? "cette semaine" : "this week") + " or pond");
+    choose("Order pond liner");
+    choose("birds.org");
+    awaitPreview();
+    Snapshots.save(name, scene);
+    run(CommandId.SAVE_SEARCH);
+    Snapshots.save(name + "-saving", scene);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"light", "dark"})
+  void nothingIsWorseThanRecorded(String theme) {
+    withPond();
+    preferences("theme = \"" + theme + "\"\n", "");
+    open(1000, 700);
+    AccessibilityAudit audit = new AccessibilityAudit();
+    audited(audit, "search page, blank", () -> run(CommandId.SEARCH));
+    audited(
+        audit,
+        "search page",
+        () -> {
+          write("pond");
+          awaitPreview();
+        });
+    audited(audit, "search page, saving", () -> run(CommandId.SAVE_SEARCH));
+    AccessibilityBaseline.check("search-page-" + theme, audit);
+  }
+
+  private void audited(AccessibilityAudit audit, String name, Runnable opening) {
+    opening.run();
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(() -> audit.readNames(name, page().node()));
+    audit.measure(name, scene, () -> page().node());
+    audit.walk(name, scene, () -> page().node());
+  }
+}

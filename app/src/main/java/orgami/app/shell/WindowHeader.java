@@ -77,8 +77,8 @@ final class WindowHeader extends HBox {
   /** Whether the search field is in the row under this one. */
   private boolean ownRow;
 
-  /** Whether that row is there only as long as somebody searches. */
-  private boolean onRequest;
+  /** Whether the layout has a page with a field of its own for the search. */
+  private boolean onPage;
 
   /** What the choice of the view was last fitted to. */
   private Fitted fitted;
@@ -121,7 +121,6 @@ final class WindowHeader extends HBox {
     searchRow.getStyleClass().add("header-tools");
     searchRow.pseudoClassStateChanged(OWN_ROW, true);
     showSearchRow();
-    search.textProperty().addListener(_ -> followSearch());
 
     steps =
         List.of(
@@ -192,7 +191,7 @@ final class WindowHeader extends HBox {
                     .filter(button -> PERIODS.contains(button.getUserData()))
                     .toList()
                 : viewButtons);
-    onRequest = arrangement.search() == Arrangement.SearchPlace.ON_REQUEST;
+    onPage = arrangement.search() == Arrangement.SearchPlace.ON_PAGE;
     boolean wanted = arrangement.search() != Arrangement.SearchPlace.IN_ROW;
     if (wanted != ownRow) {
       moveSearch(wanted);
@@ -221,7 +220,7 @@ final class WindowHeader extends HBox {
   }
 
   private void showSearchRow() {
-    boolean shown = ownRow && (!onRequest || isSearching());
+    boolean shown = ownRow && !onPage;
     searchRow.setVisible(shown);
     searchRow.setManaged(shown);
     // Nothing is left in them, not even their margin.
@@ -230,26 +229,10 @@ final class WindowHeader extends HBox {
     pseudoClassStateChanged(FIRST_ROW, ownRow);
   }
 
-  private boolean isSearching() {
-    return !search.getText().isEmpty()
-        || search.getScene() != null && search.getScene().getFocusOwner() == search;
-  }
-
-  /** Gives the keyboard to the search field, which may come into sight for it. */
+  /** Gives the keyboard to the search field; a layout whose search is a page does not use it. */
   void startSearch() {
-    if (ownRow) {
-      searchRow.setVisible(true);
-      searchRow.setManaged(true);
-    }
     search.requestFocus();
     search.selectAll();
-  }
-
-  /** The search may have ended, or begun: its row follows, if it is there on request. */
-  void followSearch() {
-    if (onRequest) {
-      showSearchRow();
-    }
   }
 
   /** Has the button of a drawer look pressed while it is open; null if none is. */

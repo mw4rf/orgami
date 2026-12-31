@@ -68,8 +68,8 @@ record Arrangement(
     IN_ROW,
     /** In a row of its own, as wide as the window. */
     OWN_ROW,
-    /** In such a row as long as somebody searches; the command of the search brings it. */
-    ON_REQUEST
+    /** The search is a page, which has a field of its own. */
+    ON_PAGE
   }
 
   enum Frame {
@@ -120,7 +120,7 @@ record Arrangement(
           new Arrangement(
               Sides.DRAWERS,
               Views.PERIODS,
-              SearchPlace.ON_REQUEST,
+              SearchPlace.ON_PAGE,
               none,
               Frame.WIDE,
               Opening.JOURNAL,

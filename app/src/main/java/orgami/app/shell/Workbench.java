@@ -25,6 +25,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
@@ -44,8 +45,12 @@ import orgami.app.controls.MiniMonth;
 import orgami.app.controls.QueryBox;
 import orgami.app.controls.SideColumn;
 import orgami.app.controls.SidebarView;
+import orgami.app.editor.org.LinkText;
+import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
+import orgami.app.journal.FoundPage;
+import orgami.app.journal.FoundRow;
 import orgami.app.journal.JournalPage;
 import orgami.app.journal.PageRequest;
 import orgami.app.journal.PageSubject;
@@ -207,6 +212,10 @@ public final class Workbench {
   private final ListPage list;
   private final OutlinePage outline;
   private final SearchPage search;
+
+  /** The search of the journal layout. */
+  private final FoundPage foundPage;
+
   private final DiagnosticsPage diagnostics;
   private final LinkMapPage linkMap;
   private final CalendarPage calendar;
@@ -223,6 +232,11 @@ public final class Workbench {
   private final BooleanProperty listed = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
   private final BooleanProperty searching = new SimpleBooleanProperty();
+
+  /** Whether the search page of the journal layout is shown. */
+  private final BooleanProperty onFoundPage = new SimpleBooleanProperty();
+
+  private final BooleanBinding tabbed;
 
   /** Whether the user is in the text of a note: beside the note of a day there is a list too. */
   private final BooleanProperty editing = new SimpleBooleanProperty();
@@ -437,6 +451,8 @@ public final class Workbench {
     VBox.setVgrow(list.node(), Priority.ALWAYS);
     this.outline = new OutlinePage(background, messages, pages, handler);
     this.search = new SearchPage(background, messages, handler);
+    this.tabbed = window.hasTabs();
+    this.foundPage = new FoundPage(background, window.commands(), window.overlay(), messages);
     this.diagnostics = new DiagnosticsPage(background, messages, this::follow);
     WriterChanges changes = new WriterChanges(session.writer(), () -> state, messages);
     this.linkMap =
@@ -448,6 +464,7 @@ public final class Workbench {
       } else if (isOnJournal()) {
         journalPage().showLinks();
       }
+      foundPage.linksFound();
     });
     this.calendar =
         new CalendarPage(
@@ -1241,6 +1258,9 @@ public final class Workbench {
    */
   private void arranged(Arrangement before, Arrangement now) {
     fitPages(now);
+    if (before.head() != now.head()) {
+      arrangeSearch();
+    }
     if (!wantsColumn() && column.node().isFocusWithin()) {
       // Before it is hidden, as when the user hides it: the keyboard would be nowhere.
       calendar.requestFocus();
@@ -1878,7 +1898,7 @@ public final class Workbench {
   }
 
   private void toggleDone() {
-    if (editing.get() || isOnJournal()) {
+    if (editing.get() || isOnJournal() || onFoundPage.get()) {
       actions.toggle(selected.get());
     } else if (isOnCalendar()) {
       actions.handle(new RowIntent.ToggleDone(calendar.selectedRows()), list.list());
@@ -1893,7 +1913,11 @@ public final class Workbench {
         ? notes.node()
         : isOnJournal()
             ? journalPage.selectedNode()
-            : isOnCalendar() ? calendar.selectedNode() : shownList().leadRow().orElse(shownList());
+            : onFoundPage.get()
+                ? foundPage.selectedNode()
+                : isOnCalendar()
+                    ? calendar.selectedNode()
+                    : shownList().leadRow().orElse(shownList());
   }
 
   private void implementDates(Commands commands) {
@@ -1960,6 +1984,11 @@ public final class Workbench {
     return search;
   }
 
+  /** The search page of the journal layout. */
+  FoundPage foundPage() {
+    return foundPage;
+  }
+
   /**
    * The entries that are selected in what the middle pane shows, from the top, whether it is a list
    * or an outline; each once. After a change of the files they are those of the new state as soon
@@ -1986,7 +2015,9 @@ public final class Workbench {
 
   /** The same, unless the entries are selected in a calendar. */
   private Optional<AgendaListView> listInSight() {
-    return isOnCalendar() || isOnJournal() ? Optional.empty() : Optional.of(shownList());
+    return isOnCalendar() || isOnJournal() || onFoundPage.get()
+        ? Optional.empty()
+        : Optional.of(shownList());
   }
 
   private void updateSelected() {
@@ -2000,6 +2031,12 @@ public final class Workbench {
     if (isInText()) {
       selected.set(notes.entry().stream().toList());
       file.set(notes.file());
+      return;
+    }
+    if (shown == foundPage.node()) {
+      Optional<FoundRow> row = foundPage.selectedProperty().get();
+      selected.set(row.flatMap(FoundRow::entry).stream().toList());
+      file.set(row.map(one -> one.file().file().path()));
       return;
     }
     List<EntryRow> rows =
@@ -2057,6 +2094,7 @@ public final class Workbench {
     return failures > 0
         || journalPage.hasFailed()
         || calendar.statusProperty().get() == CalendarPage.Status.FAILED
+        || foundPage.hasFailed()
         || Stream.of(
                 list.list(),
                 outline.outline().list(),
@@ -2662,8 +2700,15 @@ public final class Workbench {
   private void implementSearch(Commands commands) {
     commands.on(
         CommandId.SAVE_SEARCH,
-        search::startSaving,
-        Bindings.and(searching, search.savableProperty()),
+        () -> {
+          if (onFoundPage.get()) {
+            foundPage.startSaving();
+          } else {
+            search.startSaving();
+          }
+        },
+        Bindings.and(searching, search.savableProperty())
+            .or(Bindings.and(onFoundPage, foundPage.savableProperty())),
         messages.text("palette.reason.no-search"));
     searchBox.setOnTyping(search::cancel);
     searchBox.setOnSearch(this::search);
@@ -2676,16 +2721,155 @@ public final class Workbench {
       }
     });
     search.setOnLeave(commands.get(CommandId.SEARCH)::run);
-    search.setOnSave((view, failed) ->
-        session.saveView(
-            view,
-            problem -> {
-              if (problem.isPresent()) {
-                failed.accept(Phrases.text(problem.get(), messages));
-              } else {
-                saved = view.name();
+    search.setOnSave(this::saveSearch);
+    implementFoundPage(commands);
+  }
+
+  private void saveSearch(ViewPreferences view, Consumer<String> failed) {
+    session.saveView(
+        view,
+        problem -> {
+          if (problem.isPresent()) {
+            failed.accept(Phrases.text(problem.get(), messages));
+          } else {
+            saved = view.name();
+          }
+        });
+  }
+
+  // The search page of the journal layout (M12-T06). It is the place Search as well.
+
+  private void implementFoundPage(Commands commands) {
+    commands.on(
+        CommandId.SEARCH,
+        this::openSearch,
+        window.sheets().openProperty().not(),
+        messages.text("palette.reason.sheet"));
+    commands.refuseWhile(
+        CommandId.SEARCH, tabbed.and(ready.not()), messages.text("palette.reason.no-folder"));
+    FoundPage.KINDS.forEach((id, kind) -> {
+      commands.on(
+          id, () -> foundPage.choose(kind), onFoundPage, messages.text("palette.reason.no-search"));
+      commands.refuseWhile(id, tabbed.not(), messages.text("palette.reason.journal-only"));
+    });
+    foundPage.setBacklinks(backlinks::found);
+    foundPage.setOnSearch(text -> go(new Search(text)));
+    foundPage.setOnLeave(() -> {
+      endSearch();
+      focusContent();
+    });
+    foundPage.setOnSave(this::saveSearch);
+    foundPage.setOnOpen(this::openFound);
+    foundPage.setOnGo(this::goTo);
+    foundPage.setOnFollow(this::followFound);
+    foundPage.setOnMenu(
+        (row, node) -> row.entry().ifPresent(entry -> actions.showMenu(entry, node)));
+    foundPage.selectedProperty().addListener((_, _, _) -> updateSelected());
+  }
+
+  private void openSearch() {
+    if (!tabbed.get()) {
+      window.startSearch();
+    } else if (place instanceof Search) {
+      foundPage.focusField();
+    } else {
+      leaveNote(() -> {
+        startSearch();
+        go(new Search(""));
+        foundPage.focusField();
+      });
+    }
+  }
+
+  /**
+   * Goes to a result where it lives: an entry with a date on the page of its day, another one in
+   * the outline of its file, and a file by itself.
+   */
+  private void openFound(FoundRow row) {
+    Optional<EntryInfo> entry =
+        row.entry()
+            .flatMap(one -> CaptureForm.follow(new SelectedEntry(one), state.content()))
+            .map(SelectedEntry::info);
+    if (entry.isPresent() && row.day().isPresent()) {
+      showOnDay(entry.get(), row.day().get());
+    } else {
+      goTo(row.file().file().path(), entry);
+    }
+  }
+
+  /**
+   * Shows an entry on the page of a day, which is that of the tab Journal: M12-T05 replaces it. An
+   * entry that its agenda leaves out, such as a finished one, is shown in its file.
+   */
+  private void showOnDay(EntryInfo entry, LocalDate day) {
+    Place page = notebook.dailyProperty().get() ? new DayNote(day) : new Day(day);
+    recentEntries.opened(entry);
+    go(page);
+    AgendaListView agenda = page instanceof DayNote ? dayPage.agenda().list() : list.list();
+    agenda
+        .statusProperty()
+        .addListener(
+            new ChangeListener<>() {
+              @Override
+              public void changed(
+                  ObservableValue<? extends AgendaListView.Status> status,
+                  AgendaListView.Status before,
+                  AgendaListView.Status now) {
+                if (now == AgendaListView.Status.LOADING) {
+                  return;
+                }
+                status.removeListener(this);
+                if (!place.equals(page)) {
+                  return;
+                }
+                if (agenda.select(line -> line.entry() == entry)) {
+                  agenda.requestFocus();
+                } else {
+                  goTo(entry.file().path(), Optional.of(entry));
+                }
               }
-            }));
+            });
+  }
+
+  private void followFound(FoundRow row, PageRequest.Follow wanted) {
+    Passage passage =
+        wanted
+            .entry()
+            .map(entry -> Passage.section(new SelectedEntry(entry)))
+            .orElseGet(() -> Passage.beforeFirstHeadline(row.file()));
+    links.follow(
+        passage,
+        passage.text(),
+        new LinkText(wanted.source(), wanted.link(), "", TextPoint.START, TextPoint.START),
+        this::tellOfLink);
+  }
+
+  private void tellOfLink(String text) {
+    var subject = new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), text);
+    window.banners().show(new Banner(Banner.Tone.INFORMATION, subject, text, "", List.of()));
+  }
+
+  /** The two pages of the search have the same query, which only one of them reads as typed. */
+  private void arrangeSearch() {
+    lastList = inLanguage(lastList);
+    lastPage = inLanguage(lastPage);
+    if (!(place instanceof Search(String text))) {
+      return;
+    }
+    if (tabbed.get()) {
+      Platform.runLater(foundPage::focusField);
+    } else if (text.isBlank()) {
+      endSearch();
+    } else {
+      place = inLanguage(place);
+      window.searchField().requestFocus();
+    }
+  }
+
+  private Place inLanguage(Place page) {
+    return page instanceof Search(String text) && !tabbed.get()
+        ? new Search(foundPage.inLanguage(text))
+        : page;
   }
 
   private void search(String text) {
@@ -2703,6 +2887,7 @@ public final class Workbench {
       left = new Left(place, lastList, lastPage, filter);
       filter = filter.cleared();
       search.start();
+      foundPage.start();
     }
   }
 
@@ -2765,6 +2950,8 @@ public final class Workbench {
       }
     } else if (shown == linkMap.node()) {
       linkMap.focus();
+    } else if (shown == foundPage.node()) {
+      foundPage.focusField();
     } else if (shown == diagnostics.node()) {
       diagnostics.panel().requestFocus();
     } else if (shown == calendarPage) {
@@ -2893,6 +3080,15 @@ public final class Workbench {
         show(filtered(calendar.title(state.today())), command(calendar.kind()), calendarPage);
       }
       case File(Path path) -> showFile(path);
+      case Search(String text) when tabbed.get() -> {
+        if (!text.isBlank()) {
+          lastList = place;
+          lastPage = place;
+        }
+        searchBox.mark(Optional.empty());
+        foundPage.show(text, filter, state);
+        show("", null, foundPage.node());
+      }
       case Search(String text) -> {
         lastList = place;
         lastPage = place;
@@ -3106,11 +3302,18 @@ public final class Workbench {
       window.showContent(title, kind, node);
     }
     boolean narrowed =
-        Stream.of(listPage, search.node(), calendarPage, dayPage.node(), journalPage)
+        Stream.of(
+                listPage,
+                search.node(),
+                foundPage.node(),
+                calendarPage,
+                dayPage.node(),
+                journalPage)
             .anyMatch(node::equals);
     filterLine.show(narrowed ? filter.tags() : TagFilter.NONE);
     listed.set(node == listPage);
     searching.set(node == search.node());
+    onFoundPage.set(node == foundPage.node());
     editing.set(isInText());
     outlined.set(node == outline.node() && outline.outline().isVisible());
     updateSelected();

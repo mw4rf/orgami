@@ -221,7 +221,6 @@ public final class MainWindow {
       bar = node -> top.getChildren().set(1, node);
     }
     root.setTop(top);
-    scene.focusOwnerProperty().addListener(_ -> header.followSearch());
     VBox.setVgrow(panes, Priority.ALWAYS);
     banners = new BannerBar(messages);
     VBox content = new VBox(banners, panes);
@@ -714,7 +713,7 @@ public final class MainWindow {
     // A sheet keeps the keyboard until it is answered.
     BooleanBinding noSheet = sheets.openProperty().not();
     String sheetFirst = messages.text("palette.reason.sheet");
-    commands.on(CommandId.SEARCH, header::startSearch, noSheet, sheetFirst);
+    commands.on(CommandId.SEARCH, this::startSearch, noSheet, sheetFirst);
     commands.on(
         CommandId.GO_TO_VIEW,
         () -> palette.openByKey(views.get()),
@@ -742,6 +741,11 @@ public final class MainWindow {
   }
 
   // --- Search and palette ----------------------------------------------------
+
+  /** Gives the keyboard to the search field of the header. */
+  void startSearch() {
+    header.startSearch();
+  }
 
   /** The search field of the header, whose text is that of the page of the search. */
   TextField searchField() {

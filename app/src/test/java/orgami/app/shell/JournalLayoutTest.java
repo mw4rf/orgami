@@ -21,6 +21,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -372,7 +373,9 @@ class JournalLayoutTest {
     run(CommandId.SHOW_AGENDA);
     awaitCalendar(Period.Kind.WEEK);
     run(CommandId.SEARCH);
-    HeadlessFx.run(() -> window.searchField().setText("pond"));
+    // The page of the search gives its text to the field of the other layouts, in their words.
+    HeadlessFx.run(() -> workbench.foundPage().field().setText(":garden:"));
+    HeadlessFx.waitUntil("results", workbench.foundPage()::isReady);
 
     write(Layout.PANES);
     assertTrue(fx(() -> isInSight(scene.lookup(".window-header"))));
@@ -381,7 +384,7 @@ class JournalLayoutTest {
     assertFalse(fx(() -> isInSight(scene.lookup(".page-head"))));
     assertEquals("", text(".status-file"));
     assertTrue(fx(() -> window.searchField().isFocused()));
-    assertEquals("pond", fx(() -> window.searchField().getText()));
+    assertEquals("tag:garden", fx(() -> window.searchField().getText()));
     // The sidebar is at its place again.
     assertEquals(0, boundsOf(scene.lookup(".sidebar-pane")).getMinX());
   }
@@ -415,27 +418,30 @@ class JournalLayoutTest {
   // --- The search, the drawer ---------------------------------------------------------
 
   @Test
-  void theSearchFieldComesWithItsCommand() {
+  void theSearchIsAPageWithItsField() {
     open();
     Node row = fx(() -> window.searchField().getParent());
-    assertFalse(fx(row::isVisible));
+    TextField field = workbench.foundPage().field();
     run(CommandId.SEARCH);
-    assertTrue(fx(() -> isInSight(window.searchField())));
-    assertTrue(fx(() -> window.searchField().isFocused()));
+    assertTrue(fx(() -> isInSight(field) && field.isFocused()));
+    assertFalse(fx(row::isVisible), "there is one field");
+    assertEquals(List.of(), current());
+    assertFalse(fx(() -> isInSight(scene.lookup(".page-head"))));
     HeadlessFx.type(KeyCode.ESCAPE);
-    HeadlessFx.awaitLayout(scene);
-    assertFalse(fx(row::isVisible), "nothing was typed");
+    awaitNote();
+    assertFalse(fx(() -> isInSight(field)), "nothing was typed");
 
     run(CommandId.SEARCH);
-    HeadlessFx.run(() -> window.searchField().setText("todo:TODO"));
-    awaitList(workbench.search().list());
+    HeadlessFx.run(() -> field.setText("todo:TODO"));
+    HeadlessFx.waitUntil("results", workbench.foundPage()::isReady);
     assertEquals(List.of(), current());
-    HeadlessFx.run(() -> workbench.search().list().requestFocus());
-    HeadlessFx.awaitLayout(scene);
-    assertTrue(fx(row::isVisible), "the page of the search has its field");
+    assertFalse(fx(row::isVisible));
     run(CommandId.SHOW_JOURNAL);
     awaitNote();
-    assertFalse(fx(row::isVisible));
+    assertFalse(fx(() -> isInSight(field)));
+    // Another search starts with nothing.
+    run(CommandId.SEARCH);
+    assertEquals("", fx(field::getText));
   }
 
   @Test
@@ -526,9 +532,8 @@ class JournalLayoutTest {
     Snapshots.save("journal-layout-sidebar", scene);
     run(CommandId.TOGGLE_SIDEBAR);
     run(CommandId.SEARCH);
-    HeadlessFx.run(() -> window.searchField().setText("todo:TODO"));
-    awaitList(workbench.search().list());
-    HeadlessFx.run(() -> workbench.search().list().requestFocus());
+    HeadlessFx.run(() -> workbench.foundPage().field().setText("todo:TODO"));
+    HeadlessFx.waitUntil("results", workbench.foundPage()::isReady);
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("journal-layout-search", scene);
   }

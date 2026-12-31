@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -327,6 +328,29 @@ class SearchTest {
     awaitTitle("Today");
     assertFalse(HeadlessFx.call(() -> problem().isVisible()));
     assertTrue(HeadlessFx.call(() -> field().isFocused()));
+  }
+
+  /** The page of the journal layout is asked the same in {@link FoundPageTest}. */
+  @Test
+  void everyWayToAskFindsItsEntries() {
+    SearchQueries.write(files);
+    files.preferences(files.read(files.preferencesFile()) + SearchQueries.PREFERENCES);
+    show(Language.ENGLISH);
+    for (SearchQueries.Asked asked : SearchQueries.all()) {
+      write(asked.query());
+      HeadlessFx.type(KeyCode.ENTER);
+      HeadlessFx.waitUntil(
+          asked.query(),
+          Duration.ofSeconds(10),
+          () ->
+              title().startsWith("Search")
+                  && workbench.search().list().statusProperty().get() == AgendaListView.Status.READY
+                  && titles().stream().sorted().toList().equals(asked.titles()));
+    }
+    for (SearchQueries.Refused refused : SearchQueries.refused()) {
+      write(refused.query());
+      awaitProblem(refused.problem());
+    }
   }
 
   @Test
