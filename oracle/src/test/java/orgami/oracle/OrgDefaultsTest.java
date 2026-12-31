@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.preferences.FormatPreferences;
 import orgami.engine.preferences.HabitPreferences;
 import orgami.engine.preferences.LogMode;
@@ -55,7 +56,12 @@ class OrgDefaultsTest {
           "org-agenda-files",
               "nil means no agenda; without areas, orgami takes every file of the workspace",
           "org-id-method", "no preference: identifiers are always UUIDs",
-          "org-agenda-custom-commands", "the built-in views come with M2-T09");
+          "org-agenda-custom-commands", "the built-in views come with M2-T09",
+          "org-link-file-path-type",
+              "adaptive writes a file outside the folder whole; orgami keeps every path relative,"
+                  + " so that a workspace can be moved",
+          "org-mouse-1-follows-link",
+              "a delay for a long click; in orgami a click places the caret, unless asked");
 
   @Test
   void builtInDefaultsAreThoseOfOrg() throws IOException {
@@ -136,6 +142,13 @@ class OrgDefaultsTest {
         LispReader.read("((heading . auto) (plain-list-item . auto))"));
 
     org.put("org-id-link-to-org-use-id", flag(preferences.ids().linkWithId()));
+    EditorPreferences editor = preferences.editor();
+    org.put("org-return-follows-link", flag(editor.returnFollowsLink()));
+    org.put("org-image-actual-width", flag(editor.imageWidth() == 0));
+    org.put("org-cycle-hide-drawer-startup", flag(editor.foldDrawers()));
+    org.put("org-cycle-hide-block-startup", flag(editor.foldBlocks()));
+    org.put("org-src-fontify-natively", flag(editor.highlightCode()));
+    org.put("org-fontify-done-headline", flag(editor.fadeDoneHeadlines()));
     org.put("org-startup-folded", new Symbol(preferences.startup().folded().word()));
     org.put("org-global-properties", list(preferences.properties()));
     org.put("org-use-property-inheritance", list(preferences.properties()));

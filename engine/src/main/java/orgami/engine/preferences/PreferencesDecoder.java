@@ -827,7 +827,12 @@ final class PreferencesDecoder {
   }
 
   private static LinkPreferences links(TableReader in) {
-    return new LinkPreferences();
+    LinkPreferences defaults = LinkPreferences.DEFAULTS;
+    return new LinkPreferences(
+        in.word("file_paths", defaults.filePaths(), LinkPreferences.FilePaths.values()),
+        in.flag("mentions", defaults.mentions()),
+        in.whole("mentions_shown", defaults.mentionsShown(), 1, 200),
+        in.whole("shown", defaults.shown(), 1, 500));
   }
 
   private ReminderPreferences reminder(TableReader in) {
@@ -1019,17 +1024,52 @@ final class PreferencesDecoder {
   }
 
   private static PagePreferences page(TableReader in) {
-    return new PagePreferences();
+    PagePreferences defaults = PagePreferences.DEFAULTS;
+    return new PagePreferences(
+        in.flag("links_here", defaults.linksHere()),
+        in.word("sections", defaults.sections(), PagePreferences.Sections.values()),
+        in.has("facts") ? in.words("facts", PagePreferences.Fact.values()) : defaults.facts(),
+        in.flag("keep_line_breaks", defaults.keepLineBreaks()));
   }
 
   private static JournalPreferences journal(TableReader in) {
-    return new JournalPreferences();
+    JournalPreferences defaults = JournalPreferences.DEFAULTS;
+    Set<String> seen = new HashSet<>();
+    in.checkNotEmpty("parts");
+    in.errorItems(
+        "parts",
+        word ->
+            seen.add(word)
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.PART_TWICE, Phrase.quoted(word))));
+    return new JournalPreferences(
+        in.has("parts") ? in.words("parts", JournalPreferences.Part.values()) : defaults.parts(),
+        in.word("line_detail", defaults.lineDetail(), JournalPreferences.LineDetail.values()));
   }
 
   private static EditorPreferences editor(TableReader in) {
     EditorPreferences defaults = EditorPreferences.DEFAULTS;
     return new EditorPreferences(
         in.word("keymap", defaults.keymap(), EditorPreferences.Keymap.values()),
-        in.word("inline_images", defaults.inlineImages(), EditorPreferences.InlineImages.values()));
+        in.word("inline_images", defaults.inlineImages(), EditorPreferences.InlineImages.values()),
+        in.flag("wrap", defaults.wrap()),
+        in.flag("save_on_focus_loss", defaults.saveOnFocusLoss()),
+        in.whole("image_width", defaults.imageWidth(), 0, 4000),
+        in.flag("fold_drawers", defaults.foldDrawers()),
+        in.flag("fold_blocks", defaults.foldBlocks()),
+        in.flag("continue_lists", defaults.continueLists()),
+        in.flag("tab_indents_lists", defaults.tabIndentsLists()),
+        in.flag("return_follows_link", defaults.returnFollowsLink()),
+        in.flag("click_follows_link", defaults.clickFollowsLink()),
+        in.flag("click_checks_boxes", defaults.clickChecksBoxes()),
+        in.flag("paste_address_as_link", defaults.pasteAddressAsLink()),
+        in.word("tab_writes", defaults.tabWrites(), EditorPreferences.TabWrites.values()),
+        in.flag("caret_blink", defaults.caretBlink()),
+        in.word("caret", defaults.caret(), EditorPreferences.Caret.values()),
+        in.flag("highlight_code", defaults.highlightCode()),
+        in.flag("fade_done_headlines", defaults.fadeDoneHeadlines()),
+        in.flag("level_colors", defaults.levelColors()),
+        in.word("search_case", defaults.searchCase(), EditorPreferences.SearchCase.values()),
+        in.flag("kills_to_clipboard", defaults.killsToClipboard()));
   }
 }

@@ -1,0 +1,2 @@
+* Walk
+See [[file:/tmp-other/b.org][it]].

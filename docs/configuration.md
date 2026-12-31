@@ -390,6 +390,15 @@ ISO 8601, where a week starts on Monday, whatever `agenda.week_start` says. A fi
 have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026-W53` under its year. See
 [Notes and the note of the day](using.md#notes-and-the-note-of-the-day).
 
+## Links: `links`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `links.file_paths` | `"relative"` or `"absolute"`, `"relative"` | How the path of a file is written in a new link: from the folder of the file that has the link, or whole, with `~` for your home. A link that is there keeps its own |
+| `links.mentions` | true or false, `true` | Search the notes for the names of the note in sight that are not links, and list these places. Without it nothing is searched |
+| `links.mentions_shown` | whole number from 1 to 200, `20` | How many of these places are listed at most |
+| `links.shown` | whole number from 1 to 500, `50` | How many links to a note, or to those of a day, are listed at most |
+
 ## Reminders, git and calendar: `reminder`, `git`, `ical`, `calendar`
 
 | Key | Type and default | Effect |
@@ -439,8 +448,33 @@ Without a rule there are none.
 | `ui.sidebar.notes` | `"tree"` or `"flat"`, `"tree"` | The notes of the sidebar in their folders, or all in one list |
 | `ui.strip.side` | `"right"` or `"left"`, `"right"` | The edge of the screen where the narrow window is put |
 | `ui.strip.on_top` | true or false, `false` | Keep the narrow window above the others |
+| `ui.page.links_here` | true or false, `true` | List what links to a page at its foot, in the Journal and the Wiki |
+| `ui.page.sections` | `"open"` or `"startup"`, `"open"` | How the sections of a page are when it is opened. `"startup"`: folded as the line `#+STARTUP:` of the file says, or else `startup.folded`. The text of a section that has others stays in sight where these are shown |
+| `ui.page.facts` | list among `"state"`, `"priority"`, `"tags"` and `"dates"`, `["state", "priority", "tags", "dates"]` | What a page says of an entry with its title. One that is left out is not shown; their order does not change |
+| `ui.page.keep_line_breaks` | true or false, `false` | End the lines of a paragraph where they end in the file. Without it a paragraph goes on to the edge of the page |
+| `ui.journal.parts` | list among `"schedule"` and `"to-do"`, each at most once and at least one; `["schedule", "to-do"]` | What a day of the Journal lists, in this order: what has a time with the events of the calendar, and the other entries. One that is left out is not shown |
+| `ui.journal.line_detail` | `"place"`, `"category"` or `"none"`, `"place"` | What is under the title of a line that has a time: the heading above the entry, or its category if there is none; always the category; or nothing |
 | `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
 | `editor.inline_images` | `"file"`, `"always"` or `"never"`, `"file"` | Whether the note editor shows the images that a text links to when it opens. `"file"`: as the line `#+STARTUP:` of the file says, with `inlineimages` or `noinlineimages`; hidden without one |
+| `editor.wrap` | true or false, `true` | Continue long lines below. Without it the text scrolls sideways |
+| `editor.save_on_focus_loss` | true or false, `true` | Save what is typed when another window takes the keyboard. Without it only Save, and leaving the note, do |
+| `editor.image_width` | whole number from 0 to 4000, `0` | The width of the images that the text gives none, never more than that of the text. `0`: their own |
+| `editor.fold_drawers` | true or false, `true` | Fold the drawers, those of the properties included, when a text is opened |
+| `editor.fold_blocks` | true or false, `false` | Fold the blocks `#+begin_…` when a text is opened |
+| `editor.continue_lists` | true or false, `true` | Enter begins the next item in a list. Without it Enter only begins a line there; in a table it goes to the next row in any case |
+| `editor.tab_indents_lists` | true or false, `true` | Tab and Shift-Tab move an item of a list, with those below it. Without it Tab writes what `editor.tab_writes` says there; in a table it goes to the next cell in any case |
+| `editor.return_follows_link` | true or false, `false` | Enter on a link goes where it leads, but in a table. In the Vim keys, while text is typed |
+| `editor.click_follows_link` | true or false, `false` | A click on a link goes where it leads. Without it, a click with Cmd (Ctrl on Windows and Linux) does |
+| `editor.click_checks_boxes` | true or false, `true` | A click on the box of an item checks it, or empties it |
+| `editor.paste_address_as_link` | true or false, `true` | An address of the web that is pasted over words makes them a link. Without it, it takes their place |
+| `editor.tab_writes` | `"tab"` or `"spaces"`, `"tab"` | What the key Tab writes where it does nothing else: a tab, or spaces up to the next multiple of eight columns |
+| `editor.caret_blink` | true or false, `true` | Let the caret blink. It never does where the system asks for less motion |
+| `editor.caret` | `"bar"` or `"block"`, `"bar"` | The shape of the caret. The Vim keys keep that of their modes |
+| `editor.highlight_code` | true or false, `true` | Colour the code in the blocks `#+begin_src` |
+| `editor.fade_done_headlines` | true or false, `true` | Show the headings of finished tasks fainter |
+| `editor.level_colors` | true or false, `true` | Give each level of headings its colour |
+| `editor.search_case` | `"smart"`, `"ignore"` or `"exact"`, `"smart"` | Whether capital letters count in the searches of the Emacs and Vim keys. `"smart"`: only if what is searched has one |
+| `editor.kills_to_clipboard` | true or false, `true` | What the Emacs and Vim keys cut or copy goes on the clipboard too, and they paste what is there. Without it the two are apart |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
 | `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
 
@@ -611,6 +645,13 @@ and orgami write the same change in two different ways.
 | `org-archive-location` | `archive.location` |
 | `org-attach-id-dir` | `attach.directory` |
 | `org-startup-with-link-previews` (`org-startup-with-inline-images`) | `editor.inline_images`, for images only |
+| `org-image-actual-width` | `editor.image_width`; `0` is `t` |
+| `org-cycle-hide-drawer-startup`, `org-cycle-hide-block-startup` (`org-hide-…`) | `editor.fold_drawers`, `editor.fold_blocks` |
+| `org-return-follows-link` | `editor.return_follows_link` |
+| `org-mouse-1-follows-link` | `editor.click_follows_link`, without a delay |
+| `org-src-fontify-natively` | `editor.highlight_code` |
+| `org-fontify-done-headline` | `editor.fade_done_headlines` |
+| `org-link-file-path-type` | `links.file_paths`; `adaptive`, the default of Org, has no value here |
 
 ## The Org variables left at their default
 

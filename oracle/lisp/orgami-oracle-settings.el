@@ -40,6 +40,14 @@
     (org-list-indent-offset orgami-oracle--integer "format.list_indent_offset")
     (org-id-method)
     (org-id-link-to-org-use-id orgami-oracle--boolean "ids.link_with_id")
+    (org-link-file-path-type orgami-oracle--file-paths "links.file_paths")
+    (org-return-follows-link)
+    (org-mouse-1-follows-link)
+    (org-image-actual-width)
+    (org-cycle-hide-drawer-startup)
+    (org-cycle-hide-block-startup)
+    (org-src-fontify-natively)
+    (org-fontify-done-headline)
     (org-startup-folded)
     (org-global-properties)
     (org-use-property-inheritance)
@@ -144,6 +152,10 @@ PREFIX is the path of TABLE.  Used for the settings a case asks for by name."
     (cond ((string-match-p "\\`[A-Z]\\'" value) (string-to-char value))
           ((string-match-p "\\`[0-9]+\\'" value) (string-to-number value))
           (t (error "Not a priority: %S" value)))))
+
+(defun orgami-oracle--file-paths (value)
+  "Convert VALUE, how the path of a file is written in a link."
+  (pcase value ("relative" 'relative) ("absolute" 'absolute) (_ (error "Unknown: %S" value))))
 
 (defun orgami-oracle--blank-before (value)
   "Convert the blank-line rule VALUE."

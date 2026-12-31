@@ -285,7 +285,7 @@ class PreferencesReaderTest {
                     List.of("{id}"),
                     "years.org",
                     List.of("{yyyy}.txt"))),
-            LinkPreferences.DEFAULTS,
+            new LinkPreferences(LinkPreferences.FilePaths.ABSOLUTE, false, 5, 8),
             List.of(
                 new ReminderPreferences(
                     "tag:sun",
@@ -334,10 +334,36 @@ class PreferencesReaderTest {
                 InspectorPreferences.DEFAULTS,
                 OutlinePreferences.DEFAULTS,
                 new StripPreferences(StripPreferences.Side.LEFT, true),
-                PagePreferences.DEFAULTS,
-                JournalPreferences.DEFAULTS),
+                new PagePreferences(
+                    false,
+                    PagePreferences.Sections.STARTUP,
+                    List.of(PagePreferences.Fact.STATE, PagePreferences.Fact.DATES),
+                    true),
+                new JournalPreferences(
+                    List.of(JournalPreferences.Part.TO_DO, JournalPreferences.Part.SCHEDULE),
+                    JournalPreferences.LineDetail.CATEGORY)),
             new EditorPreferences(
-                EditorPreferences.Keymap.VIM, EditorPreferences.InlineImages.ALWAYS),
+                EditorPreferences.Keymap.VIM,
+                EditorPreferences.InlineImages.ALWAYS,
+                false,
+                false,
+                320,
+                false,
+                true,
+                false,
+                false,
+                true,
+                true,
+                false,
+                false,
+                EditorPreferences.TabWrites.SPACES,
+                false,
+                EditorPreferences.Caret.BLOCK,
+                false,
+                false,
+                false,
+                EditorPreferences.SearchCase.EXACT,
+                false),
             new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
             Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));
 
