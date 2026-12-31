@@ -357,7 +357,8 @@ final class EntryLines {
     }
     Entry own = document.allEntries().getFirst();
     SourceText source = document.source();
-    Statistics.Count count = checkboxes(own, source, data.matches("(?s).*\\brecursive\\b.*"));
+    Statistics.Count count =
+        checkboxes(own, source, Statistics.countsEveryBox(Optional.of(data), preferences));
 
     List<StatisticsCookie> cookies =
         own.section().map(part -> cookies(part, source)).orElse(List.of());

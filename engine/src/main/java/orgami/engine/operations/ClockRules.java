@@ -11,7 +11,8 @@ import orgami.engine.preferences.LogPreferences.ClockDrawer;
  *
  * @param drawer the drawer; empty for the body
  * @param fromLine the number of clock lines, the new one included, from which there is a drawer. It
- *     does not matter where the drawer already exists (oracle {@code clock-in-drawer-number*}).
+ *     does not matter where the drawer already exists (oracle {@code clock-in-drawer-number*},
+ *     {@code clock-in-drawer-from-*}).
  * @param newestFirst whether the line goes before the older ones
  */
 record ClockRules(Optional<String> drawer, int fromLine, boolean newestFirst) {
@@ -26,11 +27,13 @@ record ClockRules(Optional<String> drawer, int fromLine, boolean newestFirst) {
     if (own.isEmpty()) {
       Optional<String> drawer =
           switch (preferences.clockIntoDrawer()) {
-            case ClockDrawer.SameAsLog _ -> Optional.of(logDrawer);
+            case ClockDrawer.SameAsLog _, ClockDrawer.FromLine _ -> Optional.of(logDrawer);
             case ClockDrawer.Body _ -> Optional.empty();
             case ClockDrawer.Named(String name) -> Optional.of(name);
           };
-      return new ClockRules(drawer, 1, log.newestFirst());
+      int fromLine =
+          preferences.clockIntoDrawer() instanceof ClockDrawer.FromLine(int lines) ? lines : 1;
+      return new ClockRules(drawer, fromLine, log.newestFirst());
     }
     String text = own.get();
     if (text.matches("[0-9]+")) {

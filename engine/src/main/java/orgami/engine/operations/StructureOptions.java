@@ -10,22 +10,23 @@ import orgami.orgcore.tree.Trees;
 
 /**
  * The options of the {@code #+STARTUP:} lines of a file about levels, refiling and the notes of
- * clocks, which have no preference. The last word on a subject wins.
+ * clocks, read in the text that a change is made to. The last word on a subject wins.
  *
  * @param oddLevels whether only odd levels are used (oracle {@code demote-subtree-odd-levels})
  * @param refileLog what refiling an entry to this file records, if the file says it (oracle {@code
  *     refile-log-time-startup}, {@code refile-file-log-startup})
- * @param clockOutNote whether a clock that stops wants a note (oracle {@code
+ * @param clockOutNote whether a clock that stops wants a note, if the file says it (oracle {@code
  *     clock-out-note-startup}, {@code clock-switch-entry-note-cancelled})
  */
-record StructureOptions(boolean oddLevels, Optional<LogMode> refileLog, boolean clockOutNote) {
+record StructureOptions(
+    boolean oddLevels, Optional<LogMode> refileLog, Optional<Boolean> clockOutNote) {
   private static final String STARTUP = "STARTUP";
 
   static StructureOptions of(Document document) {
     SourceText source = document.source();
     boolean odd = false;
     Optional<LogMode> log = Optional.empty();
-    boolean clockOutNote = false;
+    Optional<Boolean> clockOutNote = Optional.empty();
     for (KeywordLine line : Trees.all(document, KeywordLine.class)) {
       if (line.key().map(source::text).filter(STARTUP::equalsIgnoreCase).isEmpty()) {
         continue;
@@ -37,8 +38,8 @@ record StructureOptions(boolean oddLevels, Optional<LogMode> refileLog, boolean 
           case "logrefile" -> log = Optional.of(LogMode.TIME);
           case "lognoterefile" -> log = Optional.of(LogMode.NOTE);
           case "nologrefile" -> log = Optional.of(LogMode.NONE);
-          case "lognoteclock-out" -> clockOutNote = true;
-          case "nolognoteclock-out" -> clockOutNote = false;
+          case "lognoteclock-out" -> clockOutNote = Optional.of(true);
+          case "nolognoteclock-out" -> clockOutNote = Optional.of(false);
           default -> {}
         }
       }

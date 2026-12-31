@@ -3,6 +3,6 @@
  :target "Walk"
  :command orgami-oracle-refile
  :arguments ("input.org" "Plan")
- :variables ((org-log-refile note))
  :note "Belongs there."
+ :settings "log.refile = \"note\""
  :profiles (org-defaults sample-preferences))

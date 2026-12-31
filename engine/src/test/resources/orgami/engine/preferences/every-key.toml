@@ -16,6 +16,7 @@ agenda = false
 [todo]
 enforce_dependencies = true
 enforce_checkbox_dependencies = true
+repeat_to_state = "GROW"
 
 [[todo.sequence]]
 type = "type"
@@ -31,6 +32,9 @@ color = "#00Ff7f"
 log_enter = "time"
 log_leave = "note"
 requires = ["Area", "Depth"]
+
+[checkboxes]
+hierarchical = false
 
 [tags]
 persistent = ["été", "@home"]
@@ -63,6 +67,16 @@ redeadline = "note"
 repeat = "none"
 states_order_reversed = false
 clock_into_drawer = "CLOCK"
+refile = "time"
+clock_out_note = true
+done_with_time = false
+keep_closed = true
+
+[clock]
+when_another_runs = "stop"
+remove_zero = true
+rounding_minutes = 5
+out_when_done = false
 
 [format]
 day_names = "fr"
@@ -178,9 +192,18 @@ target = { ask = true }
 
 [refile]
 targets = [{ scope = "workspace", max_level = 2 }]
+position = "first-child"
+show_path = "path"
+recent_count = 0
+done_headings = false
 
 [archive]
 location = "::* Old"
+context = ["ltags", "time"]
+mark_done = true
+inherited_tags = "always"
+newest_first = true
+file_header = false
 
 [attach]
 directory = "files"

@@ -2,14 +2,11 @@ package orgami.engine.operations;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
-import java.util.Set;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
-import orgami.engine.operations.CaseForm.Symbol;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.settings.OrgFile;
@@ -17,9 +14,6 @@ import orgami.store.EntryRef;
 
 /** F12: {@link MoveSubtree}, {@link Refile}, {@link RefileAdd} and {@link RefileRemove}. */
 final class F12Cases implements FeatureCases {
-  private static final String REVERSE = "org-reverse-note-order";
-  private static final String LOG = "org-log-refile";
-
   @Override
   public String feature() {
     return "F12";
@@ -46,11 +40,6 @@ final class F12Cases implements FeatureCases {
                     List.of(step.input().orElseThrow().replaceFirst(" RET$", ""))));
   }
 
-  @Override
-  public Set<String> variables() {
-    return Set.of(REVERSE, LOG);
-  }
-
   private static int count(Step step) {
     return step.prefix().map(number -> ((Number) number).intValue()).orElse(1);
   }
@@ -65,12 +54,9 @@ final class F12Cases implements FeatureCases {
 
   private static List<FileChange> refile(
       Step step, CaseFiles files, String to, List<String> titles) {
-    Map<String, Object> variables = files.one().variables();
-    RefilePlace place = variables.containsKey(REVERSE) ? RefilePlace.FIRST : RefilePlace.LAST;
-    LogMode log =
-        Optional.ofNullable(variables.get(LOG))
-            .map(value -> LogMode.valueOf(((Symbol) value).name().toUpperCase(Locale.ROOT)))
-            .orElse(LogMode.NONE);
+    RefileRules rules = RefileRules.of(files.preferences());
+    RefilePlace place = rules.place();
+    LogMode log = rules.log();
     int heading = titles.isEmpty() ? -1 : files.find(to, asWritten(files, to, titles));
     if (to.equals(step.file())) {
       Optional<EntryRef> parent =
@@ -184,12 +170,16 @@ final class F12Cases implements FeatureCases {
     return step.command().equals("orgami-oracle-refile") && step.arguments().size() == 1;
   }
 
+  private static boolean goesFirst(OperationCase one) {
+    return one.settings().contains("first-child");
+  }
+
   private static boolean goesToTheStart(OperationCase one) {
-    return toFirstLevel(one) && one.variables().containsKey(REVERSE);
+    return toFirstLevel(one) && goesFirst(one);
   }
 
   private static boolean goesToTheEnd(OperationCase one) {
-    return toFirstLevel(one) && !one.variables().containsKey(REVERSE);
+    return toFirstLevel(one) && !goesFirst(one);
   }
 
   /** Whether Emacs refuses to go down because of the end of the file. */

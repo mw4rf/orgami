@@ -7,8 +7,9 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
-import orgami.engine.operations.ArchiveRules.Context;
-import orgami.engine.operations.ArchiveRules.InheritedTags;
+import orgami.engine.preferences.ArchivePreferences;
+import orgami.engine.preferences.ArchivePreferences.Context;
+import orgami.engine.preferences.ArchivePreferences.InheritedTags;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.edit.BodyOutline;
 import orgami.orgcore.edit.EntryOutline;
@@ -26,8 +27,10 @@ public record ArchiveToSibling() implements Operation {
   private static final String TITLE = "Archive";
   private static final Pattern SIBLING =
       Pattern.compile("\\*+ [ \\t]*archive[ \\t]*:archive:.*", Pattern.CASE_INSENSITIVE);
-  private static final ArchiveRules RULES =
-      new ArchiveRules(false, false, InheritedTags.NEVER, false, List.of(Context.TIME));
+
+  /** Emacs looks at none of its variables for this. */
+  private static final ArchivePreferences RULES =
+      new ArchivePreferences("", List.of(Context.TIME), false, InheritedTags.NEVER, false, false);
 
   @Override
   public String name() {

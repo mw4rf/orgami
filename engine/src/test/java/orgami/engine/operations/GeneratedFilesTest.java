@@ -63,7 +63,15 @@ class GeneratedFilesTest {
     "log.done = \"time\"\ntags.column = 0",
     "log.done = \"note\"\nlog.into_drawer = \"LOGBOOK\"",
     "log.done = \"time\"\nlog.into_drawer = \"LOGBOOK\"\nlog.states_order_reversed = false",
-    "log.states_order_reversed = false\nformat.adapt_indentation = true\ntags.column = 20"
+    "log.states_order_reversed = false\nformat.adapt_indentation = true\ntags.column = 20",
+    """
+    log = { done = "time", done_with_time = false, keep_closed = true, clock_into_drawer = 2 }
+    todo.repeat_to_state = "WAIT"
+    checkboxes.hierarchical = false
+    clock = { remove_zero = true, rounding_minutes = 5 }
+    archive = { newest_first = true, mark_done = true, inherited_tags = "always", context = ["ltags"] }
+    """,
+    "log.clock_out_note = true\nlog.into_drawer = \"LOGBOOK\"\nclock.remove_zero = true"
   };
 
   static String text(Random random) {

@@ -67,6 +67,7 @@
            "[todo]
 enforce_dependencies = false
 enforce_checkbox_dependencies = false
+repeat_to_state = \"\"
 [[todo.sequence]]
 type = \"sequence\"
 active = [\"TODO\"]
@@ -88,6 +89,16 @@ redeadline = \"none\"
 repeat = \"time\"
 states_order_reversed = true
 clock_into_drawer = true
+refile = \"none\"
+clock_out_note = false
+done_with_time = true
+keep_closed = false
+[clock]
+remove_zero = false
+rounding_minutes = 0
+out_when_done = true
+[checkboxes]
+hierarchical = true
 [format]
 property_format = \"%-10s %s\"
 blank_before_new_entry = \"auto\"
@@ -95,8 +106,15 @@ adapt_indentation = false
 list_indent_offset = 0
 [ids]
 link_with_id = false
+[refile]
+position = \"last-child\"
 [archive]
 location = \"%s_archive::\"
+context = [\"time\", \"file\", \"olpath\", \"category\", \"todo\", \"itags\"]
+mark_done = false
+inherited_tags = \"same-file\"
+newest_first = false
+file_header = true
 "))))
     (should (= (length settings) (seq-count #'cadr orgami-oracle-settings)))
     (pcase-dolist (`(,variable . ,value) settings)
@@ -115,7 +133,8 @@ location = \"%s_archive::\"
                  '((org-todo-keywords (sequence "TODO(t@/!)" "|" "DONE(!)"))))))
 
 (ert-deftest orgami-oracle-settings-refuses-unknown-values ()
-  (dolist (text '("log.done = \"maybe\"" "log.done = true" "tags.column = \"0\""
+  (dolist (text '("archive.context = [\"place\"]" "refile.position = \"first\""
+                  "log.done = \"maybe\"" "log.done = true" "tags.column = \"0\""
                   "tags.inherit = \"yes\"" "priorities.highest = \"a\""))
     (should-error (orgami-oracle-translate (orgami-oracle-toml-parse text))))
   (should-error (orgami-oracle-check-translated (orgami-oracle-toml-parse "log.doen = \"time\""))))

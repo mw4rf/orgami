@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.inline.StatisticsCookie;
 
@@ -103,11 +104,12 @@ final class Statistics {
   }
 
   /**
-   * Returns whether {@code COOKIE_DATA} asks for the checkboxes of every level (oracle {@code
-   * checkbox-cookie-recursive-items}).
+   * Returns whether {@code COOKIE_DATA} or the preferences ask for the checkboxes of every level
+   * (oracle {@code checkbox-cookie-recursive-items}, {@code *-not-hierarchical*}).
    */
-  static boolean isRecursiveForBoxes(Optional<String> cookieData) {
-    return cookieData.filter(text -> RECURSIVE_FOR_BOXES.matcher(text).find()).isPresent();
+  static boolean countsEveryBox(Optional<String> cookieData, Preferences preferences) {
+    return !preferences.checkboxes().hierarchical()
+        || cookieData.filter(text -> RECURSIVE_FOR_BOXES.matcher(text).find()).isPresent();
   }
 
   /** Returns what an entry says of its cookies. */
