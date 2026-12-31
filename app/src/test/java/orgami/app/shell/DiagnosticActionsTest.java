@@ -102,6 +102,12 @@ class DiagnosticActionsTest {
     }
   }
 
+  private static void assertSays(String text, String section, String... facts) {
+    String line =
+        text.lines().filter(one -> one.startsWith(section + ": ")).findFirst().orElseThrow();
+    assertTrue(List.of(line.split(" ")).containsAll(List.of(facts)), line);
+  }
+
   @Test
   void theTextOfAMarkedWorkspaceHasItsCountsAndNoMark() {
     eventful.withMarkedWorkspace().run("zqx first", "ZQXDONE");
@@ -121,7 +127,10 @@ class DiagnosticActionsTest {
         "files.unreadable: 0",
         "files.read-only: 0",
         "files.in-conflict: 0",
-        "todo: changed sequences=1 keywords=2",
+        "todo: changed sequences=1 keywords=2 repeat_to_state=SET",
+        "log: changed done=NONE into_drawer=DEFAULT reschedule=NONE redeadline=NONE repeat=TIME"
+            + " states_order_reversed=true clock_into_drawer=SET refile=NONE clock_out_note=false"
+            + " done_with_time=true keep_closed=false",
         "property: changed properties=1",
         "view: changed views=1",
         "search: changed group_by=SET kind=ALL preview=true",
@@ -129,9 +138,22 @@ class DiagnosticActionsTest {
             + " default_keyword=SET default_tags=1 suggest=RECENT recent_count=6 after=NOTICE"
             + " keep_draft=true show_preview=true templates=1",
         "git: changed enabled=true repository=SET pull=true push=true commit_message=SET",
+        "ical: changed enabled=true output=SET include=DEFAULT include_holidays=false dates=4"
+            + " scheduled_prefix=SET deadline_prefix=SET categories=1 horizon_days=366",
+        "menu_bar: changed show=6 items=15 title_length=60 view=SET",
+        "reminder: changed reminders=1",
         "emacs: default lock_files=WARN",
         "attach: default directory=DEFAULT open_extensions=0",
-        "editor: default keymap=MACOS inline_images=FILE");
+        "editor: default keymap=MACOS inline_images=FILE wrap=true save_on_focus_loss=true"
+            + " image_width=0 fold_drawers=true fold_blocks=false continue_lists=true"
+            + " tab_indents_lists=true return_follows_link=false click_follows_link=false"
+            + " click_checks_boxes=true paste_address_as_link=true tab_writes=TAB caret_blink=true"
+            + " caret=BAR highlight_code=true fade_done_headlines=true level_colors=true"
+            + " search_case=SMART kills_to_clipboard=true");
+    // Of these sections, what the user has written.
+    assertSays(text, "lists", "default_sort=1");
+    assertSays(text, "calendar", "plan_query=SET", "hidden_calendars=1");
+    assertSays(text, "ui", "fonts_interface=SET", "fonts_monospace=SET", "fonts_editor=SET");
     long findings =
         text.lines()
             .filter(line -> line.startsWith("findings."))
@@ -239,7 +261,11 @@ class DiagnosticActionsTest {
       assertEquals(Optional.empty(), window.commands().get(CommandId.COPY_DIAGNOSTICS).shortcut());
     });
     String text = copied("Diagnostic copié dans le presse-papiers");
-    assertHas(text, "language: french", "todo: default sequences=1 keywords=2", "files: 0");
+    assertHas(
+        text,
+        "language: french",
+        "todo: default sequences=1 keywords=2 repeat_to_state=DEFAULT",
+        "files: 0");
   }
 
   /** The first of them are in the file that has just got another name. */
