@@ -85,7 +85,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Demote | none | `demote` |
 | Delete Entry… | none | `delete-entry` |
 
-**Format**, in the note editor only
+**Format**, in the note editor and in a page that is being written
 
 | Command | Shortcut | Name in `[shortcuts]` |
 |---|---|---|
@@ -268,7 +268,7 @@ Page Down by an hour, or its edge with Shift. Enter opens the sheet of the new e
 ## On a page
 
 The Journal, the panel of the Agenda, an open day of the month and the Wiki show an entry or a note as a page to
-read. It has these keys in each of them.
+read. It has these keys in each of them. In a day of the month, writing goes to the Journal.
 
 | Key | Effect |
 |---|---|
@@ -276,8 +276,15 @@ read. It has these keys in each of them.
 | Page Up, Page Down, Home, End | One page further; the start or the end |
 | Left, Right | On a section: fold it, unfold it |
 | Space | On a box: check it or empty it |
-| Enter | Follow the link, fold the section, else edit the text |
-| Escape | In the editor: save, and show the page again |
+| Enter | Follow the link, fold the section, else write the text from there |
+| `Cmd-E` | Write the text from its end, as with the pencil |
+| `Cmd-S` | In the text: save at once |
+| Escape | In the text: save, and go back to reading |
+
+While you write, the keys are those of [the note editor](#the-note-editor). In a paragraph that is cut into
+lines in the file, Up, Down, Home and End go by the lines that you see. `Ctrl-A` and `Ctrl-E`, on a Mac or
+with the keys `"emacs"`, go by those of the file. With the keys `"vim"`, Escape goes back
+to the normal mode: leave the text with the pencil.
 
 ## In the Agenda of the Journal layout
 
@@ -292,8 +299,8 @@ the pages.
 | Up, Down | On the edge of the panel: change its height. In the tasks and the pages: another one |
 | Home, End | In the tasks and the pages: the first or the last one |
 | Space, Enter | On a task: check it, or open it again |
-| Enter | On the text: follow the link, fold the section, else edit the text. On a page: go there |
-| Escape | In the editor: save, and show the page again |
+| Enter | On the text: follow the link, fold the section, else write the text. On a page: go there |
+| Escape | In the text: save, and go back to reading |
 
 In the month, Enter opens the day in place, and Enter again goes into its entries. Tab goes from the grid to
 the lines of the open day, to its note and to its linked pages. Enter on a line goes to the Journal on that
@@ -311,8 +318,8 @@ Tab goes from the week to the lines of the day, then to the page and to what lin
 | Up, Down, Home, End | In the lines of the day: select a line, whose page is then shown |
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
 | Space | In the lines of the day: Mark Done. On a box of the page: check it or empty it |
-| Enter | In the lines of the day: edit the text of the line. On the page: follow the link, fold the section, else edit the text |
-| Escape | In the lines of the day: back to the note of the day. In the editor: save, and show the page again |
+| Enter | In the lines of the day: write the text of the line. On the page: follow the link, fold the section, else write the text |
+| Escape | In the lines of the day: back to the note of the day. In the text: save, and go back to reading |
 
 ## In the Wiki
 
@@ -324,11 +331,11 @@ it and to what mentions it.
 | Letters | In the field: only the notes with this name, or whose file has it |
 | Down | In the field: go to the notes |
 | Up, Down, Home, End | In the notes: another line |
-| Enter | In the field: show the first note found. In the notes: show the note, and stay in the notes. On the page: follow the link, fold the section, else edit the text |
+| Enter | In the field: show the first note found. In the notes: show the note, and stay in the notes. On the page: follow the link, fold the section, else write the text |
 | Right, Left | In the notes: open and close a folder |
 | `F2`, `Cmd-Backspace` | In the notes: rename the file or the folder, move it to the trash |
 | Shift-F10, or the menu key | In the notes: the menu of the line |
-| Escape | In the field or in the notes: empty the field. In the editor: save, and show the page again |
+| Escape | In the field or in the notes: empty the field. In the text: save, and go back to reading |
 
 Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that you have read here.
 
