@@ -1373,3 +1373,15 @@ linked = ["links", "dates", "mentions"]   # "changes" adds Changed that day (M15
   rehearsed.
 - The history is read whenever `git.enabled` is set and the folder is in a repository;
   without a repository the bar of a note lists the backups of the vault alone.
+
+## 18. The menus in the window (OFF-03, DEC-051)
+
+```toml
+[ui.menu]
+in_window = false         # macOS: the menus in the window, not in the menu bar of the system
+form = "bar"              # "bar" | "button": how they are in the window
+```
+
+- Both apply at once. `in_window` has no effect on Windows and Linux, where the menus are
+  always in the window: its field is disabled there with the reason.
+- `form` has no effect on macOS while `in_window` is false; its explanation says so.

@@ -62,101 +62,93 @@ final class MenuBars {
             TagActions.ALL,
             List.of(CommandId.RENAME_KEYWORD));
     edit.getItems().addAll(2, menus.textItems(scene));
-    MenuBar bar =
-        new MenuBar(
-            file,
-            edit,
-            menus.menu(
-                "menu.entry",
-                List.of(CommandId.MARK_DONE, CommandId.MARK_DONE_STOP_REPEATING),
-                List.of(
-                    CommandId.SCHEDULE,
-                    CommandId.DEADLINE,
-                    CommandId.REMOVE_SCHEDULED,
-                    CommandId.REMOVE_DEADLINE,
-                    CommandId.MOVE_OVERDUE_TO_TODAY),
-                List.of(
-                    CommandId.SET_STATE,
-                    CommandId.SET_PRIORITY,
-                    CommandId.TAGS,
-                    CommandId.SET_PROPERTY,
-                    CommandId.TOGGLE_ORDERED),
-                List.of(
-                    CommandId.ADD_NOTE,
-                    CommandId.CAPTURE_HERE,
-                    CommandId.OPEN_IN_EDITOR,
-                    CommandId.LINK_TO_NOTE),
-                List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL),
-                StructureActions.FILING,
-                StructureActions.PLACE,
-                StructureActions.REMOVAL),
-            menus.menu(
-                "menu.format",
-                List.of(CommandId.TOGGLE_CHECKBOX, CommandId.TOGGLE_HEADING, CommandId.CYCLE_STATE),
-                List.of(
-                    CommandId.INSERT_TIMESTAMP,
-                    CommandId.INSERT_DRAWER,
-                    CommandId.INSERT_PROPERTIES),
-                List.of(CommandId.INSERT_LINK, CommandId.FOLLOW_LINK, CommandId.TOGGLE_IMAGES),
-                List.of(
-                    CommandId.INSERT_ROW,
-                    CommandId.DELETE_ROW,
-                    CommandId.INSERT_COLUMN,
-                    CommandId.DELETE_COLUMN,
-                    CommandId.INSERT_RULE)),
-            menus.menu(
-                "menu.view",
-                Tab.COMMANDS,
-                List.of(
-                    CommandId.SHOW_DAY,
-                    CommandId.SHOW_THREE_DAYS,
-                    CommandId.SHOW_WEEK,
-                    CommandId.SHOW_MONTH,
-                    CommandId.SHOW_YEAR,
-                    CommandId.SHOW_LIST,
-                    CommandId.SHOW_DAY_NOTE,
-                    CommandId.SHOW_LAST_LIST,
-                    CommandId.GO_TO_NAME,
-                    CommandId.GO_TO_VIEW),
-                List.of(
-                    CommandId.TOGGLE_CLOSED_ENTRIES,
-                    CommandId.TOGGLE_ENTRIES_COLUMN,
-                    CommandId.TOGGLE_SYSTEM_EVENTS),
-                List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
-                List.of(CommandId.SHOW_REMINDERS),
-                List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
-                List.of(
-                    CommandId.OPEN_DAILY_NOTE,
-                    CommandId.ADD_TO_DAILY_NOTE,
-                    CommandId.OPEN_WEEKLY_NOTE,
-                    CommandId.OPEN_MONTHLY_NOTE,
-                    CommandId.OPEN_YEARLY_NOTE),
-                List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
-                List.of(CommandId.SHOW_LINK_MAP),
-                List.of(
-                    CommandId.FILTER_OUTLINE,
-                    CommandId.FILTER_BY_KEYWORD,
-                    CommandId.FILTER_BY_TAG,
-                    CommandId.FILTER_BY_TEXT),
-                List.of(
-                    CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),
-                List.of(
-                    CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),
-                TagFilterActions.ALL,
-                Stream.concat(
-                        LayoutActions.ALL.stream(),
-                        Stream.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR))
-                    .toList()),
-            menus.menu("menu.window", List.of(CommandId.MINIMIZE, CommandId.FULL_SCREEN)),
-            menus.menu("menu.help", List.of(CommandId.COPY_DIAGNOSTICS), List.of(CommandId.ABOUT)));
-    // Ignored on systems without a system menu bar.
-    bar.setUseSystemMenuBar(true);
-    return bar;
+    return new MenuBar(
+        file,
+        edit,
+        menus.menu(
+            "menu.entry",
+            List.of(CommandId.MARK_DONE, CommandId.MARK_DONE_STOP_REPEATING),
+            List.of(
+                CommandId.SCHEDULE,
+                CommandId.DEADLINE,
+                CommandId.REMOVE_SCHEDULED,
+                CommandId.REMOVE_DEADLINE,
+                CommandId.MOVE_OVERDUE_TO_TODAY),
+            List.of(
+                CommandId.SET_STATE,
+                CommandId.SET_PRIORITY,
+                CommandId.TAGS,
+                CommandId.SET_PROPERTY,
+                CommandId.TOGGLE_ORDERED),
+            List.of(
+                CommandId.ADD_NOTE,
+                CommandId.CAPTURE_HERE,
+                CommandId.OPEN_IN_EDITOR,
+                CommandId.LINK_TO_NOTE),
+            List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL),
+            StructureActions.FILING,
+            StructureActions.PLACE,
+            StructureActions.REMOVAL),
+        menus.menu(
+            "menu.format",
+            List.of(CommandId.TOGGLE_CHECKBOX, CommandId.TOGGLE_HEADING, CommandId.CYCLE_STATE),
+            List.of(
+                CommandId.INSERT_TIMESTAMP, CommandId.INSERT_DRAWER, CommandId.INSERT_PROPERTIES),
+            List.of(CommandId.INSERT_LINK, CommandId.FOLLOW_LINK, CommandId.TOGGLE_IMAGES),
+            List.of(
+                CommandId.INSERT_ROW,
+                CommandId.DELETE_ROW,
+                CommandId.INSERT_COLUMN,
+                CommandId.DELETE_COLUMN,
+                CommandId.INSERT_RULE)),
+        menus.menu(
+            "menu.view",
+            Tab.COMMANDS,
+            List.of(
+                CommandId.SHOW_DAY,
+                CommandId.SHOW_THREE_DAYS,
+                CommandId.SHOW_WEEK,
+                CommandId.SHOW_MONTH,
+                CommandId.SHOW_YEAR,
+                CommandId.SHOW_LIST,
+                CommandId.SHOW_DAY_NOTE,
+                CommandId.SHOW_LAST_LIST,
+                CommandId.GO_TO_NAME,
+                CommandId.GO_TO_VIEW),
+            List.of(
+                CommandId.TOGGLE_CLOSED_ENTRIES,
+                CommandId.TOGGLE_ENTRIES_COLUMN,
+                CommandId.TOGGLE_SYSTEM_EVENTS),
+            List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
+            List.of(CommandId.SHOW_REMINDERS),
+            List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
+            List.of(
+                CommandId.OPEN_DAILY_NOTE,
+                CommandId.ADD_TO_DAILY_NOTE,
+                CommandId.OPEN_WEEKLY_NOTE,
+                CommandId.OPEN_MONTHLY_NOTE,
+                CommandId.OPEN_YEARLY_NOTE),
+            List.of(CommandId.BODY_PREVIEW, CommandId.FOLD_ALL, CommandId.UNFOLD_ALL),
+            List.of(CommandId.SHOW_LINK_MAP),
+            List.of(
+                CommandId.FILTER_OUTLINE,
+                CommandId.FILTER_BY_KEYWORD,
+                CommandId.FILTER_BY_TAG,
+                CommandId.FILTER_BY_TEXT),
+            List.of(CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),
+            List.of(CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),
+            TagFilterActions.ALL,
+            Stream.concat(
+                    LayoutActions.ALL.stream(),
+                    Stream.of(CommandId.TOGGLE_SIDEBAR, CommandId.TOGGLE_INSPECTOR))
+                .toList()),
+        menus.menu("menu.window", List.of(CommandId.MINIMIZE, CommandId.FULL_SCREEN)),
+        menus.menu("menu.help", List.of(CommandId.COPY_DIAGNOSTICS), List.of(CommandId.ABOUT)));
   }
 
   /**
-   * Has the menu bar of a strip show the names whole: where they have no room as they are, they are
-   * nearer to one another, and then smaller. Nothing is changed where they have it.
+   * Has a menu bar in the window show the names whole: where they have no room as they are, they
+   * are nearer to one another, and then smaller. Nothing is changed where they have it.
    *
    * @param width what the bar may take
    */

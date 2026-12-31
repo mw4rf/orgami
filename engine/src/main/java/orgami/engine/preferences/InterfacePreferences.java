@@ -44,7 +44,8 @@ public record InterfacePreferences(
     OutlinePreferences outline,
     StripPreferences strip,
     PagePreferences page,
-    JournalPreferences journal) {
+    JournalPreferences journal,
+    MenuPreferences menu) {
   public static final InterfacePreferences DEFAULTS =
       new InterfacePreferences(
           Theme.SYSTEM,
@@ -69,7 +70,8 @@ public record InterfacePreferences(
           OutlinePreferences.DEFAULTS,
           StripPreferences.DEFAULTS,
           PagePreferences.DEFAULTS,
-          JournalPreferences.DEFAULTS);
+          JournalPreferences.DEFAULTS,
+          MenuPreferences.DEFAULTS);
 
   public InterfacePreferences {
     tabs = List.copyOf(tabs);
@@ -79,32 +81,37 @@ public record InterfacePreferences(
 
   /** Returns the same preferences with other colours of the window. */
   public InterfacePreferences with(Theme other) {
-    return with(other, userStylesheet, density, palette, layout, fontScale);
+    return with(other, userStylesheet, density, palette, layout, fontScale, menu);
   }
 
   /** Returns the same preferences with another space between rows. */
   public InterfacePreferences with(Density other) {
-    return with(theme, userStylesheet, other, palette, layout, fontScale);
+    return with(theme, userStylesheet, other, palette, layout, fontScale, menu);
   }
 
   /** Returns the same preferences with another layout. */
   public InterfacePreferences with(Layout other) {
-    return with(theme, userStylesheet, density, palette, other, fontScale);
+    return with(theme, userStylesheet, density, palette, other, fontScale, menu);
   }
 
   /** Returns the same preferences with another CSS file, or without any. */
   public InterfacePreferences withUserStylesheet(Optional<String> other) {
-    return with(theme, other, density, palette, layout, fontScale);
+    return with(theme, other, density, palette, layout, fontScale, menu);
   }
 
   /** Returns the same preferences with another palette. */
   public InterfacePreferences withPalette(String other) {
-    return with(theme, userStylesheet, density, other, layout, fontScale);
+    return with(theme, userStylesheet, density, other, layout, fontScale, menu);
   }
 
   /** Returns the same preferences with another size of the text. */
   public InterfacePreferences withFontScale(double other) {
-    return with(theme, userStylesheet, density, palette, layout, other);
+    return with(theme, userStylesheet, density, palette, layout, other, menu);
+  }
+
+  /** Returns the same preferences with the menus in another place. */
+  public InterfacePreferences with(MenuPreferences other) {
+    return with(theme, userStylesheet, density, palette, layout, fontScale, other);
   }
 
   /** The only copy, so that a new component is added in one place. */
@@ -114,7 +121,8 @@ public record InterfacePreferences(
       Density density,
       String palette,
       Layout layout,
-      double fontScale) {
+      double fontScale,
+      MenuPreferences menu) {
     return new InterfacePreferences(
         theme,
         userStylesheet,
@@ -138,7 +146,8 @@ public record InterfacePreferences(
         outline,
         strip,
         page,
-        journal);
+        journal,
+        menu);
   }
 
   /** The colours of the window. */

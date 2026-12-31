@@ -5,18 +5,20 @@ import static orgami.app.views.preferences.Declaring.NONE;
 
 import java.util.List;
 import java.util.stream.Stream;
+import orgami.app.platform.OperatingSystem;
 import orgami.app.theme.Faces;
 import orgami.app.theme.Theme;
 import orgami.engine.preferences.DatePreferences;
 import orgami.engine.preferences.FontPreferences;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.MenuPreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.SidebarPreferences;
 import orgami.engine.preferences.StripPreferences;
 
 /**
  * Appearance: the keys of the table {@code [ui]} on the look of the window, {@code [ui.fonts]},
- * {@code [ui.sidebar]} and {@code [ui.strip]}, and those of {@code [dates]}.
+ * {@code [ui.sidebar]}, {@code [ui.menu]} and {@code [ui.strip]}, and those of {@code [dates]}.
  */
 final class AppearancePages {
   private static final InterfacePreferences UI = NONE.ui();
@@ -75,6 +77,17 @@ final class AppearancePages {
             Field.of("ui.header_views", new Field.Checks("header-views", views), views),
             Field.of("ui.status_items", new Field.Checks("status-items", items), items),
             Field.whole("ui.focus_width", UI.focusWidth())),
+        Block.of(
+            "menus",
+            Field.flag("ui.menu.in_window", UI.menu().inWindow())
+                .fitting((field, host) ->
+                    host.system() == OperatingSystem.MACOS
+                        ? field
+                        : field.withHint("hint-none").asUnavailable()),
+            Field.choice(
+                    "ui.menu.form", "menu-form", MenuPreferences.Form.values(), UI.menu().form())
+                .fitting((field, host) ->
+                    host.system() == OperatingSystem.MACOS ? field.withHint("hint-macos") : field)),
         Block.of(
             "strip",
             Field.choice(

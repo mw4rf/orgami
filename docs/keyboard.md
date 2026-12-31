@@ -343,6 +343,7 @@ Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that y
 
 | Where | Keys |
 |---|---|
+| Menus of the window | `F10`, or `Ctrl-F10` on macOS, goes to them; the arrows move, Enter chooses, Escape closes. On macOS only if they are [in the window](using.md#the-menus) |
 | Sidebar | Up and Down move, Right and Left open and close, Enter or Space shows, `F2` renames the file or the folder, `Cmd-Backspace` moves it to the trash. The menu of a line opens with Shift-F10 or the menu key |
 | Tags of the sidebar, with the pointer | A click shows the entries with that tag alone, with `Cmd` it adds the tag or takes it off, with `Alt` it leaves out the entries that have it |
 | Note of the day | `Ctrl-Tab` goes from the text to the agenda beside it |

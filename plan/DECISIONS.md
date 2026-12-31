@@ -1262,3 +1262,24 @@ ssh, if the spike of M15-T03 allows it; the budgets of `M15.md`.
 Rules out: a git library; branches, stashes, rebases and tags in the interface; a forced
 push; resolving conflict marks by hand in orgami; a restore that goes round the gate; a
 history kept beside the repository.
+
+## DEC-051 — The menus can be in the window on macOS, as a bar or behind a button
+
+Date: 2026-12-31. Owner's request. Details provisional (lead), marked below. The commits of the
+task call it DEC-049, a number that M14 took first.
+
+1. **On macOS the menus stay in the menu bar of the system** by default;
+   `ui.menu.in_window` puts them in the window, as on Windows and Linux.
+2. **In the window they have two looks**, on every system (`ui.menu.form`): a menu bar in the
+   style of orgami, or one button with three lines that opens all of them.
+3. **The button is at the right, beside that of the right-hand panel** (owner), in every
+   layout. The three lines mean the menus only: the button of the sidebar in the bar of the
+   journal layout, which had them, now has the icon of a window with a panel.
+
+Provisional (lead): in an extended window the row of the menus is the title bar, except in
+the strip, where the buttons of the system leave no room for it. The menu bar of macOS
+keeps the application menu with Quit, which the system makes itself. The default form is
+the bar, which is what Windows and Linux had.
+
+Not seen on a screen: tests run on the headless platform, which has neither the buttons of
+the system in the title bar nor a system menu bar.

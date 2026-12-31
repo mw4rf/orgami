@@ -447,6 +447,8 @@ public final class SettingsSummary {
             Fact.of("page_text_width", given.ui().page().textWidth()),
             count("journal_parts", given.ui().journal().parts()),
             code("journal_line_detail", given.ui().journal().lineDetail()),
+            flag("menu_in_window", given.ui().menu().inWindow()),
+            code("menu_form", given.ui().menu().form()),
             flag("menu_bar_item", given.ui().menuBarItem()),
             flag("notifications", given.ui().notifications()),
             given(
