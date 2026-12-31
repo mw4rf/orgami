@@ -417,7 +417,9 @@ class PreferencesWindowTest {
       }
       default -> throw new AssertionError(editor.getClass());
     }
-    if (!path.toString().startsWith("priorities.")) { // These are valid together only.
+    // The first are valid together only, and the sequence of the last is entered after it.
+    if (!path.toString().startsWith("priorities.")
+        && !path.toString().equals("todo.repeat_to_state")) {
       assertEquals("", message(path), path.toString());
     }
   }

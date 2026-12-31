@@ -66,7 +66,7 @@ class GeneratedFilesTest {
     "log.states_order_reversed = false\nformat.adapt_indentation = true\ntags.column = 20",
     """
     log = { done = "time", done_with_time = false, keep_closed = true, clock_into_drawer = 2 }
-    todo.repeat_to_state = "WAIT"
+    todo.repeat_to_state = "previous"
     checkboxes.hierarchical = false
     clock = { remove_zero = true, rounding_minutes = 5 }
     archive = { newest_first = true, mark_done = true, inherited_tags = "always", context = ["ltags"] }

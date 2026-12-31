@@ -551,6 +551,7 @@ class ClockActionsTest {
   void aNoteIsAskedForIfThePreferencesWantOne() {
     open(RUNNING_B, "log.clock_out_note = true", TestWorkspace.PANES);
     awaitClock("B");
+    select("B");
     run(CommandId.CLOCK_OUT);
     awaitSheet(NoteSheet.class);
     HeadlessFx.type(KeyCode.ESCAPE);

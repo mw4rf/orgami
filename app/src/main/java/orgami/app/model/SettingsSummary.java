@@ -56,7 +56,11 @@ public final class SettingsSummary {
                 given.todo().sequences().stream()
                     .mapToInt(sequence -> sequence.active().size() + sequence.done().size())
                     .sum())),
-        section("checkboxes", given.checkboxes(), STANDARD.checkboxes()),
+        section(
+            "checkboxes",
+            given.checkboxes(),
+            STANDARD.checkboxes(),
+            flag("hierarchical", given.checkboxes().hierarchical())),
         section(
             "tags",
             given.tags(),
@@ -80,8 +84,18 @@ public final class SettingsSummary {
             code("reschedule", given.log().reschedule()),
             code("redeadline", given.log().redeadline()),
             code("repeat", given.log().repeat()),
-            flag("states_order_reversed", given.log().statesOrderReversed())),
-        section("clock", given.clock(), STANDARD.clock()),
+            flag("states_order_reversed", given.log().statesOrderReversed()),
+            code("refile", given.log().refile()),
+            flag("clock_out_note", given.log().clockOutNote()),
+            flag("done_with_time", given.log().doneWithTime()),
+            flag("keep_closed", given.log().keepClosed())),
+        section(
+            "clock",
+            given.clock(),
+            STANDARD.clock(),
+            code("when_another_runs", given.clock().whenAnotherRuns()),
+            flag("remove_zero", given.clock().removeZero()),
+            flag("out_when_done", given.clock().outWhenDone())),
         section(
             "format",
             given.format(),
@@ -136,12 +150,20 @@ public final class SettingsSummary {
             "refile",
             given.refile(),
             STANDARD.refile(),
-            count("targets", given.refile().targets())),
+            count("targets", given.refile().targets()),
+            code("position", given.refile().position()),
+            code("show_path", given.refile().showPath()),
+            flag("done_headings", given.refile().doneHeadings())),
         section(
             "archive",
             given.archive(),
             STANDARD.archive(),
-            given("location", given.archive().location(), STANDARD.archive().location())),
+            given("location", given.archive().location(), STANDARD.archive().location()),
+            count("context", given.archive().context()),
+            flag("mark_done", given.archive().markDone()),
+            code("inherited_tags", given.archive().inheritedTags()),
+            flag("newest_first", given.archive().newestFirst()),
+            flag("file_header", given.archive().fileHeader())),
         section(
             "attach",
             given.attach(),

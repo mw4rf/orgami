@@ -59,11 +59,11 @@ class ApplyOracleTest {
             both("repeat-to-state-set", "set-state", "@Walk", "--state", "DONE"),
             both("refile-first-child", "refile-entry", "@Walk", "--to", "@Plan"),
             both("refile-log-time", "refile-entry", "@Walk", "--to", "@Plan"),
-            both("archive-reversed", "archive-entry", "@Walk"),
-            both("archive-context-none", "archive-entry", "@Walk"),
+            both("archive-reversed", "archive-add", "@Walk"),
+            both("archive-context-none", "archive-add", "@Walk"),
             both("clock-in-drawer-from-two", "clock-in", "@Walk"),
-            both("clock-rounding-start-down", "clock-in", "@Walk"),
-            both("checkbox-not-hierarchical", "toggle-checkbox", "@Walk", "--item", "3"))
+            both("clock-rounding-start-exact", "clock-in", "@Walk"),
+            both("checkbox-not-hierarchical", "toggle-checkbox", "@Walk", "--item", "#Deep"))
         .flatMap(rows -> rows);
   }
 
