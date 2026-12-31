@@ -146,7 +146,7 @@ public final class DayBand {
     HBox.setHgrow(title, Priority.ALWAYS);
     HBox head = new HBox(title, cross);
     head.getStyleClass().add("band-head");
-    pages = new LinkList(messages, head, paneOwner::open, toPage);
+    pages = new LinkList(messages, head, paneOwner::openLinked, toPage);
     node = new PartsRow(List.of(lines, pane, pages.node()), 0.34, 0.38, 0.28);
     node.getStyleClass().add("day-band");
   }

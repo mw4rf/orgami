@@ -326,6 +326,7 @@ class PageViewTest {
             "Tools, heading of level 1, unfolded, TODO, Deadline Monday 11 January 2027, overdue,"
                 + " shed",
             "Deeper, heading of level 2, unfolded",
+            "<2027-02-01 Mon>, go to Monday 1 February 2027",
             "Empty, heading of level 1"),
         walked);
     type(KeyCode.HOME, KeyCode.UP);

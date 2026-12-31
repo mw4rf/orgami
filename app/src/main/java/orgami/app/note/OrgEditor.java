@@ -2,6 +2,7 @@ package orgami.app.note;
 
 import java.net.URL;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -190,7 +191,7 @@ public final class OrgEditor {
     CommandKeys.bind(layer, new Keys());
     control.setClickTaker(this::clicked);
     control.setSignTaker(this::signClicked);
-    control.setCommandClickTaker(point -> mode.linkAt(point).map(this::follow).isPresent());
+    control.setCommandClickTaker(point -> passage != null && followAt(point));
     control.setOnClicked(point -> {
       if (preferences.editor().clickFollowsLink()) {
         linkAround(point).ifPresent(this::follow);
@@ -837,13 +838,28 @@ public final class OrgEditor {
 
   // --- Links -----------------------------------------------------------------
 
-  /** Goes where the link at the caret leads. The text may be one that cannot be written. */
+  /**
+   * Goes where the link at the caret leads, or to the day of the timestamp there. The text may be
+   * one that cannot be written.
+   */
   public void followLink() {
     if (passage == null || isComposing()) {
       return;
     }
-    mode.linkAt(control.selection().caret())
-        .ifPresentOrElse(this::follow, () -> layer.tell(messages.text("editor.link.none")));
+    if (!followAt(control.selection().caret())) {
+      layer.tell(messages.text("editor.link.none"));
+    }
+  }
+
+  /** Whether there is a link or a date at a place, which is followed then. */
+  private boolean followAt(TextPoint point) {
+    Optional<LinkText> link = mode.linkAt(point);
+    if (link.isPresent()) {
+      return follow(link.get());
+    }
+    Optional<LocalDate> day = mode.dayAt(point);
+    day.ifPresent(links::goTo);
+    return day.isPresent();
   }
 
   /**

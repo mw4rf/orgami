@@ -487,7 +487,7 @@ public final class PageContent {
               Set<Style> styles =
                   Stream.concat(run.styles().stream(), Stream.of(Style.BOLD))
                       .collect(Collectors.toSet());
-              term.add(new PageRun(run.text(), styles, run.start(), run.link()));
+              term.add(new PageRun(run.text(), styles, run.start(), run.link(), run.date()));
             }
             term.add(new PageRun(" – ", Set.of(), span.end(), Optional.empty()));
           });

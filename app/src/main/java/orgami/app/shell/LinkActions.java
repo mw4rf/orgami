@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -91,6 +92,7 @@ final class LinkActions implements LinkCommands {
   private LinkOpener opener = LinkOpener.NONE;
   private BiConsumer<Path, Optional<String>> onMissingNote = (_, _) -> {};
   private BiConsumer<Path, String> onMissingName = (_, _) -> {};
+  private Consumer<LocalDate> onDay = _ -> {};
   private Supplier<UUID> identifiers = UUID::randomUUID;
 
   /**
@@ -141,6 +143,16 @@ final class LinkActions implements LinkCommands {
     onMissingName = action;
   }
 
+  /** Sets what goes to a day that a link leads to, whether it has a note or not. */
+  void setOnDay(Consumer<LocalDate> action) {
+    onDay = action;
+  }
+
+  @Override
+  public void goTo(LocalDate day) {
+    onDay.accept(day);
+  }
+
   /** What the links of the files lead to. */
   WorkspaceLinks workspace() {
     return links;
@@ -168,18 +180,30 @@ final class LinkActions implements LinkCommands {
   /**
    * Where a link leads.
    *
+   * @param day the day that it leads to, before anything else
    * @param other the file that was taken for the one that the link names
    * @param missing the note that the link names by its path, if it could be made
    * @param name what the link means by its name only, if it is one
    */
   private record Followed(
+      Optional<LocalDate> day,
       Resolution resolution,
       Optional<Path> other,
       Optional<Attached> attached,
       Optional<Path> missing,
       Optional<NoteName> name) {
     Followed(Resolution resolution, Optional<Path> other, Optional<NoteName> name) {
-      this(resolution, other, Optional.empty(), Optional.empty(), name);
+      this(Optional.empty(), resolution, other, Optional.empty(), Optional.empty(), name);
+    }
+
+    static Followed toDay(LocalDate day, Resolution resolution) {
+      return new Followed(
+          Optional.of(day),
+          resolution,
+          Optional.empty(),
+          Optional.empty(),
+          Optional.empty(),
+          Optional.empty());
     }
 
     /** The name of a note that could be made. */
@@ -242,6 +266,10 @@ final class LinkActions implements LinkCommands {
       LinkResolver resolver, LinkedFiles files, AttachedFile rule, Passage passage, LinkText link) {
     Path from = passage.path();
     Resolution resolution = resolver.resolve(from, link.source(), link.link());
+    Optional<LocalDate> day = resolver.day(from, link.source(), link.link());
+    if (day.isPresent()) {
+      return Followed.toDay(day.get(), resolution);
+    }
     return resolution instanceof Resolution.External(String type, String path)
             && type.equals(ATTACHMENT)
         ? attached(resolver, files, rule, passage, link, path)
@@ -281,6 +309,7 @@ final class LinkActions implements LinkCommands {
             ? Optional.of(rule.look(named))
             : Optional.empty();
     return new Followed(
+        Optional.empty(),
         new Resolution.External(ATTACHMENT, name),
         Optional.empty(),
         Optional.of(new Attached(place, look)),
@@ -340,8 +369,9 @@ final class LinkActions implements LinkCommands {
                   rule,
                   passage,
                   link);
-          return offers
+          return offers && found.day().isEmpty()
               ? new Followed(
+                  Optional.empty(),
                   found.resolution(),
                   found.other(),
                   found.attached(),
@@ -350,6 +380,10 @@ final class LinkActions implements LinkCommands {
               : found;
         },
         followed -> {
+          if (followed.day().isPresent()) {
+            onDay.accept(followed.day().get());
+            return;
+          }
           switch (followed.resolution()) {
             case Found place -> destination.accept(place, taken(followed, now.content()));
             case Resolution.External(String type, String path) ->

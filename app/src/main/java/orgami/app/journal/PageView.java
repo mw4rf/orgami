@@ -29,7 +29,7 @@ import orgami.app.journal.PageRow.Heading;
  * title with what is said of it, then each heading below as a section that folds, with its
  * paragraphs, lists, boxes, links, tables and blocks.
  *
- * <p>It writes nothing and opens nothing. A box, a link and the wish to edit are {@link
+ * <p>It writes nothing and opens nothing. A box, a link, a date and the wish to edit are {@link
  * PageRequest}s to its owner, who gives it the new text. It keeps what is folded, the place and the
  * part that has the keyboard when it gets another state of the same page; what is folded is known
  * by the titles of the headings, without their dates and counts.
@@ -58,10 +58,11 @@ import orgami.app.journal.PageRow.Heading;
  * [1/3]}.
  *
  * <p>Keys: the page is one stop for the Tab key, which leaves it. Up and Down walk the parts: where
- * it is, the title, the sections, the boxes, the links; if the next one is far they scroll. Left
- * and Right fold and unfold a section, Page Up, Page Down, Home and End scroll. Space checks a box.
- * Enter follows a link, folds or unfolds a section, and asks to edit elsewhere. So does a click in
- * the text, where the owner wants it; the triangle folds then.
+ * it is, the title, the sections, the boxes, the links, the dates of the text; if the next one is
+ * far they scroll. Left and Right fold and unfold a section, Page Up, Page Down, Home and End
+ * scroll. Space checks a box. Enter follows a link, goes to the day of a date, folds or unfolds a
+ * section, and asks to edit elsewhere. So does a click in the text, where the owner wants it; the
+ * triangle folds then.
  *
  * <p>Only the rows in sight have nodes.
  */

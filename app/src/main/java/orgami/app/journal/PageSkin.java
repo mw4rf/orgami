@@ -284,7 +284,8 @@ final class PageSkin extends SkinBase<PageView> {
     int links = 0;
     Object last = null;
     for (PageRun run : one.runs()) {
-      Object link = run.link().orElse(null);
+      // A date is one too: it is a stop as a link is.
+      Object link = run.target().orElse(null);
       if (link != null && link != last) {
         links++;
       }

@@ -10,6 +10,7 @@ import orgami.app.work.Background;
 import orgami.engine.links.Backlinks;
 import orgami.engine.links.LinkIndex;
 import orgami.engine.links.LinkResolver;
+import orgami.engine.links.LinkedDays;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.NotePreferences;
 
@@ -49,12 +50,19 @@ public final class WorkspaceLinks {
     return Notes.folders(content.roots(), preferences.get());
   }
 
-  private LinkResolver resolver(LinkIndex of, WorkspaceContent content, List<Path> folders) {
+  /** Returns the days that links can name, as the preferences are now. */
+  public LinkedDays days(WorkspaceContent content) {
+    return LinkedDays.of(preferences.get(), content.roots());
+  }
+
+  private LinkResolver resolver(
+      LinkIndex of, WorkspaceContent content, List<Path> folders, LinkedDays days) {
     return new LinkResolver(
         of,
         content.roots(),
         home,
-        file -> folders.stream().anyMatch(file::startsWith) && !content.isArchive(file));
+        file -> folders.stream().anyMatch(file::startsWith) && !content.isArchive(file),
+        days);
   }
 
   /**
@@ -71,11 +79,12 @@ public final class WorkspaceLinks {
       Consumer<Throwable> failed) {
     LinkIndex before = index;
     List<Path> folders = noteFolders(content);
+    LinkedDays days = days(content);
     slot.submit(
         () -> {
           LinkIndex now =
               before.workspace() == content.index() ? before : before.update(content.index());
-          return new Answered<>(now, work.apply(resolver(now, content, folders)));
+          return new Answered<>(now, work.apply(resolver(now, content, folders, days)));
         },
         found -> {
           index = found.index();
@@ -99,8 +108,9 @@ public final class WorkspaceLinks {
     Backlinks known = backlinks;
     InnerLinks looked = inner;
     List<Path> folders = noteFolders(content);
+    LinkedDays days = days(content);
     slot.submit(
-        () -> find(content, folders, before, known, looked),
+        () -> find(content, folders, days, before, known, looked),
         found -> {
           index = found.index();
           backlinks = found.backlinks();
@@ -113,6 +123,7 @@ public final class WorkspaceLinks {
   private Linked find(
       WorkspaceContent content,
       List<Path> folders,
+      LinkedDays days,
       LinkIndex before,
       Backlinks known,
       InnerLinks looked) {
@@ -122,6 +133,6 @@ public final class WorkspaceLinks {
     }
     LinkIndex changed =
         before.workspace() == content.index() ? before : before.update(content.index());
-    return new Linked(changed, known.update(resolver(changed, content, folders)), now);
+    return new Linked(changed, known.update(resolver(changed, content, folders, days)), now);
   }
 }

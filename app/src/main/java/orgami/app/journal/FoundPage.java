@@ -1,6 +1,7 @@
 package orgami.app.journal;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -258,7 +259,12 @@ public final class FoundPage {
     preview.setOnEdit(action);
   }
 
-  /** Sets what goes to a place that links to a result, or to the file of a result. */
+  /** Sets what goes to the file of a result. */
+  public void setOnFile(Consumer<Path> action) {
+    preview.setOnFile(action);
+  }
+
+  /** Sets what goes to a place that links to a result. */
   public void setOnGo(BiConsumer<Path, Optional<EntryInfo>> action) {
     preview.setOnGo(action);
   }
@@ -266,6 +272,11 @@ public final class FoundPage {
   /** Sets what follows a link of the preview. */
   public void setOnFollow(BiConsumer<FoundRow, PageRequest.Follow> action) {
     preview.setOnFollow(action);
+  }
+
+  /** Sets what goes to the day of a date of the preview. */
+  public void setOnDay(Consumer<LocalDate> action) {
+    preview.setOnDay(action);
   }
 
   /** The user leaves the search. */

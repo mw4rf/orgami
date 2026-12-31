@@ -124,6 +124,7 @@ final class NotebookActions {
     this.links = links;
     links.setOnMissingNote(this::offer);
     links.setOnMissingName(this::offerName);
+    links.setOnDay(opener::openPage);
     this.opener = opener;
     this.background = background;
     this.planning = background.slot();

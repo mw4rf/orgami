@@ -541,6 +541,12 @@ follows the link at the caret.
 - A link by name counts among the links to that note. If no note has the name, orgami offers **Create the
   Note**. A page shows such a link with its brackets, unless it has a description. Renaming a note does not
   change the links by name.
+- **A link to a day** goes to this day, whether it has a note or not: to the Journal, or to the page of the
+  day in the layouts without tabs. It names the day by its date, as `[[2027-02-03]]`, by the name or the file
+  of its note, or by its heading in the date tree. If another note of yours has that name, the link leads to
+  this note.
+- A date in the text of a page goes to its day too, active or not, and a range to its first day. In the
+  editor, **Open Link** does the same with the caret on a date.
 - If a link names a file that does not exist in a folder of `notes.roots`, orgami offers **Create the Note**,
   which makes that file as **New Note…** does and opens it.
 - Only `http`, `https` and `mailto` links leave orgami. The address that was opened is then shown under

@@ -140,7 +140,7 @@ public final class AgendaPage implements PaneHost {
     toWiki.setOnAction(_ -> owner.openWiki(listed.all()));
     HBox head = new HBox(title, toWiki);
     head.getStyleClass().add("part-head");
-    pages = new LinkList(messages, head, paneOwner::open, toPage);
+    pages = new LinkList(messages, head, paneOwner::openLinked, toPage);
     pane.page()
         .contentProperty()
         .subscribe(page -> {
