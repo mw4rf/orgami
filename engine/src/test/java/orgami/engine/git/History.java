@@ -1,13 +1,14 @@
 package orgami.engine.git;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import orgami.engine.sync.Repositories;
 
 /** Writes many commits at once, with the dates that a test chooses, by {@code fast-import}. */
@@ -55,11 +56,25 @@ final class History {
     Path directory = repositories.directory.resolve(name);
     repositories.git(
         repositories.directory, "init", "--quiet", "--initial-branch=main", directory.toString());
-    GitProcess git = new GitProcess(repositories::startAny, directory);
-    try (GitProcess.Running reads = git.start(List.of("fast-import", "--quiet"))) {
-      reads.input().write(stream.toString().getBytes(StandardCharsets.UTF_8));
-      assertEquals(0, reads.end(Duration.ofSeconds(60)));
+    // Not through GitProcess: fast-import is no command of the closed list, and must not be.
+    ProcessBuilder builder =
+        new ProcessBuilder("git", "fast-import", "--quiet")
+            .directory(directory.toFile())
+            .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+            .redirectError(ProcessBuilder.Redirect.DISCARD);
+    Process process = repositories.startAny(builder);
+    try (OutputStream input = process.getOutputStream()) {
+      input.write(stream.toString().getBytes(StandardCharsets.UTF_8));
     }
+    try {
+      assertTrue(process.waitFor(60, TimeUnit.SECONDS));
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IOException(e);
+    } finally {
+      process.destroyForcibly();
+    }
+    assertEquals(0, process.exitValue());
     repositories.git(directory, "reset", "--quiet", "--hard");
     return directory;
   }
