@@ -1,10 +1,12 @@
 package orgami.app.journal;
 
 import java.util.List;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
@@ -15,6 +17,7 @@ import javafx.scene.layout.VBox;
 final class PartList extends VBox {
   private final VBox rows = new VBox();
   private final ScrollPane scroll = new ScrollPane(rows);
+  private final Node title;
   private final Runnable elsewhere;
 
   /** The row that had the keyboard last. */
@@ -25,6 +28,7 @@ final class PartList extends VBox {
    * @param elsewhere gives the keyboard to something else, once the last row that had it is gone
    */
   PartList(Node title, Runnable elsewhere) {
+    this.title = title;
     this.elsewhere = elsewhere;
     getStyleClass().add("part-list");
     rows.getStyleClass().add("part-list-rows");
@@ -40,8 +44,25 @@ final class PartList extends VBox {
             focus(current);
           }
         });
+    VBox.setVgrow(scroll, Priority.ALWAYS);
     getChildren().addAll(title, scroll);
     rows.addEventFilter(KeyEvent.KEY_PRESSED, this::pressed);
+  }
+
+  @Override
+  public Orientation getContentBias() {
+    return Orientation.HORIZONTAL;
+  }
+
+  /** The rows may be of several lines, which the part that scrolls does not say of them. */
+  @Override
+  protected double computePrefHeight(double width) {
+    double room = width < 0 ? -1 : Math.max(0, width - snappedLeftInset() - snappedRightInset());
+    return snappedTopInset()
+        + Math.ceil(title.prefHeight(room))
+        + getSpacing()
+        + Math.ceil(rows.prefHeight(room))
+        + snappedBottomInset();
   }
 
   /** Shows rows. Those that were there keep the keyboard. */

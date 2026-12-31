@@ -10,6 +10,11 @@
     -fx-background-color: -og-surface;
 }
 
+/* Its text is larger, and the panel is under it: the seven days stay in sight above it. */
+.tabbed .week-lines {
+    -og-day-height: 2.6em;
+}
+
 .compact .week-lines {
     -og-hour-width: 3.692em;
     -og-day-height: 2.462em;

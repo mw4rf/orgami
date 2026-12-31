@@ -17,7 +17,7 @@
 
 .agenda-panel {
     -fx-background-color: -og-surface;
-    -fx-padding: 12px 14px 8px 8px;
+    -fx-padding: 10px 14px 4px 8px;
 }
 
 .parts-line {
@@ -35,12 +35,21 @@
     -fx-padding: 3px 16px 3px 16px;
 }
 
-.agenda-panel .page-row.page-top, .day-band .page-row.page-top {
-    -fx-padding: 4px 16px 6px 16px;
+.day-band .page-row.page-top {
+    -fx-padding: 0 16px 6px 16px;
+}
+
+/* The panel is low: its head leaves the room to the text. */
+.agenda-panel .page-row.page-top {
+    -fx-padding: 2px 16px 2px 16px;
 }
 
 .agenda-panel .page-top .page-run {
-    -fx-font-size: 1.6em;
+    -fx-font-size: 1.3em;
+}
+
+.agenda-panel .page-pencil {
+    -fx-padding: 3px 6px 3px 6px;
 }
 
 .part-title, .day-band .page-top .page-run {
@@ -132,6 +141,16 @@
     -fx-text-fill: -og-text;
 }
 
+/* Now is in the accent, as it is among the lines of the Journal. */
+.tabbed .now-line, .tabbed .now-dot {
+    -fx-background-color: -og-accent-text;
+}
+
+.tabbed .now-time {
+    -fx-text-fill: -og-text-on-accent;
+    -fx-background-color: -og-accent;
+}
+
 /* ---- A day of the month that is open ------------------------------------------------------- */
 
 .day-band .page-pane, .day-band .page-view {
@@ -154,7 +173,7 @@
     -fx-background-insets: 0;
     -fx-background-radius: 6px;
     -fx-text-fill: -og-text;
-    -fx-alignment: center-left;
+    -fx-alignment: top-left;
     -fx-graphic-text-gap: 8px;
     -fx-padding: 4px;
     -fx-cursor: hand;
@@ -184,6 +203,15 @@
     -fx-text-fill: -og-text-on-accent;
     -fx-font-size: 0.867em;
     -fx-padding: 1px 6px 2px 6px;
+}
+
+/* The titles start at the same place, after a time or without one. */
+.band-time, .band-no-time {
+    -fx-alignment: center;
+}
+
+.band-no-time {
+    -fx-font-size: 0.867em;
 }
 
 /* ---- The zoom ------------------------------------------------------------------------------ */

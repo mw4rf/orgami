@@ -102,6 +102,7 @@ final class PageSkin extends SkinBase<PageView> {
         Subscription.combine(
             view.contentProperty().subscribe(this::contentChanged),
             view.whereProperty().subscribe((_, _) -> remake()),
+            view.whenProperty().subscribe((_, _) -> remake()),
             view.boxesDisabledProperty().subscribe((_, _) -> remake()),
             view.editOfferedProperty().subscribe((_, _) -> remake()),
             view.focusedProperty()

@@ -94,6 +94,7 @@ public final class DayBand {
     pane = new PagePane(background, messages, paneOwner);
     pane.setFileName(messages.text("agenda.band.note"));
     pane.listLinksElsewhere(this::listLinks);
+    pane.setHeightOfContent();
     note = new DayNoteText(messages, pane, owner::createNote);
     Runnable toPage = pane::focusPage;
     String name = messages.text("day." + day.getDayOfWeek().getValue());
@@ -228,12 +229,13 @@ public final class DayBand {
   }
 
   private Button row(String time, String title, String description) {
-    Label at = new Label(time);
+    Label at = new Time(time);
     at.getStyleClass().add(time.isEmpty() ? "band-no-time" : "band-time");
     at.setMinWidth(Region.USE_PREF_SIZE);
     Button row = new Button(title, at);
     row.getStyleClass().add("band-line");
     row.setMinWidth(0);
+    row.setWrapText(true);
     row.setMaxWidth(Double.MAX_VALUE);
     row.setMnemonicParsing(false);
     row.setAccessibleText(
@@ -243,6 +245,21 @@ public final class DayBand {
             .reduce((one, other) -> one + ", " + other)
             .orElse(""));
     return row;
+  }
+
+  /** The time of a line, or the room for one: the titles start at the same place. */
+  private static final class Time extends Label {
+    /** What most times take with the margins of the label, in sizes of its text. */
+    private static final double WIDTH = 3.9;
+
+    Time(String text) {
+      super(text);
+    }
+
+    @Override
+    protected double computePrefWidth(double height) {
+      return Math.max(super.computePrefWidth(height), Math.ceil(WIDTH * getFont().getSize()));
+    }
   }
 
   /** To be called again once the links of a state are found. */

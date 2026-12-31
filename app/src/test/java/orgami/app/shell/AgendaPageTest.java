@@ -17,8 +17,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.stream.Stream;
+import javafx.css.PseudoClass;
 import javafx.event.Event;
 import javafx.geometry.Bounds;
+import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -26,11 +28,14 @@ import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
+import javafx.scene.layout.Region;
+import javafx.scene.text.TextFlow;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -325,6 +330,111 @@ class AgendaPageTest {
     assertEquals("2026-12-02.org", fx(() -> shown(page())));
   }
 
+  /** A plain timestamp is no date of the planning line: the panel says it. */
+  @Test
+  void theTimeOfAnEntryWithoutAPlannedDateIsUnderItsTitle() {
+    open();
+    show(CommandId.SHOW_DAY);
+    show(CommandId.GO_FORWARD);
+    run(CommandId.ZOOM_OUT);
+    run(CommandId.ZOOM_OUT);
+    HeadlessFx.run(() ->
+        workbench.calendar().grid().select(row -> row.entry().title().equals("Reading group")));
+    HeadlessFx.waitUntil("selected", () -> "Reading group".equals(fx(() -> shown(page()))));
+    awaitPage();
+    assertEquals(List.of("Thursday 3 December 2026 18:30–20:00"), texts("page-date"));
+  }
+
+  /** The panel has its first height: the user has not moved its edge. */
+  @Test
+  void theTextOfTheEntryIsInSightInThePanel() {
+    open();
+    select("Visit of the building site");
+    for (CommandId view : List.of(CommandId.SHOW_WEEK, CommandId.SHOW_DAY)) {
+      show(view);
+      assertTrue(fx(this::linesOfText) >= 3, view + ": " + fx(this::linesOfText));
+    }
+    show(CommandId.SHOW_WEEK);
+    assertTrue(
+        fx(() ->
+            workbench.calendar().lines().lookupAll(".scroll-bar").stream()
+                .map(ScrollBar.class::cast)
+                .noneMatch(bar -> bar.isVisible() && bar.getOrientation() == Orientation.VERTICAL)),
+        "the seven days are in sight above it");
+  }
+
+  /** How many lines of the first paragraph of the panel are in sight as a whole. */
+  private long linesOfText() {
+    TextFlow text = (TextFlow) page().pane().lookup(".page-body .page-flow");
+    Bounds in = page().pane().localToScene(page().pane().getLayoutBounds());
+    double top = text.localToScene(0, 0).getY();
+    return text.getLayoutInfo().getTextLines(false).stream()
+        .filter(line -> top + line.bounds().getMaxY() <= in.getMaxY() + 0.5)
+        .count();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"760, ENGLISH", "760, FRENCH", "640, ENGLISH", "640, FRENCH"})
+  void aTitleIsNeverCut(double width, Language language) {
+    messages = Messages.load(language);
+    preferences("");
+    open(width, 700);
+    for (CommandId view :
+        List.of(
+            CommandId.SHOW_DAY,
+            CommandId.SHOW_THREE_DAYS,
+            CommandId.SHOW_WEEK,
+            CommandId.SHOW_MONTH)) {
+      show(view);
+      for (int i = 0; i < 10; i++) {
+        assertTrue(fx(this::isTitleWhole), view + ": " + text(".page-title"));
+        show(CommandId.GO_FORWARD);
+      }
+      run(CommandId.GO_TODAY);
+      awaitPage();
+    }
+  }
+
+  private boolean isTitleWhole() {
+    Labeled title = (Labeled) scene.lookup(".page-title");
+    return EntryWindow.isInSight(title)
+        && !title.getText().isEmpty()
+        && title.getWidth() >= title.prefWidth(-1) - 0.5;
+  }
+
+  @Test
+  void theDayIsNamedOnce() {
+    open();
+    show(CommandId.SHOW_DAY);
+    assertEquals("Today, Wednesday 2 December 2026", text(".page-title"));
+    assertEquals(List.of(), texts("day-heading-text"), "the row above says it");
+    assertTrue(
+        fx(() ->
+            scene
+                .lookup(".page-title")
+                .getPseudoClassStates()
+                .contains(PseudoClass.getPseudoClass("today"))));
+    show(CommandId.SHOW_THREE_DAYS);
+    assertEquals(3, texts("day-heading-text").size());
+    show(CommandId.SHOW_DAY);
+
+    // A day without anything keeps a place for what has no time, where the cursor is seen.
+    for (int i = 0; i < 4; i++) {
+      show(CommandId.GO_FORWARD);
+    }
+    assertEquals("Sunday 6 December 2026", text(".page-title"));
+    assertTrue(texts("lane-name").contains("All day"));
+    assertTrue(
+        fx(() ->
+            scene.lookup(".day-heading:unnamed:cursor") instanceof Region day
+                && EntryWindow.isInSight(day)
+                && day.getHeight() > 0));
+
+    run(CommandId.LAYOUT_PANES);
+    awaitPage();
+    assertEquals(List.of("Sunday 6 December 2026"), texts("day-heading-text"));
+  }
+
   private List<String> tasks() {
     return fx(() ->
         inSight()
@@ -337,7 +447,9 @@ class AgendaPageTest {
   void thePanelFollowsTheSelection() {
     open();
     select("Visit of the building site");
-    assertEquals("Wednesday 2 December 2026, 9:30–11:00", text(".agenda-when"));
+    assertEquals("", text(".agenda-when"));
+    assertEquals(
+        List.of("Scheduled Wednesday 2 December 2026 9:30–11:00"), texts("page-date"), "once");
     assertEquals(List.of("Way to the yard", "Height of the rails", "Measure the kitchen"), tasks());
     assertTrue(fx(() -> task("Way to the yard").isSelected()));
     HeadlessFx.waitUntil("links", () -> texts("page-link").size() == 3);
@@ -598,6 +710,57 @@ class AgendaPageTest {
     openDay(TODAY);
     show(CommandId.GO_FORWARD);
     assertEquals(Optional.empty(), opened(), "another month");
+  }
+
+  @Test
+  void theNoteOfTheDayIsInTheBandAndNotOverTheMonth() {
+    openMonth();
+    assertFalse(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
+    openDay(TODAY);
+    assertFalse(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
+    assertFalse(fx(() -> window.commands().get(CommandId.SHOW_DAY_NOTE).disabled().get()));
+    run(CommandId.LAYOUT_PANES);
+    awaitPage();
+    assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendarNote())));
+  }
+
+  @Test
+  void theBandHasTheHeightOfItsContentUpToItsLimit() {
+    files.write("days/2026-12-03.org", "Rain.\n");
+    files.write("days/2026-12-04.org", "A line of the note.\n\n".repeat(40));
+    openMonth();
+    double most =
+        fx(() ->
+            0.45
+                * (workbench.calendar().month().getHeight()
+                    - scene.lookup(".month-cell").getLayoutY()));
+    double few = heightOfBand(TODAY.plusDays(1));
+    double usual = heightOfBand(TODAY);
+    double many = heightOfBand(TODAY.plusDays(2));
+    assertTrue(few < usual, few + " " + usual);
+    assertTrue(usual < many, usual + " " + many);
+    // With its margins.
+    assertEquals(
+        most, fx(() -> band().node().getParent().getLayoutBounds().getHeight()), 2, "the limit");
+    assertTrue(
+        fx(() -> band().pane().lookup(".scroll-bar") instanceof ScrollBar bar && bar.isVisible()));
+  }
+
+  /** Opens a day and returns the height that it has from the start. */
+  private double heightOfBand(LocalDate day) {
+    HeadlessFx.run(() -> {
+      workbench.calendar().month().goTo(day);
+      workbench.calendar().requestFocus();
+    });
+    List<Double> seen = new ArrayList<>();
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.run(() ->
+        band().node().heightProperty().addListener((_, _, now) -> seen.add(now.doubleValue())));
+    HeadlessFx.waitUntil("open", () -> opened().equals(Optional.of(day)));
+    awaitPage();
+    awaitPage();
+    assertEquals(1, fx(() -> seen.size()), "it does not jump: " + seen);
+    return seen.getFirst();
   }
 
   @Test

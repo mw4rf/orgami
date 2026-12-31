@@ -808,6 +808,11 @@ class JournalPageTest {
     audit.walk(name, scene, scene::getRoot);
   }
 
+  private static boolean isWholeOrAbsent(Node node) {
+    return !EntryWindow.isInSight(node)
+        || node instanceof Label label && label.getWidth() >= label.prefWidth(-1) - 0.5;
+  }
+
   // --- To be looked at
   // -----------------------------------------------------------------------------
 
@@ -837,6 +842,9 @@ class JournalPageTest {
     type(KeyCode.ENTER);
     awaitEditor();
     Snapshots.save(name + "-editor", scene);
+    for (String part : List.of(".note-title", ".note-place", ".note-header .text-leave")) {
+      assertTrue(fx(() -> isWholeOrAbsent(scene.lookup(part))), part + " is cut");
+    }
     type(KeyCode.ESCAPE);
     HeadlessFx.waitUntil("page", () -> !isEditing());
     HeadlessFx.run(() -> page().days().requestFocus());

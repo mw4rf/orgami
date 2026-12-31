@@ -5,8 +5,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import javafx.beans.property.ObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -16,6 +14,7 @@ import javafx.scene.layout.VBox;
 import orgami.app.controls.PanelBelow;
 import orgami.app.i18n.Messages;
 import orgami.app.links.WorkspaceLinks;
+import orgami.app.model.DateMark;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.session.SessionState;
@@ -39,7 +38,7 @@ public final class AgendaPage implements PaneHost {
   private static final Log LOG = Log.of(AgendaPage.class);
 
   /** The part of the height that the panel has until the user moves its edge. */
-  private static final double PANEL_SHARE = 0.3;
+  private static final double PANEL_SHARE = 0.35;
 
   /** What the panel asks of the window, besides what its pane does. */
   public interface Owner {
@@ -62,13 +61,20 @@ public final class AgendaPage implements PaneHost {
   private final Background.Slot linking;
   private final VBox node;
   private final PanelBelow split;
+
+  /** Whose note it is, over the page; the time of an entry is in the page. */
   private final Label when = new Label();
+
   private final PagePane pane;
   private final DayNoteText note;
   private final TaskList tasks;
   private final LinkList pages;
   private final PartsRow panel;
   private SessionState state;
+
+  /** The time of the selected entry on its day; empty without one. */
+  private String time = "";
+
   private boolean listing;
   private boolean failed;
 
@@ -106,7 +112,10 @@ public final class AgendaPage implements PaneHost {
     pages = new LinkList(messages, title, paneOwner::open, toPage);
     pane.page()
         .contentProperty()
-        .subscribe(page -> tasks.show(page == null ? List.of() : PageTask.of(page)));
+        .subscribe(page -> {
+          tasks.show(page == null ? List.of() : PageTask.of(page));
+          tellTime();
+        });
     pages.show(LinkedPages.NONE);
     panel = new PartsRow(List.of(text, tasks.node(), pages.node()), 0.48, 0.27, 0.25);
     panel.getStyleClass().add("agenda-panel");
@@ -146,9 +155,10 @@ public final class AgendaPage implements PaneHost {
     split.setPanelShown(true);
     editor.ifPresent(pane::showEditor);
     panel.setAlone(editor.isPresent());
-    show(when, editor.isEmpty());
     if (editor.isEmpty()) {
       showSelected();
+    } else {
+      show(when, false);
     }
   }
 
@@ -168,16 +178,17 @@ public final class AgendaPage implements PaneHost {
     LocalDate day = calendar.date();
     String name = new DateWords(messages, state.today()).full(day);
     Optional<EntryInfo> entry = selectedEntries().stream().findFirst();
+    show(when, entry.isEmpty());
     if (entry.isPresent()) {
-      when.setText(
-          Stream.of(
-                  Character.toUpperCase(name.charAt(0)) + name.substring(1),
-                  calendar.selectedTime())
-              .filter(part -> !part.isEmpty())
-              .collect(Collectors.joining(", ")));
+      String at = calendar.selectedTime();
+      time = at.isEmpty() ? name : messages.text("date.with-time", name, at);
       pane.show(new PageSubject.OfEntry(entry.get()), state);
+      if (pane.isReady()) {
+        tellTime();
+      }
       return;
     }
+    time = "";
     when.setText(messages.text("notes.day.of", name));
     note.show(
         day,
@@ -185,6 +196,23 @@ public final class AgendaPage implements PaneHost {
         state,
         messages.text("agenda.panel.or-entry"),
         messages.text("agenda.panel.no-entry"));
+  }
+
+  /** Says the time of the entry in its page, unless a date of the entry says it there already. */
+  private void tellTime() {
+    PageContent page = pane.page().contentProperty().get();
+    boolean said =
+        page == null
+            || page.title().entry().isEmpty()
+            || time.isEmpty()
+            || page.title().facts().dates().stream()
+                .map(DateMark::description)
+                .anyMatch(text ->
+                    text.startsWith(messages.text("date.scheduled", time))
+                        || text.startsWith(messages.text("date.deadline", time)));
+    pane.page()
+        .whenProperty()
+        .set(said ? "" : Character.toUpperCase(time.charAt(0)) + time.substring(1));
   }
 
   private void check(PageTask task) {

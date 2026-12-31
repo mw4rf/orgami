@@ -9,6 +9,7 @@ import java.util.OptionalInt;
 import java.util.function.BiFunction;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -105,6 +106,9 @@ public final class PagePane extends Region {
   /** The folders that a file is in, which are before the title of its page. */
   private BiFunction<Path, WorkspaceContent, List<Where>> folders = (_, _) -> List.of();
 
+  /** Whether the pane wants the height of what it shows. */
+  private boolean ofContent;
+
   /** Something below the links; null if there is none. */
   private Node below;
 
@@ -171,6 +175,14 @@ public final class PagePane extends Region {
    */
   void listLinksElsewhere(Runnable action) {
     linksElsewhere = action;
+  }
+
+  /**
+   * Has the pane want the height of what it shows, for an owner that has the height of its parts.
+   */
+  void setHeightOfContent() {
+    ofContent = true;
+    requestLayout();
   }
 
   // --- What is shown ---------------------------------------------------------
@@ -519,6 +531,21 @@ public final class PagePane extends Region {
 
   @Override
   protected double computePrefHeight(double width) {
-    return 480;
+    if (!ofContent) {
+      return 480;
+    }
+    double insets = snappedLeftInset() + snappedRightInset();
+    double room = width < 0 ? -1 : Math.max(0, width - insets);
+    double height =
+        instead != null
+            ? instead.prefHeight(room)
+            : (page.isVisible() ? page.prefHeight(room) : 0)
+                + (linked.isVisible() ? links.prefHeight(room) : 0);
+    return snappedTopInset() + Math.ceil(height) + snappedBottomInset();
+  }
+
+  @Override
+  public Orientation getContentBias() {
+    return ofContent ? Orientation.HORIZONTAL : null;
   }
 }

@@ -23,6 +23,7 @@ final class LinkRow extends Hyperlink {
     setGraphic(sign);
     getStyleClass().add("page-link");
     setMinWidth(0);
+    setWrapText(true);
     setAccessibleRole(AccessibleRole.HYPERLINK);
     setTooltip(new Tooltip());
     setOnAction(_ -> follow());

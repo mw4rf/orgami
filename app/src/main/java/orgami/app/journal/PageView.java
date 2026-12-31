@@ -9,6 +9,8 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.StringProperty;
 import javafx.scene.AccessibleRole;
 import javafx.scene.control.Control;
 import javafx.scene.control.Skin;
@@ -67,6 +69,7 @@ public final class PageView extends Control {
   private final ObjectProperty<PageContent> content = new SimpleObjectProperty<>(this, "content");
   private final ObjectProperty<List<Where>> where =
       new SimpleObjectProperty<>(this, "where", List.of());
+  private final StringProperty when = new SimpleStringProperty(this, "when", "");
   private final BooleanProperty boxesDisabled = new SimpleBooleanProperty(this, "boxesDisabled");
   private final BooleanProperty editOffered = new SimpleBooleanProperty(this, "editOffered", true);
   private final Set<String> folded = new HashSet<>();
@@ -96,6 +99,11 @@ public final class PageView extends Control {
   /** Where the page is, the outermost first: the line over its title. */
   public ObjectProperty<List<Where>> whereProperty() {
     return where;
+  }
+
+  /** A time of the page that is said with its dates, under the title; empty for none. */
+  public StringProperty whenProperty() {
+    return when;
   }
 
   /** Whether the boxes are shown and cannot be checked, as in a preview or a read-only file. */

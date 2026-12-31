@@ -155,8 +155,9 @@ final class PageRowNode extends Region {
       });
       getChildren().add(pencil);
     }
-    facts(title.facts(), true);
-    setAccessibleText(joined(spoken, spoken(title.facts())));
+    String when = view.whenProperty().get();
+    facts(title.facts(), true, when);
+    setAccessibleText(joined(joined(spoken, when), spoken(title.facts())));
   }
 
   private void heading(Heading heading) {
@@ -171,7 +172,7 @@ final class PageRowNode extends Region {
     Runnable fold = () -> view.setFolded(heading, !view.isFolded(heading));
     parts.add(new PagePart(PagePart.Kind.HEADING, this, flow, fold));
     text(heading.runs());
-    facts(heading.facts(), false);
+    facts(heading.facts(), false, "");
     String name =
         messages.text(
             heading.empty()
@@ -294,8 +295,11 @@ final class PageRowNode extends Region {
     }
   }
 
-  private void facts(Facts some, boolean whole) {
-    if (some.isEmpty()) {
+  /**
+   * @param when a time that is said before the dates; may be empty
+   */
+  private void facts(Facts some, boolean whole, String when) {
+    if (some.isEmpty() && when.isEmpty()) {
       return;
     }
     List<Node> words = new ArrayList<>();
@@ -312,6 +316,11 @@ final class PageRowNode extends Region {
           label.pseudoClassStateChanged(HIGHEST, priority.highest());
           words.add(label);
         });
+    if (!when.isEmpty()) {
+      Label label = new Label(when);
+      label.getStyleClass().addAll("page-date", "page-when");
+      words.add(label);
+    }
     for (DateMark date : some.dates()) {
       if (whole) {
         Label label = new Label(date.description());

@@ -324,6 +324,7 @@
     -fx-text-fill: -og-accent-text;
     -fx-underline: true;
     -fx-graphic-text-gap: 8px;
+    -fx-alignment: top-left;
     -fx-padding: 3px 4px 3px 4px;
 }
 
@@ -331,6 +332,7 @@
     -fx-shape: "M0 0h7l4 4v10h-11z M1.2 1.2v11.6h8.6v-7.6h-4v-4z M7 2v2.2h2.2z";
     -fx-background-color: -og-accent-text;
     -fx-min-width: 11px;
+    -fx-pref-width: 11px;
     -fx-max-width: 11px;
     -fx-min-height: 14px;
     -fx-max-height: 14px;
