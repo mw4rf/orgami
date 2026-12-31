@@ -68,6 +68,28 @@ answer is missing, and 2 if the arguments are wrong.
 orgami reads each file without loss, and what it finds in them. It is a good check before a first
 use. It takes `--preferences <file>` too.
 
+## `./og history`: the versions of a file
+
+`./og history <folder> <FILE>` lists the versions of one file, the newest first: the file as it is if
+it differs from the last commit, the commits of git that changed it, also under its earlier names,
+and the backups of orgami that are in no commit. It writes nothing.
+
+```
+./og history ~/org garden.org --limit 20
+./og history ~/org garden.org --data "$HOME/Library/Application Support/orgami"
+```
+
+- Each line has the kind (`now`, `commit` or `backup`), the time in UTC, the start of the name of the
+  commit, the start of the SHA-256 of the content, and counts of what changed since the version before:
+  tasks done, entries added, removed and moved, dates changed, passages of text changed.
+- It prints no text of your files, and neither the words nor the author of a commit.
+- `--data` says where orgami keeps its backups. Without it, there are no backups in the list.
+- `--limit` says how many versions, 100 if you do not say.
+- It takes `--preferences <file>` too. The words that mean "done" come from there.
+- For a folder that is in no git repository it says so, and lists the backups only.
+
+The exit status is 0, 1 if git or the backups could not be read, and 2 if the arguments are wrong.
+
 ## `./og fuzz`: a trial of the parser
 
 `./og fuzz` makes texts at random and checks that orgami reads them without loss. It touches no file of
