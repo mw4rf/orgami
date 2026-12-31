@@ -32,6 +32,7 @@ final class SampleBand extends HBox {
     VBox note = new VBox(6, title("Note of the day"), line("Leave the ladder by the door."), box);
     // For the boxes: those of JavaFX are too pale.
     note.getStyleClass().add("preferences-window");
+    note.setStyle("-fx-background-color: transparent;");
     List<Node> columns =
         List.of(
             new VBox(6, title(day), line("09:00  Water the ferns"), line("14:00  Choir")),

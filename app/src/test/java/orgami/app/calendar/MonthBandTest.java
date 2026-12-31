@@ -403,7 +403,7 @@ class MonthBandTest extends ShownView<MonthGridView> {
     Snapshots.save("month-band-focus", scene);
 
     show(model(SampleMonth.entries(230, LocalDate.of(2026, 2, 23)), MARCH), 1000, 500);
-    open(LocalDate.of(2026, 3, 22));
+    open(LocalDate.of(2026, 3, 29));
     Snapshots.save("month-band-scrolled", scene);
   }
 }
