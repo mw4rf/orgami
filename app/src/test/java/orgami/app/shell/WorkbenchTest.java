@@ -589,6 +589,10 @@ class WorkbenchTest {
     show(Language.ENGLISH, 1000, 700);
     awaitText("The preferences have errors");
     assertTrue(contentTexts().stream().anyMatch(text -> text.startsWith("Line ")));
+    // None were read before: this is so with a layout that was given at the start too.
+    assertTrue(
+        contentTexts().stream().anyMatch(text -> text.contains("the default settings apply")),
+        "" + contentTexts());
     Snapshots.save("preferences-invalid", scene);
 
     files.withDemo().withoutSpan();

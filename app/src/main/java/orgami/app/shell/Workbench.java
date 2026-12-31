@@ -2490,7 +2490,8 @@ public final class Workbench {
               "",
               null,
               state.hasInvalidPreferences() || !state.problems().isEmpty()
-                  ? pages.problems(state, this::checked, session::retry, null)
+                  ? pages.problems(
+                      state, session.hasDefaults(), this::checked, session::retry, null)
                   : pages.welcome());
       case Loading progress -> {
         loading.show(progress);
@@ -2532,7 +2533,7 @@ public final class Workbench {
           "",
           null,
           hasNews()
-              ? pages.problems(state, this::checked, session::retry, null)
+              ? pages.problems(state, session.hasDefaults(), this::checked, session::retry, null)
               : pages.noFile(state));
       return;
     }
@@ -2588,7 +2589,12 @@ public final class Workbench {
           show(
               "",
               null,
-              pages.problems(state, this::checked, session::retry, () -> go(afterProblems())));
+              pages.problems(
+                  state,
+                  session.hasDefaults(),
+                  this::checked,
+                  session::retry,
+                  () -> go(afterProblems())));
       // Shown above.
       case Editing _, DayNote _ -> {}
     }

@@ -323,6 +323,11 @@ public final class Session implements AutoCloseable {
         ui.strip());
   }
 
+  /** Whether the preferences that apply are those without any file. */
+  public boolean hasDefaults() {
+    return state.get().preferences().equals(environment.arranged(Preferences.DEFAULTS));
+  }
+
   /** Whether the layout was given at the start, so that no preference changes it. */
   public boolean hasGivenLayout() {
     return environment.layout().isPresent();

@@ -22,7 +22,6 @@ import orgami.app.model.FirstLook;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
 import orgami.engine.preferences.PreferenceProblem;
-import orgami.engine.preferences.Preferences;
 import orgami.store.ReadOnlyReason;
 import orgami.store.ScanProblem;
 
@@ -66,6 +65,7 @@ public final class Pages {
   /**
    * Explains everything that kept a folder or the preferences from being read.
    *
+   * @param defaults whether the preferences that apply are those without any file
    * @param checked ends a problem that is {@link SessionProblem#open}, and is told what to do if
    *     that fails
    * @param retry looks at the folders again
@@ -73,6 +73,7 @@ public final class Pages {
    */
   public Node problems(
       SessionState state,
+      boolean defaults,
       BiConsumer<SessionProblem, Runnable> checked,
       Runnable retry,
       Runnable proceed) {
@@ -81,10 +82,7 @@ public final class Pages {
       section(
           page,
           messages.text("problems.preferences.title"),
-          messages.text(
-              state.preferences().equals(Preferences.DEFAULTS)
-                  ? "problems.preferences.text"
-                  : "problems.preferences.kept"));
+          messages.text(defaults ? "problems.preferences.text" : "problems.preferences.kept"));
       list(page, state, PreferenceProblem.Severity.ERROR);
     } else if (state.preferenceProblemCount() > 0) {
       section(
