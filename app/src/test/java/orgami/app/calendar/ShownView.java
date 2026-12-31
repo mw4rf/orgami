@@ -56,8 +56,14 @@ abstract class ShownView<V extends Control> {
         all(view).filter(type::isInstance).map(type::cast).filter(ShownView::isInSight).toList());
   }
 
+  /** Whether a node is in a window and nothing hides it there. */
   private static boolean isInSight(Node node) {
-    return node == null || node.isVisible() && isInSight(node.getParent());
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (!one.isVisible()) {
+        return false;
+      }
+    }
+    return node.getScene() != null;
   }
 
   Bounds bounds(Node node) {
