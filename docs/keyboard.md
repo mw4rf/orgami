@@ -339,60 +339,87 @@ the day.
 
 ## In the Journal
 
-Tab goes from the week to the lines of the day, then to the week, the month, the year and the menu above the
-note, to the note, to the field **Add an entry…** and to the rows under it. Enter or Space opens a row.
+Tab goes from the row at the top to the lines of the day, then to what is above the note, to the note, to the field
+**Add an entry…** and to the rows under it. Back and Forward go through the places that you have seen, and Go to
+Date…, Show the Small Month, Show the Hours of the Day, Edit the Properties of the Day, Carry Over Open Tasks… and the
+commands for the levels are in the menus. None of them has a shortcut at first: give them one in the preferences,
+or run them from the command palette.
 
-Show the Small Month opens a month beside the week, to go to any day. Go to Date… asks for a day, on
-every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
-field, Enter goes there, and Escape changes nothing.
-
-Back and Forward go through the days that you have seen here, however you came to them. With **All**, below,
-they come back to the days one under another where you left them; to scroll is no step. They have no
-shortcut at first. You can give them one in the preferences, or run them from the command palette.
-
-Show the Hours of the Day shows the part Schedule as hours, and again as a list. Right on the name of the part,
-or Tab from the lines, goes into the hours; there the keys are [those of the calendar](#in-the-calendar). Tab
-goes on to what is after them, Enter opens the page of the entry, and Escape goes back as in the lines.
-
-To give a time to a line without the pointer, select it, run Schedule…, type the day with the time, such as
-`2026-12-02 14:00-15:00`, and press Enter. **A Date…**, under **Schedule** of a line that is open, does the same.
+**In the row at the top**
 
 | Key | Effect |
 |---|---|
-| Left, Right | In the week: another day |
-| Page Up, Page Down | In the week: the week before or after, as the commands Previous and Next |
-| Home | In the week: today |
-| Arrows, Page Up, Page Down, Home | In the small month: another day, another month, today. Enter shows the day, Escape closes the month |
-| Up, Down, Home, End | In the lines of the day: select a line, across the parts that are open. On the name of a part, Up and Down go to another part |
-| Right | On a line of the day: open it in its place, then go into what is under it. On the name of a part: unfold the part, or go into it |
-| Left | On a line that is open: close it. On another line of the day: go to the name of its part. There: fold the part |
-| Tab, Shift-Tab, Left, Right | Under a line that is open: the next or the previous box or button. After the last one, Tab goes to the next line; before the first one is the line |
-| Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
-| Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
-| Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
-| Enter, Space | On the box or the ring of a heading of the note: mark the task done, or open it again |
+| Left, Right | The day before or after; with **Week**, **Month** and **Year**, the week, the month or the year; with **All**, the month with notes |
+| Page Up, Page Down | A week further, as Previous and Next; seven of the others |
+| Home | Today |
+| Space, Up, Down, Enter | On the menu of the levels, in a narrow window: open it, choose, take one |
+
+**In the small month and in Go to Date…**
+
+| Key | Effect |
+|---|---|
+| Arrows, Page Up, Page Down, Home | Another day, another month, today |
+| Enter | Show the day |
+| Escape | Close, and change nothing |
+
+In the field of Go to Date…, type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`. What is understood is told under it.
+
+**In the lines of the day**
+
+| Key | Effect |
+|---|---|
+| Up, Down, Home, End | Another line, across the parts that are open. On the name of a part, Up and Down go to another part |
+| Right | Open the line in its place, then go into what is under it. On the name of a part: unfold it, or go into it |
+| Left | Close the line. On a line that is closed: go to the name of its part. There: fold the part |
+| Space | Mark Done, or open again. On the name of a part: fold it or unfold it |
+| Enter | Open the page of the entry in the place of the note. On the name of a part: fold it or unfold it |
+| Shift-F10, or the menu key | The menu of the entry |
+| Escape | Close the line that is open, then go back from the page of an entry to the note, then select no line |
+
+**Under a line that is open**
+
+| Key | Effect |
+|---|---|
+| Tab, Shift-Tab, Left, Right | The next or the previous box or button. After the last one, Tab goes to the next line; before the first one is the line |
+| Space, Enter | Check the box, or do what the button says |
+| Up, Down | Among the boxes: the one above or below |
+| Escape | Close the line, and go back to it |
+
+**In the hours.** Right on the name of **Schedule**, or Tab from the lines, goes into them. The keys there are
+[those of the calendar](#in-the-calendar): Enter opens the page of the entry, Tab goes on to what is after the hours,
+and Escape goes back as in the lines. To give a time to a line without the pointer, run Schedule… on it, or choose
+**A Date…** under **Schedule** of the open line, and type the day with the time, such as `2026-12-02 14:00-15:00`.
+
+**In the note.** The keys are those of [a page](#on-a-page), and these:
+
+| Key | Effect |
+|---|---|
+| Enter, Space | On the box or the ring of a heading: mark the task done, or open it again |
 | Any character | On the pale page of a day without a note: create the note and write in it |
-| Enter, Escape | In **Add an entry…**: add the text to the note; go back to the note |
-| Escape | On the page of a line: back to the note of the day. In the lines of the day: close the line that is open, then the same, then select no line. In the text: save, and go back to reading |
+| Escape | On the page of an entry: back to the note of the day |
 
-With **Week**, **Month** and **Year** the row above has weeks, months or years, with the same keys as the
-week: Left and Right go to the next one, Page Up and Page Down go by seven, Home goes to that of today. Tab goes
-from the row to what the period has, then to its note, then to the days under it, which have the keys of **All**:
+**Around the note**
 
 | Key | Effect |
 |---|---|
-| Up, Down, Home, End | In the days, weeks or months of the period: choose a row |
+| Enter, Space | On a property of the day: open its value. On a row under the note: go there |
+| Enter, Escape | In the value of a property: write it; give it up |
+| Enter, Escape | In **Add an entry…**: add the text to the note, and stay there; go back to the note |
+
+**With Week, Month and Year**, Tab goes from the row to what the period has, then to its note, then to the days under
+it, which have the keys of **All**.
+
+| Key | Effect |
+|---|---|
+| Up, Down, Home, End | In the days, weeks or months of the period: another row |
 | Enter, Space | Go to it: from a year to the month, from a month to the week, from a week to the day. Back returns |
 
-In a narrow window the levels are a menu: Space opens it, Up and Down choose, Enter takes one.
-
-With **All**, which Show All Days of the Journal chooses, the days are one under another:
+**With All**, in the days:
 
 | Key | Effect |
 |---|---|
-| Left, Right, Page Up, Page Down | In the row above: another month that has notes |
-| Up, Down, Page Up, Page Down, Home, End | In the days: scroll |
-| Tab, Shift-Tab | In the days: the next date, box, section or link in sight, or the one before. After the last one, Tab leaves the days |
+| Up, Down, Page Up, Page Down, Home, End | Scroll |
+| Tab, Shift-Tab | The next date, box, section or link in sight, or the one before. After the last one, Tab leaves the days |
 | Control-Tab | Leave the days at once |
 | Enter | On a date: write the note of the day, on its page. On a link: follow it |
 | Space | On a box: check it or empty it |
@@ -464,7 +491,7 @@ and so do Back and Forward.
 ### While a link is typed, in all three
 
 After `[[` a list is open under the caret: your notes, and after `[[*` the headings of all files. What you type
-next chooses among them.
+next chooses among them. A day can be typed too: `tomorrow`, a weekday or `2026-12-02`.
 
 | Keys | Effect |
 |---|---|

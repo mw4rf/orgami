@@ -137,6 +137,25 @@ class PageContentTest {
   }
 
   @Test
+  void theFirstTextHasTheEndsOfLinesOfThePage() {
+    PageContent page =
+        SamplePage.whole(
+            """
+            #+title: Note
+            Frost on the
+            pond, and\\\\
+            in the garden.
+
+            - A long
+              item
+            | a |
+            """);
+    assertEquals(
+        "Frost on the pond, and\nin the garden.\nA long item\na", page.firstText(9, _ -> true));
+    assertEquals("Frost on the pond, and", page.firstText(2, _ -> true));
+  }
+
+  @Test
   void whatIsNoTextIsLeftOut() {
     String all = String.join("\n", SamplePage.words(SamplePage.garden()));
     assertFalse(all.contains("hidden"), all);

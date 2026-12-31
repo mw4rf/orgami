@@ -35,112 +35,172 @@ are in [Layouts](#layouts).
 
 ### Journal
 
-At the top is the week. A click chooses a day; the day that is shown is filled, and today is marked.
-**Previous** and **Next** go by a week, **Go to Today** comes back.
-**View > Back** returns to the day that you saw before, whether a link, a row or the week took you away from it, and
-**Forward** goes on again. In the Wiki they go through the notes that you have read.
+One day on one page: what it holds at the left, and its note at the right. The window opens on today. Looking
+at a day, or at any other page of the Journal, creates and changes nothing.
 
-Under it, at the left, is the day: how many tasks it has, or how many are done, and the time that was clocked, then its
-parts. **Schedule** has what has a time, in the order of the day; **To do** has the tasks of the day without a
-time; then come what is late, the deadlines ahead, what is under way, the tasks left in earlier notes, the
-habits and what was done. A part with nothing in it is not there. A click on the name of a part folds it, and
-it stays so; **Done** is folded at first, except on a past day. `ui.journal.parts` in the
-[preferences](configuration.md) says which parts there are, and in which order.
+#### The day
 
-On today, a line marks the time that it is now. Under the title of an entry stands the heading that it is in,
-or its category. At the right stands why the line is there: how late it is, how far its deadline is, the day of
-a range, the time clocked. A flag is for a deadline. A click on the mark of a task marks it done, or opens it
-again. An open task that is under way now has a ring with a dot. An entry that is no task has a dot instead.
+At the left are the number of tasks of the day, or how many of them are done, and the time that was clocked. Its
+parts come under that:
 
-The button with a clock, at the right of **Schedule**, shows that part as hours, as the calendar has them: today
-with now in sight, another day from its first entry on. The choice stays when you quit. Drag a line of another part
-onto the hours to give it that time on the day shown. Drag an entry there to move it, or its end to make it
-longer. At the top or the bottom edge of the lines, a line that you hold brings the hours into sight. A click
-selects an entry, and a double click, or Enter, opens its page. What the calendar does not draw, such as the
-changes of state and the clocks that `agenda.log_mode` adds, stays in lines under the hours.
+| Part | What it has |
+|---|---|
+| **Schedule** | What has a time, in the order of the day. Today, a line marks the time that it is now |
+| **To do** | The tasks of the day without a time |
+| **Late** | Today: what was scheduled before and is still open, and the deadlines that have passed |
+| **Deadlines ahead** | Today: the deadlines that are near enough to be announced |
+| **Under way** | Today: what lasts several days, the entry whose clock runs, and what the preferences count as under way |
+| **Earlier notes** | Today: the open tasks without a date that you left in the notes before |
+| **Habits** | The habits of the day, with their graph |
+| **Done** | What was closed or clocked that day, the changes of state and the notes taken |
 
-At the right is the note of the day, and under it two lists.
-**Linked to this day** has the links that name the day, the inactive dates of the day, and the places that name
-the note without a link, each with its line. A day without a note has its links and its dates too. Ten of each
-kind are shown at first; **Show all** shows the others. **On this day** has the notes of the same day of earlier
-years. A click on a row, or Enter, opens the day or the note, or shows the entry on its day. An entry without a
-date is shown in its file. `ui.journal.linked` and `ui.journal.on_this_day` choose what is listed.
+A part with nothing in it is not there. A click on the name of a part folds it. **Done** is folded at first,
+except on a past day. `ui.journal.parts` in the [preferences](configuration.md) chooses the parts and their
+order, and `ui.journal.section` adds your own, each with a query.
 
-The note stays there while you select lines.
+A task has a box, or a ring when it has a time; a click on it marks the task done, or opens it again. The ring has
+a dot while the task is under way. An entry that is no task has a dot alone. Under a title stands the heading
+that the entry is in, or its category. At the right stands why the line is there: how late it is, how far its
+deadline is, with a flag, the day of a range, or the time clocked.
 
-A click on the title of a line, or Right, opens it in its place: the first lines of its text, its dates, its
-boxes and what can be done with it. **State** chooses another state; **Schedule** offers today, tomorrow, next
-week, a date of your choice or no date; **Clock In** starts its clock; **Open** shows its page; **Add a Link to
-the Note** puts a link to the entry at the end of the note of the day, and creates the note if there is none;
-**…** is the menu of the entry. One line is open at a time. A second click, Left or Escape closes it.
+#### The note
 
-A line dragged onto a day of the week is scheduled on that day, and keeps its times and its repetition. At the
-head of **Late**, **To Today** schedules for today all that the part has with a scheduled date, as one change to
-undo; it says first how many entries that is. What is there for its deadline is left as it is.
+The note is written where you read it. A click in the text puts the caret there, and the page
+[saves by itself](#reading-and-editing-a-page).
 
-**Earlier notes**, on today only, has the open tasks without a date that you left in the notes of the last 30
-days, each with the day of its note. Nothing moves by itself. **Carry Over**, at the head of the part, moves
-them all to the note of today, with what is under them, after a sheet that says how many they are and from how
-many days. **To the Note of Today**, on an open line, moves that one at once. A task that you mark done or
-schedule there stays in its note and leaves the part. **Carry Over Open Tasks…** in the Entry menu does the
-same from any page, and the menu of the note of today has it too. Each move is one change to undo. A note that
-was created for it stays, and so does its folder, which orgami creates only once you agree. If one task cannot be
-moved, none is, and orgami says which file is in the way. `notes.daily.carry_over_days` says how far back orgami
-looks, and `notes.daily.carry_over = "off"` turns both off.
+- **A day without a note** shows in pale what its note will begin with. Type, and the note is created with what
+  you type below that. In a dry run nothing is created, and the line at the bottom says so.
+- **Links.** Type `[[` and a part of a name: a list offers your notes, and after `[[*` the headings of all files. It
+  offers days too: type `[[tomorrow`, `[[friday` or `[[2027-02-03`. Enter writes the link. A click on a link to a day,
+  or on a date in the text, goes to that day.
+- **The buttons above the text**, while you write, make a task, a box, a heading, a list item, a link, a date or
+  the time of what is at the caret.
+- **A heading with a state** has the box or the ring of the lines at the left. A click marks it done, or opens it
+  again.
+- **Add an entry…**, under the note, adds what you type to the note of the day that is shown, with the time, and is
+  ready for the next one. A keyword typed first, as in `TODO Call the plumber`, makes it a task.
+- **The menu** above the note opens it in the Wiki, shows its Org text, or shows its file in the folder.
 
-A double click on a line, or Enter, opens the page of its entry in the
-place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
-In a narrow window the page is under the lines, and only Schedule and To do are open.
+Under the week, the month and the year of the day stand its holidays and the names that your diary gives it, if
+there are some. If the preferences want no daily notes, the page says so and leads to the setting.
 
-**The note of the day** is there to be written:
+#### A line and what can be done with it
 
-- Above it are the week, the month and the year of the day. Each goes to its page in the Journal, with its
-  figures and its note. The menu at the right opens the note in the Wiki, shows its Org text, or shows its
-  file in the folder. Under them are the holidays and the names of the day from your diary, if it has some.
-- **The properties of the day** come next, if `notes.daily.properties` names some: a few values that you fill
-  in each day, such as how you slept, each with its name, or a dash when it has none. A click on a value, or
-  Enter, opens the field or the list that the inspector has for its type; Enter or leaving the field writes
-  it, Escape gives it up, and an empty field, or **None** in a list, removes the property. A day without a
-  note gets its note with the first value. They are Org properties: in the drawer at the top of the file of
-  the day, or in that of its heading in a date tree. **Undo** takes back one value at a time; a note that was
-  created stays. A value that the preferences protect, and an identifier, can only be read. **Edit the
-  Properties of the Day**, in the menu Entry, puts the keyboard on the first value. The line is on the page of
-  one day only, not in **All** nor in the Agenda.
-- **A day without a note** shows in pale what its note will begin with. Type, and the note is created with
-  what you type below that. In a dry run nothing is created, and the line at the bottom says so.
-- **A heading with a state** has the box or the ring of the lines at the left. A click marks it done, or
-  opens it again.
-- **Add an entry…**, under the note, adds what you type to the note of the day that is shown, with the time,
-  and is ready for the next entry. A keyword typed first, as in `TODO Call the plumber`, makes it a task.
-- If the preferences want no daily notes, the page says so and leads to the setting.
+A click on the title of a line opens it in its place: the first lines of its text, its dates, its boxes and its
+actions. One line is open at a time; a second click, or Escape, closes it.
 
-**Week**, **Month** and **Year**, at the left of the week, show a longer time in the same way. The row at the top
-then has the weeks, the months or the years around the one that is shown, and **Previous**, **Next** and **Go to
-Today** go by them. Under it, at the left, is what the period has: how many tasks are done of how many, the time
-that was clocked, then a row for each day of the week, each week of the month or each month of the year, with its
-own figures, the holidays, a dot for entries and a turned corner for a note. A click on a row, or Enter, goes to
-that day, week or month; **View > Back** returns.
+- **State** chooses another state.
+- **Schedule** offers today, tomorrow, next week, a date of your choice or no date.
+- **Clock In** starts its clock, and **Clock Out** stops it.
+- **Open** shows the page of the entry in the place of the note, and so does a double click on the line. **Note of
+  the day** above that page, or Escape, comes back.
+- **Add a Link to the Note** puts a link to the entry at the end of the note of the day, and creates the note if
+  there is none.
+- **…** is the menu of the entry.
 
-Under the rows are the properties of `notes.daily.properties`, added up over the days that have a value: the total
-and the mean of numbers and durations, and for others on how many days there is one. Without such properties there
-is no table.
+Drag a line onto a day of the week above to schedule it on that day. It keeps its time and its repetition.
 
-At the right is the note of the week, the month or the year, read and written as the note of a day is: as long as
-there is none, what it will begin with is there in pale, and typing creates it. Notes of periods are off at first:
-the page then says so, and a button leads to the setting. Under the note are the days of the period that have one,
-one under another. The note of a week is that of the week from Monday to Sunday, also if your weeks start on
-another day; the page then says which one it is.
+#### What is late
 
-**All** shows the days one under another: every day that has a note, each with its
-date, how many of its tasks are done, the time that was clocked, and its note. Today is there too, without a
-note as well. `ui.journal.stream_order` says whether the newest or the oldest day comes first. Boxes are
-checked there and links followed. A click in a text opens the day with the caret at that place, the pencil at
-the end of its note, and a click on a date only goes to the day. The row at the top then has the months with
-notes: a click goes to a month, **Previous** and **Next** to the one before or after. From a day that you opened there,
-**View > Back** returns to the days at the place where you were, and **Forward** goes to the day again. **Day** comes back to one day, and
-the window keeps the choice for the next start.
+**To Today**, at the head of **Late**, schedules for today all that the part has with a scheduled date, as one
+change to undo. It says first how many entries that is. What is there for its deadline alone is left as it is.
 
-**Search the Journal**, in the menu Edit, looks in the notes of the days, weeks, months and years only.
+#### Tasks left in earlier notes
+
+**Earlier notes** has the open tasks without a date from the notes of the last 30 days, each with the day of its
+note. Nothing moves by itself.
+
+- **Carry Over**, at the head of the part, moves them all to the note of today, with what is under them. A sheet says
+  first how many they are and from how many days. **Carry Over Open Tasks…** in the menu Entry, and in the menu of
+  the note of today, does the same.
+- **To the Note of Today**, on an open line, moves that one at once.
+- A task that you mark done or schedule there stays in its note and leaves the part.
+
+Each move is one change to undo. The note of today is created if there is none, and stays after an undo; its folder
+is created only once you agree. If one task cannot be moved, none is, and orgami says which file is in the way.
+`notes.daily.carry_over_days` says how far back orgami looks, and `notes.daily.carry_over = "off"` turns this off.
+
+#### The hours
+
+The button with a clock, at the right of **Schedule**, shows that part as hours, as the calendar has them, with now
+in sight on today and the first entry on another day.
+
+- Drag a line of another part onto the hours to give it that time on the day shown.
+- Drag an entry to move it, or its end to make it longer.
+- While you hold a line, the top and the bottom edge of the lines bring the rest into sight.
+- A click selects an entry, and a double click opens its page.
+
+What the calendar does not draw, such as the changes of state, stays in lines under the hours.
+
+#### Properties of the day
+
+`notes.daily.properties` names a few values that you fill in each day, such as how you slept. They stand above the
+note, with a dash for what has no value yet. A click on a value opens the field or the list for its type. Enter,
+or leaving the field, writes it, and Escape gives it up. An empty field, or **None** in a list, removes the
+property. The first value creates the note if there is none.
+
+They are Org properties: in the drawer at the top of the file of the day, or in that of its heading in a date
+tree. **Undo** takes back one value at a time. An identifier, and a value that the preferences protect, can only be
+read. **Edit the Properties of the Day**, in the menu Entry, goes to the first value.
+
+#### Under the note
+
+- **Linked to this day** has the links to the note, the inactive dates of this day in your files, and the places that
+  name the note without a link, each with its line. Ten of each are shown, and **Show all** shows the others. A
+  day without a note has its links and its dates too.
+- **On this day** has the notes of the same day of earlier years.
+
+A click on a row goes to the day, the note or the entry. `ui.journal.linked` and `ui.journal.on_this_day` choose what
+is listed.
+
+#### From one day to another
+
+At the top is the week. The day that is shown is filled, and today is marked. A dot is for entries, and a turned
+corner for a note.
+
+- A click on a day shows it. **Previous** and **Next** go by a week, and **Go to Today** comes back.
+- The button with a calendar, or **Show the Small Month**, opens a month to choose a day in.
+- **Go to Date…** asks for a day, on every page: `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`.
+- **View > Back** returns to where you were before, however you left it, and **Forward** goes on again.
+
+#### Week, Month and Year
+
+At the left of the row at the top you choose a longer time, which is shown in the same way. The row then has the
+weeks, the months or the years.
+
+- **At the left** are the tasks done, the time clocked, and a row for each day of the week, week of the month or
+  month of the year, with its own figures. A click on a row goes there.
+- **Under the rows** are the properties of the day, added up: the total and the mean of numbers and durations, and for
+  others on how many days there is one.
+- **At the right** is the note of the week, the month or the year, written like that of a day, and under it the days
+  that have a note, one under another.
+
+The week, the month and the year above the note of a day lead there too. Notes of periods are off at first: the page
+says so, and a button leads to the setting. The note of a week is that of the week from Monday to Sunday, also if
+your weeks start on another day; the page then says which one it is.
+
+#### All days in a row
+
+**All** shows every day that has a note, one under another, and today: its date, its figures and its note. Boxes are
+checked there and links followed. A click in a text opens the day with the caret at that place, the pencil at the
+end of its note, and a click on a date only goes to the day. **View > Back** returns to the place where you were.
+
+The row at the top has the months with notes. `ui.journal.stream_order` puts the oldest day first.
+
+**Search the Journal**, in the menu Edit, looks in the notes of the days, weeks, months and years only. It is the kind
+**Journal** of the [search](#search).
+
+#### The same day in the Agenda
+
+An open day of the month, and the panel under the week and the day, list the day in the same parts, with its note
+beside: see [Agenda](#agenda).
+
+#### What the window keeps
+
+The parts that are folded, the hours or the lines of **Schedule**, and the choice between **Day**, **Week**,
+**Month**, **Year** and **All** are the same at the next start. The day is always today.
+
+In a narrow window the note is under the lines, and only **Schedule** and **To do** are open.
 
 ### Reading and editing a page
 
@@ -701,12 +761,12 @@ note its folder, its name and its first lines. **Link to a Note…** puts a link
 can make the note. No existing file is ever replaced.
 
 **View > Show Note of the Day** (`Cmd-6`), or **Note** above the calendar, shows the note of one day with the
-agenda of that day beside it. In the Journal layout this is the tab [Journal](#journal), where the note is a page to read
-and to write. In the others, write in it at once: if the day has no note, orgami makes it as soon as you
-type, or with **Create the Note**. Looking at a day makes nothing.
+agenda of that day beside it. In the Journal layout this is the tab [Journal](#journal), which has its own section. In
+the others, write in it at once: if the day has no note, orgami makes it as soon as you type, or with **Create the
+Note**. Looking at a day makes nothing.
 
 - **Previous**, **Next** and **Go to Today** go from day to day, and a click in the small month goes to that
-  day. In the Journal, Previous and Next go by a week. What you typed is saved first. If it cannot be saved, orgami asks and stays.
+  day. What you typed is saved first. If it cannot be saved, orgami asks and stays.
 - **Control-Tab** leaves the text for the agenda. What you select there is in the inspector, and
   the commands are then for that entry.
 - Drag the line between the two, or use the arrow keys on it, to change their widths. The agenda has no

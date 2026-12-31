@@ -87,7 +87,7 @@ public final class OpenLine extends VBox {
       String key, String text, String name, boolean enabled, BiConsumer<EntryLine, Node> run) {}
 
   /** What was read of the entry. */
-  private record Read(List<String> text, List<DateMark> dates, List<PageTask> tasks) {
+  private record Read(String text, List<DateMark> dates, List<PageTask> tasks) {
     @Override
     public String toString() {
       return "Read[tasks=" + tasks.size() + "]";
@@ -142,7 +142,7 @@ public final class OpenLine extends VBox {
     dates.getStyleClass().add("open-line-dates");
     actions.getStyleClass().add("open-line-actions");
     getChildren().addAll(text, dates, tasks.node(), actions);
-    showRead(new Read(List.of(), List.of(), List.of()));
+    showRead(new Read("", List.of(), List.of()));
     addEventFilter(KeyEvent.KEY_PRESSED, this::pressed);
     // The keys that something here has no use for are not those of the lines, nor is a click.
     addEventHandler(
@@ -173,7 +173,7 @@ public final class OpenLine extends VBox {
     asked = wanted;
     if (!same) {
       // The text of another line is not left there.
-      showRead(new Read(List.of(), List.of(), List.of()));
+      showRead(new Read("", List.of(), List.of()));
     }
     slot.submit(
         () -> read(wanted),
@@ -213,9 +213,7 @@ public final class OpenLine extends VBox {
               messages,
               wanted.state().today());
       return new Read(
-          page.firstLines(LINES, OpenLine::isText),
-          page.title().facts().dates(),
-          PageTask.of(page));
+          page.firstText(LINES, OpenLine::isText), page.title().facts().dates(), PageTask.of(page));
     });
   }
 
@@ -225,7 +223,7 @@ public final class OpenLine extends VBox {
   }
 
   private void showRead(Read read) {
-    text.setText(String.join("\n", read.text()));
+    text.setText(read.text());
     show(text, !read.text().isEmpty());
     dates
         .getChildren()
