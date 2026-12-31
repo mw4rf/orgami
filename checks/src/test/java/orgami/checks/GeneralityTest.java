@@ -75,7 +75,8 @@ class GeneralityTest {
           new Allowed("Hours", IN_SENTENCES, "English word"),
           new Allowed("Label", IN_SENTENCES, "class of JavaFX"),
           new Allowed("Case", IN_SENTENCES, "English word: letter case"),
-          new Allowed("Waiting", IN_SENTENCES, "English word"));
+          new Allowed("Waiting", IN_SENTENCES, "English word"),
+          new Allowed("PT", IN_SENTENCES, "first word of a typeface, PT Serif"));
 
   private static final String EXAMPLES = "plan/examples/";
   private static final String SECOND_SAMPLE = "fixtures/second-sample/";
