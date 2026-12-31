@@ -454,6 +454,12 @@ and the one above disagree, this one holds.
   Under the search kind Journal the days are in `ui.journal.stream_order`, then the
   weeks, months and years. In the Journal layout the period links of the calendar are
   named for where they lead.
+  As built (M14-T12, after the images at 1000×700): the heads of the two lists fold
+  them, with a click or the keys of a part (Enter, Space, Left, Right); a folded list is
+  its head with its count, and lists that are all folded take only their heads, so that
+  the note has the room. It is kept for the window (`state.toml`, `[journal] under`). A
+  hairline is at the top of the text when some of it is scrolled up under the head, and
+  at its end when some is hidden there.
   As built (M14-T11): the list is under the caret and the text keeps the keyboard; Up,
   Down, Enter, Tab and Escape are the list's while it is open; there is none in a block,
   in code, in a comment, in a property drawer or in a link that is complete. A day in

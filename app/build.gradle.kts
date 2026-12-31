@@ -181,11 +181,11 @@ tasks.test {
         .withPropertyName("configurationPage")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)
 
-    // Last resort: the waits of the tests have their own, shorter limits. The tests take 12
-    // to 18 minutes, the latter when other builds share the machine. A slow machine may give more,
+    // Last resort: the waits of the tests have their own, shorter limits. The tests take 20
+    // to 35 minutes, the latter when other builds share the machine. A slow machine may give more,
     // see .github/workflows/systems.yml.
     timeout = Duration.ofMinutes(
-        providers.environmentVariable("ORGAMI_APP_TEST_MINUTES").map(String::toLong).getOrElse(30L),
+        providers.environmentVariable("ORGAMI_APP_TEST_MINUTES").map(String::toLong).getOrElse(60L),
     )
 
     // The output of the test JVM is shown so that no JavaFX warning goes unnoticed.
