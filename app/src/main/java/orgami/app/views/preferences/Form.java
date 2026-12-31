@@ -54,6 +54,8 @@ final class Form implements Section {
       message.managedProperty().bind(message.visibleProperty());
       message.visibleProperty().bind(message.textProperty().isNotEmpty());
       reset.getStyleClass().add("icon-button");
+      // Else it is that of a text, which it has not, and is not the same each time.
+      reset.setMinHeight(Button.USE_PREF_SIZE);
       reset.setTooltip(new Tooltip(messages.text("preferences.reset")));
       reset.setAccessibleText(messages.text("preferences.reset.field", label(field)));
       reset.setOnAction(_ -> reset(this));

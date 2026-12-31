@@ -728,6 +728,8 @@ public final class CaptureSheet extends VBox {
         pick.setGraphic(
             (which == PlanningKeyword.SCHEDULED ? Icon.SCHEDULED : Icon.DEADLINE).node());
         pick.getStyleClass().add("icon-button");
+        // Else it is that of a text, which it has not, and is not the same each time.
+        pick.setMinHeight(Button.USE_PREF_SIZE);
         pick.setAccessibleText(messages.text("capture.date.pick", messages.text(key)));
         pick.setOnAction(_ -> picker.get().pick(which, counting(), pick, this::take));
         editor.getChildren().add(pick);

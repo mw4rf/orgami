@@ -195,6 +195,8 @@ public final class ReminderSheet extends VBox {
       HBox.setHgrow(lines, Priority.ALWAYS);
       dismiss.setGraphic(Icon.CLOSE.node());
       dismiss.getStyleClass().add("icon-button");
+      // Else it is that of a text, which it has not, and is not the same each time.
+      dismiss.setMinHeight(USE_PREF_SIZE);
       // The keyboard has a key for it.
       dismiss.setFocusTraversable(false);
       dismiss.setMinWidth(USE_PREF_SIZE);

@@ -472,6 +472,8 @@ final class SeveralForm extends ScrollPane {
         Button remove = new Button();
         remove.setGraphic(Icon.CLOSE.node());
         remove.getStyleClass().addAll("icon-button", "small-button");
+        // Else it is that of a text, which it has not, and is not the same each time.
+        remove.setMinHeight(Region.USE_PREF_SIZE);
         remove.setAccessibleText(messages.text("inspector.tags.remove", name));
         remove.setOnAction(_ -> remove(name));
         box.getChildren().add(remove);
@@ -579,6 +581,8 @@ final class SeveralForm extends ScrollPane {
       });
       remove.setGraphic(Icon.CLOSE.node());
       remove.getStyleClass().addAll("icon-button", "small-button");
+      // Else it is that of a text, which it has not, and is not the same each time.
+      remove.setMinHeight(Region.USE_PREF_SIZE);
       remove.setAccessibleText(messages.text("inspector.property.delete", property.label()));
       remove.setOnAction(_ -> delete());
       HBox.setHgrow(editor, Priority.ALWAYS);

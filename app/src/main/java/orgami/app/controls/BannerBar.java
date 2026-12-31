@@ -111,6 +111,8 @@ public final class BannerBar extends VBox {
       Button close = new Button();
       close.setGraphic(Icon.CLOSE.node());
       close.getStyleClass().add("icon-button");
+      // Else it is that of a text, which it has not, and is not the same each time.
+      close.setMinHeight(Button.USE_PREF_SIZE);
       close.setAccessibleText(messages.text("banner.close"));
       close.setOnAction(_ -> remove(this));
       getChildren().addAll(texts, close);
