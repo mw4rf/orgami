@@ -1884,7 +1884,7 @@ class StructureActionsTest {
     open(
         THREE,
         WORKSPACE_TARGETS
-            + "[git]\nenabled = true\ncommit_message = \"x\"\nrepository = "
+            + "[git]\nenabled = true\ncommit = \"manual\"\nsync = \"manual\"\ncommit_message = \"x\"\nrepository = "
             + TestWorkspace.quoted(files.root())
             + "\n");
     files.write("other.org", "* Other\n");

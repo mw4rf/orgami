@@ -89,7 +89,7 @@ class ConnectionTest {
   private void open(String more) {
     files.git = new GitSync(repositories.starter(), GitSync.Limits.DEFAULT);
     files.preferences(
-        "[git]\nenvironment = \"inherit\"\nrepository = "
+        "[git]\nenvironment = \"inherit\"\ncommit = \"manual\"\nsync = \"manual\"\nrepository = "
             + TestWorkspace.quoted(files.root())
             + "\n"
             + more

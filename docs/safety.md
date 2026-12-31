@@ -121,7 +121,7 @@ Org file, no backup, no record of the change. A sheet shows the lines that would
 something would have stood in the way. If a command changes several files, each has its page: "Change
 2 of 3".
 
-Undo, Sync, Export Calendar and Export Report refuse to run. In the note editor your text stays
+Undo, Sync, Export Calendar and Export Report refuse to run, and no version is made or exchanged by itself. In the note editor your text stays
 unsaved, and leaving asks what to do with it. The preferences themselves are still written, or you
 could not turn the dry run off.
 

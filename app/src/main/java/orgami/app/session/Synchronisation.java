@@ -1,9 +1,7 @@
 package orgami.app.session;
 
 import java.nio.file.Path;
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -16,16 +14,14 @@ import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
-import orgami.engine.sync.GitSync;
 import orgami.engine.sync.SyncListener;
-import orgami.engine.sync.SyncRequest;
 import orgami.engine.sync.SyncStep;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * Runs the synchronisations that the user asks for, one at a time and each on a thread of its own.
- * While git runs, nothing of the application writes an Org file (plan/SAFETY.md §7); afterwards the
+ * Runs what git does for the session, one thing at a time and each on a thread of its own. While
+ * git may change a file, nothing of the application writes one (plan/SAFETY.md §7); afterwards the
  * files are read again, whatever git says, and only then may they be written.
  *
  * <p>For the thread of the session, except {@link #stateProperty}.
@@ -48,20 +44,24 @@ final class Synchronisation {
     CompletionStage<?> resume();
   }
 
-  private final GitSync git;
-  private final Clock clock;
+  /**
+   * What a run gave.
+   *
+   * @param result empty if orgami made an error, which its log has
+   */
+  record End<T>(Optional<T> result, Map<SyncStep, Duration> durations) {}
+
   private final Host host;
   private final ReadOnlyObjectWrapper<SyncState> state =
       new ReadOnlyObjectWrapper<>(this, "state", SyncState.NONE);
   private SyncState latest = SyncState.NONE;
+  private boolean busy;
   private Thread thread;
 
   /** Completes when git is gone. */
   private CompletableFuture<Void> over = CompletableFuture.completedFuture(null);
 
-  Synchronisation(GitSync git, Clock clock, Host host) {
-    this.git = git;
-    this.clock = clock;
+  Synchronisation(Host host) {
     this.host = host;
   }
 
@@ -70,43 +70,58 @@ final class Synchronisation {
     return state.getReadOnlyProperty();
   }
 
-  boolean isRunning() {
-    return latest.running().isPresent();
+  SyncState state() {
+    return latest;
   }
 
-  /** Starts one; does nothing while another one runs. */
-  void start(SyncRequest request) {
-    if (isRunning()) {
-      return;
+  void publish(SyncState next) {
+    if (!next.equals(latest)) {
+      latest = next;
+      Platform.runLater(() -> state.set(next));
     }
-    publish(latest.at(SyncStep.STATUS));
-    CompletableFuture<Void> end = new CompletableFuture<>();
-    over = end;
-    thread =
-        Thread.ofPlatform()
-            .daemon()
-            .name("orgami-sync")
-            .start(() -> {
-              try {
-                run(request);
-              } finally {
-                end.complete(null);
-              }
-            });
+  }
+
+  /** Whether something runs, which the state shows only once it is more than a look. */
+  boolean isBusy() {
+    return busy;
   }
 
   /**
-   * Has something else of git done as a synchronisation is: alone, on a thread of its own and with
-   * the writes held.
+   * Has something of git done alone, on a thread of its own.
    *
-   * @param done receives the result once the files are read again; nothing if the work failed
-   * @return false if a synchronisation runs; nothing is done then
+   * @param shown the step to show from the beginning; with none, the first one that begins
+   * @param work is given what holds the writes and measures the steps
+   * @param done receives the end once the files are read again; the state says no more then that
+   *     something runs, and has to be published
+   * @return false if something else runs; nothing is done then
    */
-  <T> boolean instead(Function<SyncListener, T> work, Consumer<Optional<T>> done) {
-    if (isRunning()) {
+  <T> boolean run(Optional<SyncStep> shown, Function<SyncListener, T> work, Consumer<End<T>> done) {
+    if (busy) {
       return false;
     }
-    publish(latest.at(SyncStep.COMMIT));
+    busy = true;
+    shown.ifPresent(step -> publish(latest.at(step)));
+    launch(() -> {
+      Steps steps = new Steps();
+      Optional<T> result = Optional.empty();
+      try {
+        result = Optional.of(work.apply(steps));
+      } catch (RuntimeException | Error e) {
+        // Its message may have names of files.
+        LOG.error("The work of git failed: {0}", LogValue.type(e));
+      } finally {
+        End<T> end = new End<>(result, steps.close());
+        steps.resumed.whenComplete((_, _) ->
+            host.post(() -> {
+              busy = false;
+              done.accept(end);
+            }));
+      }
+    });
+    return true;
+  }
+
+  private void launch(Runnable work) {
     CompletableFuture<Void> end = new CompletableFuture<>();
     over = end;
     thread =
@@ -114,80 +129,59 @@ final class Synchronisation {
             .daemon()
             .name("orgami-sync")
             .start(() -> {
-              Optional<T> result = Optional.empty();
               try {
-                result = Optional.of(work.apply(new Steps()));
-              } catch (RuntimeException | Error e) {
-                // Its message may have names of files.
-                LOG.error("The work of git failed: {0}", LogValue.type(e));
+                work.run();
               } finally {
-                Optional<T> given = result;
-                host.post(() ->
-                    host.resume()
-                        .whenComplete((_, _) ->
-                            host.post(() -> {
-                              publish(latest.idle());
-                              done.accept(given);
-                            })));
                 end.complete(null);
               }
             });
-    return true;
-  }
-
-  /** Records one that cannot be started. */
-  void refuse(SyncRecord.Reason reason) {
-    if (!isRunning()) {
-      publish(
-          latest.after(
-              new SyncRecord(clock.instant(), Map.of(), new SyncRecord.NotStarted(reason))));
-    }
   }
 
   /** Lets git end what it does, for a short time. Completes when it is gone. */
   CompletionStage<Void> close() {
     if (!over.isDone()) {
       Thread running = thread;
-      CompletableFuture.delayedExecutor(LAST_CHANCE.toMillis(), TimeUnit.MILLISECONDS)
-          .execute(running::interrupt);
+      unlessOver(over, LAST_CHANCE, running::interrupt);
     }
     return over;
   }
 
-  // --- On the thread of the synchronisation ------------------------------------
-
-  private void run(SyncRequest request) {
-    Instant time = clock.instant();
-    Steps steps = new Steps();
-    SyncRecord.End end = new SyncRecord.NotStarted(SyncRecord.Reason.DEFECT);
-    try {
-      end = new SyncRecord.Ran(git.run(request, steps));
-    } catch (RuntimeException | Error e) {
-      // Its message may have names of files.
-      LOG.error("The synchronisation failed: {0}", LogValue.type(e));
-    } finally {
-      // Whatever happened: until then no write is let through.
-      steps.end();
-      SyncRecord record = new SyncRecord(time, steps.durations, end);
-      host.post(() ->
-          host.resume().whenComplete((_, _) -> host.post(() -> publish(latest.after(record)))));
-    }
+  /**
+   * Runs something after a time, unless something else is over by then. Nothing is kept from then
+   * on: what waits here holds a thread, and with it a whole session that may be closed.
+   */
+  static void unlessOver(CompletableFuture<?> over, Duration wait, Runnable late) {
+    CompletableFuture<Void> timer = new CompletableFuture<>();
+    timer.thenRun(late);
+    timer.completeOnTimeout(null, Math.max(0, wait.toMillis()), TimeUnit.MILLISECONDS);
+    over.whenComplete((_, _) -> timer.cancel(false));
   }
 
-  /** Holds the writes of the application, and measures the steps. */
+  /** Holds the writes of the application, and measures the steps. For the thread of git. */
   private final class Steps implements SyncListener {
     private final Map<SyncStep, Duration> durations = new ConcurrentHashMap<>();
     private SyncStep current;
     private long since;
+    private boolean holding;
+
+    /** Completes when writes pass again, on the files as git has left them. */
+    private CompletableFuture<Void> resumed = CompletableFuture.completedFuture(null);
 
     @Override
     public void began(Path repository) {
+      // The end of an earlier merge would let the writes through in the middle of this one.
+      await(resumed);
       CompletableFuture<Void> quiet = new CompletableFuture<>();
+      holding = true;
       if (!host.post(() -> host.hold().whenComplete((_, _) -> quiet.complete(null)))) {
         throw new IllegalStateException("the session is closed");
       }
+      await(quiet);
+    }
+
+    private static void await(CompletableFuture<Void> stage) {
       try {
-        quiet.get();
+        stage.get();
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         throw new IllegalStateException("the session is being closed");
@@ -197,24 +191,47 @@ final class Synchronisation {
     }
 
     @Override
+    public void ended(Path repository) {
+      holding = false;
+      CompletableFuture<Void> read = new CompletableFuture<>();
+      resumed = read;
+      boolean posted =
+          host.post(() -> {
+            CompletionStage<?> reading = CompletableFuture.completedStage(null);
+            try {
+              reading = host.resume();
+            } finally {
+              reading.whenComplete((_, _) -> read.complete(null));
+            }
+          });
+      if (!posted) {
+        read.complete(null);
+      }
+    }
+
+    @Override
     public void stepBegan(SyncStep step) {
-      end();
+      endStep();
       current = step;
       since = System.nanoTime();
       host.post(() -> publish(latest.at(step)));
     }
 
-    private void end() {
+    private void endStep() {
       if (current != null) {
         // A step comes again when somebody else has pushed in between.
         durations.merge(current, Duration.ofNanos(System.nanoTime() - since), Duration::plus);
         current = null;
       }
     }
-  }
 
-  private void publish(SyncState next) {
-    latest = next;
-    Platform.runLater(() -> state.set(next));
+    /** Whatever happened: until then no write is let through. */
+    private Map<SyncStep, Duration> close() {
+      endStep();
+      if (holding) {
+        ended(null);
+      }
+      return Map.copyOf(durations);
+    }
   }
 }

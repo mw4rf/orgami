@@ -1241,7 +1241,10 @@ class CalendarWindowTest {
             GitSync.Limits.DEFAULT);
     String text = "* Walk\n<2024-02-29 Thu 10:00-12:00>\n";
     Node chip =
-        openWeek(text, "[git]\nenabled = true\nrepository = " + TestWorkspace.quoted(files.root()));
+        openWeek(
+            text,
+            "[git]\nenabled = true\ncommit = \"manual\"\nsync = \"manual\"\nrepository = "
+                + TestWorkspace.quoted(files.root()));
     try {
       run(CommandId.SYNC);
       HeadlessFx.waitUntil("running", () -> session.syncProperty().get().running().isPresent());

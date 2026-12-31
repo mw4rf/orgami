@@ -23,7 +23,8 @@ import orgami.engine.sync.SyncResult;
 
 /**
  * The log of the last synchronisations: for each its steps, what git says of a failure, and what
- * the user can do. It has names of files, never what is in them.
+ * the user can do. One that ran by itself has one line, with more only if it failed. It has names
+ * of files, never what is in them.
  */
 public final class SyncLogSheet extends VBox {
   /** Of files in conflict; `git status` has the others. */
@@ -80,23 +81,30 @@ public final class SyncLogSheet extends VBox {
   }
 
   private Node node(SyncRecord record, LocalDate today, ZoneId zone) {
+    boolean byItself = record.kind() == SyncRecord.Kind.BY_ITSELF;
     VBox box =
         new VBox(
-            label(
-                messages.text(
-                    "sync.status.when", texts.outcome(record), texts.when(record, today, zone)),
-                "sync-outcome"));
+            byItself
+                ? label(texts.line(record, today, zone), "sync-detail")
+                : label(
+                    messages.text(
+                        "sync.status.when", texts.outcome(record), texts.when(record, today, zone)),
+                    "sync-outcome"));
     box.getStyleClass().add("sync-record");
     if (!record.isGood()) {
       box.getStyleClass().add("failed");
       box.getChildren().add(label(texts.help(record), "sync-help"));
     }
-    if (record.end() instanceof SyncRecord.Ran(SyncResult result)) {
+    // One that ran by itself and is good has said all in its line.
+    if (record.end() instanceof SyncRecord.Ran(SyncResult result)
+        && !(byItself && record.isGood() && result.lock().isEmpty())) {
       addFiles(box, result);
       result
           .lock()
           .ifPresent(removal -> box.getChildren().add(label(texts.lock(removal), "sync-detail")));
-      box.getChildren().add(steps(record, result));
+      if (!byItself) {
+        box.getChildren().add(steps(record, result));
+      }
       result
           .failure()
           .map(StepResult.Failed::messages)

@@ -16,6 +16,7 @@ public enum CommandId {
   SAVE("Cmd-S"),
   SYNC(""),
   SHOW_SYNC_LOG(""),
+  RESOLVE_CONFLICT(""),
   CHECK_CONNECTION(""),
   CREATE_REPOSITORY(""),
   EXPORT_CALENDAR(""),
@@ -212,7 +213,7 @@ public enum CommandId {
   public boolean isOptional() {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
-      case CHECK_CONNECTION, CREATE_REPOSITORY -> true;
+      case RESOLVE_CONFLICT, CHECK_CONNECTION, CREATE_REPOSITORY -> true;
       case SHOW_CHANGES -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
       case LINK_TO_NOTE, NEW_NOTE, SHOW_DAY_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
@@ -240,6 +241,8 @@ public enum CommandId {
       case CAPTURE, SAVE, UNDO, REDO, RENAME_TAG, MERGE_TAG, REMOVE_TAG, RENAME_KEYWORD -> true;
       // It makes a repository in the folder and commits its files: not while the past is shown.
       case CREATE_REPOSITORY -> true;
+      // The merge that the choice ends changes the files of the notes.
+      case RESOLVE_CONFLICT -> true;
       case MARK_DONE,
           MARK_DONE_STOP_REPEATING,
           SCHEDULE,

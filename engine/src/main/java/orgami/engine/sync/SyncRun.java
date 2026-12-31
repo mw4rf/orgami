@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -130,6 +131,45 @@ final class SyncRun {
         });
   }
 
+  /** Finds where the repository is; the only part that is no step of a synchronisation. */
+  SyncLook look() {
+    try {
+      TreeStatus status = inspect(false);
+      Optional<SyncFailure> noExchange = Optional.empty();
+      Optional<String> upstream = Optional.empty();
+      try {
+        refuseExchange(status, status.branch().orElseThrow());
+        upstream = Optional.of(merging.position().upstream());
+      } catch (GitFailure e) {
+        noExchange = Optional.of(e.reason());
+      }
+      return new SyncLook(
+          Optional.empty(),
+          noExchange,
+          workspacePaths(status.entries()).size(),
+          noExchange.isPresent() ? 0 : status.ahead().orElse(0),
+          noExchange.isPresent() ? 0 : status.behind().orElse(0),
+          status.commit(),
+          status.commit().isEmpty() ? Optional.empty() : timeOfHead(),
+          upstream);
+    } catch (GitFailure e) {
+      if (e.reason() == SyncFailure.INTERRUPTED) {
+        Thread.currentThread().interrupt();
+      }
+      return SyncLook.failed(e.reason());
+    }
+  }
+
+  /** Without a setting of the user in it, as {@code log} would have. */
+  private Optional<Instant> timeOfHead() throws GitFailure {
+    String line = git.line("rev-list", "--max-count=1", "--timestamp", "HEAD");
+    try {
+      return Optional.of(Instant.ofEpochSecond(Long.parseLong(line.split(" ", 2)[0])));
+    } catch (NumberFormatException e) {
+      return Optional.empty();
+    }
+  }
+
   private interface Steps {
     void run() throws GitFailure;
   }
@@ -222,17 +262,21 @@ final class SyncRun {
     }
     String branch = status.branch().orElseThrow(() -> new GitFailure(SyncFailure.NO_BRANCH));
     if (exchanges) {
-      if (!status.hasUpstream()) {
-        boolean remote = !git.local("remote").output().isBlank();
-        throw new GitFailure(remote ? SyncFailure.NO_UPSTREAM : SyncFailure.NO_REMOTE);
-      }
-      if (isPushForced(branch)) {
-        throw new GitFailure(SyncFailure.FORCED_PUSH_CONFIGURED);
-      }
+      refuseExchange(status, branch);
     }
     refuseCutShort(status);
     end(workspacePaths(status.entries()).size());
     return status;
+  }
+
+  private void refuseExchange(TreeStatus status, String branch) throws GitFailure {
+    if (!status.hasUpstream()) {
+      boolean remote = !git.local("remote").output().isBlank();
+      throw new GitFailure(remote ? SyncFailure.NO_UPSTREAM : SyncFailure.NO_REMOTE);
+    }
+    if (isPushForced(branch)) {
+      throw new GitFailure(SyncFailure.FORCED_PUSH_CONFIGURED);
+    }
   }
 
   /** A file that a merge has left half written would be committed as if the user had cut it. */
@@ -606,7 +650,8 @@ final class SyncRun {
   private Set<String> workspacePaths(List<TreeStatus.Entry> entries) {
     Set<String> paths = new TreeSet<>();
     for (TreeStatus.Entry entry : entries) {
-      if (files.inWorkspace(entry.path()).isPresent()) {
+      // With a slash at its end it is another repository in this one, not a file.
+      if (!entry.path().endsWith("/") && files.inWorkspace(entry.path()).isPresent()) {
         paths.add(entry.path());
       }
     }

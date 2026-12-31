@@ -124,7 +124,8 @@ class SyncTest {
   private static final String TEXT = "* TODO First\n* TODO Second\n* TODO Third\n";
   private static final String VIEW =
       "[[view]]\nname = \"All\"\n[[view.block]]\nquery = \"done or not done\"\n";
-  private static final String GIT = "[git]\nenabled = true\ncommit_message = \"from the test\"\n";
+  private static final String GIT =
+      "[git]\nenabled = true\ncommit = \"manual\"\nsync = \"manual\"\ncommit_message = \"from the test\"\n";
 
   @TempDir private Path directory;
   private TestWorkspace files;

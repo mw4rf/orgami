@@ -1,5 +1,6 @@
 package orgami.app.session;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.InvalidPathException;
@@ -13,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.app.platform.SystemPresence;
@@ -46,8 +48,9 @@ import orgami.store.WritePolicy;
  * @param timing makes, from the preferences, how often to look for changes of other programs
  * @param writing what writes need
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
- * @param history makes what runs git in a directory to read the versions of a note, as {@code git}
- *     does
+ * @param history makes what runs git in a directory to read the versions of a note, with where git
+ *     is found
+ * @param gitPlaces makes, from the preferences, where git and the agent of ssh are found
  * @param lastSeen the instant up to which reminders were shown
  * @param globalShortcut whether a shortcut can work in every application on this system
  * @param hostName gives the name of this machine, for the message of a commit that wants it; it may
@@ -64,7 +67,8 @@ public record Environment(
     Function<WorkspacePreferences, ChangeDetector.Timing> timing,
     Writing writing,
     GitSync git,
-    Function<Path, GitProcess> history,
+    BiFunction<Path, GitEnvironment, GitProcess> history,
+    GitPlaces gitPlaces,
     LastSeen lastSeen,
     boolean globalShortcut,
     Supplier<String> hostName,
@@ -103,6 +107,15 @@ public record Environment(
       Objects.requireNonNull(policy);
       Objects.requireNonNull(opening);
     }
+  }
+
+  /** Makes where git is found. A test has another shell in the place of that of the user. */
+  @FunctionalInterface
+  public interface GitPlaces {
+    /**
+     * @param executable the git to run; empty for the first one of the search path
+     */
+    GitEnvironment of(GitEnvironment.Source source, Optional<Path> executable);
   }
 
   /**
@@ -165,6 +178,7 @@ public record Environment(
     Objects.requireNonNull(writing);
     Objects.requireNonNull(git);
     Objects.requireNonNull(history);
+    Objects.requireNonNull(gitPlaces);
     Objects.requireNonNull(lastSeen);
     Objects.requireNonNull(hostName);
     Objects.requireNonNull(wakeUps);
@@ -183,6 +197,7 @@ public record Environment(
         writing,
         git,
         history,
+        gitPlaces,
         lastSeen,
         globalShortcut,
         hostName,
@@ -202,6 +217,40 @@ public record Environment(
         writing,
         git,
         history,
+        gitPlaces,
+        lastSeen,
+        globalShortcut,
+        hostName,
+        wakeUps,
+        layout);
+  }
+
+  /**
+   * Returns this environment without any git, nor the shell that would tell where it is: for a run
+   * that no user has asked for, whose preferences may let versions be made by themselves.
+   */
+  public Environment withoutGit() {
+    return new Environment(
+        dataDirectory,
+        home,
+        workspace,
+        today,
+        loader,
+        timing,
+        writing,
+        new GitSync(
+            _ -> {
+              throw new IOException("no git in this run");
+            },
+            GitSync.Limits.DEFAULT),
+        (directory, _) ->
+            new GitProcess(
+                _ -> {
+                  throw new IOException("no git in this run");
+                },
+                directory,
+                GitEnvironment.inherited()),
+        (_, _) -> GitEnvironment.inherited(),
         lastSeen,
         globalShortcut,
         hostName,
@@ -223,6 +272,7 @@ public record Environment(
         writing,
         git,
         history,
+        gitPlaces,
         lastSeen,
         globalShortcut,
         hostName,
@@ -263,8 +313,6 @@ public record Environment(
 
   /** Returns the environment of the application, which nothing wakes up. */
   public static Environment of(Path dataDirectory, Path home, Optional<Path> workspace) {
-    GitEnvironment ofGit =
-        GitEnvironment.inherited().with(new Questions(dataDirectory.toAbsolutePath()));
     return new Environment(
         dataDirectory,
         home,
@@ -275,8 +323,12 @@ public record Environment(
             work -> Thread.ofPlatform().daemon().name("orgami-load").unstarted(work)),
         Environment::timingOf,
         Writing.DEFAULT,
-        new GitSync(ProcessStarter.SYSTEM, GitSync.Limits.DEFAULT, ofGit),
-        directory -> new GitProcess(ProcessStarter.SYSTEM, directory, ofGit),
+        new GitSync(
+            ProcessStarter.SYSTEM,
+            GitSync.Limits.DEFAULT,
+            GitEnvironment.inherited().with(new Questions(dataDirectory.toAbsolutePath()))),
+        (directory, of) -> new GitProcess(ProcessStarter.SYSTEM, directory, of),
+        GitEnvironment::new,
         LastSeen.NOT_KEPT,
         SystemPresence.placeOf(System::getProperty).hasShortcut(),
         Environment::nameOfHost,

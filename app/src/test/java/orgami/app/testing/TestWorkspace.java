@@ -118,6 +118,13 @@ public final class TestWorkspace implements AutoCloseable {
               directory,
               GitEnvironment.inherited());
 
+  /** No shell is asked, whatever the preferences say, unless a test gives one of its own. */
+  public Environment.GitPlaces gitPlaces =
+      (_, executable) -> new GitEnvironment(GitEnvironment.Source.INHERIT, executable);
+
+  /** Whether the session is that of a run that no user has asked for. */
+  public boolean withoutGit;
+
   public Executor loader = loader();
 
   /** What a {@link orgami.app.shell.Workbench} that is made on these files works with. */
@@ -241,11 +248,16 @@ public final class TestWorkspace implements AutoCloseable {
     return rule + "@media (prefers-color-scheme: dark) {" + rule + "}";
   }
 
-  /** Copies the demonstration file, and its preferences with the folder of this workspace. */
+  /**
+   * Copies the demonstration file, and its preferences with the folder of this workspace. Git is on
+   * demand there: by itself, it would always say here that it is not ready.
+   */
   public TestWorkspace withDemo() {
     write("agenda/demo.org", resource("/demo/demo.org"));
     preferences(
-        resource("/demo/preferences.toml").replace("[\"~/org\"]", "[" + quoted(root()) + "]"));
+        resource("/demo/preferences.toml")
+            .replace("[\"~/org\"]", "[" + quoted(root()) + "]")
+            .replace("[git]\n", "[git]\ncommit = \"manual\"\nsync = \"manual\"\n"));
     return this;
   }
 
@@ -269,26 +281,27 @@ public final class TestWorkspace implements AutoCloseable {
    */
   public Session session(Optional<Path> override) {
     close();
-    Session session =
-        new Session(
-            new Environment(
-                data(),
-                home(),
-                override,
-                () -> today,
-                loader,
-                wanted -> {
-                  asked.add(wanted);
-                  return timing;
-                },
-                new Environment.Writing(clock, policy, opening),
-                git,
-                history,
-                lastSeen,
-                globalShortcut,
-                () -> "herons",
-                wakeUps,
-                layout));
+    Environment environment =
+        new Environment(
+            data(),
+            home(),
+            override,
+            () -> today,
+            loader,
+            wanted -> {
+              asked.add(wanted);
+              return timing;
+            },
+            new Environment.Writing(clock, policy, opening),
+            git,
+            (directory, _) -> history.apply(directory),
+            gitPlaces,
+            lastSeen,
+            globalShortcut,
+            () -> "herons",
+            wakeUps,
+            layout);
+    Session session = new Session(withoutGit ? environment.withoutGit() : environment);
     sessions.add(session);
     OPEN.add(session);
     return session;

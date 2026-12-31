@@ -6,10 +6,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.Optional;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import orgami.engine.git.GitException;
 import orgami.engine.git.GitProcess;
 import orgami.engine.git.Repository;
@@ -124,12 +122,34 @@ public final class NewRepository {
       }
       expectSuccess(git.run(limit, List.of("init", "--quiet")));
       made = true;
-      return new Outcome.Made(commit(git, folder, files, request.commitMessage()));
+      return committed(
+          new SyncRun(
+                  git,
+                  GitSync.Limits.DEFAULT,
+                  request,
+                  folder,
+                  SyncListener.NONE,
+                  !ProcessHandle.current().supportsNormalTermination())
+              .commit(Optional.empty()));
     } catch (GitException e) {
       return new Outcome.Failed(made, new GitFailure(e).reason());
     } catch (GitFailure e) {
       return new Outcome.Failed(made, e.reason());
     }
+  }
+
+  private static Outcome committed(SyncResult result) {
+    Optional<StepResult.Failed> failure = result.failure();
+    if (failure.isPresent()) {
+      return new Outcome.Failed(true, failure.get().reason());
+    }
+    return new Outcome.Made(
+        result.steps().stream()
+            .mapToInt(step ->
+                step instanceof StepResult.Done(SyncStep name, int count) && name == SyncStep.COMMIT
+                    ? count
+                    : 0)
+            .sum());
   }
 
   private boolean isInRepository(GitProcess git, Path folder) throws GitException, GitFailure {
@@ -152,66 +172,9 @@ public final class NewRepository {
     };
   }
 
-  /**
-   * Commits the files of the workspace, and returns how many.
-   *
-   * <p>For the time being: to be replaced by the commit of {@link SyncRun} once that one commits
-   * without a remote (M15-T11). It gives git the same {@code status}, {@code add} and {@code commit
-   * --only}.
-   */
-  private int commit(GitProcess git, Path folder, WorkspaceFiles files, CommitMessage message)
-      throws GitException, GitFailure {
-    TreeStatus status =
-        TreeStatus.parse(
-            expectSuccess(
-                    git.run(
-                        limit,
-                        List.of(
-                            "--no-optional-locks",
-                            "status",
-                            "--porcelain=v2",
-                            "--branch",
-                            "-z",
-                            "--untracked-files=all",
-                            "--ignore-submodules=all",
-                            "--no-renames")))
-                .fields());
-    Set<String> paths =
-        status.entries().stream()
-            .map(TreeStatus.Entry::path)
-            // With a slash at its end: another repository in this one.
-            .filter(path -> !path.endsWith("/") && files.inWorkspace(path).isPresent())
-            .collect(Collectors.toCollection(TreeSet::new));
-    if (paths.isEmpty()) {
-      return 0;
-    }
-    List<String> literally = paths.stream().map(path -> ":(literal)" + path).toList();
-    expectSuccess(
-        git.run(limit, List.of("add", "--pathspec-from-file=-", "--pathspec-file-nul"), literally));
-    String text = message.of(paths.stream().map(folder::resolve).toList());
-    GitProcess.Answer answer =
-        git.run(
-            limit,
-            List.of(
-                "commit",
-                "--quiet",
-                "--only",
-                "-m",
-                text,
-                "--pathspec-from-file=-",
-                "--pathspec-file-nul"),
-            literally);
-    if (answer.exitCode() != 0) {
-      SyncFailure reason = GitMessages.failure(answer).reason();
-      throw new GitFailure(reason == SyncFailure.GIT_FAILED ? SyncFailure.COMMIT_REFUSED : reason);
-    }
-    return paths.size();
-  }
-
-  private static GitProcess.Answer expectSuccess(GitProcess.Answer answer) throws GitFailure {
+  private static void expectSuccess(GitProcess.Answer answer) throws GitFailure {
     if (answer.exitCode() != 0) {
       throw GitMessages.failure(answer);
     }
-    return answer;
   }
 }

@@ -48,7 +48,9 @@ import orgami.store.LogValue;
  */
 public final class Main {
   private static final Log LOG = Log.of(Main.class);
-  private static final Duration LONGEST_END = Duration.ofSeconds(10);
+
+  /** The longest time of {@code git.quit_seconds}, and what may come before and after the send. */
+  private static final Duration LONGEST_END = Duration.ofSeconds(75);
 
   private Main() {}
 
@@ -161,7 +163,9 @@ public final class Main {
     Runtime.getRuntime()
         .addShutdownHook(
             Thread.ofPlatform().name("orgami-places-end").unstarted(placesFile::close));
-    Session session = new Session(environment.keeping(stateFile.lastSeen()));
+    // The checks and the training open preferences with git, and nobody is there to want a version.
+    Environment wanted = nativeParts.isPresent() ? environment : environment.withoutGit();
+    Session session = new Session(wanted.keeping(stateFile.lastSeen()));
     Runtime.getRuntime()
         .addShutdownHook(
             Thread.ofPlatform()

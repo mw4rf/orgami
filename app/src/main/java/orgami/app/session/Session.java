@@ -7,6 +7,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -30,8 +32,10 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
@@ -74,9 +78,14 @@ import orgami.engine.reminders.ReminderId;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.sync.CommitMessage;
+import orgami.engine.sync.FileResolution;
+import orgami.engine.sync.GitSync;
+import orgami.engine.sync.NeedsChoice;
 import orgami.engine.sync.NewRepository;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncRequest;
+import orgami.engine.sync.SyncResult;
+import orgami.engine.sync.SyncStep;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.engine.write.EntryIdentifiers;
@@ -86,6 +95,7 @@ import orgami.store.ChangeDetector;
 import orgami.store.ExportFile;
 import orgami.store.FileContent;
 import orgami.store.FileSnapshot;
+import orgami.store.JournaledWrite;
 import orgami.store.Log;
 import orgami.store.LogValue;
 import orgami.store.OpenCases;
@@ -121,6 +131,9 @@ public final class Session implements AutoCloseable {
 
   /** How long a change of the preferences must last: an editor may write a file in two steps. */
   private static final Duration SETTLED = Duration.ofMillis(300);
+
+  /** How long the journal may take to list the writes for the words of a commit. */
+  private static final Duration LONGEST_ANSWER = Duration.ofSeconds(10);
 
   /** Where git is found under some preferences. */
   private record Git(
@@ -256,6 +269,9 @@ public final class Session implements AutoCloseable {
           () -> clock().instant());
 
   private final Synchronisation synchronisation;
+  private final Versions versions;
+  private final ReadOnlyObjectWrapper<Optional<NeedsChoice>> conflict =
+      new ReadOnlyObjectWrapper<>(this, "conflict", Optional.empty());
   private final Reminders reminders;
   private final ReadOnlyObjectWrapper<ReminderState> due =
       new ReadOnlyObjectWrapper<>(this, "due", ReminderState.NONE);
@@ -266,8 +282,14 @@ public final class Session implements AutoCloseable {
   private final Connection connection = new Connection(this::post);
   private SessionState latest;
 
+  /** Whether the session is being closed. */
+  private boolean ending;
+
   /** Where git is found; null before it was needed. */
   private Git git;
+
+  /** The choice that was shown last. */
+  private Optional<NeedsChoice> shownConflict = Optional.empty();
 
   private Opened opened;
 
@@ -294,8 +316,6 @@ public final class Session implements AutoCloseable {
             environment::arranged);
     this.synchronisation =
         new Synchronisation(
-            environment.git(),
-            environment.writing().clock(),
             new Synchronisation.Host() {
               @Override
               public boolean post(Runnable work) {
@@ -310,6 +330,29 @@ public final class Session implements AutoCloseable {
               @Override
               public CompletionStage<?> resume() {
                 return readAgain();
+              }
+            });
+    this.versions =
+        new Versions(
+            synchronisation,
+            clock(),
+            new Versions.Host() {
+              @Override
+              public Versions.Place place() {
+                return placeOfGit();
+              }
+
+              @Override
+              public Runnable later(Runnable work, Duration delay) {
+                return Session.this.later(work, delay);
+              }
+
+              @Override
+              public void show(Optional<NeedsChoice> choice) {
+                if (!choice.equals(shownConflict)) {
+                  shownConflict = choice;
+                  Platform.runLater(() -> conflict.set(choice));
+                }
               }
             });
     this.reminders =
@@ -382,6 +425,47 @@ public final class Session implements AutoCloseable {
     return Optional.ofNullable(history);
   }
 
+  /**
+   * The conflict that waits for a choice of the user, as it was found last; empty if there is none.
+   * It stays while commits are made, and is another one once the two sides were compared again. To
+   * be read and listened to on the JavaFX Application Thread.
+   */
+  public ReadOnlyObjectProperty<Optional<NeedsChoice>> conflictProperty() {
+    return conflict.getReadOnlyProperty();
+  }
+
+  /**
+   * Makes the merge that needs a choice, then sends it if the preferences send at all. Writes are
+   * refused while the files change, as in any merge. Waits for the end of what git does now.
+   *
+   * @param sides those of the {@link NeedsChoice} that the user has seen; if one has moved since,
+   *     nothing is merged and the end is {@link SyncFailure#STALE}: {@link #rehearseAgain} then
+   * @param resolutions one for each file in conflict, by its {@link
+   *     orgami.engine.sync.ConflictedFile#path}
+   * @param done receives the end of the merge and of the send as one, on the JavaFX Application
+   *     Thread, after {@link #conflictProperty} has changed. Under a dry run nothing is started and
+   *     it is {@link SyncFailure#DRY_RUN}; {@link SyncFailure#INTERRUPTED} if no git can run at
+   *     all. Never called if the session is closed meanwhile
+   */
+  public void resolveConflict(
+      NeedsChoice.Sides sides, Map<String, FileResolution> resolutions, Consumer<SyncResult> done) {
+    Map<String, FileResolution> all = Map.copyOf(resolutions);
+    post(
+        () -> versions.resolve(sides, all, result -> Platform.runLater(() -> done.accept(result))));
+  }
+
+  /**
+   * Receives now and compares the two sides again, whatever is due. A conflict that is none any
+   * more is merged. Waits for the end of what git does now.
+   *
+   * @param done receives the choice that waits then, on the JavaFX Application Thread: the one
+   *     before if the remote is not reached or if git may not run. Never called if the session is
+   *     closed meanwhile
+   */
+  public void rehearseAgain(Consumer<Optional<NeedsChoice>> done) {
+    post(() -> versions.rehearse(choice -> Platform.runLater(() -> done.accept(choice))));
+  }
+
   /** What asks the user for ssh while git runs; empty if nothing does. */
   public Optional<Questions> questions() {
     return environment.git().questions();
@@ -448,34 +532,72 @@ public final class Session implements AutoCloseable {
   }
 
   /**
-   * Synchronises the repository of the preferences with its remote, if they turn that on and none
-   * runs. Besides it, only {@link #checkConnection} and {@link #createRepository} start git
-   * (DEC-036).
+   * Commits, receives and sends now, if the preferences turn git on and the user has not asked for
+   * it already. Without a remote it commits only. The same is done by itself at the times of the
+   * preferences (DEC-050).
    */
   public void synchronise() {
-    post(() -> {
-      if (opened == null || opened.shown == null || !opened.preferences.git().enabled()) {
-        return;
-      }
-      if (!opened.writes || latest.hasInvalidPreferences()) {
-        synchronisation.refuse(SyncRecord.Reason.INVALID_PREFERENCES);
-        return;
-      }
-      if (opened.preferences.safety().dryRun()) {
-        synchronisation.refuse(SyncRecord.Reason.DRY_RUN);
-        return;
-      }
-      GitPreferences wanted = opened.preferences.git();
-      Path repository = environment.expanded(wanted.repository());
-      if (!repository.isAbsolute()) {
-        synchronisation.refuse(SyncRecord.Reason.RELATIVE_PATH);
-      } else {
-        synchronisation.start(request(wanted, repository));
-      }
-    });
+    post(versions::synchronise);
   }
 
-  private SyncRequest request(GitPreferences wanted, Path repository) {
+  /** What git may work on now, by itself or because the user asks. */
+  private Versions.Place placeOfGit() {
+    if (opened == null || !opened.preferences.git().enabled()) {
+      return new Versions.Place.Off();
+    }
+    if (opened.shown == null) {
+      return new Versions.Place.NotYet();
+    }
+    if (!opened.writes || latest.hasInvalidPreferences()) {
+      return new Versions.Place.Refused(SyncRecord.Reason.INVALID_PREFERENCES);
+    }
+    if (opened.preferences.safety().dryRun()) {
+      return new Versions.Place.Refused(SyncRecord.Reason.DRY_RUN);
+    }
+    GitPreferences wanted = opened.preferences.git();
+    Path repository = environment.expanded(wanted.repository());
+    if (!repository.isAbsolute()) {
+      return new Versions.Place.Refused(SyncRecord.Reason.RELATIVE_PATH);
+    }
+    GitSync sync = environment.git().with(gitEnvironment(wanted));
+    SettingsReader reader = opened.reader;
+    return new Versions.Place.Open(
+        List.of(wanted, repository, opened.workspace.settings()),
+        wanted,
+        since ->
+            new VersionTurn.Ground(
+                wanted, sync, request(wanted, repository, writesSince(since)), reader));
+  }
+
+  /**
+   * The writes of orgami since an instant, asked for when a commit needs them, or now if the
+   * session ends: the coordinator answers nothing once it is shut down.
+   */
+  private Supplier<Optional<List<JournaledWrite>>> writesSince(Optional<Instant> since) {
+    Optional<WriteCoordinator> coordinator = opened.coordinator;
+    if (since.isEmpty() || coordinator.isEmpty()) {
+      return Optional::empty;
+    }
+    Supplier<CompletableFuture<Optional<List<JournaledWrite>>>> ask =
+        () -> coordinator.get().writesSince(since.get());
+    CompletableFuture<Optional<List<JournaledWrite>>> asked = ending ? ask.get() : null;
+    return () -> {
+      try {
+        return (asked == null ? ask.get() : asked)
+            .get(LONGEST_ANSWER.toMillis(), TimeUnit.MILLISECONDS);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      } catch (ExecutionException | TimeoutException e) {
+        LOG.warning("The writes are not known: {0}", LogValue.type(e));
+      }
+      return Optional.empty();
+    };
+  }
+
+  private SyncRequest request(
+      GitPreferences wanted,
+      Path repository,
+      Supplier<Optional<List<JournaledWrite>>> writesSinceTheLast) {
     WritePolicy policy = environment.writing().policy().apply(opened.preferences);
     return new SyncRequest(
         repository,
@@ -484,7 +606,8 @@ public final class Session implements AutoCloseable {
         new CommitMessage(
             wanted.commitMessage(),
             () -> LocalDateTime.now(environment.writing().clock()),
-            environment.hostName()),
+            environment.hostName(),
+            writesSinceTheLast),
         opened.workspace.settings(),
         opened.preferences.safety().dryRun(),
         files -> refused(policy, files));
@@ -544,14 +667,19 @@ public final class Session implements AutoCloseable {
             return;
           }
           NewRepository maker = new NewRepository(environment.git().runner(gitEnvironment(wanted)));
-          SyncRequest request = request(wanted, folder);
+          SyncRequest request = request(wanted, folder, Optional::empty);
           boolean started =
-              synchronisation.instead(
+              synchronisation.run(
+                  Optional.of(SyncStep.COMMIT),
                   listener -> maker.make(request, listener),
                   outcome -> {
-                    end.accept(outcome);
-                    // What the last check found is no longer so.
+                    synchronisation.publish(synchronisation.state().idle());
+                    end.accept(outcome.result());
+                    // What the last check found is no longer so, nor what the last look did.
                     checkConnection();
+                    versions.forget();
+                    versions.freed();
+                    versions.check();
                   });
           if (!started) {
             end.accept(
@@ -563,8 +691,12 @@ public final class Session implements AutoCloseable {
     }
   }
 
-  /** The same one as long as the preferences are, so that the shell is asked once. */
-  private GitEnvironment gitEnvironment(GitPreferences wanted) {
+  /**
+   * The one of every run of git, with what asks for ssh. The same as long as its two preferences
+   * are, so that the shell is asked once. From any thread: what reads the versions of a note asks
+   * for it too, and waits if the shell is being asked.
+   */
+  private synchronized GitEnvironment gitEnvironment(GitPreferences wanted) {
     GitEnvironment.Source source =
         switch (wanted.environment()) {
           case SHELL -> GitEnvironment.Source.SHELL;
@@ -575,7 +707,8 @@ public final class Session implements AutoCloseable {
             ? Optional.empty()
             : Optional.of(environment.expanded(wanted.executable()));
     if (git == null || git.source() != source || !git.executable().equals(executable)) {
-      git = new Git(source, executable, new GitEnvironment(source, executable));
+      GitEnvironment found = environment.gitPlaces().of(source, executable);
+      git = new Git(source, executable, questions().map(found::with).orElse(found));
     }
     return git.environment();
   }
@@ -796,6 +929,7 @@ public final class Session implements AutoCloseable {
       if (opened != null) {
         opened.detector.rescan();
       }
+      versions.wake();
     });
   }
 
@@ -816,7 +950,9 @@ public final class Session implements AutoCloseable {
 
   /**
    * Stops following the files. Nothing is published any more. What was submitted to the coordinator
-   * is still written.
+   * is still written; then the last version is made and sent, as far as the preferences want that
+   * by itself and in the time that they give (CONFIG.md §17). What is not sent waits for the next
+   * start.
    */
   @Override
   public void close() {
@@ -825,8 +961,15 @@ public final class Session implements AutoCloseable {
       // Nobody is there to answer, and git would wait.
       questions().ifPresent(Questions::close);
       connection.close();
+      ending = true;
+      Optional<Versions.Farewell> last = versions.close();
       leave();
       CompletableFuture.allOf(released, synchronisation.close().toCompletableFuture())
+          .handle((_, _) -> last)
+          .thenCompose(farewell ->
+              farewell
+                  .map(Versions.Farewell::begin)
+                  .orElseGet(() -> CompletableFuture.completedStage(null)))
           .whenComplete((_, _) -> {
             writes.shutdown();
             // What was to be done later is cancelled by now, but would keep the thread until then.
@@ -1109,6 +1252,7 @@ public final class Session implements AutoCloseable {
               ? Optional.of(Outcome.Obstacle.INVALID_PREFERENCES)
               : Optional.empty());
       publish(latest.with(latest.preferences(), result.problems()));
+      versions.check();
       return;
     }
     if (opened.writes
@@ -1232,9 +1376,12 @@ public final class Session implements AutoCloseable {
    * backups that the user may have asked to keep for longer than the defaults say.
    */
   private void prepareWrites(Opened current) {
+    // The versions are read with the git that the exchanges use; it is looked for at the first
+    // read.
+    GitPreferences ofGit = current.preferences.git();
     history =
         new HistoryAccess(
-            environment.history(),
+            directory -> environment.history().apply(directory, gitEnvironment(ofGit)),
             new BackupReader(current.workspace, Optional.of(environment.dataDirectory())));
     Preferences preferences = current.preferences;
     Environment.Writing writing = environment.writing();
@@ -1681,6 +1828,7 @@ public final class Session implements AutoCloseable {
     if (from != opened || snapshot == from.shown) {
       return;
     }
+    boolean first = from.shown == null;
     from.shown = snapshot;
     try {
       WorkspaceContent content = content(from, snapshot);
@@ -1703,6 +1851,11 @@ public final class Session implements AutoCloseable {
     }
     // The files are in sight, whatever becomes of the reminders.
     reminders.follow(from.preferences, latest.content());
+    if (first) {
+      versions.check();
+    } else {
+      versions.changed();
+    }
   }
 
   /** Makes the content of a snapshot, from what is known of the files that did not change. */

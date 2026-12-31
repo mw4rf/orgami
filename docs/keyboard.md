@@ -29,6 +29,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Export Report… | none | `export-report` |
 | Sync | none | `sync` |
 | Show Sync Log | none | `show-sync-log` |
+| Choose Between Two Versions… | none | `resolve-conflict` |
 | Check the Connection | none | `check-connection` |
 | Create a Repository Here… | none | `create-repository` |
 | Export Calendar | none | `export-calendar` |
@@ -192,7 +193,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | About orgami | none | `about` |
 
 Some commands are there only while the preferences ask for them: Sync, Show Sync Log and
-Check the Connection with `git.enabled = true`, Create a Repository Here once that check has found the
+Check the Connection with `git.enabled = true`, Choose Between Two Versions… while both sides have
+changed the same notes, Create a Repository Here once that check has found the
 folder in no repository, Export Calendar with `ical.enabled = true`, Show System Events
 with `calendar.system_events = true`, Show Reminders with a reminder rule, the
 two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in

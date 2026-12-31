@@ -401,6 +401,8 @@ class SessionTest {
         user_stylesheet = "FOLDER/own.css"
         [git]
         enabled = true
+        commit = "manual"
+        sync = "manual"
         repository = "FOLDER"
         [ical]
         enabled = true
