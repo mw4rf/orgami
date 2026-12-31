@@ -756,6 +756,19 @@ class PreferencesWindowTest {
             () -> ((ChoiceEditor) form.editor(path("log.done")).orElseThrow()).chosen()));
   }
 
+  @Test
+  void aNumberOfClocksIsEnteredAsANumberAndADrawerAsAName() {
+    files.preferences("");
+    show();
+    page("org-text/logging");
+
+    enter(path("log.clock_into_drawer"), 3L);
+    assertEquals(new LogPreferences.ClockDrawer.FromLine(3), written().log().clockIntoDrawer());
+    enter(path("log.clock_into_drawer"), "TIMES");
+    assertEquals(
+        new LogPreferences.ClockDrawer.Named("TIMES"), written().log().clockIntoDrawer());
+  }
+
   // --- Lists -----------------------------------------------------------------
 
   @Test
