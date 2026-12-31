@@ -699,8 +699,8 @@ class PreferencesWindowTest {
         """);
     show();
     Set<String> found = new HashSet<>();
-    for (Panes pane : Panes.values()) {
-      pane(pane);
+    for (Page page : Catalog.pages()) {
+      page(page);
       for (double size : new double[] {11, 13, 14.5, 16.9, 20.8}) {
         HeadlessFx.run(() -> scene.getRoot().setStyle("-fx-font-size: " + size + "px"));
         IconButtons.check(scene.getRoot())
