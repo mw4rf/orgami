@@ -458,6 +458,15 @@ and the one above disagree, this one holds.
   its parts folded but Schedule and To do.
 - The other layouts keep their day page as it is. The band of the month and the panel of
   the Agenda list a day by the same parts, in their own size.
+  As built (M14-T19): one list, `journal.DayGlance`, for the band of a day of the month
+  and for the panel of the Agenda with nothing selected (This Day; with an entry selected
+  the middle part is its Tasks, as before): the parts of `ui.journal.parts`, the marks
+  and the signs of the column, the count over them, the names of the day under the
+  title; no action of a part, no line opened in its place, no line of now. A box does
+  what it does in the Journal; a line, or Enter, goes to the Journal on that day. The
+  parts fold in the panel, with the folds of the Journal (`journal.PartFolds`); they do
+  not fold in the band, where Done is open. The words of the count are
+  `journal.DaySummary`, for the column, the band and the panel.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the
