@@ -77,6 +77,7 @@ final class FoundPreview extends HBox {
       switch (request) {
         case PageRequest.Follow follow -> onFollow.accept(row, follow);
         case PageRequest.Edit(int offset) -> onEdit.accept(row, OptionalInt.of(offset));
+        case PageRequest.Write _ -> onEdit.accept(row, OptionalInt.empty());
         case PageRequest.Toggle _, PageRequest.Fold _ -> {}
       }
     });
