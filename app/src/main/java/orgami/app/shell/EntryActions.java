@@ -19,7 +19,9 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.LongProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Side;
@@ -119,6 +121,8 @@ final class EntryActions {
   private ChangeSheet rehearsals;
 
   private final RefusalFollower refusals;
+
+  private final BooleanProperty past = new SimpleBooleanProperty(this, "past");
 
   EntryActions(
       MainWindow window,
@@ -250,14 +254,23 @@ final class EntryActions {
     overriding = action;
   }
 
-  /** Whether the window can take a change now: not while it asks for something. */
+  /**
+   * Whether the window can take a change now: not while it asks for something, nor while it shows a
+   * version of the past.
+   */
   BooleanBinding available() {
     return window
         .sheets()
         .openProperty()
         .not()
         .and(popover.openProperty().not())
-        .and(several.busyProperty().not());
+        .and(several.busyProperty().not())
+        .and(past.not());
+  }
+
+  /** Whether a version of the past is shown, over which nothing is changed. */
+  BooleanProperty pastProperty() {
+    return past;
   }
 
   void inspect(List<SelectedEntry> entries, SessionState state) {

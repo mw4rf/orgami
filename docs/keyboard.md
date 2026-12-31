@@ -147,6 +147,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show Notices | none | `show-diagnostics` |
 | Show Last Change | none | `show-last-change` |
 | Show Backups | none | `show-backups` |
+| Show History | `Cmd-Y` | `show-history` |
 | Pin in the Sidebar | none | `pin` |
 | Unpin from the Sidebar | none | `unpin` |
 | Move Pinned Up | none | `move-pin-up` |
@@ -192,6 +193,7 @@ arrows.
 | Command | Shortcut |
 |---|---|
 | Save Search… | Windows, Linux: `Ctrl-Shift-F` |
+| Show History | Windows, Linux: `Ctrl-Shift-Y` |
 | Previous | Windows, Linux: `F7` |
 | Next | Windows, Linux: `F8` |
 | Show or Hide Text of Entries | Windows, Linux: `Ctrl-Shift-B` |

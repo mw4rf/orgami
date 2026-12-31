@@ -8,9 +8,12 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
@@ -18,6 +21,8 @@ import javafx.scene.Node;
 import javafx.util.Duration;
 import orgami.app.command.CommandId;
 import orgami.app.controls.DateTimePopover;
+import orgami.app.history.PastView;
+import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.FileNames;
@@ -140,6 +145,10 @@ final class NoteActions {
   private final Messages messages;
   private final EntryActions actions;
   private final OrgEditor editor;
+
+  /** The earlier versions of the note, which stand where the editor does. */
+  private final PastView past;
+
   private final Runnable close;
   private SessionState state;
 
@@ -220,6 +229,8 @@ final class NoteActions {
       };
 
   /**
+   * @param versions finds the versions of a note
+   * @param edit opens a note in the editor, then does something if it is there
    * @param close shows again what was shown before the editor
    */
   NoteActions(
@@ -232,6 +243,8 @@ final class NoteActions {
       Clock clock,
       Background background,
       Path home,
+      VersionSource.Finder versions,
+      BiConsumer<Path, Runnable> edit,
       Runnable close) {
     this.window = window;
     this.writer = writer;
@@ -247,6 +260,26 @@ final class NoteActions {
     editor.setOnEdit(this::edited);
     editor.setOnReloadCrossed(this::reloadCrossed);
     editor.setQuestions(actions.questions(clock));
+    this.past =
+        new PastView(
+            editor,
+            versions,
+            background,
+            messages,
+            clock,
+            new PastView.Host() {
+              @Override
+              public void edit(Path note, Runnable then) {
+                edit.accept(note, then);
+              }
+
+              @Override
+              public SessionState state() {
+                return NoteActions.this.state;
+              }
+            });
+    past.reader().setImages(background, home);
+    keepThePast();
     implementTextCommands();
     editor
         .focusedProperty()
@@ -254,6 +287,14 @@ final class NoteActions {
           showSteps();
           if (!focused) {
             // Something of the window may be about to take the place of the text, or give it back.
+            Platform.runLater(this::leaveText);
+          }
+        });
+    past.node()
+        .focusWithinProperty()
+        .addListener((_, _, within) -> {
+          if (!within) {
+            // From the bar, which the text was left for without being saved.
             Platform.runLater(this::leaveText);
           }
         });
@@ -267,7 +308,13 @@ final class NoteActions {
             editor.modifiedProperty().and(window.sheets().openProperty().not()),
             messages.text("palette.reason.nothing-to-save"));
     // The state that has what git left comes before the end of the run.
-    sync.addListener((_, _, _) -> saveAfterSync());
+    sync.addListener((_, before, after) -> {
+      saveAfterSync();
+      if (before.running().isPresent() && after.running().isEmpty()) {
+        // There may be a new version, or the names of others.
+        past.refresh();
+      }
+    });
     // The answer of a sheet comes after its end, and may be to give up the text.
     window.sheets().openProperty().addListener((_, _, _) -> Platform.runLater(this::saveAfterSync));
     // Another window has the keyboard, of this application or of another one. A menu, a popover or
@@ -289,6 +336,32 @@ final class NoteActions {
     }
   }
 
+  /** While a version of the past is shown, no command changes anything, and nothing is saved. */
+  private void keepThePast() {
+    ObservableBooleanValue shown = past.pastProperty();
+    for (CommandId id : CommandId.values()) {
+      if (id.mayWrite()) {
+        window.commands().refuseWhile(id, shown, () -> past.readOnlyReason().orElse(""));
+      }
+    }
+    past.pastProperty()
+        .subscribe(isPast -> {
+          actions.pastProperty().set(isPast);
+          if (isPast) {
+            typing.stop();
+            quiet.stop();
+          } else if (isOpen() && editor.isModified()) {
+            // As after the last change: the visit is no reason to save at once, nor never.
+            saveLater();
+          }
+        });
+  }
+
+  /** The earlier versions of the note that is open. */
+  PastView past() {
+    return past;
+  }
+
   /** The commands of the menu that change the text, while it has the keyboard. */
   private void implementTextCommands() {
     Map<CommandId, Runnable> commands = new EnumMap<>(CommandId.class);
@@ -308,14 +381,20 @@ final class NoteActions {
     commands.put(CommandId.INSERT_LINK, editor::insertLink);
     ObservableBooleanValue available = editor.takesCommands();
     String reason = messages.text("palette.reason.no-text");
-    // A link can be followed in a file that must not be written too.
+    // A link can be followed in a file that must not be written too, and in an earlier version.
+    OrgEditor reader = past.reader();
+    BooleanBinding inText = editor.focusedProperty().or(reader.focusedProperty());
+    window.commands().on(CommandId.FOLLOW_LINK, () -> past.inSight().followLink(), inText, reason);
     window
         .commands()
-        .on(CommandId.FOLLOW_LINK, editor::followLink, editor.focusedProperty(), reason);
+        .on(CommandId.TOGGLE_IMAGES, () -> past.inSight().toggleImages(), inText, reason);
     window
         .commands()
-        .on(CommandId.TOGGLE_IMAGES, editor::toggleImages, editor.focusedProperty(), reason);
-    window.commands().checkedWhile(CommandId.TOGGLE_IMAGES, editor.imagesShownProperty());
+        .checkedWhile(
+            CommandId.TOGGLE_IMAGES,
+            Bindings.when(past.pastProperty())
+                .then(reader.imagesShownProperty())
+                .otherwise(editor.imagesShownProperty()));
     commands.forEach((id, action) -> window.commands().on(id, action, available, reason));
   }
 
@@ -355,6 +434,9 @@ final class NoteActions {
 
   /** Has the text saved some time after now, or not any more if there is nothing to save. */
   private void saveLater() {
+    if (past.pastProperty().get()) {
+      return;
+    }
     int seconds = state.preferences().editor().autosaveSeconds();
     if (editor.isOnPage()) {
       // A page saves by itself in any case; the preferences may only have another pause.
@@ -467,8 +549,14 @@ final class NoteActions {
     actions.setTextInUse(editor.focusedProperty().get() ? Optional.of(editor) : Optional.empty());
   }
 
+  /** The editor, with the bar of its versions if that is shown. */
   Node node() {
-    return editor.node();
+    return past.node();
+  }
+
+  /** Gives the keyboard to the text in sight. */
+  void requestFocus() {
+    past.inSight().requestFocus();
   }
 
   OrgEditor editor() {
@@ -479,9 +567,14 @@ final class NoteActions {
     return editor.passage().isPresent();
   }
 
-  /** The entry whose text is open; nothing if it is the text of a file, or not there any more. */
+  /**
+   * The entry whose text is open; nothing if it is the text of a file, or not there any more, or if
+   * a version of the past is shown.
+   */
   Optional<EntryInfo> entry() {
-    return disk instanceof Gone ? Optional.empty() : editor.passage().flatMap(Passage::entry);
+    return disk instanceof Gone || past.pastProperty().get()
+        ? Optional.empty()
+        : editor.passage().flatMap(Passage::entry);
   }
 
   /** The file that the text is of; nothing for a note that is missing. */
@@ -508,6 +601,7 @@ final class NoteActions {
     state = now;
     startWith(new Known());
     editor.open(passage, state);
+    past.followPlace();
     tellText();
   }
 
@@ -533,6 +627,7 @@ final class NoteActions {
   }
 
   private void startWith(Disk start) {
+    past.forget();
     typing.stop();
     quiet.stop();
     setDisk(start);
@@ -545,6 +640,7 @@ final class NoteActions {
   }
 
   private void forget() {
+    past.forget();
     typing.stop();
     quiet.stop();
     setDisk(new Known());
@@ -565,6 +661,11 @@ final class NoteActions {
 
   /** Follows the files. */
   void follow(SessionState now) {
+    followFile(now);
+    past.follow(file());
+  }
+
+  private void followFile(SessionState now) {
     int seconds = state.preferences().editor().autosaveSeconds();
     state = now;
     if (seconds != now.preferences().editor().autosaveSeconds()) {
@@ -659,7 +760,7 @@ final class NoteActions {
 
   /** Saves because the user wants it. */
   void save() {
-    if (!editor.isModified()) {
+    if (!editor.isModified() || past.pastProperty().get()) {
       return;
     }
     if (disk instanceof Missing) {
@@ -712,6 +813,8 @@ final class NoteActions {
     // The keyboard may have gone with the window.
     boolean stays = window.stage().isFocused();
     if (!editor.focusedProperty().get()
+        // The bar over the text is a part of it.
+        && !(stays && past.isShowing() && past.node().isFocusWithin())
         && (stays || state.preferences().editor().saveOnFocusLoss())) {
       saveByItself();
     }
@@ -722,7 +825,7 @@ final class NoteActions {
    * is not saved, nor is a text that was refused and still has what is wrong.
    */
   void saveByItself() {
-    if (!isOpen() || !editor.isOnPage() || !editor.isModified()) {
+    if (!isOpen() || !editor.isOnPage() || !editor.isModified() || past.pastProperty().get()) {
       return;
     }
     if (editor.isComposing() || isAsking()) {
@@ -745,6 +848,11 @@ final class NoteActions {
       afterwards.add(this::saveAfterSync);
       return;
     }
+    if (past.pastProperty().get()) {
+      // Once it is as it is now again, the text is saved as after its last change.
+      waitsForSync = false;
+      return;
+    }
     waitsForSync = false;
     // If git has changed the text too, the user is asked by now.
     if (isOpen() && maySaveByItself()) {
@@ -758,7 +866,10 @@ final class NoteActions {
   }
 
   private boolean maySaveByItself() {
-    return editor.isModified() && disk instanceof Known && !state.preferences().safety().dryRun();
+    return editor.isModified()
+        && disk instanceof Known
+        && !past.pastProperty().get()
+        && !state.preferences().safety().dryRun();
   }
 
   /**
@@ -991,6 +1102,8 @@ final class NoteActions {
    * the last one counts.
    */
   void leave(Runnable then) {
+    // What is left is the text of today, whichever is shown.
+    past.backToNow();
     boolean waiting = next != null;
     next = then;
     if (!waiting) {

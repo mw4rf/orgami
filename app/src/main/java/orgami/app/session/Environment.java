@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 import orgami.app.platform.SystemPresence;
 import orgami.app.platform.WakeUps;
 import orgami.engine.git.GitEnvironment;
+import orgami.engine.git.GitProcess;
 import orgami.engine.git.ProcessStarter;
 import orgami.engine.git.Questions;
 import orgami.engine.preferences.InterfacePreferences.Layout;
@@ -45,6 +46,8 @@ import orgami.store.WritePolicy;
  * @param timing makes, from the preferences, how often to look for changes of other programs
  * @param writing what writes need
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
+ * @param history makes what runs git in a directory to read the versions of a note, as {@code git}
+ *     does
  * @param lastSeen the instant up to which reminders were shown
  * @param globalShortcut whether a shortcut can work in every application on this system
  * @param hostName gives the name of this machine, for the message of a commit that wants it; it may
@@ -61,6 +64,7 @@ public record Environment(
     Function<WorkspacePreferences, ChangeDetector.Timing> timing,
     Writing writing,
     GitSync git,
+    Function<Path, GitProcess> history,
     LastSeen lastSeen,
     boolean globalShortcut,
     Supplier<String> hostName,
@@ -160,6 +164,7 @@ public record Environment(
     Objects.requireNonNull(timing);
     Objects.requireNonNull(writing);
     Objects.requireNonNull(git);
+    Objects.requireNonNull(history);
     Objects.requireNonNull(lastSeen);
     Objects.requireNonNull(hostName);
     Objects.requireNonNull(wakeUps);
@@ -177,6 +182,7 @@ public record Environment(
         timing,
         writing,
         git,
+        history,
         lastSeen,
         globalShortcut,
         hostName,
@@ -195,6 +201,7 @@ public record Environment(
         timing,
         writing,
         git,
+        history,
         lastSeen,
         globalShortcut,
         hostName,
@@ -215,6 +222,7 @@ public record Environment(
         timing,
         writing,
         git,
+        history,
         lastSeen,
         globalShortcut,
         hostName,
@@ -255,6 +263,8 @@ public record Environment(
 
   /** Returns the environment of the application, which nothing wakes up. */
   public static Environment of(Path dataDirectory, Path home, Optional<Path> workspace) {
+    GitEnvironment ofGit =
+        GitEnvironment.inherited().with(new Questions(dataDirectory.toAbsolutePath()));
     return new Environment(
         dataDirectory,
         home,
@@ -265,10 +275,8 @@ public record Environment(
             work -> Thread.ofPlatform().daemon().name("orgami-load").unstarted(work)),
         Environment::timingOf,
         Writing.DEFAULT,
-        new GitSync(
-            ProcessStarter.SYSTEM,
-            GitSync.Limits.DEFAULT,
-            GitEnvironment.inherited().with(new Questions(dataDirectory.toAbsolutePath()))),
+        new GitSync(ProcessStarter.SYSTEM, GitSync.Limits.DEFAULT, ofGit),
+        directory -> new GitProcess(ProcessStarter.SYSTEM, directory, ofGit),
         LastSeen.NOT_KEPT,
         SystemPresence.placeOf(System::getProperty).hasShortcut(),
         Environment::nameOfHost,

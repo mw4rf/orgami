@@ -294,9 +294,13 @@ public final class EditorControl extends Region {
   /**
    * Replaces a range as one step of the undo history; the selection follows the text.
    *
-   * @return false if nothing was done, because of a carriage return beside it
+   * @return false if nothing was done, because the text cannot be changed or because of a carriage
+   *     return beside it
    */
   public boolean replace(TextPoint start, TextPoint end, String replacement) {
+    if (!isEditable()) {
+      return false;
+    }
     TextPoint from = document.clamp(start);
     TextPoint to = document.clamp(end);
     if (refuses(from, to, replacement)) {
