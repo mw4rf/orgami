@@ -1111,3 +1111,43 @@ text_width = 0                      # ems, 0-200; 0: the whole width
 - `enter_on_empty_item = "end-list"` takes an empty item one level out, and at the first
   level removes it and ends the list; an empty item with text or items under it keeps a
   plain new line. The `#+STARTUP:` words `hidestars` and `showstars` are not read.
+
+### 15.9 Agenda (M13-T10)
+
+```toml
+[agenda]
+scheduled_past_days = 10000                  # org-scheduled-past-days, 0 to 10000
+deadline_past_days = 10000                   # org-deadline-past-days, 0 to 10000
+future_repeats = true                        # org-agenda-show-future-repeats: true, "next" or false
+skip_scheduled_if_deadline_is_shown = false  # false, true or "not-today"
+skip_deadline_warning_if_scheduled = false   # org-agenda-skip-deadline-prewarning-if-scheduled: false, true, "pre-scheduled" or days
+untimed_last = true                          # org-agenda-sort-notime-is-late
+time_in_headline = true                      # org-agenda-search-headline-for-time
+under_way_minutes = 30                       # 1 to 1440
+color_by = "category"                        # "category", "keyword", "tag", "priority", "file" or "none"
+
+  [agenda.category_color]                    # as tags.color
+  # Garden = "green"
+
+  [agenda.habit]
+  # past_days = 30                           # org-habit-scheduled-past-days; absent: scheduled_past_days
+
+[notes.daily]
+preview_lines = 4                            # 1 to 20
+```
+
+- The keys that stand for an Org variable hold for the lists of days, the calendar and its
+  dots, each compared with Emacs by agenda dumps (`oracle/cases/agenda/runs.el`). The
+  iCalendar export reads none of them, as `ox-icalendar` reads none of those variables.
+- Reminders follow only `scheduled_past_days`, `agenda.habit.past_days` and
+  `time_in_headline`: they keep every repeat and both dates whatever `future_repeats` and
+  `skip_scheduled_if_deadline_is_shown` say, so that no real reminder is lost.
+- In the calendar and its dots, a deadline that is only announced hides no scheduled date
+  (the calendar shows no warnings); the lists of days follow Org exactly.
+- `"pre-scheduled"` with a computed scheduled date `<%%(…)>`: Org raises an error; orgami
+  announces the deadline as usual. Org's value `repeated-after-deadline` has no equivalent.
+- With `color_by = "priority"` the highest is red, then orange, blue, and teal for all the
+  others; an entry without a priority has no colour. `agenda.category_color` takes the
+  colours of `tags.color`.
+- `calendar.default_view`, once in the file, wins over `agenda.default_span`; the layouts
+  `journal` and `planner` open on today and use neither at the start.
