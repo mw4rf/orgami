@@ -6,7 +6,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Stream;
 import javafx.css.PseudoClass;
 import javafx.geometry.VPos;
 import javafx.scene.Node;
@@ -113,21 +112,6 @@ final class Form implements Section {
     refresh();
   }
 
-  /** Makes a form for keys that stand where their name says, such as {@code log.done}. */
-  static Form of(Context context, Field... fields) {
-    return new Form(
-        context,
-        Stream.of(fields)
-            .map(field -> new Place(field, PreferencePath.of(field.id().split("\\."))))
-            .toList());
-  }
-
-  /** Makes a form for keys of the table at a path. */
-  static Form of(Context context, PreferencePath table, Field... fields) {
-    return new Form(
-        context, Stream.of(fields).map(field -> new Place(field, table.key(field.key()))).toList());
-  }
-
   private String label(Field field) {
     return messages.text(field.nameKey());
   }
@@ -139,7 +123,8 @@ final class Form implements Section {
           case Field.Flag _ -> ChecksEditor.flag(label(field));
           case Field.Checks checks -> ChecksEditor.list(checks, messages);
           case Field.Order order -> new OrderEditor(order, messages);
-          case Field.Choice choice -> new ChoiceEditor(choice, messages);
+          case Field.Choice choice ->
+              new ChoiceEditor(choice, choice.named().apply(context), messages);
           case Field.Lines(boolean folders) when folders ->
               new FoldersEditor(messages, context.chooser());
           case Field.Target _ -> new TargetEditor(messages);
@@ -176,12 +161,14 @@ final class Form implements Section {
       VBox value = new VBox(row.editor.node());
       row.editor.node().setDisable(!field.available());
       value.getStyleClass().add("preference-value");
-      if (field.hint().isPresent()) {
-        Label hint = new Label(messages.text(field.messageKey() + "." + field.hint().get()));
-        hint.getStyleClass().add("preference-hint");
-        hint.setWrapText(true);
-        value.getChildren().add(hint);
-      }
+      messages
+          .find(field.hintKey())
+          .ifPresent(text -> {
+            Label hint = new Label(text);
+            hint.getStyleClass().add("preference-hint");
+            hint.setWrapText(true);
+            value.getChildren().add(hint);
+          });
       value.getChildren().add(row.message);
       grid.add(value, 1, line);
       GridPane.setValignment(row.reset, VPos.TOP);

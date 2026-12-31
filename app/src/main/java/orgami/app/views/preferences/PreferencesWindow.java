@@ -1,5 +1,6 @@
 package orgami.app.views.preferences;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -33,15 +34,33 @@ import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesDocument;
 
 /**
- * The window where the preferences are edited: a list of panes and the one that is chosen. There is
- * no button to save, as each change is written to the file at once; and the window follows the file
- * when another program changes it. While the file has errors nothing can be changed here: the
- * errors take the place of the panes. Used on the JavaFX Application Thread.
+ * The window where the preferences are edited: the pages of the {@link Catalog}, by category, and
+ * the one that is chosen. There is no button to save, as each change is written to the file at
+ * once; and the window follows the file when another program changes it. While the file has errors
+ * nothing can be changed here: the errors take the place of the pages. Used on the JavaFX
+ * Application Thread.
  */
 public final class PreferencesWindow {
   private static final double WIDTH = 820;
   private static final double HEIGHT = 640;
-  private static final double NAVIGATION_WIDTH = 210;
+  private static final double NAVIGATION_WIDTH = 230;
+
+  /**
+   * A line of the navigation: a page, or a category above its pages, which shows the first of them.
+   * A category with one page is on one line with it.
+   */
+  private record Line(Category category, Page page, boolean isBelow) {
+    String titleKey() {
+      return isBelow ? page.titleKey() : category.titleKey();
+    }
+
+    static Stream<Line> of(Category category) {
+      List<Page> pages = Catalog.pages(category);
+      return Stream.concat(
+          pages.stream().limit(1).map(page -> new Line(category, page, false)),
+          pages.stream().filter(_ -> pages.size() > 1).map(page -> new Line(category, page, true)));
+    }
+  }
 
   private final Stage stage = new Stage();
   private final Session session;
@@ -49,7 +68,7 @@ public final class PreferencesWindow {
   private final PreferenceStore store;
   private final Context context;
   private final Scene scene;
-  private final ListView<Panes> navigation = new ListView<>();
+  private final ListView<Line> navigation = new ListView<>();
   private final Label notice = new Label();
   private final VBox page = new VBox();
   private final ScrollPane scroll = new ScrollPane(page);
@@ -59,7 +78,7 @@ public final class PreferencesWindow {
 
   private boolean opening;
 
-  /** Whether the panes can be used; empty before anything is shown. */
+  /** Whether the pages can be used; empty before anything is shown. */
   private Optional<Boolean> usable = Optional.empty();
 
   /**
@@ -90,7 +109,7 @@ public final class PreferencesWindow {
             messages,
             chooser,
             this::say,
-            this::showPane,
+            this::showPage,
             systemCalendar,
             notifications,
             place,
@@ -102,8 +121,8 @@ public final class PreferencesWindow {
 
     navigation.getStyleClass().add("preference-navigation");
     navigation.setAccessibleText(messages.text("preferences.panes"));
-    navigation.getItems().setAll(Panes.values());
-    navigation.setCellFactory(_ -> new PaneCell());
+    navigation.getItems().setAll(Stream.of(Category.values()).flatMap(Line::of).toList());
+    navigation.setCellFactory(_ -> new LineCell());
     navigation.setPrefWidth(NAVIGATION_WIDTH);
     navigation.getSelectionModel().select(0);
     navigation
@@ -111,7 +130,7 @@ public final class PreferencesWindow {
         .selectedItemProperty()
         .addListener((_, _, _) -> {
           say("");
-          showPane();
+          showPage();
         });
     notice.getStyleClass().add("preference-notice");
     notice.setWrapText(true);
@@ -156,7 +175,7 @@ public final class PreferencesWindow {
     if (!stage.isShowing()) {
       opening = true;
       say("");
-      showPane();
+      showPage();
       opening = false;
       stage.show();
       navigation.requestFocus();
@@ -203,7 +222,7 @@ public final class PreferencesWindow {
       if (before.isPresent()) {
         say(messages.text("preferences.changed-elsewhere"));
       }
-      showPane();
+      showPage();
     }
   }
 
@@ -216,7 +235,7 @@ public final class PreferencesWindow {
     Palettes before = palettes;
     palettes = state.palettes();
     if (usable.isEmpty() || usable.get() != isUsable()) {
-      showPane();
+      showPage();
     } else if (!palettes.equals(before)) {
       store.whenIdle(() -> showPalettes(before));
     }
@@ -226,8 +245,8 @@ public final class PreferencesWindow {
   private void showPalettes(Palettes before) {
     session.documentProperty().get().ifPresent(store::follow);
     if (!palettes.names().equals(before.names())
-        && navigation.getSelectionModel().getSelectedItem() == Panes.INTERFACE) {
-      showPane();
+        && editor(PreferencePath.of("ui", "palette")).isPresent()) {
+      showPage();
     } else {
       refresh();
     }
@@ -249,9 +268,9 @@ public final class PreferencesWindow {
     notice.setText(text);
   }
 
-  // --- The pane --------------------------------------------------------------
+  // --- The page --------------------------------------------------------------
 
-  private void showPane() {
+  private void showPage() {
     if (!stage.isShowing() && !opening) {
       return; // It is made when the window is shown.
     }
@@ -261,10 +280,18 @@ public final class PreferencesWindow {
     usable = Optional.of(now);
     navigation.setDisable(!now);
     if (now) {
-      Panes pane = navigation.getSelectionModel().getSelectedItem();
-      sections = pane.sections(context);
-      page.getChildren().setAll(title(messages.text(pane.messageKey())));
-      sections.stream().map(Section::node).forEach(page.getChildren()::add);
+      Page chosen = navigation.getSelectionModel().getSelectedItem().page();
+      page.getChildren().setAll(title(messages.text(chosen.titleKey())));
+      List<Section> made = new ArrayList<>();
+      for (Block block : chosen.blocks()) {
+        List<Section> parts =
+            block.parts().stream()
+                .map(part -> part.section(context, Part.TOP, part != block.parts().getFirst()))
+                .toList();
+        made.addAll(parts);
+        page.getChildren().add(block(chosen, block, parts));
+      }
+      sections = List.copyOf(made);
     } else {
       showProblems();
     }
@@ -274,6 +301,24 @@ public final class PreferencesWindow {
   /** What one section changes may be in others: a new keyword has settings, a name is in a list. */
   private void refresh() {
     sections.forEach(Section::refresh);
+  }
+
+  private Node block(Page of, Block block, List<Section> parts) {
+    Label title = new Label(messages.text(block.titleKey(of)));
+    title.getStyleClass().add("preference-heading");
+    title.setWrapText(true);
+    VBox box = new VBox(title);
+    box.getStyleClass().add("preference-block");
+    messages
+        .find(block.introKey(of))
+        .ifPresent(text -> {
+          Label intro = new Label(text);
+          intro.getStyleClass().add("preference-hint");
+          intro.setWrapText(true);
+          box.getChildren().add(intro);
+        });
+    parts.stream().map(Section::node).forEach(box.getChildren()::add);
+    return box;
   }
 
   private static Label title(String text) {
@@ -323,21 +368,29 @@ public final class PreferencesWindow {
     return label;
   }
 
-  private final class PaneCell extends ListCell<Panes> {
+  private final class LineCell extends ListCell<Line> {
     private static final PseudoClass FILLED = PseudoClass.getPseudoClass("filled");
+    private static final PseudoClass BELOW = PseudoClass.getPseudoClass("below");
 
     @Override
-    protected void updateItem(Panes pane, boolean empty) {
-      super.updateItem(pane, empty);
-      setText(empty || pane == null ? null : messages.text(pane.messageKey()));
+    protected void updateItem(Line line, boolean empty) {
+      super.updateItem(line, empty);
+      setText(empty || line == null ? null : messages.text(line.titleKey()));
+      pseudoClassStateChanged(BELOW, line != null && line.isBelow());
       pseudoClassStateChanged(FILLED, !empty);
     }
   }
 
   // --- For the tests ---------------------------------------------------------
 
-  void select(Panes pane) {
-    navigation.getSelectionModel().select(pane);
+  void select(Page chosen) {
+    navigation
+        .getSelectionModel()
+        .select(
+            navigation.getItems().stream()
+                .filter(line -> line.page().equals(chosen))
+                .toList()
+                .getLast());
   }
 
   /** Whether every change asked for has come to its end. */
