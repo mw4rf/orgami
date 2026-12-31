@@ -116,9 +116,9 @@ public record Period(Kind kind, LocalDate first) {
               "calendar.window.days",
               first.getYear() == last().getYear()
                   // The year is said once.
-                  ? messages.text("date.short", first.getDayOfMonth(), month(messages, first))
-                  : longDate(messages, first),
-              longDate(messages, last()));
+                  ? words.dayAndMonth(first)
+                  : words.dayMonthAndYear(first),
+              words.dayMonthAndYear(last()));
       case WEEK -> {
         LocalDate middle = middle();
         yield messages.text(
@@ -134,8 +134,9 @@ public record Period(Kind kind, LocalDate first) {
 
   /** Returns shorter forms of the title, the longest first, for a place without room for it. */
   public List<String> shorterTitles(Messages messages, LocalDate today) {
+    DateWords words = new DateWords(messages, today);
     return switch (kind) {
-      case DAY -> new DateWords(messages, today).shorterTitles(first);
+      case DAY -> words.shorterTitles(first);
       case WEEK -> {
         LocalDate middle = middle();
         String number = messages.text("months.week", MonthGridModel.weekNumber(first));
@@ -158,9 +159,7 @@ public record Period(Kind kind, LocalDate first) {
       case THREE_DAYS ->
           List.of(
               messages.text(
-                  "calendar.window.days",
-                  messages.text("date.short", first.getDayOfMonth(), month(messages, first)),
-                  messages.text("date.short", last().getDayOfMonth(), month(messages, last()))));
+                  "calendar.window.days", words.dayAndMonth(first), words.dayAndMonth(last())));
       case YEAR -> List.of();
     };
   }
@@ -168,14 +167,6 @@ public record Period(Kind kind, LocalDate first) {
   /** A week is in the month that has most of it, as it is in the year. */
   private LocalDate middle() {
     return first.with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY));
-  }
-
-  private static String longDate(Messages messages, LocalDate day) {
-    return messages.text(
-        "date.short-year",
-        day.getDayOfMonth(),
-        month(messages, day),
-        Integer.toString(day.getYear()));
   }
 
   private static String month(Messages messages, LocalDate day) {

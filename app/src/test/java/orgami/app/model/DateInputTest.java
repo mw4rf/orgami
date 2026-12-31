@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -183,5 +184,47 @@ class DateInputTest {
     assertEquals(
         move,
         DateInput.shift(text).map(shift -> shift.amount() + " " + shift.unit().name()).orElse(""));
+  }
+
+  /** Emacs does the same: oracle {@code schedule-typed-past-day} and {@code -future-day}. */
+  @ParameterizedTest
+  @CsvSource({
+    "5, 2024-03-05, 2024-02-05",
+    "29, 2024-02-29, 2024-02-29",
+    "2-10, 2025-02-10, 2024-02-10",
+    "feb 10, 2025-02-10, 2024-02-10",
+    "3-10, 2024-03-10, 2024-03-10",
+    "2023-02-10, 2023-02-10, 2023-02-10",
+    "+3, 2024-03-03, 2024-03-03",
+    "monday, 2024-03-04, 2024-03-04",
+  })
+  void aDayWithoutItsYearIsTheNextOneUnlessThePreferencesSayOtherwise(
+      String text, String next, String present) {
+    Messages messages = Messages.load(Language.ENGLISH);
+    assertEquals(next, show(new DateInput(messages, TODAY, TODAY).read(text)));
+    messages.setDates(DateWordsTest.dates("prefer_future = false"));
+    assertEquals(present, show(new DateInput(messages, TODAY, TODAY).read(text)));
+  }
+
+  /** The fields of the popover show a time in this way, and read it again. */
+  @Test
+  void theTimesThatAreShownAreRead() {
+    for (String clock : List.of("24h", "12h")) {
+      for (Language language : Language.values()) {
+        Messages messages = Messages.load(language);
+        messages.setDates(DateWordsTest.dates("clock = \"" + clock + "\""));
+        DateWords words = new DateWords(messages, TODAY);
+        DateInput input = new DateInput(messages, TODAY, TODAY);
+        for (int minute = 0; minute < 26 * 60; minute += 5) {
+          ClockTime time = new ClockTime(minute / 60, minute % 60);
+          String shown = words.time(time, Optional.empty());
+          assertEquals(Optional.of(time), DateInput.time(shown), shown);
+          // An hour after midnight is typed as the end of a range only.
+          if (minute < 24 * 60) {
+            assertEquals(show(time), show(input.read(shown)), shown);
+          }
+        }
+      }
+    }
   }
 }

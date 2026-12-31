@@ -501,6 +501,29 @@ class JournalPageTest {
     assertFalse(aroundNow().contains("14:10"), "another day has no such line");
   }
 
+  /** The lines of the day are the same before and after. */
+  @Test
+  void theDayFollowsAChangeOfHowDatesAreShown() {
+    open();
+    assertTrue(aroundNow().contains("9:40"));
+    assertTrue(says("2 December 2026"), "the date of the day");
+    files.preferences(
+        "[dates]\nclock = \"12h\"\nformat = \"numeric\"\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    HeadlessFx.waitUntil("the lines", () -> says("02/12/2026 2:00 PM"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(aroundNow().contains("9:40 AM"), "the time of the line of now");
+    assertFalse(aroundNow().contains("9:40"));
+    assertFalse(says("2 December 2026"), "a date in words");
+  }
+
+  private boolean says(String text) {
+    return fx(() ->
+        page().lookupAll("*").stream()
+            .map(Node::getAccessibleText)
+            .anyMatch(said -> said != null && said.contains(text)));
+  }
+
   /** The titles of the lines from the top, and the time of the line of now. */
   private List<String> aroundNow() {
     return fx(() -> {

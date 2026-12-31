@@ -6,7 +6,6 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +38,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
 import orgami.app.journal.DayLines.EventLine;
 import orgami.app.journal.DayLines.Line;
+import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EventRow;
 
@@ -151,6 +151,8 @@ final class DayColumn extends VBox {
                 Stream.concat(Stream.of(one), filters.stream()).collect(Collectors.joining(" · ")))
             .toList());
     list.setAccessibleText(messages.text("journal.lines", words.title(day)));
+    // The lines may stay the same while the time is said in another way.
+    placeNow();
   }
 
   /** Shows no lines until there are others. */
@@ -319,8 +321,7 @@ final class DayColumn extends VBox {
     }
 
     void show(LocalDateTime when) {
-      String minute = String.format(Locale.ROOT, "%02d", when.getMinute());
-      String text = messages.text("time.clock", when.getHour(), minute);
+      String text = new ClockWords(messages, when.toLocalDate()).time(when);
       time.setText(text);
       time.setAccessibleText(messages.text("journal.now", text));
     }

@@ -55,6 +55,7 @@ import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.write.TimeBlock;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.DatePreferences.Clock;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
 
@@ -152,6 +153,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private final Region late = part("outside-hours");
   private final List<Region> hourLines = new ArrayList<>();
   private final List<Label> hourNames = new ArrayList<>();
+  private Label widestHour;
   private final Region nowLine = part("now-line");
   private final Region nowDot = part("now-dot");
   private final ScrollBar scrollBar = new ScrollBar();
@@ -279,6 +281,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     getChildren().setAll(todayColumn, headings, lanes, lanesLine, viewport, scrollBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> datesChanged());
     registerChangeListener(view.zoomProperty(), _ -> changed(Change.ARRANGEMENT));
     registerChangeListener(view.dayNamedAboveProperty(), _ -> changed(Change.ARRANGEMENT));
     registerChangeListener(view.nowProperty(), _ -> changed(Change.NOW));
@@ -325,17 +328,17 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   private void makeHours() {
-    DateWords words = new DateWords(messages, LocalDate.EPOCH);
     hours.getChildren().addAll(early, late);
     for (int hour = 0; hour < 24; hour++) {
       Region line = part("hour-line");
-      Label name = new Label(words.time(new ClockTime(hour, 0), Optional.empty()));
+      Label name = new Label();
       name.getStyleClass().add("hour-name");
       name.setManaged(false);
       name.setMouseTransparent(true);
       hourLines.add(line);
       hourNames.add(name);
     }
+    nameHours();
     // Nothing at midnight, where the grid starts anyway.
     hourLines.getFirst().setVisible(false);
     hourNames.getFirst().setVisible(false);
@@ -344,6 +347,15 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     // Behind the entries, whose titles it would cross; the dot is beside them.
     nowDot.setViewOrder(-1);
     hours.getChildren().addAll(nowLine, nowDot);
+  }
+
+  private void nameHours() {
+    DateWords words = new DateWords(messages, LocalDate.EPOCH);
+    for (int hour = 0; hour < 24; hour++) {
+      hourNames.get(hour).setText(words.time(new ClockTime(hour, 0), Optional.empty()));
+    }
+    // The last one is as wide as any; 10 may be wider than 11 on the clock of twelve hours.
+    widestHour = hourNames.get(messages.dates().clock() == Clock.HOURS_12 ? 22 : 23);
   }
 
   // --- Pulses ----------------------------------------------------------------
@@ -465,7 +477,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     laneHeight = getSkinnable().laneHeight();
 
     double name = 0;
-    for (Label label : List.of(allDayName, deadlinesName, hourNames.getLast())) {
+    for (Label label : List.of(allDayName, deadlinesName, widestHour)) {
       name = Math.max(name, Math.ceil(label.prefWidth(-1)));
     }
     gutter = name + 14;
@@ -882,6 +894,12 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   // --- The cursor ------------------------------------------------------------
+
+  /** The hours are named once, and the days with each model. */
+  private void datesChanged() {
+    modelChanged();
+    nameHours();
+  }
 
   private void modelChanged() {
     model = getSkinnable().modelProperty().get();

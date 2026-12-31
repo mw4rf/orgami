@@ -46,7 +46,7 @@ final class DayNoteText {
 
   /** The words that are there already stay, with the focus of their button. */
   private void offer(LocalDate day, String title, String text, Node... actions) {
-    String key = day + "\n" + title;
+    String key = day + "\n" + title + "\n" + messages.dates().format();
     if (pane.instead().filter(node -> key.equals(node.getUserData())).isPresent()) {
       return;
     }

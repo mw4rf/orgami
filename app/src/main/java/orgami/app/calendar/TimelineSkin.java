@@ -87,6 +87,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
     getChildren().setAll(viewport, empty, scrollBar);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> modelChanged());
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> view.requestLayout());
     registerChangeListener(scrollBar.pressedProperty(), _ -> view.requestLayout());

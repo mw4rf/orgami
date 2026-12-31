@@ -28,6 +28,7 @@ import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.theme.Icon;
+import orgami.engine.preferences.DatePreferences;
 
 /**
  * The content of the title bar, or of the toolbar under it: navigation, title of the view, choice
@@ -89,7 +90,13 @@ final class WindowHeader extends HBox {
   /** The width of the longest title of a day in the font of the title. */
   private double longestTitle;
 
-  private record Fitted(double width, String title, Font font, List<Node> choice, boolean ownRow) {}
+  private record Fitted(
+      double width,
+      String title,
+      Font font,
+      List<Node> choice,
+      boolean ownRow,
+      DatePreferences dates) {}
 
   WindowHeader(Commands commands, Messages messages) {
     this.commands = commands;
@@ -249,9 +256,12 @@ final class WindowHeader extends HBox {
             title.getText(),
             title.getFont(),
             switcher.getChildren().stream().filter(Node::isManaged).toList(),
-            ownRow);
+            ownRow,
+            messages.dates());
     if (!now.equals(fitted)) {
-      if (fitted == null || !now.font().equals(fitted.font())) {
+      if (fitted == null
+          || !now.font().equals(fitted.font())
+          || !now.dates().equals(fitted.dates())) {
         longestTitle =
             widthOf(DateWords.widestTitle(messages, text -> widthOf(text, now.font())), now.font());
       }

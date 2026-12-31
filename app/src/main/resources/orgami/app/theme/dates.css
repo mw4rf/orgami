@@ -50,6 +50,9 @@
     -fx-pref-width: 5em;
 }
 
+/* Times such as 10:30 PM. */
+.time-field:halves { -fx-pref-width: 7em; }
+
 .amount-field {
     -fx-pref-width: 3.6em;
     -fx-min-width: 3.6em;

@@ -66,6 +66,7 @@ final class YearSkin extends SkinBase<YearView> {
     getChildren().setAll(content, scrollBar);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> modelChanged());
     registerChangeListener(view.dayProperty(), _ -> dayChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> scroll());
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);

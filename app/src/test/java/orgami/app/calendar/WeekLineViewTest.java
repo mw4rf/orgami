@@ -12,6 +12,7 @@ import static orgami.app.calendar.SampleGrid.stamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -1127,5 +1128,29 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
     on(() -> view.goTo(MONDAY.plusDays(5)));
     shift(KeyCode.RIGHT, KeyCode.RIGHT, KeyCode.RIGHT, KeyCode.RIGHT);
     Snapshots.save("week-lines-drawn", scene);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1000", "700"})
+  void theHoursFollowTheClockThatIsAskedForAndDoNotCross(double width) {
+    show(model(entry("Walk", MONDAY, "13:00-14:30"), MONDAY, 7), Language.ENGLISH, width, HEIGHT);
+    assertTrue(hourNames().stream().anyMatch(name -> name.getText().equals("13:00")));
+    HeadlessFx.run(() -> view.messages().setDates(TimeGridViewTest.TWELVE));
+    HeadlessFx.awaitLayout(scene);
+    List<Label> names = hourNames();
+    assertTrue(names.stream().anyMatch(name -> name.getText().equals("1:00 PM")));
+    for (int i = 1; i < names.size(); i++) {
+      Label name = names.get(i);
+      assertTrue(
+          bounds(names.get(i - 1)).getMaxX() <= bounds(name).getMinX(),
+          names.get(i - 1).getText() + " crosses " + name.getText());
+    }
+  }
+
+  private List<Label> hourNames() {
+    return visible(Label.class).stream()
+        .filter(name -> name.getStyleClass().contains("hour-name"))
+        .sorted(Comparator.comparingDouble(name -> bounds(name).getMinX()))
+        .toList();
   }
 }

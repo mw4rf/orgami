@@ -159,6 +159,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     getChildren().addAll(scrollBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> modelChanged());
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(view.focusedProperty(), _ -> focusChanged());
     registerChangeListener(view.openedDayProperty(), _ -> bandChanged());
