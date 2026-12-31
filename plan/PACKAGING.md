@@ -163,7 +163,8 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
 
 - Bundle identifier, name and icon from build properties (DEC-020). As built (M9-T01):
   identifier, copyright and minimum system version are in `gradle.properties`; the icon is
-  `app/packaging/orgami.icns` if it exists. `orgami.signing.identity` and
+  `app/packaging/icons/orgami.icns` (OFF-02), and the check of the image compares that of the
+  bundle with it. `./og run` gives it to the Dock with `-Xdock:icon`. `orgami.signing.identity` and
   `orgami.signing.notaryProfile` are optional and never in the repository; without them the
   build signs ad hoc and uses neither keychain nor network. Entitlements for the hardened
   runtime: `app/packaging/orgami.entitlements`.
@@ -244,8 +245,10 @@ each system has to confirm, and its estimates are those of M9-T10.
   (`dpkg-deb`, `fakeroot`, `rpmbuild`; WiX 3.14.1, where `jpackage` 25 takes 3.0 or later).
   The `.deb` names the packages of the system it was made on. `orgami.windowsUpgradeCode` must
   never change. For a finished image `jpackage` 25 ignores `--icon`: the icon goes by
-  `--resource-dir`. It is the drawing of the tray, as `.png` and `.ico` (`:app:iconFiles`),
-  until there is artwork. On Linux the legal notices are in `lib/legal`, because `jpackage`
+  `--resource-dir`. It is the artwork of the owner, `orgami.png` and `orgami.ico` in
+  `app/packaging/icons/` (OFF-02); the windows and the tray have the same images from the
+  resources (`AppIcon`), which `AppIconTest` compares with the `.ico`. Not yet seen on a
+  desktop of either system. On Linux the legal notices are in `lib/legal`, because `jpackage`
   takes only `bin` and `lib` of a finished image. To do: a real installation, upgrade and
   removal on a desktop of each system; signatures; a maintainer address and a licence in the
   packages (DEC-022); AOT cache off macOS; images for ARM.
