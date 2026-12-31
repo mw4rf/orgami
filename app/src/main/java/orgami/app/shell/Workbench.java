@@ -1090,7 +1090,9 @@ public final class Workbench {
         text || isEditorInPane()
             ? notes.textProperty().get()
             // A page is read from its file.
-            : shownHost().flatMap(PaneHost::file).isPresent() ? TextState.SAVED : TextState.NONE);
+            : shownHost().flatMap(PaneHost::file).or(this::fileOfBand).isPresent()
+                ? TextState.SAVED
+                : TextState.NONE);
   }
 
   // The pages with a pane, whichever is shown.
@@ -1534,6 +1536,7 @@ public final class Workbench {
         () -> {
           if (band == wanted) {
             calendar.month().openDay(wanted.day(), wanted.node());
+            showLine();
           }
         });
   }
@@ -1544,6 +1547,14 @@ public final class Workbench {
       band = null;
     }
     calendar.month().closeDay();
+    showLine();
+  }
+
+  /** The file of the note that is shown in the day of the month that is open. */
+  private Optional<Path> fileOfBand() {
+    return shown == calendarPage && band != null
+        ? band.pane().shownProperty().get().map(PageSubject::file)
+        : Optional.empty();
   }
 
   private DayBand.Owner bandOwner() {
@@ -2794,7 +2805,7 @@ public final class Workbench {
     return switch (place) {
       case File(Path path) -> Optional.of(path);
       case Editing _, DayNote _ -> notes.file();
-      case PanePlace pane -> pane.host(this).file();
+      case PanePlace pane -> pane.host(this).file().or(this::fileOfBand);
       default -> Optional.empty();
     };
   }
