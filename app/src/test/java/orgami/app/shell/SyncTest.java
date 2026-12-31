@@ -39,6 +39,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
@@ -63,6 +64,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.NoteSheet;
 import orgami.app.controls.SyncIndicator;
+import orgami.app.history.ConflictSheet;
 import orgami.app.history.GitQuestionSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
@@ -384,6 +386,79 @@ class SyncTest {
     HeadlessFx.awaitLayout(scene);
   }
 
+  private void answerBoth(String passphrase) {
+    awaitQuestion(Kind.SECRET);
+    HeadlessFx.run(() -> {
+      GitQuestionSheet sheet =
+          (GitQuestionSheet)
+              all(scene.getRoot())
+                  .filter(GitQuestionSheet.class::isInstance)
+                  .findFirst()
+                  .orElseThrow();
+      sheet.field().orElseThrow().setText(passphrase);
+    });
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitQuestion(Kind.CONFIRM);
+    HeadlessFx.click(
+        scene,
+        () ->
+            all(scene.getRoot())
+                .filter(node ->
+                    node instanceof Button button
+                        && button.getText().equals(messages.text("git.question.give.confirm")))
+                .findFirst()
+                .orElseThrow());
+  }
+
+  /** The sheet makes room for what ssh asks, and comes back with what was chosen. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void whatSshAsksComesBeforeTheChoiceBetweenTwoVersions() throws IOException {
+    Path data = Files.createTempDirectory(Path.of("/tmp"), "orgami");
+    try {
+      files.git =
+          new GitSync(
+              repositories.starter(),
+              new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)),
+              GitEnvironment.inherited().with(new Questions(data)));
+      open(GIT);
+      repositories.pushFromThere("a.org", TEXT.replace("First", "From there"));
+      files.edit(file, "First", "Changed here");
+      files.refresh(session, file);
+      int before = sync().records().size();
+      run(CommandId.SYNC);
+      awaitEnd(before);
+      askLikeSsh("marker");
+
+      run(CommandId.RESOLVE_CONFLICT);
+      HeadlessFx.waitUntil("read", () -> choice("conflict.mine").isPresent());
+      HeadlessFx.awaitLayout(scene);
+      HeadlessFx.run(() -> choice("conflict.mine").orElseThrow().fire());
+      HeadlessFx.run(() -> choice("conflict.merge").orElseThrow().fire());
+      // What the other side has now; then the merge is sent.
+      answerBoth("marker");
+      answerBoth("marker");
+      HeadlessFx.waitUntil("sent", () -> repositories.pushed("a.org").contains("Changed here"));
+      HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
+    } finally {
+      try (Stream<Path> found = Files.walk(data)) {
+        for (Path one : found.sorted(Comparator.reverseOrder()).toList()) {
+          Files.delete(one);
+        }
+      }
+    }
+  }
+
+  private Optional<ButtonBase> choice(String key) {
+    return all(scene.getRoot())
+        .filter(ConflictSheet.class::isInstance)
+        .flatMap(SyncTest::all)
+        .filter(ButtonBase.class::isInstance)
+        .map(ButtonBase.class::cast)
+        .filter(button -> button.getText().equals(messages.text(key)))
+        .findFirst();
+  }
+
   /** The pull and the push each ask both questions. */
   @Test
   @DisabledOnOs(OS.WINDOWS)
@@ -407,27 +482,7 @@ class SyncTest {
 
       run(CommandId.SYNC);
       for (int i = 0; i < 2; i++) {
-        awaitQuestion(Kind.SECRET);
-        HeadlessFx.run(() -> {
-          GitQuestionSheet sheet =
-              (GitQuestionSheet)
-                  all(scene.getRoot())
-                      .filter(GitQuestionSheet.class::isInstance)
-                      .findFirst()
-                      .orElseThrow();
-          sheet.field().orElseThrow().setText(marker);
-        });
-        HeadlessFx.type(KeyCode.ENTER);
-        awaitQuestion(Kind.CONFIRM);
-        HeadlessFx.click(
-            scene,
-            () ->
-                all(scene.getRoot())
-                    .filter(node ->
-                        node instanceof Button button
-                            && button.getText().equals(messages.text("git.question.give.confirm")))
-                    .findFirst()
-                    .orElseThrow());
+        answerBoth(marker);
       }
 
       assertTrue(result(awaitEnd(before)).failure().isEmpty());

@@ -270,3 +270,104 @@
     -fx-background-insets: 0, 1.5px;
     -fx-font-weight: bold;
 }
+
+/* Two versions of the same notes, to choose between */
+.conflict-sheet {
+    -fx-pref-width: 960px;
+    -fx-max-width: 960px;
+    -fx-pref-height: 720px;
+    -fx-max-height: 720px;
+}
+
+.conflict-sheet > .scroll-pane {
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 1 0 1 0;
+    -fx-padding: 1 0 1 0;
+}
+
+.conflict-sheet > .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.conflict-again, .conflict-status, .conflict-gone, .conflict-refused {
+    -fx-text-fill: -og-text;
+}
+
+.conflict-status:problem, .conflict-refused {
+    -fx-text-fill: -og-red;
+}
+
+/* Room for the ring of a button beside the edges */
+.conflict-list {
+    -fx-spacing: 28px;
+    -fx-padding: 14px 14px 18px 4px;
+}
+
+.conflict-note {
+    -fx-spacing: 10px;
+}
+
+.conflict-name {
+    -fx-font-size: 1.231em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.conflict-title {
+    -fx-font-size: 1.077em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.conflict-about {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.conflict-entry {
+    -fx-spacing: 6px;
+    -fx-padding: 6px 0 6px 0;
+}
+
+.conflict-sides {
+    -fx-hgap: 12px;
+    -fx-vgap: 10px;
+}
+
+.conflict-side {
+    -fx-spacing: 4px;
+}
+
+.conflict-side-name {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.conflict-text {
+    -fx-border-color: -og-line-strong;
+    -fx-border-width: 1px;
+}
+
+.conflict-choices {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+    -fx-padding: 4px 0 2px 0;
+}
+
+/* What decides about a note has a frame that is seen without its word */
+.conflict-choices > .button, .conflict-choices > .toggle-button {
+    -fx-background-color: -og-text-secondary, -og-control;
+}
+
+.conflict-choices > .button:hover, .conflict-choices > .toggle-button:hover {
+    -fx-background-color: -og-text-secondary, -og-hover;
+}
+
+.conflict-choices > .button:armed, .conflict-choices > .toggle-button:armed {
+    -fx-background-color: -og-text-secondary, -og-control-pressed;
+}
+
+.conflict-choices > .toggle-button:selected {
+    -fx-background-color: -og-text, -og-selected;
+    -fx-background-insets: 0, 1.5px;
+    -fx-font-weight: bold;
+}

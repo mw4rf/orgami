@@ -25,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import orgami.app.command.CommandId;
 import orgami.app.controls.SyncIndicator;
+import orgami.app.history.ConflictSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.session.Standing;
@@ -341,7 +342,9 @@ class VersionsWindowTest {
 
     HeadlessFx.run(() -> link().fire());
     HeadlessFx.awaitLayout(at.scene);
-    assertFalse(log().isEmpty());
+    assertTrue(
+        NoteWindow.fx(
+            () -> NoteWindow.all(at.scene.getRoot()).anyMatch(ConflictSheet.class::isInstance)));
     NeedsChoice now = NoteWindow.fx(() -> at.session.conflictProperty().get()).orElse(choice);
     Map<String, FileResolution> theirs =
         now.files().stream()

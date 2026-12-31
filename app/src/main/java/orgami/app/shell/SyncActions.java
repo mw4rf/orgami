@@ -1,39 +1,53 @@
 package orgami.app.shell;
 
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.SyncIndicator;
+import orgami.app.history.ConflictSheet;
 import orgami.app.history.GitQuestions;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
+import orgami.app.model.FileNames;
 import orgami.app.session.Session;
 import orgami.app.session.Standing;
 import orgami.app.session.SyncRecord;
 import orgami.app.session.SyncState;
 import orgami.app.views.SyncLogSheet;
 import orgami.app.views.SyncTexts;
+import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences.StatusItem;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.sync.FileResolution;
+import orgami.engine.sync.NeedsChoice;
 import orgami.engine.sync.SyncFailure;
+import orgami.engine.sync.SyncResult;
+import orgami.engine.sync.SyncStep;
 
 /**
  * The synchronisation in the window: its commands, which exist while {@code git.enabled} is set,
- * its state in the status bar, its log, what ssh asks meanwhile, and what to do about a failure. A
- * notice comes for what the user has asked for, and once for each change that only the user can
- * settle; never for an attempt that ran by itself, nor for a network that is away. Used on the
- * JavaFX Application Thread.
+ * its state in the status bar, its log, the choice between two versions, what ssh asks meanwhile,
+ * and what to do about a failure. A notice comes for what the user has asked for, and once for each
+ * change that only the user can settle; never for an attempt that ran by itself, nor for a network
+ * that is away. Used on the JavaFX Application Thread.
  */
 final class SyncActions {
   private final MainWindow window;
   private final Session session;
+  private final Background background;
   private final Messages messages;
   private final SyncTexts texts;
   private final SyncIndicator indicator;
@@ -45,12 +59,21 @@ final class SyncActions {
   /** Null while it is closed. */
   private SyncLogSheet log;
 
+  /** Null while it is closed. */
+  private ConflictSheet choice;
+
   /**
    * @param ready whether a folder is open
    */
-  SyncActions(MainWindow window, Session session, Messages messages, ObservableBooleanValue ready) {
+  SyncActions(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      ObservableBooleanValue ready) {
     this.window = window;
     this.session = session;
+    this.background = background;
     this.messages = messages;
     this.texts = new SyncTexts(messages);
     Commands commands = window.commands();
@@ -78,20 +101,19 @@ final class SyncActions {
         this::openLog,
         window.sheets().openProperty().not(),
         messages.text("palette.reason.sheet"));
-    // Until M15-T22 the log names the files, and says what to do in a terminal.
     commands.on(
         CommandId.RESOLVE_CONFLICT,
-        this::openLog,
+        this::openChoice,
         Bindings.and(conflict, window.sheets().openProperty().not()),
         messages.text("sync.reason.no-conflict"));
 
-    // Its sheet would wait behind that of the log, which says that git runs.
+    // Its sheet would wait behind one of these, which says that git runs or waits for its end.
     session
         .questions()
         .ifPresent(questions ->
             questions.askWith(
                 new GitQuestions(
-                    window.sheets(), window.stage().showingProperty(), messages, this::closeLog)));
+                    window.sheets(), window.stage().showingProperty(), messages, this::makeRoom)));
 
     session.stateProperty().subscribe(_ -> show());
     session.syncProperty().addListener((_, before, after) -> follow(before, after));
@@ -121,6 +143,12 @@ final class SyncActions {
       window.banners().clear(Banner.Subject.Kind.SYNC);
     }
     told = need;
+    if (choice != null
+        && choice.isMerging()
+        && after.running().equals(Optional.of(SyncStep.PUSH))) {
+      // The merge is made. Sending may take long, and the status bar tells of it.
+      choice.end();
+    }
     show();
   }
 
@@ -251,6 +279,79 @@ final class SyncActions {
     log = null;
     if (sheet != null) {
       window.sheets().close(sheet);
+    }
+  }
+
+  // --- The choice between two versions ------------------------------------------
+
+  private void openChoice() {
+    ConflictSheet[] sheet = new ConflictSheet[1];
+    sheet[0] =
+        new ConflictSheet(
+            background,
+            messages,
+            new Merges(),
+            () -> {
+              window.sheets().close(sheet[0]);
+              choice = null;
+            });
+    choice = sheet[0];
+    window.sheets().open(choice);
+  }
+
+  /** What the sheet asks of the session, which alone merges. */
+  private final class Merges implements ConflictSheet.Host {
+    @Override
+    public Preferences preferences() {
+      return session.stateProperty().get().preferences();
+    }
+
+    @Override
+    public LocalDate today() {
+      return SyncActions.this.today();
+    }
+
+    @Override
+    public String name(Path file) {
+      String name = FileNames.of(session.stateProperty().get().content().roots(), file);
+      return name.isEmpty() ? file.getFileName().toString() : name;
+    }
+
+    @Override
+    public ReadOnlyObjectProperty<Optional<NeedsChoice>> conflict() {
+      return session.conflictProperty();
+    }
+
+    @Override
+    public void resolve(
+        NeedsChoice.Sides sides,
+        Map<String, FileResolution> resolutions,
+        Consumer<SyncResult> done) {
+      session.resolveConflict(sides, resolutions, done);
+    }
+
+    @Override
+    public void rehearse(Consumer<Optional<NeedsChoice>> done) {
+      session.rehearseAgain(done);
+    }
+
+    @Override
+    public String explain(SyncFailure failure) {
+      return messages.text("conflict.not-merged", texts.reason(failure), texts.help(failure));
+    }
+  }
+
+  /** For a question of ssh. The choices that are made come back after it as they are. */
+  private void makeRoom() {
+    closeLog();
+    ConflictSheet waiting = choice;
+    if (waiting != null) {
+      window.sheets().close(waiting);
+      Platform.runLater(() -> {
+        if (choice == waiting) {
+          window.sheets().open(waiting);
+        }
+      });
     }
   }
 
