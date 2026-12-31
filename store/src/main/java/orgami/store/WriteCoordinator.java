@@ -73,9 +73,12 @@ public final class WriteCoordinator {
     private UndoRefusals() {}
   }
 
-  /** Keys of {@link Operation.Outcome.Refused} for the restoration of a backup. */
+  /**
+   * Keys of {@link Operation.Outcome.Refused} for the restoration of a backup, or of a version
+   * ({@link VersionRequests}).
+   */
   public static final class RestoreRefusals {
-    /** The file is not the one that the backup was compared with. */
+    /** The file is not the one that the backup or the version was compared with. */
     public static final String CHANGED_SINCE = "restore.changed-since";
 
     /** The backup is not there, or no longer. */
@@ -83,6 +86,12 @@ public final class WriteCoordinator {
 
     /** The backup cannot be read, or does not hold what was stored. */
     public static final String BACKUP_UNREADABLE = "restore.backup-unreadable";
+
+    /** The version is not valid UTF-8. */
+    public static final String VERSION_UNREADABLE = "restore.version-unreadable";
+
+    /** The version of a file that is to be made again has no text. */
+    public static final String VERSION_EMPTY = "restore.version-empty";
 
     private RestoreRefusals() {}
   }
@@ -1026,7 +1035,7 @@ public final class WriteCoordinator {
     }
   }
 
-  private static Outcome creation(Operation.Base base, String text) {
+  static Outcome creation(Operation.Base base, String text) {
     if (!text.isEmpty() && !text.endsWith("\n")) {
       return new Outcome.Refused(NO_FINAL_NEWLINE);
     }
