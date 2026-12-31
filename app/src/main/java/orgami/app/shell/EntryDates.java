@@ -43,7 +43,7 @@ import orgami.orgcore.tree.PlanningKeyword;
  * entries that cannot be written it says why, and opens nothing.
  */
 final class EntryDates implements DateEditor, DatePicker {
-  private static final String SET_DATE = "set-planning-date";
+  static final String SET_DATE = "set-planning-date";
 
   private final MainWindow window;
   private final Messages messages;

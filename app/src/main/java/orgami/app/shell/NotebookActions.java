@@ -736,22 +736,70 @@ final class NotebookActions {
 
   private void askLine(LocalDate day, String text) {
     actions.<Optional<String>>open(
-        line -> line.ifPresent(typed -> add(typed, day, true)),
+        line -> line.ifPresent(typed -> add(typed, day, true, () -> askAgain(day, typed))),
         answer -> NewNoteSheet.ofLine(messages, text, answer));
+  }
+
+  /** What was typed is not lost with a refusal; a dry run shows what it would do instead. */
+  private void askAgain(LocalDate day, String line) {
+    if (!state().preferences().safety().dryRun()) {
+      askLine(day, line);
+    }
+  }
+
+  /**
+   * Adds a link to an entry to the note of a day, which is created first if there is none. The link
+   * is the one that {@link #link} writes, and it is placed as {@link #addToDay} places a line.
+   */
+  void linkInDay(EntryInfo shown, LocalDate day) {
+    actions.whenSettled(
+        shown,
+        entry -> {
+          SessionState now = state();
+          Optional<OfDay> note = ofDay(day, now);
+          if (note.isEmpty()) {
+            return;
+          }
+          Passage passage;
+          switch (note.get()) {
+            case OfDay.There there -> passage = there.passage();
+            case OfDay.Missing(Path file) -> passage = Passage.ofNothing(file, now.preferences());
+            case OfDay.Refused(String reason) -> {
+              refuse(reason);
+              return;
+            }
+          }
+          links.write(
+              passage,
+              () -> false,
+              entry.path(),
+              Optional.of(entry.info()),
+              "",
+              new Place() {
+                @Override
+                public Optional<String> obstacle(String link) {
+                  return Optional.empty();
+                }
+
+                @Override
+                public void insert(String link) {
+                  add(link, day, true, () -> {});
+                }
+
+                @Override
+                public void leave(String why) {
+                  refuseIfTold(why);
+                }
+              });
+        });
   }
 
   /**
    * @param creates whether to create the note; it is not created twice
+   * @param failed runs if nothing is added, once the user knows why
    */
-  private void add(String line, LocalDate day, boolean creates) {
+  private void add(String line, LocalDate day, boolean creates, Runnable failed) {
     SessionState now = state();
-    // What was typed is not lost with a refusal; a dry run shows what it would do instead.
-    Runnable failed =
-        () -> {
-          if (!state().preferences().safety().dryRun()) {
-            askLine(day, line);
-          }
-        };
     plan(
         () -> daily(writer(now), now.content(), day),
         found -> {
@@ -771,7 +819,7 @@ final class NotebookActions {
             }
             case DailyNote.Missing(Path file, Operation operation, boolean newFile) -> {
               if (creates) {
-                write(file, operation, newFile, day, () -> add(line, day, false), failed);
+                write(file, operation, newFile, day, () -> add(line, day, false, failed), failed);
               } else {
                 tellNotRead(file);
                 failed.run();

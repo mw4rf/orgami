@@ -81,6 +81,7 @@ public enum CommandId {
   FOLLOW_LINK("Cmd-Shift-O"),
   TOGGLE_IMAGES(""),
   LINK_TO_NOTE(""),
+  LINK_TO_DAY_NOTE(""),
   NEW_NOTE(""),
   OPEN_DAILY_NOTE(""),
   ADD_TO_DAILY_NOTE(""),
@@ -201,6 +202,7 @@ public enum CommandId {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
+      case LINK_TO_DAY_NOTE -> true;
       case LINK_TO_NOTE, NEW_NOTE, SHOW_DAY_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
       default -> false;
     };

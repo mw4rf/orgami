@@ -51,6 +51,15 @@
     -fx-background-color: -og-accent;
 }
 
+/* A line of the day would be dropped there. */
+.week-day:target {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0 2px 0 2px;
+    -fx-border-radius: 6px;
+    -fx-padding: 3px 2px 4px 2px;
+}
+
 .week-day:selected > .week-day-name {
     -fx-text-fill: -og-text-on-accent;
     -fx-font-weight: bold;
@@ -342,6 +351,75 @@
     -fx-border-color: -og-accent-text transparent transparent transparent;
     -fx-border-width: 1.4px 0 0 0;
     -fx-border-style: segments(5px, 4px);
+}
+
+/* ---- The line that is open ----------------------------------------------------------------- */
+
+.open-line {
+    -fx-spacing: 8px;
+    -fx-padding: 8px 0 4px 0;
+    -fx-cursor: default;
+}
+
+.open-line-text {
+    -fx-text-fill: -og-text;
+    -fx-line-spacing: 0.15em;
+}
+
+.open-line .part-title {
+    -fx-font-size: 1em;
+    -fx-padding: 0 4px 2px 0;
+}
+
+.open-line .part-list-rows {
+    -fx-padding: 2px 2px 2px 0;
+}
+
+/* On the colour of the selected line, the accent alone is too close to it. */
+.open-line .task-box:selected > .box {
+    -fx-background-color: -og-text-secondary, -og-accent;
+    -fx-background-insets: 0, 1.2px;
+}
+
+.open-line .task-box:selected:focus-visible > .box {
+    -fx-background-color: -og-focus, -og-surface, -og-text-secondary, -og-accent;
+    -fx-background-insets: -3px, -1px, 0, 1.2px;
+}
+
+.open-line-actions {
+    -fx-hgap: 6px;
+    -fx-vgap: 6px;
+}
+
+.line-action {
+    -fx-background-color: -og-text-secondary, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-accent-text;
+    -fx-font-size: 0.933em;
+    -fx-padding: 3px 9px 4px 9px;
+    -fx-cursor: hand;
+}
+
+/* Beside the name of a part, which stays on one line in the narrowest column. */
+.day-part-action .line-action {
+    -fx-font-size: 0.867em;
+    -fx-padding: 3px 5px 4px 5px;
+}
+
+.line-action:hover, .line-action:showing {
+    -fx-background-color: -og-text-secondary, -og-hover;
+}
+
+.line-action:armed {
+    -fx-background-color: -og-text-secondary, -og-control-pressed;
+}
+
+.line-action:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
 }
 
 /* ---- A part of the day ------------------------------------------------------------------- */

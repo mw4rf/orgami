@@ -72,6 +72,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | New Entry Under the Selection… | `Cmd-Shift-N` | `capture-here` |
 | Open in Editor | `Cmd-E` | `open-in-editor` |
 | Link to a Note… | none | `link-to-note` |
+| Link to the Note of the Day | none | `link-to-day-note` |
 | Clock In | none | `clock-in` |
 | Clock Out | none | `clock-out` |
 | Cancel Clock | none | `clock-cancel` |
@@ -331,12 +332,13 @@ field, Enter goes there, and Escape changes nothing.
 | Home | In the week: today |
 | Arrows, Page Up, Page Down, Home | In the small month: another day, another month, today. Enter shows the day, Escape closes the month |
 | Up, Down, Home, End | In the lines of the day: select a line, across the parts that are open. On the name of a part, Up and Down go to another part |
-| Left | On a line of the day: go to the name of its part. There: fold the part |
-| Right | On the name of a part: unfold the part, or go into it |
+| Right | On a line of the day: open it in its place, then go into what is under it. On the name of a part: unfold the part, or go into it |
+| Left | On a line that is open: close it. On another line of the day: go to the name of its part. There: fold the part |
+| Tab, Shift-Tab, Left, Right | Under a line that is open: the next or the previous box or button. After the last one, Tab goes to the next line; before the first one is the line |
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
 | Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
 | Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
-| Escape | On the page of a line: back to the note of the day. In the lines of the day: the same, then select no line. In the text: save, and go back to reading |
+| Escape | On the page of a line: back to the note of the day. In the lines of the day: close the line that is open, then the same, then select no line. In the text: save, and go back to reading |
 
 ## In the Wiki
 
