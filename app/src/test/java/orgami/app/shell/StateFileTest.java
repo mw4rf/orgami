@@ -174,6 +174,48 @@ class StateFileTest {
     assertEquals(ColumnWidths.NONE, open(NEVER).read().columns(), "no widths");
   }
 
+  private static WindowState with(CalendarSizes calendar) {
+    return new WindowState(
+        STATE.width(),
+        STATE.height(),
+        STATE.position(),
+        STATE.fullScreen(),
+        STATE.panes(),
+        STATE.sidebarGroups(),
+        STATE.shown(),
+        STATE.captured(),
+        STATE.closedEntries(),
+        STATE.systemEvents(),
+        STATE.sidebarOrders(),
+        STATE.entriesColumn(),
+        STATE.tags(),
+        STATE.strip(),
+        STATE.columns(),
+        calendar);
+  }
+
+  @Test
+  void theSizesOfTheCalendarAreWrittenOnceTheUserHasChangedThem() throws IOException {
+    save(STATE);
+    String before = Files.readString(file());
+    assertFalse(before.contains("[agenda_panel]") || before.contains("[calendar]"), before);
+    assertEquals(CalendarSizes.NONE, open(NEVER).read().calendar());
+
+    WindowState larger = with(new CalendarSizes(OptionalDouble.of(240), 1, 1.25));
+    save(larger);
+    assertEquals(larger, open(NEVER).read());
+    String after = Files.readString(file());
+    assertTrue(after.contains("[agenda_panel]\nheight = 240"), after);
+    assertTrue(after.contains("lines_zoom = 1.25") && !after.contains("hours_zoom"), after);
+
+    WindowState usual = with(new CalendarSizes(OptionalDouble.of(240), 1, 1));
+    save(usual);
+    assertEquals(usual, open(NEVER).read(), "the usual size again");
+
+    write("[agenda_panel]\nheight = \"high\"\n[calendar]\nhours_zoom = -2\nlines_zoom = \"x\"\n");
+    assertEquals(CalendarSizes.NONE, open(NEVER).read().calendar(), "no sizes");
+  }
+
   @ParameterizedTest
   @EnumSource
   void eachOrderOfTheSidebarSurvivesARestart(SidebarOrder order) {

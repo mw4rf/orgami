@@ -84,7 +84,9 @@ enum Sample {
     HeadlessFx.waitUntil(
         "view",
         () ->
-            ((Labeled) at.scene.lookup(".view-title")).getText().equals(name)
+            Stream.of(".view-title", ".page-title")
+                    .map(at.scene::lookup)
+                    .anyMatch(title -> title instanceof Labeled text && text.getText().equals(name))
                 && at.list().statusProperty().get() == AgendaListView.Status.READY);
     HeadlessFx.awaitLayout(at.scene);
   }

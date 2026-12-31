@@ -25,9 +25,10 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
@@ -45,6 +46,7 @@ import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.SetDate;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.timestamp.ClockTime;
@@ -70,6 +72,9 @@ class CalendarScenarioTest {
   private TestWorkspace files;
   private EntryWindow at;
 
+  /** Whether a week is shown by lines. */
+  private boolean byLines;
+
   @BeforeEach
   void prepare() {
     files = new TestWorkspace(directory);
@@ -87,7 +92,10 @@ class CalendarScenarioTest {
   }
 
   private String title() {
-    return fx(() -> ((Labeled) at.scene.lookup(".view-title")).getText());
+    return fx(() ->
+        at.scene.lookup(byLines ? ".page-title" : ".view-title") instanceof Labeled title
+            ? title.getText()
+            : "");
   }
 
   private void awaitCalendar(String title) {
@@ -99,42 +107,45 @@ class CalendarScenarioTest {
     HeadlessFx.awaitLayout(at.scene);
   }
 
-  // --- The days and the hours of the grid --------------------------------------
+  // --- The days and the hours, which go down or along lines --------------------
 
-  private double hourHeight() {
-    return fx(() -> {
-      List<Double> lines =
-          calendar().grid().lookupAll(".hour-line").stream()
-              .map(Node::getLayoutY)
-              .sorted()
-              .toList();
-      return lines.get(2) - lines.get(1);
-    });
+  private Node hours() {
+    return byLines ? calendar().lines() : calendar().grid();
   }
 
-  private double dayWidth() {
-    return place(1, 0).getX() - place(0, 0).getX();
+  /** The way in the scene from a time to another one, some days and hours later. */
+  private Point2D way(int days, double hours) {
+    return place(days, 1 + hours).subtract(place(0, 1));
   }
 
-  /** The place in the scene of a time of a day, the first of the grid being 0. */
-  private Point2D place(int day, double hour) {
+  /** The part of the scene that the heading of a day has, the first in sight being 0. */
+  private Bounds heading(int day) {
     return fx(() -> {
-      var grid = calendar().grid();
-      List<Node> lines =
-          grid.lookupAll(".hour-line").stream()
-              .sorted(Comparator.comparing(Node::getLayoutY))
-              .toList();
       Node heading =
-          grid.lookupAll(".day-heading").stream()
+          hours().lookupAll(".day-heading").stream()
               .filter(Node::isVisible)
-              .sorted(Comparator.comparing(Node::getLayoutX))
+              .sorted(Comparator.comparing(byLines ? Node::getLayoutY : Node::getLayoutX))
               .skip(day)
               .findFirst()
               .orElseThrow();
-      return new Point2D(
-          heading.localToScene(heading.getLayoutBounds()).getCenterX(),
-          lines.getFirst().localToScene(0, 0).getY()
-              + hour * (lines.get(2).getLayoutY() - lines.get(1).getLayoutY()));
+      return heading.localToScene(heading.getLayoutBounds());
+    });
+  }
+
+  /** The place in the scene of a time of a day. */
+  private Point2D place(int day, double hour) {
+    Bounds heading = heading(day);
+    return fx(() -> {
+      List<Point2D> lines =
+          hours().lookupAll(".hour-line").stream()
+              .sorted(Comparator.comparing(byLines ? Node::getLayoutX : Node::getLayoutY))
+              .map(line -> line.localToScene(0, 0))
+              .toList();
+      Point2D one = lines.get(1).subtract(lines.get(2)).multiply(-1);
+      Point2D at = lines.get(1).add(one.multiply(hour - 1));
+      return byLines
+          ? new Point2D(at.getX(), heading.getCenterY())
+          : new Point2D(heading.getCenterX(), at.getY());
     });
   }
 
@@ -160,9 +171,16 @@ class CalendarScenarioTest {
   /** The hours that a chip covers, as the user sees them beside those of the grid. */
   private void assertCovers(EntryInfo entry, int day, double start, double end) {
     Bounds chip = bounds(chip(entry));
-    assertEquals(place(day, start).getY(), chip.getMinY(), 3, "start");
-    assertEquals(place(day, end).getY(), chip.getMaxY(), 3, "end");
-    assertTrue(chip.getMinX() < place(day, 0).getX() && place(day, 0).getX() < chip.getMaxX());
+    Bounds of = heading(day);
+    if (byLines) {
+      assertEquals(place(day, start).getX(), chip.getMinX(), 3, "start");
+      assertEquals(place(day, end).getX(), chip.getMaxX(), 3, "end");
+      assertTrue(of.getMinY() < chip.getCenterY() && chip.getCenterY() < of.getMaxY(), "day");
+    } else {
+      assertEquals(place(day, start).getY(), chip.getMinY(), 3, "start");
+      assertEquals(place(day, end).getY(), chip.getMaxY(), 3, "end");
+      assertTrue(chip.getMinX() < of.getCenterX() && of.getCenterX() < chip.getMaxX(), "day");
+    }
   }
 
   /** Drags from a point of a node to another, with the events of a real drag. */
@@ -245,8 +263,12 @@ class CalendarScenarioTest {
             .toList());
   }
 
-  @Test
-  void theDemonstrationOfTheCalendar() {
+  /** In the journal layout the week goes along lines, and writes the same. */
+  @ParameterizedTest
+  @EnumSource(names = {"PANES", "JOURNAL"})
+  void theDemonstrationOfTheCalendar(Layout layout) {
+    files.layout = Optional.of(layout);
+    byLines = layout == Layout.JOURNAL;
     Sample.FIRST.copyTo(files);
     at = EntryWindow.opened(files, Messages.load(Messages.Language.ENGLISH));
     final String start = files.read(files.demo());
@@ -270,22 +292,26 @@ class CalendarScenarioTest {
     assertCovers(entry, 1, 14, 18);
 
     // To another day and time.
-    HeadlessFx.drag(chip(entry), 2 * dayWidth(), -5 * hourHeight());
+    Point2D earlier = way(2, -5);
+    HeadlessFx.drag(chip(entry), earlier.getX(), earlier.getY());
     String moved = after(schedule(when(TO, 9, 13, 0)), start, index);
     awaitFile(moved);
     assertCovers(entry, 3, 9, 13);
 
-    // Shorter, by its lower edge.
+    // Shorter, by its last edge.
     Node chip = chip(entry);
     Bounds place = bounds(chip);
-    Point2D edge = new Point2D(place.getCenterX(), place.getMaxY() - 2);
-    drag(chip, edge, edge.subtract(0, 1.5 * hourHeight()));
+    Point2D edge =
+        byLines
+            ? new Point2D(place.getMaxX() - 2, place.getCenterY())
+            : new Point2D(place.getCenterX(), place.getMaxY() - 2);
+    drag(chip, edge, edge.add(way(0, -1.5)));
     String resized = after(schedule(when(TO, 9, 11, 30)), moved, index);
     awaitFile(resized);
     assertCovers(entry, 3, 9, 11.5);
 
     // A new one, drawn where there is nothing.
-    drag(calendar().grid(), place(2, 9.05), place(2, 10.5));
+    drag(hours(), place(2, 9.05), place(2, 10.5));
     HeadlessFx.waitUntil("sheet", () -> at.window.sheets().openProperty().get());
     HeadlessFx.awaitLayout(at.scene);
     CaptureSheet sheet = fx(() -> at.workbench.captures().sheet());
@@ -323,6 +349,10 @@ class CalendarScenarioTest {
     assertCovers(Sample.only(at.session, one -> one.title().equals("Beans")), 2, 9, 10.5);
 
     // A deadline that is twelve days away is in the list of today, with its date.
+    if (byLines) {
+      // Over the page in this layout.
+      at.run(CommandId.TOGGLE_SIDEBAR);
+    }
     Sample.openView(at, "Today");
     EntryInfo due = Sample.only(at.session, one -> Sample.has(one, "DEADLINE", DUE));
     List<DateMark> dates =

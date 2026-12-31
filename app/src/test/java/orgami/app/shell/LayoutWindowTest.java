@@ -801,7 +801,9 @@ class LayoutWindowTest {
       run(id);
     }
     run(CommandId.SHOW_WEEK);
-    HeadlessFx.waitUntil("week", () -> scene.lookup(".time-grid") != null);
+    // The week goes along lines in the layout with tabs.
+    String week = layout == Layout.JOURNAL ? ".week-lines" : ".time-grid";
+    HeadlessFx.waitUntil("week", () -> scene.lookup(week) != null && workbench.isComplete());
     if (layout == Layout.PLANNER) {
       awaitList(workbench.column().page().list());
     }

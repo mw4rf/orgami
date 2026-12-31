@@ -104,6 +104,9 @@ class CommandsTest {
           CommandId.TOGGLE_CLOSED_ENTRIES,
           CommandId.TOGGLE_ENTRIES_COLUMN,
           CommandId.TOGGLE_IMAGES,
+          CommandId.ZOOM_IN,
+          CommandId.ZOOM_OUT,
+          CommandId.RESET_ZOOM,
           CommandId.SHOW_JOURNAL,
           CommandId.SHOW_AGENDA,
           CommandId.SHOW_WIKI);

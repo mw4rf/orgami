@@ -31,6 +31,7 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.InterfacePreferences;
 
 /** The window on the files of a {@link TestWorkspace}, for tests of entries and properties. */
 final class EntryWindow {
@@ -93,7 +94,7 @@ final class EntryWindow {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              TestWorkspace.PANES,
+              files.layout.map(InterfacePreferences.DEFAULTS::with).orElse(TestWorkspace.PANES),
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

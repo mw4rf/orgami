@@ -297,11 +297,13 @@ class JournalLayoutTest {
     run(CommandId.SHOW_AGENDA);
     awaitCalendar(Period.Kind.WEEK);
     assertEquals(List.of("Agenda"), current());
-    assertEquals("", text(".status-file"));
+    // The panel under the week has the note of the day.
+    assertEquals("2026-12-02.org", text(".status-file"));
 
     run(CommandId.SHOW_MONTH);
     awaitCalendar(Period.Kind.MONTH);
     assertEquals(List.of("Agenda"), current());
+    assertEquals("", text(".status-file"));
 
     run(CommandId.SHOW_WIKI);
     assertEquals(List.of("Wiki"), current());
