@@ -135,7 +135,7 @@ public record TimeGridRequest(
 
     Sorter(Messages messages, EntryColors colors, int defaultLength, List<AgendaItem> reasons) {
       this.messages = messages;
-      this.items = new CalendarItems(messages, colors, today);
+      this.items = new CalendarItems(messages, colors, today, preferences.calendar().entries());
       this.defaultLength = defaultLength;
       this.reasons = reasons;
       this.words = new DateWords(messages, today);

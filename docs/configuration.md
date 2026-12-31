@@ -410,8 +410,8 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `calendar.hidden_calendars` | list of names, `[]` | Never the events of these calendars |
 | `calendar.all_day_events` | true or false, `true` | Show the events that last whole days |
 | `calendar.events_in_lists` | true or false, `true` | Show the events in the lists of days too, not only in the calendar. So do the days of `agenda.holiday` |
-| `calendar.default_view` | `"day"`, `"days"`, `"week"`, `"month"`, `"year"` or `"list"`, `"week"` | What the calendar shows as long as nothing was shown before. `"days"` is the view of `calendar.days_count` |
-| `calendar.reopen_at` | `"same-day"`, `"today"` or `"last"`, `"same-day"` | The date shown when the calendar comes back. `"same-day"`: the one that was shown, but today if that was the today of another day. `"today"`: always today. `"last"`: always the one that was shown. The journal layout always starts at today |
+| `calendar.default_view` | `"day"`, `"days"`, `"week"`, `"month"`, `"year"` or `"list"`, `"week"` | What the calendar shows as long as nothing was shown before. If the key is in the file, a window without a past opens on the calendar with this view, and `agenda.default_span` does not count. `"days"` is the view of `calendar.days_count` |
+| `calendar.reopen_at` | `"same-day"`, `"today"` or `"last"`, `"same-day"` | The date of the calendar when the window opens again. `"same-day"`: the one that was shown, but today if that was the today of another day. `"today"`: always today. `"last"`: always the one that was shown. The journal layout always starts at today |
 | `calendar.days_count` | 2 to 6, `3` | How many days the view of a few days has. Its command has this number in its name |
 | `calendar.plan_query` | query, `"todo:active and sched:none"` | The entries that the column beside the calendar offers first, to be dragged to a date |
 | `calendar.note_line` | true or false, `true` | Show the line of the note of the day, week, month or year in the calendar |

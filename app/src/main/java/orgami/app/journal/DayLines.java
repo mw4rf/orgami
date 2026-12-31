@@ -106,7 +106,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
    * Evaluates the agenda of a day. Not on the JavaFX Application Thread.
    *
    * @param request that of the list of the day
-   * @param events those of the day
+   * @param events those of the day, which are left out if the preferences want none in lists
    */
   public static DayLines of(ListPage.Request request, List<SystemEvent> events, Messages messages) {
     Background.requireBackground();
@@ -139,7 +139,9 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
                 request.day(),
                 messages,
                 request.today())
-            .in(new AgendaList(List.of()), events)
+            .in(
+                new AgendaList(List.of()),
+                request.preferences().calendar().eventsInLists() ? events : List.of())
             .items()) {
       if (item instanceof EventRow row) {
         timed.add(new EventLine(row, start(row.event(), request.day())));

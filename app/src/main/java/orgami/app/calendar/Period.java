@@ -12,16 +12,19 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.CalendarPreferences;
 
 /**
  * The days that a calendar shows as a whole.
  *
  * @param first the first of them, without those that a month shows of its neighbours
+ * @param days how many there are if the kind is {@link Kind#THREE_DAYS}, whatever its name says
  */
-public record Period(Kind kind, LocalDate first) {
+public record Period(Kind kind, LocalDate first, int days) {
   /** How much a calendar shows. */
   public enum Kind {
     DAY,
+    /** Some days, as many as the preferences say: three if they say nothing. */
     THREE_DAYS,
     WEEK,
     MONTH,
@@ -37,8 +40,10 @@ public record Period(Kind kind, LocalDate first) {
     /**
      * Returns how the calendar shows a span of the preferences: the shortest period that holds as
      * many days, as it has not all those of Org.
+     *
+     * @param days how many {@link #THREE_DAYS} are
      */
-    public static Kind of(AgendaPreferences.Span span) {
+    public static Kind of(AgendaPreferences.Span span, int days) {
       return switch (span) {
         case NamedSpan.DAY -> DAY;
         case NamedSpan.WEEK -> WEEK;
@@ -47,7 +52,19 @@ public record Period(Kind kind, LocalDate first) {
         case AgendaPreferences.Days(int count) ->
             count == 1
                 ? DAY
-                : count <= 3 ? THREE_DAYS : count <= 7 ? WEEK : count <= 31 ? MONTH : YEAR;
+                : count <= days ? THREE_DAYS : count <= 7 ? WEEK : count <= 31 ? MONTH : YEAR;
+      };
+    }
+
+    /** Returns the kind of a view of the preferences. */
+    public static Kind of(CalendarPreferences.View view) {
+      return switch (view) {
+        case DAY -> DAY;
+        case DAYS -> THREE_DAYS;
+        case WEEK -> WEEK;
+        case MONTH -> MONTH;
+        case YEAR -> YEAR;
+        case LIST -> LIST;
       };
     }
 
@@ -56,8 +73,12 @@ public record Period(Kind kind, LocalDate first) {
     }
   }
 
-  /** Returns the period of a day; three days begin with it. */
-  public static Period of(Kind kind, LocalDate day, DayOfWeek weekStart) {
+  /**
+   * Returns the period of a day; some days begin with it.
+   *
+   * @param days how many {@link Kind#THREE_DAYS} are
+   */
+  public static Period of(Kind kind, LocalDate day, DayOfWeek weekStart, int days) {
     return new Period(
         kind,
         switch (kind) {
@@ -65,14 +86,15 @@ public record Period(Kind kind, LocalDate first) {
           case WEEK -> day.with(TemporalAdjusters.previousOrSame(weekStart));
           case MONTH -> day.withDayOfMonth(1);
           case YEAR -> day.withDayOfYear(1);
-        });
+        },
+        days);
   }
 
   /** Returns the first day of the period that comes so many periods later. */
   private LocalDate later(int periods) {
     return switch (kind) {
       case DAY -> first.plusDays(periods);
-      case THREE_DAYS -> first.plusDays(3L * periods);
+      case THREE_DAYS -> first.plusDays((long) days * periods);
       case WEEK, LIST -> first.plusWeeks(periods);
       case MONTH -> first.plusMonths(periods);
       case YEAR -> first.plusYears(periods);
@@ -81,7 +103,7 @@ public record Period(Kind kind, LocalDate first) {
 
   /** Returns the period that comes so many periods later, or before. */
   public Period plus(int periods) {
-    return new Period(kind, later(periods));
+    return new Period(kind, later(periods), days);
   }
 
   public LocalDate last() {

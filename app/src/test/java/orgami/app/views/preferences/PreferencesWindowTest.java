@@ -344,7 +344,9 @@ class PreferencesWindowTest {
       settle();
     } else {
       HeadlessFx.run(editor::chooseOther);
-      write(editor.other().orElseThrow(), value.toString().replaceFirst("^property:", ""));
+      String text =
+          value instanceof List<?> list ? asText(list).replace('\n', ' ') : value.toString();
+      write(editor.other().orElseThrow(), text.replaceFirst("^property:", ""));
     }
   }
 
@@ -368,7 +370,8 @@ class PreferencesWindowTest {
           boolean wanted =
               value instanceof Boolean flag
                   ? flag
-                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, word.toString()));
+                  : ((List<?>) value)
+                      .stream().anyMatch(word -> isBoxOf(box, path, word.toString()));
           HeadlessFx.run(() -> {
             if (box.isSelected() != wanted) {
               box.fire();
@@ -421,9 +424,10 @@ class PreferencesWindowTest {
     }
   }
 
-  private static boolean isBoxOf(CheckBox box, String word) {
+  private static boolean isBoxOf(CheckBox box, PreferencePath path, String word) {
+    String set = path.toString().equals("calendar.entries.show") ? "entry-detail" : "log-mode";
     return box.getText()
-        .equals(Messages.load(Language.ENGLISH).text("preferences.choice.log-mode." + word));
+        .equals(Messages.load(Language.ENGLISH).text("preferences.choice." + set + "." + word));
   }
 
   private static String asText(Object value) {

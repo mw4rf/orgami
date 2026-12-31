@@ -28,6 +28,19 @@
     -fx-background-color: -og-line, -og-window;
 }
 
+/* Where the days of other months are left out, the last ones close the grid */
+.month-cell:last-below {
+    -fx-background-insets: 0, 1px 0 1px 1px;
+}
+
+.month-cell:last-right {
+    -fx-background-insets: 0, 1px 1px 0 1px;
+}
+
+.month-cell:last-right:last-below {
+    -fx-background-insets: 0, 1px;
+}
+
 .cell-number {
     -fx-text-fill: -og-text;
     -fx-padding: 0 6px 0 6px;

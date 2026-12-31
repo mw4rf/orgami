@@ -16,36 +16,23 @@ import orgami.app.model.RowIntent;
 import orgami.app.model.ViewNames;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
+import orgami.engine.preferences.CalendarPreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 import orgami.engine.view.Views;
 
 /**
  * A list beside the calendar, whose entries are dragged onto it: the open tasks that no date is
- * planned for, or a view of the sidebar chosen in the menu at the top. Used on the JavaFX
- * Application Thread.
+ * planned for or what the preferences have in their place, or a view of the sidebar chosen in the
+ * menu at the top. Used on the JavaFX Application Thread.
  */
 public final class EntriesColumn {
-  private static final ViewPreferences UNSCHEDULED =
-      new ViewPreferences(
-          "unscheduled",
-          Optional.empty(),
-          List.of(
-              new ViewPreferences.Block(
-                  "",
-                  "todo:active and sched:none",
-                  Optional.empty(),
-                  NamedGroup.NONE,
-                  List.of(),
-                  List.of(),
-                  Optional.empty())));
-
   private final Messages messages;
   private final ChoiceButton menu;
   private final ListPage page;
   private final VBox node;
 
-  /** The name of the view that is shown; empty for the tasks without a date. */
+  /** The name of the view that is shown; empty for what is to be planned. */
   private Optional<String> chosen = Optional.empty();
 
   private Filter filter = Filter.NONE;
@@ -90,7 +77,13 @@ public final class EntriesColumn {
     Optional<ViewPreferences> view =
         chosen.flatMap(name -> views.stream().filter(one -> one.name().equals(name)).findFirst());
     chosen = view.map(ViewPreferences::name);
-    String first = messages.text("calendar.column.unscheduled");
+    String query = state.preferences().calendar().planQuery();
+    // The name says what the entries are only as long as it is known.
+    String first =
+        messages.text(
+            query.equals(CalendarPreferences.DEFAULTS.planQuery())
+                ? "calendar.column.unscheduled"
+                : "calendar.column.to-plan");
     List<Choice> choices = new ArrayList<>();
     choices.add(new Choice(first, view.isEmpty(), () -> choose(Optional.empty())));
     views.stream()
@@ -101,7 +94,23 @@ public final class EntriesColumn {
                 () -> choose(Optional.of(one.name()))))
         .forEach(choices::add);
     menu.show(view.map(this::name).orElse(first), choices);
-    page.show(ListPage.Request.of(view.orElse(UNSCHEDULED), filter, state));
+    page.show(ListPage.Request.of(view.orElseGet(() -> toPlan(query)), filter, state));
+  }
+
+  /** Returns the view of the entries that wait for a date. */
+  private static ViewPreferences toPlan(String query) {
+    return new ViewPreferences(
+        "to-plan",
+        Optional.empty(),
+        List.of(
+            new ViewPreferences.Block(
+                "",
+                query,
+                Optional.empty(),
+                NamedGroup.NONE,
+                List.of(),
+                List.of(),
+                Optional.empty())));
   }
 
   private String name(ViewPreferences view) {

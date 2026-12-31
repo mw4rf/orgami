@@ -813,7 +813,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
 
   /** The place of a bar says its time; on today it is said, without its end. */
   private String time(int day, DayPart<GridItem> part) {
-    return model.days().get(day).date().equals(model.today())
+    return part.key().showsTime()
+            && model.days().get(day).date().equals(model.today())
             && !part.continuesBefore()
             && part.start() < DayPart.DAY_MINUTES
         ? time(part.start())

@@ -84,6 +84,8 @@ final class SystemEventActions implements EventSource {
   private int request;
 
   private List<String> calendars = List.of();
+  private List<String> hiddenCalendars = List.of();
+  private boolean allDayEvents = true;
 
   /** Those of the preferences, which are shown whether or not the events are. */
   private List<Holiday> holidays = List.of();
@@ -191,6 +193,8 @@ final class SystemEventActions implements EventSource {
     started = true;
     wished = wish.systemEvents();
     calendars = wish.systemCalendars();
+    hiddenCalendars = wish.hiddenCalendars();
+    allDayEvents = wish.allDayEvents();
     // A dry run writes nothing, and without the record of a trial the system is not called.
     boolean on = wished && !after.preferences().safety().dryRun();
     boolean hadFiles = files.isOn();
@@ -397,6 +401,8 @@ final class SystemEventActions implements EventSource {
     if (!calendars.isEmpty()) {
       events.removeIf(event -> !calendars.contains(event.calendar()));
     }
+    events.removeIf(
+        event -> hiddenCalendars.contains(event.calendar()) || event.allDay() && !allDayEvents);
     return events;
   }
 

@@ -1,5 +1,6 @@
 package orgami.app.calendar;
 
+import java.util.Optional;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
@@ -9,6 +10,7 @@ import javafx.scene.layout.Region;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.theme.Tint;
+import orgami.engine.preferences.CalendarEntries.DoneLook;
 
 /**
  * An entry in a calendar: its keyword, time and title on the colour of its category. It shows one
@@ -21,6 +23,7 @@ import orgami.app.theme.Tint;
  */
 final class EntryChip extends Region {
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
+  private static final PseudoClass STRUCK = PseudoClass.getPseudoClass("struck");
   private static final PseudoClass BLOCKED = PseudoClass.getPseudoClass("blocked");
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
   private static final PseudoClass DEADLINE = PseudoClass.getPseudoClass("deadline");
@@ -161,7 +164,9 @@ final class EntryChip extends Region {
     before = continuesBefore;
     after = continuesAfter;
     pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
-    pseudoClassStateChanged(DONE, value.keyword().filter(KeywordMark::done).isPresent());
+    Optional<DoneLook> done = value.doneLook();
+    pseudoClassStateChanged(DONE, done.filter(DoneLook.DIM::equals).isPresent());
+    pseudoClassStateChanged(STRUCK, done.filter(DoneLook.STRIKE::equals).isPresent());
     pseudoClassStateChanged(BLOCKED, value.isBlocked());
     pseudoClassStateChanged(SYSTEM_EVENT, value.event().isPresent());
     pseudoClassStateChanged(REPEAT, value.isRepeat());
@@ -169,9 +174,9 @@ final class EntryChip extends Region {
     pseudoClassStateChanged(BEFORE, before);
     pseudoClassStateChanged(AFTER, after);
     value.tint().apply(this);
-    keyword.setText(value.keyword().map(KeywordMark::word).orElse(""));
+    keyword.setText(value.shownKeyword().map(KeywordMark::word).orElse(""));
     value.keyword().ifPresent(mark -> mark.tint().apply(keyword));
-    time.setText(value.time());
+    time.setText(value.shownTime());
     title.setText(value.title());
     if (before && arrowBefore == null) {
       arrowBefore = arrow("chip-arrow-before");

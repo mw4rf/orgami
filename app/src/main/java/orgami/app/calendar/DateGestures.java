@@ -473,6 +473,7 @@ final class DateGestures {
       MonthGridModel value, EntryMatches matches, Optional<GridItem> selected) {
     List<GridDay> days =
         value.days().stream()
+            .filter(day -> value.isShown(day.date()))
             .map(day ->
                 new GridDay(
                     day.date(),

@@ -14,8 +14,9 @@ import orgami.engine.preferences.Preferences;
 /**
  * What a month shows. Immutable, and made in the background by a {@link MonthGridRequest}.
  *
- * @param days six weeks, the first of which has the first day of the month; none before the first
- *     model is there
+ * @param days whole weeks, the first of which has the first day of the month: six, or as many as
+ *     the month needs if the preferences want no more; none before the first model is there. Those
+ *     of other months are there too, without an entry if they are not {@link #isShown shown}
  * @param rows every entry of the days, for {@link orgami.app.model.EntryMatches#between}
  * @param today the day that is marked as such
  * @param look the preferences that say how the month looks, and what the mouse does there
@@ -31,7 +32,7 @@ public record MonthGridModel(
     }
   }
 
-  /** Always, so that a week has the same height in every month. */
+  /** The most weeks, always shown by default, so that one has the same height in every month. */
   public static final int WEEKS = 6;
 
   /** A grid without a day. */
@@ -48,10 +49,20 @@ public record MonthGridModel(
     this(month, days, rows, today, Look.DEFAULTS);
   }
 
-  /** Returns the place of a day, or -1. */
+  /** Returns the place of a day among the days, or -1 if it is not shown. */
   int indexOf(LocalDate day) {
     long index = days.isEmpty() ? -1 : day.toEpochDay() - days.getFirst().date().toEpochDay();
-    return index >= 0 && index < days.size() ? (int) index : -1;
+    return index >= 0 && index < days.size() && isShown(day) ? (int) index : -1;
+  }
+
+  /** Whether a day has a cell, if it is one of the days: one of another month may have none. */
+  boolean isShown(LocalDate day) {
+    return isInMonth(day) || look.month().otherMonths() == CalendarMonth.OtherMonths.PALE;
+  }
+
+  /** Returns how many weeks there are. */
+  int weeks() {
+    return days.size() / 7;
   }
 
   boolean isInMonth(LocalDate day) {

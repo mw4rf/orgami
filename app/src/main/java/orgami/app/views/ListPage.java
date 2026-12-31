@@ -253,7 +253,11 @@ public final class ListPage {
     EventRows eventRows =
         new EventRows(view, wanted.preferences().agenda(), wanted.day(), messages, wanted.today());
     List<SystemEvent> shownEvents =
-        eventRows.days().map(days -> events.between(days.first(), days.last())).orElse(List.of());
+        eventRows
+            .days()
+            .filter(_ -> wanted.preferences().calendar().eventsInLists())
+            .map(days -> events.between(days.first(), days.last()))
+            .orElse(List.of());
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
         () -> {
