@@ -33,6 +33,7 @@ agenda.skip_timestamp_if_done = "x" | 1:33: agenda.skip_timestamp_if_done: expec
 [tags]/persistent = "a"             | 2:14: tags.persistent: expected an array, found the text "a"
 [tags]/persistent = ["a", 2]        | 2:20: tags.persistent[1]: expected a tag: letters, digits, _, @, # or %, found 2
 [git]/repository = 1                | 2:14: git.repository: expected a text that is not empty, found 1
+ui.palette = 1                      | 1:14: ui.palette: expected a text, found 1
 shortcuts.a = 1                     | 1:15: shortcuts.a: expected a text, found 1
 [ui]/theme = {}                     | 2:9: ui.theme: expected "system", "light" or "dark", found a table
 """)
@@ -81,7 +82,6 @@ ui.sidebar.notes = "x"              | 1:20: ui.sidebar.notes: expected "tree" or
 ui.sidebar.groups = ["tags", "Tags"] | 1:30: ui.sidebar.groups[1]: expected "views", "pinned", "recent", "files", "notes", "categories" or "tags", found the text "Tags"
 ui.sidebar.groups = ["tags", "views", "tags"] | 1:39: ui.sidebar.groups[2]: the group "tags" is named twice
 ui.language = "x"                   | 1:15: ui.language: expected "system", "fr" or "en", found the text "x"
-ui.palette = 1                      | 1:14: ui.palette: expected a text, found the integer 1
 ui.layout = "x"                     | 1:13: ui.layout: expected "journal", "panes", "focus", "planner" or "strip", found the text "x"
 ui.strip.side = "x"                 | 1:17: ui.strip.side: expected "right" or "left", found the text "x"
 ui.strip.on_top = "x"               | 1:19: ui.strip.on_top: expected true or false, found the text "x"
