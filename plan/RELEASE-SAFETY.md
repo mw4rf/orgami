@@ -51,8 +51,16 @@ What the runs do not show: an installation, an upgrade or a removal of a package
 on a lit screen, its look, input methods, screen readers and the tray; a power cut; FAT and
 exFAT volumes; a file held open by Emacs or a scanner, which is refused at once and never
 tried again (`SAFETY.md` §1). The move by one pixel of the calendar on Windows came now and
-then (runs 52745727032 and 52806645943): its likely cause is fixed (`480a3ec0`), and one
-green run does not prove it.
+then (runs 52745727032, 52806645943 and 52963801761, where it stayed after a layout). Its
+cause, measured on macOS and inferred for Windows: a button that shows an icon only still
+counts the line of its hidden text in its least height, and JavaFX does not give that line
+the same height each time, so the header of the window was 47 or 48 high. Since the run
+52963801761 the icon buttons of the header, of the small month and of the day's note are as
+high as their icon, and the note of the day no longer gives way before its buttons in a
+short window; three more faults of the lead (54 in all) were planted there: two are caught,
+and the third showed a line that was not needed, which was removed. The next run on Windows
+says whether that was all; the buttons of the journal layout that are built the same way are
+M12's.
 
 Open after the run 52947716669, for whoever works on these parts next. (1) The write refused
 with `FILE_IN_USE` in `StructureActionsTest.onlyHalfIsUndone` was most likely the test's own
