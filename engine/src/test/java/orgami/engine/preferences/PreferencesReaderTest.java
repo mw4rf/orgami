@@ -839,4 +839,17 @@ class PreferencesReaderTest {
     assertEquals(List.of(), none.linked());
     assertEquals(Optional.empty(), none.underWay());
   }
+
+  @Test
+  void theChangesOfADayAreListedOnlyWhereTheUserSaysSo() {
+    assertEquals(
+        List.of(
+            JournalPreferences.Linked.LINKS,
+            JournalPreferences.Linked.DATES,
+            JournalPreferences.Linked.MENTIONS),
+        journal("").linked());
+    assertEquals(
+        List.of(JournalPreferences.Linked.CHANGES, JournalPreferences.Linked.DATES),
+        journal("ui.journal.linked = [\"changes\", \"dates\"]\n").linked());
+  }
 }

@@ -15,7 +15,8 @@ import java.util.Optional;
  * @param scheduledBeforeDeadline where an open entry is whose scheduled date is past and whose
  *     deadline is to come
  * @param done what {@link NamedPart#DONE} lists, each at most once; nothing for no such part
- * @param linked what is listed under the note as linked to the day, each at most once
+ * @param linked what is listed under the note as linked to the day, each at most once; {@link
+ *     Linked#CHANGES} has a list of its own there, which the default leaves out
  * @param onThisDay whether the notes of the same day of earlier years are listed under the note
  * @param streamOrder the order of the days in a row
  */
@@ -35,7 +36,7 @@ public record JournalPreferences(
           Optional.empty(),
           ScheduledBeforeDeadline.UNDER_WAY,
           List.of(Done.values()),
-          List.of(Linked.values()),
+          List.of(Linked.LINKS, Linked.DATES, Linked.MENTIONS),
           true,
           StreamOrder.NEWEST_FIRST);
 
@@ -183,7 +184,9 @@ public record JournalPreferences(
     /** An inactive date of the day in the text. */
     DATES("dates"),
     /** The name of the note without a link. */
-    MENTIONS("mentions");
+    MENTIONS("mentions"),
+    /** A commit of the day: the notes that it changed and the entries that were done. */
+    CHANGES("changes");
 
     private final String word;
 

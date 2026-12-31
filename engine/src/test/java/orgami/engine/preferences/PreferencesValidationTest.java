@@ -445,7 +445,7 @@ calendar.weekend_days = ["sunday", "sun", "sunday"] | 1:36: calendar.weekend_day
 ui.header_views = ["Day"]           | 1:20: ui.header_views[0]: expected "day", "week", "month", "year", "list" or "day-note", found the text "Day", ignored
 ui.status_items = ["safety"]        | 1:20: ui.status_items[0]: expected "file", "counts", "clock", "sync", "text-state" or "zoom", found the text "safety", ignored
 ui.journal.done = ["clock", "x", "clock"] | 1:29: ui.journal.done[1]: expected "closed", "clock", "state" or "note", found the text "x", ignored; 1:34: ui.journal.done[2]: "clock" is in the list already, ignored
-ui.journal.linked = ["x"]           | 1:22: ui.journal.linked[0]: expected "links", "dates" or "mentions", found the text "x", ignored
+ui.journal.linked = ["x"]           | 1:22: ui.journal.linked[0]: expected "links", "dates", "mentions" or "changes", found the text "x", ignored
 [[property]]/key = "Mood"/[notes.daily]/properties = ["mood", "Mood"] | 4:23: notes.daily.properties[1]: "Mood" is in the list already, ignored
 ui.sidebar.month_marks = [1]        | 1:27: ui.sidebar.month_marks[0]: expected "entries" or "notes", found 1, ignored
 ui.inspector.sections = ["title"]   | 1:26: ui.inspector.sections[0]: expected "state", "priority", "tags", "dates", "properties", "clock", "links", "log", "place" or "source", found the text "title", ignored
