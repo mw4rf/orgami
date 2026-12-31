@@ -14,7 +14,6 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import orgami.app.i18n.Messages;
-import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
 import orgami.app.model.SignWords;
 import orgami.app.session.SessionState;
@@ -75,13 +74,14 @@ final class DayHead extends Region {
     this.title.getStyleClass().add("stream-day-title");
     this.title.setWrapText(true);
     this.title.setVisible(!title.isEmpty());
-    List<String> shown = new ArrayList<>();
-    List<String> said = new ArrayList<>();
-    summary.ifPresent(value -> count(messages, state, value, shown, said));
-    count.setText(String.join(" · ", shown));
-    count.setAccessibleText(String.join(", ", said));
+    DaySummary counted =
+        summary
+            .map(value ->
+                DaySummary.of(
+                    value, new SignWords(messages, state.preferences(), state.today()), messages))
+            .orElse(DaySummary.NONE);
+    counted.showIn(count);
     count.getStyleClass().add("stream-day-count");
-    count.setVisible(!shown.isEmpty());
     getChildren().addAll(date, count, this.title);
     if (writable) {
       pencil = new StackPane(Icon.PENCIL.node());
@@ -99,27 +99,9 @@ final class DayHead extends Region {
     }
     setAccessibleRole(AccessibleRole.LIST_ITEM);
     setAccessibleText(
-        Stream.concat(Stream.of(names.getFirst(), title), said.stream())
+        Stream.of(names.getFirst(), title, counted.said())
             .filter(one -> !one.isEmpty())
             .collect(Collectors.joining(", ")));
-  }
-
-  /** As the head of the column of a day says it. */
-  private static void count(
-      Messages messages, SessionState state, Summary value, List<String> shown, List<String> said) {
-    if (value.tasks() > 0) {
-      String done =
-          messages.text(
-              "journal.summary.done", messages.whole(value.done()), messages.whole(value.tasks()));
-      shown.add(done);
-      said.add(done);
-    }
-    if (value.clockedMinutes() > 0) {
-      long minutes = value.clockedMinutes();
-      SignWords words = new SignWords(messages, state.preferences(), state.today());
-      shown.add(messages.text("journal.summary.clocked", words.duration(minutes)));
-      said.add(messages.text("journal.summary.clocked", ClockWords.spoken(messages, minutes)));
-    }
   }
 
   /** What the keyboard goes to: the date. Enter there is the pencil. */
