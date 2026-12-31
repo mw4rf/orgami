@@ -207,7 +207,7 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | Key | Type and default | Effect |
 |---|---|---|
 | `agenda.deadline_warning_days` | whole number, `14` | How many days before it a deadline is announced. `0`: never. `-5`: five days for all, whatever a deadline says itself |
-| `agenda.deadline_past_days` | whole number from 0 to 10000, `10000` | How many days after its date a deadline that is not met stays in the agenda of today. `0`: until the evening of its day |
+| `agenda.deadline_past_days` | whole number from 0 to 10000, `10000` | How many days after its date a deadline that is not met stays in the agenda of today. `0`: until the end of its day |
 | `agenda.scheduled_past_days` | whole number from 0 to 10000, `10000` | How many days after its scheduled date an open task stays in the agenda of today. As in Org, its repeats further than that from the written date are listed no longer: they leave the lists of days, the calendar and the reminders |
 | `agenda.future_repeats` | true, `"next"` or false, `true` | Which repeats after today are in the lists of days, the calendar and the dots of the small month: all, the next one, none. The date written in the file always is. The reminders keep every repeat |
 | `agenda.skip_scheduled_if_deadline_is_shown` | false, true or `"not-today"`, `false` | Leave out the scheduled date of a task on a day that has its deadline: never, always, or only if the scheduled date is before today. In the lists of days, a deadline that is announced or late counts too; in the calendar only one that it shows. Habits stay, and the reminders keep both dates |
