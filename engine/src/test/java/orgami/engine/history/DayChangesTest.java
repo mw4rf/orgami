@@ -1,6 +1,7 @@
 package orgami.engine.history;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.engine.history.VersionsStory.at;
 import static orgami.engine.history.VersionsStory.write;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import orgami.engine.git.GitException;
 import orgami.engine.history.DayChanges.DoneEntry;
 
 class DayChangesTest {
@@ -116,6 +118,44 @@ class DayChangesTest {
     assertEquals(new NotePlace.InCommit(two, "agenda.org"), inTheEast.before());
     assertEquals(new NotePlace.InCommit(last, "agenda.org"), note(day(6), "agenda.org").before());
     assertEquals(List.of("Rest"), done(day(6)));
+  }
+
+  /** What was deleted is the note as it was then, not as the day began. */
+  @Test
+  void theLastVersionOfADeletedNoteIsTheOneThatWasDeleted() throws Exception {
+    write(here, "agenda.org", "* DONE Buy seeds\n");
+    String changed = story.commit(here, at(5, 8), "changed");
+    write(here, "notes/other.org", "* Other\n");
+    String between = story.commit(here, at(5, 9), "another note");
+    Files.delete(here.resolve("agenda.org"));
+    story.commit(here, at(5, 10), "deleted");
+
+    DayChanges day = day(5);
+    ChangedNote agenda = note(day, "agenda.org");
+    assertEquals(ChangedNote.Kind.DELETED, agenda.kind());
+    assertEquals(new NotePlace.InCommit(story.id(12), "agenda.org"), agenda.before());
+    assertEquals(new NotePlace.InCommit(between, "agenda.org"), day.last(agenda));
+    assertEquals(
+        story.git(here, "rev-parse", changed + ":agenda.org"),
+        story.git(here, "rev-parse", between + ":agenda.org"));
+    ChangedNote other = note(day, "other.org");
+    assertEquals(other.after(), day.last(other));
+  }
+
+  @Test
+  void theSearchForTheCommitsCanBeEnded() throws Exception {
+    GitException ended =
+        assertThrows(
+            GitException.class,
+            () ->
+                DayChanges.of(
+                    story.open(here),
+                    VersionsStory.FIRST_DAY,
+                    ZoneOffset.UTC,
+                    VersionsStory.workspace(here),
+                    VersionsStory.settings(),
+                    Runnable::run));
+    assertEquals(GitException.Kind.INTERRUPTED, ended.kind());
   }
 
   @Test

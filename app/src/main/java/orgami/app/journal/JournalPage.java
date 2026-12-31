@@ -26,6 +26,7 @@ import javafx.scene.text.Text;
 import orgami.app.calendar.DayMarker;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.history.ChangedThatDay;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.model.EntryMatches;
@@ -148,6 +149,9 @@ public final class JournalPage extends Region implements PaneHost {
 
   private final DayNoteText note;
   private final Supplier<LocalDateTime> clock;
+
+  /** What is under the note of the day; null if nothing is. */
+  private ChangedThatDay changes;
 
   /** For the size of the text. */
   private final Text unit = new Text(" ");
@@ -394,6 +398,19 @@ public final class JournalPage extends Region implements PaneHost {
     requestLayout();
   }
 
+  /** Puts what was changed on the day under its note. */
+  public void setChanges(ChangedThatDay value) {
+    changes = value;
+    pane.setBelowAll(value);
+    // Nothing is read for a day that is not in sight.
+    sceneProperty()
+        .addListener((_, _, scene) -> {
+          if (scene == null) {
+            changes.showNothing();
+          }
+        });
+  }
+
   // --- What is shown ---------------------------------------------------------
 
   /**
@@ -427,6 +444,19 @@ public final class JournalPage extends Region implements PaneHost {
       load();
     }
     editor.ifPresentOrElse(node -> pane.showEditor(node, state), this::showText);
+    showChanges();
+  }
+
+  /** What was changed on the day is under its note, and not under the page of a line. */
+  private void showChanges() {
+    if (changes == null) {
+      return;
+    }
+    if (selected.isEmpty()) {
+      changes.show(asked.day(), asked.state());
+    } else {
+      changes.showNothing();
+    }
   }
 
   @Override
@@ -719,6 +749,7 @@ public final class JournalPage extends Region implements PaneHost {
     onSelected = there;
     otherwise = missing;
     showText();
+    showChanges();
     if (!busy) {
       shown.get().ifPresent(this::show);
     }

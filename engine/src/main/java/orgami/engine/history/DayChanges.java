@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import orgami.engine.git.Change;
 import orgami.engine.git.Commit;
 import orgami.engine.git.CommitChanges;
@@ -64,9 +65,14 @@ public final class DayChanges {
   private final List<ChangedNote> notes;
   private final List<DoneEntry> done;
 
-  private DayChanges(List<ChangedNote> notes, List<DoneEntry> done) {
+  /** The last version of each note that was deleted. */
+  private final Map<ChangedNote, NotePlace> deleted;
+
+  private DayChanges(
+      List<ChangedNote> notes, List<DoneEntry> done, Map<ChangedNote, NotePlace> deleted) {
     this.notes = List.copyOf(notes);
     this.done = List.copyOf(done);
+    this.deleted = Map.copyOf(deleted);
   }
 
   /** Reads the commits whose {@link Commit#instant} is on a day, in a zone. */
@@ -77,10 +83,28 @@ public final class DayChanges {
       WorkspaceSettings workspace,
       SettingsReader settings)
       throws GitException {
+    return of(repository, day, zone, workspace, settings, _ -> {});
+  }
+
+  /**
+   * Does the same for a caller that may want no answer any more.
+   *
+   * @param ending gets what ends the search for the commits, before it begins; any thread may run
+   *     it. The rest is ended by {@link Repository#close}. Either way this method then throws
+   */
+  public static DayChanges of(
+      Repository repository,
+      LocalDate day,
+      ZoneId zone,
+      WorkspaceSettings workspace,
+      SettingsReader settings,
+      Consumer<Runnable> ending)
+      throws GitException {
     Instant from = day.atStartOfDay(zone).toInstant();
     Instant to = day.plusDays(1).atStartOfDay(zone).toInstant();
     List<CommitChanges> commits;
     try (Listing<CommitChanges> listing = repository.between(from, to)) {
+      ending.accept(listing::close);
       commits = listing.rest();
     }
     Map<String, Commit> ofDay = new HashMap<>();
@@ -89,6 +113,7 @@ public final class DayChanges {
     WorkspaceFiles files = new WorkspaceFiles(repository.top(), repository.top(), workspace);
     List<ChangedNote> notes = new ArrayList<>();
     List<DoneEntry> done = new ArrayList<>();
+    Map<ChangedNote, NotePlace> deleted = new HashMap<>();
     for (List<Step> steps : byNote(commits)) {
       boolean listed = false;
       Set<String> titles = new HashSet<>();
@@ -104,6 +129,12 @@ public final class DayChanges {
         }
         if (!listed) {
           notes.add(note.get());
+          if (note.get().kind() == ChangedNote.Kind.DELETED) {
+            Step last = strand.getFirst();
+            deleted.put(
+                note.get(),
+                new NotePlace.InCommit(last.commit().parents().getFirst(), last.change().path()));
+          }
           listed = true;
         }
         if (comparison.isPresent()) {
@@ -119,7 +150,7 @@ public final class DayChanges {
     notes.sort(Comparator.comparing(ChangedNote::file));
     // Stable: those of one note stay in its order.
     done.sort(Comparator.comparing(entry -> entry.note().file()));
-    return new DayChanges(notes, done);
+    return new DayChanges(notes, done, deleted);
   }
 
   /**
@@ -132,6 +163,15 @@ public final class DayChanges {
   /** Returns the entries note by note, in the order of each. */
   public List<DoneEntry> done() {
     return done;
+  }
+
+  /**
+   * Returns the last version that one of {@link #notes} had on the day: {@link ChangedNote#after},
+   * or, of a note that was deleted, the one that was deleted. That may be later than {@link
+   * ChangedNote#before}, as the note may have been changed first.
+   */
+  public NotePlace last(ChangedNote note) {
+    return deleted.getOrDefault(note, note.after());
   }
 
   public boolean isEmpty() {

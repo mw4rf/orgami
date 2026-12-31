@@ -725,6 +725,9 @@ public final class Workbench {
             journalOwner());
     window.journalPartsProperty().bind(journalPage.foldsProperty());
     journalPage.setEvents(systemEvents);
+    journalPage.setChanges(
+        new DayChangeActions(window, session, background, messages, links, notes, () -> state)
+            .part());
     this.wikiPage =
         new WikiPage(
             background, messages, window.commands(), paneOwner(), this::goToPlace, mentions::link);

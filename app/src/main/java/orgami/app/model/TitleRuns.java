@@ -61,7 +61,7 @@ public final class TitleRuns {
   }
 
   /** Returns the pieces of a text of its own. */
-  static List<TitleRun> of(String text) {
+  public static List<TitleRun> of(String text) {
     return of(SourceText.of(text), new Span(0, text.length()));
   }
 
