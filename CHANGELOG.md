@@ -49,6 +49,11 @@ New settings, by area. [Configuration](docs/configuration.md) has all of them:
 - **Reminders, menu bar, Git and exports.** The sound, the title and the number of notifications
   (`notifications`); what the menu bar lists (`menu_bar`); Sync without its pull or its push; the dates and the
   categories of the exported calendar (`ical`); the separator of the CSV files (`report`).
+- **Every day.** Quiet hours without reminders, and a reminder that comes back later (`notifications`); one-click
+  days where a date is chosen (`dates.shortcuts`); capitals and accents in a search (`search`); an alarm and
+  the text of the entries in the exported calendar (`ical`); the states that a clock gives when it starts and
+  stops, and a question when you quit with one running (`clock`); the recent headings kept after quitting
+  (`refile.remember_recent`).
 
 ### Changed
 
