@@ -3,7 +3,9 @@ package orgami.engine.preferences;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Section {@code dates}: how dates and times are shown and typed. Nothing here changes how a date
@@ -93,7 +95,7 @@ public record DatePreferences(
   public enum Shortcut implements PreferenceWord {
     TODAY("today"),
     TOMORROW("tomorrow"),
-    /** The next Saturday, today excepted. */
+    /** The next day that begins a weekend, today excepted. */
     WEEKEND("weekend"),
     /** The first day of the next week. */
     NEXT_WEEK("next-week"),
@@ -112,17 +114,24 @@ public record DatePreferences(
     }
 
     /**
-     * Returns the day that it stands for.
+     * Returns the day that it stands for; none for the weekend if no day, or every day, is of it.
      *
      * @param weekStart the first day of a week
+     * @param weekendDays the days of the weekend; one that follows a day that is not of it begins a
+     *     weekend
      */
-    public LocalDate day(LocalDate today, DayOfWeek weekStart) {
+    public Optional<LocalDate> day(
+        LocalDate today, DayOfWeek weekStart, List<DayOfWeek> weekendDays) {
       return switch (this) {
-        case TODAY -> today;
-        case TOMORROW -> today.plusDays(1);
-        case WEEKEND -> today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY));
-        case NEXT_WEEK -> today.with(TemporalAdjusters.next(weekStart));
-        case NEXT_MONTH -> today.with(TemporalAdjusters.firstDayOfNextMonth());
+        case TODAY -> Optional.of(today);
+        case TOMORROW -> Optional.of(today.plusDays(1));
+        case WEEKEND ->
+            weekendDays.stream()
+                .filter(day -> !weekendDays.contains(day.minus(1)))
+                .map(day -> today.with(TemporalAdjusters.next(day)))
+                .min(Comparator.naturalOrder());
+        case NEXT_WEEK -> Optional.of(today.with(TemporalAdjusters.next(weekStart)));
+        case NEXT_MONTH -> Optional.of(today.with(TemporalAdjusters.firstDayOfNextMonth()));
       };
     }
   }

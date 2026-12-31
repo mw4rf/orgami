@@ -749,6 +749,7 @@ class DatesTest {
                 window.overlay(),
                 today,
                 DayOfWeek.MONDAY,
+                List.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
                 DateTimePopover.Request.forNewEntry(
                     DateTimePopover.Kind.DEADLINE, "New entry", Optional.empty(), today),
                 answers::add)
@@ -803,6 +804,29 @@ class DatesTest {
     assertEquals("", fx(find(TextField.class, TYPED)::getText));
     HeadlessFx.run(button("popover.date.set")::fire);
     awaitFile("* TODO A\nSCHEDULED: <" + day + " 09:30>\n");
+  }
+
+  /** Today is a Thursday. */
+  @Test
+  void theWeekendIsThatOfTheCalendar() {
+    open(
+        "* TODO A\nSCHEDULED: <2024-05-01 Wed 09:30>\n",
+        SHORTCUTS + "calendar.weekend_days = [\"friday\", \"saturday\"]\n");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    HeadlessFx.run(button("popover.date.shortcut.weekend")::fire);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitFile("* TODO A\nSCHEDULED: <2024-03-01 Fri 09:30>\n");
+  }
+
+  @Test
+  void withoutAWeekendThereIsNoButtonForIt() {
+    open(SIMPLE, SHORTCUTS + "calendar.weekend_days = []\n");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(List.of("Start of next month", "Today", "Tomorrow", "Next week"), shortcuts());
   }
 
   /** The next popover follows the file of the preferences. */
