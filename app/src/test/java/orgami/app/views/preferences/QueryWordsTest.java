@@ -95,6 +95,8 @@ class QueryWordsTest {
           raccourci global = ui.global_capture_shortcut
           barre des menus = ui.menu_bar_item
           icône = ui.menu_bar_item
+          hamburger = ui.menu.form
+          masquer les menus = ui.menu.form
           notification = notifications.most_at_once, ui.notifications, notifications.show_title
           rappel = agenda.deadline_past_days
           alerte = agenda.deadline_warning_days
@@ -305,6 +307,8 @@ class QueryWordsTest {
           menu bar = ui.menu_bar_item
           tray = ui.menu_bar_item
           icon = ui.menu_bar_item
+          hamburger = ui.menu.form
+          menu button = ui.menu.form
           daily note = notes.daily.mode
           roll over = notes.daily.carry_over
           mood = notes.daily.properties

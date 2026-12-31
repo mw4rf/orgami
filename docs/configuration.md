@@ -656,6 +656,8 @@ Without a rule there are none.
 | `ui.inspector.show_source` | true or false, `false` | Open the source of the entry in the inspector without a click |
 | `ui.outline.show_text` | true or false, `false` | Show the first lines of the text under each entry of an outline. The command that shows and hides them applies until orgami is closed |
 | `ui.outline.body_lines` | whole number from 1 to 20, `3` | How many lines of the text there are at most |
+| `ui.menu.in_window` | true or false, `false` | On macOS, show the menus in the window instead of the menu bar at the top of the screen. On Windows and Linux they are always in the window: see [The menus](using.md#the-menus) |
+| `ui.menu.form` | `"bar"` or `"button"`, `"bar"` | How the menus are when they are in the window: their names in a row at its top, or a single button at its top right that opens all of them |
 | `ui.strip.side` | `"right"` or `"left"`, `"right"` | The edge of the screen where the narrow window is put |
 | `ui.strip.on_top` | true or false, `false` | Keep the narrow window above the others |
 | `ui.page.links_here` | true or false, `true` | List what links to a page at its foot, in the Journal and the Wiki |

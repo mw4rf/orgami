@@ -221,7 +221,7 @@ subset in use is one of the options. Comments and unknown keys must survive a re
 
 ## DEC-019 — Git through the system executable
 
-Status: Accepted.
+Status: Accepted. Asked again by the owner on 2026-12-31 and kept (DEC-050).
 
 Synchronisation runs the user's `git` as a subprocess, with the user's configuration and
 credentials. No Git library is embedded. Trigger: DEC-036.
@@ -500,7 +500,9 @@ is self-contained and refers to no other plan.
 
 ## DEC-036 — Git synchronisation is manual
 
-Status: Accepted (owner, 2026-12-28).
+Status: Accepted (owner, 2026-12-28). Amended by DEC-050 (owner, 2026-12-31): versions and
+exchanges are made by themselves unless the preferences say manual, and the pending point
+below is settled: commit, receive, rehearse the merge, merge, send.
 
 A "Sync" command runs pull, commit and push. No automatic or periodic synchronisation in v1.
 
@@ -1180,3 +1182,104 @@ and a click opens the day to write; the default list of parts has every built-in
 Rules out: a write that the user did not ask for (a note created by looking, tasks moved
 when a day begins); a second model of the text; a database of the journal beside the
 files.
+
+## DEC-050 — Versions: git as the memory of the notes: milestone M15
+
+Status: Accepted (owner, 2026-12-31). Details provisional (lead), marked below.
+
+The owner's folder of notes and agenda is a git repository. The owner asked that orgami
+handle git, with the system executable or a Java library or both, noted that a library
+may not reach the ssh key that the shell reaches, and asked for the power of git inside
+the software: the chronology of a note, its differences shown in the note and not as git
+shows them, a simple way back to an earlier version in the spirit of Time Machine, and
+whatever else git allows. It is milestone M15 (`M15.md`). The lead set out the choices;
+the owner chose:
+
+1. **The system `git` alone** (DEC-019 holds). Reading a history is local and needs no
+   key; only receiving and sending use ssh, and there the executable is the one that has
+   the user's keys, agent, `~/.ssh/config`, configuration and hooks, exactly as the
+   terminal has them. A library (JGit) would bring its own ssh to set up and to test
+   apart, would read only a part of the user's configuration, and would add about ten
+   jars that are not explicit modules to an image that `jlink` links (DEC-002,
+   `PACKAGING.md` §2). Ruled out: JGit for reading only, JGit alone.
+2. **Everything by itself** (amends DEC-036): orgami commits after a quiet time and at
+   quit, receives at start and from time to time, and sends after each commit. The
+   command Sync stays. `git.commit = "manual"` and `git.sync = "manual"` give back the
+   behaviour of M7.
+3. **A rehearsed merge and a choice for each note** (settles the pending point of
+   DEC-036): commit, receive, merge rehearsed without touching a file; clean, it is
+   made and sent; else nothing is touched and orgami shows what is in conflict, with
+   Mine, Theirs and Both. A file never holds a conflict mark.
+4. **The bar of time in the page**: a thin bar at the top of the note, a mark for each
+   version, the arrows to go through them, the note drawn as it was with its changes
+   marked, and Restore.
+
+What the lead adds, and the owner saw listed: the changes of an entry said in the words
+of Org; restoring one entry or one passage; the history of an entry; the age of the
+text; the page Changes and what another machine brought; deleted notes brought back; a
+search in the past; what changed on a day, in the Journal; named versions; the state of
+the exchanges in the status bar; messages of commits made of counts; the check of the
+connection, and the questions of ssh asked in a window of orgami.
+
+Rules that this decision sets:
+
+5. **The real risk for the key is the environment**, not the executable: an application
+   started from the Finder has a short `PATH` and none of what the shell's start files
+   export. orgami reads the environment of the user's login shell once and keeps a closed
+   list of variables from it (`git.environment = "shell"`); `"inherit"` and
+   `git.executable` are there for the other cases. Starting that shell runs the user's
+   own start files, as opening a terminal does; nothing else of them is kept. Measured
+   by the lead on the owner's second machine on 2026-12-31: `git` 2.54 is `/usr/bin/git`,
+   and the shell and the applications see the same agent of the system; the packaged
+   application has not been tried against the real remote: that is the owner's, with
+   Check the Connection (M15-T23).
+6. **A closed list of git commands**, held by a test: none that throws work away or
+   rewrites history (no `checkout`, `reset`, `stash`, `rebase`, `clean`, forced push,
+   `--amend`). orgami does not run `pull`: it fetches and merges, and never rebases,
+   whatever `pull.rebase` says, so that commits that were not sent are never rewritten.
+7. **An Org file comes back through the gate**: a version, an entry or a deleted note is
+   restored by an operation of `store`, with its backup, its record and its Undo. git
+   changes working files only by a merge, under held writes, as a pull did.
+8. **A conflict is resolved without a conflicted working tree**: the resolved files are
+   made into a merge commit by git's own plumbing on an index of orgami's, and the branch
+   moves to it by a fast-forward. A stop at any moment leaves the folder as it was.
+9. **A merge by entries**: where git's merge by lines stops, orgami pairs the entries of
+   the three versions; what one side alone changed is merged by itself, and the choice is
+   asked only for entries that both sides changed. The result is made of slices of the
+   three texts and passes the gate's checks of content.
+10. **The text of a version is the user's text**: in memory only, never in a log, a
+    fixture or a file of orgami's; a commit message made by orgami holds counts, never a
+    title or a line; `./og history` prints counts and hashes.
+11. **A local commit holds no write**; only a merge does, for its time.
+
+Provisional choices of the lead: the names of the keys and their defaults (`CONFIG.md`
+§17: five minutes of quiet, a receive every fifteen minutes, eight seconds at quit);
+`git.enabled` stays `false` by default, and once it is set everything is automatic; git
+2.38 for the rehearsed merge, and with an older git a merge that is not a fast-forward
+stops as before; no cache of versions on disk; the second launcher for the questions of
+ssh, if the spike of M15-T03 allows it; the budgets of `M15.md`.
+
+Rules out: a git library; branches, stashes, rebases and tags in the interface; a forced
+push; resolving conflict marks by hand in orgami; a restore that goes round the gate; a
+history kept beside the repository.
+
+## DEC-051 — The menus can be in the window on macOS, as a bar or behind a button
+
+Date: 2026-12-31. Owner's request. Details provisional (lead), marked below. The commits of the
+task call it DEC-049, a number that M14 took first.
+
+1. **On macOS the menus stay in the menu bar of the system** by default;
+   `ui.menu.in_window` puts them in the window, as on Windows and Linux.
+2. **In the window they have two looks**, on every system (`ui.menu.form`): a menu bar in the
+   style of orgami, or one button with three lines that opens all of them.
+3. **The button is at the right, beside that of the right-hand panel** (owner), in every
+   layout. The three lines mean the menus only: the button of the sidebar in the bar of the
+   journal layout, which had them, now has the icon of a window with a panel.
+
+Provisional (lead): in an extended window the row of the menus is the title bar, except in
+the strip, where the buttons of the system leave no room for it. The menu bar of macOS
+keeps the application menu with Quit, which the system makes itself. The default form is
+the bar, which is what Windows and Linux had.
+
+Not seen on a screen: tests run on the headless platform, which has neither the buttons of
+the system in the title bar nor a system menu bar.

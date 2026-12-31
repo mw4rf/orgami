@@ -33,9 +33,12 @@ import orgami.app.theme.Icon;
 final class TopBar extends Region {
   private static final PseudoClass OPEN = PseudoClass.getPseudoClass("selected");
 
+  /** The sidebar comes from the right, and its icon is turned. */
+  private static final PseudoClass FROM_RIGHT = PseudoClass.getPseudoClass("from-right");
+
   private final Label name;
   private final Button capture;
-  private final Button menu;
+  private final Button sidebar;
   private final Map<Tab, ToggleButton> buttons = new EnumMap<>(Tab.class);
   private final HBox start;
   private final HBox tabs = new HBox();
@@ -64,14 +67,15 @@ final class TopBar extends Region {
     bind(capture, commands.get(CommandId.CAPTURE));
     // What is seen is what is said; the tip has the name of the command.
     capture.setAccessibleText(messages.text("topbar.capture"));
-    menu = iconButton(commands.get(CommandId.TOGGLE_SIDEBAR), Icon.MENU);
+    sidebar = iconButton(commands.get(CommandId.TOGGLE_SIDEBAR), Icon.SIDEBAR);
+    sidebar.getStyleClass().add("top-bar-sidebar");
     end =
         part(
             iconButton(commands.get(CommandId.SEARCH), Icon.SEARCH),
             separator(),
             capture,
             separator(),
-            menu);
+            sidebar);
     getChildren().addAll(start, tabs, end);
     setMinWidth(0);
     // The window is moved by what is not a control, in the title bar of an extended window.
@@ -107,7 +111,12 @@ final class TopBar extends Region {
 
   /** Has the button of the sidebar look pressed while it is open; null if no drawer is. */
   void showDrawer(ThreePanes.Side open) {
-    menu.pseudoClassStateChanged(OPEN, open == ThreePanes.Side.SIDEBAR);
+    sidebar.pseudoClassStateChanged(OPEN, open == ThreePanes.Side.SIDEBAR);
+  }
+
+  /** Has the icon of the sidebar show the edge from which it comes. */
+  void setSidebarOnRight(boolean right) {
+    sidebar.pseudoClassStateChanged(FROM_RIGHT, right);
   }
 
   // --- Layout ----------------------------------------------------------------
@@ -150,8 +159,10 @@ final class TopBar extends Region {
     double first = width(start);
     double middle = Math.min(width(tabs), Math.max(0, room - first - width(end)));
     double last = width(end);
-    // In the middle of the window, unless that is under one of the ends.
-    double centred = snapPositionX((getWidth() - middle) / 2);
+    // In the middle of the window, whose row may have a button after this bar, unless that is under
+    // one of the ends.
+    double row = getParent() instanceof Region parent ? parent.getWidth() : getWidth();
+    double centred = snapPositionX((row - middle) / 2 - getLayoutX());
     double from =
         Math.clamp(centred, left + first, Math.max(left + first, left + room - last - middle));
     double top = snappedTopInset();

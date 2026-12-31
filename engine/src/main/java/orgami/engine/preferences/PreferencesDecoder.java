@@ -1376,7 +1376,8 @@ final class PreferencesDecoder {
         outline(section(in, "outline")),
         strip(section(in, "strip")),
         page(section(in, "page")),
-        journal(section(in, "journal"), properties));
+        journal(section(in, "journal"), properties),
+        menu(section(in, "menu")));
   }
 
   private static FontPreferences fonts(TableReader in) {
@@ -1509,6 +1510,13 @@ final class PreferencesDecoder {
             in.texts("parts", defaults, rule).stream().map(known::get), sections.stream())
         .distinct()
         .toList();
+  }
+
+  private static MenuPreferences menu(TableReader in) {
+    MenuPreferences defaults = MenuPreferences.DEFAULTS;
+    return new MenuPreferences(
+        in.flag("in_window", defaults.inWindow()),
+        in.word("form", defaults.form(), MenuPreferences.Form.values()));
   }
 
   private static EditorPreferences editor(TableReader in) {

@@ -448,6 +448,8 @@ public final class SettingsSummary {
             count("journal_linked", given.ui().journal().linked()),
             flag("journal_on_this_day", given.ui().journal().onThisDay()),
             code("journal_stream_order", given.ui().journal().streamOrder()),
+            flag("menu_in_window", given.ui().menu().inWindow()),
+            code("menu_form", given.ui().menu().form()),
             flag("menu_bar_item", given.ui().menuBarItem()),
             flag("notifications", given.ui().notifications()),
             given(

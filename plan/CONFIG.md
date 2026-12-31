@@ -490,7 +490,7 @@ query = "sched:any or dead:any"
 before = ["1d", "1h"]               # lead times for timed entries
 all_day_at = "09:00"                # time of day for date-only entries
 
-[git]                               # manual "Sync" command (DEC-036)
+[git]                               # "Sync" (DEC-036); automatic versions and more keys: §17 (DEC-050)
 enabled = false
 repository = "~/org"
 commit_message = "update"
@@ -1347,3 +1347,64 @@ As built (M14-T01):
   section or the typed property that it renames or removes.
 - `org-agenda-include-inactive-timestamps` is a `defvar` in Org, not an option of
   Customize. Export Calendar and the reminders do not read `inactive_timestamps`.
+
+## 17. Keys added by M15 (DEC-050)
+
+Versions (`UI.md` §15, `M15.md`). Each key has its field on the pages Git and History of
+the category Sync and export of the Preferences window. None stands for an Org variable.
+
+```toml
+[git]
+enabled = false                     # as before; everything below counts once it is set
+executable = ""                     # "" = the git of the search path; else a whole path
+environment = "shell"               # "shell" | "inherit": where PATH and the agent of ssh come from
+commit = "auto"                     # "auto" | "manual": versions made by themselves
+commit_idle_minutes = 5             # 1-120: the quiet time before a version is made
+sync = "auto"                       # "auto" | "manual": received and sent by themselves
+fetch_minutes = 15                  # 0 (at start and after a commit only) | 5-1440
+quit_seconds = 8                    # 0-60: how long quitting waits for the send
+commit_message = "{summary}"        # was "update"; {summary} is counts, never a title
+
+[history]
+backups = true                      # the backups of the vault among the versions of a note
+compare = "previous"                # "previous" | "now": what a version is compared with
+entry_versions = 500                # 50-5000: how far the history of an entry looks at once
+search_results = 200                # 20-2000: where a search in the past stops
+
+[ui.journal]
+linked = ["links", "dates", "mentions"]   # "changes" adds Changed that day (M15-T19)
+```
+
+- `environment = "shell"`: once per run orgami starts the login shell of the user without
+  a terminal and keeps from its environment `PATH`, `SSH_AUTH_SOCK`, `SSH_AGENT_PID`,
+  `GIT_SSH`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `SSH_ASKPASS`, `GIT_CONFIG_GLOBAL`,
+  `XDG_CONFIG_HOME` and `GNUPGHOME`, nothing else. A shell that fails leaves the
+  environment as it was, and Check the Connection says so. On Windows the two values are
+  the same.
+- `commit = "auto"`: the files of the workspace that changed, by orgami or by another
+  program, are committed when they have been quiet for `commit_idle_minutes`, and at
+  quit. Only files of the workspace are added, as Sync does. With `"manual"` only the
+  commands Sync and Mark This Version commit.
+- `sync = "auto"`: a receive at start, every `fetch_minutes` and when the window gets the
+  focus after that long; a send after each commit. `git.pull = false` and
+  `git.push = false` (§15.7) still leave their step out. After a failure of the network
+  the next try waits longer, up to fifteen minutes.
+- `commit_message`: `{summary}` is made of counts of operations and files, in English;
+  the placeholders of §15.7 stay. A subject that the template did not make is a named
+  version (M15-T20).
+- With `safety.dry_run` nothing is committed, received or sent, and every restoring is
+  rehearsed.
+- The history is read whenever `git.enabled` is set and the folder is in a repository;
+  without a repository the bar of a note lists the backups of the vault alone.
+
+## 18. The menus in the window (OFF-03, DEC-051)
+
+```toml
+[ui.menu]
+in_window = false         # macOS: the menus in the window, not in the menu bar of the system
+form = "bar"              # "bar" | "button": how they are in the window
+```
+
+- Both apply at once. `in_window` has no effect on Windows and Linux, where the menus are
+  always in the window: its field is disabled there with the reason.
+- `form` has no effect on macOS while `in_window` is false; its explanation says so.

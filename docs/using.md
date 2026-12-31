@@ -4,15 +4,32 @@ This page goes through the window part by part. All commands are in the menus an
 Palette (`Cmd-K`), which also says why a command is not available. Their shortcuts are in
 [Keyboard](keyboard.md).
 
+## The menus
+
+- **On macOS** the menus are in the menu bar at the top of the screen. To have them in the window, as on the other
+  systems, turn on **Show the menus in the window** in **Preferences… > Appearance > Layout**
+  (`ui.menu.in_window`). The menu bar at the top of the screen then keeps only the menu of the application.
+- **On Windows and Linux** the menus are in the window.
+
+In the window they have one of two looks, which **Look of the menus** (`ui.menu.form`) chooses on the same page:
+
+- **Menu bar**: the names of the menus in a row at the top of the window. In the Strip layout the row can be under
+  the buttons.
+- **Menu button**: a single button with three lines, at the right end of the bar, beside the button of the panel
+  at the right. It opens all the menus.
+
+Both apply at once, and the shortcuts are the same everywhere. `F10` (`Ctrl-F10` on macOS) goes to the menus of
+the window.
+
 ## The Journal layout
 
 This is how the window is at first: one page at a time, under a bar with three tabs. Four other arrangements
 are in [Layouts](#layouts).
 
 - **The tabs** are **Journal**, **Agenda** and **Wiki**. The window opens on the Journal of today.
-- **At the right of the bar** are the search (`Cmd-F`), **Capture** for a new entry (`Cmd-N`), and a button
-  that opens [the sidebar](#the-sidebar) from the right, over the page. The sidebar has your views, your
-  files, the categories and the tags. A view or a file that you choose there takes the place of the page.
+- **At the right of the bar** are the search (`Cmd-F`), **Capture** for a new entry (`Cmd-N`), and a button,
+  a window with a panel at its side, that opens [the sidebar](#the-sidebar) from the right, over the page. The
+  sidebar has your views, your files, the categories and the tags. A view or a file that you choose there takes the place of the page.
 - **The line at the bottom** says which file the page shows, and whether its text is saved.
 - **The inspector** opens over the page with `Cmd-Alt-I`.
 

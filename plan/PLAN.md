@@ -53,7 +53,7 @@ real, heavily customised setup that orgami must handle through configuration alo
 | Tasks | Lists and composed views, editing, capture with templates, refile, archive, search |
 | Calendar | Day, multi-day, week, month and year views, drag and drop, deadlines with warning period |
 | Properties and reports | Typed properties as columns and editors; reports that aggregate numeric properties; clocking |
-| Sync and export | Manual Git pull/commit/push through the system `git`; iCalendar export to its own file |
+| Sync and export | Git pull/commit/push through the system `git`, manual in version 1 and by itself since DEC-050; iCalendar export to its own file |
 | Presence | Reminders as system notifications and a menu-bar item, while orgami is running |
 | Notes | Org text editor: highlighting, folding, lists and checkboxes, tables without formulas, code-block highlighting, links; three key maps |
 | Linked notes | ID links, backlinks, notes directory, configurable daily notes |
@@ -61,6 +61,7 @@ real, heavily customised setup that orgami must handle through configuration alo
 | Layouts (DEC-044, DEC-045) | The journal layout by default: the journal of a day, an agenda, a wiki, a search page; by choice the three panes, one column, a planner of the day, or a narrow strip at the edge of the screen. Palettes of colours |
 | Preferences (DEC-046) | Every aspect a preference, each with a title and an explanation; a Preferences window with a search field, a tree of categories and titled sections |
 | Daily journal (DEC-049) | The Journal as the journal of a day: the note of the day written at the heart of the page; beside it the day in parts (schedule, to do, late, deadlines ahead, under way, earlier notes, habits, done, the user's own); links to a day and what is linked to it; the same day of earlier years; carrying over; properties of a day; hours with time blocks; the days in a row; pages for the week, the month and the year |
+| Versions (DEC-050) | git as the memory of the notes, through the system `git`: the history of a note read in the note (a bar of time, the note as it was, changes marked in its text and said in the words of Org); restoring a version, an entry, a passage or a deleted note through the gate; the history of an entry, the changes of the folder, a search in the past; versions made and exchanged by themselves; a merge rehearsed first, and a choice for each note that two machines changed |
 | Delivery | macOS application for Apple Silicon: bundled runtime, AOT cache, signed app image |
 
 The workspace covers the whole Org directory of a user: agenda files of any kind, notes and
@@ -112,7 +113,7 @@ Unsupported constructs are still preserved and shown as text.
 | `TESTING.md` | Test strategy, oracle, fuzzing, UI tests | yes |
 | `GLOSSARY.md` | Vocabulary | informative |
 | `ROADMAP.md` | Milestones and their order | yes |
-| `M0.md` … `M14.md` | Tasks with acceptance criteria | yes |
+| `M0.md` … `M15.md` | Tasks with acceptance criteria | yes |
 | `examples/demo.org` | Anonymised demonstration file | fixture |
 | `examples/DEMO-NOTES.md` | Inventory of constructs in the demo file | informative |
 | `examples/preferences.toml` | Sample user configuration matching the demo file | fixture |

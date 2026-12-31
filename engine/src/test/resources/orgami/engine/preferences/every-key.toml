@@ -517,6 +517,10 @@ stream_order = "oldest-first"
   query = "tag:phone"
   on = "every-day"
 
+[ui.menu]
+in_window = true
+form = "button"
+
 [editor]
 keymap = "vim"
 inline_images = "always"
