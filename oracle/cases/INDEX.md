@@ -1093,7 +1093,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `clock-in-tags-untouched` | F16 | The tags are not realigned. |
 | `clock-in-log-into-drawer-property` | F16 | The CLOCK_INTO_DRAWER property wins over the preference. |
 | `clock-in-log-into-drawer-other-property` | F16 | The LOG_INTO_DRAWER property counts only when log.clock_into_drawer is true. |
-| `clock-in-switch-state` | F16 | org-clock-in-switch-to-state changes the keyword. |
+| `clock-in-switch-state` | F16 | clock.in_state changes the keyword. |
 | `clock-in-dangling-ignored` | F16 | Another entry of an open file has an unfinished clock: Emacs asks first; with i it is left as it is. |
 | `clock-in-dangling-cancelled` | F16 | The same, answered C: the unfinished line goes, and the drawer that becomes empty. |
 | `clock-in-dangling-kept` | F16 | The same, answered K 30: the line is finished 30 minutes after its start. |
@@ -1114,7 +1114,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `clock-out-note-cancelled` | F16 | A cancelled note leaves the finished line. |
 | `clock-out-note-drawer-false` | F16 | The note below a line of the body. |
 | `clock-out-without-clock` | F16 | Refused when no clock runs. |
-| `clock-out-switch-state` | F16 | org-clock-out-switch-to-state changes the keyword, with its own logging. |
+| `clock-out-switch-state` | F16 | clock.out_state changes the keyword, with its own logging. |
 | `clock-out-when-done` | F16 | Entering a done state stops the clock of the entry. |
 | `clock-out-when-done-kept` | F16 | org-clock-out-when-done = nil: the clock goes on. |
 | `clock-rounding-five` | F16 | org-clock-rounding-minutes = 5: both ends are rounded. |
@@ -1208,6 +1208,42 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `clock-out-when-done-zero-record` | F16 | clock.remove_zero = true: the same with a record of the state. |
 | `clock-out-when-done-zero-repeater` | F16 | clock.remove_zero = true: completing a repeating entry whose only clock did not last. |
 | `clock-out-when-done-kept-repeater` | F16 | clock.out_when_done = false: completing a repeating entry, the clock goes on. |
+| `clock-in-switch-state-already` | F16 | An entry that has the state of clock.in_state already: only the line of the clock. |
+| `clock-in-switch-state-from-none` | F16 | clock.in_state on an entry without a state. |
+| `clock-in-switch-state-title` | F16 | A title that begins with the word of clock.in_state counts as that state for Emacs: no keyword. |
+| `clock-in-switch-state-unknown` | F16 | clock.in_state is no keyword of the file: Emacs fails and starts no clock. |
+| `clock-out-switch-state-unknown` | F16 | clock.out_state is no keyword of the file: Emacs fails after it has completed the line. |
+| `clock-in-switch-state-log-time` | F16 | The record of the change of clock.in_state goes above the line of the clock. |
+| `clock-in-switch-state-log-note` | F16 | The note of the change of clock.in_state goes above the line of the clock. |
+| `clock-in-switch-state-log-note-cancelled` | F16 | A cancelled note leaves the state and the clock. |
+| `clock-in-switch-state-log-not-reversed` | F16 | log.states_order_reversed = false: the line of the clock, then the record. |
+| `clock-in-switch-state-log-drawers` | F16 | Records and clocks go in drawers of their own. |
+| `clock-in-switch-state-log-body` | F16 | Without drawer for either, the record is above the line of the clock. |
+| `clock-in-switch-state-log-existing` | F16 | A logbook that has a clock and a record. |
+| `clock-in-switch-state-reopen` | F16 | clock.in_state on an entry that is done takes CLOSED away. |
+| `clock-in-switch-state-done` | F16 | clock.in_state is a done state: the clock starts on the entry that it completes. |
+| `clock-in-switch-state-repeat` | F16 | clock.in_state is a done state of an entry that repeats: its date moves, and the clock starts. |
+| `clock-in-switch-state-cookie` | F16 | The cookie above counts the entry that clock.in_state completes, and the tags of both move. |
+| `clock-in-switch-state-blocked` | F16 | An entry that has to wait keeps its state and its clock starts. |
+| `clock-out-switch-state-blocked` | F16 | An entry that has to wait keeps its state and its clock stops. |
+| `clock-out-switch-state-already` | F16 | An entry that has the state of clock.out_state already. |
+| `clock-out-switch-state-from-none` | F16 | clock.out_state on an entry without a state. |
+| `clock-out-switch-state-log-time` | F16 | The record of the change of clock.out_state goes above the line of the clock. |
+| `clock-out-switch-state-closed` | F16 | clock.out_state completes the entry with log.done = time. |
+| `clock-out-switch-state-closing-note` | F16 | The same with log.done = note: only the closing note is asked for. |
+| `clock-out-switch-state-clock-note` | F16 | A note of the clock and a state without record: the note goes below the line. |
+| `clock-out-switch-state-clock-note-log-time` | F16 | A note of the clock and a record of the state: Emacs forgets the record. |
+| `clock-out-switch-state-clock-note-log-note` | F16 | A note of the clock and one of the state: Emacs asks for the first only. |
+| `clock-out-switch-state-zero-removed` | F16 | clock.remove_zero: the line goes away, and the state changes. |
+| `clock-out-switch-state-repeat` | F16 | clock.out_state completes an entry that repeats: its date moves and it goes on. |
+| `clock-out-when-done-switch-state` | F16 | Marking an entry done stops its clock, and clock.out_state does not count. |
+| `clock-out-when-done-kept-switch-state` | F16 | clock.out_when_done = false and a clock that is stopped after the entry was done. |
+| `clock-switch-entry-states` | F16 | Clocking in elsewhere gives the entry whose clock stops the state of clock.out_state. |
+| `clock-switch-entry-states-log-time` | F16 | The same with a record of each change: Emacs forgets that of the entry whose clock stops. |
+| `clock-same-entry-again-switch-state` | F16 | Clocking in the entry that is running changes nothing, whatever its state. |
+| `clock-in-switch-state-repeat-log-none` | F16 | log.repeat = none and a clock that starts: LAST_REPEAT is not written, as no clock is there yet. |
+| `clock-out-switch-state-repeat-log-none` | F16 | log.repeat = none and a clock that stops: LAST_REPEAT is written. |
+| `clock-cancel-switch-state` | F16 | Cancelling a clock changes no state. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |

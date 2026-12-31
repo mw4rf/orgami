@@ -74,7 +74,7 @@ final class PreferencesDecoder {
             tags(section(root, "tags")),
             priorities(section(root, "priorities")),
             log(section(root, "log")),
-            clock(section(root, "clock")),
+            clock(section(root, "clock"), todo),
             format(section(root, "format")),
             durations(section(root, "durations")),
             ids(section(root, "ids")),
@@ -388,7 +388,7 @@ final class PreferencesDecoder {
         .orElse(new ClockDrawer.Body());
   }
 
-  private static ClockPreferences clock(TableReader in) {
+  private static ClockPreferences clock(TableReader in, TodoPreferences todo) {
     ClockPreferences defaults = ClockPreferences.DEFAULTS;
     return new ClockPreferences(
         in.word(
@@ -397,7 +397,20 @@ final class PreferencesDecoder {
             ClockPreferences.WhenAnotherRuns.values()),
         in.flag("remove_zero", defaults.removeZero()),
         in.whole("rounding_minutes", defaults.roundingMinutes(), 0, 60),
-        in.flag("out_when_done", defaults.outWhenDone()));
+        in.flag("out_when_done", defaults.outWhenDone()),
+        stateOf(in, "in_state", defaults.inState(), todo),
+        stateOf(in, "out_state", defaults.outState(), todo),
+        in.word("at_quit", defaults.atQuit(), ClockPreferences.AtQuit.values()));
+  }
+
+  /** Reads the state that something gives an entry. A file may have keywords of its own. */
+  private static Optional<String> stateOf(
+      TableReader in, String key, Optional<String> fallback, TodoPreferences todo) {
+    Optional<String> state = in.textOrNone(key, fallback, TextRule.KEYWORD);
+    state
+        .filter(word -> !words(todo.sequences()).contains(word))
+        .ifPresent(word -> in.warning(key, Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD)));
+    return state;
   }
 
   private static FormatPreferences format(TableReader in) {
@@ -467,7 +480,8 @@ final class PreferencesDecoder {
         in.flag("relative", defaults.relative()),
         in.whole("past_days_counted", defaults.pastDaysCounted(), 0, 365),
         in.flag("prefer_future", defaults.preferFuture()),
-        in.word("start_on", defaults.startOn(), DatePreferences.StartOn.values()));
+        in.word("start_on", defaults.startOn(), DatePreferences.StartOn.values()),
+        in.someOf("shortcuts", defaults.shortcuts(), DatePreferences.Shortcut.values()));
   }
 
   private static List<TypedProperty> properties(TableReader root) {
@@ -712,7 +726,9 @@ final class PreferencesDecoder {
     return new SearchPreferences(
         groupBy(in, properties),
         in.word("kind", defaults.kind(), SearchPreferences.Kind.values()),
-        in.flag("preview", defaults.preview()));
+        in.flag("preview", defaults.preview()),
+        in.word("case", defaults.letterCase(), SearchPreferences.LetterCase.values()),
+        in.flag("ignore_accents", defaults.ignoreAccents()));
   }
 
   private static CommandPalettePreferences commandPalette(TableReader in) {
@@ -870,7 +886,8 @@ final class PreferencesDecoder {
         in.word("position", defaults.position(), RefilePreferences.Position.values()),
         in.word("show_path", defaults.showPath(), RefilePreferences.ShownPath.values()),
         in.whole("recent_count", defaults.recentCount(), 0, RefilePreferences.MOST_RECENT),
-        in.flag("done_headings", defaults.doneHeadings()));
+        in.flag("done_headings", defaults.doneHeadings()),
+        in.flag("remember_recent", defaults.rememberRecent()));
   }
 
   private static ArchivePreferences archive(TableReader in) {
@@ -1015,7 +1032,30 @@ final class PreferencesDecoder {
         in.flag("sound", defaults.sound()),
         in.flag("banner", defaults.banner()),
         in.whole("missed_days", defaults.missedDays(), 0, 30),
-        in.whole("most_at_once", defaults.mostAtOnce(), 1, 10));
+        in.whole("most_at_once", defaults.mostAtOnce(), 1, 10),
+        quietHours(in),
+        in.texts("snooze", List.of(), TextRule.LEAD_TIME).stream()
+            .map(PreferencesDecoder::leadTime)
+            .distinct()
+            .toList());
+  }
+
+  /** Without hours that can be read, there are none: better a reminder too many. */
+  private static Optional<QuietHours> quietHours(TableReader in) {
+    String text = in.text("quiet_hours", "", TextRule.ANY);
+    if (text.isEmpty()) {
+      return Optional.empty();
+    }
+    if (!TextRule.HOURS.accepts().test(text)) {
+      in.warning(
+          "quiet_hours",
+          Phrase.of(
+              Kind.EXPECTED_FOUND_IGNORED,
+              TextRule.HOURS.expected(),
+              Phrase.of(Kind.FOUND_TEXT, Phrase.quoted(text))));
+      return Optional.empty();
+    }
+    return Optional.of(QuietHours.parse(text));
   }
 
   private static MenuBarPreferences menuBar(TableReader in, List<ViewPreferences> views) {
@@ -1071,7 +1111,9 @@ final class PreferencesDecoder {
         in.has("categories")
             ? in.words("categories", IcalPreferences.Category.values())
             : defaults.categories(),
-        in.whole("horizon_days", defaults.horizonDays(), 1, 3660));
+        in.whole("horizon_days", defaults.horizonDays(), 1, 3660),
+        in.whole("alarm_minutes", defaults.alarmMinutes(), 0, IcalPreferences.LONGEST_ALARM),
+        in.flag("description", defaults.description()));
   }
 
   private static ReportPreferences report(TableReader in) {

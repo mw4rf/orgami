@@ -493,6 +493,110 @@ class CalendarExportTest {
             .events());
   }
 
+  /**
+   * As ox-icalendar of Org 9.8.7 with {@code org-icalendar-alarm-time}: an alarm for what has a
+   * time, the deadline as well, none for a whole day, and the title in it. Org writes the time
+   * before the start as {@code -P0DT0H90M0S}.
+   */
+  @Test
+  void anEventWithATimeHasTheAlarmThatIsWanted() {
+    String text =
+        "* TODO Dig, plant\nSCHEDULED: <2026-12-04 Fri 09:00-10:00> DEADLINE: <2026-12-05 Sat 18:00>\n"
+            + "<2026-12-06 Sun>\n";
+    String only = "deadline_prefix = 'Due: '\n";
+    Calendar calendar = export(ALL + only + "alarm_minutes = 90\n", text);
+
+    IcalendarRules.check(calendar.text());
+    assertTrue(
+        calendar
+            .text()
+            .contains(
+                "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Due: Dig\\, plant\r\n"
+                    + "TRIGGER:-PT90M\r\nEND:VALARM\r\nEND:VEVENT\r\n"),
+        calendar.text());
+    assertEquals(
+        List.of(1, 1, 0),
+        IcalendarRules.events(calendar.text()).stream()
+            .map(event -> event.components().size())
+            .toList());
+    assertFalse(export(ALL + only, text).text().contains("VALARM"));
+  }
+
+  private static final String WITH_TEXT =
+      """
+      * Trip <2026-12-04 Fri>
+      :PROPERTIES:
+      :SECRET: property
+      :END:
+      :LOGBOOK:
+      CLOCK: [2026-12-01 Tue 09:00]--[2026-12-01 Tue 10:00] =>  1:00
+      - Note taken on [2026-12-01 Tue 09:00]
+      :END:
+      Bring *water*, bread; and \\ [[https://example.org][a map]].
+
+      # not for you
+      - one
+        # nor this
+      - [ ] two
+      %%(diary-date 12 8 2026) Frost
+
+
+
+      #+begin_comment
+      nor that
+      #+end_comment
+      #+begin_src sh
+      ls
+      #+end_src
+      ** Below
+      Text of the other.
+      """;
+
+  /**
+   * The text goes only where it is asked for, without what an export of Org leaves out: {@code
+   * org-icalendar-include-body} then gives the same parts, drawn by its exporter for plain text.
+   */
+  @Test
+  void theTextOfTheEntryIsThereOnlyIfItIsWanted() {
+    assertFalse(export(ALL, WITH_TEXT).text().contains("DESCRIPTION"));
+
+    Calendar calendar = export(ALL + "description = true\n", WITH_TEXT);
+
+    IcalendarRules.check(calendar.text());
+    // Folded after 75 octets, and escaped.
+    assertTrue(
+        calendar
+            .text()
+            .replace("\r\n ", "")
+            .contains(
+                "\r\nDESCRIPTION:Bring *water*\\, bread\\; and \\\\ [[https://example.org][a map]]"
+                    + ".\\n\\n- one\\n- [ ] two\\n\\n#+begin_src sh\\nls\\n#+end_src\r\n"),
+        calendar.text());
+    for (String event :
+        IcalendarRules.events(calendar.text()).stream()
+            .map(one -> IcalendarRules.unescape(one.value("DESCRIPTION")))
+            .toList()) {
+      assertEquals(
+          """
+          Bring *water*, bread; and \\ [[https://example.org][a map]].
+
+          - one
+          - [ ] two
+
+          #+begin_src sh
+          ls
+          #+end_src\
+          """,
+          event);
+    }
+  }
+
+  @Test
+  void anEntryWithoutTextHasNoDescription() {
+    String text = "* a <2026-12-04 Fri>\n:LOGBOOK:\n- x\n:END:\n# y\n** b\nz\n";
+    assertFalse(export(ALL + "description = true\n", text).text().contains("DESCRIPTION"));
+  }
+
   // --- Helpers -----------------------------------------------------------------
 
   private static String uid(String text) {

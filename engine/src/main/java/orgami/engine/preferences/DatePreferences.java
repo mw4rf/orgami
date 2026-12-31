@@ -1,5 +1,7 @@
 package orgami.engine.preferences;
 
+import java.util.List;
+
 /**
  * Section {@code dates}: how dates and times are shown and typed. Nothing here changes how a date
  * is written in a file.
@@ -12,6 +14,7 @@ package orgami.engine.preferences;
  * @param preferFuture whether a day or a month typed without its year is the next one from today
  *     on, instead of that of the present month or year
  * @param startOn the day that is proposed for an entry without a date
+ * @param shortcuts the days that a button of the choice of a date gives, in this order
  */
 public record DatePreferences(
     Format format,
@@ -19,9 +22,14 @@ public record DatePreferences(
     boolean relative,
     int pastDaysCounted,
     boolean preferFuture,
-    StartOn startOn) {
+    StartOn startOn,
+    List<Shortcut> shortcuts) {
   public static final DatePreferences DEFAULTS =
-      new DatePreferences(Format.TEXT, Clock.HOURS_24, true, 30, true, StartOn.TODAY);
+      new DatePreferences(Format.TEXT, Clock.HOURS_24, true, 30, true, StartOn.TODAY, List.of());
+
+  public DatePreferences {
+    shortcuts = List.copyOf(shortcuts);
+  }
 
   /** How the date of a day is shown. */
   public enum Format implements PreferenceWord {
@@ -69,6 +77,29 @@ public record DatePreferences(
     private final String word;
 
     StartOn(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** A day that is chosen with one button. */
+  public enum Shortcut implements PreferenceWord {
+    TODAY("today"),
+    TOMORROW("tomorrow"),
+    /** The next Saturday, today excepted. */
+    WEEKEND("weekend"),
+    /** The first day of the next week. */
+    NEXT_WEEK("next-week"),
+    /** The first day of the next month. */
+    NEXT_MONTH("next-month");
+
+    private final String word;
+
+    Shortcut(String word) {
       this.word = word;
     }
 

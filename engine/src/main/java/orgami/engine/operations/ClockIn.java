@@ -19,11 +19,22 @@ import orgami.orgcore.text.SourceText;
  * it. One in another file is stopped there by {@link ClockOut} or {@link ClockCancel}, in the first
  * of two requests that go together; this operation does not see it.
  *
+ * <p>If the preferences name a state for it, the entry gets that one too, with what its change
+ * records (oracle {@code clock-in-switch-state*}). As in Emacs, no clock starts if the file does
+ * not have that state, and one does without the state if the entry has to wait for others.
+ *
  * @param answer what becomes of the clock that runs in the file
+ * @param note for the change of state, if it wants one; the note of a clock that stops is in the
+ *     answer
  */
-public record ClockIn(Answer answer) implements Operation {
+public record ClockIn(Answer answer, NoteInput note) implements Operation {
   public ClockIn {
     Objects.requireNonNull(answer);
+    Objects.requireNonNull(note);
+  }
+
+  public ClockIn(Answer answer) {
+    this(answer, new NoteInput.Unasked());
   }
 
   /** What the user has said of a clock that runs. */
@@ -99,7 +110,11 @@ public record ClockIn(Answer answer) implements Operation {
     sequence.add(stopped, old.stamp().start());
     if (!sequence.isRefused()) {
       int place = situation.file().document().allEntries().get(target).span().start();
-      sequence.add(start(sequence.at(target)), place);
+      Outcome started = start(sequence.at(target));
+      if (started instanceof Outcome.NeedsInput) {
+        return started;
+      }
+      sequence.add(started, place);
     }
     SourceText before = situation.file().document().source();
     // A line that goes away and comes back is no change.
@@ -108,7 +123,35 @@ public record ClockIn(Answer answer) implements Operation {
         : sequence.build();
   }
 
-  private static Outcome start(Situation situation) {
+  private Outcome start(Situation situation) {
+    Outcome line = addLine(situation);
+    Optional<String> state = ClockState.of(situation, situation.preferences().clock().inState());
+    int place = situation.file().document().allEntries().get(situation.target()).span().start();
+    boolean given = note instanceof NoteInput.Text(String text) && !text.isBlank();
+    if (state.isEmpty() || !(line instanceof Outcome.Planned)) {
+      return given && line instanceof Outcome.Planned
+          ? new Outcome.Refused(Refusal.NOTE_NOT_EXPECTED, place)
+          : line;
+    }
+    PlanSequence sequence = new PlanSequence(situation);
+    sequence.add(line, place);
+    Situation started = sequence.at(situation.target());
+    boolean wanted = ClockState.wantsNote(state.get(), started);
+    Outcome changed =
+        SetState.besideClock(
+            state.get(), wanted || given ? note : new NoteInput.Unasked(), started);
+    if (changed instanceof Outcome.NeedsInput) {
+      return changed;
+    }
+    boolean waits =
+        changed instanceof Outcome.Refused refused && Dependencies.isCause(refused.reason());
+    if (!waits) {
+      sequence.add(changed, place);
+    }
+    return sequence.build();
+  }
+
+  private static Outcome addLine(Situation situation) {
     int target = situation.target();
     PlanBuilder plan = new PlanBuilder(situation.file().document());
     EntryInfo entry = FileOutline.of(situation.file()).entries().get(target);

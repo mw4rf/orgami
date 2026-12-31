@@ -78,10 +78,19 @@ class OrgDefaultsTest {
           "org-mouse-1-follows-link",
               "a delay for a long click; in orgami a click places the caret, unless asked");
 
+  /** The variables whose default orgami does not take, and why. */
+  private static final Map<String, String> OTHERWISE =
+      Map.of(
+          "org-clock-ask-before-exiting",
+              "a clock is a line of its file, which goes on without orgami; clock.at_quit asks",
+          "org-icalendar-include-body",
+              "Org exports the text of the entries; in orgami it leaves only if the user asks");
+
   @Test
   void builtInDefaultsAreThoseOfOrg() throws IOException {
     Map<String, Object> expected = read();
     expected.keySet().removeAll(NOT_COMPARED.keySet());
+    expected.keySet().removeAll(OTHERWISE.keySet());
 
     assertEquals(new TreeMap<>(expected), new TreeMap<>(BUILT_IN));
   }
@@ -89,6 +98,7 @@ class OrgDefaultsTest {
   @Test
   void everyExceptionIsInTheDump() throws IOException {
     assertTrue(read().keySet().containsAll(NOT_COMPARED.keySet()));
+    assertTrue(read().keySet().containsAll(OTHERWISE.keySet()));
   }
 
   @Test
@@ -156,6 +166,11 @@ class OrgDefaultsTest {
     org.put("org-clock-out-remove-zero-time-clocks", flag(clock.removeZero()));
     org.put("org-clock-rounding-minutes", (long) clock.roundingMinutes());
     org.put("org-clock-out-when-done", flag(clock.outWhenDone()));
+    org.put(
+        "org-clock-in-switch-to-state", clock.inState().<Object>map(state -> state).orElse(nil));
+    org.put(
+        "org-clock-out-switch-to-state", clock.outState().<Object>map(state -> state).orElse(nil));
+    org.put("org-icalendar-alarm-time", (long) preferences.ical().alarmMinutes());
     org.put("org-checkbox-hierarchical-statistics", flag(preferences.checkboxes().hierarchical()));
 
     FormatPreferences format = preferences.format();

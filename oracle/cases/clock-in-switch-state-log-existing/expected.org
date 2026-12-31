@@ -1,0 +1,8 @@
+* DOING Walk
+- State "DOING"      from "TODO"       [2024-02-29 Thu 14:05]
+:LOGBOOK:
+CLOCK: [2024-02-29 Thu 14:05]
+- State "TODO"       from "WAIT"       [2024-02-28 Wed 10:00]
+CLOCK: [2024-02-27 Tue 10:00]--[2024-02-27 Tue 11:00] =>  1:00
+:END:
+Text.

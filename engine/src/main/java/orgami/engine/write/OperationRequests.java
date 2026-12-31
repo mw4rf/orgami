@@ -16,6 +16,7 @@ import orgami.engine.operations.DeleteProperty;
 import orgami.engine.operations.EnsureIds;
 import orgami.engine.operations.InTurn;
 import orgami.engine.operations.MoveTimestamp;
+import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.PropertyHolder;
@@ -164,15 +165,22 @@ public final class OperationRequests {
    * and if only the second then fails, no clock runs. Both record the same time.
    *
    * <p>In one file it is one change: {@link #onEntry} with {@link ClockIn}. To stop the clock may
-   * need a note: ask {@link #question} with {@link ClockIn.Answer#operation} before.
+   * need a note: ask {@link #question} with {@link ClockIn.Answer#operation} before. So may the
+   * state that the preferences give with the start: ask it with {@link ClockIn}.
    *
    * @param answer what becomes of the clock that runs
    * @param runningFile the file of that clock
    * @param running the entry that has it
+   * @param note that of the entry whose clock starts
    * @throws IllegalArgumentException if the answer is missing, or if both entries are in one file
    */
   public Pair switchingClock(
-      ClockIn.Answer answer, Path runningFile, EntryRef running, Path file, EntryRef entry) {
+      ClockIn.Answer answer,
+      Path runningFile,
+      EntryRef running,
+      Path file,
+      EntryRef entry,
+      NoteInput note) {
     Operation stop =
         answer.operation().orElseThrow(() -> new IllegalArgumentException("the clock that runs"));
     if (runningFile.equals(file)) {
@@ -181,7 +189,13 @@ public final class OperationRequests {
     LocalDateTime now = now();
     return new Pair(
         onEntry(stop, runningFile, running, now),
-        onEntry(new ClockIn(new ClockIn.Answer.Unasked()), file, entry, now));
+        onEntry(new ClockIn(new ClockIn.Answer.Unasked(), note), file, entry, now));
+  }
+
+  /** As the other one, without a note for the entry whose clock starts. */
+  public Pair switchingClock(
+      ClockIn.Answer answer, Path runningFile, EntryRef running, Path file, EntryRef entry) {
+    return switchingClock(answer, runningFile, running, file, entry, new NoteInput.Unasked());
   }
 
   /**

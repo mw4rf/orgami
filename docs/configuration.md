@@ -119,6 +119,9 @@ The `#+STARTUP:` line of a file may say otherwise, with the words of Org such as
 | `clock.remove_zero` | true or false, `false` | The line of a clock that ends at 0:00 is removed, with its drawer if nothing else is in it |
 | `clock.rounding_minutes` | whole number from 0 to 60, `0` | Clock times are multiples of so many minutes: the start is before now, the end is the nearest one. `0`: they are not rounded |
 | `clock.out_when_done` | true or false, `true` | A task that is done stops its clock |
+| `clock.in_state` | keyword, `""` | Starting the clock of a task gives it this state, with what its change records. `""` changes no state. No clock starts in a file that does not have the keyword |
+| `clock.out_state` | keyword, `""` | Stopping the clock of a task gives it this state. `""` changes no state. Nor does a clock that stops because its task is done, or that is discarded. In a file that does not have the keyword, the clock only stops |
+| `clock.at_quit` | `"keep"` or `"ask"`, `"keep"` | What becomes of a clock that runs when orgami quits: it goes on, or orgami asks whether to stop it |
 | `checkboxes.hierarchical` | true or false, `true` | A counter such as `[1/3]` counts the boxes directly below it. `false`: those of every level |
 
 A counter of an entry whose property `COOKIE_DATA` has the word `recursive` counts the boxes of every
@@ -166,6 +169,7 @@ Nothing here changes how a date is written in a file: Org has one form for that.
 | `dates.past_days_counted` | whole number from 0 to 365, `30` | Up to this number of days, a past day is "3 days ago"; before, its date. With 0, only yesterday has a name |
 | `dates.prefer_future` | true or false, `true` | When you choose a date, a day typed without its month, or a month and a day without their year, is the next one from today on. `false`: that of this month, or of this year, even if it is past |
 | `dates.start_on` | `"today"` or `"tomorrow"`, `"today"` | The day on which the choice of a date opens when there is none yet |
+| `dates.shortcuts` | list of `"today"`, `"tomorrow"`, `"weekend"`, `"next-week"`, `"next-month"`, `[]` | Buttons of the choice of a date, in this order: today, tomorrow, the next Saturday, the first day of the next week (as `agenda.week_start` says), the first day of the next month. `[]` shows none |
 
 ## Typed properties: `property`
 
@@ -337,6 +341,8 @@ of the journal keep their own look.
 | `search.group_by` | as `group_by` of a [view](#views-view), `"none"` | How the results of a new search are divided |
 | `search.kind` | `"all"`, `"agenda"`, `"tasks"`, `"notes"` or `"links"`, `"all"` | What a new search shows first on the search page of the journal layout |
 | `search.preview` | true or false, `true` | That page shows the selected result under the list, if there is room |
+| `search.case` | `"ignore"`, `"smart"` or `"exact"`, `"ignore"` | Whether capitals count in the words of a query: never, only in a word typed with a capital, or always. It holds for the views too, and for words only: `tag:`, `todo:` and the others keep their rules |
+| `search.ignore_accents` | true or false, `false` | A word of a query finds the same word with other accents, or without any |
 | `command_palette.rows` | whole number from 4 to 30, `10` | How many lines the Command Palette shows without scrolling, if the window is high enough |
 | `command_palette.show` | list, `["actions", "views", "files", "entries"]` | What the Command Palette finds, in this order. What is left out is not searched. **Go to View…** and **Go to File…** always find theirs |
 | `edit.undo_levels` | whole number from 20 to 10000, `200` | How many changes **Undo** can take back, one after the other. The backups of `safety` are kept whatever it is |
@@ -402,6 +408,7 @@ come first.
 | `refile.show_path` | `"file-and-path"`, `"path"` or `"title"`, `"file-and-path"` | What the list says of each heading, and what a search in it looks at: its file and the titles above it, these titles only, or its own title only |
 | `refile.recent_count` | whole number from 0 to 20, `6` | How many of the headings chosen last come first in the list |
 | `refile.done_headings` | true or false, `true` | Headings that are done are offered too |
+| `refile.remember_recent` | true or false, `false` | The headings chosen last still come first after orgami was closed. They are kept in `state.toml`, never more than `refile.recent_count` |
 | `archive.location` | text with `::`, `"%s_archive::"` | A file, `::` and a heading. `%s` is the name of the file of the entry |
 | `archive.context` | list of `"time"`, `"file"`, `"olpath"`, `"olid"`, `"category"`, `"todo"`, `"itags"` and `"ltags"`, `["time", "file", "olpath", "category", "todo", "itags"]` | What an archived entry keeps in properties `ARCHIVE_…`, in this order: when it was archived, its file, the titles above it, the ID of the entry above it, its category, its state, the tags it inherited, its own tags. Empty: nothing |
 | `archive.mark_done` | true or false, `false` | An archived entry that is not done gets the first finished state. An entry that repeats is then not archived, nor one whose archive has other states |
@@ -503,6 +510,8 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `notifications.banner` | true or false, `true` | A new reminder opens a banner in the window. Without it, the status bar still says how many there are |
 | `notifications.missed_days` | whole number from 0 to 30, `7` | At the start, list what fell due while orgami was closed, up to so many days back. `0`: nothing |
 | `notifications.most_at_once` | whole number from 1 to 10, `3` | When more reminders than that fall due together, one notification of the system stands for all |
+| `notifications.quiet_hours` | hours such as `"22:00-07:00"`, `""` | When no reminder is shown, neither by the system nor in the window. They may pass midnight. The reminders are in the list all the same, and those that still count are told together when these hours end. `""` for none |
+| `notifications.snooze` | list of durations such as `"10min"`, `"1h"` or `"1d"`, `[]` | After how long a reminder can be shown again: with at least one, each reminder of the window has a button that offers them. No Org file is changed |
 | `menu_bar.show` | list among `"scheduled"`, `"late"`, `"deadline"`, `"warning"`, `"timestamp"` and `"diary"`, `["scheduled", "late", "deadline", "warning", "timestamp", "diary"]` | Which entries of today the menu of the menu bar or the tray has. `"late"`: planned earlier or past the deadline, and not done. `"warning"`: with a deadline soon. `"diary"`: the lines `%%(…)`. The open tasks of the note of the day are always there |
 | `menu_bar.items` | whole number from 1 to 40, `15` | How many entries the menu names at most. A last line says how many others there are |
 | `menu_bar.title_length` | whole number from 20 to 200, `60` | How many characters of a title the menu shows |
@@ -521,6 +530,8 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `ical.deadline_prefix` | text, `""` | The same for a `DEADLINE:` |
 | `ical.categories` | list among `"tags"`, `"own-tags"`, `"category"` and `"keyword"`, `["tags"]` | What the categories of an event are, in this order. `"tags"`: the tags of the entry with those it inherits; `"own-tags"`: only those of its title |
 | `ical.horizon_days` | whole number from 1 to 3660, `366` | How many days ahead an event is written for each date, where a calendar has no rule for the repeats. The holidays go as far |
+| `ical.alarm_minutes` | whole number from 0 to 10080, `0` | How many minutes before its start each event with a time has an alarm in the calendar that reads the file. `0` for none. An event of a whole day has none |
+| `ical.description` | true or false, `false` | Each event has the text of its entry. That text then leaves orgami: whoever reads the file can read it |
 | `report.csv_separator` | `"comma"`, `"semicolon"` or `"tab"`, `"comma"` | What is between two columns of an exported report |
 | `report.csv_byte_order_mark` | true or false, `false` | Begin an exported report with the mark by which Excel knows accented letters |
 | `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. During a dry run, only those of `calendar.ics` are |
@@ -799,6 +810,9 @@ and orgami write the same change in two different ways.
 | `org-clock-out-remove-zero-time-clocks` | `clock.remove_zero` |
 | `org-clock-rounding-minutes` | `clock.rounding_minutes` |
 | `org-clock-out-when-done` | `clock.out_when_done` |
+| `org-clock-in-switch-to-state` | `clock.in_state`, for a keyword |
+| `org-clock-out-switch-to-state` | `clock.out_state`, for a keyword |
+| `org-clock-ask-before-exiting` | `clock.at_quit` |
 | `org-checkbox-hierarchical-statistics` | `checkboxes.hierarchical` |
 | `org-property-format` | `format.property_format` |
 | `org-adapt-indentation` | `format.adapt_indentation` |
@@ -828,6 +842,8 @@ and orgami write the same change in two different ways.
 | `org-icalendar-use-scheduled`, `org-icalendar-use-deadline`, `org-icalendar-with-timestamps`, `org-icalendar-include-sexps` | `ical.dates` |
 | `org-icalendar-scheduled-summary-prefix`, `org-icalendar-deadline-summary-prefix` | `ical.scheduled_prefix`, `ical.deadline_prefix` |
 | `org-icalendar-categories` | `ical.categories`: `all-tags` is `"tags"`, `local-tags` is `"own-tags"`, `todo-state` is `"keyword"` |
+| `org-icalendar-alarm-time` | `ical.alarm_minutes` |
+| `org-icalendar-include-body` | `ical.description`: `t` is true and `nil` is false |
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |
 | `org-reverse-note-order` | `refile.position`: `t` is `"first-child"` |

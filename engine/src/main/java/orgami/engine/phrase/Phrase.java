@@ -117,6 +117,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     LOCAL_PATH("a file or a folder of this computer, not an address"),
     LEAD_TIME("a duration such as 30min, 2h, 1d or 1w"),
     TIME_OF_DAY("a time such as 09:00"),
+    HOURS("two different times such as 22:00-07:00"),
     LANGUAGE("a language such as en or fr"),
     WORDS_IN_BRACES("a text whose only words in braces are {0} ({1} and {2} are braces)"),
     WITH_WORD_WHEREVER("{0}, with {1} wherever {2} is"),

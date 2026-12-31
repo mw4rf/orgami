@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.TodoPreferences;
 import orgami.orgcore.text.SourceText;
@@ -33,6 +34,11 @@ public final class Dependencies {
   public Dependencies(TodoPreferences preferences) {
     this.forEntries = preferences.enforceDependencies();
     this.forCheckboxes = preferences.enforceCheckboxDependencies();
+  }
+
+  /** Whether a change of state is refused because the entry has to wait. */
+  static boolean isCause(Refusal reason) {
+    return Stream.of(Cause.values()).anyMatch(cause -> cause.refusal() == reason);
   }
 
   /** What there is to do first. */

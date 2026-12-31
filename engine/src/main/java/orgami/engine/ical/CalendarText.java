@@ -66,6 +66,12 @@ final class CalendarText {
     if (!summary.isEmpty()) {
       lines.addText("SUMMARY", summary);
     }
+    if (preferences.description()) {
+      String text = EntryText.of(entry);
+      if (!text.isEmpty()) {
+        lines.addText("DESCRIPTION", text);
+      }
+    }
     List<String> categories =
         preferences.categories().stream()
             .flatMap(category ->
@@ -81,7 +87,19 @@ final class CalendarText {
     if (!categories.isEmpty()) {
       lines.addTexts("CATEGORIES", categories);
     }
+    if (preferences.alarmMinutes() > 0 && !event.wholeDay()) {
+      addAlarm(lines, preferences.alarmMinutes(), summary);
+    }
     lines.add("END", "VEVENT");
+  }
+
+  /** RFC 5545 §3.6.6: what the alarm shows has to be there, be it empty. */
+  private static void addAlarm(ContentLines lines, int minutes, String shown) {
+    lines.add("BEGIN", "VALARM");
+    lines.add("ACTION", "DISPLAY");
+    lines.addText("DESCRIPTION", shown);
+    lines.add("TRIGGER", "-PT" + minutes + "M");
+    lines.add("END", "VALARM");
   }
 
   private static String prefix(EntryEvents.Event event, IcalPreferences preferences) {

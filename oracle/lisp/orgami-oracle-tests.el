@@ -97,6 +97,10 @@ keep_closed = false
 remove_zero = false
 rounding_minutes = 0
 out_when_done = true
+in_state = \"\"
+out_state = \"\"
+[ical]
+alarm_minutes = 0
 [checkboxes]
 hierarchical = true
 [format]

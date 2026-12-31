@@ -71,6 +71,18 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
   static final TextRule LEAD_TIME = matching(Kind.LEAD_TIME, "[1-9][0-9]{0,3}(min|h|d|w)");
   static final TextRule TIME_OF_DAY = matching(Kind.TIME_OF_DAY, "([01][0-9]|2[0-3]):[0-5][0-9]");
 
+  /** From one time of the day to another one, which may be that of the next day. */
+  static final TextRule HOURS =
+      new TextRule(
+          Kind.HOURS,
+          text -> {
+            String[] ends = text.split("-", -1);
+            return ends.length == 2
+                && TIME_OF_DAY.accepts().test(ends[0])
+                && TIME_OF_DAY.accepts().test(ends[1])
+                && !ends[0].equals(ends[1]);
+          });
+
   /** As TOML writes them; 29 February is one. */
   static final TextRule MONTH_AND_DAY =
       matching(

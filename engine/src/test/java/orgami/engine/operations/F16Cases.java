@@ -68,7 +68,8 @@ final class F16Cases implements FeatureCases {
     ClockIn.Answer none = new ClockIn.Answer.Unasked();
     Optional<Found> running = running(files);
     if (running.isEmpty()) {
-      return List.of(FileChange.onEntry(step.file(), files.entry(), new ClockIn(none)));
+      return List.of(
+          FileChange.onEntry(step.file(), files.entry(), new ClockIn(none, step.note())));
     }
     Found found = running.get();
     ClockIn.Answer answer = answer(step, files, found.clock().start());
@@ -100,10 +101,9 @@ final class F16Cases implements FeatureCases {
     };
   }
 
-  /** The last two have no preference: their cases are deviations. */
   @Override
   public Set<String> variables() {
-    return Set.of(RESUME, "org-clock-in-switch-to-state", "org-clock-out-switch-to-state");
+    return Set.of(RESUME);
   }
 
   @Override
@@ -140,7 +140,9 @@ final class F16Cases implements FeatureCases {
               || one.steps().size() == 1;
       // With a carriage return at its end, a line is not one of a clock.
       case MIXED_CARRIAGE_RETURNS ->
-          one.files().get(file).lines().noneMatch(line -> line.matches("(?i)[ \t]*clock:.*"));
+          one.files().get(file).lines().noneMatch(line -> line.matches("(?i)[ \t]*clock:.*"))
+              // The drawer takes the place of the line that goes, whose ending the gate keeps.
+              && !one.name().equals("clock-in-switch-state-reopen");
       default -> true;
     };
   }
@@ -249,11 +251,57 @@ final class F16Cases implements FeatureCases {
             inBoth(closed("* Walk", "** Child\n:LOGBOOK:\n:END:\n"))),
         entry(
             "clock-out-empty-logbook-below", inBoth(closed("* Walk", "Text.\n:LOGBOOK:\n:END:\n"))),
-        // No preference: as under the defaults of Org.
+        // Emacs says that it does not know the state, once the clock has stopped.
         entry(
-            "clock-in-switch-state",
-            inBoth("* TODO Walk\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n")),
-        entry("clock-out-switch-state", inBoth(closed("* TODO Walk", ""))));
+            "clock-out-switch-state-unknown",
+            inBoth("#+TODO: OPEN | SHUT\n" + closed("* OPEN Walk", ""))),
+        // A word of the title is not the state of the entry.
+        entry(
+            "clock-in-switch-state-title",
+            inBoth("* DOING Doing Walk\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n")),
+        // Emacs notes one thing in a command, and forgets the record of the state before it.
+        entry("clock-out-switch-state-clock-note-log-note", noted()),
+        entry("clock-out-switch-state-clock-note-log-time", noted()),
+        entry(
+            "clock-switch-entry-states-log-time",
+            DateSteps.writes(
+                """
+                * WAIT Walk
+                - State "WAIT"       from "DOING"      [2024-02-29 Thu 15:12]
+                - State "DOING"      from "TODO"       [2024-02-29 Thu 14:05]
+                :LOGBOOK:
+                CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:12] =>  1:07
+                :END:
+                * DOING Run
+                - State "DOING"      from "TODO"       [2024-02-29 Thu 15:12]
+                :LOGBOOK:
+                CLOCK: [2024-02-29 Thu 15:12]
+                :END:
+                """,
+                """
+                * WAIT Walk
+                :LOGBOOK:
+                - State "WAIT"       from "DOING"      [2024-02-29 Thu 15:12]
+                - State "DOING"      from "TODO"       [2024-02-29 Thu 14:05]
+                CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:12] =>  1:07
+                :END:
+                * DOING Run
+                :LOGBOOK:
+                - State "DOING"      from "TODO"       [2024-02-29 Thu 15:12]
+                CLOCK: [2024-02-29 Thu 15:12]
+                :END:
+                """)));
+  }
+
+  /**
+   * The record of the state is there, without a note: the one that is typed is that of the clock.
+   */
+  private static Deviation noted() {
+    String record = "- State \"WAIT\"       from \"TODO\"       [2024-02-29 Thu 15:12]\n";
+    String clock = "CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:12] =>  1:07\n- Rainy.\n";
+    return DateSteps.writes(
+        "* WAIT Walk\n" + record + ":LOGBOOK:\n" + clock + ":END:\n",
+        "* WAIT Walk\n:LOGBOOK:\n" + record + clock + ":END:\n");
   }
 
   private static String closed(String above, String below) {

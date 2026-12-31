@@ -21,6 +21,12 @@ import orgami.orgcore.text.Span;
  * the end to some minutes, and have the line of a clock without duration removed, with the drawer
  * that it was alone in (oracle {@code clock-rounding-*}, {@code clock-out-zero-*}).
  *
+ * <p>If the preferences name a state for it, the entry then gets that one, with what its change
+ * records (oracle {@code clock-out-switch-state*}). The clock stops in any case: a state that the
+ * file does not have, or that the entry has to wait for, is left out, as Emacs does. There is one
+ * note, and it is that of the clock if both the clock and the state want one; Emacs then forgets
+ * the record of the state, which is written here without a note.
+ *
  * @param end when the clock stopped, never rounded and not to come; empty for the time of the
  *     change
  * @param note asked for if the preferences or the {@code #+STARTUP:} line of the file say so,
@@ -45,6 +51,44 @@ public record ClockOut(Optional<LocalDateTime> end, NoteInput note) implements O
 
   @Override
   public Outcome plan(Situation situation) {
+    Optional<String> state = ClockState.of(situation, situation.preferences().clock().outState());
+    Outcome silent = new ClockOut(end, new NoteInput.Cancelled()).stop(situation);
+    if (state.isEmpty() || !(silent instanceof Outcome.Planned)) {
+      return stop(situation);
+    }
+    int place = situation.file().document().allEntries().get(situation.target()).span().start();
+    NoteInput unasked = new NoteInput.Unasked();
+    boolean wanted = ClockState.wantsNote(state.get(), after(situation, silent, place));
+    boolean ofClock = new ClockOut(end, unasked).stop(situation) instanceof Outcome.NeedsInput;
+    boolean ofState = wanted && !ofClock;
+    Outcome stopped = ofState ? silent : stop(situation);
+    if (!(stopped instanceof Outcome.Planned)) {
+      return stopped;
+    }
+    PlanSequence sequence = new PlanSequence(situation);
+    sequence.add(stopped, place);
+    Outcome changed =
+        SetState.besideClock(
+            state.get(),
+            ofState ? note : wanted ? new NoteInput.Text("") : unasked,
+            sequence.at(situation.target()));
+    if (changed instanceof Outcome.NeedsInput) {
+      return changed;
+    }
+    if (changed instanceof Outcome.Planned) {
+      sequence.add(changed, place);
+    }
+    return sequence.build();
+  }
+
+  private static Situation after(Situation situation, Outcome change, int place) {
+    PlanSequence sequence = new PlanSequence(situation);
+    sequence.add(change, place);
+    return sequence.at(situation.target());
+  }
+
+  /** Stops the clock and leaves the state as it is. */
+  Outcome stop(Situation situation) {
     int target = situation.target();
     PlanBuilder plan = new PlanBuilder(situation.file().document());
     EntryInfo entry = FileOutline.of(situation.file()).entries().get(target);
