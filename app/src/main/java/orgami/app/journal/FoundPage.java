@@ -24,6 +24,7 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
@@ -808,6 +809,31 @@ public final class FoundPage {
     Region between = new Region();
     HBox.setHgrow(between, Priority.ALWAYS);
     choices.getChildren().addAll(kinds, between, save);
+    Tooltip.install(save, new Tooltip(messages.text("search.page.save")));
+    choices.widthProperty().subscribe(_ -> fit(kinds, save));
+    kinds.widthProperty().subscribe(_ -> fit(kinds, save));
+    save.fontProperty().subscribe(_ -> fit(kinds, save));
+  }
+
+  /**
+   * Shows the words of the button while the kinds leave room for them, else its sign alone: its
+   * words are then in its tooltip and in what a screen reader says. They are never cut.
+   */
+  private void fit(HBox kinds, Button save) {
+    if (choices.getWidth() <= 0) {
+      return;
+    }
+    save.setContentDisplay(ContentDisplay.LEFT);
+    save.applyCss();
+    double room =
+        choices.getWidth()
+            - choices.snappedLeftInset()
+            - choices.snappedRightInset()
+            - kinds.prefWidth(-1)
+            - 2 * choices.getSpacing();
+    if (save.prefWidth(-1) > room) {
+      save.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    }
   }
 
   private static void bind(ButtonBase button, Command command) {
