@@ -307,7 +307,7 @@
     -fx-font-weight: bold;
 }
 
-.since-row > .toggle-button:selected {
+.since-row > .toggle-button:selected, .time-actions > .toggle-button:selected {
     -fx-background-color: -og-text, -og-selected;
     -fx-background-insets: 0, 1.5px;
     -fx-font-weight: bold;

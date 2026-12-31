@@ -18,7 +18,9 @@ import java.util.stream.Stream;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
@@ -653,6 +655,93 @@ class PageChangesTest {
     settle();
     assertWithin(".time-bar");
     assertWhole(messages.text("history.now.shown"));
+  }
+
+  /** In the row or in the menu at its end, whatever the room. */
+  @ParameterizedTest
+  @CsvSource({
+    "640, ENGLISH",
+    "640, FRENCH",
+    "760, ENGLISH",
+    "760, FRENCH",
+    "1000, ENGLISH",
+    "1000, FRENCH"
+  })
+  void theBarTurnsTheAgeOfTheTextOnAndOff(double width, Language language) {
+    messages = Messages.load(language);
+    open(width);
+    run(CommandId.SHOW_HISTORY);
+    HeadlessFx.waitUntil("versions", () -> past().versions().size() == 4);
+    settle();
+    HeadlessFx.waitUntil(
+        "enabled", () -> !window.commands().get(CommandId.TOGGLE_TEXT_AGE).disabled().get());
+    assertFalse(fx(() -> ageInMenuOrRow().on()));
+    HeadlessFx.run(() -> ageInMenuOrRow().fire());
+    HeadlessFx.waitUntil("ages", () -> today().ageOf(0).isPresent());
+    settle();
+    assertTrue(fx(() -> ageInMenuOrRow().on()));
+    assertTrue(fx(() -> window.textAgeProperty().get()));
+    assertWithin(".time-bar");
+    assertWhole(messages.text("history.now.shown"));
+    Snapshots.save(
+        "bar-age-" + (int) width + "-" + language.name().toLowerCase(Locale.ROOT), scene);
+
+    // The past has no ages, and the command says why.
+    go(2, new Against.Before());
+    assertTrue(fx(() -> ageInMenuOrRow().disabled()));
+    assertEquals(
+        messages.text("palette.reason.age-past"), fx(() -> ageButton().getAccessibleHelp()));
+    assertWithin(".time-bar");
+    HeadlessFx.run(past()::backToNow);
+    settle();
+    assertFalse(fx(() -> ageInMenuOrRow().disabled()));
+    // From elsewhere: the bar follows. From the bar again: off.
+    run(CommandId.TOGGLE_TEXT_AGE);
+    assertFalse(fx(() -> ageInMenuOrRow().on()));
+    HeadlessFx.run(() -> ageInMenuOrRow().fire());
+    assertTrue(fx(() -> ageInMenuOrRow().on()));
+    HeadlessFx.run(() -> ageInMenuOrRow().fire());
+    assertFalse(fx(() -> ageInMenuOrRow().on()));
+    assertFalse(fx(() -> window.textAgeProperty().get()));
+  }
+
+  /** The age of the text as the bar offers it now. */
+  private record Offered(boolean on, boolean disabled, Runnable action) {
+    void fire() {
+      action.run();
+    }
+  }
+
+  private ToggleButton ageButton() {
+    return NoteWindow.all(scene.getRoot().lookup(".time-bar"))
+        .filter(ToggleButton.class::isInstance)
+        .map(ToggleButton.class::cast)
+        .filter(one -> one.getText().equals(messages.text("command.toggle-text-age")))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private Offered ageInMenuOrRow() {
+    ToggleButton button = ageButton();
+    if (button.isVisible()) {
+      return new Offered(button.isSelected(), button.isDisabled(), button::fire);
+    }
+    MenuButton more = (MenuButton) scene.getRoot().lookup(".time-more");
+    assertTrue(more.isVisible());
+    CheckMenuItem item =
+        more.getItems().stream()
+            .filter(one -> button.getText().equals(one.getText()))
+            .map(CheckMenuItem.class::cast)
+            .findFirst()
+            .orElseThrow();
+    return new Offered(
+        item.isSelected(),
+        item.isDisable(),
+        () -> {
+          // As the menu does for a click.
+          item.setSelected(!item.isSelected());
+          item.fire();
+        });
   }
 
   /** Where there is no room for it beside the line of time, it is under it. */

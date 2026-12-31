@@ -7,8 +7,10 @@ import java.util.stream.Stream;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
 import orgami.app.i18n.Messages;
@@ -50,6 +52,32 @@ final class BarActions extends Region {
     item.textProperty().bind(button.textProperty());
     item.disableProperty().bind(button.disableProperty());
     item.setOnAction(_ -> button.fire());
+    add(new Part(order, button, item));
+    return button;
+  }
+
+  /** Adds a command that turns something on and off, which is told by a condition. */
+  ToggleButton addToggle(
+      int order,
+      String title,
+      Runnable run,
+      ObservableBooleanValue available,
+      ObservableBooleanValue on) {
+    ToggleButton button = new ToggleButton(title);
+    button.setMnemonicParsing(false);
+    button.disableProperty().bind(javafx.beans.binding.Bindings.not(available));
+    button.setOnAction(_ -> run.run());
+    CheckMenuItem item = new CheckMenuItem(title);
+    item.setMnemonicParsing(false);
+    item.disableProperty().bind(button.disableProperty());
+    item.setOnAction(_ -> run.run());
+    on.subscribe(value -> {
+      button.setSelected(value);
+      item.setSelected(value);
+    });
+    // A click turns them by itself, whatever the command does.
+    button.selectedProperty().addListener((_, _, _) -> button.setSelected(on.get()));
+    item.selectedProperty().addListener((_, _, _) -> item.setSelected(on.get()));
     add(new Part(order, button, item));
     return button;
   }

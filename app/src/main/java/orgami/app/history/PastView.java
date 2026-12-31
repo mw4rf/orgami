@@ -18,6 +18,7 @@ import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Priority;
@@ -561,6 +562,20 @@ public final class PastView {
   public Button addAction(
       int order, String name, Runnable action, ObservableBooleanValue available) {
     return bar.actions().add(order, name, action, available);
+  }
+
+  /**
+   * Adds a command that turns something on and off, in the same way.
+   *
+   * @param on whether it is on
+   */
+  public ToggleButton addToggle(
+      int order,
+      String name,
+      Runnable action,
+      ObservableBooleanValue available,
+      ObservableBooleanValue on) {
+    return bar.actions().addToggle(order, name, action, available, on);
   }
 
   /** Adds another node there, which is never in the menu: it should be small. */
