@@ -590,6 +590,9 @@ class JournalScenarioTest {
     HeadlessFx.click(scene, () -> part(line(VISIT), "journal-row-title"));
     awaitPage();
     assertEquals("2027-02-03.org", shown(workbench.journalView()), "the note stays");
+    assertTrue(isThere("open-line"), "the line is open in its place");
+    type(KeyCode.LEFT);
+    assertFalse(isThere("open-line"));
     type(KeyCode.ENTER);
     awaitShown(workbench.journalView(), VISIT);
     assertEquals("house.org", text("status-file"));

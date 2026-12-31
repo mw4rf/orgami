@@ -4,6 +4,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
@@ -42,6 +43,7 @@ import orgami.app.theme.Icon;
 final class WeekRow extends HBox {
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
   private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
+  private static final PseudoClass TARGET = PseudoClass.getPseudoClass("target");
 
   /** What the ground of a cell leaves free at its sides, as in {@code .week-day}. */
   private static final double GAP = 2;
@@ -169,6 +171,20 @@ final class WeekRow extends HBox {
   /** The cells, which have the keyboard as one. */
   Node days() {
     return cells;
+  }
+
+  /** The day of the cell at a place of the scene. */
+  Optional<LocalDate> dayAt(double sceneX, double sceneY) {
+    return cells.all.stream()
+        .filter(cell -> cell.contains(cell.sceneToLocal(sceneX, sceneY)))
+        .map(cell -> cell.shown.day())
+        .findFirst();
+  }
+
+  /** Marks the day that something would be dropped on; nothing for none. */
+  void setTarget(Optional<LocalDate> wanted) {
+    cells.all.forEach(
+        cell -> cell.pseudoClassStateChanged(TARGET, Optional.of(cell.shown.day()).equals(wanted)));
   }
 
   /** What the small month is opened beside. */

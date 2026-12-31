@@ -282,6 +282,8 @@ class JournalPageTest {
     HeadlessFx.click(scene, () -> page().lookup(".day-column-number"));
     HeadlessFx.click(scene, () -> line(title).lookup(".journal-row-title"));
     HeadlessFx.waitUntil("selected", () -> title.equals(chosen()));
+    // The click has opened it in its place too: JournalLineTest is about that.
+    HeadlessFx.run(() -> page().closeLine());
     awaitPage();
   }
 
