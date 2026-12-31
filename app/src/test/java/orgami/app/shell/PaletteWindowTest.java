@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
+import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.TraversalDirection;
@@ -38,6 +41,8 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.platform.OperatingSystem;
+import orgami.app.platform.SystemPresence.Place;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.AccessibilityAudit;
@@ -46,6 +51,8 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.theme.Theme;
 import orgami.app.views.CalendarPage;
+import orgami.app.views.preferences.PreferencesWindow;
+import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 
@@ -264,7 +271,74 @@ class PaletteWindowTest {
     assertEquals(Color.OLIVE, background());
   }
 
+  @Test
+  void theStylesheetOfTheUserAppliesAfterEachChangeOfItsFile() throws IOException {
+    Path own = files.data().resolve("own.css");
+    stylesheet(own, "teal");
+    files.preferences(
+        "[ui]\nlayout = \"journal\"\nuser_stylesheet = \"own.css\"\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]"
+            + EntryWindow.ALL);
+    open();
+    assertEquals(Color.TEAL, background());
+    // Another window with the same file.
+    PreferencesWindow other =
+        fx(() -> {
+          PreferencesWindow made =
+              new PreferencesWindow(
+                  session,
+                  messages,
+                  window.commands(),
+                  (_, _, _, _) -> {},
+                  new SimpleStringProperty(""),
+                  new SimpleStringProperty(""),
+                  () -> Place.NONE,
+                  OperatingSystem.current());
+          made.show();
+          return made;
+        });
+    try {
+      Scene beside = fx(() -> other.stage().getScene());
+      assertEquals(Color.TEAL, fx(() -> rootColor(beside)));
+
+      stylesheet(own, "navy");
+      HeadlessFx.run(session::refresh);
+      HeadlessFx.waitUntil("other rule", () -> Color.NAVY.equals(rootColor()));
+      HeadlessFx.waitUntil("beside", () -> Color.NAVY.equals(rootColor(beside)));
+      assertEquals(0, fx(() -> session.stateProperty().get().preferenceProblemCount()));
+
+      // As it was, then another one.
+      for (Color color : List.of(Color.NAVY, Color.OLIVE)) {
+        Files.delete(own);
+        HeadlessFx.run(session::refresh);
+        TestWorkspace.await(session, state -> state.preferenceProblemCount() == 1);
+        assertEquals(
+            Phrase.Kind.NO_STYLESHEET,
+            fx(() -> session.stateProperty().get().preferenceProblems().getFirst().what().kind()));
+        HeadlessFx.waitUntil("no rule", () -> !Color.NAVY.equals(rootColor()));
+        HeadlessFx.waitUntil("no rule beside", () -> !Color.NAVY.equals(rootColor(beside)));
+
+        stylesheet(own, color == Color.NAVY ? "navy" : "olive");
+        HeadlessFx.run(session::refresh);
+        TestWorkspace.await(session, state -> state.preferenceProblems().isEmpty());
+        HeadlessFx.waitUntil("back", () -> color.equals(rootColor()));
+        HeadlessFx.waitUntil("back beside", () -> color.equals(rootColor(beside)));
+      }
+    } finally {
+      HeadlessFx.run(other.stage()::hide);
+    }
+  }
+
+  private void stylesheet(Path file, String color) {
+    files.write(file, (".root { -fx-background-color: " + color + "; }").getBytes(UTF_8));
+  }
+
   private Paint rootColor() {
+    return rootColor(scene);
+  }
+
+  private static Paint rootColor(Scene scene) {
     scene.getRoot().applyCss();
     return ((Region) scene.getRoot()).getBackground().getFills().getFirst().getFill();
   }

@@ -98,7 +98,7 @@ final class PaletteFolder {
         sheet = problem.isEmpty() ? Optional.of(palette.sheet()) : Optional.empty();
       }
     }
-    known = new Palettes(now.names(), wanted, sheet);
+    known = new Palettes(now.names(), wanted, sheet, Optional.empty());
   }
 
   private Seen look(String wanted) {

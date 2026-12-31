@@ -40,6 +40,7 @@ final class PreferencesFile {
   private final UnaryOperator<Preferences> given;
   private final PreferencesReader reader = new PreferencesReader();
   private final PaletteFolder palettes;
+  private final OwnStylesheet stylesheet;
 
   /** The content that was last read or written here, by which a change of others is known. */
   private Optional<byte[]> known = Optional.empty();
@@ -57,6 +58,7 @@ final class PreferencesFile {
       UnaryOperator<Preferences> given) {
     file = new ApplicationFile(dataDirectory.resolve("preferences.toml"));
     this.palettes = new PaletteFolder(dataDirectory.resolve(PaletteFolder.NAME));
+    this.stylesheet = new OwnStylesheet(places);
     this.places = places;
     this.globalShortcut = globalShortcut;
     this.given = given;
@@ -70,9 +72,22 @@ final class PreferencesFile {
    */
   record Loaded(PreferencesResult result, Optional<List<String>> roots) {}
 
-  /** The palettes of the user as they were when {@link #document} was asked for last. */
-  PaletteFolder palettes() {
-    return palettes;
+  /** What the files beside the preferences that make the appearance have at one moment. */
+  record Looks(PaletteFolder.Seen palettes, OwnStylesheet.Seen stylesheet) {}
+
+  /** Returns what those files have now, without taking note of it. */
+  Looks look() {
+    return new Looks(palettes.look(), stylesheet.look());
+  }
+
+  /** Whether those files were others when {@link #document} was asked for last. */
+  boolean isOther(Looks now) {
+    return palettes.isOther(now.palettes()) || !now.stylesheet().equals(stylesheet.known());
+  }
+
+  /** The palettes and the stylesheet of the user as they were then. */
+  Palettes palettes() {
+    return palettes.known().with(stylesheet.known().css());
   }
 
   /** What was last read or written here; empty if there is no file. */
@@ -82,15 +97,13 @@ final class PreferencesFile {
     if (!globalShortcut && ui.globalCaptureShortcut().isPresent()) {
       document = document.withNote(SHORTCUT, Phrase.of(Kind.NOT_ON_THIS_SYSTEM));
     }
-    boolean missing =
-        ui.userStylesheet()
-            .filter(written -> places.apply(written).filter(Files::isReadable).isEmpty())
-            .isPresent();
-    if (missing) {
+    // With errors, the preferences that apply are the former ones.
+    boolean former = document.result().hasErrors();
+    stylesheet.read(former ? stylesheet.known().written() : ui.userStylesheet());
+    if (stylesheet.isMissing()) {
       document = document.withWarning(STYLESHEET, Phrase.of(Kind.NO_STYLESHEET));
     }
-    // With errors, the preferences that apply are the former ones.
-    palettes.read(document.result().hasErrors() ? palettes.wanted() : ui.palette());
+    palettes.read(former ? palettes.wanted() : ui.palette());
     if (palettes.problem().isPresent()) {
       document = document.withWarning(PALETTE, palettes.problem().get());
     }

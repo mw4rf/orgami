@@ -848,10 +848,10 @@ public final class Session implements AutoCloseable {
       } else if (has(Kind.PREFERENCES_UNREADABLE)) {
         readPreferences();
       } else {
-        PaletteFolder.Seen palettes = preferencesFile.palettes().look();
-        if (preferencesFile.palettes().isOther(palettes)) {
+        PreferencesFile.Looks looks = preferencesFile.look();
+        if (preferencesFile.isOther(looks)) {
           settling = true;
-          followWhenSettled(palettes);
+          followWhenSettled(looks);
         }
       }
     } catch (IOException e) {
@@ -859,17 +859,20 @@ public final class Session implements AutoCloseable {
     }
   }
 
-  /** What the preferences say of a palette, and how it looks, comes with them. */
-  private void followWhenSettled(PaletteFolder.Seen seen) {
+  /**
+   * What the preferences say of a palette and of the user's stylesheet, and how these look, comes
+   * with them.
+   */
+  private void followWhenSettled(PreferencesFile.Looks seen) {
     thread.schedule(
         () ->
             guarded(() -> {
               settling = false;
-              PaletteFolder.Seen now = preferencesFile.palettes().look();
+              PreferencesFile.Looks now = preferencesFile.look();
               if (!now.equals(seen)) {
                 settling = true;
                 followWhenSettled(now);
-              } else if (preferencesFile.palettes().isOther(now)) {
+              } else if (preferencesFile.isOther(now)) {
                 readPreferences();
               }
             }),
@@ -1567,7 +1570,7 @@ public final class Session implements AutoCloseable {
 
   /** The only way of a state to the interface; in order, as there is one thread. */
   private void publish(SessionState next) {
-    latest = next.with(preferencesFile.palettes().known());
+    latest = next.with(preferencesFile.palettes());
     SessionState shown = latest;
     toolkit.toCompletableFuture().join();
     Platform.runLater(() -> state.set(shown));

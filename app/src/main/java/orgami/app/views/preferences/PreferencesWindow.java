@@ -209,7 +209,7 @@ public final class PreferencesWindow {
 
   private void follow(SessionState state) {
     InterfacePreferences asked = session.appearance(state.preferences());
-    if (!asked.equals(appearance)) {
+    if (!asked.equals(appearance) || !state.palettes().own().equals(palettes.own())) {
       appearance = asked;
       Theme.apply(scene, appearance);
     }

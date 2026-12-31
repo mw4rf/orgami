@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -186,7 +187,8 @@ public final class Theme {
    * Gives a scene the appearance that the preferences ask for. May be called again.
    *
    * @param preferences whose palette is the name of one that is built in, or the address that a
-   *     {@link ColorPalette} gives
+   *     {@link ColorPalette} gives. The stylesheet of the user is left out while it is not there:
+   *     JavaFX would not look at it again once it is back.
    */
   public static void apply(Scene scene, InterfacePreferences preferences) {
     boolean serif = Look.of(preferences.layout()).serif();
@@ -196,7 +198,11 @@ public final class Theme {
     if (serif) {
       Serif.FACE.ifPresent(face -> sheets.add(sheetOf(face)));
     }
-    preferences.userStylesheet().ifPresent(path -> sheets.add(Path.of(path).toUri().toString()));
+    preferences
+        .userStylesheet()
+        .map(Path::of)
+        .filter(path -> Files.isRegularFile(path) && Files.isReadable(path))
+        .ifPresent(path -> sheets.add(path.toUri().toString()));
     scene.getStylesheets().setAll(sheets);
     scene
         .getPreferences()
