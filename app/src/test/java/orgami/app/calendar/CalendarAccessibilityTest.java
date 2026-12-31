@@ -1,9 +1,11 @@
 package orgami.app.calendar;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.Year;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javafx.scene.Scene;
@@ -13,6 +15,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import orgami.app.controls.MiniMonth;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Filter;
@@ -43,6 +46,24 @@ class CalendarAccessibilityTest {
     audit.measure(page, scene, () -> view);
     // It is alone but for a button, for the difference that the focus makes.
     audit.walk(page, scene, scene::getRoot);
+    HeadlessFx.run(() -> scene.getWindow().hide());
+  }
+
+  /** Where the sidebar has it, whose own colour is not that of the views. */
+  private void lookAtTheSmallMonth() {
+    MiniMonth month = HeadlessFx.call(() -> new MiniMonth(messages, SampleGrid.DEMO_TODAY));
+    Scene scene =
+        Snapshots.show(
+            HeadlessFx.call(() -> {
+              VBox side = new VBox(month);
+              side.getStyleClass().add("sidebar-pane");
+              return side;
+            }),
+            300,
+            300);
+    HeadlessFx.run(() -> month.setShaded(Set.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)));
+    HeadlessFx.awaitLayout(scene);
+    audit.measure("small month, weekends shaded", scene, () -> month);
     HeadlessFx.run(() -> scene.getWindow().hide());
   }
 
@@ -173,6 +194,7 @@ class CalendarAccessibilityTest {
           return view;
         });
     lookAtWeekendsAndTheWorkingDay();
+    lookAtTheSmallMonth();
     AccessibilityBaseline.check("calendar", audit);
   }
 }

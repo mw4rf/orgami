@@ -510,7 +510,7 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `calendar.plan_query` | query, `"todo:active and sched:none"` | The entries that the column beside the calendar offers first, to be dragged to a date |
 | `calendar.note_line` | true or false, `true` | Show the line of the note of the day, week, month or year in the calendar |
 | `calendar.weekend_days` | list of `"monday"` to `"sunday"`, `["saturday", "sunday"]` | The days of the weekend, which the keys `shade_weekends` and `show_weekends` are about. `[]`: none. The variable `org-agenda-weekend-days` of Org |
-| `calendar.shade_weekends` | true or false, `false` | A light tint on those days, in every view that has days and in the small month of the sidebar |
+| `calendar.shade_weekends` | true or false, `false` | A light tint on those days, in the views with hours, in the month, in the year and in the small month of the sidebar |
 | `calendar.hours.open_at` | `"day-start"` or `"now"`, `"day-start"` | The hour at which a day or a week opens: `agenda.day_start_hour`, or the time that it is if today is shown |
 | `calendar.hours.shade_outside` | true or false, `true` | Shade the hours before `agenda.day_start_hour` and from `agenda.day_end_hour` on |
 | `calendar.hours.show_now` | true or false, `true` | Draw a line at the time that it is |
