@@ -286,16 +286,30 @@ class NoteWriterTest {
             + "[notes.daily]\n"
             + "template = [\"#+title: {EEEE} {d} {MMMM} {yyyy}\", \"{xxxx}-W{ww}\"]\n"
             + "entry = \"* {EEEE} {d} {MMMM} (W{ww}) {HH}:{mm} {text}\"\n"
-            + "[notes.weekly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, W{ww}\"]\n";
+            + "[notes.weekly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, {xxxx}-W{ww}\"]\n"
+            + "[notes.monthly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, {xxxx}-W{ww}\"]\n"
+            + "[notes.yearly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, {xxxx}-W{ww}\"]\n";
     DateNames others =
         new DateNames(
             List.of("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
             IntStream.rangeClosed(1, 12).mapToObj(month -> "mois " + month).toList());
-    assertNames(preferences, DateNames.ENGLISH, "Friday 9 February", "Monday 5 February");
-    assertNames(preferences, others, "vendredi 9 mois 2", "lundi 5 mois 2");
+    assertNames(
+        preferences,
+        DateNames.ENGLISH,
+        "Friday 9 February",
+        "Monday 5 February, 2024-W06",
+        "Thursday 1 February, 2024-W05",
+        "Monday 1 January, 2024-W01");
+    assertNames(
+        preferences,
+        others,
+        "vendredi 9 mois 2",
+        "lundi 5 mois 2, 2024-W06",
+        "jeudi 1 mois 2, 2024-W05",
+        "lundi 1 mois 1, 2024-W01");
   }
 
-  private static void assertNames(String text, DateNames names, String day, String monday) {
+  private static void assertNames(String text, DateNames names, String day, String... periods) {
     NoteWriter writer = new NoteWriter(Files.preferences(text), () -> ID, DAY.atTime(14, 5), names);
     assertEquals(
         new CreateFile("#+title: " + day + " 2024\n2024-W06\n"),
@@ -303,14 +317,17 @@ class NoteWriterTest {
                 DailyNote.Missing.class,
                 writer.daily(WorkspaceIndex.EMPTY, List.of(ROOT), DAY).orElseThrow())
             .operation());
-    assertEquals(
-        new CreateFile(monday + ", W06\n"),
-        assertInstanceOf(
-                DailyNote.Missing.class,
-                writer
-                    .periodic(NotePeriod.WEEK, WorkspaceIndex.EMPTY, List.of(ROOT), DAY)
-                    .orElseThrow())
-            .operation());
+    List<NotePeriod> kinds = List.of(NotePeriod.WEEK, NotePeriod.MONTH, NotePeriod.YEAR);
+    for (int i = 0; i < kinds.size(); i++) {
+      assertEquals(
+          new CreateFile(periods[i] + "\n"),
+          assertInstanceOf(
+                  DailyNote.Missing.class,
+                  writer
+                      .periodic(kinds.get(i), WorkspaceIndex.EMPTY, List.of(ROOT), DAY)
+                      .orElseThrow())
+              .operation());
+    }
     assertEquals(day + " (W06) 14:05 Rain", writer.entry("Rain", DAY).entry().title());
   }
 
