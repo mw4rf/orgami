@@ -42,6 +42,8 @@ final class OrderEditor extends FieldEditor {
     private Button button(Icon icon, String name, int by) {
       Button button = new Button(null, icon.node());
       button.getStyleClass().add("icon-button");
+      // Else it is that of a text, which it has not, and is not the same each time.
+      button.setMinHeight(Button.USE_PREF_SIZE);
       button.setTooltip(new Tooltip(name));
       button.setAccessibleText(name);
       button.setOnAction(_ -> move(this, by));

@@ -3,8 +3,11 @@ package orgami.app.shell;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static orgami.app.shell.NoteWindow.fx;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -15,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import javafx.event.Event;
 import javafx.event.EventType;
 import javafx.geometry.Point2D;
@@ -29,6 +33,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.robot.Robot;
 import javafx.scene.shape.MoveTo;
+import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
 import javafx.stage.StageStyle;
@@ -775,6 +780,71 @@ class PageWritingTest {
     awaitEditor();
     assertEquals(FILLED.indexOf("carpenter") + 3, caret());
     assertEquals(read, drawnLines());
+  }
+
+  /** Invented: marks that go over the end of a line, and some next to it. */
+  private static final String MARKED =
+      """
+      The joiner has *two men on the site
+      until Friday*, and one of them /speaks/
+      of the =rails of the
+      balcony= as if they were his. See [[*Choose the tiles][the tiles that were
+      chosen]] and [[*Choose the tiles][the others]]
+      [[*Choose the tiles][by the window]], or https://example.org/tiles
+      https://example.org/rails before <2026-12-09 Wed>
+      <2026-12-10 Thu>, with the <<sample>> of \\alpha
+      \\beta and the +old one+ that is _on the
+      shelf_ of the cellar.
+      - The door of the garage *opens to the
+        yard*, says the plan, and the mason
+        has [[*Choose the tiles][asked for a wall
+        there]] since the first day of the work.
+      """;
+
+  /**
+   * The face of the page is another one on each system, and any of them has a width at which the
+   * last word of a line just fits. Charter is not here: see {@code Theme}.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "System",
+        "Iowan Old Style",
+        "PT Serif",
+        "Georgia",
+        "Cambria",
+        "Noto Serif",
+        "DejaVu Serif",
+        "Liberation Serif",
+        "Verdana"
+      })
+  void bothPagesBreakTheSameTextAlikeInEveryFaceAtEveryWidth(String face) throws IOException {
+    assumeTrue(face.equals("System") || Font.getFamilies().contains(face), "not on this system");
+    Path sheet = directory.resolve("face.css");
+    Files.writeString(sheet, ".root { -fx-font-family: \"" + face + "\"; }");
+    files.write("house.org", FILLED.replace("*** Observations\n", MARKED + "*** Observations\n"));
+    open("[ui]\nuser_stylesheet = " + TestWorkspace.quoted(sheet) + "\n", 1000);
+    awaitPage();
+    select(VISIT);
+    Map<Integer, List<String>> read = linesByWidth();
+    assertTrue(Set.copyOf(read.values()).size() > 10, "the widths make a difference");
+    clickIn("carpenter", 3);
+    awaitEditor();
+    Map<Integer, List<String>> written = linesByWidth();
+    read.forEach((width, lines) -> assertEquals(lines, written.get(width), () -> "at " + width));
+  }
+
+  private Map<Integer, List<String>> linesByWidth() {
+    Map<Integer, List<String>> lines = new LinkedHashMap<>();
+    for (int width = 1000; width >= 760; width -= 3) {
+      double wanted = width;
+      HeadlessFx.run(() -> window.stage().setWidth(wanted));
+      HeadlessFx.awaitLayout(scene);
+      lines.put(width, drawnLines());
+    }
+    HeadlessFx.run(() -> window.stage().setWidth(1000));
+    HeadlessFx.awaitLayout(scene);
+    return lines;
   }
 
   @Test

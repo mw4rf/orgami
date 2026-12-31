@@ -56,6 +56,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.notes.NoteTree;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.store.FileLook;
 import orgami.store.WritePolicy;
 
@@ -307,6 +308,13 @@ class WikiPageTest {
         page().pane().isEditor()
             && workbench.notes().isOpen()
             && workbench.notes().node().getScene() != null);
+  }
+
+  /** Takes another layout; the parts of the old one are in the window until the session has it. */
+  private void layout(CommandId id, Layout layout) {
+    run(id);
+    TestWorkspace.await(session, state -> state.preferences().ui().layout() == layout);
+    HeadlessFx.awaitLayout(scene);
   }
 
   private void awaitEditor() {
@@ -729,9 +737,14 @@ class WikiPageTest {
     files.write("days/2026-12-02.org", "Ice on [[file:../notes/birds.org::*Herons][the pond]].\n");
     writeNotes();
     open(1000, 700, "[notes.daily]\ndirectory = \"days\"\n");
-    HeadlessFx.waitUntil("journal", () -> fx(() -> workbench.journalView().isReady()));
     HeadlessFx.waitUntil(
-        "text", () -> fx(() -> workbench.journalView().lookup(".page-run") != null));
+        "journal",
+        () ->
+            fx(() ->
+                EntryWindow.isInSight(workbench.journalView())
+                    && workbench.journalView().isReady()
+                    && workbench.journalView().lookup(".page-run") != null));
+    HeadlessFx.awaitLayout(scene);
     HeadlessFx.click(
         scene,
         () ->
@@ -748,10 +761,10 @@ class WikiPageTest {
   void theOtherLayoutsHaveTheOutlineOfTheNote() {
     openWiki();
     choose(pond);
-    run(CommandId.LAYOUT_PANES);
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     awaitOutline();
     assertTrue(fx(() -> page().getScene() == null));
-    run(CommandId.LAYOUT_JOURNAL);
+    layout(CommandId.LAYOUT_JOURNAL, Layout.JOURNAL);
     awaitShown(pond);
   }
 

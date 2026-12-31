@@ -62,6 +62,7 @@ import orgami.app.testing.Typeface;
 import orgami.app.views.DayView;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.store.WritePolicy;
 
 /** The page of the tab Journal in the window (plan/UI.md §3, Journal). */
@@ -333,6 +334,13 @@ class JournalPageTest {
         page().pane().isEditor()
             && workbench.notes().isOpen()
             && workbench.notes().node().getScene() != null);
+  }
+
+  /** Takes another layout; the parts of the old one are in the window until the session has it. */
+  private void layout(CommandId id, Layout layout) {
+    run(id);
+    TestWorkspace.await(session, state -> state.preferences().ui().layout() == layout);
+    HeadlessFx.awaitLayout(scene);
   }
 
   private void awaitEditor() {
@@ -1098,11 +1106,11 @@ class JournalPageTest {
     type(KeyCode.ENTER);
     awaitEditor();
     write("About the stairs.");
-    run(CommandId.LAYOUT_PANES);
+    layout(CommandId.LAYOUT_PANES, Layout.PANES);
     HeadlessFx.waitUntil("panes", () -> isThere(".window-header"));
     assertEquals("About the stairs.", fx(() -> workbench.notes().editor().text()).strip());
     assertTrue(fx(() -> workbench.notes().node().getScene() != null && page().getScene() == null));
-    run(CommandId.LAYOUT_JOURNAL);
+    layout(CommandId.LAYOUT_JOURNAL, Layout.JOURNAL);
     awaitEditor();
     assertEquals("About the stairs.", fx(() -> workbench.notes().editor().text()).strip());
   }

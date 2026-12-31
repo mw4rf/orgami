@@ -85,6 +85,8 @@ final class ShortcutsSection implements Section {
       keys =
           new ShortcutButton(messages, title, text -> choose(this, text), () -> noShortcut(this));
       reset.getStyleClass().add("icon-button");
+      // Else it is that of a text, which it has not, and is not the same each time.
+      reset.setMinHeight(Button.USE_PREF_SIZE);
       reset.setTooltip(new Tooltip(messages.text("preferences.reset")));
       reset.setAccessibleText(messages.text("preferences.reset.field", title));
       reset.setOnAction(_ -> {

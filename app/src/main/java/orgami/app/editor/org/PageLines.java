@@ -167,7 +167,9 @@ final class PageLines {
    */
   LineStyle style(
       int line, String text, int depth, Touch touch, boolean foldable, IntPredicate isFolded) {
-    Asked asked = new Asked(line, text, depth, touch, painter.style(line, text.length()));
+    // With the line break where the text goes on after it.
+    int length = joins(line + 1) ? text.length() + 1 : text.length();
+    Asked asked = new Asked(line, text, depth, touch, painter.style(line, length));
     if (line >= source.lineCount()) {
       return blank(asked, 0);
     }

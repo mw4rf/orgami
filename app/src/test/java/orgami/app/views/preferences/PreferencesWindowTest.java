@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.DayOfWeek;
 import java.time.MonthDay;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,6 +60,7 @@ import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.HostKeys;
+import orgami.app.testing.IconButtons;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.Holiday;
@@ -680,6 +682,40 @@ class PreferencesWindowTest {
         window
             .sections()
             .anyMatch(section -> section instanceof ItemList list && list.path().equals(path)));
+  }
+
+  @Test
+  void anIconButtonIsAsHighAsItsIcon() {
+    files.preferences(
+        """
+        [ui]
+        font_scale = 1.0
+        [shortcuts]
+        capture = "Shortcut+K"
+        [[view]]
+        name = "All"
+        [[view.block]]
+        query = "todo"
+        """);
+    show();
+    Set<String> found = new HashSet<>();
+    for (Panes pane : Panes.values()) {
+      pane(pane);
+      for (double size : new double[] {11, 13, 14.5, 16.9, 20.8}) {
+        HeadlessFx.run(() -> scene.getRoot().setStyle("-fx-font-size: " + size + "px"));
+        IconButtons.check(scene.getRoot())
+            .forEach(button -> found.add(HeadlessFx.call(button::getAccessibleText)));
+      }
+    }
+    // The four makers of such a button: a list, the order of some choices, a field, a shortcut.
+    for (String name :
+        List.of(
+            "Add",
+            "Move up: ",
+            "Use the default: Size of the text",
+            "Use the default: New Entry…")) {
+      assertTrue(found.stream().anyMatch(text -> text.startsWith(name)), () -> name + found);
+    }
   }
 
   /** What a field shows without the file is what applies without the file. */

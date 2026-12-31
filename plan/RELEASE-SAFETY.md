@@ -46,6 +46,7 @@ commit and what they showed:
 | 52869006166 | `37d2a722` | both | After the corrections of M10 and M11: every window test of the run before passes on both systems. Linux: 1 failed of about 42,800 (`store`, a test that asks whether the threads of a closed executor still live). Windows: 1 failed of about 42,400 (`app`, a calendar test that reads a notice before it is there). Both are tests of the base plan that passed in every run before; with their implementers. |
 | 52947716669 | `4f89c810` | both | The first batch of M12 (the layout `journal` by default, palettes) and the two tests corrected after the run before, which pass. `app` 5,394 tests on each system. Linux: 3 failed (`JournalPageTest` ×2, the name of a day cut with the faces of the runner; one wait of M10). Windows: 3 failed (`JournalPageTest`; a limit of time of M10 in `engine`; `StructureActionsTest.onlyHalfIsUndone`, a write refused with `FILE_IN_USE`, the first in five runs: who held the file is being looked for). |
 | 52963801761 | `5115d0fa` | both | The whole of M12 and the window tests that read through the turns of the store: no `FILE_IN_USE`, and the names of the days of the journal page are whole. `app` 5,526 tests on each system. Linux: 4 failed (three of the journal layout; `SystemEventsTest`, a list read before the day changed, once in twelve runs). Windows: 3 failed (two of the journal layout, one of them an image compared pixel by pixel; and the calendar one pixel higher after a move to the next day, which stays after a layout: the pane of the day's note has a least height that is not a whole number, being looked at). |
+| 52989950222 | `058a0192` | both | The icon buttons as high as their icon, and the second batch of M12. Every failure of the run before is gone on both systems: the calendar does not move by a pixel on Windows, and the image of the journal layout is the same on the three systems. `app` 5,655 tests on each system. Linux: 4 failed, Windows: 3 failed, all in the new page face of the editor (M12: where a joined paragraph wraps, asserted with the figures of one face). Windows, engine: `ComputedDatesSpeedTest` at 109.375 ms for a limit of 100, seven steps of a clock of 15.625 ms (M10's test, taken by the lead). |
 
 What the runs do not show: an installation, an upgrade or a removal of a package; the window
 on a lit screen, its look, input methods, screen readers and the tray; a power cut; FAT and
@@ -75,7 +76,13 @@ The way through is `store.FileLook`, with a method that reads. `EmacsPolicy` was
 every look of it is on the coordinator's thread, previews included. (3) Two tests of M10
 failed once each: `FilesUnderWayTest.aFileThatIsInTwoPlacesIsToldNowAndAtTheNextStart` on
 Linux (a wait of a minute) and `ComputedDatesSpeedTest [4]` on Windows (a limit of time on a
-shared runner).
+shared runner). Since the run 52989950222 that test compares each query with the same query
+over entries that have no computed date, measured in the same run for at least 150 ms of the
+processor, and keeps its limit of 100 ms only where the clock moves by a millisecond or
+less: on Windows the clock moves by 15.625 ms. Two savings were seen and not made, the cost
+being 36 ms for 10,000 entries here: keep the nearest day of an entry for the length of one
+evaluation, and give `DiaryRule.next` a last possible year for a `diary-block` that is
+wholly past.
 
 ## Version 1.1.0 (M10)
 

@@ -169,7 +169,7 @@ class CalendarFilesTest {
   }
 
   private static boolean isInSight(Node node) {
-    return node == null || node.isVisible() && isInSight(node.getParent());
+    return EntryWindow.isInSight(node);
   }
 
   private List<String> drawn() {
