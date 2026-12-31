@@ -138,6 +138,10 @@ final class JournalLines {
         () -> page.entry().ifPresent(this::link),
         actions.entries().available().and(onLine),
         messages.text("palette.reason.no-entry"));
+    commands.refuseWhile(
+        CommandId.LINK_TO_DAY_NOTE,
+        Bindings.createBooleanBinding(() -> !around.inSight().getValue(), around.inSight()),
+        messages.text("palette.reason.no-journal"));
   }
 
   // --- For other parts of the journal ----------------------------------------

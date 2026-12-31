@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
@@ -292,12 +293,30 @@ class PaletteWindowTest {
     files.write("days/2027-02-03.org", DIARY);
     files.write("days/2026-02-03.org", "#+title: 2026-02-03\nRain, and the first snowdrops.\n");
     files.write("pond.org", POND);
+    // Of the two values of Sleep, one is not a duration.
+    files.write(
+        "days/2027-02-02.org",
+        ":PROPERTIES:\n:Mood: fair\n:Sleep: 7:30\n:END:\n#+title: 2027-02-02\nStill *cold*.\n");
+    files.write(
+        "days/2027-02-01.org",
+        ":PROPERTIES:\n:Sleep: long\n:END:\n#+title: 2027-02-01\n"
+            + "* TODO Ask who lends a small digger\n");
+    files.write(
+        "periods/2027-W05.org",
+        "#+title: 2027-W05\nThe week of the frost, see [[file:../pond.org][the pond]].\n"
+            + "- [ ] Plans for the yard\n- [X] Letter to the mason\n");
+    files.write("periods/2027-02.org", "#+title: 2027-02\nA month by the fire.\n");
+    files.write("periods/2027.org", "#+title: 2027\nThe year of the house.\n* Trips\nTwo.\n");
     files.preferences(
         JournalDays.preferences(
                 files,
                 "[ui]\npalette = \""
                     + palette
-                    + "\"\n[[property]]\nkey = \"Mood\"\n[[property]]\nkey = \"Sleep\"\n")
+                    + "\"\n[[property]]\nkey = \"Mood\"\n[[property]]\nkey = \"Sleep\"\n"
+                    + "type = \"duration\"\n"
+                    + "[notes.weekly]\nmode = \"file\"\ndirectory = \"periods\"\n"
+                    + "[notes.monthly]\nmode = \"file\"\ndirectory = \"periods\"\n"
+                    + "[notes.yearly]\nmode = \"file\"\ndirectory = \"periods\"\n")
             .replace(
                 "directory = \"days\"\n",
                 "directory = \"days\"\nproperties = [\"Mood\", \"Sleep\"]\n"));
@@ -375,11 +394,54 @@ class PaletteWindowTest {
                 .isPresent());
     awaitDay();
     page(audit, "journal-pale-" + palette);
+    HeadlessFx.run(() -> workbench.journalView().days().requestFocus());
+    HeadlessFx.type(KeyCode.LEFT);
+    awaitDay();
+    period(audit, palette, CommandId.SHOW_JOURNAL_WEEK, "week");
+    period(audit, palette, CommandId.SHOW_JOURNAL_MONTH, "month");
+    period(audit, palette, CommandId.SHOW_JOURNAL_YEAR, "year");
     run(CommandId.SHOW_JOURNAL_ALL);
     HeadlessFx.waitUntil("days", () -> isThere(".stream-day"));
     awaitDay();
     page(audit, "journal-all-" + palette);
     assertEquals(List.of(), audit.unreadable());
+  }
+
+  /** The rows of a period, its table, its note and its days; then the next one, without a note. */
+  private void period(AccessibilityAudit audit, String palette, CommandId level, String name) {
+    run(level);
+    HeadlessFx.waitUntil("days of the " + name, () -> isThere(".period-days .stream-day"));
+    awaitDay();
+    HeadlessFx.run(() -> workbench.journalView().focusLines());
+    HeadlessFx.awaitLayout(scene);
+    scroll(0);
+    page(audit, "journal-" + name + "-" + palette);
+    assertFalse(fx(() -> workbench.journalView().pane().isDraft()));
+    Set<String> unseen =
+        new TreeSet<>(
+            Set.of(
+                ".period-name",
+                ".period-row-name",
+                ".period-row-figure",
+                ".page-links-title",
+                ".stream-day",
+                ".period-table-name",
+                ".period-table-figure",
+                ".period-table-days",
+                ".period-table-out"));
+    look(unseen, new TreeSet<>());
+    scroll(1);
+    page(audit, "journal-" + name + "-end-" + palette);
+    look(unseen, new TreeSet<>());
+    assertEquals(Set.of(), unseen, name);
+
+    run(CommandId.GO_FORWARD);
+    HeadlessFx.waitUntil("pale " + name, () -> workbench.journalView().pane().isDraft());
+    awaitDay();
+    HeadlessFx.run(() -> workbench.journalView().pane().focusPage());
+    page(audit, "journal-" + name + "-pale-" + palette);
+    run(CommandId.GO_BACK);
+    awaitDay();
   }
 
   private void awaitDay() {

@@ -408,7 +408,7 @@ class JournalLayoutTest {
   /** What the page of the Journal is made of, and nothing else of the window. */
   private static final Pattern OF_JOURNAL =
       Pattern.compile(
-          "journal-.*|stream-.*|under-note.*|day-part.*|day-column.*|open-line.*|line-action"
+          "journal-.*|stream-.*|period-(?!label).*|under-note.*|day-part.*|day-column.*|open-line.*|line-action"
               + "|writing-bar|hours-toggle|level-choice|page-head");
 
   /** Every key of the journal of a day with another value than the one at first. */
@@ -467,15 +467,21 @@ class JournalLayoutTest {
         Map.of(
             "In the Journal layout only",
             List.of(
-                CommandId.SHOW_JOURNAL_DAY, CommandId.SHOW_JOURNAL_ALL, CommandId.SEARCH_JOURNAL),
+                CommandId.SHOW_JOURNAL_DAY,
+                CommandId.SHOW_JOURNAL_WEEK,
+                CommandId.SHOW_JOURNAL_MONTH,
+                CommandId.SHOW_JOURNAL_YEAR,
+                CommandId.SHOW_JOURNAL_ALL,
+                CommandId.SEARCH_JOURNAL),
             "On the Journal page only",
-            List.of(CommandId.SHOW_SMALL_MONTH, CommandId.EDIT_DAY_PROPERTIES),
+            List.of(
+                CommandId.SHOW_SMALL_MONTH,
+                CommandId.EDIT_DAY_PROPERTIES,
+                CommandId.LINK_TO_DAY_NOTE),
             "On the Journal page, with the part Schedule",
             List.of(CommandId.TOGGLE_JOURNAL_HOURS),
             "On the Journal and Wiki pages only",
-            List.of(CommandId.PLACE_BACK, CommandId.PLACE_FORWARD),
-            "Select one entry",
-            List.of(CommandId.LINK_TO_DAY_NOTE));
+            List.of(CommandId.PLACE_BACK, CommandId.PLACE_FORWARD));
     refused.forEach((reason, ids) ->
         ids.forEach(id -> {
           assertTrue(fx(() -> command(id).disabled().get()), id.toString());

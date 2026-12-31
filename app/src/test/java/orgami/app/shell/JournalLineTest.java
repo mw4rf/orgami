@@ -648,6 +648,9 @@ class JournalLineTest {
   void theCommandMakesTheNoteThatIsMissingFromItsTemplate() {
     open(1000, "");
     assertTrue(fx(() -> command(CommandId.LINK_TO_DAY_NOTE).disabled().get()));
+    assertEquals(
+        messages.text("palette.reason.no-entry"),
+        fx(() -> command(CommandId.LINK_TO_DAY_NOTE).disabledReason().orElseThrow()));
     HeadlessFx.run(() -> page().focusLines());
     type(KeyCode.DOWN);
     String title = current();
