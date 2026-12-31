@@ -242,6 +242,7 @@ class StateFileTest {
         STATE.strip(),
         STATE.columns(),
         STATE.calendar(),
+        STATE.refiled(),
         journal);
   }
 

@@ -1,6 +1,7 @@
 package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
 import java.nio.file.Path;

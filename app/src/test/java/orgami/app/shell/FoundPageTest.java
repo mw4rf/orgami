@@ -697,6 +697,8 @@ class FoundPageTest {
   @Test
   void thePencilOfWhatItsDayLeavesOut() {
     withPond();
+    // Without the part Done, the day leaves out what was closed on it.
+    preferences("[ui.journal]\nparts = [\"schedule\", \"to-do\"]\n", "");
     files.write(
         "past.org", "* DONE Rake the leaves\nCLOSED: [2026-11-30 Mon 10:00]\nUnder the oak.\n");
     open(1000, 700);

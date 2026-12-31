@@ -116,6 +116,7 @@ final class DayPartNode extends VBox {
       setAccessibleRole(AccessibleRole.LIST_ITEM);
       name.getStyleClass().add("day-column-title");
       name.setMinWidth(0);
+      name.setWrapText(true);
       count.getStyleClass().add("day-part-count");
       count.setMinWidth(USE_PREF_SIZE);
       action.getStyleClass().add("day-part-action");
