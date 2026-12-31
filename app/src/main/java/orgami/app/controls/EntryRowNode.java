@@ -18,6 +18,7 @@ import orgami.app.model.ListItem.Branch;
 import orgami.app.model.ListItem.CellText;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.TagMark;
+import orgami.engine.preferences.ListPreferences.DoneStyle;
 
 /** The node of an entry. It shows one row after another while the list scrolls. */
 final class EntryRowNode extends ListLine {
@@ -69,6 +70,7 @@ final class EntryRowNode extends ListLine {
   private Tooltip obstacle;
 
   private EntryRow row;
+  private DoneStyle doneStyle;
   private RowLayout layout;
   private int index;
   private boolean selected;
@@ -100,6 +102,7 @@ final class EntryRowNode extends ListLine {
     priority.getStyleClass().add("priority-mark");
     category.getStyleClass().add("row-category");
     setAccessibleRole(AccessibleRole.LIST_ITEM);
+    look(DoneStyle.DIM);
     getChildren().addAll(state, keyword, priority, title, moreTags, category);
     for (DateMark.Kind kind : DateMark.Kind.values()) {
       DateLabel label = new DateLabel(kind);
@@ -110,6 +113,17 @@ final class EntryRowNode extends ListLine {
 
   EntryRow row() {
     return row;
+  }
+
+  /** Chooses how the title looks when the task is finished. */
+  void look(DoneStyle style) {
+    if (doneStyle != style) {
+      if (doneStyle != null) {
+        getStyleClass().remove("done-" + doneStyle.word());
+      }
+      doneStyle = style;
+      getStyleClass().add("done-" + style.word());
+    }
   }
 
   /** Takes another place, or another row that looks the same: no text changes. */

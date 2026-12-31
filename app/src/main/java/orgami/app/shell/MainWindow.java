@@ -67,6 +67,7 @@ import orgami.app.platform.SystemVersions;
 import orgami.app.session.SessionProblem;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
+import orgami.engine.preferences.CommandPalettePreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.StripPreferences;
 
@@ -125,7 +126,8 @@ public final class MainWindow {
   private static final CommandPalette.Names NO_NAMES =
       new CommandPalette.Names() {
         @Override
-        public void find(String typed, Consumer<CommandPalette.Lines> found) {
+        public void find(
+            String typed, List<PaletteItem.Kind> wanted, Consumer<CommandPalette.Lines> found) {
           found.accept(CommandPalette.Lines.NONE);
         }
 
@@ -247,9 +249,12 @@ public final class MainWindow {
             overlay,
             new CommandPalette.Names() {
               @Override
-              public void find(String typed, Consumer<CommandPalette.Lines> found) {
+              public void find(
+                  String typed,
+                  List<PaletteItem.Kind> wanted,
+                  Consumer<CommandPalette.Lines> found) {
                 if (viewsReady.get()) {
-                  names.find(typed, found);
+                  names.find(typed, wanted, found);
                 } else {
                   found.accept(CommandPalette.Lines.NONE);
                 }
@@ -381,6 +386,21 @@ public final class MainWindow {
   public void follow(InterfacePreferences preferences) {
     Theme.apply(scene, preferences);
     arrange(preferences);
+  }
+
+  /** Follows a change of what the palette shows. */
+  void follow(CommandPalettePreferences preferences) {
+    palette.follow(
+        preferences.rows(),
+        preferences.show().stream()
+            .map(group ->
+                switch (group) {
+                  case ACTIONS -> PaletteItem.Kind.ACTION;
+                  case VIEWS -> PaletteItem.Kind.VIEW;
+                  case FILES -> PaletteItem.Kind.FILE;
+                  case ENTRIES -> PaletteItem.Kind.ENTRY;
+                })
+            .toList());
   }
 
   /** Moves what the window has to where the layout wants it; the page is not made again. */

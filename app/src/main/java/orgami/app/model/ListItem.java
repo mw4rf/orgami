@@ -71,8 +71,8 @@ public sealed interface ListItem {
    *
    * @param priority as written in the cookie, without its brackets
    * @param title what is shown of it, in pieces
-   * @param tags its own ones
-   * @param category nothing when the title of the group already says it
+   * @param tags its own ones, unless the preferences say otherwise
+   * @param category nothing when the title of the group already says it, or by the preferences
    * @param dates one of each kind at most
    * @param habit the graph, if the agenda lists the entry as a habit
    * @param cells one for each column of the block

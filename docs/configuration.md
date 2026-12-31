@@ -270,6 +270,39 @@ A date is a day, a month, a year, `today`, `+7d`, `this-week`, `last-month`, a r
 that is written. A computed date, such as `<%%(diary-float t 4 2)>`, is on each of its days. To sort
 and to group, it is on the next of them, today included, or on the last one if all are past.
 
+## Lists: `lists`
+
+These keys are for the lists of entries: the views, the results of a search and the outline of a
+file. Those about opening and about groups have no effect in an outline. The calendar and the pages
+of the journal keep their own look.
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `lists.tags` | `"own"`, `"all"` or `"none"`, `"own"` | The tags that a row shows: those written on the entry, also those that it has from the entries above it and from its file, or none |
+| `lists.show_category` | true or false, `true` | A row shows the category, where the title of the group does not say it |
+| `lists.show_priority` | true or false, `true` | A row shows the priority |
+| `lists.dates` | list, `["scheduled", "deadline", "closed"]` | Which of the three dates a row shows. Other dates, such as that of an appointment, stay |
+| `lists.done_style` | `"dim"`, `"strike"` or `"plain"`, `"dim"` | The title of a finished task: pale, pale and struck through, or like any other |
+| `lists.keyword_click` | `"menu"` or `"next"`, `"menu"` | A click on a state shows the states to choose from, or gives the next one at once |
+| `lists.open_in` | `"editor"`, `"outline"` or `"inspector"`, `"editor"` | Where an entry opens from a view or from the results of a search: in the text of its file, in the outline of its file, or in the inspector |
+| `lists.open_with` | `"double-click"` or `"click"`, `"double-click"` | What opens an entry with the pointer. `Enter` always does |
+| `lists.default_sort` | list, `[]` | The order of the results of a search and of a block of a view that has no `sort`, in the same words. A block of the agenda keeps its order |
+| `lists.soon_days` | whole number from 0 to 365, absent | From how many days ahead a deadline is coloured as near. Without it, `agenda.deadline_warning_days` |
+| `lists.habit_graph` | true or false, `true` | The row of a habit shows its graph |
+| `lists.sticky_titles` | true or false, `true` | The title of a group stays in sight above its rows |
+
+## Search and commands: `search`, `command_palette`, `edit`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `search.group_by` | as `group_by` of a [view](#views-view), `"none"` | How the results of a new search are divided |
+| `search.kind` | `"all"`, `"agenda"`, `"tasks"`, `"notes"` or `"links"`, `"all"` | What a new search shows first on the search page of the journal layout |
+| `search.preview` | true or false, `true` | That page shows the selected result under the list, if there is room |
+| `command_palette.rows` | whole number from 4 to 30, `10` | How many lines the Command Palette shows without scrolling, if the window is high enough |
+| `command_palette.show` | list, `["actions", "views", "files", "entries"]` | What the Command Palette finds, in this order. What is left out is not searched. **Go to View…** and **Go to File…** always find theirs |
+| `edit.undo_levels` | whole number from 20 to 10000, `200` | How many changes **Undo** can take back, one after the other. The backups of `safety` are kept whatever it is |
+| `edit.confirm_delete` | `"always"`, `"with-children"` or `"never"`, `"always"` | When orgami asks before it deletes entries. `"with-children"`: if there are entries below, or if several are selected. **Undo** takes a deletion back in each case |
+
 ## Projects: `projects`
 
 | Key | Type and default | Effect |
@@ -288,6 +321,15 @@ nothing in the three `next_` keys, no project is stuck and the view says so.
 | Key | Type and default | Effect |
 |---|---|---|
 | `capture.position` | see below, `"first-child"` | Where a new entry goes among those of its place |
+| `capture.asked_position` | `"first-child"`, `"last-child"` or `"by-date-desc"`, `"first-child"` | What is proposed when the position is `"ask"` |
+| `capture.default_template` | name of a template, `""` | The template that a new form starts with. Empty: none |
+| `capture.default_keyword` | word, `""` | The state of a new entry without a template. Empty: a plain heading |
+| `capture.default_tags` | list of tags, `[]` | The tags of a new entry without a template |
+| `capture.suggest` | `"recent"`, `"current-file"` or `"first-file"`, `"recent"` | The place that the form proposes: the last one, the file in sight, or always the first file |
+| `capture.recent_count` | whole number from 0 to 20, `6` | How many of the last places the form offers. `0`: none. The others are not forgotten |
+| `capture.after` | `"notice"`, `"show"` or `"nothing"`, `"notice"` | Once the entry is written: a notice, the window goes to its file, or nothing. An error is always told |
+| `capture.keep_draft` | true or false, `true` | A form that is closed keeps what you typed for the next time |
+| `capture.show_preview` | true or false, `true` | The form shows the lines that it adds to the file |
 | `capture.template[].name` | text, required | The name in the list of templates |
 | `capture.template[].key` | text without space, none | Type it in the list of templates to choose this one |
 | `capture.template[].target.file` | path | A file, relative to a folder that is open |
@@ -606,6 +648,8 @@ and orgami write the same change in two different ways.
 | `org-habit-preceding-days`, `org-habit-following-days` | `agenda.habit.preceding_days`, `agenda.habit.following_days` |
 | `org-habit-show-habits-only-for-today`, `org-habit-show-all-today` | `agenda.habit.only_for_today`, `agenda.habit.show_all_today` |
 | `org-agenda-custom-commands` | `view`, without the keys of the commands |
+| `org-agenda-show-inherited-tags` | `lists.tags`: `"all"` for `t`, `"own"` for `nil` |
+| `org-agenda-sorting-strategy` | `lists.default_sort`, for the lists that are not an agenda |
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |
 | `org-archive-location` | `archive.location` |

@@ -37,7 +37,7 @@ import orgami.store.EntryRef;
 /**
  * What the capture dialog holds, and the change that it stands for. Immutable and pure.
  *
- * @param template {@link #BLANK} if the user has chosen none
+ * @param template {@link #blank} if the user has chosen none
  * @param title the title line as it is typed; see {@link TypedTitle}
  * @param body the text under the heading, in place of that of the template
  * @param where what the user has answered, if the template asks for a destination
@@ -57,20 +57,6 @@ public record CaptureForm(
     Optional<PlannedDate> deadline,
     Optional<String> identifier) {
   private static final String ID = "ID";
-
-  /** What there is without a template: a heading with a title, at the place that the user says. */
-  public static final Template BLANK =
-      new Template(
-          "",
-          Optional.empty(),
-          new CapturePreferences.Target.Asked(),
-          Optional.empty(),
-          List.of(),
-          DateChoice.NONE,
-          DateChoice.NONE,
-          Map.of(),
-          "",
-          Optional.empty());
 
   public CaptureForm {
     Objects.requireNonNull(template);
@@ -111,6 +97,24 @@ public record CaptureForm(
       TodoKeywords keywords,
       Optional<Capture> capture,
       Optional<Missing> missing) {}
+
+  /**
+   * Returns what there is without a template: a heading with a title, at the place that the user
+   * says, with the state and the tags of the preferences.
+   */
+  public static Template blank(CapturePreferences preferences) {
+    return new Template(
+        "",
+        Optional.empty(),
+        new CapturePreferences.Target.Asked(),
+        preferences.defaultKeyword(),
+        preferences.defaultTags(),
+        DateChoice.NONE,
+        DateChoice.NONE,
+        Map.of(),
+        "",
+        Optional.empty());
+  }
 
   /** Returns a template whose entries go under the selected one, whatever its own target. */
   public static Template underSelected(Template template) {

@@ -29,6 +29,7 @@ import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.model.Selection;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.ListPreferences;
 
 /**
  * The list of a view: entries under the titles of their groups, of which the current one stays in
@@ -79,6 +80,8 @@ public final class AgendaListView extends Control {
   private final StyleableProperty<Number> bodyHeight =
       FACTORY.createStyleableNumberProperty(
           this, "bodyHeight", "-og-body-height", view -> view.bodyHeight, 22);
+  private final ReadOnlyObjectWrapper<ListPreferences> preferences =
+      new ReadOnlyObjectWrapper<>(this, "preferences", ListPreferences.DEFAULTS);
   private String emptyText;
   private Branches branches;
   private RowDrag rowDrag;
@@ -117,6 +120,15 @@ public final class AgendaListView extends Control {
 
   public ObjectProperty<AgendaList> listProperty() {
     return list;
+  }
+
+  /** Takes what the preferences say of the look of the rows and of a click on them. */
+  public void follow(ListPreferences value) {
+    preferences.set(value);
+  }
+
+  ReadOnlyObjectProperty<ListPreferences> preferencesProperty() {
+    return preferences.getReadOnlyProperty();
   }
 
   /** Shows a list that is ready, made from the same files as the one it replaces. */

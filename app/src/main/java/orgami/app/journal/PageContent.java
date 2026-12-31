@@ -98,7 +98,7 @@ public final class PageContent {
     if (index < 0) {
       throw new IllegalArgumentException("not an entry of the file");
     }
-    Reader reader = new Reader(file, new ViewRows(preferences, messages, today), messages);
+    Reader reader = new Reader(file, ViewRows.whole(preferences, messages, today), messages);
     Title title =
         new Title(
             Optional.of(entry),
@@ -124,7 +124,7 @@ public final class PageContent {
             0,
             name.isEmpty() ? List.of() : List.of(new PageRun(name, Set.of(), 0, Optional.empty())),
             Facts.NONE);
-    return new Reader(file, new ViewRows(preferences, messages, today), messages)
+    return new Reader(file, ViewRows.whole(preferences, messages, today), messages)
         .read(key(file), title, -1);
   }
 

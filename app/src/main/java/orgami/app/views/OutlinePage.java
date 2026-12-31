@@ -446,6 +446,7 @@ public final class OutlinePage {
     Kept before = kept.get(request.path());
     AgendaListView list = outline.list();
     AgendaList shown = list.listProperty().get();
+    list.follow(request.preferences().lists());
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
         () -> {
