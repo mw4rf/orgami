@@ -302,8 +302,12 @@ and the one above disagree, this one holds.
   popover, with the same marks, to go to any day; Go to Date… asks for a day in words or
   figures. A line of the column dragged onto a cell is given that day (the write of
   Schedule). Previous and Next (`go-back`, `go-forward`) are the period before and after,
-  a week for the days, as since M12; Back and Forward (`place-back`, `place-forward`,
-  M14-T12) walk the places that were shown in the Journal.
+  a week for the days, as since M12; Back and Forward (`place-back`, `place-forward`, in
+  the View menu, M14-T12) walk the places that were shown in the Journal, however one
+  came to them: at most 200, for the window, not saved; a place gone to after Back drops
+  those ahead. In the Wiki they do what Previous and Next do there; elsewhere they are
+  disabled. They have no default shortcut: Cmd-[ is Control-[ on Windows and Linux,
+  which is Escape in the keys of Vim.
   As built (M14-T13): the marks of the row and of the popover follow the filter and the
   choice of counting closed entries, as those of the sidebar do; `ui.sidebar.month_marks`
   governs the month of the sidebar only. There is no mark of a note when daily notes are
