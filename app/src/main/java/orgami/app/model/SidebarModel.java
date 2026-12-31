@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -161,6 +162,89 @@ public record SidebarModel(List<SidebarItem> sections) {
       }
     }
     return new SidebarModel(all);
+  }
+
+  /**
+   * Makes the group of the notes by itself, for preferences that leave it out of the sidebar. Not
+   * on the JavaFX Application Thread.
+   */
+  public static SidebarModel ofNotes(
+      SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
+    Background.requireBackground();
+    List<SidebarItem> sections = new ArrayList<>();
+    add(sections, Section.NOTES, new Maker(state, disk, orders, messages).notes(), messages);
+    return new SidebarModel(sections);
+  }
+
+  /** Whether there is a line for a group. */
+  public boolean has(Section section) {
+    return sections.stream().anyMatch(one -> one.key() == section);
+  }
+
+  /**
+   * Returns the notes of this sidebar as the Wiki lists them: those that are pinned, those opened
+   * last, then all of them as they are here. Other files that are pinned or were opened are left
+   * out, and a note has its title everywhere.
+   */
+  public SidebarModel notes(KeptPlaces places, Messages messages) {
+    Map<Path, String> titles = new HashMap<>();
+    Deque<SidebarItem> left = new ArrayDeque<>();
+    sections.stream().filter(one -> one.key() == Section.NOTES).forEach(left::add);
+    List<SidebarItem> notes = List.copyOf(left);
+    while (!left.isEmpty()) {
+      SidebarItem item = left.removeFirst();
+      if (item.key() instanceof SidebarItem.Note(Path path)) {
+        titles.put(path, item.label());
+      }
+      left.addAll(item.children());
+    }
+    List<SidebarItem> all = new ArrayList<>();
+    add(all, Section.PINNED, titled(places.pinned(), SidebarItem.Pinned::new, titles), messages);
+    add(all, Section.RECENT, titled(places.recent(), SidebarItem.Recent::new, titles), messages);
+    all.addAll(notes);
+    return new SidebarModel(all);
+  }
+
+  private static List<SidebarItem> titled(
+      List<KeptPlaces.Place> places,
+      Function<KeptPlaces.Place, Key> key,
+      Map<Path, String> titles) {
+    return places.stream()
+        .filter(place -> titles.containsKey(place.file()))
+        .map(place -> new SidebarItem(key.apply(place), titles.get(place.file()), ""))
+        .toList();
+  }
+
+  /**
+   * Returns the notes whose title or whose file has a name that is typed, each once, in their
+   * folders, which are open. Letter case, accents and punctuation do not matter.
+   */
+  public SidebarModel named(String typed) {
+    NameMatch wanted = new NameMatch(typed);
+    return new SidebarModel(
+        sections.stream()
+            .filter(section -> section.key() == Section.NOTES)
+            .flatMap(section -> named(section, wanted).stream())
+            .toList());
+  }
+
+  private static Optional<SidebarItem> named(SidebarItem item, NameMatch wanted) {
+    if (item.key() instanceof SidebarItem.Note(Path path)) {
+      return Optional.of(item)
+          .filter(_ -> isNamed(item.label(), wanted) || isNamed(name(path), wanted));
+    }
+    List<SidebarItem> found =
+        item.children().stream().flatMap(child -> named(child, wanted).stream()).toList();
+    // The count of a folder is that of all its notes.
+    return found.isEmpty()
+        ? Optional.empty()
+        : Optional.of(new SidebarItem(item.key(), item.label(), "", true, found));
+  }
+
+  /** Letters that are only in the right order are in too many names. */
+  private static boolean isNamed(String name, NameMatch wanted) {
+    int rank = wanted.rank(NameMatch.plain(name));
+    return rank != NameMatch.NONE && rank != NameMatch.LOOSE;
   }
 
   private static List<SidebarItem> items(

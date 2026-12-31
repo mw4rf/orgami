@@ -73,7 +73,10 @@ public final class SidebarView extends VBox {
   private static final PseudoClass PROBLEM = PseudoClass.getPseudoClass("problem");
 
   private final Messages messages;
+
+  /** Null in a view that has the notes only. */
   private final MiniMonth month;
+
   private final ListView<Row> list = new ListView<>();
   private final ReadOnlyObjectWrapper<Set<String>> toggled =
       new ReadOnlyObjectWrapper<>(this, "toggled", Set.of());
@@ -82,6 +85,13 @@ public final class SidebarView extends VBox {
   private Function<Key, Optional<ContextMenu>> menu = key -> Optional.empty();
   private Optional<ContextMenu> openMenu = Optional.empty();
   private SidebarModel model = SidebarModel.EMPTY;
+
+  /**
+   * The groups that are closed among what was found by a name, which are all open at first; null
+   * while everything is shown.
+   */
+  private Set<String> closedAmongFound;
+
   private Set<Key> chosen = Set.of();
   private Set<String> leftOut = Set.of();
   private final ReadOnlyObjectWrapper<Optional<Key>> current =
@@ -114,12 +124,25 @@ public final class SidebarView extends VBox {
    * @param toggled the groups that are not as they are at first
    */
   public SidebarView(Messages messages, MiniMonth month, Set<String> toggled) {
+    this(messages, month, toggled, messages.text("sidebar.name"));
+  }
+
+  /**
+   * Makes the lines without a month, for a page that has a part of the sidebar.
+   *
+   * @param name what a screen reader calls them
+   */
+  public static SidebarView withoutMonth(Messages messages, String name) {
+    return new SidebarView(messages, null, Set.of(), name);
+  }
+
+  private SidebarView(Messages messages, MiniMonth month, Set<String> toggled, String title) {
     this.messages = messages;
     this.month = month;
     this.toggled.set(Set.copyOf(toggled));
     getStyleClass().add("sidebar");
     list.getStyleClass().add("sidebar-list");
-    list.setAccessibleText(messages.text("sidebar.name"));
+    list.setAccessibleText(title);
     list.setCellFactory(_ -> new Cell());
     list.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
     list.addEventFilter(MouseEvent.MOUSE_PRESSED, this::mousePressed);
@@ -134,7 +157,10 @@ public final class SidebarView extends VBox {
     StackPane lines = new StackPane(list, problem);
     lines.setMinHeight(0);
     VBox.setVgrow(lines, Priority.ALWAYS);
-    getChildren().addAll(month, lines);
+    if (month != null) {
+      getChildren().add(month);
+    }
+    getChildren().add(lines);
     list.getSelectionModel()
         .selectedItemProperty()
         .addListener((_, _, row) -> {
@@ -183,9 +209,60 @@ public final class SidebarView extends VBox {
     return toggled.getReadOnlyProperty();
   }
 
+  /** Has the same groups open and closed as another view of them. */
+  public void setToggled(Set<String> value) {
+    if (!value.equals(toggled.get())) {
+      toggled.set(Set.copyOf(value));
+      showRows();
+    }
+  }
+
   public void show(SidebarModel value) {
     model = value;
+    closedAmongFound = null;
     showRows();
+  }
+
+  /** Shows what was found by a name. What the user closes there is not remembered. */
+  public void showFound(SidebarModel value) {
+    model = value;
+    closedAmongFound = closedAmongFound == null ? Set.of() : closedAmongFound;
+    showRows();
+  }
+
+  private Set<String> toggledNow() {
+    return closedAmongFound == null ? toggled.get() : closedAmongFound;
+  }
+
+  private void setToggledNow(Set<String> value) {
+    if (closedAmongFound == null) {
+      toggled.set(Set.copyOf(value));
+    } else {
+      closedAmongFound = Set.copyOf(value);
+    }
+  }
+
+  /** Gives the keyboard to the lines, with the cursor on the first one if it is on none. */
+  public void focusLines() {
+    if (list.getSelectionModel().isEmpty() && !list.getItems().isEmpty()) {
+      list.getSelectionModel().select(0);
+    }
+    list.requestFocus();
+  }
+
+  /** Puts the cursor on a line and brings it in sight; false if no open group has it. */
+  public boolean goTo(Key key) {
+    if (!select(key)) {
+      return false;
+    }
+    int index = list.getSelectionModel().getSelectedIndex();
+    if (!(list.lookup(".virtual-flow") instanceof VirtualFlow<?> flow)
+        || flow.getFirstVisibleCell() == null
+        || index <= flow.getFirstVisibleCell().getIndex()
+        || index >= flow.getLastVisibleCell().getIndex()) {
+      list.scrollTo(Math.max(0, index - 1));
+    }
+    return true;
   }
 
   /**
@@ -279,12 +356,12 @@ public final class SidebarView extends VBox {
       }
       if (open(item.children(), key)) {
         String id = item.key().id();
-        if (item.openAtFirst() == toggled.get().contains(id)) {
-          Set<String> changed = new HashSet<>(toggled.get());
+        if (item.openAtFirst() == toggledNow().contains(id)) {
+          Set<String> changed = new HashSet<>(toggledNow());
           if (!changed.remove(id)) {
             changed.add(id);
           }
-          toggled.set(Set.copyOf(changed));
+          setToggledNow(changed);
         }
         return true;
       }
@@ -304,7 +381,7 @@ public final class SidebarView extends VBox {
   }
 
   private void showRows() {
-    List<Row> rows = model.rows(toggled.get());
+    List<Row> rows = model.rows(toggledNow());
     if (rows.equals(list.getItems())) {
       return;
     }
@@ -557,11 +634,11 @@ public final class SidebarView extends VBox {
   }
 
   private void toggle(Row row) {
-    Set<String> changed = new HashSet<>(toggled.get());
+    Set<String> changed = new HashSet<>(toggledNow());
     if (!changed.remove(row.key().id())) {
       changed.add(row.key().id());
     }
-    toggled.set(Set.copyOf(changed));
+    setToggledNow(changed);
     showRows();
   }
 
