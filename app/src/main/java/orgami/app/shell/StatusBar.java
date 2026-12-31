@@ -67,7 +67,7 @@ final class StatusBar extends HBox {
     file.setMinWidth(0);
     text.getStyleClass().add("status-text");
     text.setMinWidth(0);
-    getChildren().addAll(file, workspace, diagnostics, settings, restart, space, safety, text);
+    getChildren().addAll(workspace, diagnostics, settings, restart, space, safety);
     showFile(Optional.empty());
     showText(TextState.NONE);
     show(WindowStatus.START);
@@ -97,8 +97,17 @@ final class StatusBar extends HBox {
   /** Has the file and the text of the page there, before the counts, which leave first. */
   void setPaged(boolean value) {
     paged = value;
-    present(file, paged && !file.getText().isEmpty());
-    present(text, paged && !text.getText().isEmpty());
+    // Elsewhere they are not even there: the counts are the first thing of the line.
+    if (file.getText().isEmpty() || !paged) {
+      getChildren().remove(file);
+    } else if (!getChildren().contains(file)) {
+      getChildren().addFirst(file);
+    }
+    if (text.getText().isEmpty() || !paged) {
+      getChildren().remove(text);
+    } else if (!getChildren().contains(text)) {
+      getChildren().add(text);
+    }
     requestLayout();
   }
 
