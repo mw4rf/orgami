@@ -522,10 +522,16 @@ public final class ThreePanes extends Region {
     }
   }
 
-  /** The edge of a side pane: dragged, or moved with the arrows when it has the focus. */
+  /**
+   * The edge of a side pane, or of one below the rest: dragged, or moved with the arrows when it
+   * has the focus. The width of a pane below is its height.
+   */
   static final class Divider extends Region {
     /** 1 if the pane grows when the divider goes to the right, else -1. */
     private int direction;
+
+    /** The way in which the divider goes. */
+    private final Orientation orientation;
 
     private final double min;
     private final double max;
@@ -535,6 +541,17 @@ public final class ThreePanes extends Region {
     private double pressedWidth;
 
     Divider(int direction, double min, double max, DoubleSupplier width, DoubleConsumer resize) {
+      this(Orientation.HORIZONTAL, direction, min, max, width, resize);
+    }
+
+    Divider(
+        Orientation orientation,
+        int direction,
+        double min,
+        double max,
+        DoubleSupplier width,
+        DoubleConsumer resize) {
+      this.orientation = orientation;
       this.direction = direction;
       this.min = min;
       this.max = max;
@@ -547,24 +564,29 @@ public final class ThreePanes extends Region {
       // JavaFX has no role for a splitter; a slider has the same attributes.
       setAccessibleRole(AccessibleRole.SLIDER);
       setOnMousePressed(event -> {
-        pressedAt = event.getSceneX();
+        pressedAt = place(event);
         pressedWidth = width.getAsDouble();
         event.consume();
       });
       setOnMouseDragged(event -> {
-        resizeTo(pressedWidth + direction * (event.getSceneX() - pressedAt));
+        resizeTo(pressedWidth + direction * (place(event) - pressedAt));
         event.consume();
       });
       setOnKeyPressed(this::keyPressed);
     }
 
+    private double place(MouseEvent event) {
+      return orientation == Orientation.HORIZONTAL ? event.getSceneX() : event.getSceneY();
+    }
+
     private void keyPressed(KeyEvent event) {
-      switch (event.getCode()) {
-        case LEFT -> resizeTo(width.getAsDouble() - direction * KEY_STEP);
-        case RIGHT -> resizeTo(width.getAsDouble() + direction * KEY_STEP);
-        default -> {
-          return;
-        }
+      boolean across = orientation == Orientation.HORIZONTAL;
+      if (event.getCode() == (across ? KeyCode.LEFT : KeyCode.UP)) {
+        resizeTo(width.getAsDouble() - direction * KEY_STEP);
+      } else if (event.getCode() == (across ? KeyCode.RIGHT : KeyCode.DOWN)) {
+        resizeTo(width.getAsDouble() + direction * KEY_STEP);
+      } else {
+        return;
       }
       event.consume();
     }
@@ -580,7 +602,7 @@ public final class ThreePanes extends Region {
         case VALUE -> width.getAsDouble();
         case MIN_VALUE -> min;
         case MAX_VALUE -> max;
-        case ORIENTATION -> Orientation.HORIZONTAL;
+        case ORIENTATION -> orientation;
         default -> super.queryAccessibleAttribute(attribute, parameters);
       };
     }
