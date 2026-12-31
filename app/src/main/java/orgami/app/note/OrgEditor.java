@@ -189,6 +189,10 @@ public final class OrgEditor {
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
+
+  /** Runs whenever the text is another one, whoever has changed it. */
+  private Runnable onText = () -> {};
+
   private Questions questions;
   private LinkCommands links;
 
@@ -564,6 +568,19 @@ public final class OrgEditor {
     onEdit = action;
   }
 
+  /**
+   * Sets what runs after each change of the text, or of the passage that is open. It runs within
+   * the key that is typed: it has to be over at once.
+   */
+  public void setOnText(Runnable action) {
+    onText = action;
+  }
+
+  /** What displays the text, for what marks something in it. */
+  public EditorControl control() {
+    return control;
+  }
+
   /** Sets what runs after an undo or a redo over a text that somebody else has written. */
   public void setOnReloadCrossed(Runnable action) {
     control.setOnReloadCrossed(action);
@@ -812,6 +829,7 @@ public final class OrgEditor {
         passage != null
             && (control.document().length() != passage.text().length()
                 || !control.text().equals(passage.text())));
+    onText.run();
   }
 
   // --- The commands of the text ----------------------------------------------

@@ -83,6 +83,10 @@ final class MouseSelection {
       editor.unfold(header);
       return;
     }
+    if (viewport.pressMark(event.getX(), event.getY())) {
+      origin = null;
+      return;
+    }
     int sign = viewport.signAt(event.getX(), event.getY());
     if (sign >= 0) {
       origin = null;

@@ -8,8 +8,11 @@
     -fx-spacing: 2;
 }
 
-.time-line, .time-below {
+.time-line {
     -fx-spacing: 8;
+}
+
+.time-line, .time-below {
     -fx-alignment: center-left;
 }
 
@@ -237,4 +240,33 @@
     -fx-min-height: 8;
     -fx-max-width: 8;
     -fx-max-height: 8;
+}
+
+/* Which of the changes was gone to */
+.time-place, .since-said {
+    -fx-text-fill: -og-text-secondary;
+}
+
+/* Since when the changes of the note of now are marked */
+.since-bar {
+    -fx-background-color: -og-line, -og-window;
+    -fx-background-insets: 0, 0 0 1 0;
+    -fx-padding: 6 12 7 12;
+    -fx-spacing: 4;
+}
+
+.since-row {
+    -fx-spacing: 6;
+    -fx-alignment: center-left;
+}
+
+.since-name {
+    -fx-text-fill: -og-text;
+    -fx-font-weight: bold;
+}
+
+.since-row > .toggle-button:selected {
+    -fx-background-color: -og-text, -og-selected;
+    -fx-background-insets: 0, 1.5px;
+    -fx-font-weight: bold;
 }

@@ -94,7 +94,7 @@ final class Kills {
 
   void copy(TextPoint start, TextPoint end) {
     if (!start.equals(end)) {
-      ring.add(new Clip(document.text(start, end), false));
+      ring.add(new Clip(editor.textAsShown(start, end), false));
       editor.tellHidden(start, end, false);
     }
   }

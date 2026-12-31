@@ -6,8 +6,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
@@ -68,6 +70,43 @@ class EditorLatencyTest {
     driver.run(() -> driver.editor.moveTo(end));
     report(
         oneEntry ? "Org, one entry of 5,000 lines" : "Org, 5,000 lines of entries",
+        measure(driver, end, lines.get(line)));
+  }
+
+  /**
+   * The same with the marks of what changed beside every other line, as while a note is written.
+   */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void typesInAnOrgFileWithTheMarksOfItsChanges(boolean oneEntry) {
+    List<String> lines = SampleText.orgLines(5_000, oneEntry);
+    EditorDriver driver = EditorDriver.show(String.join("\n", lines));
+    driver.run(() -> OrgMode.install(driver.editor, OrgSample.SETTINGS));
+    int line = 3_999;
+    while (lines.get(line).length() < 300) {
+      line++;
+    }
+    TextPoint end = new TextPoint(line, lines.get(line).length());
+    LineMarks.Mark changed =
+        new LineMarks.Mark(
+            Optional.of(LineMarks.Kind.CHANGED),
+            true,
+            List.of(new LineMarks.Range(0, 1)),
+            List.of(new LineMarks.Label("TODO → DONE", "a"), new LineMarks.Label("+work", "b")),
+            List.of());
+    LineMarks marks =
+        LineMarks.of(
+                IntStream.rangeClosed(0, lines.size())
+                    .mapToObj(i -> i % 2 == 0 ? changed : LineMarks.PLAIN)
+                    .toList())
+            .beside();
+    driver.run(() -> {
+      driver.editor.setMarks(marks);
+      driver.editor.moveTo(end);
+    });
+    report(
+        (oneEntry ? "Org, one entry of 5,000 lines" : "Org, 5,000 lines of entries")
+            + ", with marks",
         measure(driver, end, lines.get(line)));
   }
 

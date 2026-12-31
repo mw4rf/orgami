@@ -40,6 +40,55 @@
 .org-editor .caret:block { -fx-opacity: 0.45; }
 
 /*
+ * What changed (LineMarks). Each mark has a form of its own besides its colour: what is new is
+ * underlined, what is gone is struck and has a sign before it, and the three marks of the margin
+ * are a bar, a hollow bar and a wedge.
+ */
+.org-editor .change-added { -fx-fill: -og-green; -fx-stroke: null; -fx-opacity: 0.14; }
+/* Thicker than the line under a link, which may be new too. */
+.org-editor .change-added-line {
+    -fx-fill: -og-green;
+    -fx-stroke: -og-green;
+    -fx-stroke-width: 1px;
+}
+
+.org-editor .change-removed-block { -fx-padding: 1px 0 1px 0; }
+.org-editor .text.change-removed { -fx-fill: -og-red; -fx-strikethrough: true; }
+.org-editor .text.change-prefix { -fx-fill: -og-red; -fx-font-weight: bold; }
+.org-editor .text.change-context,
+.org-editor .text.change-word { -fx-fill: -og-text-secondary; }
+.org-editor .text.change-word { -fx-font-size: 0.846em; }
+.org-editor .change-more { -fx-text-fill: -og-accent-text; }
+
+.org-editor .change-gap {
+    -fx-text-fill: -og-text-secondary;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 2px 0 2px 0, 3px 0 3px 0;
+    -fx-alignment: center;
+    -fx-padding: 5px 8px 5px 8px;
+}
+
+.org-editor .change-label {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 4px, 3px;
+    -fx-padding: 0 5px 1px 5px;
+}
+.org-editor .change-label-more { -fx-text-fill: -og-accent-text; }
+
+.org-editor .change-mark:added { -fx-background-color: -og-green; }
+.org-editor .change-mark:changed {
+    -fx-background-color: -og-orange, -og-surface;
+    -fx-background-insets: 0, 1.5px;
+}
+.org-editor .change-mark:removed {
+    -fx-background-color: -og-red;
+    -fx-shape: "M 0 0 L 6 5 L 0 10 Z";
+}
+
+/*
  * Org text (orgami.app.editor.org). These names are stable: a stylesheet of the user may use them.
  * The first rules are those of whole lines, the others those of parts of a line.
  */

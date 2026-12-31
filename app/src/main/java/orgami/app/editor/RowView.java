@@ -104,6 +104,12 @@ final class RowView extends TextFlow {
 
   private double pageX;
 
+  /** What stands above the row, what its labels need below it, and what is below the last row. */
+  private double above;
+
+  private double labelsBelow;
+  private double tail;
+
   private boolean busy;
 
   /** How many times the runs were made and the text was laid out, for the tests. */
@@ -452,6 +458,47 @@ final class RowView extends TextFlow {
         snappedRightInset());
   }
 
+  /** Sets the room of what is displayed around the row and is no part of it. */
+  void setAround(double newAbove, double newLabels, double newTail) {
+    above = newAbove;
+    labelsBelow = newLabels;
+    tail = newTail;
+  }
+
+  double above() {
+    return above;
+  }
+
+  double labelsBelow() {
+    return labelsBelow;
+  }
+
+  double tail() {
+    return tail;
+  }
+
+  /** The height of the row with all that goes with it. */
+  double unitHeight() {
+    return above + getHeight() + labelsBelow + tail;
+  }
+
+  /** Where the text starts in this node. */
+  double startOfText() {
+    return snappedLeftInset();
+  }
+
+  /** Where the last line of the screen ends, with the sign of a fold. */
+  double endOfText() {
+    if (isAway()) {
+      return 0;
+    }
+    double end = 0;
+    for (Rectangle2D bar : caretAt(displayed(text.length()), true)) {
+      end = Math.max(end, bar.getMaxX());
+    }
+    return showsFoldMark() ? Math.max(end, foldMark.getBoundsInParent().getMaxX()) : end;
+  }
+
   /** The nodes of what is below the text, for a screen reader. */
   List<Node> pictureNodes() {
     return Collections.unmodifiableList(pictureNodes);
@@ -701,6 +748,39 @@ final class RowView extends TextFlow {
       return List.of(new Rectangle2D(from.getX(), top, 0, high));
     }
     return bars;
+  }
+
+  /**
+   * A line under a range of characters, at the foot of its {@link #range}: the one of JavaFX is
+   * drawn through small characters that share a line with large ones.
+   */
+  List<PathElement> underline(int start, int end) {
+    List<PathElement> line = new ArrayList<>();
+    double left = 0;
+    double right = 0;
+    double foot = 0;
+    boolean open = false;
+    for (PathElement element : range(start, end)) {
+      if (element instanceof MoveTo move) {
+        if (open) {
+          line.add(new MoveTo(left, foot));
+          line.add(new LineTo(right, foot));
+        }
+        open = true;
+        left = move.getX();
+        right = left;
+        foot = move.getY() - 1;
+      } else if (element instanceof LineTo to) {
+        left = Math.min(left, to.getX());
+        right = Math.max(right, to.getX());
+        foot = Math.max(foot, to.getY() - 1);
+      }
+    }
+    if (open) {
+      line.add(new MoveTo(left, foot));
+      line.add(new LineTo(right, foot));
+    }
+    return line;
   }
 
   /** The outline of a range of characters. */

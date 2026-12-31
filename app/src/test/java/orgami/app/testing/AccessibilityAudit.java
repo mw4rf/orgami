@@ -47,8 +47,10 @@ import javafx.scene.control.TextInputControl;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
+import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.robot.Robot;
+import javafx.scene.shape.Path;
 import javafx.scene.shape.Shape;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Transform;
@@ -289,6 +291,52 @@ public final class AccessibilityAudit {
       if (node.getAccessibleRole() == AccessibleRole.LIST_VIEW) {
         readRows(at, node);
       }
+    }
+  }
+
+  /**
+   * Looks at the marks of what changed in a text: each has words, and something besides its colour.
+   * Call it on the JavaFX Application Thread.
+   */
+  public void readMarks(String page, Node root) {
+    Map<String, Set<String>> forms = new HashMap<>();
+    for (Node node : everything(root).toList()) {
+      String at = page + " | " + name(node) + " | ";
+      List<String> styles = node.getStyleClass();
+      if (styles.contains("change-mark") && node instanceof Region mark && isInSight(mark)) {
+        if (isBlank(mark.getAccessibleText())) {
+          names.add(at + "no words");
+        }
+        forms
+            .computeIfAbsent(
+                mark.getShape()
+                    + " "
+                    + (mark.getBackground() == null ? 0 : mark.getBackground().getFills().size()),
+                _ -> new HashSet<>())
+            .add(
+                mark.getPseudoClassStates().stream()
+                    .map(state -> state.getPseudoClassName())
+                    .filter(List.of("added", "changed", "removed")::contains)
+                    .collect(Collectors.joining()));
+      } else if (styles.contains("change-removed")
+          && node instanceof Text text
+          && !text.isStrikethrough()) {
+        names.add(at + "a mark that is a colour alone");
+      } else if (styles.contains("change-added")
+          && node instanceof Path tint
+          && !tint.getElements().isEmpty()
+          && !(root.lookup(".change-added-line") instanceof Path line
+              && line.getStroke() != null
+              && line.getElements().size() > 0)) {
+        names.add(at + "a mark that is a colour alone");
+      } else if (styles.contains("change-label")
+          && isInSight(node)
+          && isBlank(node.getAccessibleText())) {
+        names.add(at + "no words");
+      }
+    }
+    if (forms.values().stream().anyMatch(kinds -> kinds.size() > 1)) {
+      names.add(page + " | .change-mark | a mark that is a colour alone");
     }
   }
 

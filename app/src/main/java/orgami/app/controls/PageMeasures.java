@@ -22,6 +22,11 @@ public final class PageMeasures {
 
   private PageMeasures() {}
 
+  /** The margin on each side of the text of a page. */
+  public static double side() {
+    return MARGINS / 2;
+  }
+
   /**
    * The width of the text of a page with its margins.
    *

@@ -55,10 +55,12 @@ import orgami.app.controls.SidebarView;
 import orgami.app.editor.org.LinkText;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.history.Against;
+import orgami.app.history.ChangeMarks;
 import orgami.app.history.PastFolder;
 import orgami.app.history.PastResults;
 import orgami.app.history.PastTarget;
 import orgami.app.history.Sight;
+import orgami.app.history.SinceSource;
 import orgami.app.history.TimelineSource;
 import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
@@ -608,6 +610,7 @@ public final class Workbench {
             background,
             session.home(),
             this::versions,
+            new MarkHost(),
             this::editWhole,
             this::closeNote);
     this.links = new LinkActions(window, session, background, messages, actions, this::follow);
@@ -2712,6 +2715,20 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> file.get().isPresent(), file)),
         messages.text("palette.reason.no-file"));
     commands.on(
+        CommandId.SHOW_CHANGES_SINCE,
+        () -> notes.marks().showSince(file.get().orElseThrow()),
+        ready
+            .and(window.sheets().openProperty().not())
+            .and(Bindings.createBooleanBinding(() -> file.get().isPresent(), file)),
+        messages.text("palette.reason.no-file"));
+    Map.of(CommandId.NEXT_CHANGE, 1, CommandId.PREVIOUS_CHANGE, -1)
+        .forEach((id, by) ->
+            commands.on(
+                id,
+                () -> notes.marks().step(by),
+                notes.marks().stepsProperty().and(window.sheets().openProperty().not()),
+                messages.text("palette.reason.no-marked-change")));
+    commands.on(
         CommandId.SHOW_DELETED_NOTES,
         () -> showDeleted(Optional.empty()),
         ready.and(window.sheets().openProperty().not()),
@@ -2761,6 +2778,31 @@ public final class Workbench {
     pastFolder(state)
         .ifPresent(folder ->
             actions.showDeleted(folder, session.home(), session.clock(), found, this::openText));
+  }
+
+  /** What the marks of the changes of a note need. */
+  private final class MarkHost implements ChangeMarks.Host {
+    @Override
+    public Optional<SinceSource.Found> lastExchange(Path note) throws GitException {
+      return SinceSource.lastExchange(
+          note,
+          session.history().orElseThrow(() -> new GitException(GitException.Kind.INTERRUPTED)));
+    }
+
+    @Override
+    public void askDay(Node beside, Consumer<LocalDate> then) {
+      new MonthPopover(
+              messages,
+              window.overlay(),
+              new MonthPopover.Days(
+                  state.today(),
+                  state.today(),
+                  state.preferences().agenda().weekStart(),
+                  state.preferences().calendar().shadedDays()),
+              true,
+              then)
+          .open(Optional.of(beside));
+    }
   }
 
   /**

@@ -222,6 +222,15 @@ public final class Passage {
                     + after));
   }
 
+  /** Returns where the text is in the file that {@link #with} makes of it. */
+  public int startWith(String typed) {
+    String all = source().text();
+    int start = offsetInFile(0);
+    boolean first =
+        typed.isEmpty() || start == 0 || all.charAt(start - 1) == '\n' || all.charAt(0) == '\uFEFF';
+    return start + (first ? 0 : newLine().length());
+  }
+
   /** Returns why a text cannot be put in its place, and where the reason is in that text. */
   public Optional<ReplaceBody.Problem> problem(String after, Preferences preferences) {
     // A change of a text has no date.

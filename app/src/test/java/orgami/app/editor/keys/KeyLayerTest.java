@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -30,6 +31,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import orgami.app.editor.EditorAction;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke;
+import orgami.app.editor.LineMarks;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.testing.HeadlessFx;
@@ -459,6 +461,31 @@ class KeyLayerTest {
       driver.keys("<M-y>");
       assertEquals("one| two", driver.state(), "the kill is still behind it");
     }
+  }
+
+  /** What was removed between two lines is copied with them, as it is shown. */
+  @ParameterizedTest
+  @CsvSource({"VIM, Vjy", "EMACS, <C-Space><C-n><C-n><M-w>"})
+  void whatIsShownBetweenTheLinesIsCopied(Keymap keymap, String keys) {
+    KeysDriver driver = start(keymap, "|one\ntwo\nthree");
+    LineMarks.Mark gone =
+        new LineMarks.Mark(
+            Optional.empty(),
+            true,
+            List.of(),
+            List.of(),
+            List.of(
+                new LineMarks.Removed(
+                    Optional.empty(),
+                    List.of(new LineMarks.Former(List.of(new LineMarks.Piece("old", true)))),
+                    1,
+                    List.of(0))));
+    driver.run(() ->
+        driver.editor.setMarks(
+            LineMarks.of(List.of(LineMarks.PLAIN, gone, LineMarks.PLAIN, LineMarks.PLAIN))));
+    driver.keys(keys);
+    assertEquals("one\n− old\ntwo\n", driver.clipboard());
+    assertEquals("one\ntwo\nthree", driver.text());
   }
 
   @Test

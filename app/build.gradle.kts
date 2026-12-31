@@ -151,6 +151,12 @@ tasks.test {
     inputs.dir(rootProject.layout.projectDirectory.dir("fixtures")).withPropertyName("fixtures")
     inputs.dir(rootProject.layout.projectDirectory.dir("oracle/cases")).withPropertyName("oracleCases")
 
+    // The pairs of texts that the tests of the engine generate (MarkBuilderTest).
+    val examples = rootProject.layout.projectDirectory.dir("plan/examples")
+    systemProperty("orgami.oracle.directory", rootProject.file("oracle").path)
+    systemProperty("orgami.examples.directory", examples.asFile.path)
+    inputs.dir(examples).withPropertyName("examples")
+
     // Images of the interface for whoever reviews it (orgami.app.testing.Snapshots). Declared, so
     // that the tests run again when the images are missing.
     outputs.dir(layout.buildDirectory.dir("snapshots")).withPropertyName("snapshots")
