@@ -76,7 +76,13 @@ The way through is `store.FileLook`, with a method that reads. `EmacsPolicy` was
 every look of it is on the coordinator's thread, previews included. (3) Two tests of M10
 failed once each: `FilesUnderWayTest.aFileThatIsInTwoPlacesIsToldNowAndAtTheNextStart` on
 Linux (a wait of a minute) and `ComputedDatesSpeedTest [4]` on Windows (a limit of time on a
-shared runner).
+shared runner). Since the run 52989950222 that test compares each query with the same query
+over entries that have no computed date, measured in the same run for at least 150 ms of the
+processor, and keeps its limit of 100 ms only where the clock moves by a millisecond or
+less: on Windows the clock moves by 15.625 ms. Two savings were seen and not made, the cost
+being 36 ms for 10,000 entries here: keep the nearest day of an entry for the length of one
+evaluation, and give `DiaryRule.next` a last possible year for a `diary-block` that is
+wholly past.
 
 ## Version 1.1.0 (M10)
 
