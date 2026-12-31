@@ -364,9 +364,14 @@ class JournalFitTest {
 
   private static String name(Node node) {
     String text =
-        node instanceof Text one
-            ? one.getText()
-            : node instanceof Labeled label ? label.getText() : node.getAccessibleText();
+        switch (node) {
+          case Text one -> one.getText();
+          case Labeled one -> one.getText();
+          default ->
+              node.getAccessibleText() != null
+                  ? node.getAccessibleText()
+                  : node.getClass().getSimpleName();
+        };
     StringBuilder path = new StringBuilder();
     int steps = 0;
     for (Node one = node; one != null && steps < 5; one = one.getParent(), steps++) {
@@ -394,6 +399,11 @@ class JournalFitTest {
     HeadlessFx.click(scene, () -> scene.lookup(".journal-row-title"));
     awaitPage();
     check("journal-line");
+    HeadlessFx.click(scene, () -> workbench.journalView().pane().lookup(".page-pencil"));
+    HeadlessFx.waitUntil("editor", () -> workbench.journalView().pane().isEditor());
+    check("journal-written");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitPage();
     run(CommandId.SHOW_AGENDA);
     check("week");
     HeadlessFx.run(
@@ -431,6 +441,11 @@ class JournalFitTest {
     HeadlessFx.run(workbench.wikiView().field()::clear);
     awaitPage();
     check("wiki-note");
+    HeadlessFx.click(scene, () -> workbench.wikiView().pane().lookup(".page-pencil"));
+    HeadlessFx.waitUntil("editor", () -> workbench.wikiView().pane().isEditor());
+    check("wiki-written");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitPage();
     HeadlessFx.run(window.commands().get(CommandId.SEARCH)::run);
     check("search-empty");
     search("roof or todo:any");
