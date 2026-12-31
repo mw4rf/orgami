@@ -53,6 +53,21 @@ tried again (`SAFETY.md` §1). The move by one pixel of the calendar on Windows 
 then (runs 52745727032 and 52806645943): its likely cause is fixed (`480a3ec0`), and one
 green run does not prove it.
 
+Open after the run 52947716669, for whoever works on these parts next. (1) The write refused
+with `FILE_IN_USE` in `StructureActionsTest.onlyHalfIsUndone` was most likely the test's own
+look at the file every 10 ms; since `03a03e33` the window tests read through the turns of
+the store, and the next run on Windows says whether that was all. (2) Code of M10 looks at
+files outside the turns, off the coordinator's thread: `LinkedFiles.at`, `AttachedFile.look`
+and `LinkActions.missingNote` (a link followed in the instant of a write of its target), and
+`NoteImages`/`ImageFile`, which read a whole image, so that on Windows a folder renamed or
+put in the trash while one of its images loads can be refused because of orgami itself; a
+`.ics` inside the workspace has the same effect. The refusal is clean and nothing is lost.
+The way through is `store.FileLook`, with a method that reads. `EmacsPolicy` was read again:
+every look of it is on the coordinator's thread, previews included. (3) Two tests of M10
+failed once each: `FilesUnderWayTest.aFileThatIsInTwoPlacesIsToldNowAndAtTheNextStart` on
+Linux (a wait of a minute) and `ComputedDatesSpeedTest [4]` on Windows (a limit of time on a
+shared runner).
+
 ## Version 1.1.0 (M10)
 
 Run by the lead, unattended, on 2026-12-30, in proportion (DEC-039). The batch was checked
