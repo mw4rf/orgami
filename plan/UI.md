@@ -1182,3 +1182,21 @@ the page that was shown. A toggle keeps only the settings that the file sets.
 Each change is written to the file at once, as before; while the file has errors, the
 errors take the place of the pages. Every setting has a title and an explanation in both
 languages (tested). The categories and their pages are in `M13.md`, T01.
+
+As built (M13-T03, T17): the tree has an icon for each category and the pages under it; a
+page is cards with a title, and a row is a title, an explanation, the control and the return
+to the default. In a narrow window the control goes below the text. The page of the
+shortcuts keeps compact lines. The filter beside the search field keeps only the settings
+that the file changes, and the pages that have one.
+
+The search. A word is looked for at the beginning of words, without its French or English
+ending, whatever its case and accents, and articles do not count beside other words; every
+word must be found, in any order. Beyond what it shows, a setting is found by the words that
+people use for it (`preferences.field.<id>.words` in both bundles), and the result then says
+which one it was found by. Titles come first, then these words, the category, page and
+section, the names of the choices, the explanation and the key; what looks like a key or an
+Org variable is looked for there first, and shortcuts come after the settings. Within a
+place, a whole word comes before the beginning of a word. Enter opens the first result;
+Escape empties the field, then closes the window. A table of what people type, in both
+languages, is held by `QueryWordsTest`. Known and left: "bandeau" finds the layout of that
+name before the banner of the reminders, since titles come first.

@@ -1190,3 +1190,54 @@ show_weekends = true                  # false: the month has no column for weeke
   goes no further out. The line of now is not drawn outside the shown hours.
 - The shade is no new token of the theme (a user palette that lacks a token is refused as a
   whole): the yellow of the theme at a low opacity. None of these keys writes to an Org file.
+
+### 15.11 New behaviours elsewhere (M13-T15)
+
+```toml
+[dates]
+shortcuts = []            # "today" | "tomorrow" | "weekend" | "next-week" | "next-month": buttons, in this order
+
+[search]
+case = "ignore"           # "ignore" | "smart" | "exact": capitals in the words of a query, views included
+ignore_accents = false
+
+[notifications]
+quiet_hours = ""          # "22:00-07:00", may pass midnight; "" for none
+snooze = []               # as reminder.before: ["10min", "1h", "1d"]
+
+[ical]
+alarm_minutes = 0         # 0-10080; only events with a time
+description = false       # true: the text of the entries leaves orgami in the exported file
+
+[clock]
+in_state = ""             # keyword given when a clock starts
+out_state = ""            # keyword given when a clock stops
+at_quit = "keep"          # "keep" | "ask"
+
+[refile]
+remember_recent = false   # keeps the last headings in state.toml
+```
+
+- `search.*`: only the words of a query follow them; `tag:`, `todo:` and `prop:` keep their
+  rules. `smart` counts capitals in the words typed with one. They count for every query:
+  views, reminders and the calendar as well, so they are "for the files" in the session.
+- `dates.shortcuts`: a shortcut chooses the day; the user still confirms, and can add a time.
+- `quiet_hours`: what comes during them is listed and kept, and announced at their end (one
+  notification for all only above `most_at_once`); a banner that was open goes away and
+  comes back. A text that cannot be read is a warning, and no quiet hours apply.
+- `snooze`: the banner and each line of the list of reminders put a reminder off; what
+  waits is kept in `state.toml` (`[reminders] waiting`) as a digest and two instants, with
+  nothing readable of the entry. Nothing is written to an Org file.
+- `clock.in_state`: if the file does not have the keyword, the clock does not start.
+  `clock.out_state`: if it does not, the clock stops and the state stays; it does not apply
+  when finishing the task stops the clock, or when the clock is discarded. Both are compared
+  with Emacs (`clock-*-switch-state*`); where the clock and the state both ask for a note,
+  orgami keeps both and Emacs loses the record of the state. A clock that gives a state
+  does not ask for the properties that the keyword requires.
+- `clock.at_quit = "ask"`: closing the main window counts as quitting.
+- `ical.alarm_minutes` writes `TRIGGER:-PT15M` before `END:VEVENT` (Org:
+  `TRIGGER:-P0DT0H15M0S` after the categories, and `APPT_WARNTIME` for one entry, which
+  orgami does not read). `ical.description` is false by default, for the privacy of the
+  text, where `org-icalendar-include-body` is `t`; the text is written as typed, without
+  records, clock lines, comments, keyword lines, export blocks and diary lines. Neither is
+  compared with the oracle (loading `ox-icalendar` changes other dumps).
