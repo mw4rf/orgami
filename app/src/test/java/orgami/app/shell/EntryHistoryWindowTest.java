@@ -18,11 +18,9 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
-import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -411,6 +409,14 @@ class EntryHistoryWindowTest {
     assertEquals(story.id(11), commits().getLast());
     assertTrue(fx(() -> buttons().get(first).isFocused()), "the first of the new lines");
     HeadlessFx.waitUntil("no git waits", () -> !isGitRunning());
+
+    // Read again, it goes as far back as it was asked for.
+    VersionsStory.write(here, "agenda.org", NOW + "- the last\n");
+    HeadlessFx.run(window.session::refresh);
+    HeadlessFx.waitUntil("read again", () -> commits().getFirst().equals("now"));
+    awaitLines();
+    assertEquals(story.id(11), commits().getLast());
+    assertEquals(72, lines().size());
   }
 
   @Test
@@ -544,25 +550,13 @@ class EntryHistoryWindowTest {
     settle();
     assertEquals(List.of(story.id(2), "", story.id(11), story.id(11)), ages());
 
-    // Another program makes a commit; the window comes to the front.
+    // Another program makes a commit; the window comes to the front, which no other window without
+    // a screen lets it do.
     String committed = story.commit(here, at(6, 9), "typed");
     HeadlessFx.run(window.session::refresh);
-    comeToTheFront();
+    HeadlessFx.run(window.workbench.notes()::cameToTheFront);
     HeadlessFx.waitUntil("the new commit", () -> ages().contains(committed));
     assertEquals(List.of(story.id(2), committed, story.id(11), story.id(11)), ages());
-  }
-
-  /** Another window has had the keyboard meanwhile. */
-  private void comeToTheFront() {
-    HeadlessFx.run(() -> {
-      Stage other = new Stage();
-      other.setScene(new Scene(new Label("other")));
-      other.show();
-      other.requestFocus();
-      other.hide();
-      window.window.stage().requestFocus();
-    });
-    settle();
   }
 
   @Test

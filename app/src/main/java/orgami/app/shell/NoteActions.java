@@ -386,8 +386,7 @@ final class NoteActions {
           if (!focused) {
             loseFocus();
           } else {
-            // Another program may have made a commit, which changes no file.
-            ages.lookAgain();
+            cameToTheFront();
           }
         });
   }
@@ -428,6 +427,11 @@ final class NoteActions {
   /** What changed, marked in the text in sight. */
   ChangeMarks marks() {
     return marks;
+  }
+
+  /** Another program may have made a commit meanwhile, which changes no file. */
+  void cameToTheFront() {
+    ages.lookAgain();
   }
 
   private void implementAges() {

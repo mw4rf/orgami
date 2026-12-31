@@ -132,21 +132,27 @@ public final class EntryHistoryPane extends VBox {
     awaited = -1;
     scroll.setVvalue(0);
     title.setText(name);
-    start(today, entry);
+    start(today, entry, versionsAtOnce());
   }
 
   /** Reads the same again, as something may have happened. What there is stays until then. */
   public void again(OrgFile today, int entry, String name) {
+    // As far back as the user has asked for.
+    int limit = Math.max(versionsAtOnce(), walk.map(EntryWalk::limit).orElse(0));
     close();
     title.setText(name);
-    start(today, entry);
+    start(today, entry, limit);
   }
 
-  private void start(OrgFile today, int entry) {
+  private int versionsAtOnce() {
+    return host.state().preferences().history().entryVersions();
+  }
+
+  private void start(OrgFile today, int entry, int limit) {
     Optional<HistoryAccess> access = host.access();
     walk =
-        access.map(
-            git -> new EntryWalk(background, today, entry, host.state(), git, () -> follow(false)));
+        access.map(git ->
+            new EntryWalk(background, today, entry, host.state(), git, limit, () -> follow(false)));
     follow(true);
   }
 
@@ -195,7 +201,7 @@ public final class EntryHistoryPane extends VBox {
       awaited = shown.size();
       cross.requestFocus();
     }
-    walk.ifPresent(EntryWalk::more);
+    walk.ifPresent(one -> one.more(versionsAtOnce()));
   }
 
   /**

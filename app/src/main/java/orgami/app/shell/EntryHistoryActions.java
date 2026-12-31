@@ -159,8 +159,14 @@ final class EntryHistoryActions {
         .on(
             CommandId.SHOW_ENTRY_HISTORY,
             this::show,
-            available.and(window.sheets().openProperty().not()),
+            available,
             messages.text("palette.reason.no-entry"));
+    window
+        .commands()
+        .refuseWhile(
+            CommandId.SHOW_ENTRY_HISTORY,
+            window.sheets().openProperty(),
+            messages.text("palette.reason.sheet"));
     inspector.setOnShowHistory(command()::run, command().disabled());
     notes.editor().control().setMenuItems(this::menuItems);
     notes.past().reader().control().setMenuItems(this::menuItems);

@@ -81,17 +81,16 @@ final class EntryWalk implements AutoCloseable {
     private Sight.Entry sight;
 
     Walker(
-        NoteRepository.Found found, OrgFile today, int entry, SessionState state, HistoryAccess git)
+        NoteRepository.Found found,
+        OrgFile today,
+        int entry,
+        SessionState state,
+        HistoryAccess git,
+        int limit)
         throws GitException {
       this.found = found;
       this.settings = new SettingsReader(state.preferences());
-      this.history =
-          EntryHistory.of(
-              found.repository(),
-              today,
-              entry,
-              settings,
-              state.preferences().history().entryVersions());
+      this.history = EntryHistory.of(found.repository(), today, entry, settings, limit);
       this.notes = List.copyOf(state.content().files().keySet());
       this.access = git;
       this.note = today.path();
@@ -163,7 +162,10 @@ final class EntryWalk implements AutoCloseable {
 
   private final Background.Slot slot;
   private final Runnable onChange;
-  private final int limit;
+
+  /** How many versions it has been asked to look at. */
+  private int limit;
+
   private final NoteRepository repository = new NoteRepository();
   private final List<EntryLine> lines = new ArrayList<>();
   private State state = State.WALKING;
@@ -176,6 +178,7 @@ final class EntryWalk implements AutoCloseable {
    *
    * @param today the note as it is now, which may not be saved
    * @param entry the place of the entry in it
+   * @param limit how many versions to look at before it stops with {@link State#MORE}
    * @param onChange is told whenever {@link #lines} or {@link #state} is another
    */
   EntryWalk(
@@ -184,16 +187,17 @@ final class EntryWalk implements AutoCloseable {
       int entry,
       SessionState session,
       HistoryAccess access,
+      int limit,
       Runnable onChange) {
     this.slot = background.slot();
     this.onChange = onChange;
-    this.limit = session.preferences().history().entryVersions();
+    this.limit = limit;
     slot.submit(
         () ->
             switch (repository.open(today.path(), access)) {
               case NoteRepository.None(Repository.Reason reason) -> Optional.of(reason);
               case NoteRepository.Found found -> {
-                Walker made = new Walker(found, today, entry, session, access);
+                Walker made = new Walker(found, today, entry, session, access, limit);
                 repository.keep(made.history::close);
                 walker = made;
                 yield Optional.<Repository.Reason>empty();
@@ -221,11 +225,20 @@ final class EntryWalk implements AutoCloseable {
     return state;
   }
 
-  /** Goes on where it stopped. */
-  void more() {
+  int limit() {
+    return limit;
+  }
+
+  /**
+   * Goes on where it stopped.
+   *
+   * @param versions how many further ones to look at
+   */
+  void more(int versions) {
     if (state == State.MORE) {
       state = State.WALKING;
-      walker.history.more(limit);
+      limit += versions;
+      walker.history.more(versions);
       onChange.run();
       walk();
     }
