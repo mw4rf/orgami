@@ -697,8 +697,10 @@ public final class Workbench {
             messages,
             window.commands(),
             () -> LocalDateTime.now(session.clock()),
+            window.journalPartsProperty().get(),
             paneOwner(),
             journalOwner());
+    window.journalPartsProperty().bind(journalPage.foldsProperty());
     journalPage.setEvents(systemEvents);
     this.wikiPage =
         new WikiPage(
@@ -1392,13 +1394,16 @@ public final class Workbench {
 
       @Override
       public void toggle(EntryInfo entry) {
-        actions.toggle(List.of(entry));
-      }
-
-      @Override
-      public void edit(EntryInfo entry) {
-        if (ready.get() && actions.available().get()) {
-          editEntry(entry);
+        // The files may have been read again since the line was made.
+        EntryInfo now =
+            state
+                .content()
+                .outline(entry.file().path())
+                .map(file -> new SelectedEntry(entry).among(file.entries()).info())
+                .orElse(entry);
+        // One that has changed its state meanwhile is not changed back.
+        if (now.keyword().equals(entry.keyword())) {
+          actions.toggle(List.of(now));
         }
       }
 
@@ -1422,7 +1427,7 @@ public final class Workbench {
         notebook.createDay(
             day,
             () -> {
-              if (place.equals(new Journal(day)) && journalPage.entry().isEmpty()) {
+              if (place.equals(new Journal(day)) && !journalPage.isEntryOpen()) {
                 editPage(OptionalInt.empty());
               }
             });
@@ -1446,6 +1451,12 @@ public final class Workbench {
               there
                   .passage()
                   .entry()
+                  // As the files have it: the same one each time.
+                  .flatMap(entry ->
+                      now.content().outline(entry.file().path()).stream()
+                          .flatMap(file -> file.entries().stream())
+                          .filter(one -> one.entry() == entry.entry())
+                          .findFirst())
                   .<PageSubject>map(PageSubject.OfEntry::new)
                   .orElseGet(() -> new PageSubject.OfFile(there.passage().path())));
       case NotebookActions.OfDay.Missing _ -> new JournalPage.Note.Missing();
@@ -2556,6 +2567,9 @@ public final class Workbench {
         CommandId.OPEN_IN_EDITOR,
         () -> {
           if (shownHost().isPresent() && !inColumn) {
+            if (shown == journalPage) {
+              journalPage.openSelected();
+            }
             editPage(OptionalInt.empty());
           } else if (selected.get().isEmpty()) {
             state

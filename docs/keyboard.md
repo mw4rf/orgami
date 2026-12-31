@@ -329,11 +329,13 @@ field, Enter goes there, and Escape changes nothing.
 | Page Up, Page Down | In the week: the week before or after, as the commands Previous and Next |
 | Home | In the week: today |
 | Arrows, Page Up, Page Down, Home | In the small month: another day, another month, today. Enter shows the day, Escape closes the month |
-| Up, Down, Home, End | In the lines of the day: select a line, whose page is then shown |
+| Up, Down, Home, End | In the lines of the day: select a line, across the parts that are open. On the name of a part, Up and Down go to another part |
+| Left | On a line of the day: go to the name of its part. There: fold the part |
+| Right | On the name of a part: unfold the part, or go into it |
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
-| Space | In the lines of the day: Mark Done. On a box of the page: check it or empty it |
-| Enter | In the lines of the day: write the text of the line. On the page: follow the link, fold the section, else write the text |
-| Escape | In the lines of the day: back to the note of the day. In the text: save, and go back to reading |
+| Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
+| Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
+| Escape | On the page of a line: back to the note of the day. In the lines of the day: the same, then select no line. In the text: save, and go back to reading |
 
 ## In the Wiki
 

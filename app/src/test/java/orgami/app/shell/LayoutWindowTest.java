@@ -53,6 +53,7 @@ import orgami.app.controls.PaneLayout;
 import orgami.app.controls.ThreePanes.Side;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.journal.JournalDay;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel.Row;
@@ -67,6 +68,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
 
 /** The window in the layouts of the preferences, on the demonstration workspace. */
 @ExtendWith(HeadlessFx.class)
@@ -816,7 +818,11 @@ class LayoutWindowTest {
       HeadlessFx.waitUntil(
           "journal",
           () -> workbench.journalView().getScene() != null && workbench.journalView().isReady());
-      assertEquals(0, fx(() -> workbench.journalView().lines().orElseThrow().entries().size()));
+      // What is late or ahead is on today, though nothing is planned on it.
+      JournalDay day = fx(() -> workbench.journalView().day().orElseThrow());
+      for (NamedPart part : List.of(NamedPart.SCHEDULE, NamedPart.TO_DO)) {
+        assertEquals(Optional.empty(), day.part(part));
+      }
     } else {
       awaitAnyList(workbench.dayPage().agenda().list());
       assertEquals(0, fx(() -> workbench.dayPage().agenda().list().listProperty().get().size()));

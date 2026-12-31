@@ -33,6 +33,7 @@ import orgami.engine.preferences.RefilePreferences;
  * @param calendar what the user has made larger or smaller in the calendar
  * @param refiled the headings that entries were moved under last, the latest first, if the
  *     preferences want them kept
+ * @param journal how the user has the day of the Journal
  */
 public record WindowState(
     double width,
@@ -51,7 +52,8 @@ public record WindowState(
     Optional<StripFrame> strip,
     ColumnWidths columns,
     CalendarSizes calendar,
-    List<CapturePlace> refiled) {
+    List<CapturePlace> refiled,
+    JournalChoices journal) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -179,6 +181,46 @@ public record WindowState(
         List.of());
   }
 
+  /** Makes the state of a window in whose Journal nothing was folded or unfolded. */
+  public WindowState(
+      double width,
+      double height,
+      Optional<Position> position,
+      boolean fullScreen,
+      PaneLayout panes,
+      Set<String> sidebarGroups,
+      Optional<Shown> shown,
+      List<CapturePlace> captured,
+      boolean closedEntries,
+      boolean systemEvents,
+      SidebarOrders sidebarOrders,
+      boolean entriesColumn,
+      TagFilter tags,
+      Optional<StripFrame> strip,
+      ColumnWidths columns,
+      CalendarSizes calendar,
+      List<CapturePlace> refiled) {
+    this(
+        width,
+        height,
+        position,
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown,
+        captured,
+        closedEntries,
+        systemEvents,
+        sidebarOrders,
+        entriesColumn,
+        tags,
+        strip,
+        columns,
+        calendar,
+        refiled,
+        JournalChoices.NONE);
+  }
+
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
 
@@ -247,7 +289,8 @@ public record WindowState(
         strip,
         columns,
         calendar,
-        refiled);
+        refiled,
+        journal);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

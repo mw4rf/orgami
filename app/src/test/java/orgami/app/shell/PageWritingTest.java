@@ -176,7 +176,8 @@ class PageWritingTest {
               new FakeSystemCalendar(),
               Optional.empty());
     });
-    HeadlessFx.show(window.stage(), width, 700);
+    // The way back to the note is above the page.
+    HeadlessFx.show(window.stage(), width, 740);
     scene = fx(() -> window.stage().getScene());
     session.start();
     TestWorkspace.await(session, one -> one.phase() instanceof Ready);
@@ -191,6 +192,7 @@ class PageWritingTest {
 
   private void select(String title) {
     HeadlessFx.click(scene, () -> line(title));
+    HeadlessFx.type(KeyCode.ENTER);
     HeadlessFx.waitUntil(
         "selected",
         () ->

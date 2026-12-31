@@ -903,7 +903,8 @@ class AgendaPageTest {
   @Test
   void theLinesOfTheBandHaveTheMarksOfTheJournal() {
     files.write("due.org", DUE);
-    preferences("");
+    // The band has the two parts that a day had before.
+    preferences("[ui.journal]\nparts = [\"schedule\", \"to-do\"]\n");
     open(1000, 900);
     List<List<String>> journal = marks("journal-row");
     assertEquals(8, journal.size());
@@ -913,7 +914,9 @@ class AgendaPageTest {
     Snapshots.save("agenda-band-marks", scene);
     List<List<String>> lines = marks("band-line");
     assertEquals(journal, lines);
-    assertTrue(lines.contains(List.of("Oil the gate", "day-mark-box", "", "")), "" + lines);
+    assertTrue(lines.contains(List.of("Oil the gate", "day-mark-box", "")), "" + lines);
+    assertEquals(
+        2, fx(() -> band().node().lookupAll(".journal-row-deadline").size()), "with their dates");
     assertEquals(
         List.of("overdue", "soon"),
         lines.stream().map(List::getLast).filter(text -> !text.isEmpty()).sorted().toList());
@@ -946,17 +949,21 @@ class AgendaPageTest {
     });
   }
 
-  /** The title of each line, the last style of its mark, the text of its deadline and its tone. */
+  /**
+   * The title of each line, the last style of its mark, and the tone of its deadline, which the
+   * band says as a date and the Journal in days.
+   */
   private List<List<String>> marks(String line) {
     return fx(() ->
         EntryWindow.all(scene.getRoot())
             .filter(node -> node.getStyleClass().contains(line))
             .map(node -> {
-              Label due = (Label) node.lookup(".journal-row-deadline");
+              Node due =
+                  node.lookup(
+                      line.equals("band-line") ? ".journal-row-deadline" : ".journal-row-sign");
               return List.of(
                   ((Text) node.lookup(".journal-row-title")).getText(),
                   node.lookup(".day-mark").getStyleClass().getLast(),
-                  due == null ? "" : due.getText(),
                   due == null
                       ? ""
                       : due.getPseudoClassStates().stream()
