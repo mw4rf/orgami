@@ -36,6 +36,8 @@ layout Three Panes. No command writes anything else in your files than before.
   `ui.layout = "panes"`, brings the former window back, with its colours and its note editor.
 - A link by name that led nowhere can now lead to a note, in every layout, and counts among the links to it.
 - A change of your own style sheet (`ui.user_stylesheet`) shows at once, without a restart.
+- **View > Zoom In**, **Zoom Out** and **Reset Zoom** change the size of the hours of the calendar, in every
+  layout, and the size is kept.
 
 ## 1.1.0
 

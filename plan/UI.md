@@ -229,8 +229,10 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   that can be checked, links that can be followed, tables and blocks in a fixed-width face;
   drawers are not shown, the planning line is said in words under the title. Under a line:
   **Links to here**, the entries and files that link to it (M8-T07). The page is written
-  where it is read (DEC-048, M12-T12): a click in the text puts the caret there; the
-  pencil, Enter and `Cmd-E` put it at the end; Escape or the pencil again leaves. What is
+  where it is read (DEC-048, M12-T12): a click in the text puts the caret there; Enter
+  puts it at the start of the row that has the keyboard; the pencil and `Cmd-E` put it at
+  the end; Escape or the pencil again leaves (with the keys of Vim, where Escape belongs
+  to the text, the pencil). What is
   written is the Org text of the entry with its children, by the note editor in its page
   face: the same document, commands and way through the gate, drawn as the page (`UI.md`
   §8). The marks of Org are shown, dimmed, only in the paragraphs, or the other lines, that the caret
