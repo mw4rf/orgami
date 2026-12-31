@@ -13,7 +13,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -40,7 +39,8 @@ import orgami.orgcore.text.Utf8;
  * thread was interrupted. {@code UNREADABLE_ANSWER} stands for the rest, a git that failed for a
  * reason that has no name here included. What a method looks for and does not find is no exception.
  *
- * <p>Close it when the repository is not needed any more. The listings are closed by themselves.
+ * <p>Close it when the repository is not needed any more. That closes no listing: who asked for one
+ * closes it.
  */
 public final class Repository implements AutoCloseable {
   /** The largest version of a file that is read, in bytes: 32 MiB. */
@@ -686,8 +686,8 @@ public final class Repository implements AutoCloseable {
   }
 
   /**
-   * Whether git composes the letters of the names that it finds in the working tree. It does so on
-   * a Mac, where the system may give an accent apart from its letter.
+   * Whether git composes the letters of the names that it finds in the working tree. It says so in
+   * a repository made on a Mac, where the system may give an accent apart from its letter.
    */
   private boolean composes() throws GitException {
     Optional<Boolean> known = composes;
@@ -696,10 +696,7 @@ public final class Repository implements AutoCloseable {
           git.run(
               limits.command(),
               command("config", "--type=bool", "--get", "core.precomposeUnicode"));
-      known =
-          Optional.of(
-              answer.output().strip().equals("true")
-                  && System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("mac"));
+      known = Optional.of(answer.output().strip().equals("true"));
       composes = known;
     }
     return known.get();

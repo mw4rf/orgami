@@ -37,7 +37,6 @@ import orgami.engine.sync.Repositories;
 class RepositoryTest {
   private static final Duration LONG = Duration.ofSeconds(30);
   private static final boolean WINDOWS = System.getProperty("os.name").startsWith("Windows");
-  private static final boolean MAC = System.getProperty("os.name").startsWith("Mac");
 
   @TempDir private Path directory;
   private Repositories repositories;
@@ -430,11 +429,9 @@ class RepositoryTest {
     Path apart = here.resolve(Normalizer.normalize(composed, Normalizer.Form.NFD));
 
     git(here, "config", "core.precomposeUnicode", "true");
-    assertEquals(MAC ? 1 : 0, open(here).versions(apart).rest().size());
+    assertEquals(1, open(here).versions(apart).rest().size());
     Repositories.write(here, composed, "b\n");
-    if (MAC) {
-      assertEquals(Map.of(apart, Uncommitted.MODIFIED), open(here).state(List.of(apart)).files());
-    }
+    assertEquals(Map.of(apart, Uncommitted.MODIFIED), open(here).state(List.of(apart)).files());
   }
 
   @Test
@@ -616,7 +613,7 @@ class RepositoryTest {
                         ? repositories.startAny(description)
                         : description.command("sleep", "60").start(),
                 where);
-    Duration soon = Duration.ofSeconds(3);
+    Duration soon = Duration.ofSeconds(2);
     Repository repository = open(here, silent, new Repository.Limits(LONG, soon, LONG));
     Repository impatient = open(here, silent, new Repository.Limits(soon, soon, LONG));
     String head = repository.head().orElseThrow();
@@ -743,7 +740,6 @@ class RepositoryTest {
     try (Listing<CommitChanges> found =
         repository.mentions(
             "x", Repository.Letters.EXACT, Optional.empty(), 9, Duration.ofSeconds(1))) {
-      // It is there before git finds another one.
       assertEquals("subject", found.next().orElseThrow().commit().subject());
       assertEquals(Optional.empty(), found.stopped());
       assertEquals(Optional.empty(), found.next());
@@ -857,7 +853,6 @@ class RepositoryTest {
         assertEquals("change 4998", first.getFirst().commit().subject());
       }
     }
-    System.out.println("first 100 versions of 5000 commits: " + best / 1_000_000 + " ms");
     // The budget is 150 ms; a loaded machine gets more.
     assertTrue(best < Duration.ofMillis(600).toNanos(), "took " + best / 1_000_000 + " ms");
     assertEquals(2500, repository.versions(Path.of("a.org")).rest().size());
