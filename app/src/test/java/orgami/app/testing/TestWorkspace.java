@@ -37,6 +37,7 @@ import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.theme.ColorPalette;
 import orgami.app.work.Background;
+import orgami.engine.git.GitEnvironment;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
@@ -105,6 +106,10 @@ public final class TestWorkspace implements AutoCloseable {
             throw new IOException("no git in this test");
           },
           GitSync.Limits.DEFAULT);
+
+  /** No shell is asked, whatever the preferences say, unless a test gives one of its own. */
+  public Environment.GitPlaces gitPlaces =
+      (_, executable) -> new GitEnvironment(GitEnvironment.Source.INHERIT, executable);
 
   public Executor loader = loader();
 
@@ -271,6 +276,7 @@ public final class TestWorkspace implements AutoCloseable {
                 },
                 new Environment.Writing(clock, policy, opening),
                 git,
+                gitPlaces,
                 lastSeen,
                 globalShortcut,
                 () -> "herons",

@@ -162,6 +162,8 @@ public final class EventfulSession implements AutoCloseable {
         target = { file = "zqxfolder/zqxother.org", outline = ["zqx elsewhere"] }
         [git]
         enabled = true
+        commit = "manual"
+        sync = "manual"
         repository = "%s"
         commit_message = "zqx message"
         [ical]

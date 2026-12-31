@@ -8,13 +8,29 @@ import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
 
 /**
- * A synchronisation that was asked for, and what became of it. It is kept in memory only.
+ * A synchronisation, or a part of one, and what became of it. It is kept in memory only.
  *
- * @param time when it was asked for
+ * @param time when it was asked for, or began by itself
  * @param durations of the steps that began
  */
-public record SyncRecord(Instant time, Map<SyncStep, Duration> durations, End end) {
+public record SyncRecord(Instant time, Map<SyncStep, Duration> durations, End end, Kind kind) {
+  /** Why it ran. */
+  public enum Kind {
+    /** The user has asked for it. */
+    ASKED,
+    /** The same, in a repository without a remote: only a version was made. */
+    ASKED_WITHOUT_REMOTE,
+    /** It was due. */
+    BY_ITSELF
+  }
+
+  /** One that the user has asked for. */
+  public SyncRecord(Instant time, Map<SyncStep, Duration> durations, End end) {
+    this(time, durations, end, Kind.ASKED);
+  }
+
   public SyncRecord {
+    Objects.requireNonNull(kind);
     Objects.requireNonNull(time);
     Objects.requireNonNull(end);
     durations = Map.copyOf(durations);

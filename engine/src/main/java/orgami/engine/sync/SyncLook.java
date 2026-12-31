@@ -34,7 +34,8 @@ public record SyncLook(
     Objects.requireNonNull(upstream);
   }
 
-  static SyncLook failed(SyncFailure failure) {
+  /** Of a repository that nobody could look at. */
+  public static SyncLook failed(SyncFailure failure) {
     return new SyncLook(
         Optional.of(failure),
         Optional.empty(),

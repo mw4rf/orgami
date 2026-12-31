@@ -45,6 +45,7 @@ import orgami.store.WritePolicy;
  * @param timing makes, from the preferences, how often to look for changes of other programs
  * @param writing what writes need
  * @param git runs the synchronisations; one for each session, as it lets no two of them meet
+ * @param gitPlaces makes, from the preferences, where git and the agent of ssh are found
  * @param lastSeen the instant up to which reminders were shown
  * @param globalShortcut whether a shortcut can work in every application on this system
  * @param hostName gives the name of this machine, for the message of a commit that wants it; it may
@@ -61,6 +62,7 @@ public record Environment(
     Function<WorkspacePreferences, ChangeDetector.Timing> timing,
     Writing writing,
     GitSync git,
+    GitPlaces gitPlaces,
     LastSeen lastSeen,
     boolean globalShortcut,
     Supplier<String> hostName,
@@ -99,6 +101,15 @@ public record Environment(
       Objects.requireNonNull(policy);
       Objects.requireNonNull(opening);
     }
+  }
+
+  /** Makes where git is found. A test has another shell in the place of that of the user. */
+  @FunctionalInterface
+  public interface GitPlaces {
+    /**
+     * @param executable the git to run; empty for the first one of the search path
+     */
+    GitEnvironment of(GitEnvironment.Source source, Optional<Path> executable);
   }
 
   /**
@@ -160,6 +171,7 @@ public record Environment(
     Objects.requireNonNull(timing);
     Objects.requireNonNull(writing);
     Objects.requireNonNull(git);
+    Objects.requireNonNull(gitPlaces);
     Objects.requireNonNull(lastSeen);
     Objects.requireNonNull(hostName);
     Objects.requireNonNull(wakeUps);
@@ -177,6 +189,7 @@ public record Environment(
         timing,
         writing,
         git,
+        gitPlaces,
         lastSeen,
         globalShortcut,
         hostName,
@@ -195,6 +208,7 @@ public record Environment(
         timing,
         writing,
         git,
+        gitPlaces,
         lastSeen,
         globalShortcut,
         hostName,
@@ -215,6 +229,7 @@ public record Environment(
         timing,
         writing,
         git,
+        gitPlaces,
         lastSeen,
         globalShortcut,
         hostName,
@@ -269,6 +284,7 @@ public record Environment(
             ProcessStarter.SYSTEM,
             GitSync.Limits.DEFAULT,
             GitEnvironment.inherited().with(new Questions(dataDirectory.toAbsolutePath()))),
+        GitEnvironment::new,
         LastSeen.NOT_KEPT,
         SystemPresence.placeOf(System::getProperty).hasShortcut(),
         Environment::nameOfHost,
