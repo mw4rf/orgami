@@ -1270,7 +1270,9 @@ As built (lead, while M15 was implemented; `M15.md` has the detail in its table)
   and the branch moves to it by `merge --ff-only`; git's own `merge --no-edit`, which
   the plan named for a clean merge, is not used, so there is no state of a merge under
   way to leave behind. The closed list is the enum `GitCommand`, asked before each
-  start; `-c` passes four settings only, none of which names a program.
+  start; `-c` passes five settings only, none of which names a program (the fifth,
+  `trailer.separators=:`, lets the mark of a version be read the same whatever the user
+  has set, M15-T20b).
 - **The questions of ssh** (rule 5): the second launcher exists; the question is shown
   in a sheet that says the words are ssh's, the answer goes to ssh and is kept nowhere,
   and the time of the answer counts in git's limit.
