@@ -375,6 +375,12 @@ and the one above disagree, this one holds.
   each row says its page and the line that names the day, and goes there. **On this day**
   lists the notes of the same day of earlier years, with their year and their first
   words (`ui.journal.on_this_day`). Both are left out when empty.
+  As built in the engine (M14-T03): an entry is listed once under the links and once
+  under the dates, at the first place. Dates that Org wrote to record what was done are
+  left out, since Done lists them: `CLOSED`, clock lines, the first line of a logbook
+  record, `LAST_REPEAT`. The text of a note in a logbook counts, and so does `CREATED`.
+  What the note of the day holds itself is never listed. On this day has the notes of
+  leap years only on 29 February.
 - **A link to a day.** A link by name whose name is a date, or the name that the file of
   a day has, leads to the Journal on that day, in both modes of the daily notes, whether
   the note exists or not; it never offers to create a note of the Wiki. A click on a date
@@ -586,7 +592,8 @@ then those of the folder.
   more; parentheses group. Filters: `todo:` (a keyword, or `any`, `none`, `active`, `done`),
   `done`, `tag:` (inherited tags included), `cat:`, `prio:` (`prio:>=B`), `prop:KEY` with
   `=`, `!=`, `<`, `<=`, `>`, `>=` or `~` (contains), `sched:`, `dead:`, `closed:`, `date:`
-  (any active timestamp), `file:`. Dates: a day, month or year, `today`, `+7d`, `this-week`,
+  (any active timestamp), `inactive:` (any inactive timestamp of the title, the properties
+  or the body, logbooks included, clock lines and `CLOSED` not; M14-T03), `file:`. Dates: a day, month or year, `today`, `+7d`, `this-week`,
   `last-month`, a range `a..b`, `<`, `>`, `any`, `none`; repeats are not expanded. A value
   with a space, a parenthesis or a quote, or a text that contains `word:`, goes between
   double quotes. Any other word is searched in titles and bodies, whatever its letter case.

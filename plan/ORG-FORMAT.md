@@ -140,6 +140,12 @@ entry whose date is computed cannot be moved in a calendar.
 - A formatter writes the usual spelling (`9:05` becomes `09:05`); when the value did not
   change, the original text is kept (`formatOver`).
 - A `DEADLINE` may carry a time range (demo file: `DEADLINE: <… 09:00-12:00>`).
+- An inactive timestamp names its day, or each day of its range; a repeater adds none.
+  `agenda.inactive_timestamps`, the query `inactive:` and Linked to this day read it
+  (oracle `agenda/inactive-*.org`). The agenda also lists clock ranges; the last two do
+  not read clock lines. An inactive date just before a range on the same line can become
+  its start, as in Org: the key can alter an active range, which is why the reminders
+  look for their dates without it (M14-T03).
 
 ## 5. Drawers
 
