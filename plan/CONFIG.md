@@ -1222,6 +1222,8 @@ remember_recent = false   # keeps the last headings in state.toml
   rules. `smart` counts capitals in the words typed with one. They count for every query:
   views, reminders and the calendar as well, so they are "for the files" in the session.
 - `dates.shortcuts`: a shortcut chooses the day; the user still confirms, and can add a time.
+  `"weekend"` is the next day after today that is one of `calendar.weekend_days` and follows
+  a day that is not; its button is hidden when no day or every day is a weekend day.
 - `quiet_hours`: what comes during them is listed and kept, and announced at their end (one
   notification for all only above `most_at_once`); a banner that was open goes away and
   comes back. A text that cannot be read is a warning, and no quiet hours apply.
