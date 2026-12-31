@@ -156,6 +156,15 @@ class DiagnosticActionsTest {
     assertSays(text, "lists", "default_sort=1");
     assertSays(text, "calendar", "plan_query=SET", "hidden_calendars=1");
     assertSays(text, "ui", "fonts_interface=SET", "fonts_monospace=SET", "fonts_editor=SET");
+    assertSays(
+        text,
+        "ui",
+        "fonts_editor_scale_percent=115",
+        "fonts_editor_line_spacing_percent=50",
+        "fonts_page_line_spacing_percent=25");
+    assertSays(text, "dates", "past_days_counted=9");
+    assertSays(text, "clock", "rounding_minutes=5");
+    assertSays(text, "refile", "recent_count=4");
     long findings =
         text.lines()
             .filter(line -> line.startsWith("findings."))
