@@ -19,9 +19,9 @@ the engine that makes the interface safe to write.
 | M9 | Packaging and release | App image with AOT cache, safety release criteria, documentation | 12 |
 | M10 | A notebook with a calendar | Day page, notes in folders, file operations, mentions, images, map, habits, projects, dependencies, diary dates, sparse tree, upkeep of tags and keywords | 26 |
 | M11 | Layouts | The window by choice as one column, as a planner of the day, or as a narrow strip; the owner's rule for the interface | 4 |
-| M12 | The journal layout | A new default interface: the journal of a day, an agenda by lines, a month that opens a day, a wiki, a search page; palettes of colours | 11 |
+| M12 | The journal layout | A new default interface: the journal of a day, an agenda by lines, a month that opens a day, a wiki, a search page; palettes of colours | 13 |
 
-Total: 165 tasks.
+Total: 167 tasks.
 
 ## Dependencies between milestones
 
