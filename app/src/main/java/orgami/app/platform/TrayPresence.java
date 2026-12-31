@@ -191,34 +191,4 @@ final class TrayPresence implements SystemPresence {
   static String label(Line line) {
     return line.text().equals("-") ? "\u2013" : line.text();
   }
-
-  // --- The icon --------------------------------------------------------------
-
-  private static final int EDGE = 0xff2f6fde;
-  private static final int PAGE = 0xffffffff;
-
-  /**
-   * Draws a page of a calendar with a day marked, for a dark and for a light tray.
-   *
-   * @param width in pixels, as the height
-   * @return the colours as {@code 0xaarrggbb}, line by line
-   */
-  static int[] icon(int width, int height) {
-    int[] pixels = new int[width * height];
-    int line = Math.max(1, Math.min(width, height) / 12);
-    int head = Math.max(line + 1, height * 3 / 10);
-    for (int y = 0; y < height; y++) {
-      for (int x = 0; x < width; x++) {
-        boolean corner = (x < line || x >= width - line) && (y < line || y >= height - line);
-        boolean edge = x < line || x >= width - line || y < head || y >= height - line;
-        boolean day =
-            x >= width * 11 / 20
-                && x < width - 2 * line
-                && y >= height * 13 / 20
-                && y < height - 2 * line;
-        pixels[y * width + x] = corner ? 0 : edge || day ? EDGE : PAGE;
-      }
-    }
-    return pixels;
-  }
 }

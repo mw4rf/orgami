@@ -102,6 +102,8 @@ final class WeekRow extends HBox {
   private static Button button(Command command, Icon icon) {
     Button button = new Button("", icon.node());
     button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    button.setMinHeight(USE_PREF_SIZE);
     button.getStyleClass().add("icon-button");
     button.setMinWidth(USE_PREF_SIZE);
     bind(button, command);

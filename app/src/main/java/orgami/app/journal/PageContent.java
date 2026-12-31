@@ -631,7 +631,7 @@ public final class PageContent {
         List<List<PageRun>> cells = new ArrayList<>();
         for (Span cell : row.cells()) {
           List<PageRun> runs = PageRuns.of(source, cell);
-          int width = width(PageRuns.plain(runs));
+          int width = width(PageRuns.shown(runs));
           int column = cells.size();
           cells.add(runs);
           if (column == widths.size()) {
@@ -657,7 +657,7 @@ public final class PageContent {
           List<PageRun> cell = i < line.cells().size() ? line.cells().get(i) : List.of();
           runs.addAll(cell);
           at = cell.isEmpty() ? at : cell.getLast().start() + cell.getLast().text().length();
-          int missing = widths.get(i) - width(PageRuns.plain(cell));
+          int missing = widths.get(i) - width(PageRuns.shown(cell));
           if (missing > 0 && i < widths.size() - 1) {
             runs.add(drawn(" ".repeat(missing), at));
           }

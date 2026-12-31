@@ -25,6 +25,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
 import orgami.app.links.LinkedFrom;
+import orgami.app.links.PlaceNames;
 import orgami.app.note.Passage;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.testing.HeadlessFx;
@@ -342,7 +343,9 @@ class BacklinksPanelTest {
     HeadlessFx.run(() -> note.workbench.openFile(file));
     if (now.outline(file).orElseThrow().entries().isEmpty() || random.nextInt(3) == 0) {
       HeadlessFx.run(() -> note.workbench.edit(Passage.wholeFile(now.outline(file).orElseThrow())));
-      LinkedFrom expected = LinkedFrom.of(rebuilt.to(file), now, LinkPreferences.DEFAULTS.shown());
+      LinkedFrom expected =
+          LinkedFrom.of(
+              rebuilt.to(file), now, PlaceNames.titles(now), LinkPreferences.DEFAULTS.shown());
       HeadlessFx.waitUntil(
           "list of the file",
           () -> ofFile().shown().equals(expected) && ofEntry().shown().total() == 0);
@@ -350,7 +353,9 @@ class BacklinksPanelTest {
       List<EntryInfo> of = entries.stream().filter(one -> one.file().path().equals(file)).toList();
       EntryInfo entry = of.get(random.nextInt(of.size()));
       HeadlessFx.run(() -> note.workbench.goTo(entry));
-      LinkedFrom expected = LinkedFrom.of(rebuilt.to(entry), now, LinkPreferences.DEFAULTS.shown());
+      LinkedFrom expected =
+          LinkedFrom.of(
+              rebuilt.to(entry), now, PlaceNames.titles(now), LinkPreferences.DEFAULTS.shown());
       HeadlessFx.waitUntil(
           "list of the entry",
           () -> ofEntry().shown().equals(expected) && ofFile().shown().total() == 0);

@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import javafx.scene.input.KeyCode;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke;
 import orgami.app.editor.KeyTable;
+import orgami.app.editor.LineStyler;
+import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
@@ -29,6 +32,9 @@ public final class OrgMode {
   private final OrgText text;
   private final OrgFolds folds;
   private EditorPreferences preferences = EditorPreferences.DEFAULTS;
+
+  /** Whether the text looks as on a page to read. */
+  private boolean page;
 
   private OrgMode(EditorControl editor, Function<Document, Settings> settings) {
     this.editor = editor;
@@ -74,8 +80,9 @@ public final class OrgMode {
     foldAtLoad();
   }
 
+  /** On a page it is as on the page to read: that leaves the drawers out and has every block. */
   private void foldAtLoad() {
-    folds.foldAtLoad(preferences.foldDrawers(), preferences.foldBlocks());
+    folds.foldAtLoad(page || preferences.foldDrawers(), !page && preferences.foldBlocks());
   }
 
   /** Takes what the preferences say of the styles, at once, and of the folds, for the next text. */
@@ -121,6 +128,40 @@ public final class OrgMode {
       case CONTENT -> folds.overview(Integer.MAX_VALUE);
       case NO_FOLD, SHOW_EVERYTHING -> {}
     }
+  }
+
+  /** Has the text look as on a page to read, or as a text. */
+  public void setPage(boolean value) {
+    page = value;
+    text.setPage(value);
+    editor.restyle();
+  }
+
+  /** Whether a line is one of the text to read: no headline, and nothing that a page leaves out. */
+  public boolean isOfPage(int line) {
+    LineStyle style = text.style(editor.document(), line, LineStyler.Touch.NONE);
+    return style.frame().filter(frame -> !frame.away()).isPresent()
+        && Stream.of("page-heading", "page-note", "page-fixed")
+            .noneMatch(style.classes()::contains);
+  }
+
+  /** Whether a line is a headline. */
+  public boolean isHeadline(int line) {
+    return text.isHeadline(line);
+  }
+
+  /** Folds all that is below a headline, or opens it. */
+  public void toggleFold(int line) {
+    if (editor.document().foldOf(line).isPresent()) {
+      editor.unfold(line);
+    } else {
+      folds.again(List.of(line));
+    }
+  }
+
+  /** The headlines whose lines are folded. */
+  public List<Integer> foldedHeadlines() {
+    return editor.document().foldHeaders().stream().filter(text::isHeadline).toList();
   }
 
   /** Returns the link that a place of the text is in, or at the end of. */

@@ -1,9 +1,14 @@
 package orgami.app.journal;
 
+import java.lang.ref.WeakReference;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
@@ -18,6 +23,7 @@ import orgami.app.controls.ShorterLabel;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
 import orgami.app.journal.DayLines.EventLine;
+import orgami.app.links.PlaceNames;
 import orgami.app.links.WorkspaceLinks;
 import orgami.app.model.DateWords;
 import orgami.app.model.EventSource;
@@ -62,6 +68,7 @@ public final class DayBand {
   private final Owner owner;
   private final PagePane.Owner paneOwner;
   private final WorkspaceLinks links;
+  private final Supplier<LocalDateTime> clock;
   private final Background.Slot reading;
   private final Background.Slot linking;
   private final PartList lines;
@@ -69,6 +76,15 @@ public final class DayBand {
   private final DayNoteText note;
   private final LinkList pages;
   private final PartsRow node;
+
+  /** The lines that have a state of now, with what they show. */
+  private final Map<BandLine, Timed> timed = new LinkedHashMap<>();
+
+  private record Timed(EntryLine line, DayMark mark) {}
+
+  /** Whether the end of a minute is waited for. */
+  private boolean waiting;
+
   private EventSource events = EventSource.NONE;
   private SessionState state;
   private Filter filter = Filter.NONE;
@@ -82,11 +98,15 @@ public final class DayBand {
   private boolean failed;
   private Runnable onReady = () -> {};
 
+  /**
+   * @param clock says what is under way
+   */
   public DayBand(
       LocalDate day,
       Background background,
       Messages messages,
       WorkspaceLinks links,
+      Supplier<LocalDateTime> clock,
       PagePane.Owner paneOwner,
       Owner owner) {
     this.day = day;
@@ -94,6 +114,7 @@ public final class DayBand {
     this.owner = owner;
     this.paneOwner = paneOwner;
     this.links = links;
+    this.clock = clock;
     this.reading = background.slot();
     this.linking = background.slot();
     pane = new PagePane(background, messages, paneOwner);
@@ -113,6 +134,8 @@ public final class DayBand {
     lines.getStyleClass().add("band-lines");
     Button cross = new Button(messages.text("agenda.band.close"), Icon.CLOSE.node());
     cross.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    cross.setMinHeight(Region.USE_PREF_SIZE);
     cross.getStyleClass().addAll("icon-button", "band-close");
     cross.setAccessibleText(messages.text("agenda.band.close"));
     cross.setTooltip(new Tooltip(messages.text("agenda.band.close")));
@@ -205,6 +228,7 @@ public final class DayBand {
     busy = false;
     found = value;
     List<Node> rows = new ArrayList<>();
+    timed.clear();
     for (DayLines.Line line : value.timed()) {
       rows.add(
           switch (line) {
@@ -217,17 +241,42 @@ public final class DayBand {
       rows.add(TaskList.remark(messages.text("journal.nothing")));
     }
     lines.setRows(rows);
+    tick();
     listLinks();
   }
 
+  /** Marks the lines that are under way now, and again at each minute while the band is there. */
+  private void tick() {
+    LocalDateTime time = clock.get();
+    int minute = DayLines.minute(time.toLocalTime());
+    boolean today = day.equals(time.toLocalDate());
+    timed.forEach((row, shown) -> {
+      boolean now = today && shown.line().isUnderWay(minute);
+      shown.mark().underWay(now);
+      row.say(now ? messages.text("journal.under-way") : "");
+    });
+    if (!waiting && !timed.isEmpty()) {
+      waiting = true;
+      DayColumn.waitForNextMinute(
+          new WeakReference<>(this),
+          time,
+          band -> {
+            band.waiting = false;
+            if (band.node.getScene() != null) {
+              band.tick();
+            }
+          });
+    }
+  }
+
   private Button row(EntryLine line) {
-    Button row =
+    DayMark mark = new DayMark(line);
+    BandLine row =
         new BandLine(
-            line.time(),
-            new DayMark(line),
-            line.row().plainTitle(),
-            line.row().description(),
-            line.deadline());
+            line.time(), mark, line.row().plainTitle(), line.row().description(), line.deadline());
+    if (line.start().isPresent()) {
+      timed.put(row, new Timed(line, mark));
+    }
     row.pseudoClassStateChanged(DONE, line.row().done());
     row.setOnAction(_ -> owner.goTo(line.entry(), day));
     return row;
@@ -257,13 +306,14 @@ public final class DayBand {
         .<PageSubject>map(line -> new PageSubject.OfEntry(line.entry()))
         .forEach(of::add);
     var backlinks = paneOwner.backlinks(now.content());
+    PlaceNames names = PlaceNames.ofDays(now, messages);
     listing = true;
     links.ask(
         linking,
         now.content(),
         resolver ->
             LinkedPages.of(
-                of, now.content(), resolver, backlinks, now.preferences().links().shown()),
+                of, now.content(), names, resolver, backlinks, now.preferences().links().shown()),
         all -> {
           listing = false;
           pages.showTogether(all);

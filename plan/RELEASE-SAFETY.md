@@ -45,13 +45,37 @@ commit and what they showed:
 | 52850830008 | `02594db2` | both, with the image | Version 1.1.0 (M10) and the first commits of M11. Installers made, checked and started headless on both. Everything but `app` green on both (`store` 1,388 on Linux and 1,007 on Windows, `engine` 30,169). `app`, 5,049 tests: 16 failed on Linux and 6 on Windows, all in window tests of M10 and M11 added or changed since the run before (widths with the fonts of these systems, a path shown with the separator of Windows); nothing of the waves fails. |
 | 52869006166 | `37d2a722` | both | After the corrections of M10 and M11: every window test of the run before passes on both systems. Linux: 1 failed of about 42,800 (`store`, a test that asks whether the threads of a closed executor still live). Windows: 1 failed of about 42,400 (`app`, a calendar test that reads a notice before it is there). Both are tests of the base plan that passed in every run before; with their implementers. |
 | 52947716669 | `4f89c810` | both | The first batch of M12 (the layout `journal` by default, palettes) and the two tests corrected after the run before, which pass. `app` 5,394 tests on each system. Linux: 3 failed (`JournalPageTest` ×2, the name of a day cut with the faces of the runner; one wait of M10). Windows: 3 failed (`JournalPageTest`; a limit of time of M10 in `engine`; `StructureActionsTest.onlyHalfIsUndone`, a write refused with `FILE_IN_USE`, the first in five runs: who held the file is being looked for). |
+| 52963801761 | `5115d0fa` | both | The whole of M12 and the window tests that read through the turns of the store: no `FILE_IN_USE`, and the names of the days of the journal page are whole. `app` 5,526 tests on each system. Linux: 4 failed (three of the journal layout; `SystemEventsTest`, a list read before the day changed, once in twelve runs). Windows: 3 failed (two of the journal layout, one of them an image compared pixel by pixel; and the calendar one pixel higher after a move to the next day, which stays after a layout: the pane of the day's note has a least height that is not a whole number, being looked at). |
 
 What the runs do not show: an installation, an upgrade or a removal of a package; the window
 on a lit screen, its look, input methods, screen readers and the tray; a power cut; FAT and
 exFAT volumes; a file held open by Emacs or a scanner, which is refused at once and never
 tried again (`SAFETY.md` §1). The move by one pixel of the calendar on Windows came now and
-then (runs 52745727032 and 52806645943): its likely cause is fixed (`480a3ec0`), and one
-green run does not prove it.
+then (runs 52745727032, 52806645943 and 52963801761, where it stayed after a layout). Its
+cause, measured on macOS and inferred for Windows: a button that shows an icon only still
+counts the line of its hidden text in its least height, and JavaFX does not give that line
+the same height each time, so the header of the window was 47 or 48 high. Since the run
+52963801761 the icon buttons of the header, of the small month and of the day's note are as
+high as their icon, and the note of the day no longer gives way before its buttons in a
+short window; three more faults of the lead (54 in all) were planted there: two are caught,
+and the third showed a line that was not needed, which was removed. The next run on Windows
+says whether that was all; the buttons of the journal layout that are built the same way are
+M12's.
+
+Open after the run 52947716669, for whoever works on these parts next. (1) The write refused
+with `FILE_IN_USE` in `StructureActionsTest.onlyHalfIsUndone` was most likely the test's own
+look at the file every 10 ms; since `03a03e33` the window tests read through the turns of
+the store, and the next run on Windows says whether that was all. (2) Code of M10 looks at
+files outside the turns, off the coordinator's thread: `LinkedFiles.at`, `AttachedFile.look`
+and `LinkActions.missingNote` (a link followed in the instant of a write of its target), and
+`NoteImages`/`ImageFile`, which read a whole image, so that on Windows a folder renamed or
+put in the trash while one of its images loads can be refused because of orgami itself; a
+`.ics` inside the workspace has the same effect. The refusal is clean and nothing is lost.
+The way through is `store.FileLook`, with a method that reads. `EmacsPolicy` was read again:
+every look of it is on the coordinator's thread, previews included. (3) Two tests of M10
+failed once each: `FilesUnderWayTest.aFileThatIsInTwoPlacesIsToldNowAndAtTheNextStart` on
+Linux (a wait of a minute) and `ComputedDatesSpeedTest [4]` on Windows (a limit of time on a
+shared runner).
 
 ## Version 1.1.0 (M10)
 

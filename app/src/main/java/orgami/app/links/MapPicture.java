@@ -67,6 +67,7 @@ public record MapPicture(Scope scope, LinkMap map, LinkMapLayout layout, List<Po
   public static MapPicture of(
       WorkspaceContent content,
       Backlinks backlinks,
+      PlaceNames names,
       Scope scope,
       MapPicture shown,
       BooleanSupplier dropped) {
@@ -93,7 +94,7 @@ public record MapPicture(Scope scope, LinkMap map, LinkMapLayout layout, List<Po
             .map(file ->
                 new Point(
                     file,
-                    PlaceNames.name(file, Optional.empty(), content),
+                    names.name(file, Optional.empty()),
                     PlaceNames.place(file, Optional.empty(), content),
                     links[places.get(file)]))
             .toList());

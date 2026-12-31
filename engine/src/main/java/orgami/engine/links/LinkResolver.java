@@ -5,7 +5,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.IdHolder;
@@ -26,8 +28,10 @@ import orgami.orgcore.text.Span;
 
 /**
  * Says where a link leads, as Emacs does with its default settings (oracle {@code links/}), but
- * never creates a heading or a file. Immutable and pure: whether a file exists is what the index
- * says, and a look-up costs a few accesses to tables.
+ * never creates a heading or a file. In one case it leads where Emacs finds nothing: a link by a
+ * name that its own file does not have leads to the note of that name, as {@link NoteName} says.
+ * Immutable and pure: whether a file exists is what the index says, and a look-up costs a few
+ * accesses to tables.
  */
 public final class LinkResolver {
   private static final String OPTION = "::";
@@ -38,15 +42,27 @@ public final class LinkResolver {
   private final LinkIndex index;
   private final List<Path> roots;
   private final Path home;
+  private final Predicate<Path> isNote;
 
   /**
+   * Makes a resolver for a workspace whose files are no notes.
+   *
    * @param roots the folders of the workspace, in the form of the paths of the index
    * @param home what {@code ~} stands for in the path of a link
    */
   public LinkResolver(LinkIndex index, List<Path> roots, Path home) {
+    this(index, roots, home, _ -> false);
+  }
+
+  /**
+   * @param isNote tells the files that a link can lead to by their names; it is asked of files of
+   *     the index only
+   */
+  public LinkResolver(LinkIndex index, List<Path> roots, Path home, Predicate<Path> isNote) {
     this.index = Objects.requireNonNull(index);
     this.roots = roots.stream().map(Path::normalize).toList();
     this.home = Objects.requireNonNull(home);
+    this.isNote = Objects.requireNonNull(isNote);
   }
 
   public LinkIndex index() {
@@ -71,7 +87,8 @@ public final class LinkResolver {
    * as the one in an editor once it is saved.
    */
   public LinkResolver with(OrgFile file) {
-    return new LinkResolver(index.update(index.workspace().with(FileIndex.of(file))), roots, home);
+    return new LinkResolver(
+        index.update(index.workspace().with(FileIndex.of(file))), roots, home, isNote);
   }
 
   /**
@@ -104,6 +121,64 @@ public final class LinkResolver {
             .filter(alike -> alike.size() == 1)
             .map(List::getFirst)
         : Optional.empty();
+  }
+
+  /**
+   * What a link by a name can mean when its own file has no target, no name and no title with it.
+   *
+   * @param name the text of the link, one blank between its words
+   * @param notes the notes that have it as their title or as the name of their file, those in the
+   *     folder of the link first, then by path; the link leads to the first one
+   * @param isCertain whether no other note of the same rank has the name: only one has it, or only
+   *     one in the folder of the link. Else the user is to be told.
+   */
+  public record NoteName(String name, List<Path> notes, boolean isCertain) {
+    public NoteName {
+      notes = List.copyOf(notes);
+    }
+
+    /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
+    @Override
+    public String toString() {
+      return "NoteName[notes=" + notes.size() + "]";
+    }
+  }
+
+  /**
+   * Returns the notes that a link leads to by a name, or could if there was one; nothing for a link
+   * that is not by a name, and for one that leads to a place of its own file.
+   */
+  public Optional<NoteName> noteName(Path from, SourceText source, Link link) {
+    return written(from, source, link) instanceof Written.Plain(SourceText text, Link plain)
+            && plain.kind() == Link.Kind.FUZZY
+            && search(from, Optional.empty(), plain.pathText(text))
+                instanceof Unresolved(Reason reason, _)
+            && reason == Reason.NO_SUCH_TARGET
+        ? Optional.of(noteName(from, plain.pathText(text)))
+        : Optional.empty();
+  }
+
+  /**
+   * Returns the notes that a link by a name can mean, once its own file has nothing of this name;
+   * in the order of {@link NoteName}.
+   *
+   * @param from the file that has the link
+   */
+  public List<Path> notesNamed(Path from, String name) {
+    return noteName(from, name).notes();
+  }
+
+  private NoteName noteName(Path from, String text) {
+    List<Path> notes = index.named(text).stream().filter(isNote).toList();
+    Path folder = from.getParent();
+    List<Path> near = notes.stream().filter(note -> note.getParent().equals(folder)).toList();
+    return new NoteName(
+        FileTargets.words(text),
+        near.isEmpty()
+            ? notes
+            : Stream.concat(near.stream(), notes.stream().filter(note -> !near.contains(note)))
+                .toList(),
+        near.size() == 1 || notes.size() < 2);
   }
 
   /**
@@ -213,9 +288,20 @@ public final class LinkResolver {
       case FILE -> byPath(from, path, link.search().map(search -> partText(link, search, source)));
       case CUSTOM_ID -> search(from, Optional.empty(), "#" + path);
       case HEADING -> search(from, Optional.empty(), "*" + path);
-      case FUZZY -> search(from, Optional.empty(), path);
+      case FUZZY -> byName(from, path);
       case CODE_REFERENCE -> Unresolved.of(Reason.UNSUPPORTED_SEARCH);
     };
+  }
+
+  /** The file of the link comes first, as in Org, which knows no other place for a name. */
+  private Resolution byName(Path from, String name) {
+    Resolution inFile = search(from, Optional.empty(), name);
+    return inFile instanceof Unresolved(Reason reason, _) && reason == Reason.NO_SUCH_TARGET
+        ? noteName(from, name).notes().stream()
+            .findFirst()
+            .<Resolution>map(ToFile::new)
+            .orElse(inFile)
+        : inFile;
   }
 
   /** A part of a target is written as a path is: with the same protected brackets and line ends. */

@@ -215,8 +215,8 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   or Left and Right choose a day, Previous and Next go by a week, Go to Today comes back.
 - Left column, about a third: the number of the day, large, with the weekday and the month
   and year; then the lines of that day in the agenda that have a time, in order: time, the
-  mark of the state (done: checked and struck; open; the one that is under way now is
-  filled), title, and under it in italics the category or the heading above. On today a
+  mark of the state (done: checked and struck; open; an open task that is under way now
+  has a ring with a dot, here and in the band of the month), title, and under it in italics the category or the heading above. On today a
   dashed line with the time stands between what is past and what is to come. Then **To
   do**: the other lines of the day in the agenda (no time, late, deadlines in their warning
   period), each with a box that marks it done and, for a deadline, a flag and its date.
@@ -228,15 +228,30 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   the text as a page: each heading below is a section that folds, paragraphs, lists, boxes
   that can be checked, links that can be followed, tables and blocks in a fixed-width face;
   drawers are not shown, the planning line is said in words under the title. Under a line:
-  **Links to here**, the entries and files that link to it (M8-T07). The pencil, Enter or
-  a double click puts the note editor in the place of the page, on the text of the entry
-  with its children; Escape or Close saves and shows the page again (`UI.md` §8).
+  **Links to here**, the entries and files that link to it (M8-T07). The page is written
+  where it is read (DEC-048, M12-T12): a click in the text puts the caret there; the
+  pencil, Enter and `Cmd-E` put it at the end; Escape or the pencil again leaves. What is
+  written is the Org text of the entry with its children, by the note editor in its page
+  face: the same document, commands and way through the gate, drawn as the page (`UI.md`
+  §8). The marks of Org are shown, dimmed, only on the lines that the caret or the
+  selection touches; the box of an item is always the drawn one, and its characters show
+  only when the caret is moved into them; blank lines, `#+` lines, comments, clocks and
+  folded drawers take no room until the caret is on them. Nothing is out of reach of the
+  arrow keys, and copy gives the Org text. Keyword, priority and tags of the headings
+  below show in their line while written, and their planning line small under it. There
+  is no row with Save and Close: the page saves by itself (§8), and the bottom line says
+  Saved, or what is not saved and why. A notice of conflict or refusal stands above the
+  text. Known limit: the read page joins the lines of a paragraph that is cut by hand in
+  the file, the written page has a row for each line of the file, so such a paragraph
+  shows its short lines while it is written.
 - As built (M12-T05): Today is at the right of the week. A task without an end counts as
   under way for 30 minutes. An entry without a state has a dot and no box. A link of the
   page, or a row of Links to here, goes to the entry in its outline, to be read. In a file
   that cannot be written the boxes are disabled and the pencil is not offered. When the
   window is narrower than 40 times the size of the text, the page goes under the lines.
-  With tabs, the list of a day and the note of a day are this one page.
+  With tabs, the list of a day and the note of a day are this one page. Where the week
+  has no room, Today is shortened, then the seven days together: name and number, initial
+  and number, number; the head of the day shortens the weekday and the month the same way.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the
@@ -262,7 +277,8 @@ Week                                               Month
 
 - **Week, by lines**: a line for each day and a column for each hour, from
   `agenda.day_start_hour`, the other hours reached by scrolling; an entry is a bar from
-  its start to its end with its title (and its time on today's line), an entry without a
+  its start to its end with its title (and its start before it, where there is room for
+  the time and the first word: M12-T14), an entry without a
   time is a small bar at the start of its line, a deadline has the sign of a deadline.
   Today's line is tinted; the line of now crosses all the lines with its time above. A bar
   is selected by a click or the arrows, moved and resized by the pointer and by the keys
@@ -273,7 +289,9 @@ Week                                               Month
 - **The panel under the week** (its height is the user's): for the selected entry, its
   title, its time, and its text as a page with the pencil; the boxes and child tasks of
   the entry, to check; the pages it links to and that link to it. With nothing selected:
-  the note of the day of the cursor.
+  the note of the day of the cursor. The heading of the pages has a button that opens the
+  Wiki on the first note among them, else on the note that the panel shows, else on its
+  list (M12-T14); it is not there without pages.
 - **Day**: the time grid of one day (M6), with the same panel.
 - **Month**: the grid of the month (M6). Choosing a day opens it in place, in a band
   under its week, with a mark that points to the day: the lines of the day with their
@@ -283,7 +301,7 @@ Week                                               Month
   of the cursor, Enter again goes to its entries, Tab goes into the band, Escape comes
   back, then closes.
 - As built (M12-T08): the calendar is the same one in every layout, shown this way in a
-  window with tabs. The panel is about 30 % of the height at first; while its text is
+  window with tabs. The panel is about 30 % of the height at first (35 % since the polish, and at least 12 em, so that the start of the text is in sight with larger letters); while its text is
   edited, the editor has the whole panel, and Tasks and Pages come back afterwards. The
   band has three parts: the lines of the day (one goes to the Journal on that day), the
   note of the day (its boxes are checked in place; its pencil goes to the Journal with the
@@ -297,6 +315,15 @@ Week                                               Month
   now has the accent and hides only the names of hours that it covers; the tasks have the
   boxes of a page and the lines of the band the marks of the Journal; the bottom line
   names the note of the open day.
+- As built (M12-T14), in the journal layout only (`daysJoined` of the month view): an
+  entry of several days is one bar in each week, above the entries of one day, with its
+  title again in each week; a click selects it and opens the day under the pointer, and
+  each day keeps its own place for the keyboard and for a screen reader. If one of its
+  days has no room for it, it is behind "+N" on all its days of that week. A day with
+  room for one line shows its first entry with "+N" beside it. Every week keeps room for
+  one line, so a low window scrolls the month. The other layouts keep a chip for each
+  day. While the text of the panel is written, the page that is written has the whole
+  panel.
 
 **Wiki**: the notes as pages. Left column: a field that filters by name, then Pinned,
 Recent and the notes in their folders (the model of the sidebar). Right: the page of the
@@ -338,6 +365,8 @@ the Links are at the top of the column.
   files that have a link whose target or words match). Save the View is Save the Search as a View (§4).
 - Results: entries with a date under their day, in order; then those without; then the
   notes. A line has the sign of its kind, the time, the title, and its file at the right.
+  The selected line ends with an arrow, the sign of what Enter does; an entry of a day
+  without a time has a dash (M12-T14).
 - The preview under the results shows the selected result as a page, with its links to
   here; Tab goes into it, Enter opens the result where it lives (an entry in the Journal
   on its day, or in the outline of its file when it has no date; a note in the Wiki),
@@ -805,7 +834,11 @@ testable without a workspace.
   another entry, the window, quitting) saves first and asks "back to the text / discard"
   only when the save is refused, in conflict or under a dry run. The save by itself happens
   when the main window loses the focus (the Preferences window counts; menus, popovers and
-  sheets do not), never moves the caret and does not repeat a refused text. While the editor
+  sheets do not), never moves the caret and does not repeat a refused text. On a page of
+  the journal layout (M12-T12) the text is also saved after 2 s without a key and when
+  the keyboard goes to another part of the window; never under a dry run (the bottom
+  line says why), while text is composed, while a sheet is open, in a conflict, or again
+  for a refused text that still has its problem. While the editor
   has the keyboard, undo is its own and never reaches the files; elsewhere it undoes the
   save. A refusal names its line.
 - As built (M8-T12), robustness:
@@ -951,6 +984,21 @@ the name of the file; a folder of a declared kind gives the template of that kin
 is no offer when the folder of the note is missing and the preferences do not name it
 (`SAFETY.md`), nor in the preview of the search, which is only read. The banner is one for
 all offers and leaves as the other banners of information do.
+
+A link that has only a name, `[[Plan of the room]]`, leads to what has this name in its
+file, as in Org (a heading, a target, a `#+name:`), else to the note of `notes.roots`
+with this title or file name (M12-T13; letter case and extra spaces ignored): the one in
+the folder of the link, else the first by path, and the user is told when there are
+several. Org itself never looks in another file; orgami only goes on where Org finds
+nothing. `[[*Heading]]`, `[[#id]]` and `file:…::name` never go to a note. Following,
+linked pages, the map and the mentions share this one rule (the engine's resolver; the
+CLI's does not look for notes by name). When no note has the name, the same banner
+offers to create it in the first folder of `notes.roots`; the linking file is never
+written, and renaming a note does not rewrite the links by name. On a read page such a
+link without description is shown as `[[name]]` and said without the brackets. With
+tabs, the note of a day whose title is only its date is called "Journal of 12 January"
+wherever pages are listed (with the year when it is not the present one); its own page
+keeps its title.
 
 ## 9. Theming
 

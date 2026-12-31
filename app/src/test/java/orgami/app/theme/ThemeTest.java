@@ -452,7 +452,7 @@ class ThemeTest {
             .results()
             .flatMap(rule -> Stream.of(rule.group(1).split(",")))
             .map(String::strip)
-            .filter(selector -> !selector.equals(".org-editor"))
+            .filter(selector -> !selector.equals(".org-editor:fixed-width"))
             .sorted()
             .toList();
     assertEquals(Theme.MONOSPACED.stream().sorted().toList(), named);

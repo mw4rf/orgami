@@ -5,7 +5,9 @@ own Java runtime and an ahead-of-time (AOT) cache. No JDK is required on the use
 
 Facts in this document were checked on 2026-12-28. The **Verify** items of §2 and §3 were settled by
 the packaging spike (M0-T03); M9 finalises the pipeline. The pipeline is in
-`app/packaging/packaging.gradle.kts`, run by `./og package`.
+`app/packaging/packaging.gradle.kts`, run by `./og package` and `./og dist`. Since DEC-047
+`./og dist` and `./og package dmg` show nothing: only `./og package` and `./og package
+measure` use the screen.
 
 ## 1. Pipeline
 
@@ -27,20 +29,29 @@ the default.
 `./og package link` (M0-T15) runs the pipeline up to `jpackage` and stops: the Gradle task
 `linkImage` builds the image, `packageLink` checks it without starting it (modules of the
 runtime, main class in the image, JavaFX native libraries, launcher file and its
-configuration) and signs it ad hoc. The AOT training run, the start checks and the cache
-belong to `appImage` and `packageApp`, which only `./og package` and `./og dist` run. After
+configuration) and signs it ad hoc. The AOT training run and the cache belong to `appImage`,
+the starts on the screen to `packageApp`, which only `./og package` runs. After
 `link` the image has no AOT cache. Since M9-T01 `link` also compares `Info.plist`, the
 launcher options, the exact list of modules, the legal notices and the minimum system
 version with what the build expects, and refuses classes of tests or prototypes and any
 file of `fixtures/` or `plan/examples/`. Agents use `link` to prove that the application still
-links; the start half was cut out of the old task and has not been run since, so the owner's
-next `./og dist` is its first test.
+links.
+
+Off the screen (DEC-047): `checkImageStart` starts the linked image without a cache, its JVM
+then its launcher; `appImage` trains the cache through the launcher and signs; `checkAppImage`
+starts the launcher again and fails if the JVM refuses the cache. All three run on the
+headless JavaFX platform, on the demonstration file, in a directory of the build; none shows
+a window or a Dock icon, none needs a display. `./og dist` and `./og package dmg` end with
+them. `./og package` trains on the screen instead (`-Porgami.training=screen`, which `./og
+package dmg` also takes) and then starts the application on the screen with and without the
+cache (`packageApp`).
 
 `./og dist` (M0-T14) is not a second pipeline: it takes the finished, signed image, copies it
 with `ditto` (links, extended attributes and dates kept), checks the signature of the copy,
 and renames it into `dist/orgami.app` at the repository root, a directory that Git ignores.
 The previous bundle is set aside first and deleted only after the new one has passed its
-signature check and shown its first frame from `dist/`; otherwise it is put back. Only that
+signature check and started from `dist/`, off the screen and with its cache accepted;
+otherwise it is put back. Only that
 one bundle is ever moved or deleted, and links are never followed. The bundle has the limits
 of §2: on a machine without the packaging JDK's libraries it is not self-contained.
 
@@ -111,12 +122,17 @@ Rules:
    without it (M0-T03, JDK 25.0.5.1). Damaged content is detected only with
    `-XX:+VerifySharedSpaces`, which the launcher passes; without it a damaged cache made one
    test start fail. `./og package` starts the application with the cache and without it, and
-   fails if either start fails or if the cache is rejected. Diagnostics: `-Xlog:aot`; strict
+   fails if either start fails or if the cache is rejected; `./og dist` and `./og package
+   dmg` make the same two starts off the screen. Diagnostics: `-Xlog:aot`; strict
    mode for debugging: `-XX:AOTMode=on`.
-6. Training runs unattended in a logged-in session, with the screen locked and the display
-   off (M0-T03); without a session it is untested. A cache trained on the headless JavaFX
-   platform is accepted but lacks the Metal and macOS windowing classes; it is a fallback
-   only.
+6. Training on the screen runs unattended in a logged-in session, with the screen locked and
+   the display off (M0-T03). A cache trained on the headless JavaFX platform is accepted but
+   lacks the Metal and macOS windowing classes. Since DEC-047 it is the cache of `./og dist`
+   and of `./og package dmg`, which must show nothing: through the launcher the run takes
+   about 5 s. What the start loses with it is not measured (the owner's `./og package
+   measure` after `./og package`, then after `./gradlew :app:packageApp`, which trains off
+   the screen); `-Porgami.training=screen` trains on the screen.
+   Without a logged-in session both ways are untested.
 
 ## 4. Startup budget
 
@@ -147,7 +163,8 @@ loads the workspace in the background (`ARCHITECTURE.md` §6).
 
 - Bundle identifier, name and icon from build properties (DEC-020). As built (M9-T01):
   identifier, copyright and minimum system version are in `gradle.properties`; the icon is
-  `app/packaging/orgami.icns` if it exists. `orgami.signing.identity` and
+  `app/packaging/icons/orgami.icns` (OFF-02), and the check of the image compares that of the
+  bundle with it. `./og run` gives it to the Dock with `-Xdock:icon`. `orgami.signing.identity` and
   `orgami.signing.notaryProfile` are optional and never in the repository; without them the
   build signs ad hoc and uses neither keychain nor network. Entitlements for the hardened
   runtime: `app/packaging/orgami.entitlements`.
@@ -228,8 +245,10 @@ each system has to confirm, and its estimates are those of M9-T10.
   (`dpkg-deb`, `fakeroot`, `rpmbuild`; WiX 3.14.1, where `jpackage` 25 takes 3.0 or later).
   The `.deb` names the packages of the system it was made on. `orgami.windowsUpgradeCode` must
   never change. For a finished image `jpackage` 25 ignores `--icon`: the icon goes by
-  `--resource-dir`. It is the drawing of the tray, as `.png` and `.ico` (`:app:iconFiles`),
-  until there is artwork. On Linux the legal notices are in `lib/legal`, because `jpackage`
+  `--resource-dir`. It is the artwork of the owner, `orgami.png` and `orgami.ico` in
+  `app/packaging/icons/` (OFF-02); the windows and the tray have the same images from the
+  resources (`AppIcon`), which `AppIconTest` compares with the `.ico`. Not yet seen on a
+  desktop of either system. On Linux the legal notices are in `lib/legal`, because `jpackage`
   takes only `bin` and `lib` of a finished image. To do: a real installation, upgrade and
   removal on a desktop of each system; signatures; a maintainer address and a licence in the
   packages (DEC-022); AOT cache off macOS; images for ARM.

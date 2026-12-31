@@ -98,13 +98,9 @@ class JournalFitTest {
       - [ ] Clean the gutter
       """;
 
-  /**
-   * The names that the user gives may be cut, by an ellipsis, and the line that says whose note it
-   * is; no other words of the interface.
-   */
+  /** The names that the user gives may be cut, by an ellipsis; no words of the interface. */
   private static final Set<String> CONTENT =
-      Set.of(
-          "chip-title", "sidebar-name", "found-title", "found-file", "status-file", "agenda-when");
+      Set.of("chip-title", "sidebar-name", "found-title", "found-file", "status-file");
 
   @TempDir private Path directory;
   private Messages messages;
@@ -190,6 +186,37 @@ class JournalFitTest {
   private void run(CommandId id) {
     HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
     HeadlessFx.run(window.commands().get(id)::run);
+    awaitPage();
+  }
+
+  private void resize(double height) {
+    HeadlessFx.run(() -> window.stage().setHeight(height));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** Entries of several days, and days with more than their lines. */
+  private void addToTheMonth() {
+    files.write(
+        "trips.org",
+        """
+        * TODO Walk along the coast with the neighbours
+        <2026-09-23 Wed>--<2026-09-30 Wed>
+        * Night at the observatory
+        <2026-09-11 Fri 21:00>--<2026-09-12 Sat 06:30>
+        * Fair
+        <2026-09-12 Sat>--<2026-09-13 Sun>
+        * Market of the village
+        <2026-09-16 Wed 10:15>
+        * Choir
+        <2026-09-16 Wed 18:00>
+        """);
+    session.refresh();
+    HeadlessFx.waitUntil(
+        "trips",
+        () ->
+            fx(() ->
+                workbench.calendar().month().lookupAll(".month-bar").stream()
+                    .anyMatch(EntryWindow::isInSight)));
     awaitPage();
   }
 
@@ -336,7 +363,15 @@ class JournalFitTest {
   }
 
   private static String name(Node node) {
-    String text = node instanceof Text one ? one.getText() : ((Labeled) node).getText();
+    String text =
+        switch (node) {
+          case Text one -> one.getText();
+          case Labeled one -> one.getText();
+          default ->
+              node.getAccessibleText() != null
+                  ? node.getAccessibleText()
+                  : node.getClass().getSimpleName();
+        };
     StringBuilder path = new StringBuilder();
     int steps = 0;
     for (Node one = node; one != null && steps < 5; one = one.getParent(), steps++) {
@@ -364,6 +399,11 @@ class JournalFitTest {
     HeadlessFx.click(scene, () -> scene.lookup(".journal-row-title"));
     awaitPage();
     check("journal-line");
+    HeadlessFx.click(scene, () -> workbench.journalView().pane().lookup(".page-pencil"));
+    HeadlessFx.waitUntil("editor", () -> workbench.journalView().pane().isEditor());
+    check("journal-written");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitPage();
     run(CommandId.SHOW_AGENDA);
     check("week");
     HeadlessFx.run(
@@ -384,6 +424,12 @@ class JournalFitTest {
         () -> workbench.calendar().month().openedDayProperty().get().equals(Optional.of(TODAY)));
     awaitPage();
     check("month-day");
+    HeadlessFx.run(workbench.calendar().month()::closeDay);
+    addToTheMonth();
+    check("month-bars");
+    resize(420);
+    check("month-one-line");
+    resize(760);
     run(CommandId.SHOW_WIKI);
     check("wiki");
     HeadlessFx.run(() -> {
@@ -395,6 +441,11 @@ class JournalFitTest {
     HeadlessFx.run(workbench.wikiView().field()::clear);
     awaitPage();
     check("wiki-note");
+    HeadlessFx.click(scene, () -> workbench.wikiView().pane().lookup(".page-pencil"));
+    HeadlessFx.waitUntil("editor", () -> workbench.wikiView().pane().isEditor());
+    check("wiki-written");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitPage();
     HeadlessFx.run(window.commands().get(CommandId.SEARCH)::run);
     check("search-empty");
     search("roof or todo:any");
@@ -406,5 +457,70 @@ class JournalFitTest {
     search("roof or todo:any and (");
     check("search-wrong");
     assertEquals("", String.join("\n", problems));
+  }
+
+  /**
+   * The text that an icon button does not show has a height that JavaFX rounds or not from one time
+   * to the next: what is beside the button or under it moved by a pixel.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "11, SYSTEM",
+    "13, SYSTEM",
+    "14.5, SYSTEM",
+    "16, SYSTEM",
+    "18.2, SYSTEM",
+    "20.8, SYSTEM",
+    "13, WIDE",
+    "16.9, WIDE"
+  })
+  void anIconButtonIsAsHighAsItsIcon(double size, Typeface font) {
+    open(760, Language.ENGLISH, 1, font);
+    HeadlessFx.run(() -> scene.getRoot().setStyle("-fx-font-size: " + size + "px"));
+    checkIconButtons("top-bar", 2);
+    checkIconButtons("week-row", 2);
+    run(CommandId.SHOW_AGENDA);
+    checkIconButtons("page-head", 2);
+    checkIconButtons("zoom-buttons", 2);
+    HeadlessFx.run(
+        () -> workbench.calendar().lines().select(row -> row.plainTitle().startsWith("Visit")));
+    awaitPage();
+    checkIconButtons("agenda-panel", 1);
+    run(CommandId.SHOW_MONTH);
+    HeadlessFx.run(() -> {
+      workbench.calendar().month().goTo(TODAY);
+      workbench.calendar().requestFocus();
+    });
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("open", () -> workbench.openedBand().isPresent());
+    awaitPage();
+    checkIconButtons("band-head", 1);
+    run(CommandId.SHOW_WIKI);
+    checkIconButtons("wiki-tools", 2);
+    HeadlessFx.run(window.commands().get(CommandId.SHOW_LINK_MAP)::run);
+    HeadlessFx.waitUntil("map", () -> scene.lookup(".map-bar") != null);
+    checkIconButtons("map-bar", 3);
+  }
+
+  /** A part has some buttons without a text, whose least height is the one that they prefer. */
+  private void checkIconButtons(String part, int count) {
+    HeadlessFx.awaitLayout(scene);
+    List<ButtonBase> buttons =
+        fx(() ->
+            EntryWindow.all(scene.lookup("." + part))
+                .filter(EntryWindow::isInSight)
+                .filter(node -> node.getStyleClass().contains("icon-button"))
+                .map(ButtonBase.class::cast)
+                .toList());
+    assertEquals(count, buttons.size(), part);
+    for (ButtonBase button : buttons) {
+      double height =
+          fx(() ->
+              button.getGraphic().prefHeight(-1)
+                  + button.getInsets().getTop()
+                  + button.getInsets().getBottom());
+      assertEquals(height, fx(() -> button.minHeight(-1)), 0.01, part);
+      assertEquals(height, fx(() -> button.prefHeight(-1)), 0.01, part);
+    }
   }
 }

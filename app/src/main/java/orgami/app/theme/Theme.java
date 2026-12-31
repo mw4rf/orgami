@@ -200,14 +200,19 @@ public final class Theme {
       String face = letters.chosen() ? letters.family().orElseThrow() : "System";
       css.append(AMONG_MONOSPACED + " { " + Faces.declaration(face) + " }");
     }
+    // Not while it writes a page, which has the face and the spaces of the page to read.
     named(fonts.editor())
-        .ifPresent(face -> css.append(".org-editor { " + Faces.declaration(face) + " }"));
+        .ifPresent(
+            face -> css.append(".org-editor:fixed-width { " + Faces.declaration(face) + " }"));
     FontPreferences standard = FontPreferences.DEFAULTS;
     if (fonts.editorScale() != standard.editorScale()) {
-      css.append(".org-editor { -fx-font-size: " + em(fonts.editorScale()) + " }");
+      css.append(".org-editor:fixed-width { -fx-font-size: " + em(fonts.editorScale()) + " }");
     }
     if (fonts.editorLineSpacing() != standard.editorLineSpacing()) {
-      css.append(".org-editor .line { -fx-line-spacing: " + em(fonts.editorLineSpacing()) + " }");
+      css.append(
+          ".org-editor:fixed-width .line { -fx-line-spacing: "
+              + em(fonts.editorLineSpacing())
+              + " }");
     }
     if (fonts.pageLineSpacing() != standard.pageLineSpacing()) {
       css.append(".page-flow { -fx-line-spacing: " + em(fonts.pageLineSpacing()) + " }");

@@ -28,6 +28,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.FileOutline;
+import orgami.store.FileLook;
 
 /** The three things that {@code notes.daily.tasks} makes of a task in the note of a day. */
 @ExtendWith(HeadlessFx.class)
@@ -79,8 +80,7 @@ class DayTasksTest {
   }
 
   private void awaitText(Path file, String expected) {
-    HeadlessFx.waitUntil(
-        "text", () -> java.nio.file.Files.exists(file) && files.read(file).equals(expected));
+    HeadlessFx.waitUntil("text", () -> FileLook.isThere(file) && files.read(file).equals(expected));
   }
 
   private void edit(Path file, int caret) {

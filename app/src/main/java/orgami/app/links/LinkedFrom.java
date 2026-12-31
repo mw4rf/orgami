@@ -59,7 +59,8 @@ public record LinkedFrom(List<Row> rows, int total) {
    *
    * @param limit how many rows there are at most
    */
-  public static LinkedFrom of(List<Backlink> links, WorkspaceContent content, int limit) {
+  public static LinkedFrom of(
+      List<Backlink> links, WorkspaceContent content, PlaceNames names, int limit) {
     Map<EntryInfo, List<FoundLink>> ofEntries = new IdentityHashMap<>();
     Map<Path, List<FoundLink>> ofFiles = new LinkedHashMap<>();
     List<List<FoundLink>> holders = new ArrayList<>();
@@ -81,10 +82,11 @@ public record LinkedFrom(List<Row> rows, int total) {
       holder.add(found);
     }
     return new LinkedFrom(
-        holders.stream().limit(limit).map(holder -> row(holder, content)).toList(), holders.size());
+        holders.stream().limit(limit).map(holder -> row(holder, content, names)).toList(),
+        holders.size());
   }
 
-  private static Row row(List<FoundLink> links, WorkspaceContent content) {
+  private static Row row(List<FoundLink> links, WorkspaceContent content, PlaceNames names) {
     FoundLink first = links.getFirst();
     boolean inTitle =
         first
@@ -95,7 +97,7 @@ public record LinkedFrom(List<Row> rows, int total) {
     return new Row(
         first.file(),
         first.entry(),
-        PlaceNames.name(first.file(), first.entry(), content),
+        names.name(first.file(), first.entry()),
         PlaceNames.place(first.file(), first.entry(), content),
         inTitle
             ? ""

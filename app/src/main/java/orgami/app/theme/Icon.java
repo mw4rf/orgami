@@ -21,6 +21,10 @@ public enum Icon {
   FIT("M2.5 6v-3.5h3.5 M10 2.5h3.5v3.5 M13.5 10v3.5h-3.5 M6 13.5h-3.5v-3.5"),
   UP("M8 12.5v-9 M4.5 7l3.5-3.5l3.5 3.5"),
   DOWN("M8 3.5v9 M4.5 9l3.5 3.5l3.5-3.5"),
+  /** To the right with a tail: what is chosen opens. */
+  GO("M3 8h10 M9.5 4.5l3.5 3.5l-3.5 3.5"),
+  /** Up and to the right: it opens elsewhere. */
+  OPEN("M4.5 11.5l7-7 M6 4.5h5.5v5.5"),
   SORT("M3.5 4.5h9 M3.5 8h6 M3.5 11.5h3"),
   RESET("M4 5.5a4.8 4.8 0 1 1-.6 4 M3.5 2.8v3h3"),
   PENCIL("M3 13l.7-3.2l6.9-6.9l2.5 2.5l-6.9 6.9z M9 4.5l2.5 2.5"),

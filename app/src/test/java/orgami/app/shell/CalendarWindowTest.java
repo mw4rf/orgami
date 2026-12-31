@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -99,6 +98,8 @@ import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.sync.GitSync;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.store.FileLook;
+import orgami.store.OrderedFiles;
 import orgami.store.WritePolicy;
 
 /** The calendar views in the window. The day is Thursday 29 February 2024, at 14:05. */
@@ -273,11 +274,7 @@ class CalendarWindowTest {
   }
 
   private static byte[] bytes(Path file) {
-    try {
-      return Files.readAllBytes(file);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    return OrderedFiles.read(file);
   }
 
   private static String oracle(String name, String text) {
@@ -1966,7 +1963,7 @@ class CalendarWindowTest {
 
   /** Its least height was that of a text that it does not have, and not in whole pixels. */
   @ParameterizedTest
-  @ValueSource(doubles = {11, 13, 14, 14.5, 15.5, 16})
+  @ValueSource(doubles = {11, 13, 14, 14.5, 15.5, 16, 18.2, 20.8})
   void theLineOfTheNoteIsAsHighAsItsButtons(double size) {
     open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
     run(CommandId.SHOW_WEEK);
@@ -1979,6 +1976,40 @@ class CalendarWindowTest {
         buttons + fx(() -> note.getInsets().getTop() + note.getInsets().getBottom()),
         fx(note::getHeight),
         this::noteHeights);
+    double height = fx(note::getHeight);
+    HeadlessFx.run(() -> window.stage().setHeight(500));
+    HeadlessFx.waitUntil("shorter", () -> scene.getHeight() <= 500);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(height, fx(note::getHeight), "it does not give way in a short window");
+  }
+
+  /**
+   * The text that an icon button does not show has a height that JavaFX rounds or not from one time
+   * to the next: the header moved all that is under it by a pixel.
+   */
+  @ParameterizedTest
+  @ValueSource(doubles = {11, 13, 14, 14.5, 16, 18.2, 20.8})
+  void anIconButtonIsAsHighAsItsIcon(double size) {
+    open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    on(() -> scene.getRoot().setStyle("-fx-font-size: " + size + "px"));
+    HeadlessFx.awaitLayout(scene);
+    for (String part : List.of(".window-header", ".month-header")) {
+      List<Button> buttons =
+          fx(() ->
+              all(scene.lookup(part))
+                  .filter(node -> node.getStyleClass().contains("icon-button"))
+                  .map(Button.class::cast)
+                  .toList());
+      assertFalse(buttons.isEmpty(), part);
+      for (Button button : buttons) {
+        Region icon = (Region) button.getGraphic();
+        double height =
+            fx(() ->
+                icon.prefHeight(-1) + button.getInsets().getTop() + button.getInsets().getBottom());
+        assertEquals(height, fx(() -> button.minHeight(-1)), part);
+        assertEquals(height, fx(() -> button.prefHeight(-1)), part);
+      }
+    }
   }
 
   /** The heights that the parts of the line want, at least and at best: they make its own. */
@@ -1995,6 +2026,17 @@ class CalendarWindowTest {
                     + node.prefHeight(-1)
                     + (node instanceof Labeled label ? " of " + label.getFont().getSize() : ""))
             .collect(Collectors.joining(", ")));
+  }
+
+  /** The heights of what leaves the rest of the window to the calendar and its note. */
+  private String heightsAround() {
+    return fx(() ->
+        Stream.of(".menu-bar", ".window-header", ".day-note", ".status-bar")
+            .flatMap(part -> scene.getRoot().lookupAll(part).stream())
+            .map(Region.class::cast)
+            .filter(Node::isManaged)
+            .map(node -> " " + String.join(".", node.getStyleClass()) + " " + node.getHeight())
+            .collect(Collectors.joining()));
   }
 
   private void awaitNote(String line) {
@@ -2036,6 +2078,7 @@ class CalendarWindowTest {
         fx(() -> workbench.calendarNote().add().getAccessibleText()));
     Bounds before = fx(() -> calendar().node().getBoundsInParent());
     String parts = noteHeights();
+    String around = heightsAround();
     Snapshots.save("window-note-" + kind.word() + "-en", scene);
 
     // The day after, which is in another period or in this one.
@@ -2060,6 +2103,9 @@ class CalendarWindowTest {
               + noteHeights()
               + ", "
               + fx(() -> calendar().node().getBoundsInParent())
+              + around
+              + ", then"
+              + heightsAround()
               + "\n ";
         });
 
@@ -2068,7 +2114,7 @@ class CalendarWindowTest {
     on(button::requestFocus);
     HeadlessFx.type(KeyCode.SPACE);
     Path note = files.root().resolve("journal/" + day + ".org");
-    HeadlessFx.waitUntil("made", () -> Files.exists(note));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(note));
     HeadlessFx.waitUntil(
         "edited",
         () -> workbench.notes().editor().passage().filter(p -> p.path().equals(note)).isPresent());
@@ -2120,7 +2166,7 @@ class CalendarWindowTest {
               .fire());
       HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
     }
-    HeadlessFx.waitUntil("made", () -> Files.exists(folder.resolve("2024-02-29.org")));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(folder.resolve("2024-02-29.org")));
   }
 
   @Test
@@ -2294,7 +2340,8 @@ class CalendarWindowTest {
     run(CommandId.SHOW_WEEK);
     awaitLinks("Week 1");
     on(() -> workbench.calendarNote().links().getFirst().fire());
-    HeadlessFx.waitUntil("made", () -> Files.exists(files.root().resolve("journal/2025-W01.org")));
+    HeadlessFx.waitUntil(
+        "made", () -> FileLook.isThere(files.root().resolve("journal/2025-W01.org")));
   }
 
   @Test

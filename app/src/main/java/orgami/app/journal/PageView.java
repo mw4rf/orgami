@@ -4,9 +4,12 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
@@ -57,7 +60,8 @@ import orgami.app.journal.PageRow.Heading;
  * <p>Keys: the page is one stop for the Tab key, which leaves it. Up and Down walk the parts: where
  * it is, the title, the sections, the boxes, the links; if the next one is far they scroll. Left
  * and Right fold and unfold a section, Page Up, Page Down, Home and End scroll. Space checks a box.
- * Enter follows a link, folds or unfolds a section, and asks to edit elsewhere.
+ * Enter follows a link, folds or unfolds a section, and asks to edit elsewhere. So does a click in
+ * the text, where the owner wants it; the triangle folds then.
  *
  * <p>Only the rows in sight have nodes.
  */
@@ -78,6 +82,7 @@ public final class PageView extends Control {
   private final IntegerProperty textWidth = new SimpleIntegerProperty(this, "textWidth");
   private final BooleanProperty boxesDisabled = new SimpleBooleanProperty(this, "boxesDisabled");
   private final BooleanProperty editOffered = new SimpleBooleanProperty(this, "editOffered", true);
+  private final BooleanProperty editedOnClick = new SimpleBooleanProperty(this, "editedOnClick");
   private final Set<String> folded = new HashSet<>();
 
   /** What was folded of the pages that were opened as their files ask for, by their keys. */
@@ -142,6 +147,11 @@ public final class PageView extends Control {
   /** Whether the text can be edited: without it there is no pencil and no {@code Edit}. */
   public BooleanProperty editOfferedProperty() {
     return editOffered;
+  }
+
+  /** Whether a click in the text asks to edit it there; otherwise a double click does. */
+  public BooleanProperty editedOnClickProperty() {
+    return editedOnClick;
   }
 
   /** Sets what does what the user asks for. */
@@ -215,6 +225,50 @@ public final class PageView extends Control {
     }
     if (getSkin() instanceof PageSkin skin) {
       skin.showAtTop(found);
+    }
+  }
+
+  /** The titles whose sections are folded, by their places in the text of the file. */
+  public Set<Integer> foldedInFile() {
+    return content.get() == null
+        ? Set.of()
+        : headings().filter(this::isFolded).map(Heading::start).collect(Collectors.toSet());
+  }
+
+  /** Folds these sections and unfolds the others, without telling the owner. */
+  void setFoldedInFile(Set<Integer> starts) {
+    if (content.get() == null) {
+      return;
+    }
+    headings()
+        .filter(heading -> !heading.empty())
+        .forEach(heading -> {
+          if (starts.contains(heading.start())) {
+            folded.add(heading.key());
+          } else {
+            folded.remove(heading.key());
+          }
+        });
+    if (getSkin() instanceof PageSkin skin) {
+      skin.foldsChanged();
+    }
+  }
+
+  private Stream<Heading> headings() {
+    return content.get().rows().stream().filter(Heading.class::isInstance).map(Heading.class::cast);
+  }
+
+  /**
+   * Where the line of the screen is that has a place of the text; nothing if it is not in sight.
+   */
+  public OptionalDouble lineAt(int offset) {
+    return getSkin() instanceof PageSkin skin ? skin.lineAt(offset) : OptionalDouble.empty();
+  }
+
+  /** Brings the line that has a place of the text to a height, as far as the page is scrolled. */
+  void showLineAt(int offset, double y) {
+    if (getSkin() instanceof PageSkin skin) {
+      skin.showLineAt(offset, y);
     }
   }
 

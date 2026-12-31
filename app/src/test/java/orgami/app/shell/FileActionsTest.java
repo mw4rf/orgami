@@ -34,6 +34,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.Systems;
 import orgami.app.views.TrashSheet;
+import orgami.store.FileLook;
 import orgami.store.WritePolicy;
 
 /** The commands that create, rename, move, trash and restore files and folders. */
@@ -381,7 +382,7 @@ class FileActionsTest extends FileWindow {
     }
     files.refresh(window.session, ash);
     window.press("trash.restore");
-    HeadlessFx.waitUntil("restored", () -> Files.exists(ash));
+    HeadlessFx.waitUntil("restored", () -> FileLook.isThere(ash));
     HeadlessFx.waitUntil("empty", () -> sheet.list().getItems().isEmpty());
     assertEquals(before, tree());
     HeadlessFx.type(KeyCode.ESCAPE);

@@ -1,0 +1,697 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static orgami.app.shell.NoteWindow.fx;
+
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import javafx.event.Event;
+import javafx.event.EventType;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.input.InputMethodEvent;
+import javafx.scene.input.InputMethodHighlight;
+import javafx.scene.input.InputMethodTextRun;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.robot.Robot;
+import javafx.scene.shape.MoveTo;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.journal.JournalPage;
+import orgami.app.journal.PagePane;
+import orgami.app.journal.PageSubject;
+import orgami.app.note.OrgEditor;
+import orgami.app.note.Passage;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.AccessibilityAudit;
+import orgami.app.testing.AccessibilityBaseline;
+import orgami.app.testing.FakeSystemCalendar;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.SettableClock;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.write.SelectedEntry;
+import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.Layout;
+
+/** The text of a page written in its place (plan/UI.md §3, Journal). */
+@ExtendWith(HeadlessFx.class)
+class PageWritingTest {
+  private static final String VISIT = "Visit of the building site";
+
+  /** Invented. */
+  private static final String HOUSE =
+      """
+      #+title: House by the lake
+      * House by the lake
+      ** TODO Visit of the building site
+      SCHEDULED: <2026-12-02 Wed 09:30-11:00>
+      :PROPERTIES:
+      :CUSTOM_ID: visit
+      :END:
+      The scaffold is *up* on the south side, and the first beams
+      are there. See also [[*Choose the tiles][the tiles]] and [[Visit]].
+
+      #+begin_quote
+      The light comes from the lake in the morning.
+      #+end_quote
+      *** Observations
+      The floor of the kitchen is /two centimetres/ too low.
+      *** To check
+      - [X] Way to the yard
+      - [ ] Height of the rails
+      - [ ] Drain behind the garage
+      ** TODO Choose the tiles
+      SCHEDULED: <2026-12-02 Wed 14:00>
+      Grey ones.
+      """;
+
+  private static final String NOTE =
+      """
+      #+title: 2026-12-02
+      The ground was frozen this morning.
+
+      * Garden
+      - [ ] Ask who lends a small digger
+      """;
+
+  private static final String PLAN =
+      """
+      #+title: Plan of the lake room
+      It depends on [[file:../house.org::#visit][the visit]].
+      """;
+
+  @TempDir private Path directory;
+  private Messages messages = Messages.load(Language.ENGLISH);
+  private TestWorkspace files;
+  private Path house;
+  private Session session;
+  private MainWindow window;
+  private Workbench workbench;
+  private Scene scene;
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    files.layout = Optional.empty();
+    files.today = LocalDate.of(2026, 12, 2);
+    files.clock = new SettableClock("2026-12-02T09:40:00", ZoneOffset.UTC);
+    house = files.write("house.org", HOUSE);
+    files.write("days/2026-12-02.org", NOTE);
+    files.write("notes/plan.org", PLAN);
+  }
+
+  @AfterEach
+  void close() {
+    closeWindow();
+    files.close();
+  }
+
+  private void closeWindow() {
+    if (window != null) {
+      HeadlessFx.run(window.stage()::hide);
+    }
+  }
+
+  // --- Support ---------------------------------------------------------------
+
+  private void open(String settings, double width) {
+    files.preferences(
+        settings
+            + "[notes]\nfile_id = false\n[notes.daily]\ndirectory = \"days\"\n"
+            + "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]"
+            + EntryWindow.ALL);
+    session = files.session(Optional.empty());
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> false,
+              InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, Map.of()),
+              WindowState.DEFAULT);
+      workbench =
+          new Workbench(
+              window,
+              session,
+              TestWorkspace.background(),
+              messages,
+              (_, _, _, _) -> {},
+              new FakeSystemCalendar(),
+              Optional.empty());
+    });
+    HeadlessFx.show(window.stage(), width, 700);
+    scene = fx(() -> window.stage().getScene());
+    session.start();
+    TestWorkspace.await(session, one -> one.phase() instanceof Ready);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void openVisit(String settings) {
+    open(settings, 1000);
+    awaitPage();
+    select(VISIT);
+  }
+
+  private void select(String title) {
+    HeadlessFx.click(scene, () -> line(title));
+    HeadlessFx.waitUntil(
+        "selected",
+        () ->
+            pane()
+                .shownProperty()
+                .get()
+                .flatMap(PageSubject::ofEntry)
+                .filter(entry -> entry.title().equals(title))
+                .isPresent());
+    awaitPage();
+  }
+
+  private JournalPage page() {
+    return workbench.journalView();
+  }
+
+  private PagePane pane() {
+    return page().pane();
+  }
+
+  private OrgEditor editor() {
+    return workbench.notes().editor();
+  }
+
+  private void awaitPage() {
+    for (int i = 0; i < 2; i++) {
+      HeadlessFx.waitUntil("page", () -> page().getScene() != null && page().isReady());
+      HeadlessFx.awaitLayout(scene);
+    }
+  }
+
+  private void awaitEditor() {
+    HeadlessFx.waitUntil(
+        "editor", () -> fx(() -> pane().isEditor() && editor().focusedProperty().get()));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitRead() {
+    HeadlessFx.waitUntil("page", () -> !pane().isEditor());
+    awaitPage();
+  }
+
+  private Node line(String title) {
+    return page().lookupAll(".journal-row-title").stream()
+        .filter(node -> ((Text) node).getText().equals(title))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no line " + title));
+  }
+
+  /** The text of the page, read or written, that has some words. */
+  private Text words(String words) {
+    return pane().lookupAll(".page-run").stream()
+        .filter(Text.class::isInstance)
+        .map(Text.class::cast)
+        .filter(text -> isVisible(text) && text.getText().contains(words))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no words " + words));
+  }
+
+  private boolean isVisible(Node node) {
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (!one.isVisible()) {
+        return false;
+      }
+    }
+    return node.getScene() != null;
+  }
+
+  /** The box or the triangle on the line of some words. */
+  private Node sign(String type, String words) {
+    double y = placeOf(words, 0).getY();
+    return pane().lookupAll(type).stream()
+        .filter(this::isVisible)
+        .min(Comparator.comparingDouble(node -> Math.abs(node.localToScreen(0, 0).getY() - y)))
+        .orElseThrow(() -> new AssertionError("no sign of " + words));
+  }
+
+  /** Where a character of the words is on the screen. */
+  private Point2D placeOf(String words, int column) {
+    Text text = words(words);
+    TextFlow flow = (TextFlow) text.getParent();
+    int at = text.getText().indexOf(words) + column;
+    for (Node before : flow.getChildren().subList(0, flow.getChildren().indexOf(text))) {
+      at += before instanceof Text one ? one.getText().length() : 0;
+    }
+    MoveTo top = (MoveTo) flow.getCaretShape(at, true)[0];
+    return flow.localToScreen(top.getX(), top.getY());
+  }
+
+  private void clickIn(String words, int column) {
+    HeadlessFx.run(() -> {
+      Point2D at = placeOf(words, column);
+      Robot robot = new Robot();
+      robot.mouseMove(at.getX() + 1, at.getY() + 6);
+      robot.mouseClick(MouseButton.PRIMARY);
+    });
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void pencil() {
+    HeadlessFx.click(
+        scene,
+        () ->
+            pane().lookupAll(".page-pencil").stream()
+                .filter(this::isVisible)
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void type(KeyCode key) {
+    HeadlessFx.type(key);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void write(String text) {
+    HeadlessFx.run(() ->
+        text.chars()
+            .mapToObj(Character::toString)
+            .forEach(letter -> {
+              fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED);
+              fire(KeyEvent.KEY_TYPED, letter);
+            }));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void fire(EventType<KeyEvent> type, String letter) {
+    Event.fireEvent(
+        scene.getFocusOwner(),
+        new KeyEvent(type, letter, "", KeyCode.UNDEFINED, false, false, false, false));
+  }
+
+  private String status() {
+    return fx(() -> ((Label) scene.lookup(".status-text")).getText());
+  }
+
+  /** What the end of the pause in typing does. */
+  private void pause() {
+    HeadlessFx.run(workbench.notes()::saveByItself);
+  }
+
+  private void awaitFile(String text) {
+    HeadlessFx.waitUntil("written", () -> files.read(house).equals(text));
+    HeadlessFx.waitUntil("saved", () -> !workbench.notes().isBusy());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private int caret() {
+    return fx(() -> editor().caretInFile());
+  }
+
+  // --- Entering and leaving ----------------------------------------------------
+
+  @Test
+  void aClickInTheTextPutsTheCaretThereAndEscapeLeaves() {
+    openVisit("");
+    clickIn("kitchen", 3);
+    awaitEditor();
+    assertEquals(HOUSE.indexOf("kitchen") + 3, caret());
+    assertTrue(fx(() -> editor().isOnPage()));
+    assertFalse(fx(() -> scene.lookup(".note-header").isVisible()), "no row of the editor");
+    write("XY");
+    type(KeyCode.ESCAPE);
+    awaitRead();
+    awaitFile(HOUSE.replace("kitchen", "kitXYchen"));
+    HeadlessFx.waitUntil("read", () -> isIn("kitXYchen"));
+    assertEquals("Saved", status());
+  }
+
+  private boolean isIn(String words) {
+    return fx(() -> {
+      try {
+        return words(words) != null;
+      } catch (AssertionError none) {
+        return false;
+      }
+    });
+  }
+
+  @Test
+  void aClickAfterAnEmphasisAndInALinkedLineCountsTheMarks() {
+    openVisit("");
+    clickIn("south side", 2);
+    awaitEditor();
+    assertEquals(HOUSE.indexOf("south side") + 2, caret());
+    type(KeyCode.ESCAPE);
+    awaitRead();
+    clickIn("Height of", 4);
+    awaitEditor();
+    assertEquals(HOUSE.indexOf("Height of") + 4, caret());
+  }
+
+  @Test
+  void thePencilStartsAtTheEndAndLeaves() {
+    openVisit("");
+    pencil();
+    awaitEditor();
+    String last = "Drain behind the garage";
+    assertEquals(HOUSE.indexOf(last) + last.length(), caret());
+    pencil();
+    awaitRead();
+    assertEquals(HOUSE, files.read(house));
+  }
+
+  /** The preferences of the page are for both of its faces; those of the editor for neither. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        "[ui.page]\ntext_width = 45\n",
+        "[ui.fonts]\npage_line_spacing = 0.8\n",
+        "[editor]\nwrap = false\nline_numbers = \"absolute\"\ntext_width = 40\nfold_blocks = true\n"
+            + "[ui.fonts]\neditor_scale = 2\neditor_line_spacing = 1\n"
+      })
+  void theLinesStayWhereTheyAre(String settings) {
+    openVisit(settings);
+    Map<String, Double> read = places();
+    double line = fx(() -> words("scaffold").getLayoutBounds().getHeight());
+    clickIn("kitchen", 0);
+    awaitEditor();
+    Map<String, Double> written = places();
+    read.forEach((words, y) ->
+        assertEquals(y, written.get(words), line, () -> words + ": " + read + written));
+    type(KeyCode.ESCAPE);
+    awaitRead();
+    Map<String, Double> again = places();
+    read.forEach((words, y) -> assertEquals(y, again.get(words), line, words));
+  }
+
+  private Map<String, Double> places() {
+    Map<String, Double> places = new LinkedHashMap<>();
+    for (String words :
+        List.of(
+            VISIT,
+            "The scaffold",
+            "The light",
+            "Observations",
+            "The floor",
+            "To check",
+            "Way to the yard",
+            "Height of",
+            "Drain behind")) {
+      places.put(words, fx(() -> placeOf(words, 0).getY()));
+    }
+    return places;
+  }
+
+  @Test
+  void foldedSectionsStayFolded() {
+    openVisit("");
+    HeadlessFx.click(scene, () -> sign(".page-triangle", "Observations"));
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(isIn("The floor"));
+    clickIn("Height of", 1);
+    awaitEditor();
+    assertFalse(isIn("The floor"));
+    HeadlessFx.click(scene, () -> sign(".page-triangle", "Observations"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(isIn("The floor"));
+    type(KeyCode.ESCAPE);
+    awaitRead();
+    assertTrue(isIn("The floor"));
+    assertEquals(HOUSE, files.read(house));
+  }
+
+  // --- What is written ---------------------------------------------------------
+
+  /** The same keys in the editor of each layout. */
+  private enum Script {
+    TYPING,
+    NEXT_ITEM,
+    CHECK,
+    STATE,
+    UNDO
+  }
+
+  @ParameterizedTest
+  @EnumSource(Script.class)
+  void theSameKeysWriteTheSameBytes(Script script) {
+    openVisit("");
+    clickIn("Height of", 6);
+    awaitEditor();
+    play(script);
+    String onPage = saved();
+    closeWindow();
+    files.edit(house, onPage, HOUSE);
+
+    files.layout = Optional.of(Layout.PANES);
+    open("", 1000);
+    HeadlessFx.run(() ->
+        workbench.edit(
+            Passage.subtree(
+                new SelectedEntry(
+                    session
+                        .stateProperty()
+                        .get()
+                        .content()
+                        .outline(house)
+                        .orElseThrow()
+                        .entries()
+                        .get(1)))));
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(fx(() -> editor().isOnPage()));
+    HeadlessFx.run(() -> editor().moveTo(editor().text().indexOf("Height of") + 6));
+    play(script);
+    assertEquals(saved(), onPage);
+    assertFalse(onPage.equals(HOUSE));
+  }
+
+  private void play(Script script) {
+    switch (script) {
+      case TYPING -> write(" or *depth*, é");
+      case NEXT_ITEM -> {
+        HeadlessFx.run(() -> editor().moveTo(editor().text().indexOf(" of the rails") + 13));
+        type(KeyCode.ENTER);
+        write("Next");
+      }
+      case CHECK -> run(CommandId.TOGGLE_CHECKBOX);
+      case STATE -> {
+        HeadlessFx.run(() -> editor().moveTo(editor().text().indexOf("Observations")));
+        run(CommandId.CYCLE_STATE);
+      }
+      case UNDO -> {
+        write("abc");
+        run(CommandId.TOGGLE_CHECKBOX);
+        run(CommandId.UNDO);
+      }
+    }
+  }
+
+  private void run(CommandId id) {
+    HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
+    HeadlessFx.run(window.commands().get(id)::run);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private String saved() {
+    run(CommandId.SAVE);
+    HeadlessFx.waitUntil(
+        "saved", () -> fx(() -> !workbench.notes().isBusy() && !workbench.notes().isUnsaved()));
+    return files.read(house);
+  }
+
+  @Test
+  void enterInAnItemGivesTheNextOneWithItsBox() {
+    openVisit("");
+    pencil();
+    awaitEditor();
+    int boxes =
+        fx(() -> pane().lookupAll(".page-box").stream().filter(this::isVisible).toList()).size();
+    type(KeyCode.ENTER);
+    write("Keys");
+    assertEquals(
+        boxes + 1,
+        fx(() -> pane().lookupAll(".page-box").stream().filter(this::isVisible).toList()).size());
+    pause();
+    awaitFile(HOUSE.replace("the garage\n", "the garage\n- [ ] Keys\n"));
+  }
+
+  @Test
+  void aClickOnABoxChecksItAndCanBeUndone() {
+    openVisit("");
+    clickIn("The floor", 2);
+    awaitEditor();
+    HeadlessFx.click(scene, () -> sign(".page-box", "Height of the rails"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(fx(() -> editor().text()).contains("- [X] Height"));
+    run(CommandId.UNDO);
+    assertTrue(fx(() -> editor().text()).contains("- [ ] Height"));
+  }
+
+  // --- Saving --------------------------------------------------------------------
+
+  @Test
+  void aPauseSavesAndTheCaretStays() {
+    openVisit("");
+    clickIn("kitchen", 7);
+    awaitEditor();
+    write("s");
+    assertEquals("Modified", status());
+    int caret = caret();
+    double y = fx(() -> editor().caretY());
+    // The pause itself, without help.
+    awaitFile(HOUSE.replace("kitchen", "kitchens"));
+    assertEquals("Saved", status());
+    assertEquals(caret, caret());
+    assertEquals(y, fx(() -> editor().caretY()), 1);
+    write("!");
+    pause();
+    awaitFile(HOUSE.replace("kitchen", "kitchens!"));
+  }
+
+  @Test
+  void leavingTheTextForAnotherPartOfTheWindowSaves() {
+    openVisit("");
+    clickIn("kitchen", 7);
+    awaitEditor();
+    write("s");
+    HeadlessFx.run(() -> page().days().requestFocus());
+    awaitFile(HOUSE.replace("kitchen", "kitchens"));
+    assertTrue(fx(() -> pane().isEditor()));
+  }
+
+  @Test
+  void aDryRunSavesNothingAndSaysSo() {
+    openVisit("[safety]\ndry_run = true\n");
+    clickIn("kitchen", 7);
+    awaitEditor();
+    write("s");
+    pause();
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(status().startsWith("Not saved: "), status());
+    assertEquals(HOUSE, files.read(house));
+    assertTrue(fx(() -> editor().text()).contains("kitchens"));
+  }
+
+  @Test
+  void aTextThatIsComposedIsNotSaved() {
+    openVisit("");
+    clickIn("kitchen", 7);
+    awaitEditor();
+    write("s");
+    HeadlessFx.run(() ->
+        Event.fireEvent(
+            scene.getFocusOwner(),
+            new InputMethodEvent(
+                InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+                List.of(new InputMethodTextRun("^", InputMethodHighlight.UNSELECTED_RAW)),
+                "",
+                1)));
+    assertTrue(fx(() -> editor().isComposing()));
+    pause();
+    assertFalse(workbench.notes().isBusy());
+    assertEquals(HOUSE, files.read(house));
+  }
+
+  @Test
+  void aRefusedTextIsToldAndNotTriedAgain() {
+    openVisit("");
+    pencil();
+    awaitEditor();
+    type(KeyCode.ENTER);
+    // The empty item ends the list.
+    type(KeyCode.ENTER);
+    write("* Out of the entry");
+    pause();
+    HeadlessFx.waitUntil("refused", () -> status().startsWith("Not saved: "));
+    assertTrue(fx(() -> editor().isRefused()));
+    write("!");
+    pause();
+    assertFalse(workbench.notes().isBusy(), "tried again");
+    assertEquals(HOUSE, files.read(house));
+    assertTrue(fx(() -> editor().text()).contains("\n* Out of the entry!"));
+  }
+
+  @Test
+  void aConflictIsToldAndLosesNothing() {
+    openVisit("");
+    clickIn("kitchen", 7);
+    awaitEditor();
+    write("s");
+    files.edit(house, "Way to the yard", "Way to the gate");
+    files.refresh(session, house);
+    HeadlessFx.waitUntil("conflict", () -> status().startsWith("Not saved: "));
+    pause();
+    assertTrue(files.read(house).contains("Way to the gate"));
+    assertFalse(files.read(house).contains("kitchens"));
+    assertTrue(fx(() -> editor().text()).contains("kitchens"));
+    String told = messages.text("note-editor.conflict.title");
+    assertTrue(
+        fx(() ->
+            NoteWindow.all(pane())
+                .anyMatch(node ->
+                    node instanceof Label label
+                        && isVisible(label)
+                        && label.getText().equals(told))));
+  }
+
+  // --- Looks ---------------------------------------------------------------------
+
+  @ParameterizedTest
+  @EnumSource(Language.class)
+  void images(Language language) {
+    messages = Messages.load(language);
+    openVisit("");
+    String end = "-" + language.name().toLowerCase(Locale.ROOT);
+    Snapshots.save("page-read" + end, scene);
+    clickIn("Height of", 9);
+    awaitEditor();
+    Snapshots.save("page-written-item" + end, scene);
+    clickIn("Observations", 4);
+    Snapshots.save("page-written-heading" + end, scene);
+    clickIn("See also", 4);
+    Snapshots.save("page-written-link" + end, scene);
+  }
+
+  @Test
+  void thePageHasItsNamesAndItsContrastWhileItIsWritten() {
+    AccessibilityAudit audit = new AccessibilityAudit();
+    openVisit("");
+    clickIn("See also", 4);
+    awaitEditor();
+    HeadlessFx.run(() -> {
+      audit.readNames("page that is written", scene.getRoot());
+      audit.readSizes("page that is written", scene.getRoot());
+    });
+    audit.measure("page that is written", scene, scene::getRoot);
+    AccessibilityBaseline.check("page-writing", audit);
+  }
+}

@@ -1,14 +1,19 @@
 package orgami.engine.links;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.notes.Notes;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.inline.InlineParser;
 import orgami.orgcore.inline.Target;
@@ -52,6 +57,7 @@ final class FileTargets {
   private static final String CUSTOM_ID = "CUSTOM_ID";
   private static final String NAME = "name";
   private static final String CAPTION = "caption";
+  private static final String EXTENSION = ".org";
 
   /** The keywords that say something of the element below them, in lower case. */
   private static final List<String> AFFILIATED =
@@ -69,8 +75,12 @@ final class FileTargets {
   private final Map<String, List<Spot>> targets = new HashMap<>();
   private final Map<String, List<Spot>> names = new HashMap<>();
 
+  /** What a link of another file can call this one, if it is a note. */
+  private final Set<String> noteNames;
+
   private FileTargets(FileOutline outline) {
     this.source = outline.file().document().source();
+    this.noteNames = noteNames(outline);
     Optional<ZerothSection> zeroth = outline.file().document().zerothSection();
     zeroth
         .flatMap(ZerothSection::propertyDrawer)
@@ -92,6 +102,33 @@ final class FileTargets {
 
   static FileTargets of(FileOutline outline) {
     return new FileTargets(outline);
+  }
+
+  /**
+   * Returns the title of a file and its name without {@code .org}, as {@link #nameKey} has them.
+   */
+  private static Set<String> noteNames(FileOutline outline) {
+    String file = outline.file().path().getFileName().toString();
+    return Stream.of(
+            Notes.title(outline),
+            file.endsWith(EXTENSION) ? file.substring(0, file.length() - EXTENSION.length()) : file)
+        .map(FileTargets::nameKey)
+        .filter(key -> !key.isEmpty())
+        .collect(Collectors.toUnmodifiableSet());
+  }
+
+  Set<String> noteNames() {
+    return noteNames;
+  }
+
+  /**
+   * Returns what is compared of the name of a note: its words, in one letter case. Accents have one
+   * form, as the names of files have another one on some systems.
+   */
+  static String nameKey(String text) {
+    String composed = Normalizer.normalize(wordsKey(text), Normalizer.Form.NFC);
+    // Another letter case may have its accents composed otherwise.
+    return Normalizer.normalize(OrgCharacters.foldCase(composed), Normalizer.Form.NFC);
   }
 
   /** Returns the first entry, or the file, with a custom identifier; blanks in it matter. */

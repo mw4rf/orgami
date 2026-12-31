@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -250,6 +251,13 @@ public final class FoundPage {
     onOpen = action;
   }
 
+  /**
+   * Sets what goes to a result where it lives and has it edited there, from an offset of its file.
+   */
+  public void setOnEdit(BiConsumer<FoundRow, OptionalInt> action) {
+    preview.setOnEdit(action);
+  }
+
   /** Sets what goes to a place that links to a result, or to the file of a result. */
   public void setOnGo(BiConsumer<Path, Optional<EntryInfo>> action) {
     preview.setOnGo(action);
@@ -357,7 +365,7 @@ public final class FoundPage {
     Read read = words.read(text);
     if (text.isBlank()) {
       asked = null;
-      said = new FoundWords(messages, state.today(), state.content().roots());
+      said = new FoundWords(messages, state);
       found = new FoundRows("", List.of(), List.of(), found.links());
       busy = false;
       wrong = false;
@@ -388,7 +396,7 @@ public final class FoundPage {
         query.mark(Optional.of(read.inTyped(error)));
         if (asked == null) {
           busy = false;
-          said = new FoundWords(messages, state.today(), state.content().roots());
+          said = new FoundWords(messages, state);
           showRows(Optional.empty());
         } else {
           asked = new Asked(asked.text(), filter, state);
@@ -415,7 +423,7 @@ public final class FoundPage {
           busy = false;
           failed = false;
           found = answer.rows();
-          said = new FoundWords(messages, wanted.state().today(), wanted.state().content().roots());
+          said = new FoundWords(messages, wanted.state());
           showRows(answer.selected());
           if (saving.isOpen()) {
             saving.setNotice(ofView());

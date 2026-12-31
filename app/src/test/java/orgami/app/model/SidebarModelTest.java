@@ -39,6 +39,7 @@ import orgami.engine.index.Facet;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.notes.Notes;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.SidebarPreferences.Group;
@@ -72,7 +73,7 @@ class SidebarModelTest {
 
   private static SidebarModel of(SessionState state, Messages messages) {
     return SidebarModel.of(
-        state, FilesOnDisk.look(state, Set.of()), SidebarOrders.DEFAULT, messages);
+        state, FilesOnDisk.look(state, Set.of()), SidebarOrders.DEFAULT, Notes::title, messages);
   }
 
   private static SidebarItem section(SidebarModel model, Section section) {
@@ -331,7 +332,7 @@ class SidebarModelTest {
     KeptPlaces.Place place =
         new KeptPlaces.Place(files.root().resolve("notes/a.org"), KeptPlaces.Opening.EDITOR);
     return of(state, messages)
-        .with(KeptPlaces.NONE.pin(place).opened(place), state, messages)
+        .with(KeptPlaces.NONE.pin(place).opened(place), state, Notes::title, messages)
         .sections()
         .stream()
         .map(SidebarItem::key)
@@ -378,7 +379,8 @@ class SidebarModelTest {
   private List<String> notes(SidebarOrder order, FilesOnDisk disk) {
     return labels(
         section(
-            SidebarModel.of(state(), disk, SidebarOrders.DEFAULT.withNotes(order), messages),
+            SidebarModel.of(
+                state(), disk, SidebarOrders.DEFAULT.withNotes(order), Notes::title, messages),
             Section.NOTES));
   }
 

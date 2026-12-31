@@ -35,7 +35,11 @@ final class FoundCell extends ListCell<FoundRow> {
   private final Label time = label("found-time");
   private final Label title = label("found-title");
   private final Label file = label("found-file");
-  private final HBox result = new HBox(sign, time, title, file);
+
+  /** What Enter does with the result: only the selected one shows it. */
+  private final Node arrow = Icon.GO.node();
+
+  private final HBox result = new Result();
   private final HBox line = new HBox(group, result);
   private Sign shown;
 
@@ -51,10 +55,40 @@ final class FoundCell extends ListCell<FoundRow> {
     title.setMaxWidth(Double.MAX_VALUE);
     HBox.setHgrow(title, Priority.ALWAYS);
     HBox.setHgrow(result, Priority.ALWAYS);
+    arrow.getStyleClass().add("found-arrow");
+    arrow.visibleProperty().bind(selectedProperty());
     result.setMinWidth(0);
     title.setMinWidth(0);
     // The line is as wide as the list, and no wider: its texts are cut.
     setPrefWidth(0);
+  }
+
+  /**
+   * The parts of a line. The place of the arrow is the same on each, so that nothing moves with the
+   * selection; where a title is cut, the name of the file gives that place, and not the title.
+   */
+  private final class Result extends HBox {
+    Result() {
+      super(sign, time, title, file, arrow);
+    }
+
+    @Override
+    protected void layoutChildren() {
+      super.layoutChildren();
+      double missing = Math.ceil(title.prefWidth(-1)) - title.getWidth();
+      double given =
+          Math.min(
+              Math.min(missing, arrow.prefWidth(-1) + getSpacing()),
+              file.getWidth() - file.minWidth(-1));
+      if (given > 0) {
+        title.resize(title.getWidth() + given, title.getHeight());
+        file.resizeRelocate(
+            file.getLayoutX() + given,
+            file.getLayoutY(),
+            file.getWidth() - given,
+            file.getHeight());
+      }
+    }
   }
 
   private static Label label(String style) {

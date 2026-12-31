@@ -871,7 +871,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         chips.want(
             new Spot(i, part.key()),
             Look.of(part, geometry.hours()),
-            time(i, part),
+            time(part),
             start + 1,
             y + GAP + row.from(),
             Math.max(1, end - start - 1),
@@ -903,23 +903,24 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     return WeekLineGeometry.rows(room, most, column, span, columns);
   }
 
-  /** The place of a bar says its time; on today it is said, without its end. */
-  private String time(int day, DayPart<GridItem> part) {
+  /**
+   * A bar names its start, where it has room; its place says its end. One that is cut by the hours
+   * shown says what is not seen.
+   */
+  private String time(DayPart<GridItem> part) {
+    if (!part.key().showsTime()) {
+      return "";
+    }
     boolean before = geometry.hours().cutsStart(part);
     boolean after = geometry.hours().cutsEnd(part);
-    if ((before || after) && part.key().showsTime()) {
+    if (before || after) {
       // Its place does not say when it begins and ends; in a short bar, the end that is not seen.
       boolean isLong = geometry.x(part.end()) - geometry.x(part.start()) > 8 * em;
       return isLong || before && after || part.continuesBefore() || part.continuesAfter()
           ? part.key().shownTime()
           : before ? time(part.start()) : "–" + time(part.end());
     }
-    return part.key().showsTime()
-            && model.days().get(day).date().equals(model.today())
-            && !part.continuesBefore()
-            && part.start() < DayPart.DAY_MINUTES
-        ? time(part.start())
-        : "";
+    return !part.continuesBefore() && part.start() < DayPart.DAY_MINUTES ? time(part.start()) : "";
   }
 
   private String time(int minute) {
@@ -1021,7 +1022,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
               EntryChip.Beyond.before(part.get(), geometry.hours()),
               EntryChip.Beyond.after(part.get(), geometry.hours()));
           // The ruler says the time of what is held.
-          chip.showTime(ghost.writing() ? time(i, part.get()) : "");
+          chip.showTime(ghost.writing() ? time(part.get()) : "");
           double x = geometry.x(part.get().start());
           double chipWidth = Math.max(Math.ceil(2.5 * em), geometry.x(part.get().end()) - x) - 1;
           x = Math.min(x, geometry.width() - chipWidth - 1);

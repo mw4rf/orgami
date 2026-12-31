@@ -86,7 +86,11 @@ public record Mentioned(Optional<Target> of, List<Row> rows, int total, boolean 
    * @param dropped asked while it searches; what is returned after it said yes means nothing
    */
   public static Mentioned of(
-      Target target, WorkspaceContent content, int limit, BooleanSupplier dropped) {
+      Target target,
+      WorkspaceContent content,
+      PlaceNames names,
+      int limit,
+      BooleanSupplier dropped) {
     Mentions found =
         target.entry().isPresent()
             ? Mentions.of(content.index(), target.entry().get(), limit, dropped)
@@ -98,12 +102,12 @@ public record Mentioned(Optional<Target> of, List<Row> rows, int total, boolean 
         ? NONE
         : new Mentioned(
             Optional.of(target),
-            found.first().stream().map(mention -> row(mention, content)).toList(),
+            found.first().stream().map(mention -> row(mention, content, names)).toList(),
             found.total(),
             found.isCut());
   }
 
-  private static Row row(Mention mention, WorkspaceContent content) {
+  private static Row row(Mention mention, WorkspaceContent content, PlaceNames names) {
     Path file = mention.file().file().path();
     SourceText source = mention.file().file().document().source();
     Span words = mention.words();
@@ -124,7 +128,7 @@ public record Mentioned(Optional<Target> of, List<Row> rows, int total, boolean 
     }
     return new Row(
         mention,
-        PlaceNames.name(file, mention.entry(), content),
+        names.name(file, mention.entry()),
         PlaceNames.place(file, mention.entry(), content),
         before,
         set,

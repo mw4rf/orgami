@@ -82,6 +82,8 @@ public final class MiniMonth extends VBox {
     button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
     button.setAccessibleText(messages.text(key));
     button.getStyleClass().add("icon-button");
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    button.setMinHeight(Region.USE_PREF_SIZE);
     button.setOnAction(_ -> move(cursor.plusMonths(months)));
     return button;
   }

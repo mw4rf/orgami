@@ -10,7 +10,10 @@ import java.awt.PopupMenu;
 import java.awt.SystemTray;
 import java.awt.TrayIcon;
 import java.awt.image.BaseMultiResolutionImage;
-import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import orgami.app.platform.SystemPresence.Menu;
 
 /**
@@ -38,7 +41,7 @@ final class AwtTray implements TrayToolkit {
   }
 
   @Override
-  public void show(Menu menu) throws AWTException {
+  public void show(Menu menu) throws AWTException, IOException {
     open = menu.open();
     // A menu that is open is not changed under the pointer: the next one is another one.
     PopupMenu popup = popup(menu);
@@ -70,16 +73,17 @@ final class AwtTray implements TrayToolkit {
     return popup;
   }
 
-  private static Image image(Dimension size) {
+  private static Image image(Dimension size) throws IOException {
+    int pixels = Math.max(size.width, size.height);
     // The second one is for a screen with twice the pixels.
-    return new BaseMultiResolutionImage(
-        image(size.width, size.height), image(size.width * 2, size.height * 2));
+    return new BaseMultiResolutionImage(image(pixels), image(pixels * 2));
   }
 
-  private static Image image(int width, int height) {
-    BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-    image.setRGB(0, 0, width, height, TrayPresence.icon(width, height), 0, width);
-    return image;
+  private static Image image(int pixels) throws IOException {
+    try (InputStream stream = AppIcon.open(AppIcon.sizeFor(pixels))) {
+      // Of its own: ImageIO would put a file in the directory for temporary ones.
+      return ImageIO.read(new MemoryCacheImageInputStream(stream));
+    }
   }
 
   @Override

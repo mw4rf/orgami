@@ -26,11 +26,11 @@ system). The build never downloads a JDK. Gradle itself comes with the wrapper.
 | `./og bench` | performance benchmarks |
 | `./og corpus <dir>` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
 | `./og run [args]` | run the application |
-| `./og package` | build the macOS application image `app/build/package/orgami.app` and start it with and without its AOT cache; on Linux, see [below](#linux-and-windows) |
+| `./og package` | build the macOS application image `app/build/package/orgami.app`, train its AOT cache on the screen and show it with and without that cache; on Linux, see [below](#linux-and-windows) |
 | `./og package link` | build that image without its AOT cache and check it without starting anything |
-| `./og package dmg` | build that image, then its installer `app/build/package/orgami-<version>.dmg` |
-| `./og package measure [runs]` | time to the first frame, time to the loaded workspace and memory, of that image and of the plain JVM, 10 runs per condition by default |
-| `./og dist` | build the application and put it in `dist/orgami.app`, ready for a double click; a new run replaces it |
+| `./og package dmg` | build that image and its AOT cache without showing anything, then its installer `app/build/package/orgami-<version>.dmg` |
+| `./og package measure [runs]` | time to the first frame, time to the loaded workspace and memory, of the image of the last `./og package` and of the plain JVM, 10 runs per condition by default |
+| `./og dist` | build the application without showing anything and put it in `dist/orgami.app`, ready for a double click; a new run replaces it |
 | `./og format` | apply the formatter to all Java sources |
 | `./og hooks install` | install the pre-push hook |
 
@@ -44,7 +44,7 @@ Windows: `./og fuzz` in Git Bash. The oracle is not made for Windows.
 |---|---|
 | `--smoke` | show the window, print one line about the first rendered frame, exit (0 on success) |
 | `--smoke --area <directory>` | the run that `./og package measure` makes: open the workspace of the directory, print one line about the first rendered frame and one about the loaded workspace (counts and times, never content), exit once the standard input ends. Everything is read and written in the directory, which the build prepares |
-| `--aot-training <directory>` | the run that `./og package` makes to train the AOT cache: show each main view once, rehearse one change, exit. Everything is read and written in the directory, which the build prepares |
+| `--aot-training <directory>` | the run that the packaging commands make to train the AOT cache: show each main view once, rehearse one change, exit. Everything is read and written in the directory, which the build prepares |
 | `--stage=extended` | header bar in the title bar (default; standard title bar where unsupported) |
 | `--stage=decorated` | standard title bar |
 | `--layout NAME` | start in the layout `journal`, `panes`, `focus`, `planner` or `strip`, whatever the preferences say |
@@ -56,9 +56,16 @@ application window briefly five times (once to train the cache, then twice with 
 it), so it needs a logged-in session; the screen may be locked. The image is signed ad hoc, for this machine:
 with a JDK from Homebrew, some of its libraries still refer to Homebrew packages.
 
+`./og dist` and `./og package dmg` show nothing, no window and no Dock icon, and need no display: they
+train the cache and start the application, with and without it, on the headless platform of JavaFX
+only. `./og package` and `./og package measure` are the only packaging commands that use the screen.
+A cache trained off the screen lacks the classes of Metal and of the windows of macOS. To train it on
+the screen, use `./og package`, or `./og package dmg -Porgami.training=screen`, which then opens the
+window once.
+
 What the bundle says of itself comes from `gradle.properties`: `version`, `orgami.bundleId`,
-`orgami.copyright` and `orgami.minimumSystemVersion`. An icon goes in `app/packaging/orgami.icns`;
-without that file the bundle has the default icon of `jpackage`. `app/packaging/legal/` holds the notices
+`orgami.copyright` and `orgami.minimumSystemVersion`. The icon of each system is in
+[`app/packaging/icons/`](app/packaging/icons/README.md). `app/packaging/legal/` holds the notices
 of the libraries, which `./og package link` compares with the jars that are linked.
 
 A distribution needs three more properties, on the command line of `./og package dmg` or in

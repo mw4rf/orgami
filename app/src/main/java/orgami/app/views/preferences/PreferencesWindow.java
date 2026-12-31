@@ -26,6 +26,7 @@ import orgami.app.command.Commands;
 import orgami.app.controls.NavigationColumn;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
+import orgami.app.platform.AppIcon;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
@@ -188,6 +189,7 @@ public final class PreferencesWindow {
         .ifPresent(keys -> scene.getAccelerators().put(keys, this::close));
     Theme.apply(scene, appearance);
     stage.setTitle(messages.text("preferences.title"));
+    AppIcon.install(stage, OperatingSystem.current());
     stage.setScene(scene);
     stage.setMinWidth(LEAST_WIDTH);
     stage.setMinHeight(LEAST_HEIGHT);

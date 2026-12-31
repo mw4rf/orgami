@@ -15,7 +15,10 @@
     -fx-background-insets: 0, 2px 0 2px 0;
 }
 
+/* At first it has room for what is over the text of an entry and for the start of the text, however
+   large the letters are. */
 .agenda-panel {
+    -fx-min-height: 12em;
     -fx-background-color: -og-surface;
     -fx-padding: 10px 14px 4px 8px;
 }
@@ -67,6 +70,17 @@
 .part-title {
     -fx-text-fill: -og-accent-text;
     -fx-padding: 0 4px 6px 4px;
+}
+
+.part-head {
+    -fx-alignment: top-left;
+    -fx-spacing: 4px;
+}
+
+/* No higher than the title beside it. */
+.part-button {
+    -fx-padding: 2px 4px 2px 4px;
+    -og-icon: -og-accent-text;
 }
 
 .part-subtitle {
@@ -137,7 +151,9 @@
 
 /* On the colour of an entry that is selected, the lighter texts are too faint in this layout. */
 .tabbed .time-grid .entry-chip:selected > .chip-keyword,
-.tabbed .time-grid .entry-chip:selected > .chip-time {
+.tabbed .time-grid .entry-chip:selected > .chip-time,
+.tabbed .week-lines .entry-chip:selected > .chip-keyword,
+.tabbed .week-lines .entry-chip:selected > .chip-time {
     -fx-text-fill: -og-text;
 }
 

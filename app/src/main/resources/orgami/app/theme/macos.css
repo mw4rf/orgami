@@ -2,7 +2,7 @@
  * Read on macOS only, after the others. Their monospaced font is the logical one of JavaFX, which
  * every system has; on macOS that one is thin at the size of a text, and Menlo is always there.
  */
-.org-editor,
+.org-editor:fixed-width,
 .inline-title > .run-code,
 .diff-line .label,
 .source-text,

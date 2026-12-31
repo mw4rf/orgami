@@ -60,6 +60,9 @@ final class NoteActions {
   /** How long to wait for the state of a file that a save has found changed. */
   private static final Duration FOR_THE_FILE = Duration.seconds(5);
 
+  /** How long nothing is typed on a page before it is saved. */
+  private static final Duration QUIET = Duration.seconds(2);
+
   /** Who has asked for a save. */
   private enum Asked {
     USER,
@@ -184,6 +187,7 @@ final class NoteActions {
   /** What takes the place of the editor as soon as it may be left; null if nothing does. */
   private Runnable next;
 
+  private final PauseTransition quiet = new PauseTransition(QUIET);
   private final PauseTransition patience = new PauseTransition(FOR_THE_FILE);
 
   /** Runs the save that follows the last change, if the preferences ask for one. */
@@ -244,7 +248,16 @@ final class NoteActions {
     editor.setOnReloadCrossed(this::reloadCrossed);
     editor.setQuestions(actions.questions(clock));
     implementTextCommands();
-    editor.focusedProperty().addListener((_, _, _) -> showSteps());
+    editor
+        .focusedProperty()
+        .addListener((_, _, focused) -> {
+          showSteps();
+          if (!focused) {
+            // Something of the window may be about to take the place of the text, or give it back.
+            Platform.runLater(this::leaveText);
+          }
+        });
+    quiet.setOnFinished(_ -> saveByItself());
     editor.modifiedProperty().addListener((_, _, _) -> tellText());
     window
         .commands()
@@ -343,6 +356,14 @@ final class NoteActions {
   /** Has the text saved some time after now, or not any more if there is nothing to save. */
   private void saveLater() {
     int seconds = state.preferences().editor().autosaveSeconds();
+    if (editor.isOnPage()) {
+      // A page saves by itself in any case; the preferences may only have another pause.
+      typing.stop();
+      quiet.setDuration(seconds > 0 ? Duration.seconds(seconds) : QUIET);
+      quiet.playFromStart();
+      return;
+    }
+    quiet.stop();
     if (seconds > 0 && isOpen() && editor.isModified()) {
       typing.start(Duration.seconds(seconds), this::saveTyped);
     } else {
@@ -513,6 +534,7 @@ final class NoteActions {
 
   private void startWith(Disk start) {
     typing.stop();
+    quiet.stop();
     setDisk(start);
     submitted = Optional.empty();
     refused = Optional.empty();
@@ -524,6 +546,7 @@ final class NoteActions {
 
   private void forget() {
     typing.stop();
+    quiet.stop();
     setDisk(new Known());
     creating = false;
     opening++;
@@ -681,6 +704,35 @@ final class NoteActions {
         && !window.sheets().openProperty().get()
         && !refused.equals(Optional.of(editor.text()))) {
       save(Asked.LEAVING, () -> {});
+    }
+  }
+
+  /** The caret has gone from the page that is written, to something else of the window. */
+  private void leaveText() {
+    // The keyboard may have gone with the window.
+    boolean stays = window.stage().isFocused();
+    if (!editor.focusedProperty().get()
+        && (stays || state.preferences().editor().saveOnFocusLoss())) {
+      saveByItself();
+    }
+  }
+
+  /**
+   * Saves the page that is written, as nobody asks for it there. What the user has to decide first
+   * is not saved, nor is a text that was refused and still has what is wrong.
+   */
+  void saveByItself() {
+    if (!isOpen() || !editor.isOnPage() || !editor.isModified()) {
+      return;
+    }
+    if (editor.isComposing() || isAsking()) {
+      quiet.playFromStart();
+    } else if (isBusy()) {
+      afterwards.add(quiet::playFromStart);
+    } else if (disk instanceof Known && state.preferences().safety().dryRun()) {
+      setReason(messages.text("note-editor.page.dry-run"));
+    } else if (!editor.isRefused()) {
+      leaveWindow();
     }
   }
 
