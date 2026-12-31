@@ -20,6 +20,7 @@ import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -115,6 +116,10 @@ public final class OrgEditor {
   private final VBox page = new VBox();
   private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
   private final BooleanProperty writable = new SimpleBooleanProperty(this, "writable");
+
+  /** Whether the header is arranged by its width, as in a pane. */
+  private boolean fitting;
+
   private Passage passage;
 
   /** The name of a note that is not in the files yet, or null if what is open is there. */
@@ -204,6 +209,7 @@ public final class OrgEditor {
         .bind(
             control
                 .focusedProperty()
+                .and(leave.managedProperty())
                 .and(
                     Bindings.createBooleanBinding(
                         () -> !above.isVisible() || leave.getWidth() >= leave.prefWidth(-1) - 1,
@@ -225,6 +231,15 @@ public final class OrgEditor {
     page.getStyleClass().add("note-page");
     page.getStylesheets().add(stylesheet());
     page.getChildren().addAll(above, header, readOnly, notice, control);
+    for (ObservableValue<?> cause :
+        List.of(
+            page.widthProperty(),
+            title.textProperty(),
+            place.textProperty(),
+            title.fontProperty(),
+            indicator.widthProperty())) {
+      cause.subscribe(this::fit);
+    }
     // Only when the key map had no use for it: in Vim it always has one.
     page.addEventHandler(KeyEvent.KEY_PRESSED, this::closeOnEscape);
   }
@@ -259,6 +274,41 @@ public final class OrgEditor {
       above.setVisible(narrow);
       above.setManaged(narrow);
     }
+  }
+
+  /**
+   * Has the header arrange itself by its width, so that nothing in it is cut: the hint how to leave
+   * the text goes first, as a screen reader says it with the text, then the title goes over the
+   * buttons.
+   */
+  public void setFitting(boolean value) {
+    fitting = value;
+    leave.setManaged(true);
+    fit();
+  }
+
+  private void fit() {
+    if (!fitting || page.getWidth() <= 0) {
+      return;
+    }
+    page.applyCss();
+    List<Node> fixed =
+        header.getChildren().stream()
+            .filter(node -> node.isManaged() && node != about && node != leave)
+            .toList();
+    double others =
+        header.snappedLeftInset()
+            + header.snappedRightInset()
+            + fixed.stream()
+                .filter(node -> node != space)
+                .mapToDouble(node -> Math.ceil(node.prefWidth(-1)))
+                .sum()
+            + (fixed.size() - 1) * header.getSpacing();
+    double hint = Math.ceil(leave.prefWidth(-1)) + header.getSpacing();
+    double titled = Math.ceil(about.prefWidth(-1)) + header.getSpacing();
+    boolean beside = others + titled <= page.getWidth();
+    setNarrow(!beside);
+    leave.setManaged(others + hint + (beside ? titled : 0) <= page.getWidth());
   }
 
   /** Sets what saves the text, for the button and for the key maps that have a key for it. */
