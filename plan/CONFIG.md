@@ -636,6 +636,13 @@ behaviour is checked against the oracle.
 | `org-archive-location` | `archive.location` |
 | `org-roam-directory`, dailies directory (variables of the Org-roam package, not of Org: the oracle's dump records them as absent) | `notes.*` |
 
+Since M13 (DEC-046) this table is no longer the whole list: every field of the Preferences
+window names the Org variable that its key stands for, the search finds a setting by that
+variable, and `docs/configuration.md` ("The Org variables they stand for") lists them all,
+held against the catalogue in both directions by `DocumentedOrgVariablesTest`. The keys
+of §15 give their variable in a comment. `org-agenda-log-mode-items` is `agenda.log_mode`;
+`org-scheduled-past-days` and `org-deadline-past-days` are keys of `[agenda]` (§15.9).
+
 Variables without an equivalent in v1 are listed in the user documentation with the
 behaviour orgami assumes (Org's default). A user whose Emacs differs on such a variable is
 told so by the documentation, not surprised by the files.
