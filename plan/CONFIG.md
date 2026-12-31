@@ -1019,6 +1019,25 @@ line_detail = "place"               # "place" | "category" | "none"
   the line, as in Org. `ui.page.sections = "startup"` applies once per page while orgami
   runs. `ui.journal.*` concerns the column of the Journal, not the day band of the Agenda.
 
+- The page that is written in its place (M12) looks like the page to read, so it follows the
+  preferences of the page: `ui.page.text_width`, `ui.page.keep_line_breaks` and
+  `ui.fonts.page_line_spacing`. A paragraph is filled on both unless `keep_line_breaks` is
+  true; then each line ends where it does in the file, and `\\` is shown. The file is the
+  same either way.
+- Of `[editor]` the written page follows what concerns the caret, the keys and saving:
+  `caret`, `caret_blink`, `highlight_current_line` (the whole paragraph when it is filled),
+  `click_follows_link`, `return_follows_link`, `continue_lists`, `tab_indents_lists`,
+  `tab_writes`, `paste_address_as_link`, `save_on_focus_loss` and `autosave_seconds` (0: the
+  page still saves after its own pause of 2 s). `inline_images` and `image_width` apply too.
+- These have no effect there, being for the text of the file: `wrap`, `text_width`,
+  `line_numbers`, `fold_drawers`, `fold_blocks`, `hide_leading_stars`, `click_checks_boxes`
+  (a box always answers a click), the colours of `highlight_code`, `level_colors` and
+  `fade_done_headlines`, and `ui.fonts.editor`, `editor_scale` and `editor_line_spacing`.
+- The names of the notes of days follow `dates.format`; the bars of the month follow the
+  hidden weekend, the number of weeks and `calendar.gestures`; the links of the panel of the
+  Agenda, of the band of a day and of the preview of a search follow `links.shown`. A bar
+  over several days shows only its start time, whatever `calendar.month.show_end_time` says.
+
 ### 15.7 Notifications, menu bar, Git, iCalendar, diagnostics, reports (M13-T12)
 
 ```toml
