@@ -65,6 +65,9 @@ enum Sample {
     files.preferences(
         text.replace("\"" + folder + "\"", TestWorkspace.quoted(files.root()))
                 .replace("\"" + folder + "/", "\"" + TestWorkspace.escaped(files.root()) + "/")
+                // Git is on demand here, as in withDemo: by itself it would say that it is not
+                // ready.
+                .replace("[git]\n", "[git]\ncommit = \"manual\"\nsync = \"manual\"\n")
             + EntryWindow.ALL);
   }
 

@@ -510,8 +510,10 @@ class VersionsTest {
     files.withoutGit = true;
     files.write("b.org", "* B\n");
     open(AUTO);
-    SyncState state = awaitKind(Standing.Kind.NOT_READY);
-    assertEquals(Optional.of(SyncFailure.GIT_NOT_FOUND), state.standing().trouble());
+    // Long enough for a version to be due: git is as if it were turned off, and nothing is said.
+    pass(30);
+    SyncState state = awaitKind(Standing.Kind.UNKNOWN);
+    assertEquals(Optional.empty(), state.standing().trouble());
     files.close();
     assertEquals(List.of(), repositories.commands);
     assertEquals(List.of(), shells);

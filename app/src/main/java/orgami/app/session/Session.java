@@ -542,7 +542,7 @@ public final class Session implements AutoCloseable {
 
   /** What git may work on now, by itself or because the user asks. */
   private Versions.Place placeOfGit() {
-    if (opened == null || !opened.preferences.git().enabled()) {
+    if (opened == null || !environment.hasGit() || !opened.preferences.git().enabled()) {
       return new Versions.Place.Off();
     }
     if (opened.shown == null) {

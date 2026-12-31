@@ -225,9 +225,26 @@ public record Environment(
         layout);
   }
 
+  /** The git of a run that has none: it starts nothing. */
+  private static final GitSync NO_GIT =
+      new GitSync(
+          _ -> {
+            throw new IOException("no git in this run");
+          },
+          GitSync.Limits.DEFAULT);
+
+  /**
+   * Whether git may be asked for anything by itself or by the command Sync: not in a run that no
+   * user has asked for ({@link #withoutGit}), where git is as if it were turned off.
+   */
+  public boolean hasGit() {
+    return git != NO_GIT;
+  }
+
   /**
    * Returns this environment without any git, nor the shell that would tell where it is: for a run
-   * that no user has asked for, whose preferences may let versions be made by themselves.
+   * that no user has asked for, whose preferences may let versions be made by themselves. Nothing
+   * is started and nothing is said of it: the window is as with {@code git.enabled = false}.
    */
   public Environment withoutGit() {
     return new Environment(
@@ -238,11 +255,7 @@ public record Environment(
         loader,
         timing,
         writing,
-        new GitSync(
-            _ -> {
-              throw new IOException("no git in this run");
-            },
-            GitSync.Limits.DEFAULT),
+        NO_GIT,
         (directory, _) ->
             new GitProcess(
                 _ -> {

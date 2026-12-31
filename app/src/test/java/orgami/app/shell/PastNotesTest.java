@@ -386,7 +386,8 @@ class PastNotesTest {
     holdCommits();
     files.git = new GitSync(starter, GitSync.Limits.DEFAULT);
     more =
-        "[git]\nenabled = true\ncommit_message = \"x\"\nrepository = "
+        // On demand: a version made by itself holds no write, and the Sync that is asked does.
+        "[git]\nenabled = true\ncommit = \"manual\"\nsync = \"manual\"\ncommit_message = \"x\"\nrepository = "
             + TestWorkspace.quoted(story.here)
             + "\n";
     VersionsStory.write(story.here, "notes/new.org", "* New\n");
