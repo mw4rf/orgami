@@ -561,6 +561,59 @@ class DayJournalTest {
     assertEquals("done Closed 580-", shown(new Workspace(INACTIVE, text).on(TODAY)));
   }
 
+  /** The entry is there for the other reason, wherever the part of the inactive date is. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "SCHEDULED: <2027-02-01 Mon> | late DaysLate[days=2]",
+        "DEADLINE: <2027-02-01 Mon> | late DaysPast[days=2]",
+        "DEADLINE: <2027-02-05 Fri> | deadlines DaysLeft[days=2]",
+        "SCHEDULED: <2027-02-01 Mon> DEADLINE: <2027-02-05 Fri> | under-way DaysLeft[days=2]",
+        "SCHEDULED: <2027-02-03 Wed> | to-do None",
+        "<2027-02-02 Tue>--<2027-02-04 Thu> | under-way 2/3",
+        "CLOCK: [2027-02-03 Wed 11:00] | under-way Running[since=2027-02-03T11:00, minutes=26]",
+        ":LOGBOOK:/:END: | Yard None",
+        "Text. | schedule None 600-",
+      })
+  void anInactiveDateTakesNoEntryFromAnotherPart(String first, String expected) {
+    String section = "[[ui.journal.section]]\nname = \"Yard\"\nquery = \"tag:yard\"\n";
+    String text =
+        "* TODO E%s\n%s\nSee [2027-02-03 Wed 10:00].\n"
+            .formatted(expected.startsWith("Yard") ? " :yard:" : "", first.replace('/', '\n'));
+
+    assertEquals(expected, shown(new Workspace(INACTIVE + section, text).on(TODAY)));
+  }
+
+  @Test
+  void anInactiveDateLeavesAHabitAndAnEarlierNoteWhereTheyAre() {
+    Workspace workspace =
+        new Workspace(
+            INACTIVE,
+            """
+            * TODO Walk
+            SCHEDULED: <2027-02-03 Wed .+1d>
+            :PROPERTIES:
+            :STYLE: habit
+            :END:
+            [2027-02-03 Wed 10:00]
+            * TODO Left
+            [2027-02-03 Wed 10:00]
+            """);
+    EntryInfo left = workspace.files.getFirst().entries().getLast();
+    workspace.earlier = List.of(new EarlierTask(left, TODAY.minusDays(1)));
+
+    assertEquals("earlier-notes: Left\nhabits: Walk\n", titles(workspace.on(TODAY)));
+  }
+
+  /** The active range is one with the date before it, so that only this one is on the day. */
+  @Test
+  void aRangeThatAnInactiveDateStartsIsNotLost() {
+    Workspace workspace = new Workspace(INACTIVE, "* TODO E\n[2027-02-02 Tue]--<2027-02-04 Thu>\n");
+
+    assertEquals("under-way 3/3", shown(workspace.on(TODAY.plusDays(1))));
+  }
+
   /** The agenda has a task of the note for a date of its text in place of the note. */
   @Test
   void aClockedTaskOfTheNoteOfTheDayStaysToDo() {
@@ -571,7 +624,7 @@ class DayJournalTest {
     DayJournal with = ofNote(INACTIVE, text);
 
     assertEquals("to-do: A, B, C\ndone: A Clocked\n", titles(without));
-    assertEquals("schedule: C\nto-do: A, B\ndone: A Clocked\n", titles(with));
+    assertEquals("to-do: A, B, C\ndone: A Clocked\n", titles(with));
     assertEquals(new Summary(0, 3, 30), without.summary());
     assertEquals(without.summary(), with.summary());
   }

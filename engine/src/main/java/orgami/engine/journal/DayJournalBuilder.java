@@ -147,6 +147,7 @@ final class DayJournalBuilder {
       plans.running.putAll(running);
       summary = plans.summary(plans.parts(counted(), List.of()), minutes);
       take(answer, withoutRepeats(answer.agenda(), planned));
+      leaveOutMentions();
       parts = parts(journal.parts(), clocked);
     } else {
       take(answer, answer.agenda());
@@ -498,17 +499,34 @@ final class DayJournalBuilder {
 
   // --- Inactive timestamps ------------------------------------------------------
 
+  /** Leaves out the inactive timestamps of the entries that stand in a part without them. */
+  private void leaveOutMentions() {
+    Map<Part, List<DayLine>> all = new HashMap<>(ofAgenda);
+    ofAgenda.replaceAll((_, lines) -> lines.stream().filter(line -> !isMention(line)).toList());
+    Set<EntryInfo> placed = new HashSet<>();
+    for (DayPart part : parts(counted(), List.of())) {
+      part.lines().stream()
+          .filter(line -> !isRecord(line))
+          .map(DayLine::entry)
+          .forEach(placed::add);
+    }
+    ofAgenda.putAll(all);
+    ofAgenda.replaceAll((_, lines) ->
+        lines.stream().filter(line -> !isMention(line) || !placed.contains(line.entry())).toList());
+  }
+
+  private static boolean isMention(DayLine line) {
+    return line.item().filter(item -> item.kind() == AgendaItem.Kind.INACTIVE).isPresent();
+  }
+
   /**
    * Leaves out the inactive timestamps of the lines that Done lists. A task of the note of the day
-   * that the agenda has for such a line only is there as without it.
+   * that the agenda has for an inactive timestamp in place of the note is there as without it.
    *
    * @param planned the rows without any inactive timestamp
    */
   private List<ViewResult.Row> withoutRepeats(
       List<ViewResult.Row> rows, List<ViewResult.Row> planned) {
-    if (!isListed(NamedPart.DONE)) {
-      return rows;
-    }
     Map<EntryInfo, List<Span>> records = recordsOfDone();
     List<ViewResult.Row> kept = new ArrayList<>();
     List<ViewResult.Row> unread = new ArrayList<>();
@@ -521,7 +539,6 @@ final class DayJournalBuilder {
         case INACTIVE -> {
           if (!isOfDone(item, records)) {
             kept.add(row);
-            dated.add(row.entry());
           }
         }
         case TIMESTAMP, RANGE -> {
@@ -542,6 +559,9 @@ final class DayJournalBuilder {
   /** Returns where the records are that Done takes, but for the clock lines. */
   private Map<EntryInfo, List<Span>> recordsOfDone() {
     Map<EntryInfo, List<Span>> records = new HashMap<>();
+    if (!isListed(NamedPart.DONE)) {
+      return records;
+    }
     for (AgendaItem item : items) {
       boolean taken =
           switch (item.kind()) {
@@ -568,7 +588,8 @@ final class DayJournalBuilder {
     int at = item.span().start();
     return records.getOrDefault(item.entry(), List.of()).stream()
             .anyMatch(record -> record.start() <= at && at < record.end())
-        || journal.done().contains(Done.CLOCK)
+        || isListed(NamedPart.DONE)
+            && journal.done().contains(Done.CLOCK)
             && ClockedTime.stretches(item.entry(), ALWAYS).stream()
                 .anyMatch(stretch -> stretch.stamp().start() == at);
   }

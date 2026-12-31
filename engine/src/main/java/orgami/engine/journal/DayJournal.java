@@ -28,11 +28,14 @@ import orgami.engine.view.AgendaSource;
  * is announced. Earlier notes: what the request gives. A section of the user: what its query finds.
  * All but the ranges, the first two and the sections of every day are on today only.
  *
- * <p>An inactive timestamp, which the agenda lists with {@code agenda.inactive_timestamps}, is
- * taken as an active one would be: Schedule takes it with a time, To do without one, and Under way
- * each day of a range of several. The one of a line that Done lists is in no other part: the clock
- * line of a clock that was stopped, a change of state, a note of a logbook or a line {@code
- * CLOSED:}, if Done is in the list and {@code ui.journal.done} has the word of this line.
+ * <p>An inactive timestamp, which the agenda lists with {@code agenda.inactive_timestamps}, comes
+ * after everything else: it takes its entry from no part, wherever this one is in the list, and
+ * adds no line to an entry that stands in a part for another reason. An entry that nothing else
+ * puts on the day is placed as by an active date: in Schedule with a time, in To do without one,
+ * and Under way on each day of a range of several. The one of a line that Done lists is in no other
+ * part: the clock line of a clock that was stopped, a change of state, a note of a logbook or a
+ * line {@code CLOSED:}, if Done is in the list and {@code ui.journal.done} has the word of this
+ * line.
  *
  * <p><b>One part only.</b> An entry stands in the first part of the list that takes it, for
  * whichever of its dates; the lines that it would have in a later part are left out. There are two
