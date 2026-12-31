@@ -124,7 +124,7 @@ Open questions / proposed plan edits
   | `./og test [:module]` | tests of all modules or one |
   | `./og oracle [--update]` | Emacs oracle suite (needs Emacs, see TESTING.md); `--update` rewrites the expectations |
   | `./og fuzz [--minutes N] [--seed S] [--target T]` | round-trip fuzzing of the parser (`parser`, `inline`, `timestamp`, `codec`, `diary`, `all`), or with `--target operations` the operations on generated files through the gate (not in `all`); prints the seed, never the input |
-  | `./og history <file>` | the versions of a file of a repository (M15-T05): for each, its kind, its date and its hash, with counts; never a name, a subject or a line of text |
+  | `./og history <dir> <FILE> [--limit N]` | the versions of a file of a workspace that is a repository (M15-T05): for each, its kind, its date and its hash, with counts; never a name, a subject or a line of text |
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |
   | `./og package` | app image with its AOT cache trained on the screen, started on the screen with and without it (PACKAGING.md); owner only |
