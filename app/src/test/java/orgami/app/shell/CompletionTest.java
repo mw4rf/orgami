@@ -672,14 +672,18 @@ class CompletionTest {
    * "1. a\n2. x\n3. b" -> "1. a\nx\n3. b"
    * </pre>
    *
-   * <p>The last three cases are orgami's own: Emacs makes items of these lines too.
+   * <p>A blank line stays blank in Emacs, and becomes an item to write here. The last three cases
+   * are orgami's own too: Emacs makes items of these lines.
    */
   @ParameterizedTest
   @ValueSource(
       strings = {
         "Buy mi|lk\n>- Buy mi|lk\n",
         "  Buy mi|lk\n>  - Buy mi|lk\n",
-        "|\n>|\n",
+        "|\n>- |\n",
+        "|>- |",
+        "  |\n>  - |\n",
+        "Words.\n\n|\nMore.\n>Words.\n\n- |\nMore.\n",
         "- Buy mi|lk\n>Buy mi|lk\n",
         "- [ ] Buy mi|lk\n>[ ] Buy mi|lk\n",
         "1. Buy mi|lk\n>Buy mi|lk\n",

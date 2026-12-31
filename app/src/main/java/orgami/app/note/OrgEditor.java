@@ -1095,24 +1095,70 @@ public final class OrgEditor {
    */
   private final class LinkPlace implements LinkCommands.Place {
     private final int asked = opening;
-    private final int known = taken;
     private final String selected;
-    private final Mark start;
-    private final Mark end;
+    private int known;
+    private Mark start;
+    private Mark end;
 
-    /** The text and the places in it when the user asked. */
-    private final String before = control.document().text();
+    /** The text and the places in it when the user asked, or when it was saved for the link. */
+    private String before;
 
-    private final int from;
-    private final int to;
+    private int from;
+    private int to;
+
+    /** Whether the text was saved for it: once is enough. */
+    private boolean saved;
 
     LinkPlace(Selection selection) {
-      TextDocument document = control.document();
       selected = selected(selection);
+      begin(selection);
+    }
+
+    private void begin(Selection selection) {
+      TextDocument document = control.document();
+      known = taken;
+      before = document.text();
       start = document.mark(selection.start(), true);
       end = document.mark(selection.end(), selected.isEmpty());
       from = document.offsetOf(selection.start());
       to = document.offsetOf(selection.end());
+    }
+
+    /** Whether the text can be saved for it now, without a question to the user. */
+    boolean maySave() {
+      return !saved && asked == opening && isReady() && place().isPresent() && saving.isPossible();
+    }
+
+    @Override
+    public boolean save(Consumer<Passage> then) {
+      if (!maySave()) {
+        return false;
+      }
+      save(then, this::leave);
+      return true;
+    }
+
+    /**
+     * @param refused gets what is still to be told if the text is not in the file
+     */
+    void save(Consumer<Passage> then, Consumer<String> refused) {
+      saved = true;
+      saving.save((written, why) -> {
+        if (asked != opening) {
+          return;
+        }
+        if (written) {
+          // The save may have added lines, and what is written next may add others.
+          place()
+              .ifPresent(at -> {
+                release();
+                begin(at);
+              });
+          then.accept(passage);
+        } else {
+          refused.accept(why);
+        }
+      });
     }
 
     /** Where the link goes now, if that is certain. */
@@ -1210,9 +1256,6 @@ public final class OrgEditor {
     /** The revision of the text without what was typed; negative if it was not taken away. */
     private long without = -1;
 
-    /** Whether the text was saved for it: once is enough. */
-    private boolean saved;
-
     TypedPlace(Selection typed) {
       this.typed = typed;
       text = selected(typed);
@@ -1243,33 +1286,16 @@ public final class OrgEditor {
     @Override
     public boolean save(Consumer<Passage> then) {
       Optional<Selection> now = place.place();
-      if (saved || asked != opening || !isReady() || now.isEmpty() || !saving.isPossible()) {
+      if (!place.maySave()) {
         return false;
       }
       if (without < 0) {
-        typed = now.get();
+        typed = now.orElseThrow();
         if (!remove()) {
           return false;
         }
       }
-      saved = true;
-      saving.save((written, why) -> {
-        if (asked != opening) {
-          return;
-        }
-        if (written) {
-          // The save may have added lines, and what is written next may add others.
-          place
-              .place()
-              .ifPresent(at -> {
-                place.release();
-                place = new LinkPlace(at);
-              });
-          then.accept(passage);
-        } else {
-          leave(why);
-        }
-      });
+      place.save(then, this::leave);
       return true;
     }
 

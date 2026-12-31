@@ -24,7 +24,8 @@ import orgami.orgcore.tree.ZerothSection;
 /**
  * Makes a list item of the line of the caret, and a line of text of an item, whose bullet goes and
  * nothing else ({@code org-toggle-item}). The new bullet is always a hyphen. Unlike in Emacs, a
- * heading, a table, a block and a keyword line stay as they are.
+ * blank line becomes an item to write, and a heading, a table, a block and a keyword line stay as
+ * they are.
  */
 final class ItemToggle {
   private static final String BULLET = "- ";
@@ -81,7 +82,7 @@ final class ItemToggle {
       }
       return edit(new Span(line.first(), after), "", input.caret());
     }
-    return line.isPlain() && line.first() < line.end()
+    return line.isPlain()
         ? edit(new Span(line.first(), line.first()), BULLET, input.caret())
         : new ListResult.NothingToDo();
   }
