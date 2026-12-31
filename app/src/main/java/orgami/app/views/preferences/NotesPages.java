@@ -7,13 +7,16 @@ import static orgami.app.views.preferences.Declaring.text;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import orgami.engine.preferences.JournalPreferences;
+import orgami.engine.preferences.LinkPreferences;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
+import orgami.engine.preferences.PagePreferences;
 import orgami.engine.preferences.PreferencePath;
 
 /**
  * Notes: the table {@code [notes]} with those of the periods and {@code [[notes.kind]]}, and the
- * key of {@code [ids]} on links.
+ * key of {@code [ids]} on links; {@code [links]}, {@code [ui.page]} and {@code [ui.journal]}.
  */
 final class NotesPages {
   private static final NotePreferences NOTES = NONE.notes();
@@ -21,7 +24,7 @@ final class NotesPages {
   private NotesPages() {}
 
   static List<Page> pages() {
-    return List.of(notes(), daily(), periodic(), kinds(), links());
+    return List.of(notes(), daily(), periodic(), kinds(), shown(), links());
   }
 
   private static Page notes() {
@@ -119,13 +122,58 @@ final class NotesPages {
                 Field.lines("notes.kind.template", List.of()))));
   }
 
+  private static Page shown() {
+    PagePreferences page = NONE.ui().page();
+    JournalPreferences journal = NONE.ui().journal();
+    return Page.of(
+        Category.NOTES,
+        "notes/pages",
+        Block.of(
+            "page",
+            Field.of(
+                "ui.page.facts",
+                new Field.Checks("page-facts", Field.words(PagePreferences.Fact.values())),
+                page.facts().stream().map(PagePreferences.Fact::word).toList()),
+            Field.choice(
+                    "ui.page.sections",
+                    "page-sections",
+                    PagePreferences.Sections.values(),
+                    page.sections())
+                .withOrg("org-startup-folded"),
+            Field.flag("ui.page.keep_line_breaks", page.keepLineBreaks()),
+            Field.flag("ui.page.links_here", page.linksHere())),
+        Block.of(
+            "day",
+            Field.of(
+                "ui.journal.parts",
+                new Field.Order("journal-parts", Field.words(JournalPreferences.Part.values())),
+                journal.parts().stream().map(JournalPreferences.Part::word).toList()),
+            Field.choice(
+                "ui.journal.line_detail",
+                "line-detail",
+                JournalPreferences.LineDetail.values(),
+                journal.lineDetail())));
+  }
+
   private static Page links() {
+    LinkPreferences links = NONE.links();
     return Page.of(
         Category.NOTES,
         "notes/links",
         Block.of(
             "new",
             Field.flag("ids.link_with_id", NONE.ids().linkWithId())
-                .withOrg("org-id-link-to-org-use-id")));
+                .withOrg("org-id-link-to-org-use-id"),
+            Field.choice(
+                    "links.file_paths",
+                    "file-paths",
+                    LinkPreferences.FilePaths.values(),
+                    links.filePaths())
+                .withOrg("org-link-file-path-type")),
+        Block.of(
+            "lists",
+            Field.whole("links.shown", links.shown()),
+            Field.flag("links.mentions", links.mentions()),
+            Field.whole("links.mentions_shown", links.mentionsShown())));
   }
 }

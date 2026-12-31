@@ -368,7 +368,8 @@ class PreferencesWindowTest {
           boolean wanted =
               value instanceof Boolean flag
                   ? flag
-                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, word.toString()));
+                  : ((List<?>) value)
+                      .stream().anyMatch(word -> isBoxOf(path, box, word.toString()));
           HeadlessFx.run(() -> {
             if (box.isSelected() != wanted) {
               box.fire();
@@ -421,9 +422,16 @@ class PreferencesWindowTest {
     }
   }
 
-  private static boolean isBoxOf(CheckBox box, String word) {
+  private static boolean isBoxOf(PreferencePath path, CheckBox box, String word) {
+    String set =
+        Catalog.settings(new Host(Place.MENU_BAR, OperatingSystem.MACOS)).stream()
+            .filter(setting -> setting.key().equals(path.toString()))
+            .flatMap(setting -> setting.field().stream())
+            .map(field -> ((Field.Checks) field.kind()).set())
+            .findFirst()
+            .orElseThrow();
     return box.getText()
-        .equals(Messages.load(Language.ENGLISH).text("preferences.choice.log-mode." + word));
+        .equals(Messages.load(Language.ENGLISH).text("preferences.choice." + set + "." + word));
   }
 
   private static String asText(Object value) {
