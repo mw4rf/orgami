@@ -185,6 +185,22 @@ reminder = [{ query = "q", all_day_at = "9:00" }] | 1:41: reminder[0].all_day_at
 ical.output = "~/a.org"             | 1:15: ical.output: expected a file that is not an Org file, found the text "~/a.org"
 safety.backup_keep_days = 0         | 1:27: safety.backup_keep_days: expected a whole number, at least 1, found 0
 safety.backup_keep_count = 0        | 1:28: safety.backup_keep_count: expected a whole number, at least 1, found 0
+lists.soon_days = 366               | 1:19: lists.soon_days: expected a whole number from 0 to 365, found 366
+lists.soon_days = -1                | 1:19: lists.soon_days: expected a whole number from 0 to 365, found -1
+lists.tags = "inherited"            | 1:14: lists.tags: expected "own", "all" or "none", found the text "inherited"
+lists.dates = ["created"]           | 1:16: lists.dates[0]: expected "scheduled", "deadline" or "closed", found the text "created"
+lists.default_sort = [""]           | 1:23: lists.default_sort[0]: expected a text that is not empty, found the text ""
+command_palette.rows = 3            | 1:24: command_palette.rows: expected a whole number from 4 to 30, found 3
+command_palette.rows = 31           | 1:24: command_palette.rows: expected a whole number from 4 to 30, found 31
+command_palette.show = []           | 1:24: command_palette.show: expected at least one item
+command_palette.show = ["files", "files"] | 1:34: command_palette.show[1]: the group "files" is named twice
+edit.undo_levels = 19               | 1:20: edit.undo_levels: expected a whole number from 20 to 10000, found 19
+edit.undo_levels = 10001            | 1:20: edit.undo_levels: expected a whole number from 20 to 10000, found 10001
+edit.confirm_delete = false         | 1:23: edit.confirm_delete: expected "always", "with-children" or "never", found false
+capture.asked_position = "ask"      | 1:26: capture.asked_position: expected "first-child", "last-child" or "by-date-desc", found the text "ask"
+capture.recent_count = 21           | 1:24: capture.recent_count: expected a whole number from 0 to 20, found 21
+capture.default_tags = ["a-b"]      | 1:25: capture.default_tags[0]: expected a tag: letters, digits, _, @, # or %, found the text "a-b"
+capture.default_keyword = "A B"     | 1:27: capture.default_keyword: expected a word without space, parenthesis or bar, found the text "A B"
 ui.font_scale = 0                   | 1:17: ui.font_scale: expected a number greater than 0, found 0
 ui.font_scale = inf                 | 1:17: ui.font_scale: expected a number greater than 0, found Infinity
 shortcuts."" = "x"                  | 1:1: shortcuts."": expected as key a text that is not empty
@@ -288,6 +304,9 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
 [[view]]/name = "V"/[[view.block]]/query = "q"/columns = ["K"] | 5:12: view[0].block[0].columns[0]: no such property is declared
 [[view]]/name = "V"/[[view.block]]/query = "q"/group_by = "property:K" | 5:12: view[0].block[0].group_by: no such property is declared
 [[view]]/name = "V"/[[view.block]]/query = "q"/sum = "K" | 5:7: view[0].block[0].sum: no integer, decimal or duration property has this key
+search.group_by = "property:K"      | 1:19: search.group_by: no such property is declared
+capture.default_keyword = "X"       | 1:27: capture.default_keyword: no sequence has this keyword
+capture.default_template = "T"      | 1:28: capture.default_template: no template has the name "T"
 [[capture.template]]/name = "T"/target = { ask = true }/keyword = "X" | 4:11: capture.template[0].keyword: no sequence has this keyword
 """)
   void doubtfulValue(String text, String expected) {

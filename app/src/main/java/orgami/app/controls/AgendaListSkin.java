@@ -41,6 +41,7 @@ import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
 import orgami.app.model.Selection;
 import orgami.app.model.TypeAhead;
+import orgami.engine.preferences.ListPreferences;
 
 /**
  * Draws an {@link AgendaListView} with one node for each line in sight.
@@ -134,6 +135,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     getChildren().setAll(viewport, scrollBar);
 
     registerChangeListener(view.listProperty(), _ -> listChanged());
+    registerChangeListener(view.preferencesProperty(), _ -> preferencesChanged());
     registerChangeListener(view.statusProperty(), _ -> statusChanged());
     registerChangeListener(view.selectionProperty(), _ -> selectionChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> view.requestLayout());
@@ -269,6 +271,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
         lines.remove();
         switch (line) {
           case EntryRowNode node -> {
+            node.look(preferences().doneStyle());
             node.place(index, (EntryRow) item, layout);
             node.explain(obstacle(node.row()));
           }
@@ -288,6 +291,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     ListLine line;
     if (item instanceof EntryRow row) {
       EntryRowNode node = take(freeRows, () -> new EntryRowNode(messages));
+      node.look(preferences().doneStyle());
       node.show(index, row, layout);
       node.explain(obstacle(row));
       line = node;
@@ -358,7 +362,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   /** Shows the title of the first group in sight, pushed out by the line that ends the group. */
   private void placeSticky(int first, int last, double top) {
     int title = list.titleOf(first);
-    boolean needed = title >= 0 && geometry.top(title) < top;
+    boolean needed = preferences().stickyTitles() && title >= 0 && geometry.top(title) < top;
     sticky.setVisible(needed);
     if (!needed) {
       return;
@@ -449,6 +453,18 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     typeAhead.reset();
     statusChanged();
     getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.ITEM_COUNT);
+    getSkinnable().requestLayout();
+  }
+
+  private ListPreferences preferences() {
+    return getSkinnable().preferencesProperty().get();
+  }
+
+  private void preferencesChanged() {
+    shown.values().stream()
+        .filter(EntryRowNode.class::isInstance)
+        .map(EntryRowNode.class::cast)
+        .forEach(node -> node.look(preferences().doneStyle()));
     getSkinnable().requestLayout();
   }
 
@@ -628,9 +644,17 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       getSkinnable().emit(new RowIntent.ChooseState(node.row()), badge);
     } else if (date != null) {
       getSkinnable().emit(new RowIntent.ChangeDate(node.row(), date.kind()), date);
-    } else if (event.getClickCount() == 2) {
+    } else if (event.getClickCount() == clicksToOpen()) {
       getSkinnable().emit(new RowIntent.Open(node.row()));
     }
+  }
+
+  /** In a hierarchy a click only selects: its rows are there to be moved and folded. */
+  private int clicksToOpen() {
+    return preferences().openWith() == ListPreferences.OpenWith.CLICK
+            && getSkinnable().branches().isEmpty()
+        ? 1
+        : 2;
   }
 
   private void scrolled(ScrollEvent event) {

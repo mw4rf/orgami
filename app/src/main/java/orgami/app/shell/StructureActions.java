@@ -472,6 +472,16 @@ final class StructureActions {
   private void delete(List<SelectedEntry> entries, Runnable over) {
     int contained = entries.stream().mapToInt(StructureChanges::contained).sum();
     boolean one = entries.size() == 1;
+    boolean asks =
+        switch (state().preferences().edit().confirmDelete()) {
+          case ALWAYS -> true;
+          case WITH_CHILDREN -> !one || contained > 0;
+          case NEVER -> false;
+        };
+    if (!asks) {
+      look(entries, over, now -> deleteAgreed(entries, now, over));
+      return;
+    }
     String text =
         contained == 0
             ? messages.text(one ? "delete.alone" : "delete.several.alone")
@@ -482,21 +492,7 @@ final class StructureActions {
             over.run();
             return;
           }
-          look(
-              entries,
-              over,
-              now -> {
-                // Nothing goes away that was not there when the user said yes. What is written
-                // from now on is seen by the change itself.
-                if (isSame(entries, now)) {
-                  inBackground(
-                      () -> StructureChanges.delete(now),
-                      over,
-                      parts -> leave("delete-subtree", now, parts, over));
-                } else {
-                  delete(now, over);
-                }
-              });
+          look(entries, over, now -> deleteAgreed(entries, now, over));
         },
         answer ->
             new ConfirmSheet(
@@ -508,6 +504,25 @@ final class StructureActions {
                 messages.text("delete.yes"),
                 messages.text("note.cancel"),
                 answer));
+  }
+
+  /**
+   * Deletes entries.
+   *
+   * @param agreed as they were when the user wanted them to go away
+   * @param now as they are in the files
+   */
+  private void deleteAgreed(List<SelectedEntry> agreed, List<SelectedEntry> now, Runnable over) {
+    // Nothing goes away that was not there when the user said yes. What is written from now on is
+    // seen by the change itself.
+    if (isSame(agreed, now)) {
+      inBackground(
+          () -> StructureChanges.delete(now),
+          over,
+          parts -> leave("delete-subtree", now, parts, over));
+    } else {
+      delete(now, over);
+    }
   }
 
   private static boolean isSame(List<SelectedEntry> entries, List<SelectedEntry> now) {

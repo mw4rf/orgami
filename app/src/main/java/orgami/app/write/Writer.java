@@ -48,6 +48,7 @@ import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome.Question;
+import orgami.engine.preferences.EditPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
@@ -92,9 +93,6 @@ import orgami.store.WriteTarget;
  */
 public final class Writer {
   private static final Log LOG = Log.of(Writer.class);
-
-  /** Older writes can still be undone from their backups. */
-  private static final int MAX_UNDO = 200;
 
   private static final int MAX_INCIDENTS = 50;
 
@@ -228,6 +226,10 @@ public final class Writer {
 
   // For the thread of the session.
   private Optional<Target> target = Optional.empty();
+
+  /** How many steps can be undone; older writes can still be from their backups. */
+  private int undoLevels = EditPreferences.DEFAULTS.undoLevels();
+
   private Optional<Obstacle> obstacle = Optional.empty();
   private Optional<WriteCoordinator> coordinator = Optional.empty();
   private final List<Waiting> waiting = new ArrayList<>();
@@ -2019,6 +2021,15 @@ public final class Writer {
     close();
     target = Optional.of(new Target(preferences, requests));
     this.obstacle = obstacle;
+    follow(preferences.edit());
+  }
+
+  /** Keeps as many steps to undo as the preferences say; the oldest ones go first. */
+  public void follow(EditPreferences preferences) {
+    undoLevels = preferences.undoLevels();
+    trim(undo);
+    trim(redo);
+    showSteps();
   }
 
   /**
@@ -2621,9 +2632,13 @@ public final class Writer {
     };
   }
 
-  private static void push(Deque<Step> steps, Step step) {
+  private void push(Deque<Step> steps, Step step) {
     steps.push(step);
-    if (steps.size() > MAX_UNDO) {
+    trim(steps);
+  }
+
+  private void trim(Deque<Step> steps) {
+    while (steps.size() > undoLevels) {
       steps.removeLast();
     }
   }

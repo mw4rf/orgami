@@ -59,6 +59,11 @@ final class FoldersEditor extends FieldEditor {
   }
 
   @Override
+  double leastWidth() {
+    return Math.ceil(add.prefWidth(-1));
+  }
+
+  @Override
   void show(Object value) {
     folders = List.copyOf((List<?>) value);
     text.show(value);

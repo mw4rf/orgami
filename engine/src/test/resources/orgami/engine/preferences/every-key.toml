@@ -155,6 +155,33 @@ key = "gp"
   agenda = 3
   group_by = "month"
 
+[lists]
+tags = "all"
+show_category = false
+show_priority = false
+dates = ["deadline", "closed"]
+done_style = "strike"
+keyword_click = "next"
+open_in = "inspector"
+open_with = "click"
+default_sort = ["-priority", "Area"]
+soon_days = 5
+habit_graph = false
+sticky_titles = false
+
+[search]
+group_by = "category"
+kind = "tasks"
+preview = false
+
+[command_palette]
+rows = 14
+show = ["entries", "actions"]
+
+[edit]
+undo_levels = 50
+confirm_delete = "with-children"
+
 [projects]
 match = "tag:project"
 next_keywords = ["GROW", "*"]
@@ -163,6 +190,15 @@ next_text = "now"
 
 [capture]
 position = "ask"
+asked_position = "last-child"
+default_template = "Diary"
+default_keyword = "SEED"
+default_tags = ["sun"]
+suggest = "first-file"
+recent_count = 3
+after = "show"
+keep_draft = false
+show_preview = false
 
 [[capture.template]]
 name = "Under a heading"

@@ -135,10 +135,12 @@ import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.ListPreferences.OpenIn;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.SidebarPreferences.MonthMark;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
@@ -2166,8 +2168,8 @@ public final class Workbench {
   /** What the user asks for in the lists and in the calendar. */
   private void handle(RowIntent intent) {
     if (intent instanceof RowIntent.Open(EntryRow row)) {
-      if (ready.get() && actions.available().get()) {
-        editEntry(row.entry());
+      if (ready.get()) {
+        open(row.entry());
       }
     } else if (intent instanceof RowIntent.ShowEvent(SystemEvent event)) {
       systemEvents.show(
@@ -2179,6 +2181,31 @@ public final class Workbench {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
+    }
+  }
+
+  /** Only a list has a choice: in an outline and in a calendar, an entry opens in the editor. */
+  private void open(EntryInfo entry) {
+    OpenIn place =
+        shown == outline.node() || listInSight().isEmpty()
+            ? OpenIn.EDITOR
+            : state.preferences().lists().openIn();
+    switch (place) {
+      case EDITOR -> {
+        if (actions.available().get()) {
+          editEntry(entry);
+        }
+      }
+      case OUTLINE ->
+          actions.whenSettled(
+              entry,
+              settled ->
+                  CaptureForm.follow(settled, state.content()).ifPresent(now -> goTo(now.info())));
+      case INSPECTOR -> {
+        if (!actions.inspector().isInSight()) {
+          window.commands().get(CommandId.TOGGLE_INSPECTOR).run();
+        }
+      }
     }
   }
 
@@ -2893,6 +2920,7 @@ public final class Workbench {
             || !before.palettes().equals(after.palettes()))) {
       window.follow(session.appearance(after.preferences()));
     }
+    window.follow(after.preferences().commandPalette());
     showStatus();
     boolean another = false;
     if (after.phase() instanceof Ready) {
@@ -3566,8 +3594,9 @@ public final class Workbench {
     if (!(place instanceof Search)) {
       left = new Left(place, lastList, lastPage, filter);
       filter = filter.cleared();
-      search.start();
-      foundPage.start();
+      SearchPreferences wanted = state.preferences().search();
+      search.start(wanted);
+      foundPage.start(wanted);
     }
   }
 

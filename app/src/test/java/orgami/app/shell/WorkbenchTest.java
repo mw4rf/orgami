@@ -53,6 +53,7 @@ import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.PreferencePages;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.EntryInfo;
@@ -815,7 +816,7 @@ class WorkbenchTest {
     HeadlessFx.awaitLayout(HeadlessFx.call(preferences::getScene));
     HeadlessFx.run(() -> {
       Scene shown = preferences.getScene();
-      ((ListView<?>) shown.lookup(".preference-navigation")).getSelectionModel().select(1);
+      PreferencePages.show(shown, "tasks/states");
       TextArea active = (TextArea) shown.lookup(".preference-page .text-area");
       active.setText(active.getText() + " BLOCKED");
       active.requestFocus();
@@ -838,8 +839,7 @@ class WorkbenchTest {
     HeadlessFx.waitUntil("focused", preferences::isFocused);
     return HeadlessFx.call(() -> {
       Scene shown = preferences.getScene();
-      ListView<?> panes = (ListView<?>) shown.lookup(".preference-navigation");
-      panes.getSelectionModel().select(8);
+      PreferencePages.show(shown, "calendar/display");
       // The other fields are hidden until a value of their own is chosen.
       return all(shown.lookup(".preference-page"))
           .filter(node -> node instanceof TextField && node.isVisible())

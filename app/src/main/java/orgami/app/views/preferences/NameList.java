@@ -1,6 +1,7 @@
 package orgami.app.views.preferences;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -82,6 +83,7 @@ final class NameList implements Section {
   private final TextField newName = new SpokenField();
   private Form form;
   private boolean updating;
+  private boolean changedOnly;
 
   /**
    * @param titled whether the list shows its title and its sentence
@@ -163,14 +165,17 @@ final class NameList implements Section {
       form.close();
     }
     form = name == null ? null : kind.form(context, name);
-    item.setVisible(form != null);
     item.getChildren().setAll(form == null ? List.of() : List.of(form.node()));
+    item.setVisible(form != null && form.filter(changedOnly));
   }
 
   @Override
   public void refresh() {
     Set<String> all = new LinkedHashSet<>(kind.names().apply(context.store()));
     all.addAll(added);
+    if (changedOnly) {
+      all.removeIf(name -> !isSet(name));
+    }
     List<String> lines = new ArrayList<>(all);
     if (!lines.equals(list.getItems())) {
       String selected = list.getSelectionModel().getSelectedItem();
@@ -189,6 +194,50 @@ final class NameList implements Section {
     if (form != null) {
       form.refresh();
     }
+  }
+
+  private boolean isSet(String name) {
+    return kind.fields().stream()
+        .anyMatch(field -> context.store().isSet(kind.place().apply(field, name)));
+  }
+
+  @Override
+  public boolean filter(boolean changedOnly) {
+    if (this.changedOnly != changedOnly) {
+      this.changedOnly = changedOnly;
+      refresh();
+      if (form == null && !list.getItems().isEmpty()) {
+        select(list.getItems().getFirst());
+      }
+    }
+    boolean shown = !changedOnly || !list.getItems().isEmpty();
+    Section.show(box, shown);
+    Section.show(newName, kind.open() && !changedOnly);
+    item.setVisible(form != null && form.filter(changedOnly));
+    return shown;
+  }
+
+  @Override
+  public Optional<Spot> spot(Setting setting) {
+    Optional<Field> field =
+        kind.fields().stream()
+            .filter(one -> setting.isAt(kind.place().apply(one, "any name")))
+            .findFirst();
+    if (field.isEmpty()) {
+      return Optional.empty();
+    }
+    if (changedOnly) {
+      // The name in sight may be one without the key.
+      String chosen = list.getSelectionModel().getSelectedItem();
+      list.getItems().stream()
+          .filter(name -> context.store().isSet(kind.place().apply(field.get(), name)))
+          .min(Comparator.comparing(name -> !name.equals(chosen)))
+          .filter(name -> !name.equals(chosen))
+          .ifPresent(this::select);
+    }
+    return Optional.ofNullable(form)
+        .flatMap(one -> one.spot(setting))
+        .or(() -> Optional.of(new Spot(box, kind.open() ? newName : list)));
   }
 
   @Override

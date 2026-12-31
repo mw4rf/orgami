@@ -62,6 +62,7 @@ import orgami.app.testing.HostKeys;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.Holiday;
+import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -115,7 +116,7 @@ class PreferencesWindowTest {
                 () -> place,
                 system));
     HeadlessFx.run(window::show);
-    HeadlessFx.show(window.stage(), 860, 700);
+    HeadlessFx.show(window.stage(), PreferencesWindow.WIDTH, PreferencesWindow.HEIGHT);
     scene = HeadlessFx.call(window.stage()::getScene);
   }
 
@@ -226,7 +227,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(key)))
+                .filter(check -> messages.text(key).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertTrue(HeadlessFx.call(box::isSelected));
@@ -250,7 +251,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(watch)))
+                .filter(check -> messages.text(watch).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertEquals(disabled, HeadlessFx.call(box::isDisabled));
@@ -279,7 +280,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(item + name)))
+                .filter(check -> messages.text(item + name).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertFalse(HeadlessFx.call(box::isDisabled));
@@ -417,9 +418,10 @@ class PreferencesWindowTest {
       }
       default -> throw new AssertionError(editor.getClass());
     }
-    // The first are valid together only, and the sequence of the last is entered after it.
+    // The first are valid together only, and what the last two name is entered after them.
     if (!path.toString().startsWith("priorities.")
-        && !path.toString().equals("todo.repeat_to_state")) {
+        && !path.toString().equals("todo.repeat_to_state")
+        && !path.toString().equals("capture.default_template")) {
       assertEquals("", message(path), path.toString());
     }
   }
@@ -765,8 +767,7 @@ class PreferencesWindowTest {
     enter(path("log.clock_into_drawer"), 3L);
     assertEquals(new LogPreferences.ClockDrawer.FromLine(3), written().log().clockIntoDrawer());
     enter(path("log.clock_into_drawer"), "TIMES");
-    assertEquals(
-        new LogPreferences.ClockDrawer.Named("TIMES"), written().log().clockIntoDrawer());
+    assertEquals(new LogPreferences.ClockDrawer.Named("TIMES"), written().log().clockIntoDrawer());
   }
 
   // --- Lists -----------------------------------------------------------------

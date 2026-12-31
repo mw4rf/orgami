@@ -63,7 +63,7 @@ class PreferencesAccessibilityTest {
                   () -> Place.TRAY,
                   OperatingSystem.WINDOWS));
       HeadlessFx.run(window::show);
-      HeadlessFx.show(window.stage(), 860, 900);
+      HeadlessFx.show(window.stage(), PreferencesWindow.WIDTH, 900);
       Scene scene = HeadlessFx.call(window.stage()::getScene);
       if (large) {
         HeadlessFx.waitUntil(

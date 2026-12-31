@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import orgami.engine.preferences.CapturePreferences;
+import orgami.engine.preferences.PreferencePath;
 
 /** Capture: the tables {@code [capture]} and {@code [[capture.template]]}. */
 final class CapturePages {
@@ -19,16 +20,57 @@ final class CapturePages {
   }
 
   private static Page capture() {
+    CapturePreferences defaults = NONE.capture();
     return Page.of(
         Category.CAPTURE,
         "capture/capture",
         Block.of(
             "place",
             Field.choice(
+                "capture.suggest",
+                "suggest",
+                CapturePreferences.Suggestion.values(),
+                defaults.suggest()),
+            Field.whole("capture.recent_count", defaults.recentCount()),
+            Field.choice(
                 "capture.position",
                 "position",
                 CapturePreferences.Position.values(),
-                NONE.capture().position())));
+                defaults.position()),
+            Field.choice(
+                "capture.asked_position",
+                "position",
+                Field.words(CapturePreferences.Position.values()).stream()
+                    .filter(word -> !word.equals(CapturePreferences.Position.ASK.word()))
+                    .toList(),
+                defaults.askedPosition().word())),
+        Block.of(
+            "start",
+            Field.choice("capture.default_template", "default-template", List.of(ABSENT), ABSENT)
+                .orNamed(CapturePages::names)
+                .orOther(Object::toString, text -> text),
+            Field.choice("capture.default_keyword", "default-keyword", List.of(ABSENT), ABSENT)
+                .orNamed(context -> List.copyOf(TaskPages.words(context.store())))
+                .orOther(Object::toString, text -> text),
+            Field.words("capture.default_tags", defaults.defaultTags())),
+        Block.of(
+            "form",
+            Field.flag("capture.show_preview", defaults.showPreview()),
+            Field.flag("capture.keep_draft", defaults.keepDraft()),
+            Field.choice(
+                "capture.after",
+                "after-capture",
+                CapturePreferences.After.values(),
+                defaults.after())));
+  }
+
+  /** The names of the templates. */
+  private static List<String> names(Context context) {
+    return context.store().items(PreferencePath.of("capture", "template")).stream()
+        .map(item -> text(item, "name"))
+        .filter(name -> !name.isBlank())
+        .distinct()
+        .toList();
   }
 
   private static Page templates() {

@@ -133,6 +133,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     NOT_ON_THIS_SYSTEM("not available on this system"),
     NO_GLOB("not a glob pattern: {0}"),
     NO_SEQUENCE_HAS_KEYWORD("no sequence has this keyword"),
+    NO_TEMPLATE_HAS_NAME("no template has the name {0}"),
     KEYWORD_TWICE("the keyword {0} is declared twice"),
     PROPERTY_TWICE("the property {0} is declared twice"),
     PROGRAM_EXTENSION("{0} is the extension of programs or scripts, which orgami never opens"),

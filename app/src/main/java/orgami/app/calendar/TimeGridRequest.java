@@ -107,7 +107,7 @@ public record TimeGridRequest(
             today,
             closed);
     // Without groups and titles, there is a line for each row of the result, in the same order.
-    AgendaList list = new ViewRows(preferences, messages, today).of(result);
+    AgendaList list = ViewRows.whole(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
     AgendaPreferences hours = preferences.agenda();
     Sorter sorter = new Sorter(messages, colors, hours.defaultEventMinutes(), reasons);

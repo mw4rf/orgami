@@ -48,6 +48,7 @@ import orgami.app.theme.Icon;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.links.Backlinks;
+import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.DateField;
 import orgami.engine.query.DateTest;
@@ -119,6 +120,12 @@ public final class FoundPage {
 
   /** Whether the query in the field has an error, which is said in place of the result. */
   private boolean wrong;
+
+  /** Whether the selected result is shown as a page. */
+  private boolean previews = true;
+
+  private KeysLine.Key previewKey;
+  private KeysLine keysLine;
 
   /** Whether the lines are being replaced, during which no line is chosen by the user. */
   private boolean replacing;
@@ -204,7 +211,7 @@ public final class FoundPage {
     pane.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
     preview.focusWithinProperty().addListener((_, _, _) -> showEscape());
     preview.setOnOpen(row -> onOpen.accept(row));
-    start();
+    start(SearchPreferences.DEFAULTS);
   }
 
   private static Map<CommandId, SearchKind> kinds() {
@@ -312,12 +319,12 @@ public final class FoundPage {
   }
 
   /** Starts a search that has nothing in common with the last one. */
-  public void start() {
+  public void start(SearchPreferences preferences) {
     slot.cancel();
     query.stop();
     asked = null;
     found = new FoundRows("", List.of(), List.of(), found.links());
-    kind.set(SearchKind.ALL);
+    kind.set(SearchKind.valueOf(preferences.kind().name()));
     moved = false;
     opens = false;
     busy = false;
@@ -341,6 +348,8 @@ public final class FoundPage {
   public void show(String text, Filter filter, SessionState state) {
     query.show(text);
     slot.cancel();
+    previews = state.preferences().search().preview();
+    keysLine.setInUse(previewKey, previews);
     if (query.isPending()) {
       // Another one is being typed.
       return;
@@ -485,7 +494,7 @@ public final class FoundPage {
     FoundRow row = list.getSelectionModel().getSelectedItem();
     selected.set(Optional.ofNullable(row));
     preview.show(row, asked == null ? null : asked.state(), said);
-    pane.setPreviewed(row != null);
+    pane.setPreviewed(previews && row != null);
     if (!wrong) {
       // A screen reader stays in the field: it tells what Enter would open.
       field().setAccessibleHelp(row == null ? null : said.spoken(row));
@@ -608,19 +617,24 @@ public final class FoundPage {
 
   private Region keys() {
     showEscape();
-    return new KeysLine(
-        List.of(
-            new KeysLine.Key(
-                List.of(cap(Icon.UP, "search.page.key.up"), cap(Icon.DOWN, "search.page.key.down")),
-                new Label(messages.text("search.page.key.browse"))),
-            new KeysLine.Key(
-                List.of(cap("search.page.key.enter")),
-                new Label(messages.text("search.page.key.open"))),
-            new KeysLine.Key(
-                List.of(cap("search.page.key.tab")),
-                new Label(messages.text("search.page.key.preview"))),
-            new KeysLine.Key(List.of(cap("search.page.key.escape")), escape)),
-        count);
+    previewKey =
+        new KeysLine.Key(
+            List.of(cap("search.page.key.tab")),
+            new Label(messages.text("search.page.key.preview")));
+    keysLine =
+        new KeysLine(
+            List.of(
+                new KeysLine.Key(
+                    List.of(
+                        cap(Icon.UP, "search.page.key.up"), cap(Icon.DOWN, "search.page.key.down")),
+                    new Label(messages.text("search.page.key.browse"))),
+                new KeysLine.Key(
+                    List.of(cap("search.page.key.enter")),
+                    new Label(messages.text("search.page.key.open"))),
+                previewKey,
+                new KeysLine.Key(List.of(cap("search.page.key.escape")), escape)),
+            count);
+    return keysLine;
   }
 
   private Label cap(Icon icon, String key) {

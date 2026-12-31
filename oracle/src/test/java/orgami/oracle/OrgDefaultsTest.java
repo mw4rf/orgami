@@ -60,7 +60,13 @@ class OrgDefaultsTest {
           "org-refile-use-outline-path",
               "nil gives the title alone; the list of orgami says where a heading is",
           "org-id-method", "no preference: identifiers are always UUIDs",
-          "org-agenda-custom-commands", "the built-in views come with M2-T09");
+          "org-agenda-custom-commands", "the built-in views come with M2-T09",
+          "org-agenda-show-inherited-tags",
+              "Org shows them; the rows of orgami have the tags of the entry unless lists.tags says"
+                  + " otherwise",
+          "org-agenda-sorting-strategy",
+              "a list of orgami is in the order of the files unless lists.default_sort says"
+                  + " otherwise");
 
   @Test
   void builtInDefaultsAreThoseOfOrg() throws IOException {

@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.ViewPreferences;
 
 /** What several classes of pages need to declare their fields and lists. */
 final class Declaring {
@@ -17,6 +18,9 @@ final class Declaring {
 
   /** What applies without a file. */
   static final Preferences NONE = Preferences.DEFAULTS;
+
+  /** What comes before the name of a property that a list is grouped by. */
+  private static final String PROPERTY = "property:";
 
   private Declaring() {}
 
@@ -69,6 +73,14 @@ final class Declaring {
             optional ? Stream.concat(Stream.of(ABSENT), words.stream()).toList() : words,
             fallback)
         .orOther(Object::toString, Declaring::number);
+  }
+
+  /** How a list is divided: by one of the words, or by a property that the user names. */
+  static Field groupBy(String id, ViewPreferences.NamedGroup fallback) {
+    return Field.choice(id, "group", ViewPreferences.NamedGroup.values(), fallback)
+        .orOther(
+            value -> value.toString().replaceFirst("^" + PROPERTY, ""),
+            key -> PROPERTY + key.strip());
   }
 
   private static Object number(String text) {

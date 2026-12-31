@@ -53,6 +53,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.theme.Theme;
 import orgami.app.theme.Tint;
+import orgami.engine.preferences.ListPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.ViewPreferences;
@@ -806,5 +807,20 @@ class AgendaListViewTest {
             region.getWidth() - fill.getInsets().getLeft() - fill.getInsets().getRight(),
             region.getHeight() - fill.getInsets().getTop() - fill.getInsets().getBottom());
     return Math.min(fill.getRadii().getTopLeftHorizontalRadius(), side / 2);
+  }
+
+  @Test
+  void theTitleOfTheGroupLeavesWithItsRowsIfThePreferencesSaySo() {
+    show(synthetic(200, NamedGroup.DAY));
+    scrollTo(100);
+    assertTrue(HeadlessFx.call(() -> sticky() != null));
+    ListPreferences one =
+        new PreferencesReader().read("lists.sticky_titles = false").preferences().lists();
+    HeadlessFx.run(() -> view.follow(one));
+    HeadlessFx.awaitLayout(HeadlessFx.call(view::getScene));
+    assertFalse(HeadlessFx.call(() -> sticky() != null));
+    HeadlessFx.run(() -> view.follow(ListPreferences.DEFAULTS));
+    HeadlessFx.awaitLayout(HeadlessFx.call(view::getScene));
+    assertTrue(HeadlessFx.call(() -> sticky() != null));
   }
 }

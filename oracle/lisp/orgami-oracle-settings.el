@@ -66,6 +66,8 @@
     (org-habit-show-all-today)
     (org-agenda-custom-commands)
     (org-stuck-projects)
+    (org-agenda-show-inherited-tags)
+    (org-agenda-sorting-strategy)
     (org-capture-templates)
     (org-refile-targets)
     (org-reverse-note-order orgami-oracle--reverse-order "refile.position")
