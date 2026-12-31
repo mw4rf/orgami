@@ -97,6 +97,7 @@ import orgami.store.WorkspaceFolder;
 import orgami.store.WorkspaceSettings;
 import orgami.store.WorkspaceSnapshot;
 import orgami.store.WriteCoordinator;
+import orgami.store.WritePolicy;
 
 /**
  * The preferences and the workspace that the application has open. It reads them, follows what
@@ -430,6 +431,7 @@ public final class Session implements AutoCloseable {
       }
       GitPreferences wanted = opened.preferences.git();
       Path repository = environment.expanded(wanted.repository());
+      WritePolicy policy = environment.writing().policy().apply(opened.preferences);
       if (!repository.isAbsolute()) {
         synchronisation.refuse(SyncRecord.Reason.RELATIVE_PATH);
       } else {
@@ -443,9 +445,26 @@ public final class Session implements AutoCloseable {
                     () -> LocalDateTime.now(environment.writing().clock()),
                     environment.hostName()),
                 opened.workspace.settings(),
-                opened.preferences.safety().dryRun()));
+                opened.preferences.safety().dryRun(),
+                files -> refused(policy, files)));
       }
     });
+  }
+
+  /** The files that the preferences do not let anybody write now: a merge of git neither. */
+  private static Set<Path> refused(WritePolicy policy, List<Path> files) {
+    return files.stream()
+        .filter(file -> policy.mayWrite(file, real(file)) instanceof WritePolicy.Answer.Refuse)
+        .collect(Collectors.toSet());
+  }
+
+  /** With its links resolved; one that is not there yet has none. */
+  private static Path real(Path file) {
+    try {
+      return file.toRealPath();
+    } catch (IOException e) {
+      return file;
+    }
   }
 
   /**

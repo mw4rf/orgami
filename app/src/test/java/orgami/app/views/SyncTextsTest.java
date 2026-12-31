@@ -41,7 +41,7 @@ class SyncTextsTest {
 
   private static SyncRecord failed(SyncFailure reason) {
     return ran(
-        new StepResult.Failed(SyncStep.PULL, reason, OptionalInt.of(1), List.of("fatal: x")));
+        new StepResult.Failed(SyncStep.FETCH, reason, OptionalInt.of(1), List.of("fatal: x")));
   }
 
   /** A text that is missing throws; two failures with the same words would be of no help. */
@@ -92,8 +92,8 @@ class SyncTextsTest {
   @Test
   void theStatusHasTheTimeAndTheResultOfTheLastRun() {
     SyncTexts texts = new SyncTexts(Messages.load(Language.ENGLISH));
-    SyncRecord good = ran(new StepResult.Done(SyncStep.PULL, 1));
-    SyncRecord same = ran(new StepResult.NothingToDo(SyncStep.PULL));
+    SyncRecord good = ran(new StepResult.Done(SyncStep.FETCH, 1));
+    SyncRecord same = ran(new StepResult.NothingToDo(SyncStep.FETCH));
 
     assertEquals("Not synchronised yet", texts.status(SyncState.NONE, DAY, ZoneOffset.UTC));
     assertEquals("Synchronised · 9:05", status(texts, good, DAY));

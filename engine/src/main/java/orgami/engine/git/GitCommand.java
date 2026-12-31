@@ -41,14 +41,14 @@ public enum GitCommand {
   ADD("add"),
   COMMIT("commit"),
   FETCH("fetch"),
-  /** Only with {@code --ff-only} or {@code --no-edit}. */
+  /**
+   * Only with {@code --ff-only}, to one commit: a branch moves to a tree that is known already, or
+   * git refuses the whole.
+   */
   MERGE("merge"),
-  /** Until the synchronisation fetches and merges by itself (M15-T11). */
-  PULL("pull"),
   PUSH("push");
 
-  private static final Set<GitCommand> CHANGING =
-      Set.of(INIT, ADD, COMMIT, FETCH, MERGE, PULL, PUSH);
+  private static final Set<GitCommand> CHANGING = Set.of(INIT, ADD, COMMIT, FETCH, MERGE, PUSH);
 
   /**
    * The commands that read or write an index. They run only on an index of orgami's own ({@link
@@ -56,6 +56,14 @@ public enum GitCommand {
    * staged.
    */
   private static final Set<GitCommand> ON_OWN_INDEX = Set.of(READ_TREE, UPDATE_INDEX, WRITE_TREE);
+
+  /**
+   * All that {@code merge} may be given beside the commit. But for the first, each turns off
+   * something that the settings of the user could turn on, and that would set changes aside, leave
+   * the branch where it is, or write over a file that git ignores.
+   */
+  private static final Set<String> MERGE_OPTIONS =
+      Set.of("--ff-only", "--no-autostash", "--no-squash", "--no-overwrite-ignore", "--no-stat");
 
   /** With them {@code read-tree} writes working files, or merges into what is checked out. */
   private static final Set<String> READ_TREE_REFUSED = Set.of("-u", "--reset", "-m");
@@ -136,7 +144,7 @@ public enum GitCommand {
           case CONFIG -> rest.stream().anyMatch(word -> word.matches("--get(-all|-regexp)?"));
           case REMOTE -> rest.isEmpty();
           case READ_TREE -> rest.stream().noneMatch(READ_TREE_REFUSED::contains);
-          case MERGE -> rest.contains("--ff-only") || rest.contains("--no-edit");
+          case MERGE -> isFastForward(rest);
           // "+main" forces, ":main" deletes.
           case PUSH ->
               rest.stream()
@@ -147,6 +155,11 @@ public enum GitCommand {
           default -> true;
         };
     return form && (!CHANGING.contains(this) || !hasRefusedOption(rest));
+  }
+
+  private static boolean isFastForward(List<String> rest) {
+    List<String> others = rest.stream().filter(word -> !MERGE_OPTIONS.contains(word)).toList();
+    return rest.contains("--ff-only") && others.size() == 1 && !others.getFirst().startsWith("-");
   }
 
   private static boolean hasRefusedOption(List<String> rest) {

@@ -475,7 +475,7 @@ class SyncTest {
 
   /** The session looks for changes only when it is asked to: the run itself has to. */
   @Test
-  void whatThePullChangesIsShownAndTheSelectionStays() {
+  void whatTheMergeChangesIsShownAndTheSelectionStays() {
     open(GIT);
     select("Second");
     repositories.pushFromThere("a.org", "* TODO New one\n" + TEXT);
@@ -497,45 +497,74 @@ class SyncTest {
   }
 
   @Test
-  void aConflictStopsItAndIsExplained() {
+  void aConflictTouchesNothingAndIsExplained() {
     open(GIT);
-    repositories.git(files.root(), "config", "pull.rebase", "false");
     repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
     files.edit(file, "First", "Ours");
-    repositories.git(files.root(), "commit", "--quiet", "-a", "-m", "by hand");
+    String text = files.read(file);
 
     SyncRecord record = synchronise();
 
-    assertFailed(SyncStep.PULL, SyncFailure.CONFLICT, record);
+    assertFailed(SyncStep.REHEARSE, SyncFailure.NEEDS_CHOICE, record);
     assertEquals(List.of(file), result(record).conflictedFiles());
     assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("push")));
-    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("commit")));
-    String text = files.read(file);
-    assertTrue(text.contains("<<<<<<<") && text.contains("Ours") && text.contains("Theirs"));
-    assertEquals("Not synchronised: both sides changed the same lines · 9:30", status());
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("merge")));
+    assertEquals(text, files.read(file));
+    assertEquals("Not synchronised: both sides changed the same notes · 9:30", status());
     Banner banner = refusal().orElseThrow();
-    assertTrue(banner.text().contains("orgami never resolves a conflict"));
+    assertTrue(banner.text().contains("Your files are as they were"));
     String log = log();
     assertTrue(log.contains(file.toString()), log);
-    assertTrue(log.contains("git merge --abort"), log);
     assertFalse(log.contains("Ours") || log.contains("Theirs"), log);
     closeLog();
 
-    // Again: it stops before the pull, and still changes nothing.
-    repositories.commands.clear();
-    assertFailed(SyncStep.STATUS, SyncFailure.CONFLICT, synchronise());
-    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("pull")));
-    assertEquals(text, files.read(file));
+    // A write passes again: nothing waits for an end by hand.
+    select("Second");
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("written", () -> files.read(file).contains("* DONE Second"));
+  }
+
+  @Test
+  void aConflictThatWasMadeByHandIsExplained() {
+    open(GIT);
+    files.write(".git/MERGE_HEAD", "");
+    assertFailed(SyncStep.STATUS, SyncFailure.UNFINISHED_OPERATION, synchronise());
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("fetch")));
   }
 
   @Test
   void localChangesInTheWayAreExplained() {
     open(GIT);
+    repositories.pushFromThere("readme.txt", "theirs\n");
+    files.write("readme.txt", "ours\n");
+    Path readme = files.root().resolve("readme.txt");
+
+    SyncRecord record = synchronise();
+
+    assertFailed(SyncStep.MERGE, SyncFailure.LOCAL_CHANGES_IN_THE_WAY, record);
+    assertEquals(List.of(readme), result(record).blockingFiles());
+    assertTrue(refusal().orElseThrow().text().contains("orgami does not commit them"));
+    assertTrue(log().contains(readme.toString()));
+    assertEquals("ours\n", files.read(readme));
+  }
+
+  /** The other rule for the locks of Emacs lets the merge be made. */
+  @ParameterizedTest
+  @ValueSource(strings = {"refuse", "warn"})
+  void aFileThatEmacsHoldsMakesTheMergeWait(String rule) {
+    open(GIT + "[emacs]\nlock_files = \"" + rule + "\"\n");
+    files.write(".#a.org", "ann@elsewhere.7:1");
     repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
-    files.edit(file, "First", "Ours");
-    assertFailed(SyncStep.PULL, SyncFailure.LOCAL_CHANGES_IN_THE_WAY, synchronise());
-    assertTrue(refusal().orElseThrow().text().contains("orgami pulls before it commits"));
-    assertTrue(files.read(file).contains("Ours"));
+
+    SyncRecord record = synchronise();
+
+    if (rule.equals("refuse")) {
+      assertFailed(SyncStep.MERGE, SyncFailure.HELD_BY_ANOTHER_PROGRAM, record);
+      assertEquals(List.of(file), result(record).blockingFiles());
+      assertEquals(TEXT, files.read(file));
+    } else {
+      assertTrue(record.isGood());
+    }
   }
 
   // --- Writes while it runs ----------------------------------------------------
@@ -992,7 +1021,7 @@ class SyncTest {
     ProcessStarter starter = repositories.starter();
     use(builder -> {
       // From here on, only the reading after git needs the loader.
-      closed.compareAndSet(false, builder.command().contains("pull"));
+      closed.compareAndSet(false, builder.command().contains("fetch"));
       return starter.start(builder);
     });
     open(GIT);
@@ -1109,7 +1138,7 @@ class SyncTest {
           "origin",
           "http://127.0.0.1:" + server.getLocalPort() + "/x");
       long start = System.nanoTime();
-      assertFailed(SyncStep.PULL, SyncFailure.AUTHENTICATION, synchronise());
+      assertFailed(SyncStep.FETCH, SyncFailure.AUTHENTICATION, synchronise());
       // Not the limit of a step.
       assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 40);
     }
@@ -1138,7 +1167,7 @@ class SyncTest {
   void noCredentialOfAnAddressIsShown() {
     ProcessStarter starter = repositories.starter();
     use(builder -> {
-      if (builder.command().contains("pull")) {
+      if (builder.command().contains("fetch")) {
         // By the shell that git brings along: Windows has none of its own.
         builder.command(
             "git",
@@ -1150,7 +1179,7 @@ class SyncTest {
       return starter.start(builder);
     });
     open(GIT);
-    assertFailed(SyncStep.PULL, SyncFailure.REMOTE_UNREACHABLE, synchronise());
+    assertFailed(SyncStep.FETCH, SyncFailure.REMOTE_UNREACHABLE, synchronise());
     String log = log();
     assertTrue(log.contains("example.invalid/x"), log);
     assertFalse(log.contains("hunter2") || log.contains("me:"), log);
@@ -1189,7 +1218,6 @@ class SyncTest {
     assertTrue(awaitEnd(0).isGood());
     Snapshots.save(name + "done", scene.lookup(".status-bar"));
 
-    repositories.git(files.root(), "config", "pull.rebase", "false");
     repositories.git(repositories.there, "pull", "--quiet");
     repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
     files.edit(file, "Edited", "Ours");

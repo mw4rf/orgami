@@ -30,32 +30,66 @@ public enum SyncFailure {
   /** The configuration of git makes a plain push a forced one. Change it, or push by hand. */
   FORCED_PUSH_CONFIGURED,
   /**
-   * Files are in conflict: both sides changed them and git left its marks in them. Edit them, then
-   * {@code git add} them and conclude with {@code git commit} or {@code git rebase --continue}; or
-   * give up with {@code git merge --abort} or {@code git rebase --abort}.
+   * Files are in conflict from a merge or a rebase that the user has begun, and git left its marks
+   * in them. Edit them, then {@code git add} them and conclude with {@code git commit} or {@code
+   * git rebase --continue}; or give up with {@code git merge --abort} or {@code git rebase
+   * --abort}. No synchronisation makes such a conflict.
    */
   CONFLICT,
   /** A merge, a rebase or the like is not concluded. Conclude it, or give it up. */
   UNFINISHED_OPERATION,
   /**
-   * The pull would overwrite changes that are not committed, and changed nothing. Commit them, then
-   * synchronise again.
+   * The merge would overwrite files that are changed or that git does not know, and changed
+   * nothing: {@link SyncResult#blockingFiles}. Commit them or put them elsewhere, then synchronise
+   * again.
    */
   LOCAL_CHANGES_IN_THE_WAY,
   /**
-   * Both sides have commits and git is not told how to join them. Set {@code pull.rebase}, or
-   * {@code pull.ff}, in the configuration of git.
+   * Both sides changed the same file and git cannot merge it by itself. Nothing was touched: {@link
+   * SyncResult#needsChoice} has the versions, and {@link GitSync#resolve} takes the choices.
    */
-  DIVERGED,
+  NEEDS_CHOICE,
+  /**
+   * Both sides changed names, links or the like in a way that has no choice between two files.
+   * Nothing was touched. Merge in a terminal.
+   */
+  MERGE_BY_HAND,
+  /**
+   * Both sides have commits, and this git cannot merge them without touching a file. Nothing was
+   * touched. Install git 2.38 or later, or merge in a terminal.
+   */
+  OLD_GIT,
+  /**
+   * Another program holds files that the merge would change: {@link SyncResult#blockingFiles}.
+   * Nothing was touched. Save or close them there, then synchronise again.
+   */
+  HELD_BY_ANOTHER_PROGRAM,
+  /**
+   * A merge was cut short, and files may be there in part: {@link SyncResult#blockingFiles}. They
+   * are not committed. Look at them; {@code git restore} brings back the last version of one, a
+   * commit by hand keeps one as it is.
+   */
+  MERGE_CUT_SHORT,
+  /** One of the sides has other commits than those looked at. Nothing was touched. Look again. */
+  STALE,
+  /** A file in conflict has no choice yet: {@link SyncResult#conflictedFiles}. */
+  MISSING_CHOICE,
+  /**
+   * A merged text is too large for a file of the workspace, or has marks of a conflict that none of
+   * its versions has: {@link SyncResult#conflictedFiles}. Take the whole file of one side.
+   */
+  CONTENT_REFUSED,
+  /** The preferences ask for a dry run, in which no merge changes a file. */
+  DRY_RUN,
   /**
    * The remote wants an authentication that cannot be given without a terminal, or refused the one
-   * it was given. Do {@code git pull} in a terminal once, or set up a credential helper or an
+   * it was given. Do {@code git fetch} in a terminal once, or set up a credential helper or an
    * agent.
    */
   AUTHENTICATION,
   /** The remote does not answer, or is not a repository. Look at the network and at its address. */
   REMOTE_UNREACHABLE,
-  /** Somebody pushed since the pull. Synchronise again. */
+  /** The remote has commits that are not here. Synchronise again. */
   PUSH_REJECTED,
   /** The remote refuses the push by a rule of its own. Look at that rule. */
   PUSH_REFUSED_BY_REMOTE,

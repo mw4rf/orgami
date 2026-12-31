@@ -19,7 +19,7 @@ public record GitVersion(int major, int minor, int patch) implements Comparable<
           .thenComparingInt(GitVersion::patch);
 
   /** Reads the answer of {@code git version}; empty if it has another form. */
-  static Optional<GitVersion> parse(String answer) {
+  public static Optional<GitVersion> parse(String answer) {
     Matcher matcher = ANSWER.matcher(answer);
     if (!matcher.matches()) {
       return Optional.empty();

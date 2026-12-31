@@ -4,8 +4,8 @@ Both are off by default. Neither ever runs by itself.
 
 ## Sync
 
-**File > Sync** brings in the changes of a remote git repository, then commits and
-pushes yours. It is there once you set:
+**File > Sync** commits your changes, brings in those of a remote git repository, and pushes
+yours. It is there once you set:
 
 ```toml
 [git]
@@ -14,9 +14,9 @@ repository = "~/org"
 commit_message = "update"
 ```
 
-`repository` is the top folder of the repository, as a whole path. git 2.26 or later must be
-installed, and the branch must already follow a branch of the remote. Test it once in a terminal:
-if `git pull` and `git push` work there without a question, Sync can work.
+`repository` is the top folder of the repository, as a whole path. git 2.27 or later must be
+installed (2.38 or later to join two sides that both have new commits), and the branch must already follow a branch of the remote. Test it once in a terminal:
+if `git fetch` and `git push` work there without a question, Sync can work.
 
 ### What it runs
 
@@ -25,25 +25,30 @@ In this order. It stops at the first step that fails.
 | Step | What happens |
 |---|---|
 | status | git tells the state of the repository. orgami refuses here what a sync could make worse |
-| pull | `git pull`, which merges or rebases as your git configuration says |
 | add | `git add`, for the changed files that orgami reads in your folder, archives included |
 | commit | `git commit` of these same files, with your message |
-| push | `git push` |
+| receive | `git fetch` |
+| trial merge | if both sides have new commits, git joins them without touching a file |
+| merge | your files change to the finished result, in one move that git refuses as a whole if a file is in the way. orgami always merges, whatever `pull.rebase` says |
+| push | `git push`. If somebody pushed in the meantime, orgami receives and merges again, three times at most |
 
 Other changed files of the repository are left as they are, even if you had already added them. The
 log says how many there are. If nothing has changed, nothing is committed.
 
-`git.pull = false` and `git.push = false` leave out these two steps, and change nothing else: a push that
-the remote refuses is still refused.
+`git.pull = false` leaves out the receiving and the merge, `git.push = false` the push. They change
+nothing else: a push that the remote refuses is still refused.
 
 No change can be made in orgami while Sync runs. **File > Show Sync Log** shows the last runs, step by step, with what git said.
 
 ### What it never does
 
-- It never resolves a conflict.
+- It never writes the marks of a conflict into your files. If git cannot join two versions of a file,
+  nothing is merged and your files stay as they were.
+- It never pushes over the commits of others.
 - It never forces a push, and refuses to run if your git configuration forces every push.
 - It never changes the configuration of git, and never asks for a password.
-- It never deletes a file of `.git`, with one exception on Windows. If `git add` or `git commit` takes
+- It never deletes a file of `.git` that is not its own, with one exception on Windows. Its own are
+  `orgami-merge-index` and `orgami-merge-target`, which it needs while it merges. If `git add` or `git commit` takes
   too long, or you quit in the meantime, orgami can only stop git by force there, and git leaves its
   file `index.lock`. orgami then removes that file, and the log says so. A lock that was there before,
   or that has changed since, is left.
@@ -54,14 +59,18 @@ The status bar says why, and the log says what to do. The usual cases:
 
 | Message | What to do |
 |---|---|
-| "both sides changed the same lines" | A conflict. Nothing was committed or pushed. The files named in the log hold both versions, between `<<<<<<<` and `>>>>>>>`. Keep what you want in Emacs, then conclude in a terminal: `git status` says how |
-| "a merge or a rebase is not concluded" | The same, from an earlier time. `git status` says how to conclude it |
-| "changes that are not committed are in the way" | The remote changed a file that you changed too. Commit by hand with `git add` and `git commit`, then sync again |
-| "both sides have new commits" | Tell git once how to join them: `git config pull.rebase false` to merge, or `true` to rebase |
+| "both sides changed the same notes" | A conflict. Your changes are committed here, nothing was merged or pushed, and your files are as they were. The log names the files. `git merge` in a terminal joins the two sides and lets you choose; then sync again |
+| "both sides changed names of files…" | The same, for files that were renamed on both sides |
+| "files are in conflict" | A merge that was begun outside orgami. The files named in the log hold both versions, between `<<<<<<<` and `>>>>>>>`. Keep what you want, then conclude in a terminal: `git status` says how |
+| "a merge or a rebase is not concluded" | It was begun outside orgami. `git status` says how to conclude it |
+| "changes that are not committed are in the way" | The remote changed a file that you changed too and that is not one of your notes. Commit it by hand with `git add` and `git commit`, then sync again |
+| "this git is too old…" | Both sides have new commits, and git is older than 2.38. Install a newer one, or do `git merge` in a terminal |
+| "another program holds files…" | With `emacs.lock_files = "refuse"`: Emacs has unsaved changes to a file that would change. Save there, then sync again |
+| "a merge was cut short…" | Git was stopped while it changed your files. Look at those that the log names: `git restore` brings back the last version of one. Then sync again |
 | "the remote has newer commits" | Somebody pushed in the meantime. Sync again |
 | "the branch follows no branch of the remote" | Push it once by hand: `git push -u origin` and the name of the branch |
 | "the folder is only a part of a repository" | Give the top folder of the repository in the preferences |
-| "the remote refused the identification" | Do `git pull` once in a terminal, or set up a credential helper or an SSH agent |
+| "the remote refused the identification" | Do `git fetch` once in a terminal, or set up a credential helper or an SSH agent |
 | "git was not found" | Install git; on Windows, start orgami again afterwards. On a Mac, an application started from the Finder looks in the folders of the system only, not in those of your terminal |
 | "git took too long" | A step has one minute, or three if it uses the network. Do it in a terminal to see what it waits for. On Windows, git then leaves the file `.git/index.lock`: orgami removes it, or the log says why not |
 | "another git works on the repository" | Wait until it has ended. If no git is running, one that was stopped has left a file whose name ends in `.lock` in `.git`: remove it |

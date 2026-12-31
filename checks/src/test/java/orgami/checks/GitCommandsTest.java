@@ -67,8 +67,8 @@ class GitCommandsTest {
           "merge",
           "push");
 
-  /** What Sync needs besides: two that only read, and the pull that M15-T11 removes. */
-  private static final Set<String> OF_SYNC = Set.of("remote", "diff-tree", "pull");
+  /** What Sync needs besides: two that only read. */
+  private static final Set<String> OF_SYNC = Set.of("remote", "diff-tree");
 
   /** The other commands of git that change something. */
   private static final Set<String> FORBIDDEN =
@@ -90,6 +90,7 @@ class GitCommandsTest {
           "notes",
           "prune",
           "prune-packed",
+          "pull",
           "rebase",
           "reflog",
           "repack",
