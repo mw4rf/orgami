@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -166,6 +167,41 @@ class MenuPlaceTest {
     }
   }
 
+  /**
+   * JavaFX makes the buttons of a row for a menu bar that is told so outside a window, and does not
+   * take them back. The headless platform has no menu bar of the system: this is only the order.
+   */
+  @Test
+  void theMenuBarIsGivenToTheSystemOnceItIsInTheWindowWithItsMenus() {
+    Messages messages = Messages.load(Language.ENGLISH);
+    window =
+        fx(() ->
+            new MainWindow(
+                StageStyle.EXTENDED,
+                () -> true,
+                InterfacePreferences.DEFAULTS,
+                messages,
+                new Commands(messages, Map.of()),
+                WindowState.DEFAULT));
+    stage = window.stage();
+    scene = fx(stage::getScene);
+    HeadlessFx.show(stage, 1000, 600);
+    MenuBar bar = fx(() -> (MenuBar) scene.lookup(".menu-bar"));
+    List<String> given = new ArrayList<>();
+    HeadlessFx.run(() ->
+        bar.useSystemMenuBarProperty()
+            .subscribe((_, system) -> {
+              if (system) {
+                given.add((bar.getScene() == scene) + " " + bar.getMenus().size());
+              }
+            }));
+    for (MenuPreferences menu : List.of(BUTTON, ROW)) {
+      follow(with(Layout.JOURNAL, menu));
+      follow(InterfacePreferences.DEFAULTS);
+    }
+    assertEquals(List.of("true 7", "true 7"), given);
+  }
+
   @ParameterizedTest
   @EnumSource
   void theSameMenusGoFromTheRowToTheButtonAndBack(Layout layout) {
@@ -180,19 +216,23 @@ class MenuPlaceTest {
     String bar = layout == Layout.JOURNAL ? ".top-bar" : ".window-header";
     assertTrue(boundsOf(bar).getMaxX() <= button.getMinX() + 0.5, "after the bar");
     assertTrue(button.getMaxX() <= fx(scene::getWidth) + 0.5, "in the window");
-    double panel =
-        fx(() ->
-            EntryWindow.all(scene.lookup(bar))
-                .filter(Button.class::isInstance)
-                .filter(node -> node.getStyleClass().contains("icon-button") && node.isVisible())
-                .mapToDouble(node -> node.localToScene(node.getLayoutBounds()).getMaxX())
-                .max()
-                .orElseThrow());
-    assertTrue(button.getMinX() - panel <= 12.5, "beside the button of the panel");
+    assertTrue(button.getMinX() - lastOfTheBar(layout) <= 12.5, "beside that of the panel");
 
     follow(with(layout, ROW));
     assertEquals(NAMES, row());
     assertEquals(List.of(), behind());
+  }
+
+  /** Where the last button of the bar ends. */
+  private double lastOfTheBar(Layout layout) {
+    String bar = layout == Layout.JOURNAL ? ".top-bar" : ".window-header";
+    return fx(() ->
+        EntryWindow.all(scene.lookup(bar))
+            .filter(Button.class::isInstance)
+            .filter(node -> node.getStyleClass().contains("icon-button") && node.isVisible())
+            .mapToDouble(node -> node.localToScene(node.getLayoutBounds()).getMaxX())
+            .max()
+            .orElseThrow());
   }
 
   /** The button after the bar does not push the tabs out of the middle. */
@@ -289,6 +329,10 @@ class MenuPlaceTest {
           assertEquals(
               fx(label::getText), fx(() -> ((Text) label.lookup(".text")).getText()), "whole");
         }
+      } else {
+        Bounds button = boundsOf(".main-menu-button");
+        assertTrue(button.getWidth() > 0 && button.getMaxX() <= width + 0.5, "in the window");
+        assertTrue(lastOfTheBar(layout) <= button.getMinX() + 0.5, "beside the others");
       }
       HeadlessFx.run(stage::hide);
     }

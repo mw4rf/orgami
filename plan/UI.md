@@ -69,7 +69,7 @@ itself work.
   Window menus. With `ui.menu.in_window`, and always on Windows and Linux, the menus are in
   the window (OFF-03, DEC-049): a row in the style of the window (`ui.menu.form = "bar"`),
   or one button with three lines that opens all of them (`"button"`). The row is the title
-  bar of an extended window, above the bar of the layout; in the strip it is under that bar.
+  bar of an extended window, above the bar of the layout; in the strip of such a window it is under that bar.
   The button is the last of the bar in every layout, beside that of the panel at the right,
   and does not take the keyboard from what has it. F10 (Ctrl-F10 on macOS) goes to either.
 

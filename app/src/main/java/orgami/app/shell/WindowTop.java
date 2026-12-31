@@ -173,6 +173,11 @@ final class WindowTop extends VBox {
     if (!getChildren().equals(rows)) {
       getChildren().setAll(rows);
     }
+    if (place == MenuPlace.SYSTEM) {
+      // Only now that it is in the window with its menus: a bar outside one would make their
+      // buttons, and have them in the window beside the menu bar of the system.
+      menus.setUseSystemMenuBar(true);
+    }
     if (focused != null && focused.getScene() == getScene()) {
       focused.requestFocus();
     }
@@ -195,7 +200,9 @@ final class WindowTop extends VBox {
 
   /** Menus have one owner at a time. */
   private void giveMenus(MenuPlace place) {
-    menus.setUseSystemMenuBar(place == MenuPlace.SYSTEM);
+    if (place != MenuPlace.SYSTEM) {
+      menus.setUseSystemMenuBar(false);
+    }
     if (place == MenuPlace.BUTTON && !menus.getMenus().isEmpty()) {
       List<Menu> all = List.copyOf(menus.getMenus());
       menus.getMenus().clear();
