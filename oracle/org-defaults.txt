@@ -37,6 +37,8 @@ org-cycle-hide-block-startup nil
 org-src-fontify-natively t
 org-fontify-done-headline t
 org-startup-folded showeverything
+org-read-date-prefer-future t
+org-agenda-timegrid-use-ampm nil
 org-global-properties nil
 org-use-property-inheritance nil
 org-deadline-warning-days 14

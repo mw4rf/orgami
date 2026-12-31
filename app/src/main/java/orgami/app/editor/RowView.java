@@ -297,7 +297,8 @@ final class RowView extends TextFlow {
       applyCss();
       double own = width == NO_WRAP ? Math.ceil(prefWidth(-1)) + 1 : width;
       textHeight = Math.ceil(prefHeight(own));
-      double height = textHeight;
+      // The flow has it between its own lines only; the next line of the document is as far.
+      double height = textHeight + getLineSpacing();
       for (Node picture : pictureNodes) {
         height += PICTURE_GAP;
         if (picture instanceof Label told) {

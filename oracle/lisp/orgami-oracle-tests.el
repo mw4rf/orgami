@@ -95,6 +95,8 @@ adapt_indentation = false
 list_indent_offset = 0
 [ids]
 link_with_id = false
+[dates]
+prefer_future = true
 [archive]
 location = \"%s_archive::\"
 "))))

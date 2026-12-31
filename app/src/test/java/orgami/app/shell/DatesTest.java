@@ -34,6 +34,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.robot.Robot;
@@ -341,6 +342,8 @@ class DatesTest {
         "schedule-change-habit-repeater | type=2024-03-05",
         "schedule-typed-keeps-time | type=2024-03-02",
         "schedule-typed-duration | type=2024-03-05 23:00+2",
+        "schedule-typed-future-day | type=2-10",
+        "schedule-typed-past-day | type=2-10",
         "schedule-log-note | type=2024-03-05",
         "schedule-delay-prompt-replaces | delay=After the date/5/days",
         "deadline-add | type=2024-03-05",
@@ -1307,5 +1310,116 @@ class DatesTest {
     run(CommandId.SCHEDULE);
     awaitPopover();
     Snapshots.save("dates-habit-" + suffix, scene);
+  }
+
+  // --- Dates as the preferences ask for ----------------------------------------------
+
+  private static final String OTHERWISE =
+      """
+      dates.format = "numeric"
+      dates.clock = "12h"
+      dates.relative = false
+      dates.past_days_counted = 0
+      dates.prefer_future = false
+      dates.start_on = "tomorrow"
+      """;
+
+  /** How dates are shown is never how they are written. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "schedule-add-range | type=2024-03-05 9:30 AM-11:00",
+        "schedule-change-keeps-repeater | type=2024-03-05",
+        "schedule-typed-keeps-time | type=2024-03-02",
+        "schedule-typed-keeps-range | type=2024-03-02",
+        "schedule-typed-duration | type=2024-03-05 23:00+2",
+        "schedule-typed-past-day | type=2-10",
+        "deadline-add | type=2024-03-05",
+        "deadline-log-note | type=2024-03-05",
+      })
+  void theBytesDoNotDependOnHowDatesAreShown(String name, String gestures) {
+    String given = text(name, "case.el");
+    Matcher settings = SETTINGS.matcher(given);
+    String text = settings.find() ? settings.group(1).replace("\\\"", "\"") + "\n" : "";
+    open(text(name, "input.org"), OTHERWISE + text.replaceAll("(?m)^dates\\..*\n", ""));
+    select("Walk");
+    run(name.startsWith("deadline") ? CommandId.DEADLINE : CommandId.SCHEDULE);
+    awaitPopover();
+    gestures(gestures);
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    finishCase(name);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"today, 2024-02-29 Thu", "tomorrow, 2024-03-01 Fri"})
+  void theDayThatIsProposedIsTheOneAskedFor(String day, String written) {
+    open("* TODO Walk\n", "dates.start_on = \"" + day + "\"");
+    select("Walk");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitFile("* TODO Walk\nSCHEDULED: <" + written + ">\n");
+  }
+
+  /** Without a new start, and without reading the Org files again. */
+  @Test
+  void theWindowFollowsAChangeOfHowDatesAreShown() {
+    open("* TODO Walk\nSCHEDULED: <2024-03-01 Fri 14:30>\n", "");
+    select("Walk");
+    assertTrue(shows("Tomorrow"), "tomorrow");
+    assertTrue(shows("14:30"), "half past two");
+
+    String before = files.read(files.preferencesFile());
+    files.preferences(OTHERWISE + before);
+    session.refresh();
+    HeadlessFx.waitUntil("numbers", () -> shows("01/03"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(shows("2:30 PM"), "half past two in the afternoon");
+    assertFalse(shows("Tomorrow"), "tomorrow has no name");
+    assertFalse(shows("14:30"), "no hour of the other clock");
+
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals("2:30 PM", fx(() -> find(TextField.class, "Start time").getText()));
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    files.preferences(before);
+    session.refresh();
+    HeadlessFx.waitUntil("words", () -> shows("Tomorrow") && !shows("01/03"));
+  }
+
+  /** What the entries of the calendar say is made in the background, with the state. */
+  @Test
+  void theCalendarFollowsAChangeOfTheClock() {
+    open("* TODO Walk\nSCHEDULED: <2024-03-01 Fri 14:30>\n", "");
+    run(CommandId.SHOW_WEEK);
+    HeadlessFx.waitUntil("an entry", () -> says("Walk", "14:30"));
+    assertTrue(shows("13:00"), "an hour");
+
+    files.preferences("dates.clock = \"12h\"\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    HeadlessFx.waitUntil("the entry", () -> says("Walk", "2:30 PM"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(shows("1:00 PM"), "an hour");
+    assertFalse(shows("13:00"), "an hour of the other clock");
+  }
+
+  private boolean says(String title, String time) {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(Node::isVisible)
+            .map(Node::getAccessibleText)
+            .anyMatch(said -> said != null && said.contains(title) && said.contains(time)));
+  }
+
+  private boolean shows(String text) {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(Labeled.class::isInstance)
+            .filter(Node::isVisible)
+            .map(node -> ((Labeled) node).getText())
+            .anyMatch(shown -> shown != null && shown.contains(text)));
   }
 }

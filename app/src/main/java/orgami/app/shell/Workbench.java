@@ -563,6 +563,7 @@ public final class Workbench {
     this.messages = messages;
     this.chooser = chooser;
     this.state = session.stateProperty().get();
+    messages.setDates(state.preferences().dates());
     this.pages = new Pages(window.commands(), messages);
     this.loading = new LoadingPage(messages);
     this.actions = new EntryActions(window, session.writer(), background, messages, state);
@@ -2899,6 +2900,8 @@ public final class Workbench {
    */
   private void follow(SessionState before, SessionState after) {
     state = after;
+    // Before anything says a date of this state.
+    messages.setDates(after.preferences().dates());
     actions.follow(after);
     systemEvents.follow(after);
     ready.set(after.phase() instanceof Ready);

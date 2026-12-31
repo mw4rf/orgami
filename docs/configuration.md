@@ -128,6 +128,19 @@ that line.
 writes a date is refused: "The day names of the language of the preferences are not available."
 The preferences get a warning too. Keep `"en"`, even if your Emacs writes other names: Org reads both.
 
+## Shown and typed dates: `dates`
+
+Nothing here changes how a date is written in a file: Org has one form for that.
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `dates.format` | `"text"`, `"iso"` or `"numeric"`, `"text"` | How orgami shows a date: 6 March 2024, 2024-03-06, or 06/03/2024 with the day first |
+| `dates.clock` | `"24h"` or `"12h"`, `"24h"` | How orgami shows a time of day: 14:30 or 2:30 PM. A time after midnight that belongs to the day before, such as 25:00, stays so |
+| `dates.relative` | true or false, `true` | Today, Tomorrow, Friday or 3 days ago in place of the date |
+| `dates.past_days_counted` | whole number from 0 to 365, `30` | Up to this number of days, a past day is "3 days ago"; before, its date. With 0, only yesterday has a name |
+| `dates.prefer_future` | true or false, `true` | When you choose a date, a day typed without its month, or a month and a day without their year, is the next one from today on. `false`: that of this month, or of this year, even if it is past |
+| `dates.start_on` | `"today"` or `"tomorrow"`, `"today"` | The day on which the choice of a date opens when there is none yet |
+
 ## Typed properties: `property`
 
 In Org, a property is free text. A type gives it an editor and a check in the inspector, and a
@@ -482,6 +495,12 @@ Without a rule there are none.
 | `ui.layout` | `"journal"`, `"panes"`, `"focus"`, `"planner"` or `"strip"`, `"journal"` | How the window is arranged: one page at a time under three tabs, three panes, one column, the day with the entries to plan beside it, or a narrow window at the edge of the screen. A layout moves things; every command does the same in each. See [Layouts](using.md#layouts) |
 | `ui.density` | `"comfortable"` or `"compact"`, `"comfortable"` | The height of rows |
 | `ui.font_scale` | number above 0, `1.0` | The size of the text |
+| `ui.fonts.interface` | `""`, `"system"`, `"serif"` or the name of a font, `""` | The font of the window. Empty, that of the layout: a font with serifs in the layout `journal`, the font of the system in the others |
+| `ui.fonts.monospace` | name of a font, `""` | The font of code, tables, changes before a write and messages of git. Empty, the built-in one |
+| `ui.fonts.editor` | name of a font, `""` | The font of the note editor. Empty, the built-in one. With a font whose letters do not all have the same width, tables and tags no longer line up |
+| `ui.fonts.editor_scale` | number from 0.5 to 3, `1.0` | The size of the text of the note editor, compared with that of the window |
+| `ui.fonts.editor_line_spacing` | number from 0 to 2, `0` | The space added between the lines of the note editor, compared with the size of its text |
+| `ui.fonts.page_line_spacing` | number from 0 to 2, `0.25` | The same between the lines of a paragraph on a page |
 | `ui.user_stylesheet` | file, `""` | A style sheet of yours, read after that of orgami. A path without `/` or `~/` in front starts at the folder of `preferences.toml`. A change of the file shows at once in the open windows; while the file is missing, orgami says so and goes on without it |
 | `ui.menu_bar_item` | true or false, `true` | Show orgami in the menu bar, or in the tray of Windows and Linux, while it runs, with the agenda of today: see [Using orgami](using.md#in-the-menu-bar-or-the-tray) |
 | `ui.notifications` | true or false, `true` | Show reminders as [notifications of the system](using.md#notifications-of-the-system) too, where it has them. Not during a dry run |
@@ -534,6 +553,10 @@ Without a rule there are none.
 | `editor.kills_to_clipboard` | true or false, `true` | What the Emacs and Vim keys cut or copy goes on the clipboard too, and they paste what is there. Without it the two are apart |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
 | `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
+
+A font that this computer does not have, or that orgami cannot draw, gives a warning, and the built-in one is
+used in its place. The case of its name does not matter. Your own style sheet is read after these fonts and has
+the last word.
 
 ### A palette of yours
 
@@ -691,6 +714,8 @@ and orgami write the same change in two different ways.
 | `calendar-holidays` | `agenda.holiday`, one by one: none of the lists of Emacs is built in |
 | `org-agenda-dim-blocked-tasks` | `agenda.dim_blocked`; `invisible` is `"hide"` |
 | `org-agenda-start-on-weekday` | `agenda.week_start` |
+| `org-agenda-timegrid-use-ampm` | `dates.clock`, for what orgami shows everywhere |
+| `org-read-date-prefer-future` | `dates.prefer_future`; its value `time` has no equivalent |
 | `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
 | `org-agenda-log-mode-items` | `agenda.log_mode` |
 | `org-stuck-projects` | `projects`; the text is plain there, a regular expression in Org |

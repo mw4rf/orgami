@@ -42,6 +42,7 @@ import orgami.app.write.DateDraft.Shift;
 import orgami.app.write.DateDraft.Times;
 import orgami.app.write.DateDraft.Wanted;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.preferences.DatePreferences.Clock;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.Delay;
 import orgami.orgcore.timestamp.Interval;
@@ -96,18 +97,22 @@ public final class DateTimePopover extends Region {
       boolean timed,
       String remark,
       Function<DateDraft, Optional<Advice>> advice) {
-    /** Returns a request for an entry that does not exist yet, whose date can be anything. */
+    /**
+     * Returns a request for an entry that does not exist yet, whose date can be anything.
+     *
+     * @param proposed the day that is shown first if there is no date
+     */
     public static Request forNewEntry(
-        Kind kind, String about, Optional<PlannedDate> now, LocalDate today) {
+        Kind kind, String about, Optional<PlannedDate> now, LocalDate proposed) {
       DateDraft draft =
           now.map(date ->
                   new DateDraft(
-                      date.when().date().toLocalDate().orElse(today),
+                      date.when().date().toLocalDate().orElse(proposed),
                       Wanted.of(
                           date.when().start().map(start -> new Times(start, date.when().end()))),
                       Wanted.of(date.repeater()),
                       Wanted.of(date.delay())))
-              .orElseGet(() -> DateDraft.on(today));
+              .orElseGet(() -> DateDraft.on(proposed));
       return new Request(
           kind, about, draft, now.isPresent(), false, false, true, "", _ -> Optional.empty());
     }
@@ -141,6 +146,10 @@ public final class DateTimePopover extends Region {
   }
 
   private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
+
+  /** The clock has two halves, whose names need room. */
+  private static final PseudoClass HALVES = PseudoClass.getPseudoClass("halves");
+
   private static final Pattern NUMBER = Pattern.compile("\\d{1,9}");
   private static final double GAP = 4;
   private static final double MARGIN = 8;
@@ -244,6 +253,7 @@ public final class DateTimePopover extends Region {
     end.setAccessibleText(messages.text("popover.date.end"));
     for (TextField time : List.of(start, end)) {
       time.getStyleClass().add("time-field");
+      time.pseudoClassStateChanged(HALVES, messages.dates().clock() == Clock.HOURS_12);
       time.setDisable(!request.timed());
     }
     reading.getStyleClass().add("date-reading");

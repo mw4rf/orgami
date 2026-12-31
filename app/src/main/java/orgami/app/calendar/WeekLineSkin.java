@@ -51,6 +51,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.write.TimeBlock;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.DatePreferences.Clock;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
 
@@ -144,6 +145,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   private final Label laneName = new Label();
   private final Pane scale = new Pane();
   private final List<Label> hourNames = new ArrayList<>();
+  private Label widestHour;
   private final List<Region> ticks = new ArrayList<>();
   private final Label nowTime = new Label();
 
@@ -307,6 +309,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
             scrollBar, dayBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> datesChanged());
     registerChangeListener(view.zoomProperty(), _ -> changed(Change.ARRANGEMENT));
     registerChangeListener(view.nowProperty(), _ -> changed(Change.NOW));
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
@@ -378,7 +381,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   private void makeHours() {
     hours.getChildren().addAll(early, late);
     for (int hour = 0; hour < 24; hour++) {
-      Label name = new Label(words.time(new ClockTime(hour, 0), Optional.empty()));
+      Label name = new Label();
       name.getStyleClass().add("hour-name");
       name.setManaged(false);
       name.setMouseTransparent(true);
@@ -387,6 +390,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       ticks.add(part("hour-tick"));
       ticks.add(part("hour-tick"));
     }
+    nameHours();
     // Nothing at midnight, where the line starts anyway.
     hourLines.getFirst().setVisible(false);
     ticks.getFirst().setVisible(false);
@@ -581,9 +585,17 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     }
   }
 
+  private void nameHours() {
+    for (int hour = 0; hour < 24; hour++) {
+      hourNames.get(hour).setText(words.time(new ClockTime(hour, 0), Optional.empty()));
+    }
+    // The last one is as wide as any; 10 may be wider than 11 on the clock of twelve hours.
+    widestHour = hourNames.get(messages.dates().clock() == Clock.HOURS_12 ? 22 : 23);
+  }
+
   /** The room that the name of an hour takes on each side of its line. */
   private double halfName() {
-    return Math.ceil(hourNames.getLast().prefWidth(-1) / 2) + 4;
+    return Math.ceil(widestHour.prefWidth(-1) / 2) + 4;
   }
 
   /** Where some entries are hidden, their "+N" takes a row of the line, and fewer are shown. */
@@ -1021,6 +1033,12 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   }
 
   // --- The cursor ------------------------------------------------------------
+
+  /** The hours are named once, and the days with each model. */
+  private void datesChanged() {
+    modelChanged();
+    nameHours();
+  }
 
   private void modelChanged() {
     model = getSkinnable().modelProperty().get();

@@ -79,6 +79,14 @@ link_with_id = true
 [startup]
 folded = "content"
 
+[dates]
+format = "iso"
+clock = "12h"
+relative = false
+past_days_counted = 0
+prefer_future = false
+start_on = "tomorrow"
+
 [[property]]
 key = "Area"
 label = "Surface"
@@ -322,6 +330,14 @@ header_views = ["week", "month"]
 status_items = ["file", "zoom"]
 focus_width = 900
 notices_seconds = 20
+
+[ui.fonts]
+interface = "Serif"
+monospace = "SansSerif"
+editor = "Monospaced"
+editor_scale = 1.5
+editor_line_spacing = 0.5
+page_line_spacing = 2
 
 [ui.sidebar]
 groups = ["notes", "views", "recent"]

@@ -10,10 +10,14 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import orgami.engine.preferences.DatePreferences;
 import orgami.engine.preferences.InterfacePreferences;
 
 /**
- * Every text that the interface shows, in one language (DEC-021). Immutable.
+ * Every text that the interface shows, in one language (DEC-021). Only the way in which dates are
+ * said may change, with the preferences.
  *
  * <p>Nothing here depends on the default locale, nor on the locale data of the JDK, which the
  * runtime image does not have for French: names of days, patterns of dates and the characters of
@@ -47,6 +51,12 @@ public final class Messages {
 
   private final Language language;
   private final UnaryOperator<String> patterns;
+
+  /** Set on the JavaFX Application Thread, and read by what makes texts in the background too. */
+  private volatile DatePreferences dates = DatePreferences.DEFAULTS;
+
+  private final ReadOnlyObjectWrapper<DatePreferences> datesProperty =
+      new ReadOnlyObjectWrapper<>(this, "dates", dates);
 
   /**
    * Makes messages from a look-up of their own, for tests that must recognise every text.
@@ -92,6 +102,22 @@ public final class Messages {
 
   public Language language() {
     return language;
+  }
+
+  /** How dates are said and read. May be called on any thread. */
+  public DatePreferences dates() {
+    return dates;
+  }
+
+  /** The same, for what stays in sight. Used on the JavaFX Application Thread only. */
+  public ReadOnlyObjectProperty<DatePreferences> datesProperty() {
+    return datesProperty.getReadOnlyProperty();
+  }
+
+  /** Changes how dates are said and read, on the JavaFX Application Thread. */
+  public void setDates(DatePreferences value) {
+    dates = value;
+    datesProperty.set(value);
   }
 
   /** Returns a text with its arguments put in. */

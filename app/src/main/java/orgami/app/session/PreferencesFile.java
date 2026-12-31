@@ -9,8 +9,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import orgami.app.theme.Faces;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
+import orgami.engine.preferences.FontPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
@@ -31,6 +33,8 @@ final class PreferencesFile {
   private static final PreferencePath STYLESHEET = PreferencePath.of("ui", "user_stylesheet");
 
   private static final PreferencePath PALETTE = PreferencePath.of("ui", "palette");
+
+  private static final PreferencePath FONTS = PreferencePath.of("ui", "fonts");
 
   private static final PreferencePath CALENDARS = PreferencePath.of("calendar", "ics");
 
@@ -107,11 +111,33 @@ final class PreferencesFile {
     if (palettes.problem().isPresent()) {
       document = document.withWarning(PALETTE, palettes.problem().get());
     }
+    document = withFaces(document, ui.fonts());
     List<String> calendars = document.result().preferences().calendar().ics();
     boolean lacking =
         calendars.stream()
             .anyMatch(written -> places.apply(written).filter(Files::exists).isEmpty());
     return lacking ? document.withWarning(CALENDARS, Phrase.of(Kind.NO_CALENDAR_FILE)) : document;
+  }
+
+  /** Says which families of fonts are not there: the built-in ones are in their place. */
+  private static PreferencesDocument withFaces(
+      PreferencesDocument document, FontPreferences fonts) {
+    PreferencesDocument told = document;
+    if (!Faces.hasForText(fonts.text())) {
+      told = withoutFace(told, "interface", fonts.text());
+    }
+    if (!Faces.has(fonts.monospace())) {
+      told = withoutFace(told, "monospace", fonts.monospace());
+    }
+    if (!Faces.has(fonts.editor())) {
+      told = withoutFace(told, "editor", fonts.editor());
+    }
+    return told;
+  }
+
+  private static PreferencesDocument withoutFace(
+      PreferencesDocument document, String key, String family) {
+    return document.withWarning(FONTS.key(key), Phrase.of(Kind.NO_FONT, Phrase.quoted(family)));
   }
 
   /**

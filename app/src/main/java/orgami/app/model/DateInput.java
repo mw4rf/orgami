@@ -29,7 +29,7 @@ import orgami.orgcore.timestamp.OrgDate;
  * (plan/UI.md §6): {@code +3d}, {@code fri}, {@code 15}, {@code 14:00-15:30}, {@code 2026-12-02}.
  * Dates that a query has too are read by {@link DateExpression}. Names of days and months are those
  * of the interface and the English ones, from three letters on. A date without year or month is the
- * next one from today on. Immutable; it reads no clock.
+ * next one from today on, unless the preferences say otherwise. It reads no clock.
  */
 public final class DateInput {
   /** What was typed. */
@@ -92,6 +92,10 @@ public final class DateInput {
   private static final Pattern DAY_NUMBER = Pattern.compile("\\d{1,2}");
   private static final Pattern YEAR = Pattern.compile("\\d{4}");
   private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+
+  /** The space before the half of the day, with which the interface shows a time. */
+  private static final Pattern BEFORE_HALF = Pattern.compile("(?<=\\d)\\s+(?=[ap]m\\b)");
+
   private static final int NAME_LETTERS = 3;
 
   private final Messages messages;
@@ -166,9 +170,12 @@ public final class DateInput {
   }
 
   private static String plain(String text) {
-    return MARKS
-        .matcher(Normalizer.normalize(text.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD))
-        .replaceAll("");
+    String letters =
+        MARKS
+            .matcher(
+                Normalizer.normalize(text.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD))
+            .replaceAll("");
+    return BEFORE_HALF.matcher(letters).replaceAll("");
   }
 
   // --- Times -----------------------------------------------------------------
@@ -266,7 +273,10 @@ public final class DateInput {
     }
     if (DAY_NUMBER.matcher(word).matches()) {
       int day = Integer.parseInt(word);
-      LocalDate month = day < today.getDayOfMonth() ? today.plusMonths(1) : today;
+      // Oracle schedule-typed-past-day, for a month and a day: without the preference, that of this
+      // month.
+      boolean next = messages.dates().preferFuture() && day < today.getDayOfMonth();
+      LocalDate month = next ? today.plusMonths(1) : today;
       return on(month.getYear(), month.getMonthValue(), day, word);
     }
     if (DAYS.matcher(word).matches()) {
@@ -342,7 +352,10 @@ public final class DateInput {
         .toList();
   }
 
-  /** Without a year, the next such day from today on. */
+  /**
+   * Without a year, the next such day from today on, or that of this year if the preferences do not
+   * want the next one.
+   */
   private Reading next(int month, int day, Optional<Integer> year, String word) {
     if (year.isPresent()) {
       return on(year.get(), month, day, word);
@@ -350,7 +363,8 @@ public final class DateInput {
     boolean past =
         month < today.getMonthValue()
             || month == today.getMonthValue() && day < today.getDayOfMonth();
-    return on(today.getYear() + (past ? 1 : 0), month, day, word);
+    int years = past && messages.dates().preferFuture() ? 1 : 0;
+    return on(today.getYear() + years, month, day, word);
   }
 
   private static Reading on(int year, int month, int day, String word) {

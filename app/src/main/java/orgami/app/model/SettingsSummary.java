@@ -101,7 +101,15 @@ public final class SettingsSummary {
             given.startup(),
             STANDARD.startup(),
             code("folded", given.startup().folded())),
-        section("dates", given.dates(), STANDARD.dates()),
+        section(
+            "dates",
+            given.dates(),
+            STANDARD.dates(),
+            code("format", given.dates().format()),
+            code("clock", given.dates().clock()),
+            flag("relative", given.dates().relative()),
+            flag("prefer_future", given.dates().preferFuture()),
+            code("start_on", given.dates().startOn())),
         section(
             "property",
             given.properties(),

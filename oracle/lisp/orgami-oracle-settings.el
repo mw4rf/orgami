@@ -49,6 +49,8 @@
     (org-src-fontify-natively)
     (org-fontify-done-headline)
     (org-startup-folded)
+    (org-read-date-prefer-future orgami-oracle--boolean "dates.prefer_future")
+    (org-agenda-timegrid-use-ampm)
     (org-global-properties)
     (org-use-property-inheritance)
     (org-deadline-warning-days)

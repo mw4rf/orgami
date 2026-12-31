@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.DatePreferences;
 import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.preferences.FormatPreferences;
 import orgami.engine.preferences.HabitPreferences;
@@ -156,6 +157,10 @@ class OrgDefaultsTest {
     org.put("org-src-fontify-natively", flag(editor.highlightCode()));
     org.put("org-fontify-done-headline", flag(editor.fadeDoneHeadlines()));
     org.put("org-startup-folded", new Symbol(preferences.startup().folded().word()));
+    org.put("org-read-date-prefer-future", flag(preferences.dates().preferFuture()));
+    org.put(
+        "org-agenda-timegrid-use-ampm",
+        flag(preferences.dates().clock() == DatePreferences.Clock.HOURS_12));
     org.put("org-global-properties", list(preferences.properties()));
     org.put("org-use-property-inheritance", list(preferences.properties()));
 
