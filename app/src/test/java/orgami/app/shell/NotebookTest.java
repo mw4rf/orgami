@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -15,6 +16,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -23,7 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
@@ -857,5 +862,151 @@ class NotebookTest {
     HeadlessFx.waitUntil("page", () -> note.isEnabled(CommandId.GO_BACK));
     assertTrue(note.says(note.messages.text("notes.refused", "").strip()));
     assertEquals(Optional.empty(), NoteWindow.fx(() -> note.editor().passage()));
+  }
+
+  // --- A link to a note that is not there --------------------------------------
+
+  private void followFirstLink() {
+    HeadlessFx.run(() -> note.editor().moveTo(note.editor().text().indexOf("[[") + 3));
+    note.run(CommandId.FOLLOW_LINK);
+  }
+
+  private void openWithLink(String link, String settings) {
+    files.write("notes/known.org", "#+title: Known\n");
+    open("* One\nSee " + link + " now.\n", settings);
+    note.edit("One");
+  }
+
+  private void awaitOffer(String file) {
+    note.awaitSaid("notes.offer", TestWorkspace.shown(file));
+  }
+
+  /**
+   * The link gives what the user types in New Note, which makes the file that it is compared to.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "[[file:notes/walk.org]], walk",
+    "[[file:notes/walk.org][Walk]], Walk",
+    "[[file:notes/walk.org][the way]], walk",
+    "[[file:notes/walk.org][*Walk*]], walk",
+    "[[file:notes/walk.org::*Dam][Walk]], Walk",
+    "file:notes/walk.org, walk",
+  })
+  void aLinkToANoteThatIsNotThereMakesTheNoteOfNewNote(String link, String title) {
+    String settings =
+        "[notes]\nnew_note_template = [\"#+title: {title}\", \"#+date: {yyyy}\", \"\"]\n";
+    Path walk = path("notes/walk.org");
+    openWithLink("[[file:a.org][x]]", settings);
+    create(title);
+    awaitEdited(walk);
+    final String expected = files.read(walk);
+    note.close();
+    note = null;
+    files.close();
+    assertDoesNotThrow(() -> Files.delete(walk));
+
+    openWithLink(link, settings);
+    HeadlessFx.run(() -> note.editor().moveTo(note.editor().text().indexOf("file:notes") + 2));
+    note.run(CommandId.FOLLOW_LINK);
+    awaitOffer("notes/walk.org");
+    assertFalse(Files.exists(walk));
+    note.press("notes.offer.create");
+    awaitEdited(walk);
+    assertEquals(expected, files.read(walk));
+
+    if (!link.contains("::")) {
+      note.press("note-editor.close");
+      note.edit("One");
+      HeadlessFx.run(() -> note.editor().moveTo(note.editor().text().indexOf("file:notes") + 2));
+      note.run(CommandId.FOLLOW_LINK);
+      awaitEdited(walk);
+      assertTrue(NoteWindow.fx(() -> !note.says(text("notes.offer.create"))));
+    }
+    assertFalse(Files.exists(path("notes/walk-2.org")));
+  }
+
+  private String text(String key) {
+    return note.messages.text(key);
+  }
+
+  @Test
+  void theOfferChangesNothingUntilItIsTakenAndIsThereOnce() {
+    openWithLink("[[file:notes/walk.org]] and [[file:notes/other.org]]", "");
+    Map<Path, String> before = files.disk();
+    followFirstLink();
+    awaitOffer("notes/walk.org");
+    followFirstLink();
+    HeadlessFx.run(() -> note.editor().moveTo(note.editor().text().indexOf("other") + 1));
+    note.run(CommandId.FOLLOW_LINK);
+    awaitOffer("notes/other.org");
+    assertEquals(1, note.banners().size());
+    HeadlessFx.run(() ->
+        note.window.banners().lookupAll(".icon-button").stream()
+            .map(Button.class::cast)
+            .forEach(Button::fire));
+    HeadlessFx.waitUntil("closed", () -> note.banners().isEmpty());
+    assertEquals(before, files.disk());
+    assertEquals(Optional.of(note.file), NoteWindow.fx(() -> note.workbench.notes().file()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[[file:walk.org]]",
+        "[[file:notes/walk.txt]]",
+        "[[file:notes/none/walk.org]]",
+        "[[file:notes/.org]]",
+        "[[file:notes]]",
+        "[[file:../notes/walk.org]]",
+        "[[file:notes/known.org::*Nothing]]",
+        "[[id:none]]",
+      })
+  void whatWouldBeNoNoteIsToldAsBefore(String link) {
+    openWithLink(link, "");
+    Map<Path, String> before = files.disk();
+    followFirstLink();
+    HeadlessFx.waitUntil(
+        "told",
+        () -> note.control().lookup(".editor-prompt") instanceof Label label && label.isVisible());
+    assertTrue(note.banners().isEmpty());
+    assertEquals(before, files.disk());
+  }
+
+  @Test
+  void aFileThatCameMeanwhileIsNotWrittenOverByTheOffer() {
+    openWithLink("[[file:notes/walk.org]]", "");
+    followFirstLink();
+    awaitOffer("notes/walk.org");
+    files.write("notes/walk.org", "mine\n");
+    note.press("notes.offer.create");
+    note.awaitSaid("write.reason.file-exists");
+    assertEquals("mine\n", files.read(path("notes/walk.org")));
+    assertEquals(Optional.of(note.file), NoteWindow.fx(() -> note.workbench.notes().file()));
+  }
+
+  @Test
+  void aDryRunMakesNoNoteOfALink() {
+    openWithLink("[[file:notes/walk.org]]", "[safety]\ndry_run = true\n");
+    Map<Path, String> before = files.disk();
+    followFirstLink();
+    awaitOffer("notes/walk.org");
+    note.press("notes.offer.create");
+    note.awaitSaid("write.dry-run.title");
+    assertEquals(before, files.disk());
+  }
+
+  /** The directory of a kind may be made, after the question of New Note. */
+  @Test
+  void aLinkIntoTheFolderOfAKindMakesANoteOfThisKind() {
+    openWithLink("[[file:notes/walks/long/dam.org][Dam]]", KINDS);
+    followFirstLink();
+    awaitOffer("notes/walks/long/dam.org");
+    note.press("notes.offer.create");
+    awaitQuestion("notes/walks/long");
+    note.press("notes.folder.yes");
+    Path dam = path("notes/walks/long/dam.org");
+    awaitEdited(dam);
+    assertEquals(ID + "#+title: To dam\n* Birds\n", files.read(dam));
   }
 }

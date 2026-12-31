@@ -1,6 +1,9 @@
 package orgami.app.shell;
 
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
@@ -41,6 +44,8 @@ import orgami.engine.links.LinkWriter;
 import orgami.engine.links.LinkWriter.Written;
 import orgami.engine.links.Resolution;
 import orgami.engine.links.Resolution.Found;
+import orgami.engine.notes.Notes;
+import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.orgcore.inline.InlineParser;
 import orgami.orgcore.inline.Link;
@@ -82,6 +87,7 @@ final class LinkActions implements LinkCommands {
   private final Background.Slot following;
   private final Background.Slot writing;
   private LinkOpener opener = LinkOpener.NONE;
+  private BiConsumer<Path, Optional<String>> onMissingNote = (_, _) -> {};
   private Supplier<UUID> identifiers = UUID::randomUUID;
 
   /**
@@ -113,6 +119,16 @@ final class LinkActions implements LinkCommands {
     opener = value;
   }
 
+  /**
+   * Sets what is done when a link names a note that is not there, in place of saying why it leads
+   * nowhere.
+   *
+   * @param action gets the file, and the text that the link shows if it can be a title
+   */
+  void setOnMissingNote(BiConsumer<Path, Optional<String>> action) {
+    onMissingNote = action;
+  }
+
   /** What the links of the files lead to. */
   WorkspaceLinks workspace() {
     return links;
@@ -141,12 +157,59 @@ final class LinkActions implements LinkCommands {
    * Where a link leads.
    *
    * @param other the file that was taken for the one that the link names
+   * @param missing the note that the link names, if it could be made
    */
   private record Followed(
-      Resolution resolution, Optional<Path> other, Optional<Attached> attached) {
+      Resolution resolution,
+      Optional<Path> other,
+      Optional<Attached> attached,
+      Optional<Path> missing) {
     Followed(Resolution resolution, Optional<Path> other) {
-      this(resolution, other, Optional.empty());
+      this(resolution, other, Optional.empty(), Optional.empty());
     }
+  }
+
+  /**
+   * Returns the file of a link that leads nowhere if it would be a note: nothing is there, and it
+   * is in a folder of notes that exists or that New Note may make. In the background.
+   */
+  private static Optional<Path> missingNote(Resolution resolution, SessionState state) {
+    if (!(resolution instanceof Resolution.Unresolved(var reason, Optional<Path> path))
+        || reason != Resolution.Unresolved.Reason.NOT_A_WORKSPACE_FILE) {
+      return Optional.empty();
+    }
+    List<Path> folders = Notes.folders(state.content().roots(), state.preferences().notes());
+    return path.filter(file -> folders.stream().anyMatch(file.getParent()::startsWith))
+        .filter(file -> file.getFileName().toString().matches("(?s).+\\.org"))
+        .filter(file -> Files.notExists(file, LinkOption.NOFOLLOW_LINKS))
+        .filter(file ->
+            Files.isDirectory(file.getParent())
+                || isNamed(file.getParent(), folders, state.preferences().notes()));
+  }
+
+  /** Whether the preferences name a folder for new notes: orgami makes no other one. */
+  private static boolean isNamed(Path folder, List<Path> folders, NotePreferences preferences) {
+    return folders.contains(folder)
+        || preferences.kinds().stream()
+            .anyMatch(kind ->
+                folders.stream()
+                    .anyMatch(root -> {
+                      try {
+                        return Notes.folder(root, kind).equals(folder);
+                      } catch (InvalidPathException e) {
+                        return false;
+                      }
+                    }));
+  }
+
+  /** What a link shows, unless it has more than words: a title would have its markup. */
+  private static Optional<String> shown(LinkText link) {
+    return link.link()
+        .description()
+        .map(span -> SourceText.of(link.source().text(span)))
+        .filter(text -> InlineParser.all(text, new Span(0, text.length())).isEmpty())
+        .map(text -> text.text().strip().replaceAll("\\s+", " "))
+        .filter(text -> !text.isEmpty());
   }
 
   /**
@@ -198,12 +261,18 @@ final class LinkActions implements LinkCommands {
     return new Followed(
         new Resolution.External(ATTACHMENT, name),
         Optional.empty(),
-        Optional.of(new Attached(place, look)));
+        Optional.of(new Attached(place, look)),
+        Optional.empty());
   }
 
   @Override
   public void follow(Passage passage, String typed, LinkText link, Consumer<String> tell) {
     follow(passage, typed, link, tell, goTo);
+  }
+
+  /** Does the same for a link of a text that is only looked at: nothing is offered. */
+  void followOnly(Passage passage, LinkText link, Consumer<String> tell) {
+    follow(passage, passage.text(), link, tell, goTo, false);
   }
 
   /**
@@ -217,23 +286,45 @@ final class LinkActions implements LinkCommands {
       LinkText link,
       Consumer<String> tell,
       BiConsumer<Found, String> destination) {
-    Preferences preferences = state().preferences();
-    AttachedFile rule = AttachedFile.of(state());
+    follow(passage, typed, link, tell, destination, true);
+  }
+
+  /**
+   * @param offers whether to offer a note that is not there
+   */
+  private void follow(
+      Passage passage,
+      String typed,
+      LinkText link,
+      Consumer<String> tell,
+      BiConsumer<Found, String> destination,
+      boolean offers) {
+    SessionState now = state();
+    Preferences preferences = now.preferences();
+    AttachedFile rule = AttachedFile.of(now);
     LinkedFiles files =
-        new LinkedFiles(
-            state().content().roots(), session.home(), preferences.attach().directory());
+        new LinkedFiles(now.content().roots(), session.home(), preferences.attach().directory());
     links.ask(
         following,
-        state().content(),
-        resolver ->
-            followed(
-                passage.text().equals(typed)
-                    ? resolver
-                    : resolver.with(passage.with(typed, preferences)),
-                files,
-                rule,
-                passage,
-                link),
+        now.content(),
+        resolver -> {
+          Followed found =
+              followed(
+                  passage.text().equals(typed)
+                      ? resolver
+                      : resolver.with(passage.with(typed, preferences)),
+                  files,
+                  rule,
+                  passage,
+                  link);
+          return offers
+              ? new Followed(
+                  found.resolution(),
+                  found.other(),
+                  found.attached(),
+                  missingNote(found.resolution(), now))
+              : found;
+        },
         followed -> {
           switch (followed.resolution()) {
             case Found place ->
@@ -248,7 +339,12 @@ final class LinkActions implements LinkCommands {
                     .attached()
                     .ifPresentOrElse(
                         file -> openFile(file, path, tell), () -> open(type, path, tell));
-            case Resolution.Unresolved unresolved -> tell.accept(reason(unresolved));
+            case Resolution.Unresolved unresolved ->
+                followed
+                    .missing()
+                    .ifPresentOrElse(
+                        file -> onMissingNote.accept(file, shown(link)),
+                        () -> tell.accept(reason(unresolved)));
           }
         },
         failed(tell));

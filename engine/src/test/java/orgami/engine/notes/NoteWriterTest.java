@@ -565,4 +565,52 @@ class NoteWriterTest {
                     Files.file(root.resolve(text.getKey()).toString(), "", text.getValue())))
             .toList());
   }
+
+  private static NewNote.Planned ofLink(String preferences, Path file, String... shown) {
+    return assertInstanceOf(
+        NewNote.Planned.class,
+        writer(preferences)
+            .ofLink(
+                file,
+                Optional.of(shown).filter(all -> all.length > 0).map(all -> all[0]),
+                List.of(FOLDER),
+                DAY));
+  }
+
+  /** Records are equal: the file and the text are those of {@link NoteWriter#note}. */
+  @Test
+  void theNoteOfALinkIsTheOneOfItsTitleOrElseOfItsName() {
+    Path walk = FOLDER.resolve("the-old-dam.org");
+    assertEquals(note("", "The old dam"), ofLink("", walk, "The old dam"));
+    assertEquals(note("", "the-old-dam"), ofLink("", walk, "There"));
+    assertEquals(note("", "the-old-dam"), ofLink("", walk));
+  }
+
+  /** New Note makes no such name; the link must lead to its file all the same. */
+  @Test
+  void theNoteOfALinkHasTheNameOfTheLink() {
+    Path file = FOLDER.resolve("Old Dam.org");
+    NewNote.Planned made = ofLink("", file, "Old dam");
+    assertEquals(file, made.file());
+    assertEquals(DRAWER + "#+title: Old Dam\n", made.operation().text());
+    assertEquals(
+        new NewNote.Refused(Refusal.NAME_NOT_PORTABLE),
+        writer("").ofLink(FOLDER.resolve("con.org"), Optional.empty(), List.of(FOLDER), DAY));
+  }
+
+  @Test
+  void theNoteOfALinkIsOfTheKindOfItsFolder() {
+    String kind =
+        "[[notes.kind]]\nname = \"Walk\"\ndirectory = \"walks\"\n"
+            + "file_name = \"{yyyy}-{slug}.org\"\ntemplate = [\"#+title: To {title}\"]\n";
+    Path walks = FOLDER.resolve("walks");
+    assertEquals(
+        DRAWER + "#+title: To Dam\n",
+        ofLink(kind, walks.resolve("2024-dam.org"), "Dam").operation().text());
+    assertEquals(
+        DRAWER + "#+title: To dam\n", ofLink(kind, walks.resolve("dam.org")).operation().text());
+    // Below a folder of notes that is of no kind.
+    assertEquals(
+        DRAWER + "#+title: dam\n", ofLink(kind, FOLDER.resolve("far/dam.org")).operation().text());
+  }
 }

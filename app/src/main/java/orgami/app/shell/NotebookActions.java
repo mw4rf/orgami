@@ -62,6 +62,10 @@ import orgami.store.WriteResult;
 final class NotebookActions {
   private static final Log LOG = Log.of(NotebookActions.class);
 
+  /** One for every link: the note of the link that was followed last is the one that is offered. */
+  private static final Banner.Subject OFFER =
+      new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), "offer");
+
   /** Opens notes in the editor, once what is typed there is saved. */
   interface Opener {
     void open(Path file);
@@ -118,6 +122,7 @@ final class NotebookActions {
     this.messages = messages;
     this.actions = actions;
     this.links = links;
+    links.setOnMissingNote(this::offer);
     this.opener = opener;
     this.background = background;
     this.planning = background.slot();
@@ -288,11 +293,7 @@ final class NotebookActions {
                         : kinds.get(note.kind()),
                     folders.get(note.folder()),
                     opener::open,
-                    text -> {
-                      if (!text.isEmpty()) {
-                        refuse(text);
-                      }
-                    })),
+                    this::refuseIfTold)),
         answer ->
             new NewNoteSheet(
                 messages,
@@ -317,20 +318,58 @@ final class NotebookActions {
     SessionState now = state();
     plan(
         () -> writer(now).note(title, kind, folder, now.content().files().keySet(), now.today()),
-        planned -> {
-          switch (planned) {
-            case NewNote.Planned(Path file, var operation) ->
-                write(
-                    file,
-                    operation,
-                    true,
-                    now.today(),
-                    () -> then.accept(file),
-                    () -> refused.accept(""));
-            case NewNote.Refused(var reason) ->
-                refused.accept(messages.text("notes.refused", reason(reason)));
-          }
-        });
+        planned -> make(planned, now.today(), then, refused));
+  }
+
+  private void make(
+      NewNote planned, LocalDate today, Consumer<Path> then, Consumer<String> refused) {
+    switch (planned) {
+      case NewNote.Planned(Path file, var operation) ->
+          write(file, operation, true, today, () -> then.accept(file), () -> refused.accept(""));
+      case NewNote.Refused(var reason) ->
+          refused.accept(messages.text("notes.refused", reason(reason)));
+    }
+  }
+
+  /**
+   * @param text empty if there is nothing more to say
+   */
+  private void refuseIfTold(String text) {
+    if (!text.isEmpty()) {
+      refuse(text);
+    }
+  }
+
+  /**
+   * Says that a link leads to a note that is not there, and offers to make it.
+   *
+   * @param shown what the link shows
+   */
+  private void offer(Path file, Optional<String> shown) {
+    window
+        .banners()
+        .show(
+            new Banner(
+                Banner.Tone.INFORMATION,
+                OFFER,
+                messages.text("notes.offer", FileNames.of(state().content().roots(), file)),
+                "",
+                List.of(
+                    new Banner.Action(
+                        messages.text("notes.offer.create"), () -> createOfLink(file, shown)))));
+  }
+
+  /** Makes the note that a link names as New Note makes one, and opens it as this does. */
+  private void createOfLink(Path file, Optional<String> shown) {
+    SessionState now = state();
+    if (now.content().files().containsKey(file)) {
+      // It was made since the offer.
+      opener.open(file);
+      return;
+    }
+    plan(
+        () -> writer(now).ofLink(file, shown, folders(now), now.today()),
+        planned -> make(planned, now.today(), opener::open, this::refuseIfTold));
   }
 
   /**

@@ -40,6 +40,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.WikiPage;
+import orgami.app.model.Banner;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarModel.Row;
@@ -53,6 +54,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.store.WritePolicy;
 
 /** The page of the tab Wiki in the window (plan/UI.md §3, Wiki). */
 @ExtendWith(HeadlessFx.class)
@@ -832,5 +834,96 @@ class WikiPageTest {
     awaitPage();
     Snapshots.save(
         "wiki-" + (int) width + "-" + language.name().toLowerCase(Locale.ROOT) + "-none", scene);
+  }
+
+  // --- A link to a note that is not there --------------------------------------
+
+  private void take(String key) {
+    String name = messages.text(key);
+    HeadlessFx.waitUntil("button", () -> fx(() -> button(name).isPresent()));
+    HeadlessFx.run(() -> button(name).orElseThrow().fire());
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private Optional<Button> button(String name) {
+    return window.banners().lookupAll(".button").stream()
+        .map(Button.class::cast)
+        .filter(one -> name.equals(one.getText()))
+        .findFirst();
+  }
+
+  @Test
+  void aLinkOfThePageMakesTheNoteThatIsNotThere() {
+    writeNotes();
+    files.write("notes/plan.org", "#+title: Plan\nAsk [[file:hedge.org][Hedge]] first.\n");
+    open(1000, 700, "");
+    run(CommandId.SHOW_WIKI);
+    awaitPage();
+    Path plan = files.root().resolve("notes/plan.org");
+    Path hedge = files.root().resolve("notes/hedge.org");
+    choose(plan);
+    followLink("Hedge");
+    HeadlessFx.waitUntil("offer", () -> fx(() -> window.banners().banners().size() == 1));
+    assertFalse(Files.exists(hedge));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("wiki-offer", scene);
+    take("notes.offer.create");
+    awaitEditor();
+    assertEquals("Wiki", tab());
+    assertEquals("#+title: Hedge\n", files.read(hedge));
+    type(KeyCode.ESCAPE);
+    awaitShown(hedge);
+    run(CommandId.GO_BACK);
+    awaitShown(plan);
+    followLink("Hedge");
+    awaitShown(hedge);
+    assertFalse(isEditing());
+  }
+
+  @Test
+  void aLinkOfTheJournalMakesTheNoteThatIsNotThere() {
+    files.write("days/2026-12-02.org", "Ice on [[file:../notes/pool.org][the pool]].\n");
+    writeNotes();
+    open(1000, 700, "[notes.daily]\ndirectory = \"days\"\n");
+    HeadlessFx.waitUntil(
+        "text", () -> fx(() -> workbench.journalView().lookup(".page-run") != null));
+    HeadlessFx.click(
+        scene,
+        () ->
+            workbench.journalView().lookupAll(".page-run").stream()
+                .filter(node -> node instanceof Text run && run.getText().contains("the pool"))
+                .findFirst()
+                .orElseThrow());
+    take("notes.offer.create");
+    awaitEditor();
+    assertEquals("Wiki", tab());
+    assertEquals("#+title: pool\n", files.read(files.root().resolve("notes/pool.org")));
+  }
+
+  /** The folder cannot be written: the gate says no, as to New Note. */
+  @Test
+  void aRefusalIsToldAndMakesNothing() {
+    writeNotes();
+    files.write("notes/plan.org", "Ask [[file:hedge.org][Hedge]] first.\n");
+    files.policy =
+        _ ->
+            (_, _) ->
+                new WritePolicy.Answer.Refuse(
+                    List.of(new WritePolicy.Reason("test.refusal", "", Optional.empty())));
+    open(1000, 700, "");
+    run(CommandId.SHOW_WIKI);
+    awaitPage();
+    choose(files.root().resolve("notes/plan.org"));
+    Map<Path, String> before = files.disk();
+    followLink("Hedge");
+    take("notes.offer.create");
+    HeadlessFx.waitUntil(
+        "refusal",
+        () ->
+            fx(() ->
+                window.banners().banners().stream()
+                    .anyMatch(one -> one.tone() == Banner.Tone.REFUSAL)));
+    assertEquals(before, files.disk());
+    assertFalse(isEditing());
   }
 }

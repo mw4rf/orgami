@@ -107,21 +107,74 @@ public final class NoteWriter {
     if (obstacle.isPresent()) {
       return new NewNote.Refused(obstacle.get());
     }
-    String slug = name(stripped, preferences.notes().slugSeparator());
+    Path file;
+    try {
+      file = file(Notes.folder(folder, kind), fileName(stripped, kind, today), taken);
+    } catch (InvalidPathException e) {
+      return new NewNote.Refused(Refusal.NAME_NOT_PORTABLE);
+    }
+    return planned(file, kind, stripped, today);
+  }
+
+  /**
+   * @param title as {@link #obstacle} lets it pass
+   */
+  private String fileName(String title, NotePreferences.Kind kind, LocalDate today) {
+    String slug = name(title, preferences.notes().slugSeparator());
     String made = named(kind.fileName(), slug, today);
     // A reserved word that the user wrote is not changed, and refused below.
     boolean ofUser =
         PortableName.problem(named(kind.fileName(), UNNAMED, today))
             .filter(problem -> problem.reason() == PortableName.Reason.RESERVED)
             .isPresent();
-    String name = ofUser ? made : PortableName.withoutDevice(made);
-    Path file;
+    return ofUser ? made : PortableName.withoutDevice(made);
+  }
+
+  /**
+   * Plans the note that a link names and that is not there. It has the text that {@link #note}
+   * makes of its title in that folder, for the first kind whose notes are there or else for no
+   * kind, and the name that the link gives, also if {@link #note} makes another one of the title.
+   *
+   * @param file in one of {@link Notes#folders}; its name ends with {@code .org}
+   * @param shown what the link shows, which is the title if a new note of this title has the name
+   *     of the file; else the title is this name without its extension
+   * @param folders those of {@link Notes#folders}
+   */
+  public NewNote ofLink(
+      Path file, Optional<String> shown, Collection<Path> folders, LocalDate today) {
+    Path folder = file.getParent();
+    NotePreferences.Kind plain = preferences.notes().plain();
+    NotePreferences.Kind kind =
+        Stream.concat(Stream.of(plain), preferences.notes().kinds().stream())
+            .filter(one -> folders.stream().anyMatch(known -> isFolderOf(one, known, folder)))
+            .findFirst()
+            .orElse(plain);
+    String fileName = file.getFileName().toString();
+    String name =
+        fileName.endsWith(EXTENSION)
+            ? fileName.substring(0, fileName.length() - EXTENSION.length())
+            : fileName;
+    String title =
+        shown
+            .map(String::strip)
+            .filter(one -> obstacle(one).isEmpty())
+            .filter(one -> fileName(one, kind, today).equals(fileName))
+            .orElseGet(name::strip);
+    return obstacle(title)
+        .<NewNote>map(NewNote.Refused::new)
+        .orElseGet(() -> planned(file, kind, title, today));
+  }
+
+  private static boolean isFolderOf(NotePreferences.Kind kind, Path folder, Path wanted) {
     try {
-      file = file(Notes.folder(folder, kind), name, taken);
+      return Notes.folder(folder, kind).equals(wanted);
     } catch (InvalidPathException e) {
-      return new NewNote.Refused(Refusal.NAME_NOT_PORTABLE);
+      return false;
     }
-    return switch (create(file, kind.template(), today, stripped)) {
+  }
+
+  private NewNote planned(Path file, NotePreferences.Kind kind, String title, LocalDate today) {
+    return switch (create(file, kind.template(), today, title)) {
       case Text.Made(CreateFile operation) -> new NewNote.Planned(file, operation);
       case Text.Refused(Refusal reason) -> new NewNote.Refused(reason);
     };

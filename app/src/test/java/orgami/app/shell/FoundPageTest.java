@@ -47,6 +47,7 @@ import orgami.app.journal.FoundRow;
 import orgami.app.journal.JournalPage;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.SearchKind;
+import orgami.app.model.Banner;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.AccessibilityAudit;
@@ -580,6 +581,30 @@ class FoundPageTest {
     assertTrue(fx(() -> field().isFocused()));
     assertEquals("file:pond", fx(() -> field().getText()));
     assertEquals(before, onDisk());
+  }
+
+  /** The preview is only read: a link to a note that is not there says so, and makes none. */
+  @Test
+  void aLinkOfThePreviewOffersNoNote() {
+    withPond();
+    files.write("ask.org", "* Quince tree\nAsk [[file:notes/hedge.org][Hedge]] first.\n");
+    open(1000, 700);
+    write("quince");
+    awaitPreview();
+    HeadlessFx.click(
+        scene,
+        () ->
+            page().node().lookupAll(".found-preview .page-run").stream()
+                .filter(node -> node instanceof Text run && run.getText().contains("Hedge"))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.waitUntil("told", () -> fx(() -> window.banners().banners().size() == 1));
+    Banner told = fx(() -> window.banners().banners().getFirst());
+    assertEquals(List.of(), told.actions());
+    assertEquals(
+        messages.text(
+            "editor.link.not-a-workspace-file.named", files.root().resolve("notes/hedge.org")),
+        told.title());
   }
 
   private static boolean isIn(Node node, Node one) {

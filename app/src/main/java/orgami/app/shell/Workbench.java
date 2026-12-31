@@ -3447,9 +3447,8 @@ public final class Workbench {
             .entry()
             .map(entry -> Passage.section(new SelectedEntry(entry)))
             .orElseGet(() -> Passage.beforeFirstHeadline(row.file()));
-    links.follow(
+    links.followOnly(
         passage,
-        passage.text(),
         new LinkText(wanted.source(), wanted.link(), "", TextPoint.START, TextPoint.START),
         this::tellOfLink);
   }
