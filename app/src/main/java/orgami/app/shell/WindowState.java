@@ -8,6 +8,7 @@ import java.util.Set;
 import javafx.geometry.Rectangle2D;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
+import orgami.app.history.Received;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrders;
 import orgami.app.model.TagFilter;
@@ -33,6 +34,7 @@ import orgami.engine.preferences.RefilePreferences;
  * @param calendar what the user has made larger or smaller in the calendar
  * @param refiled the headings that entries were moved under last, the latest first, if the
  *     preferences want them kept
+ * @param received what other machines brought: identifiers of commits only
  */
 public record WindowState(
     double width,
@@ -51,7 +53,8 @@ public record WindowState(
     Optional<StripFrame> strip,
     ColumnWidths columns,
     CalendarSizes calendar,
-    List<CapturePlace> refiled) {
+    List<CapturePlace> refiled,
+    Received received) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -179,6 +182,46 @@ public record WindowState(
         List.of());
   }
 
+  /** Makes the state of a window to which no other machine has brought anything. */
+  public WindowState(
+      double width,
+      double height,
+      Optional<Position> position,
+      boolean fullScreen,
+      PaneLayout panes,
+      Set<String> sidebarGroups,
+      Optional<Shown> shown,
+      List<CapturePlace> captured,
+      boolean closedEntries,
+      boolean systemEvents,
+      SidebarOrders sidebarOrders,
+      boolean entriesColumn,
+      TagFilter tags,
+      Optional<StripFrame> strip,
+      ColumnWidths columns,
+      CalendarSizes calendar,
+      List<CapturePlace> refiled) {
+    this(
+        width,
+        height,
+        position,
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown,
+        captured,
+        closedEntries,
+        systemEvents,
+        sidebarOrders,
+        entriesColumn,
+        tags,
+        strip,
+        columns,
+        calendar,
+        refiled,
+        Received.NONE);
+  }
+
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
 
@@ -247,7 +290,8 @@ public record WindowState(
         strip,
         columns,
         calendar,
-        refiled);
+        refiled,
+        received);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */

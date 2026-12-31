@@ -132,6 +132,7 @@ public enum CommandId {
   SHOW_BACKUPS(""),
   // Where Command is Control, the plain key is one of the text
   SHOW_HISTORY("Cmd-Y", "Cmd-Shift-Y"),
+  SHOW_CHANGES(""),
   NEW_NOTE_HERE(""),
   NEW_FOLDER(""),
   RENAME_FILE(""),
@@ -201,6 +202,7 @@ public enum CommandId {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
       case CHECK_CONNECTION, CREATE_REPOSITORY -> true;
+      case SHOW_CHANGES -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
       case LINK_TO_NOTE, NEW_NOTE, SHOW_DAY_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
       default -> false;
@@ -337,6 +339,7 @@ public enum CommandId {
           SHOW_DIAGNOSTICS,
           SHOW_LAST_CHANGE,
           SHOW_HISTORY,
+          SHOW_CHANGES,
           REVEAL_FILE,
           PIN,
           UNPIN,

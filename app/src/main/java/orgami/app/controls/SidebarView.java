@@ -94,6 +94,10 @@ public final class SidebarView extends VBox {
 
   private Set<Key> chosen = Set.of();
   private Set<String> leftOut = Set.of();
+
+  /** The files with news. */
+  private Set<Path> news = Set.of();
+
   private final ReadOnlyObjectWrapper<Optional<Key>> current =
       new ReadOnlyObjectWrapper<>(this, "current", Optional.empty());
 
@@ -277,6 +281,32 @@ public final class SidebarView extends VBox {
     if (rename != null) {
       rename.goOn();
     }
+  }
+
+  /**
+   * Marks the files that another machine changed, and the closed folders that such a file is in.
+   */
+  public void setNews(Set<Path> files) {
+    if (!files.equals(news)) {
+      news = Set.copyOf(files);
+      list.refresh();
+    }
+  }
+
+  private boolean hasNews(Row row) {
+    return switch (row.key()) {
+      case SidebarItem.Note(Path path) -> news.contains(path);
+      case OrgFile(Path path, _) -> news.contains(path);
+      case SidebarItem.Pinned(KeptPlaces.Place place) -> news.contains(place.file());
+      case SidebarItem.Recent(KeptPlaces.Place place) -> news.contains(place.file());
+      case NoteFolder(Path path) -> isOver(row, path);
+      case SidebarItem.Directory(Path path) -> isOver(row, path);
+      default -> false;
+    };
+  }
+
+  private boolean isOver(Row row, Path folder) {
+    return !row.open() && news.stream().anyMatch(file -> file.startsWith(folder));
   }
 
   /** A tag is chosen wherever it is. */
@@ -772,7 +802,11 @@ public final class SidebarView extends VBox {
 
     private final Node excluded = Icon.REMOVE.node();
 
-    private final HBox line = new HBox(margin, disclosure, name, taken, excluded, count, order);
+    /** A diamond; what it says is in the text of the line. */
+    private final Region fresh = new Region();
+
+    private final HBox line =
+        new HBox(margin, disclosure, name, fresh, taken, excluded, count, order);
 
     Cell() {
       getStyleClass().add("sidebar-row");
@@ -783,6 +817,7 @@ public final class SidebarView extends VBox {
       HBox.setHgrow(name, Priority.ALWAYS);
       count.getStyleClass().add("sidebar-count");
       count.setMinWidth(Region.USE_PREF_SIZE);
+      fresh.getStyleClass().add("news-mark");
       taken.getStyleClass().add("mark-chosen");
       excluded.getStyleClass().add("mark-left-out");
       setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -861,6 +896,7 @@ public final class SidebarView extends VBox {
         orderTip.setText(messages.text(matched ? "sidebar.tags.menu" : "sort.menu"));
         order.setAccessibleText(orderTip.getText());
       }
+      show(fresh, shown && hasNews(row));
       show(taken, shown && row.key() instanceof Tag && isChosen(row));
       show(excluded, shown && isLeftOut(row));
       pseudoClassStateChanged(LEFT_OUT, shown && isLeftOut(row));
@@ -900,6 +936,9 @@ public final class SidebarView extends VBox {
                       : "",
                   ordered ? messages.text("sidebar.ordered") : "",
                   matched ? messages.text("sidebar.tags.ordered") : "",
+                  hasNews(row)
+                      ? messages.text(row.expandable() ? "changes.mark.folder" : "changes.mark")
+                      : "",
                   isLeftOut(row) ? messages.text("sidebar.left-out") : "",
                   isChosen(row) ? messages.text("sidebar.chosen") : "")
               .stream()

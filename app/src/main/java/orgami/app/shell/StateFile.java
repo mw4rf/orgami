@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
+import orgami.app.history.Received;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrder;
 import orgami.app.model.SidebarOrders;
@@ -94,6 +95,10 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
 
   private static final PreferencePath REFILED = PreferencePath.of("refile", "recent");
+
+  // Identifiers of commits, and nothing else about what they have
+  private static final PreferencePath EXCHANGE = PreferencePath.of("changes", "last_exchange");
+  private static final PreferencePath UNOPENED = PreferencePath.of("changes", "unopened");
 
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
   private static final PreferencePath WAITING = PreferencePath.of("reminders", "waiting");
@@ -176,7 +181,12 @@ final class StateFile implements AutoCloseable {
             size(document, PANEL_HEIGHT),
             size(document, HOURS_ZOOM).orElse(defaults.calendar().hours()),
             size(document, LINES_ZOOM).orElse(defaults.calendar().lines())),
-        places(document, REFILED));
+        places(document, REFILED),
+        new Received(
+            text(document, EXCHANGE).flatMap(Received.Range::read),
+            texts(document, UNOPENED).stream()
+                .flatMap(text -> Received.Range.read(text).stream())
+                .toList()));
   }
 
   private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
@@ -508,7 +518,18 @@ final class StateFile implements AutoCloseable {
       after = set(after, TAGS_MATCH, state.tags().any() ? ANY : "all");
     }
     after = withPlaces(after, CAPTURED, state.captured());
-    return withPlaces(after, REFILED, state.refiled());
+    after = withPlaces(after, REFILED, state.refiled());
+    return withReceived(after, state.received());
+  }
+
+  private static StateDocument withReceived(StateDocument document, Received received) {
+    StateDocument after = document;
+    if (received.last().isPresent()) {
+      after = set(after, EXCHANGE, received.last().get().text());
+    }
+    return received.unopened().isEmpty() && after.value(UNOPENED).isEmpty()
+        ? after
+        : set(after, UNOPENED, received.unopened().stream().map(Received.Range::text).toList());
   }
 
   private static StateDocument withPlaces(

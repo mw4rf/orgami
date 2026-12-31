@@ -22,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
+import orgami.app.history.Received;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrder;
 import orgami.app.model.SidebarOrders;
@@ -130,6 +131,70 @@ class StateFileTest {
     assertEquals(moved, open(NEVER).read());
     save(STATE);
     assertEquals(List.of(), open(NEVER).read().refiled());
+  }
+
+  private static WindowState with(Received received) {
+    return new WindowState(
+        STATE.width(),
+        STATE.height(),
+        STATE.position(),
+        STATE.fullScreen(),
+        STATE.panes(),
+        STATE.sidebarGroups(),
+        STATE.shown(),
+        STATE.captured(),
+        STATE.closedEntries(),
+        STATE.systemEvents(),
+        STATE.sidebarOrders(),
+        STATE.entriesColumn(),
+        STATE.tags(),
+        STATE.strip(),
+        STATE.columns(),
+        STATE.calendar(),
+        STATE.refiled(),
+        received);
+  }
+
+  /** Two identifiers for an exchange, whatever the exchange brought. */
+  @Test
+  void whatWasReceivedIsKeptByTheIdentifiersOfCommitsAlone() throws IOException {
+    save(STATE);
+    assertFalse(Files.readString(file()).contains("[changes]"), "nothing was exchanged");
+
+    String one = "1".repeat(40);
+    String two = "2".repeat(40);
+    String three = "3".repeat(40);
+    Received.Range first = new Received.Range(one, two);
+    Received.Range second = new Received.Range(two, three);
+    WindowState received = with(new Received(Optional.of(second), List.of(first, second)));
+    save(received);
+    assertEquals(received, open(NEVER).read());
+    String text = Files.readString(file());
+    String table = text.substring(text.indexOf("[changes]"));
+    table =
+        table.substring(0, table.indexOf("\n[", 1) < 0 ? table.length() : table.indexOf("\n[", 1));
+    assertEquals(
+        "changes last_exchange unopened",
+        table.replaceAll("[0-9a-f]{40} [0-9a-f]{40}", "").replaceAll("[^a-z_]+", " ").strip());
+
+    WindowState opened = with(new Received(Optional.of(second), List.of()));
+    save(opened);
+    assertEquals(opened, open(NEVER).read());
+  }
+
+  @Test
+  void whatIsNoIdentifierIsNotReceived() throws IOException {
+    write(
+        "[changes]\nlast_exchange = \"notes/a.org b\"\nunopened = [\"x\", \""
+            + "a".repeat(40)
+            + " "
+            + "b".repeat(40)
+            + "\", \""
+            + "a".repeat(40)
+            + "\"]\n");
+    assertEquals(
+        new Received(Optional.empty(), List.of(new Received.Range("a".repeat(40), "b".repeat(40)))),
+        open(NEVER).read().received());
   }
 
   @Test

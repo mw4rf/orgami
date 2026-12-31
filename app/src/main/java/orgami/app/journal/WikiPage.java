@@ -114,6 +114,7 @@ public final class WikiPage extends Region implements PaneHost {
         .addAll(
             create,
             textButton(commands.get(CommandId.SHOW_LINK_MAP)),
+            textButton(commands.get(CommandId.SHOW_CHANGES)),
             between,
             iconButton(commands.get(CommandId.GO_BACK), Icon.BACK),
             iconButton(commands.get(CommandId.GO_FORWARD), Icon.FORWARD));

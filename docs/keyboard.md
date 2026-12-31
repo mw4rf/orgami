@@ -152,6 +152,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show Last Change | none | `show-last-change` |
 | Show Backups | none | `show-backups` |
 | Show History | `Cmd-Y` | `show-history` |
+| Show Changes | none | `show-changes` |
 | Pin in the Sidebar | none | `pin` |
 | Unpin from the Sidebar | none | `unpin` |
 | Move Pinned Up | none | `move-pin-up` |
