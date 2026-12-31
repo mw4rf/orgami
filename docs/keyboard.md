@@ -137,6 +137,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show the Small Month | none | `show-small-month` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
+| Back | none | `place-back` |
+| Forward | none | `place-forward` |
 | Open Today’s Note | none | `open-daily-note` |
 | Add to Today’s Note… | none | `add-to-daily-note` |
 | Open This Week’s Note | none | `open-weekly-note` |
@@ -325,6 +327,9 @@ Show the Small Month opens a month beside the week, to go to any day. Go to Date
 every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
 field, Enter goes there, and Escape changes nothing.
 
+Back and Forward go through the days that you have seen here, however you came to them. They have no
+shortcut at first. You can give them one in the preferences, or run them from the command palette.
+
 | Key | Effect |
 |---|---|
 | Left, Right | In the week: another day |
@@ -355,7 +360,8 @@ it and to what mentions it.
 | Shift-F10, or the menu key | In the notes: the menu of the line |
 | Escape | In the field or in the notes: empty the field. In the text: save, and go back to reading |
 
-Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that you have read here.
+Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that you have read here,
+and so do Back and Forward.
 
 ## Elsewhere in the window
 

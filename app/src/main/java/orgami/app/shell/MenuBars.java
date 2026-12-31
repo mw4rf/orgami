@@ -135,7 +135,9 @@ final class MenuBars {
                 CommandId.GO_TO_DATE,
                 CommandId.SHOW_SMALL_MONTH,
                 CommandId.GO_BACK,
-                CommandId.GO_FORWARD),
+                CommandId.GO_FORWARD,
+                CommandId.PLACE_BACK,
+                CommandId.PLACE_FORWARD),
             List.of(
                 CommandId.OPEN_DAILY_NOTE,
                 CommandId.ADD_TO_DAILY_NOTE,
