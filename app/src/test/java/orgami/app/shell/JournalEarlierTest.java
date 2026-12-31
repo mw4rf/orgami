@@ -309,12 +309,24 @@ class JournalEarlierTest {
     }
   }
 
+  /**
+   * Whether the files are these; a write under way, whose temporary file comes and goes, is not
+   * yet.
+   */
+  private boolean onDisk(Map<Path, String> wanted) {
+    try {
+      return texts().equals(wanted);
+    } catch (UncheckedIOException e) {
+      return false;
+    }
+  }
+
   private String read(String name) {
     return files.read(files.root().resolve(name));
   }
 
   private void awaitDisk(Map<Path, String> wanted) {
-    HeadlessFx.waitUntil("files", () -> texts().equals(wanted));
+    HeadlessFx.waitUntil("files", () -> onDisk(wanted));
     HeadlessFx.waitUntil("idle", () -> !disabled(CommandId.CAPTURE));
     awaitPage();
   }

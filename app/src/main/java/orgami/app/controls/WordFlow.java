@@ -10,7 +10,7 @@ import javafx.scene.layout.Region;
  * pane takes the width of the pane, and its text takes several lines, so that it makes nothing
  * wider that it is in.
  */
-public final class WordFlow extends FlowPane {
+public class WordFlow extends FlowPane {
   public WordFlow(Node... words) {
     super(words);
   }

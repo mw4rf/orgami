@@ -45,6 +45,8 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.NewIdentifiers;
 import orgami.engine.index.PlainText;
+import orgami.engine.journal.DayProperties;
+import orgami.engine.journal.DayProperties.Change;
 import orgami.engine.links.LinkCompletion.Candidate;
 import orgami.engine.links.LinkCompletion.Kind;
 import orgami.engine.notes.DailyNote;
@@ -202,11 +204,15 @@ final class NotebookActions {
     return session.stateProperty().get();
   }
 
+  private NewIdentifiers identifiers(SessionState state) {
+    return new NewIdentifiers(identifiers, state.preferences().ids(), state.content().index());
+  }
+
   /** Says what a new note is made of; on any thread. */
   NoteWriter writer(SessionState state) {
     return new NoteWriter(
         state.preferences(),
-        new NewIdentifiers(identifiers, state.preferences().ids(), state.content().index()),
+        identifiers(state),
         LocalDateTime.now(session.clock()),
         DateWords.names(messages));
   }
@@ -354,7 +360,7 @@ final class NotebookActions {
   /**
    * @param text empty if there is nothing more to say
    */
-  private void refuseIfTold(String text) {
+  void refuseIfTold(String text) {
     if (!text.isEmpty()) {
       refuse(text);
     }
@@ -1060,6 +1066,77 @@ final class NotebookActions {
         .outline(file)
         .map(outline -> writer.entry(line, day, outline.file().settings().keywords()))
         .orElseGet(() -> writer.entry(line, day));
+  }
+
+  // --- The properties of a day -----------------------------------------------
+
+  private DayProperties dayProperties(SessionState state, Supplier<String> ids) {
+    return new DayProperties(
+        state.preferences(),
+        ids,
+        LocalDateTime.now(session.clock()),
+        DateWords.names(messages),
+        state.content().index(),
+        state.content().roots());
+  }
+
+  /**
+   * Returns the properties that the preferences want at the head of a day. It may be called on any
+   * thread, and writes nothing.
+   */
+  List<DayProperties.Value> properties(LocalDate day, SessionState state) {
+    // Nothing is made of the plan of a note, so its identifier is never seen.
+    return dayProperties(state, () -> "none")
+        .of(day, state.preferences().notes().daily().properties());
+  }
+
+  /**
+   * Gives a property of a day a value, or removes it. A day without a note gets its note with the
+   * property in it, in one write. Changes and lines that come meanwhile wait for it.
+   *
+   * @param done runs once, whether it is written or not; the user knows why if it is not
+   */
+  void setProperty(LocalDate day, String name, Optional<String> value, Runnable done) {
+    entries.add(() -> changeProperty(day, name, value, () -> endLine(_ -> done.run(), true)));
+    if (entries.size() == 1) {
+      entries.peek().run();
+    }
+  }
+
+  private void changeProperty(LocalDate day, String name, Optional<String> value, Runnable done) {
+    SessionState now = state();
+    if (now.content().roots().isEmpty()) {
+      done.run();
+      return;
+    }
+    adding.submit(
+        () -> {
+          DayProperties days = dayProperties(now, identifiers(now));
+          return value.isPresent() ? days.set(day, name, value.get()) : days.remove(day, name);
+        },
+        change -> {
+          switch (change.orElse(null)) {
+            case Change.OfFile(Path file, Operation operation) ->
+                write(file, operation, false, day, done, done);
+            case Change.InNewFile(Path file, Operation operation) ->
+                write(file, operation, true, day, done, done);
+            case Change.OfHeading(EntryInfo heading, Operation operation) ->
+                actions.submit(
+                    orgami.app.write.Change.of(new SelectedEntry(heading), operation),
+                    _ -> done.run());
+            case Change.Refused(var reason) -> {
+              refuse(reason(reason));
+              done.run();
+            }
+            case Change.Unneeded() -> done.run();
+            // The preferences have changed meanwhile.
+            case null -> done.run();
+          }
+        },
+        failure -> {
+          tellNotPlanned(failure);
+          done.run();
+        });
   }
 
   // --- Links to notes --------------------------------------------------------

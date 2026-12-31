@@ -1236,7 +1236,8 @@ public final class JournalPage extends Region implements PaneHost {
         && hours.isReady()
         && (shown.get().isPresent() || failed)
         && marker.isReady()
-        && pane.isReady();
+        && pane.isReady()
+        && (note == null || note.isReady());
   }
 
   @Override
@@ -1247,7 +1248,8 @@ public final class JournalPage extends Region implements PaneHost {
         || pane.hasFailed()
         || days.hasFailed()
         || under.hasFailed()
-        || periods.hasFailed();
+        || periods.hasFailed()
+        || note != null && note.hasFailed();
   }
 
   // --- The hours of the day ----------------------------------------------------

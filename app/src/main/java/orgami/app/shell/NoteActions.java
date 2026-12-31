@@ -764,6 +764,16 @@ final class NoteActions {
     }
   }
 
+  /**
+   * Has what is typed in its file before something else is written there. The text stays open.
+   *
+   * @param done runs once, at once if there is nothing to save; it gets whether the text is in the
+   *     file, and what is still to be told if it is not
+   */
+  void saveBefore(BiConsumer<Boolean, String> done) {
+    saveFor(done);
+  }
+
   /** Saves for something of the editor that goes on afterwards. */
   private void saveFor(BiConsumer<Boolean, String> done) {
     if (isBusy()) {

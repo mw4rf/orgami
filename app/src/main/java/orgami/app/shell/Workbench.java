@@ -1050,6 +1050,16 @@ public final class Workbench {
     journalLines.addPlace(journalHours.place(changes, actions));
     window.journalHoursProperty().subscribe(this::showHasHours);
     journalPage.hasScheduleProperty().subscribe(this::showHasHours);
+    new JournalProperties(
+        journalPage,
+        journalNote,
+        background,
+        messages,
+        commands,
+        notebook,
+        session,
+        new JournalProperties.Surroundings(
+            this::leavePane, notes::saveBefore, inJournal, ready, window.journalLevelProperty()));
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,

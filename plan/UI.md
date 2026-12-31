@@ -352,6 +352,17 @@ and the one above disagree, this one holds.
   - **Earlier notes** (today only): the open tasks without a date left in the notes of
     earlier days. Its action, Carry Over, moves them to the note of today (a refile; one
     step for Undo); a line has the same action for itself.
+    As built (M14-T15): each line has the day of its note; it is a line like any other
+    (a box marks it done in its own note; scheduled, it leaves the part). Carry Over at
+    the head moves the tasks listed, after a sheet that names them and says from how
+    many days they come; To the Note of Today on the open line moves one, with what it
+    contains, at once. The command Carry Over Open Tasks… (`carry-over-open-tasks`,
+    menu Entry, and the menu of the note on today) takes every task of the earlier
+    notes; disabled, it says why. Tasks in files that cannot be written stay, and the
+    sheet names those files. A folder of the note that is missing under a root that
+    exists (a new month) is created first, as for a new note, and stays; a missing root
+    hides the part. The band and the panel of the Agenda list the part too. The action
+    of a part goes under its name when both do not fit on one line.
   - **Habits**: the habits of the day with their graph (M10-T17).
   - **Done**: what was closed that day, what was clocked that day with its length, the
     changes of state and the notes taken that day (`ui.journal.done`). On a past day it
@@ -396,6 +407,16 @@ and the one above disagree, this one holds.
   line, the **properties of the day**: each name of
   `notes.daily.properties` with its value, or a dash; a click opens the editor of its type
   (§6 of `CONFIG.md`), and the value is written as a property of the note.
+  As built (M14-T16): the line is `journal.NoteProperties`; each value is one Tab stop,
+  after the links and the menu of the head and before the text; a click, Enter or Space
+  opens the editor of the inspector (`controls.PropertyEditor`) in its place. Enter or
+  leaving the field writes, Escape gives up, an empty field or None in a list removes
+  the property. A `read_only` property and a uuid are text only; a dry run or a file
+  that cannot be written disables the values with the reason. The text being written is
+  saved and left first. The line wraps, is absent when the list is empty or the daily
+  notes are off, and is on the level Day only: neither All nor the Agenda has it. Edit
+  the Properties of the Day (`edit-day-properties`, menu Entry) puts the keyboard on
+  the first value that can be changed.
 - **The note**, written where it is read (DEC-048). A day without a note shows its
   template, pale, and the caret: looking creates nothing; the first character typed, a
   first entry added or a first property set creates the file from the template, as the day
