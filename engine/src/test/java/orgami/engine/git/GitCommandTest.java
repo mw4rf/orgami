@@ -43,6 +43,9 @@ class GitCommandTest {
         "merge origin/main",
         "merge --abort",
         "merge --no-edit --hard",
+        "read-tree -u 1234",
+        "read-tree --reset 1234",
+        "read-tree -m 1234 5678",
         "config user.name me",
         "remote remove origin"
       })
@@ -60,6 +63,14 @@ class GitCommandTest {
     assertEquals(GitCommand.REMOTE, of("remote"));
     assertEquals(GitCommand.MERGE, of("merge", "--ff-only", "1234"));
     assertEquals(GitCommand.PUSH, of("push", "--porcelain"));
+  }
+
+  @Test
+  void onlyTheCommandsOfAnIndexNeedOneOfTheirOwn() {
+    assertEquals(
+        List.of(GitCommand.READ_TREE, GitCommand.UPDATE_INDEX, GitCommand.WRITE_TREE),
+        java.util.Arrays.stream(GitCommand.values()).filter(GitCommand::needsOwnIndex).toList());
+    assertEquals(GitCommand.READ_TREE, of("read-tree", "1234"));
   }
 
   @Test

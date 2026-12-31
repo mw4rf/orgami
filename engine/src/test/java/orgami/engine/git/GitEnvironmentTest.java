@@ -233,6 +233,34 @@ class GitEnvironmentTest {
     assertThrows(IllegalArgumentException.class, () -> git.withIndex(Path.of("own")));
   }
 
+  @Test
+  void theIndexOfTheRepositoryIsNeverReadIntoOrWrittenFrom() throws Exception {
+    Repositories repositories = new Repositories(directory);
+    Path index = repositories.here.resolve(".git/index");
+    byte[] before = Files.readAllBytes(index);
+    GitProcess git = new GitProcess(repositories::startAny, repositories.here);
+    String blob = git.run(LIMIT, List.of("rev-parse", "HEAD:readme.txt")).output().strip();
+
+    for (List<String> command :
+        List.of(
+            List.of("read-tree", "HEAD"),
+            List.of("update-index", "--add", "--cacheinfo", "100644," + blob + ",new.org"),
+            List.of("write-tree"))) {
+      assertThrows(IllegalArgumentException.class, () -> git.run(LIMIT, command));
+      assertThrows(IllegalArgumentException.class, () -> git.runBytes(LIMIT, command));
+      assertThrows(IllegalArgumentException.class, () -> git.start(command));
+    }
+    assertEquals(List.of(), differences(before, Files.readAllBytes(index)));
+  }
+
+  @Test
+  void noShellIsAskedOnWindowsNorBelowATerminal() {
+    assertEquals(Source.SHELL, GitEnvironment.inForce(Source.SHELL, false, false));
+    assertEquals(Source.INHERIT, GitEnvironment.inForce(Source.SHELL, true, false));
+    assertEquals(Source.INHERIT, GitEnvironment.inForce(Source.SHELL, false, true));
+    assertEquals(Source.INHERIT, GitEnvironment.inForce(Source.INHERIT, false, false));
+  }
+
   private static List<Integer> differences(byte[] before, byte[] after) {
     int at = Arrays.mismatch(before, after);
     return at < 0 ? List.of() : List.of(at);

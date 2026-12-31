@@ -120,10 +120,19 @@ public final class GitEnvironment {
    */
   public GitEnvironment(Source source, Optional<Path> executable) {
     this(
-        File.separatorChar == '\\' ? Source.INHERIT : source,
+        inForce(source, File.separatorChar == '\\', System.getenv("TERM") != null),
         executable,
         Optional.ofNullable(System.getenv("SHELL")),
         LIMIT);
+  }
+
+  /**
+   * Where the environment comes from on this machine. No shell is asked on Windows, nor when orgami
+   * was itself started from a terminal: it then has the environment of a shell already, and an
+   * interactive shell started below a terminal can take that terminal for itself.
+   */
+  static Source inForce(Source asked, boolean windows, boolean terminal) {
+    return windows || terminal ? Source.INHERIT : asked;
   }
 
   /** For the tests, which never start the shell of the user. */

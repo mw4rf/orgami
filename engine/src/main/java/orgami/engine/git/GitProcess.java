@@ -253,7 +253,9 @@ public final class GitProcess {
   }
 
   private Process launch(List<String> arguments) throws GitException {
-    GitCommand.of(arguments);
+    if (GitCommand.of(arguments).needsOwnIndex() && index.isEmpty()) {
+      throw new IllegalArgumentException("not on the index of the repository");
+    }
     List<String> command = new ArrayList<>(List.of(environment.word(), "--no-pager"));
     command.addAll(arguments);
     ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());

@@ -50,6 +50,16 @@ public enum GitCommand {
   private static final Set<GitCommand> CHANGING =
       Set.of(INIT, ADD, COMMIT, FETCH, MERGE, PULL, PUSH);
 
+  /**
+   * The commands that read or write an index. They run only on an index of orgami's own ({@link
+   * GitProcess#withIndex}): on the index of the repository they would replace what the user has
+   * staged.
+   */
+  private static final Set<GitCommand> ON_OWN_INDEX = Set.of(READ_TREE, UPDATE_INDEX, WRITE_TREE);
+
+  /** With them {@code read-tree} writes working files, or merges into what is checked out. */
+  private static final Set<String> READ_TREE_REFUSED = Set.of("-u", "--reset", "-m");
+
   /** Before the name of the command. Others could name another repository. */
   private static final Set<String> GLOBAL_OPTIONS =
       Set.of("--no-optional-locks", "--literal-pathspecs");
@@ -66,6 +76,11 @@ public enum GitCommand {
   /** The name that git knows it by. */
   public String word() {
     return word;
+  }
+
+  /** Whether the command may run only on an index of orgami's own, never on the repository's. */
+  public boolean needsOwnIndex() {
+    return ON_OWN_INDEX.contains(this);
   }
 
   /**
@@ -104,6 +119,7 @@ public enum GitCommand {
         switch (this) {
           case CONFIG -> rest.stream().anyMatch(word -> word.matches("--get(-all|-regexp)?"));
           case REMOTE -> rest.isEmpty();
+          case READ_TREE -> rest.stream().noneMatch(READ_TREE_REFUSED::contains);
           case MERGE -> rest.contains("--ff-only") || rest.contains("--no-edit");
           // "+main" forces, ":main" deletes.
           case PUSH ->
