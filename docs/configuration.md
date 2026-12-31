@@ -550,7 +550,7 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `git.sync` | `"auto"` or `"manual"`, `"auto"` | When versions are received and sent. `"auto"`: at the start, from time to time and after each version. `"manual"`: by Sync only |
 | `git.fetch_minutes` | 0 or a whole number from 5 to 1440, `15` | How many minutes there are between two looks at the remote. `0`: only at the start and after a version |
 | `git.quit_seconds` | whole number from 0 to 60, `8` | How many seconds quitting waits for the last version to be sent. What was not sent leaves the next time |
-| `git.pull` | true or false, `true` | A synchronisation begins with `git pull`. Without it, a push is refused as long as the remote has commits that you do not have |
+| `git.pull` | true or false, `true` | A synchronisation receives with `git fetch` and merges what came. Without it, a push is refused as long as the remote has commits that you do not have |
 | `git.push` | true or false, `true` | It ends with `git push`. Without it, the commits stay on this computer |
 | `git.commit_message` | text, `"{summary}"` | The message of the commits. It can have `{summary}` for what changed, in numbers and never with a title, `{yyyy}`, `{MM}`, `{dd}`, `{HH}` and `{mm}` for the date and the time, `{count}` for the number of files and `{host}` for the name of this computer. `{{` and `}}` are braces |
 | `history.backups` | true or false, `true` | The copies that orgami keeps before each change are among the versions of a note |

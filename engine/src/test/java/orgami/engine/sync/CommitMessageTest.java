@@ -26,7 +26,6 @@ class CommitMessageTest {
   @Test
   void theDefaultIsAnUpdateWhenTheWritesAreNotKnown() {
     CommitMessage message = message(GitPreferences.DEFAULTS.commitMessage(), Optional::empty);
-    assertEquals("update", message.of(3));
     assertEquals("update", message.of(List.of(FILE)));
   }
 
@@ -38,7 +37,6 @@ class CommitMessageTest {
     assertEquals(
         "herons 09:05: 1 state, 1 changed elsewhere (2)",
         message.of(List.of(FILE, Path.of("/org/b.org"))));
-    assertEquals("herons 09:05: update (3)", message.of(3));
   }
 
   @Test

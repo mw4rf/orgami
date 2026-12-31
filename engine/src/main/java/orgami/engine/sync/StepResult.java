@@ -12,8 +12,10 @@ public sealed interface StepResult {
    * The step did something.
    *
    * @param count for {@code STATUS}, {@code ADD} and {@code COMMIT} the files of the workspace that
-   *     are changed, added and committed; for {@code PULL} all the files that changed; for {@code
-   *     PUSH} the references of the remote that moved
+   *     are changed, added and committed; for {@code FETCH} the commits that were not here; for
+   *     {@code REHEARSE} and {@code MERGE} all the files that the merge would change and has
+   *     changed; for {@code PUSH} the references of the remote that moved. 0 for a commit that only
+   *     marks a version
    */
   record Done(SyncStep step, int count) implements StepResult {
     public Done {

@@ -57,7 +57,7 @@ public final class GitProcess {
   /** The first of the pauses, each twice as long, after which a refused removal is tried again. */
   private static final Duration RETRY = Duration.ofMillis(50);
 
-  /** The commands whose lock may be removed. No other one: a pull may leave more than a lock. */
+  /** The commands whose lock may be removed. No other one: a merge may leave more than a lock. */
   private static final Set<GitCommand> LOCKING = Set.of(GitCommand.ADD, GitCommand.COMMIT);
 
   /** The commands that reach a remote or may sign: no other one can have something to ask. */
@@ -68,7 +68,6 @@ public final class GitProcess {
           GitCommand.FETCH,
           GitCommand.LS_REMOTE,
           GitCommand.MERGE,
-          GitCommand.PULL,
           GitCommand.PUSH);
 
   /** A program that git leaves behind, the master of ssh for example, may keep the pipes open. */
@@ -322,7 +321,7 @@ public final class GitProcess {
       errors.awaitEnd(end);
     } catch (InterruptedException e) {
       // The caller sets the interruption again when the run is over: it still has to look at
-      // what the pull did.
+      // what the merge did.
       stop(process, own);
       throw new GitException(GitException.Kind.INTERRUPTED);
     }

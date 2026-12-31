@@ -41,30 +41,18 @@ public record CommitMessage(
    * @param files those that the commit has, links resolved
    */
   String of(Collection<Path> files) {
-    return filled(
-        files.size(),
-        () ->
-            writes.get().map(them -> CommitSummary.of(them, files)).orElse(CommitSummary.UNKNOWN));
-  }
-
-  /**
-   * The message where only the number of the files is known.
-   *
-   * @param files how many files the commit has
-   */
-  String of(int files) {
-    return filled(files, () -> CommitSummary.UNKNOWN);
-  }
-
-  private String filled(int files, Supplier<String> summary) {
     LocalDateTime at = now.get();
     return Placeholders.fill(
         text,
         word ->
             switch (word) {
-              case "count" -> Integer.toString(files);
+              case "count" -> Integer.toString(files.size());
               case "host" -> host.get();
-              case "summary" -> summary.get();
+              case "summary" ->
+                  writes
+                      .get()
+                      .map(them -> CommitSummary.of(them, files))
+                      .orElse(CommitSummary.UNKNOWN);
               default -> Placeholders.ofTime(word, at.toLocalDate(), at);
             });
   }

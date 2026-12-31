@@ -49,7 +49,19 @@ class GitCommandTest {
         "push origin :main",
         "merge origin/main",
         "merge --abort",
+        "merge --no-edit",
+        "merge --no-edit origin/main",
         "merge --no-edit --hard",
+        "merge --ff-only",
+        "merge --ff-only --no-edit origin/main",
+        "merge --ff-only --no-ff origin/main",
+        "merge --ff-only --autostash origin/main",
+        "merge --ff-only --squash origin/main",
+        "merge --ff-only --abort",
+        "merge --ff-only one two",
+        "pull",
+        "pull --ff-only",
+        "--no-optional-locks pull",
         "read-tree -u 1234",
         "read-tree --reset 1234",
         "read-tree -m 1234 5678",
@@ -82,6 +94,16 @@ class GitCommandTest {
     assertEquals(GitCommand.CONFIG, of("config", "-z", "--get-regexp", "^remote"));
     assertEquals(GitCommand.REMOTE, of("remote"));
     assertEquals(GitCommand.MERGE, of("merge", "--ff-only", "1234"));
+    assertEquals(
+        GitCommand.MERGE,
+        of(
+            "merge",
+            "--ff-only",
+            "--no-autostash",
+            "--no-squash",
+            "--no-overwrite-ignore",
+            "--no-stat",
+            "1234"));
     assertEquals(GitCommand.PUSH, of("push", "--porcelain"));
   }
 

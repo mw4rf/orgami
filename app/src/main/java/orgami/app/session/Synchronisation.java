@@ -206,7 +206,8 @@ final class Synchronisation {
 
     private void end() {
       if (current != null) {
-        durations.put(current, Duration.ofNanos(System.nanoTime() - since));
+        // A step comes again when somebody else has pushed in between.
+        durations.merge(current, Duration.ofNanos(System.nanoTime() - since), Duration::plus);
         current = null;
       }
     }

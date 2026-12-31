@@ -110,10 +110,19 @@ public final class SyncLogSheet extends VBox {
   }
 
   private void addFiles(VBox box, SyncResult result) {
-    List<Path> files = result.conflictedFiles();
-    if (!files.isEmpty()) {
-      box.getChildren().add(label(messages.text("sync.log.conflicts"), "sync-detail"));
+    addNames(box, "sync.log.conflicts", result.conflictedFiles());
+    addNames(box, "sync.log.blocking", result.blockingFiles());
+    if (result.leftAlone() > 0) {
+      box.getChildren()
+          .add(label(messages.count("sync.log.left-alone", result.leftAlone()), "sync-detail"));
     }
+  }
+
+  private void addNames(VBox box, String title, List<Path> files) {
+    if (files.isEmpty()) {
+      return;
+    }
+    box.getChildren().add(label(messages.text(title), "sync-detail"));
     files.stream()
         .limit(MAX_NAMES)
         .forEach(file -> box.getChildren().add(label(file.toString(), "sync-message")));
@@ -122,10 +131,6 @@ public final class SyncLogSheet extends VBox {
           .add(
               label(
                   messages.count("sync.log.more-files", files.size() - MAX_NAMES), "sync-detail"));
-    }
-    if (result.leftAlone() > 0) {
-      box.getChildren()
-          .add(label(messages.count("sync.log.left-alone", result.leftAlone()), "sync-detail"));
     }
   }
 

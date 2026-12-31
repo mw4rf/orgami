@@ -34,7 +34,9 @@ public final class TestRepositories {
           "GIT_SEQUENCE_EDITOR",
           "SSH_ASKPASS",
           "ORGAMI_ASKPASS_SOCKET",
-          "ORGAMI_ASKPASS_WORD");
+          "ORGAMI_ASKPASS_WORD",
+          // Without it a command on an index of orgami's own would work on that of the clone.
+          "GIT_INDEX_FILE");
 
   private final Path directory;
   public final Path remote;
