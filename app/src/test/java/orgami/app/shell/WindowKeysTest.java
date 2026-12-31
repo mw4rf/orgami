@@ -38,6 +38,7 @@ import orgami.app.calendar.Period;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.ClockIndicator;
 import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
@@ -436,6 +437,14 @@ class WindowKeysTest {
       bar.setItems(List.of(InterfacePreferences.StatusItem.SYNC));
       assertEquals(all - 1, bar.getChildren().size());
       assertTrue(bar.getChildren().contains(sync));
+
+      ClockIndicator clock =
+          new ClockIndicator(messages, () -> TODAY.atTime(9, 40), _ -> {}, _ -> {});
+      bar.setClock(clock);
+      assertFalse(bar.getChildren().contains(clock));
+      bar.setItems(List.of(InterfacePreferences.StatusItem.CLOCK));
+      assertTrue(bar.getChildren().contains(clock));
+      assertFalse(bar.getChildren().contains(sync));
 
       // That a text is not in its file is said whatever is wanted.
       bar.setPaged(true);
