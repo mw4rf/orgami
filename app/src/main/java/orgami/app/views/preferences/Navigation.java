@@ -67,6 +67,11 @@ final class Navigation {
     String titleKey() {
       return isTop ? category.titleKey() : page.orElseThrow().titleKey();
     }
+
+    @Override
+    public String toString() {
+      return page.map(Page::id).orElseGet(category::id);
+    }
   }
 
   /** The glass, the insets and a little air. */

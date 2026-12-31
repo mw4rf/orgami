@@ -22,7 +22,6 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -41,6 +40,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.PreferencePages;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CalendarPage;
 import orgami.engine.preferences.InterfacePreferences.Layout;
@@ -175,13 +175,9 @@ class LayoutScenarioTest {
     HeadlessFx.waitUntil("preferences", () -> preferences().isPresent());
     Scene scene = fx(() -> preferences().orElseThrow().getScene());
     HeadlessFx.awaitLayout(scene);
-    ListView<?> panes = fx(() -> (ListView<?>) scene.lookup(".preference-navigation"));
     String name = messages.text("preferences.field.ui.layout");
-    for (int i = 0; i < panes.getItems().size() && layoutField(scene, name).isEmpty(); i++) {
-      int index = i;
-      HeadlessFx.run(() -> panes.getSelectionModel().select(index));
-      HeadlessFx.awaitLayout(scene);
-    }
+    HeadlessFx.run(() -> PreferencePages.show(scene, "appearance/layout"));
+    HeadlessFx.awaitLayout(scene);
     HeadlessFx.run(() -> choose(layoutField(scene, name).orElseThrow(), choice));
   }
 

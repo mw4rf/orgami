@@ -16,6 +16,7 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -150,6 +151,7 @@ class PreferencesSearchTest {
     assertSame(control("log.clock_into_drawer"), focus());
     assertInSight(control("log.clock_into_drawer"));
     assertTrue(HeadlessFx.call(() -> window.scroll().getVvalue()) > 0);
+    Snapshots.save("preferences-found", scene);
     // The row is marked as long as the keyboard is in it.
     assertEquals(1, foundRows());
     Control other = control("log.into_drawer");
@@ -281,6 +283,19 @@ class PreferencesSearchTest {
       }
     }
     throw new AssertionError(setting.key());
+  }
+
+  @Test
+  void theColumnIsAsWideAsTheUserWants() {
+    show(Language.ENGLISH);
+    double before = HeadlessFx.call(() -> window.navigation().node().getWidth());
+    assertEquals(230, before);
+    HeadlessFx.run(() -> scene.lookup(".pane-divider").requestFocus());
+    HeadlessFx.type(KeyCode.RIGHT);
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(HeadlessFx.call(() -> window.navigation().node().getWidth()) > before);
+    type("usual name");
+    Snapshots.save("preferences-search-explanation", scene);
   }
 
   // --- The filter ------------------------------------------------------------
@@ -470,5 +485,51 @@ class PreferencesSearchTest {
       }
     }
     assertTrue(explained > 20);
+  }
+
+  /** What the tooltips say, and the return to the default, which the button announces. */
+  @Test
+  void aRowSaysItsKeyItsDefaultAndWhenItApplies() {
+    files.preferences(
+        """
+        [agenda]
+        deadline_warning_days = 3
+        """);
+    show(Language.ENGLISH);
+    HeadlessFx.run(() -> window.select(Catalog.page("appearance/language")));
+    assertEquals(
+        1,
+        HeadlessFx.call(() ->
+            all(window.page())
+                .filter(node ->
+                    node instanceof Label label
+                        && label.getText().equals("Applies at the next start."))
+                .count()));
+    HeadlessFx.run(() -> window.select(Catalog.page("agenda/content")));
+    String key = "agenda.deadline_warning_days";
+    assertEquals(
+        "Key: agenda.deadline_warning_days\nIn Org: org-deadline-warning-days",
+        HeadlessFx.call(() ->
+            all(window.page())
+                .filter(node -> node.getStyleClass().contains("preference-name"))
+                .map(node -> (Label) node)
+                .filter(label ->
+                    label.getLabelFor() == window.editor(path(key)).orElseThrow().control())
+                .findFirst()
+                .orElseThrow()
+                .getTooltip()
+                .getText()));
+    Button reset =
+        HeadlessFx.call(() -> window.form(path(key)).resetButton(path(key)).orElseThrow());
+    assertEquals("Use the default (14)", reset.getTooltip().getText());
+    assertTrue(reset.isVisible());
+    HeadlessFx.run(() -> {
+      reset.requestFocus();
+      reset.fire();
+    });
+    HeadlessFx.waitUntil("written", window::isIdle);
+    assertFalse(files.read(files.preferencesFile()).contains("deadline_warning_days"));
+    assertFalse(reset.isVisible());
+    assertSame(control(key), focus());
   }
 }

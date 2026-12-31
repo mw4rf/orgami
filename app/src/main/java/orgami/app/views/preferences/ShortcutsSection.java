@@ -147,7 +147,7 @@ final class ShortcutsSection implements Section {
       lines.getChildren().add(row.node);
     }
     unknown.getStyleClass().add("preference-item");
-    box.getStyleClass().add("preference-form");
+    box.getStyleClass().add("preference-items");
     box.getChildren().setAll(hint, unknown, lines);
     refresh();
   }

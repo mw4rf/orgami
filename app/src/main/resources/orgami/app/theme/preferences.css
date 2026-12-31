@@ -145,7 +145,7 @@
 
 /* A section */
 .preference-block {
-    -fx-spacing: 4px;
+    -fx-spacing: 6px;
     -fx-padding: 14px 16px 14px 16px;
     -fx-max-width: 66em;
     -fx-background-color: -og-line, -og-surface;
@@ -155,6 +155,7 @@
 
 /* That of a page that has errors */
 .preference-title {
+    -fx-padding: 8px 0 0 0;
     -fx-font-size: 1.231em;
     -fx-font-weight: bold;
     -fx-text-fill: -og-text;

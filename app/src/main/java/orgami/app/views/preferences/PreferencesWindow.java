@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.InvalidationListener;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
@@ -152,10 +153,16 @@ public final class PreferencesWindow {
     scroll.setFitToWidth(true);
     scroll.getStyleClass().add("page-scroll");
 
-    scroll
-        .vvalueProperty()
-        .addListener(
-            (_, _, at) -> head.node().pseudoClassStateChanged(SCROLLED, at.doubleValue() > 0));
+    InvalidationListener moved =
+        _ ->
+            head.node()
+                .pseudoClassStateChanged(
+                    SCROLLED,
+                    scroll.getVvalue() > 0
+                        && page.getHeight() > scroll.getViewportBounds().getHeight());
+    scroll.vvalueProperty().addListener(moved);
+    scroll.viewportBoundsProperty().addListener(moved);
+    page.heightProperty().addListener(moved);
     nothing.getStyleClass().add("preference-text");
     nothing.setWrapText(true);
     results.node().setVisible(false);
