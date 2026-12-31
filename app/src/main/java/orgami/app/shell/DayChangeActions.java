@@ -62,14 +62,8 @@ final class DayChangeActions {
     this.reading = background.slot();
     this.part =
         new ChangedThatDay(background, messages, session::history, session.clock(), this::open);
-    // A run of git may have made a commit, or received some.
-    session
-        .syncProperty()
-        .addListener((_, before, after) -> {
-          if (before.running().isPresent() && after.running().isEmpty()) {
-            part.lookAgain();
-          }
-        });
+    // After a run of git the session publishes the files again, changed or not, and the page shows
+    // them: the part then looks for commits.
     // Another program may have made one meanwhile: that changes no file, so nothing says it.
     window
         .stage()

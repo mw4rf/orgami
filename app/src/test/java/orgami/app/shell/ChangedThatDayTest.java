@@ -124,7 +124,7 @@ class ChangedThatDayTest {
       List<String> command = List.copyOf(builder.command());
       commands.add(command);
       if (hangs && command.contains("log") && stuck.get() == null) {
-        stuck.set(repositories.startAny(builder.command("sleep", "50")));
+        stuck.set(repositories.startAny(builder.command("sleep", "600")));
         return stuck.get();
       }
       Process process = repositories.startAny(builder);
@@ -141,6 +141,7 @@ class ChangedThatDayTest {
     if (window != null) {
       HeadlessFx.run(window.stage()::hide);
     }
+    Optional.ofNullable(stuck.get()).ifPresent(Process::destroy);
     files.close();
     story.close();
   }
@@ -457,17 +458,14 @@ class ChangedThatDayTest {
               return repositories.startAny(builder);
             },
             new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)));
+    // It is there from the start: no file changes when it is committed.
+    VersionsStory.write(here, "agenda.org", "* DONE Buy seeds\n");
     open(
         CHANGES
             + "[git]\nenabled = true\npull = false\npush = false\nrepository = "
             + TestWorkspace.quoted(here)
             + "\n");
     assertFalse(isInSight());
-    Path agenda = here.resolve("agenda.org");
-    VersionsStory.write(here, "agenda.org", "* DONE Buy seeds\n");
-    files.refresh(session, agenda);
-    awaitPage();
-    assertFalse(isInSight(), "what is not committed is not there");
     run(CommandId.SYNC);
     HeadlessFx.waitUntil("the part", () -> part().isVisible());
     assertEquals(1, notes().size());
