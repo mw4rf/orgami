@@ -225,6 +225,8 @@ public enum CommandId {
   public boolean mayWrite() {
     return switch (this) {
       case CAPTURE, SAVE, UNDO, REDO, RENAME_TAG, MERGE_TAG, REMOVE_TAG, RENAME_KEYWORD -> true;
+      // It makes a repository in the folder and commits its files: not while the past is shown.
+      case CREATE_REPOSITORY -> true;
       case MARK_DONE,
           MARK_DONE_STOP_REPEATING,
           SCHEDULE,
@@ -353,7 +355,10 @@ public enum CommandId {
           MINIMIZE,
           FULL_SCREEN,
           COPY_DIAGNOSTICS,
-          ABOUT ->
+          ABOUT,
+          CHECK_CONNECTION,
+          GO_TO_DATE,
+          SHOW_SMALL_MONTH ->
           false;
     };
   }

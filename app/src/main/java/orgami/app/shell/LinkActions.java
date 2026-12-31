@@ -335,6 +335,11 @@ final class LinkActions implements LinkCommands {
           Passage passage, BooleanSupplier unsaved, String selected, LinkCommands.Place place) {
         place.leave("");
       }
+
+      @Override
+      public void goTo(LocalDate day) {
+        LinkActions.this.goTo(day);
+      }
     };
   }
 
