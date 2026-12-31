@@ -88,6 +88,8 @@ public final class EditorControl extends Region {
   private KeyTable keys = KeyTable.of(OperatingSystem.current());
   private Composition composition = Composition.NONE;
 
+  private Runnable onComposed = () -> {};
+
   /** Whether an input method has committed the start of what it still composes. */
   private boolean clauseCommitted;
 
@@ -1162,9 +1164,15 @@ public final class EditorControl extends Region {
         document.seal();
       }
       clauseCommitted = false;
+      onComposed.run();
     }
     showOrHideCaret();
     viewport.followCaret();
+  }
+
+  /** Sets what runs when an input method has finished, or given up, what it composed. */
+  public void setOnComposed(Runnable action) {
+    onComposed = action;
   }
 
   private static boolean isLong(String text) {
@@ -1172,8 +1180,13 @@ public final class EditorControl extends Region {
   }
 
   private void forgetComposition() {
+    boolean composing = isComposing();
     composition = Composition.NONE;
     clauseCommitted = false;
+    if (composing) {
+      // Not now: the text may be about to be replaced.
+      Platform.runLater(() -> onComposed.run());
+    }
   }
 
   /** Whether an input method has a text that is not committed yet. */

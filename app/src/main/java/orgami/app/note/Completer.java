@@ -3,11 +3,14 @@ package orgami.app.note;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import javafx.application.Platform;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.org.OrgMode;
+import orgami.app.editor.text.Mark;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
@@ -36,8 +39,12 @@ final class Completer {
     /** Returns what is open, if a character that is typed goes in it. */
     Optional<Passage> written();
 
-    /** Writes what a suggestion is for in a part of the text. */
-    void take(Selection typed, Suggestion chosen);
+    /**
+     * Has what a suggestion is for written in a part of the text, which may be typed after at once.
+     *
+     * @return what gets the suggestion, now or later; empty if there is none after all
+     */
+    Consumer<Optional<Suggestion>> take(Selection typed);
 
     /** Has a screen reader say something of the text; empty for nothing in particular. */
     void say(String words);
@@ -55,6 +62,7 @@ final class Completer {
   private final EditorControl control;
   private final OrgMode mode;
   private final StackPane overlay;
+  private final Background background;
   private final Background.Slot searching;
   private final List<CompletionSource> sources;
   private final Text text;
@@ -62,11 +70,14 @@ final class Completer {
   /** Null while there is no list. */
   private CompletionList list;
 
-  /** Where the link that the caret is in begins; null if it is in none. */
-  private TextPoint visited;
+  /** Where the link that the caret is in begins; null if it is in none. It follows the text. */
+  private Mark visited;
 
   /** Where the last link that was seen without a word began, or null: it was not one yet. */
-  private TextPoint begun;
+  private Mark begun;
+
+  /** What the list is for, or will be; null if there is none. */
+  private String asked;
 
   /** Whether a list may be open for it: no more once the user has closed it. */
   private boolean offered;
@@ -74,10 +85,11 @@ final class Completer {
   /** Whether the list is not the one of what is typed yet. */
   private boolean behind;
 
-  /** Whether a suggestion was asked for before the list was the one of what is typed. */
-  private boolean takes;
-
+  /** Whether what is typed is still to be looked at. */
   private boolean waiting;
+
+  /** Whether the text is being replaced, with the caret anywhere meanwhile. */
+  private boolean crossing;
 
   /** After a key of the list: the character that it types must not go in the text. */
   private boolean swallowTyped;
@@ -87,14 +99,15 @@ final class Completer {
       EditorControl control,
       OrgMode mode,
       StackPane overlay,
-      Background.Slot searching,
+      Background background,
       List<CompletionSource> sources,
       Text text) {
     this.messages = messages;
     this.control = control;
     this.mode = mode;
     this.overlay = overlay;
-    this.searching = searching;
+    this.background = background;
+    this.searching = background.slot();
     this.sources = List.copyOf(sources);
     this.text = text;
     control.selectionProperty().addListener((_, _, _) -> moved());
@@ -112,9 +125,9 @@ final class Completer {
    * at the line of the caret only, and nothing more is done unless a link begins there.
    */
   void moved() {
-    Optional<Unfinished> link = unfinished();
+    Optional<Unfinished> link = crossing ? Optional.empty() : unfinished();
     link.filter(one -> one.text().isEmpty() && !isClosedLater(one))
-        .ifPresent(one -> begun = one.range().start());
+        .ifPresent(one -> begun = marked(begun, one.range().start()));
     if (visited != null || link.isPresent()) {
       // The marks and the styles of the text may not have followed the change yet.
       if (!waiting) {
@@ -122,6 +135,55 @@ final class Completer {
         Platform.runLater(this::follow);
       }
     }
+    if (link.isEmpty() && !crossing) {
+      // Now: the next link may begin at the same place before anything else runs.
+      leave();
+    }
+  }
+
+  /** The caret is in no link. */
+  private void leave() {
+    visited = marked(visited, null);
+    begun = marked(begun, null);
+    close();
+  }
+
+  /** Returns a mark for a place, or null for none, instead of an earlier one. */
+  private Mark marked(Mark earlier, TextPoint place) {
+    if (earlier != null) {
+      control.document().release(earlier);
+    }
+    // What is written just before the link moves it.
+    return place == null ? null : control.document().mark(place, true);
+  }
+
+  private Optional<TextPoint> placeOf(Mark mark) {
+    return Optional.ofNullable(mark).map(control.document()::pointOf);
+  }
+
+  /** Another text is opened: nothing that is known of the links is about it. */
+  void forget() {
+    leave();
+  }
+
+  /**
+   * Has the text replaced by one that has what is typed too. The list stays, and so does what is
+   * known of the link at the caret.
+   *
+   * @param moved gives the place in the new text for one in the old text
+   */
+  void across(Runnable replacement, UnaryOperator<TextPoint> moved) {
+    Optional<TextPoint> link = placeOf(visited);
+    Optional<TextPoint> first = placeOf(begun);
+    crossing = true;
+    try {
+      replacement.run();
+    } finally {
+      crossing = false;
+    }
+    visited = marked(visited, link.map(moved).orElse(null));
+    begun = marked(begun, first.map(moved).orElse(null));
+    moved();
   }
 
   private Optional<Unfinished> unfinished() {
@@ -150,7 +212,11 @@ final class Completer {
   /** Whether the brackets are those of a link that is there, which the caret has come to. */
   private boolean isClosedLater(Unfinished link) {
     TextPoint after = link.range().end();
-    return control.document().line(after.line()).indexOf(CLOSING, after.column()) >= 0;
+    String line = control.document().line(after.line());
+    int closing = line.indexOf(CLOSING, after.column());
+    int next = line.indexOf(OPENING, after.column());
+    // Those after other opening brackets are of another link.
+    return closing >= 0 && (next < 0 || closing < next);
   }
 
   private void follow() {
@@ -158,41 +224,48 @@ final class Completer {
     Optional<Unfinished> link = unfinished();
     Optional<Passage> passage = text.written();
     if (link.isEmpty() || passage.isEmpty()) {
-      visited = null;
-      begun = null;
-      close();
+      leave();
       return;
     }
     TextPoint start = link.get().range().start();
-    if (!start.equals(visited)) {
-      visited = start;
+    if (!placeOf(visited).equals(Optional.of(start))) {
+      visited = marked(visited, start);
+      asked = null;
       offered =
-          (start.equals(begun) || mode.linkAt(control.selection().caret()).isEmpty())
+          (placeOf(begun).equals(Optional.of(start))
+                  || mode.linkAt(control.selection().caret()).isEmpty())
               && mode.takesLink(start, link.get().range().end());
     }
-    if (offered) {
-      search(passage.get(), link.get());
-    } else {
+    if (!offered) {
       close();
+    } else if (!link.get().text().equals(asked)) {
+      search(passage.get(), link.get().text());
     }
   }
 
-  private void search(Passage passage, Unfinished link) {
-    List<Search> searches =
-        sources.stream().map(source -> source.search(passage, link.text())).toList();
+  private void search(Passage passage, String typed) {
+    asked = typed;
     behind = true;
-    takes = false;
-    searching.submit(
+    find(searching, passage, typed, this::show);
+  }
+
+  /**
+   * @param then gets nothing if the suggestions could not be found
+   */
+  private void find(
+      Background.Slot slot, Passage passage, String typed, Consumer<List<Suggestion>> then) {
+    List<Search> searches = sources.stream().map(source -> source.search(passage, typed)).toList();
+    slot.submit(
         () -> {
           List<Suggestion> found = new ArrayList<>();
           searches.forEach(one -> found.addAll(one.find(LIMIT)));
           return found;
         },
-        this::show,
+        then,
         failure -> {
           // The message of an exception may hold a text of a file.
           LOG.error("The suggestions could not be found: {0}", LogValue.type(failure));
-          close();
+          then.accept(List.of());
         });
   }
 
@@ -213,9 +286,6 @@ final class Completer {
     }
     list.show(found);
     tell();
-    if (takes) {
-      take(list.selected());
-    }
   }
 
   private void tell() {
@@ -229,6 +299,7 @@ final class Completer {
   /** Closes the list. It opens again with the next key in the same link. */
   void close() {
     searching.cancel();
+    asked = null;
     behind = false;
     if (list != null) {
       list.close();
@@ -239,15 +310,39 @@ final class Completer {
 
   /** Closes the list for good, as far as the link at the caret is concerned. */
   void dismiss() {
-    visited = unfinished().map(link -> link.range().start()).orElse(null);
+    visited = marked(visited, unfinished().map(link -> link.range().start()).orElse(null));
     offered = false;
     close();
+  }
+
+  /** Does the same for a link that begins at a place, if the caret is in this one. */
+  void dismiss(TextPoint start) {
+    if (unfinished().filter(link -> link.range().start().equals(start)).isPresent()) {
+      dismiss();
+    }
   }
 
   private void take(Suggestion chosen) {
     Optional<Unfinished> link = unfinished();
     dismiss();
-    link.ifPresent(typed -> text.take(typed.range(), chosen));
+    link.ifPresent(typed -> text.take(typed.range()).accept(Optional.of(chosen)));
+  }
+
+  /** Takes the first suggestion for what is typed, whose list is not there yet. */
+  private void takeFirst() {
+    Optional<Unfinished> link = unfinished();
+    Optional<Passage> passage = text.written();
+    dismiss();
+    if (link.isEmpty() || passage.isEmpty()) {
+      return;
+    }
+    Consumer<Optional<Suggestion>> place = text.take(link.get().range());
+    // In a slot of its own: the list of the next link must not be the end of it.
+    find(
+        background.slot(),
+        passage.get(),
+        link.get().text(),
+        found -> place.accept(found.stream().findFirst()));
   }
 
   // --- The keys of the list, before those of the text --------------------------
@@ -266,8 +361,8 @@ final class Completer {
       case UP -> go(-1);
       case DOWN -> go(1);
       case ENTER, TAB -> {
-        if (behind) {
-          takes = true;
+        if (behind || waiting) {
+          takeFirst();
         } else {
           take(list.selected());
         }

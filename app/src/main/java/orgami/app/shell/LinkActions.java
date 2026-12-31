@@ -91,7 +91,6 @@ final class LinkActions implements LinkCommands {
   private final BiConsumer<Found, String> goTo;
   private final WorkspaceLinks links;
   private final Background.Slot following;
-  private final Background.Slot writing;
   private LinkOpener opener = LinkOpener.NONE;
   private BiConsumer<Path, Optional<String>> onMissingNote = (_, _) -> {};
   private BiConsumer<Path, String> onMissingName = (_, _) -> {};
@@ -119,7 +118,6 @@ final class LinkActions implements LinkCommands {
     this.goTo = goTo;
     this.links = new WorkspaceLinks(session.home(), () -> state().preferences().notes());
     this.following = background.slot();
-    this.writing = background.slot();
   }
 
   /** Sets what opens an address outside of orgami. */
@@ -643,7 +641,8 @@ final class LinkActions implements LinkCommands {
       Place place,
       Consumer<Passage> again) {
     links.ask(
-        writing,
+        // Its own slot: a link that is written next must not be the end of this one.
+        background.slot(),
         content,
         work,
         link -> {
