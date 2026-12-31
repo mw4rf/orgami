@@ -71,6 +71,8 @@ public final class NoteChanges {
   private final List<Added> added;
   private final List<Removed> removed;
   private final Summary summary;
+  private final TodoKeywords keywordsBefore;
+  private final TodoKeywords keywordsAfter;
 
   private NoteChanges(
       SourceText earlier,
@@ -78,14 +80,17 @@ public final class NoteChanges {
       EntryPairs pairs,
       List<ChangedEntry> entries,
       Ranges ranges,
-      Summary summary) {
+      TodoKeywords keywordsBefore,
+      TodoKeywords keywordsAfter) {
     this.earlier = earlier;
     this.later = later;
     this.pairs = pairs;
     this.entries = List.copyOf(entries);
     this.added = List.copyOf(ranges.added);
     this.removed = List.copyOf(ranges.removed);
-    this.summary = summary;
+    this.keywordsBefore = keywordsBefore;
+    this.keywordsAfter = keywordsAfter;
+    this.summary = summarise();
   }
 
   /**
@@ -113,11 +118,11 @@ public final class NoteChanges {
         pairs,
         entries,
         ranges,
-        summary(entries, earlier.settings().keywords(), later.settings().keywords()));
+        earlier.settings().keywords(),
+        later.settings().keywords());
   }
 
-  private static Summary summary(
-      List<ChangedEntry> entries, TodoKeywords before, TodoKeywords after) {
+  private Summary summarise() {
     int done = 0;
     int added = 0;
     int removed = 0;
@@ -129,13 +134,9 @@ public final class NoteChanges {
         case ChangedEntry.Added _ -> added++;
         case ChangedEntry.Removed _ -> removed++;
         case ChangedEntry.Changed changed -> {
+          done += isDone(changed) ? 1 : 0;
           for (EntryFact fact : changed.facts()) {
             switch (fact) {
-              case EntryFact.State(var from, var to) ->
-                  done +=
-                      to.filter(after::isDone).isPresent() && from.filter(before::isDone).isEmpty()
-                          ? 1
-                          : 0;
               case EntryFact.Moved _ -> moved++;
               case EntryFact.Planned(PlanningKeyword which, var _, var _) ->
                   dates += which == PlanningKeyword.CLOSED ? 0 : 1;
@@ -147,6 +148,16 @@ public final class NoteChanges {
       }
     }
     return new Summary(done, added, removed, moved, dates, passages);
+  }
+
+  /** Returns whether the state of an entry became a done state, as {@link #summary} counts it. */
+  public boolean isDone(ChangedEntry.Changed entry) {
+    return entry
+        .fact(EntryFact.State.class)
+        .filter(state ->
+            state.to().filter(keywordsAfter::isDone).isPresent()
+                && state.from().filter(keywordsBefore::isDone).isEmpty())
+        .isPresent();
   }
 
   /** Returns whether the two texts are equal. */
@@ -180,6 +191,11 @@ public final class NoteChanges {
   /** Returns which entries are the same in both versions, changed or not. */
   public EntryPairs pairs() {
     return pairs;
+  }
+
+  /** Returns the later text, which the entries of {@link EntryPairs#laterEntry} are in. */
+  public SourceText later() {
+    return later;
   }
 
   /** Returns the text of a passage. */
