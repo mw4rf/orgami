@@ -1,11 +1,13 @@
 package orgami.app.calendar;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import orgami.app.calendar.layout.DayPart;
 import orgami.app.calendar.layout.TimedOccurrence;
@@ -43,6 +45,7 @@ import orgami.engine.view.ViewResult;
  * @param days how many days, 1 to {@link #MAX_DAYS}
  * @param files those that contribute to calendars, in the order of the workspace
  * @param closed whether the entries closed on a day are there too, as the log of Emacs shows them
+ * @param hidden the days of the week that are left out
  */
 public record TimeGridRequest(
     LocalDate first,
@@ -52,11 +55,13 @@ public record TimeGridRequest(
     List<FileOutline> files,
     AgendaSource agenda,
     LocalDate today,
-    boolean closed) {
+    boolean closed,
+    Set<DayOfWeek> hidden) {
   public static final int MAX_DAYS = 7;
 
   public TimeGridRequest {
     files = List.copyOf(files);
+    hidden = Set.copyOf(hidden);
     if (days < 1 || days > MAX_DAYS) {
       throw new IllegalArgumentException(days + " days");
     }
@@ -71,12 +76,19 @@ public record TimeGridRequest(
       List<FileOutline> files,
       AgendaSource agenda,
       LocalDate today) {
-    this(first, days, filter, preferences, files, agenda, today, false);
+    this(first, days, filter, preferences, files, agenda, today, false, Set.of());
   }
 
   /** Asks for the same days with the entries closed on them, or without. */
   public TimeGridRequest withClosed(boolean value) {
-    return new TimeGridRequest(first, days, filter, preferences, files, agenda, today, value);
+    return new TimeGridRequest(
+        first, days, filter, preferences, files, agenda, today, value, hidden);
+  }
+
+  /** Asks for the same without some days of the week. */
+  public TimeGridRequest without(Set<DayOfWeek> daysOfWeek) {
+    return new TimeGridRequest(
+        first, days, filter, preferences, files, agenda, today, closed, daysOfWeek);
   }
 
   /** Asks for days of what a session has open. */
@@ -113,7 +125,12 @@ public record TimeGridRequest(
     for (int i = 0; i < reasons.size(); i++) {
       sorter.add(i, (EntryRow) list.items().get(i));
     }
-    return new TimeGridModel(sorter.days(), list, TimeGridModel.Hours.of(preferences), today);
+    return new TimeGridModel(
+        sorter.days(),
+        list,
+        TimeGridModel.Hours.of(preferences),
+        today,
+        preferences.calendar().shadedDays());
   }
 
   /** Describes the period only. */
@@ -150,9 +167,12 @@ public record TimeGridRequest(
       Comparator<GridItem> order =
           Comparator.comparing(GridItem::reason, CalendarItems.order(preferences));
       for (int i = 0; i < days; i++) {
+        LocalDate date = first.plusDays(i);
+        if (hidden.contains(date.getDayOfWeek())) {
+          continue;
+        }
         allDay.get(i).sort(order);
         deadlines.get(i).sort(order);
-        LocalDate date = first.plusDays(i);
         found.add(
             new GridDay(
                 date,

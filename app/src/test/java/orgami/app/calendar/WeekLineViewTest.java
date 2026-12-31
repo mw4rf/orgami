@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -340,7 +341,8 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
             files,
             WorkspaceAgenda.of(files, Preferences.DEFAULTS.agenda()),
             MONDAY,
-            true);
+            true,
+            Set.of());
     TimeGridModel closed =
         CompletableFuture.supplyAsync(
                 () -> request.evaluate(Messages.load(Language.ENGLISH), EntryColors.byCategory()))

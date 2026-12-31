@@ -1163,6 +1163,8 @@ final class PreferencesDecoder {
         in.whole("days_count", defaults.daysCount(), 2, 6),
         in.text("plan_query", defaults.planQuery(), TextRule.NOT_BLANK),
         in.flag("note_line", defaults.noteLine()),
+        weekendDays(in, defaults.weekendDays()),
+        in.flag("shade_weekends", defaults.shadeWeekends()),
         calendarHours(section(in, "hours")),
         calendarWeek(section(in, "week")),
         calendarMonth(section(in, "month")),
@@ -1170,6 +1172,25 @@ final class PreferencesDecoder {
         calendarYear(section(in, "year")),
         calendarEntries(section(in, "entries")),
         calendarGestures(section(in, "gestures")));
+  }
+
+  /** The name of a day of the week. */
+  private record DayWord(DayOfWeek day) implements PreferenceWord {
+    @Override
+    public String word() {
+      return day.name().toLowerCase(Locale.ROOT);
+    }
+  }
+
+  private static List<DayOfWeek> weekendDays(TableReader in, List<DayOfWeek> fallback) {
+    return in
+        .someOf(
+            "weekend_days",
+            fallback.stream().map(DayWord::new).toList(),
+            Stream.of(DayOfWeek.values()).map(DayWord::new).toArray(DayWord[]::new))
+        .stream()
+        .map(DayWord::day)
+        .toList();
   }
 
   private static CalendarHours calendarHours(TableReader in) {
@@ -1180,14 +1201,16 @@ final class PreferencesDecoder {
         in.flag("show_now", defaults.showNow()),
         in.whole("lane_lines", defaults.laneLines(), 1, CalendarHours.MOST_LANE_LINES),
         in.word("deadlines", defaults.deadlines(), CalendarHours.Deadlines.values()),
-        in.whole("max_columns", defaults.maxColumns(), 1, CalendarHours.MOST_COLUMNS));
+        in.whole("max_columns", defaults.maxColumns(), 1, CalendarHours.MOST_COLUMNS),
+        in.flag("only_working_day", defaults.onlyWorkingDay()));
   }
 
   private static CalendarWeek calendarWeek(TableReader in) {
     CalendarWeek defaults = CalendarWeek.DEFAULTS;
     return new CalendarWeek(
         in.word("style", defaults.style(), CalendarWeek.Style.values()),
-        in.word("starts_on", defaults.startsOn(), CalendarWeek.StartsOn.values()));
+        in.word("starts_on", defaults.startsOn(), CalendarWeek.StartsOn.values()),
+        in.flag("show_weekends", defaults.showWeekends()));
   }
 
   private static CalendarMonth calendarMonth(TableReader in) {
@@ -1197,7 +1220,8 @@ final class PreferencesDecoder {
         in.word("weeks", defaults.weeks(), CalendarMonth.Weeks.values()),
         in.flag("show_end_time", defaults.showEndTime()),
         in.word("other_months", defaults.otherMonths(), CalendarMonth.OtherMonths.values()),
-        in.flag("click_opens_day", defaults.clickOpensDay()));
+        in.flag("click_opens_day", defaults.clickOpensDay()),
+        in.flag("show_weekends", defaults.showWeekends()));
   }
 
   private static CalendarList calendarList(TableReader in) {

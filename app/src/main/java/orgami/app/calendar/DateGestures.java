@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import orgami.app.calendar.DayArrangement.Place;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
@@ -300,15 +301,21 @@ final class DateGestures {
     Move move = hold.move;
     long days = ChronoUnit.DAYS.between(move.day, day);
     int step = model.hours().step(fine);
+    HourSpan hours = model.hours().span();
     LocalDateTime end = move.from.shownEnd(model.hours().defaultLength());
     place(
         switch (hold.part) {
           case WHOLE ->
               move.timed
-                  ? move.from.moved(move.day, days, minutes, step, move.date.lastEnd())
+                  ? move.from
+                      .moved(move.day, days, minutes, step, move.date.lastEnd())
+                      .within(hours, day, move.from.plusDays(days), step)
                   : move.from.plusDays(days);
-          case START -> move.from.withStart(minutes, step);
-          case END -> move.from.withEnd(end, move.day, minutes, step, move.date.lastEnd());
+          case START -> move.from.withStart(minutes, step).startWithin(hours, move.from, step);
+          case END ->
+              move.from
+                  .withEnd(end, move.day, minutes, step, move.date.lastEnd())
+                  .endWithin(hours, move.day, end, step);
         });
   }
 
@@ -324,15 +331,32 @@ final class DateGestures {
     }
   }
 
-  /** Moves what the keyboard holds by some days, not out of the days shown. */
+  /**
+   * Moves what the keyboard holds by some days, not out of the days shown. Those that are left out
+   * among them are passed over.
+   */
   void stepDays(int step) {
     Move move = hold.move;
-    long days = ChronoUnit.DAYS.between(move.from.start().toLocalDate(), move.to.start());
-    LocalDate day = move.day.plusDays(days + step);
-    if (model.days().stream().anyMatch(shown -> shown.date().equals(day))) {
-      place(move.to.plusDays(step));
+    LocalDate day = heldDay(move);
+    List<LocalDate> shown = model.days().stream().map(GridDay::date).toList();
+    if (!shown.isEmpty()) {
+      LocalDate next = day.plusDays(step);
+      while (!shown.contains(next)
+          && next.isAfter(shown.getFirst())
+          && next.isBefore(shown.getLast())) {
+        next = next.plusDays(step);
+      }
+      if (shown.contains(next)) {
+        place(move.to.plusDays(ChronoUnit.DAYS.between(day, next)));
+      }
     }
     sayPlace();
+  }
+
+  /** Returns the day where the part is now that was taken. */
+  private static LocalDate heldDay(Move move) {
+    return move.day.plusDays(
+        ChronoUnit.DAYS.between(move.from.start().toLocalDate(), move.to.start().toLocalDate()));
   }
 
   /** Moves what the keyboard holds to the next step of time. */
@@ -344,11 +368,14 @@ final class DateGestures {
     }
     long limit = move.date.lastEnd();
     int step = model.hours().step(false);
+    HourSpan hours = model.hours().span();
     LocalDateTime shownEnd = move.to.shownEnd(model.hours().defaultLength());
     place(
         end
-            ? move.to.endStepped(shownEnd, direction, step, limit)
-            : move.to.stepped(direction, step, limit));
+            ? move.to
+                .endStepped(shownEnd, direction, step, limit)
+                .endWithin(hours, shownEnd.minusMinutes(1).toLocalDate(), shownEnd, step)
+            : move.to.stepped(direction, step, limit).within(hours, heldDay(move), move.to, step));
     sayPlace();
   }
 

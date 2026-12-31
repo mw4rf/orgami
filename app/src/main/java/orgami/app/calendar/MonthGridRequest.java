@@ -73,9 +73,8 @@ public record MonthGridRequest(
   /** Computes what the grid shows. Not on the JavaFX Application Thread. */
   public MonthGridModel evaluate(Messages messages, EntryColors colors) {
     Background.requireBackground();
-    LocalDate first =
-        month.atDay(1).with(TemporalAdjusters.previousOrSame(preferences.agenda().weekStart()));
     MonthGridModel.Look look = MonthGridModel.Look.of(preferences);
+    LocalDate first = first(look);
     int count = 7 * weeks(first, look);
     ViewResult result =
         CalendarItems.ask(
@@ -91,7 +90,7 @@ public record MonthGridRequest(
       AgendaItem reason = reasons.get(i);
       if (CalendarItems.isOnItsDay(reason, closed)) {
         int day = (int) (reason.day().orElseThrow().toEpochDay() - first.toEpochDay());
-        if (YearMonth.from(first.plusDays(day)).equals(month) || !hidesOthers(look)) {
+        if (look.shows(first.plusDays(day), month)) {
           // By default the chip has the time without its end, for which a day has little room.
           boolean withEnd = look.month().showEndTime();
           items.get(day).add(texts.line(i, (EntryRow) list.items().get(i), reason, withEnd));
@@ -106,14 +105,25 @@ public record MonthGridRequest(
     return new MonthGridModel(month, days, list, today, look);
   }
 
-  private static boolean hidesOthers(MonthGridModel.Look look) {
-    return look.month().otherMonths() == CalendarMonth.OtherMonths.HIDDEN;
+  /** Returns the first day of the first week. */
+  private LocalDate first(MonthGridModel.Look look) {
+    LocalDate day = month.atDay(1);
+    while (look.month().weeks() == CalendarMonth.Weeks.NEEDED
+        && look.hidden().contains(day.getDayOfWeek())) {
+      // A week whose only days of the month have no column is not needed.
+      day = day.plusDays(1);
+    }
+    return day.with(TemporalAdjusters.previousOrSame(preferences.agenda().weekStart()));
   }
 
   private int weeks(LocalDate first, MonthGridModel.Look look) {
+    LocalDate last = month.atEndOfMonth();
+    while (look.hidden().contains(last.getDayOfWeek())) {
+      last = last.minusDays(1);
+    }
     return switch (look.month().weeks()) {
       case SIX -> MonthGridModel.WEEKS;
-      case NEEDED -> (int) (month.atEndOfMonth().toEpochDay() - first.toEpochDay()) / 7 + 1;
+      case NEEDED -> (int) (last.toEpochDay() - first.toEpochDay()) / 7 + 1;
     };
   }
 

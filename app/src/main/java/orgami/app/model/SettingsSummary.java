@@ -340,6 +340,8 @@ public final class SettingsSummary {
             // A query may have words of the user.
             given("plan_query", given.calendar().planQuery(), STANDARD.calendar().planQuery()),
             flag("note_line", given.calendar().noteLine()),
+            count("weekend_days", given.calendar().weekendDays()),
+            flag("shade_weekends", given.calendar().shadeWeekends()),
             given("hours", given.calendar().hours(), STANDARD.calendar().hours()),
             given("week", given.calendar().week(), STANDARD.calendar().week()),
             given("month", given.calendar().month(), STANDARD.calendar().month()),

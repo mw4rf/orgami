@@ -7,6 +7,7 @@ import java.time.Year;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -443,7 +444,12 @@ public final class CalendarPage {
         AgendaList before = hours.modelProperty().get().rows();
         int days = (int) (wanted.last().toEpochDay() - wanted.first().toEpochDay()) + 1;
         TimeGridRequest request =
-            TimeGridRequest.of(wanted.first(), days, filter, state).withClosed(closed);
+            TimeGridRequest.of(wanted.first(), days, filter, state)
+                .withClosed(closed)
+                .without(
+                    wanted.kind() == Kind.WEEK
+                        ? state.preferences().calendar().hiddenInWeek()
+                        : Set.of());
         SystemEventItems shownEvents = events(wanted.first(), wanted.last());
         submit(
             () ->
@@ -454,7 +460,10 @@ public final class CalendarPage {
               hours.show(answer.model(), answer.matches());
               hoursInSight().filter(from -> from != hours).ifPresent(from -> follow(from, hours));
               settle(
-                  node(hours), () -> hours.selectionProperty().get().day(), () -> hours.goTo(date));
+                  node(hours),
+                  () -> hours.selectionProperty().get().day(),
+                  () -> hours.goTo(date),
+                  hours::leave);
             });
       }
       case MONTH -> {
@@ -471,7 +480,11 @@ public final class CalendarPage {
                     EntryMatches.between(before, files)),
             answer -> {
               month.show(answer.model(), answer.matches());
-              settle(month, () -> month.selectionProperty().get().day(), () -> month.goTo(date));
+              settle(
+                  month,
+                  () -> month.selectionProperty().get().day(),
+                  () -> month.goTo(date),
+                  month::leave);
             });
       }
       case YEAR -> {
@@ -481,7 +494,7 @@ public final class CalendarPage {
             request::evaluate,
             model -> {
               year.show(model);
-              settle(year, year.dayProperty()::get, () -> year.goTo(date));
+              settle(year, year.dayProperty()::get, () -> year.goTo(date), () -> {});
             });
       }
       case LIST -> {
@@ -574,10 +587,18 @@ public final class CalendarPage {
     }
   }
 
-  /** Goes to the date if the user has asked for it, and else stays where the view is. */
-  private void settle(Node view, Supplier<Optional<LocalDate>> day, Runnable goToDate) {
+  /**
+   * Goes to the date if the user has asked for it, and else stays where the view is.
+   *
+   * @param leave has the view on no day, if it leaves out the date: the date stays that of the user
+   */
+  private void settle(
+      Node view, Supplier<Optional<LocalDate>> day, Runnable goToDate, Runnable leave) {
     if (going && !day.get().equals(Optional.of(date))) {
       goToDate.run();
+      if (!day.get().equals(Optional.of(date))) {
+        leave.run();
+      }
     }
     put(view);
     if (!going) {

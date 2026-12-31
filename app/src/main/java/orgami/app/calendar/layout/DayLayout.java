@@ -53,7 +53,8 @@ public record DayLayout<K>(List<Placement<K>> placements, List<Overflow<K>> over
         occurrences.stream()
             .map(occurrence -> DayPart.of(occurrence, day, limits.defaultLength()))
             .flatMap(Optional::stream)
-            .map(part -> Displayed.of(part, limits.minimumLength()))
+            .filter(part -> !limits.hours().isAfter(part) && !limits.hours().isBefore(part))
+            .map(part -> Displayed.of(part, limits))
             .sorted(order)
             .toList();
 
@@ -136,10 +137,13 @@ public record DayLayout<K>(List<Placement<K>> placements, List<Overflow<K>> over
 
   /** A part with its displayed times. */
   private record Displayed<K>(DayPart<K> part, int from, int to) {
-    static <K> Displayed<K> of(DayPart<K> part, int minimumLength) {
-      // Close to midnight there is no room below, so the part is moved up.
-      int from = Math.min(part.start(), DayPart.DAY_MINUTES - minimumLength);
-      return new Displayed<>(part, from, Math.max(part.end(), from + minimumLength));
+    static <K> Displayed<K> of(DayPart<K> part, LayoutLimits limits) {
+      HourSpan hours = limits.hours();
+      int minimum = limits.minimumLength();
+      // Close to the last hour there is no room below, so the part is moved up.
+      int from = Math.min(Math.max(part.start(), hours.from()), hours.to() - minimum);
+      return new Displayed<>(
+          part, from, Math.max(Math.min(part.end(), hours.to()), from + minimum));
     }
 
     /** Times that only touch do not overlap. */

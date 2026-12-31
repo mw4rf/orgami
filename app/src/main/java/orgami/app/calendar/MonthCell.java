@@ -28,6 +28,10 @@ final class MonthCell extends Region {
   private static final double GAP = 2;
 
   private final Messages messages;
+
+  /** A node of its own, so that the stylesheet can make the colour pale with an opacity. */
+  private final Region shade = new Region();
+
   private final Label number = new Label();
   private final List<EntryChip> chips = new ArrayList<>();
   private final MoreMark more;
@@ -61,7 +65,11 @@ final class MonthCell extends Region {
     setAccessibleRoleDescription(messages.text("months.day.role"));
     // Placed by the grid, and a layout root: a change inside does not lay out the grid.
     setManaged(false);
-    getChildren().addAll(number, more);
+    shade.getStyleClass().add("weekend-shade");
+    shade.setManaged(false);
+    shade.setMouseTransparent(true);
+    shade.setVisible(false);
+    getChildren().addAll(shade, number, more);
   }
 
   /** Returns the height of what is above the entries. */
@@ -81,6 +89,7 @@ final class MonthCell extends Region {
     number.setText(shortNumber);
     pseudoClassStateChanged(TODAY, value.date().equals(model.today()));
     pseudoClassStateChanged(OUTSIDE, !model.isInMonth(value.date()));
+    shade.setVisible(model.look().shaded().contains(value.date().getDayOfWeek()));
     name = texts.name();
     describe();
     requestLayout();
@@ -147,10 +156,10 @@ final class MonthCell extends Region {
         getChildren().add(chip);
       }
       EntryChip chip = chips.get(i);
-      if (!added && chip.looksLike(item, place, false, false)) {
+      if (!added && chip.looksLike(item, place, EntryChip.Beyond.NO, EntryChip.Beyond.NO)) {
         chip.replace(item);
       } else {
-        chip.show(item, place, false, false);
+        chip.show(item, place);
         bindings++;
         if (styled) {
           chip.applyCss();
@@ -247,6 +256,8 @@ final class MonthCell extends Region {
 
   @Override
   protected void layoutChildren() {
+    // Beside the lines at the top and at the left, and those that close the grid.
+    shade.resizeRelocate(1, 1, Math.max(0, getWidth() - 1), Math.max(0, getHeight() - 1));
     double top = numberHeight();
     double room = getWidth() - 2 * GAP - 1;
     number.setText(longNumber);

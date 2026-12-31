@@ -5,9 +5,11 @@ package orgami.engine.preferences;
  *
  * @param style whether the days stand side by side or below each other
  * @param startsOn which day is the first of the week
+ * @param showWeekends whether the days of {@code calendar.weekend_days} are there
  */
-public record CalendarWeek(Style style, StartsOn startsOn) {
-  public static final CalendarWeek DEFAULTS = new CalendarWeek(Style.LAYOUT, StartsOn.WEEK_START);
+public record CalendarWeek(Style style, StartsOn startsOn, boolean showWeekends) {
+  public static final CalendarWeek DEFAULTS =
+      new CalendarWeek(Style.LAYOUT, StartsOn.WEEK_START, true);
 
   /** How the days are placed. */
   public enum Style implements PreferenceWord {

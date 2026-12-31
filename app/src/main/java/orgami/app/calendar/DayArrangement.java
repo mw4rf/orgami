@@ -4,8 +4,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.app.calendar.layout.DayLayout;
+import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.app.calendar.layout.LayoutLimits;
 import orgami.app.calendar.layout.Overflow;
 import orgami.app.calendar.layout.Placement;
@@ -14,14 +17,26 @@ import orgami.app.calendar.layout.Placement;
  * What of a day has a place of its own at a given size, what is behind a "+N", and the order in
  * which the keyboard goes through both. Pure computation.
  *
+ * @param earlier what is over before the hours that are shown
+ * @param later what begins after them
  * @param stops from the top: the lanes, then the grid by time
  */
-record DayArrangement(DayLayout<GridItem> timed, Lane allDay, Lane deadlines, List<Stop> stops) {
+record DayArrangement(
+    DayLayout<GridItem> timed,
+    Lane allDay,
+    Lane deadlines,
+    List<GridItem> earlier,
+    List<GridItem> later,
+    List<Stop> stops) {
   /** The part of the grid in which something is, from the top. */
   enum Place {
     ALL_DAY,
     DEADLINES,
-    HOURS
+    /** The number of what is before the hours that are shown. */
+    EARLIER,
+    HOURS,
+    /** The number of what is after them. */
+    LATER
   }
 
   /** The lines of a lane; if something is hidden, "+N" takes the last one. */
@@ -57,8 +72,7 @@ record DayArrangement(DayLayout<GridItem> timed, Lane allDay, Lane deadlines, Li
     List<Stop> stops = new ArrayList<>();
     addLane(Place.ALL_DAY, allDay, stops);
     addLane(Place.DEADLINES, deadlines, stops);
-    addHours(timed, stops);
-    return new DayArrangement(timed, allDay, deadlines, List.copyOf(stops));
+    return arranged(day, limits, timed, allDay, deadlines, stops);
   }
 
   /**
@@ -82,8 +96,45 @@ record DayArrangement(DayLayout<GridItem> timed, Lane allDay, Lane deadlines, Li
               more ? lane.hidden() : List.of(lane.shown().get(line)),
               more));
     }
+    return arranged(day, limits, timed, lane, Lane.of(List.of(), laneLines), stops);
+  }
+
+  /**
+   * @param stops those of the lanes
+   */
+  private static DayArrangement arranged(
+      GridDay day,
+      LayoutLimits limits,
+      DayLayout<GridItem> timed,
+      Lane allDay,
+      Lane deadlines,
+      List<Stop> stops) {
+    HourSpan hours = limits.hours();
+    List<GridItem> earlier = outside(day, limits, hours::isAfter);
+    List<GridItem> later = outside(day, limits, hours::isBefore);
+    addOutside(Place.EARLIER, hours.from(), earlier, stops);
     addHours(timed, stops);
-    return new DayArrangement(timed, lane, Lane.of(List.of(), laneLines), List.copyOf(stops));
+    addOutside(Place.LATER, hours.to(), later, stops);
+    return new DayArrangement(timed, allDay, deadlines, earlier, later, List.copyOf(stops));
+  }
+
+  /** Returns what has no place in the hours, by time. */
+  private static List<GridItem> outside(
+      GridDay day, LayoutLimits limits, Predicate<DayPart<GridItem>> condition) {
+    return day.timed().stream()
+        .flatMap(item -> DayPart.of(item, day.date(), limits.defaultLength()).stream())
+        .filter(condition)
+        .sorted(
+            Comparator.<DayPart<GridItem>>comparingInt(DayPart::start)
+                .thenComparingInt(part -> part.key().rank()))
+        .map(DayPart::key)
+        .toList();
+  }
+
+  private static void addOutside(Place place, int at, List<GridItem> items, List<Stop> stops) {
+    if (!items.isEmpty()) {
+      stops.add(new Stop(place, at, at, items, true));
+    }
   }
 
   private static void addHours(DayLayout<GridItem> timed, List<Stop> stops) {

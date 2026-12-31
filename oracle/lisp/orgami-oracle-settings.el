@@ -79,6 +79,7 @@
     (org-agenda-sort-notime-is-late)
     (org-agenda-search-headline-for-time)
     (org-agenda-start-on-weekday)
+    (org-agenda-weekend-days)
     (org-agenda-span)
     (calendar-date-style)
     (org-agenda-dim-blocked-tasks)

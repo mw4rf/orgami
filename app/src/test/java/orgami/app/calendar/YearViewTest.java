@@ -173,7 +173,7 @@ class YearViewTest extends ShownView<YearView> {
     double before = 0;
     for (int i = 0; i < counts.length; i++) {
       YearDay day = node(date(5, 3 + i));
-      Node background = day.getChildrenUnmodifiable().getFirst();
+      Node background = day.lookup(".year-day-background");
       assertEquals(i > 0, background.isVisible());
       if (i > 0) {
         assertTrue(states(day).contains("density-" + i));

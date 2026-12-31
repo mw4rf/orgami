@@ -82,7 +82,8 @@ public final class SystemEventItems {
             .toList(),
         model.rows(),
         model.hours(),
-        model.today());
+        model.today(),
+        model.shaded());
   }
 
   public MonthGridModel in(MonthGridModel model) {

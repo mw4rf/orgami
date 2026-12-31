@@ -10,6 +10,7 @@ package orgami.engine.preferences;
  * @param laneLines the most lines above the hours for the entries without a time
  * @param deadlines where the deadlines without a time are
  * @param maxColumns the most entries side by side at one time
+ * @param onlyWorkingDay whether the hours outside that day are left out
  */
 public record CalendarHours(
     OpenAt openAt,
@@ -17,7 +18,8 @@ public record CalendarHours(
     boolean showNow,
     int laneLines,
     Deadlines deadlines,
-    int maxColumns) {
+    int maxColumns,
+    boolean onlyWorkingDay) {
   /** The most entries side by side that can be asked for. */
   public static final int MOST_COLUMNS = 8;
 
@@ -25,7 +27,7 @@ public record CalendarHours(
   public static final int MOST_LANE_LINES = 20;
 
   public static final CalendarHours DEFAULTS =
-      new CalendarHours(OpenAt.DAY_START, true, true, 4, Deadlines.LANE, MOST_COLUMNS);
+      new CalendarHours(OpenAt.DAY_START, true, true, 4, Deadlines.LANE, MOST_COLUMNS, false);
 
   /** Which hour is in sight when a period opens. */
   public enum OpenAt implements PreferenceWord {

@@ -63,10 +63,8 @@ final class CalendarPages {
             Field.choice(
                     "agenda.week_start",
                     "week-start",
-                    Stream.of(DayOfWeek.values())
-                        .map(day -> day.name().toLowerCase(Locale.ROOT))
-                        .toList(),
-                    defaults.weekStart().name().toLowerCase(Locale.ROOT))
+                    Stream.of(DayOfWeek.values()).map(CalendarPages::name).toList(),
+                    name(defaults.weekStart()))
                 .withOrg("org-agenda-start-on-weekday"),
             Field.whole("agenda.day_start_hour", defaults.dayStartHour()),
             Field.whole("agenda.day_end_hour", defaults.dayEndHour()),
@@ -132,6 +130,7 @@ final class CalendarPages {
                 CalendarHours.OpenAt.values(),
                 defaults.openAt()),
             Field.flag("calendar.hours.shade_outside", defaults.shadeOutside()),
+            Field.flag("calendar.hours.only_working_day", defaults.onlyWorkingDay()),
             Field.flag("calendar.hours.show_now", defaults.showNow())),
         Block.of(
             "lanes",
@@ -144,7 +143,11 @@ final class CalendarPages {
             Field.whole("calendar.hours.max_columns", defaults.maxColumns())));
   }
 
-  /** The month, the year and the list. */
+  private static String name(DayOfWeek day) {
+    return day.name().toLowerCase(Locale.ROOT);
+  }
+
+  /** The month, the year, the list, and the days that they and the week leave out. */
   private static Page periods() {
     CalendarMonth month = NONE.calendar().month();
     CalendarYear year = NONE.calendar().year();
@@ -180,7 +183,19 @@ final class CalendarPages {
         Block.of(
             "list",
             Field.flag("calendar.list.empty_days", list.emptyDays()),
-            Field.whole("calendar.list.days", list.days())));
+            Field.whole("calendar.list.days", list.days())),
+        Block.of(
+            "weekends",
+            Field.of(
+                    "calendar.weekend_days",
+                    new Field.Checks(
+                        "week-start",
+                        Stream.of(DayOfWeek.values()).map(CalendarPages::name).toList()),
+                    NONE.calendar().weekendDays().stream().map(CalendarPages::name).toList())
+                .withOrg("org-agenda-weekend-days"),
+            Field.flag("calendar.shade_weekends", NONE.calendar().shadeWeekends()),
+            Field.flag("calendar.week.show_weekends", NONE.calendar().week().showWeekends()),
+            Field.flag("calendar.month.show_weekends", month.showWeekends())));
   }
 
   private static Page gestures() {

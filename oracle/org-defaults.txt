@@ -65,6 +65,7 @@ org-agenda-skip-deadline-prewarning-if-scheduled nil
 org-agenda-sort-notime-is-late t
 org-agenda-search-headline-for-time t
 org-agenda-start-on-weekday 1
+org-agenda-weekend-days (6 0)
 org-agenda-span week
 calendar-date-style american
 org-agenda-dim-blocked-tasks t

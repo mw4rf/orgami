@@ -210,6 +210,11 @@ view = [{ name = "V", block = [{ agenda = 0 }] }] | 1:43: view[0].block[0].agend
 view = [{ name = "V", block = [{ agenda = true }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found true
 calendar.default_view = "x"         | 1:25: calendar.default_view: expected "day", "days", "week", "month", "year" or "list", found the text "x"
 calendar.days_count = 7             | 1:23: calendar.days_count: expected a whole number from 2 to 6, found 7
+calendar.weekend_days = "sunday"    | 1:25: calendar.weekend_days: expected an array, found the text "sunday"
+calendar.shade_weekends = 1         | 1:27: calendar.shade_weekends: expected true or false, found 1
+calendar.week.show_weekends = "no"  | 1:31: calendar.week.show_weekends: expected true or false, found the text "no"
+calendar.month.show_weekends = 0    | 1:32: calendar.month.show_weekends: expected true or false, found 0
+calendar.hours.only_working_day = 9 | 1:35: calendar.hours.only_working_day: expected true or false, found 9
 calendar.plan_query = " "           | 1:23: calendar.plan_query: expected a text that is not empty, found the text " "
 calendar.hidden_calendars = [""]    | 1:30: calendar.hidden_calendars[0]: expected a text that is not empty, found the text ""
 calendar.hours.lane_lines = 0       | 1:29: calendar.hours.lane_lines: expected a whole number from 1 to 20, found 0
@@ -381,6 +386,7 @@ notes.daily.x = 1                   | 1:1: notes.daily.x: unknown key, ignored
 [[notes.kind]]/name = "V"/x = 1     | 3:1: notes.kind[0].x: unknown key, ignored
 refile.targets = [{ scope = "workspace", max_level = 1, x = 1 }] | 1:57: refile.targets[0].x: unknown key, ignored
 ui.tabs = ["wiki", "x", "wiki"]     | 1:20: ui.tabs[1]: expected "journal", "agenda" or "wiki", found the text "x", ignored; 1:25: ui.tabs[2]: "wiki" is in the list already, ignored
+calendar.weekend_days = ["sunday", "sun", "sunday"] | 1:36: calendar.weekend_days[1]: expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday", found the text "sun", ignored; 1:43: calendar.weekend_days[2]: "sunday" is in the list already, ignored
 ui.header_views = ["Day"]           | 1:20: ui.header_views[0]: expected "day", "week", "month", "year", "list" or "day-note", found the text "Day", ignored
 ui.status_items = ["safety"]        | 1:20: ui.status_items[0]: expected "file", "counts", "clock", "sync", "text-state" or "zoom", found the text "safety", ignored
 ui.sidebar.month_marks = [1]        | 1:27: ui.sidebar.month_marks[0]: expected "entries" or "notes", found 1, ignored

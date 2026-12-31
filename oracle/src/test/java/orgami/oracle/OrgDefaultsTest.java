@@ -218,6 +218,12 @@ class OrgDefaultsTest {
     org.put("org-habit-show-habits-only-for-today", flag(habit.onlyForToday()));
     org.put("org-habit-show-all-today", flag(habit.showAllToday()));
     org.put("org-agenda-start-on-weekday", (long) agenda.weekStart().getValue());
+    // Org counts the days of the week from Sunday, which is 0.
+    org.put(
+        "org-agenda-weekend-days",
+        preferences.calendar().weekendDays().stream()
+            .map(day -> (Object) (long) (day.getValue() % 7))
+            .toList());
     org.put("org-agenda-span", new Symbol(((PreferenceWord) agenda.defaultSpan()).word()));
     org.put("calendar-date-style", new Symbol(agenda.diaryDateStyle().word()));
 

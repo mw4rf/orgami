@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import orgami.engine.preferences.CalendarYear;
 
 /**
@@ -17,6 +18,7 @@ import orgami.engine.preferences.CalendarYear;
  * @param weekStart the first day of the weeks
  * @param today the day that is marked as such
  * @param steps the least number of entries of each step of the density above 0, which rise
+ * @param shaded the days of the week that have a shade
  */
 public record YearModel(
     Year year,
@@ -24,7 +26,8 @@ public record YearModel(
     Map<LocalDate, List<String>> holidays,
     DayOfWeek weekStart,
     LocalDate today,
-    List<Integer> steps) {
+    List<Integer> steps,
+    Set<DayOfWeek> shaded) {
   /** A year without a day. */
   public static final YearModel EMPTY =
       new YearModel(Year.of(1970), List.of(), Map.of(), DayOfWeek.MONDAY, LocalDate.EPOCH);
@@ -36,6 +39,7 @@ public record YearModel(
     counts = List.copyOf(counts);
     holidays = Map.copyOf(holidays);
     steps = List.copyOf(steps);
+    shaded = Set.copyOf(shaded);
   }
 
   /** A year whose colours have the steps that the preferences have by default. */
@@ -45,7 +49,7 @@ public record YearModel(
       Map<LocalDate, List<String>> holidays,
       DayOfWeek weekStart,
       LocalDate today) {
-    this(year, counts, holidays, weekStart, today, CalendarYear.DEFAULTS.steps());
+    this(year, counts, holidays, weekStart, today, CalendarYear.DEFAULTS.steps(), Set.of());
   }
 
   boolean isEmpty() {

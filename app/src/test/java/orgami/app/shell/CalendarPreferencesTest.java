@@ -10,9 +10,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import javafx.scene.AccessibleAction;
 import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Pane;
@@ -376,6 +379,176 @@ class CalendarPreferencesTest {
     Snapshots.save("calendar-note-line", at.scene);
     // The page of the note is another thing.
     assertFalse(fx(() -> at.window.commands().get(CommandId.SHOW_DAY_NOTE).disabled().get()));
+  }
+
+  // --- The weekends ------------------------------------------------------------
+
+  private static final LocalDate SATURDAY = LocalDate.of(2024, 3, 2);
+
+  /** The week of a date, without its Saturday and its Sunday. */
+  private void awaitWorkdays(LocalDate monday) {
+    awaitDays(monday, 5);
+  }
+
+  /** Clicks on a day in the small month of the sidebar. */
+  private void goTo(LocalDate day) {
+    String name = DateTimeFormatter.ofPattern(" d MMMM yyyy", Locale.ENGLISH).format(day);
+    on(() ->
+        at.scene.getRoot().lookupAll(".month-day").stream()
+            .filter(node -> node.getAccessibleText().contains(name))
+            .findFirst()
+            .orElseThrow()
+            .executeAccessibleAction(AccessibleAction.FIRE));
+    HeadlessFx.waitUntil("day", () -> calendar().date().equals(day));
+    awaitCalendar();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"PANES, columns", "PANES, lines", "JOURNAL, columns", "JOURNAL, lines"})
+  void aWeekIsWithoutItsWeekendInEveryLayout(Layout layout, String style) {
+    files.layout = Optional.of(layout);
+    String styled = "calendar.week.style = \"" + style + "\"\n";
+    open(styled);
+    show(CommandId.SHOW_WEEK);
+    awaitDays(LocalDate.of(2024, 2, 26), 7);
+    String whole = fx(() -> calendar().title(TODAY));
+
+    change(styled + "calendar.week.show_weekends = false");
+    awaitWorkdays(LocalDate.of(2024, 2, 26));
+    assertEquals(whole, fx(() -> calendar().title(TODAY)));
+    Snapshots.save(
+        "calendar-week-without-weekends-window-"
+            + layout.name().toLowerCase(Locale.ROOT)
+            + "-"
+            + style,
+        at.scene);
+
+    at.run(CommandId.GO_FORWARD);
+    awaitWorkdays(LocalDate.of(2024, 3, 4));
+    assertEquals(TODAY.plusDays(7), fx(() -> calendar().date()));
+    at.run(CommandId.GO_BACK);
+    awaitWorkdays(LocalDate.of(2024, 2, 26));
+
+    // Some days are asked for by their number: all of them are there.
+    show(CommandId.SHOW_THREE_DAYS);
+    awaitDays(TODAY, 3);
+  }
+
+  @Test
+  void aHiddenDateHasItsWeekAndIsReachedInTheOtherViews() {
+    open("calendar.week.show_weekends = false");
+    show(CommandId.SHOW_WEEK);
+    awaitWorkdays(LocalDate.of(2024, 2, 26));
+    goTo(SATURDAY);
+    awaitWorkdays(LocalDate.of(2024, 2, 26));
+    assertEquals(SATURDAY, fx(() -> calendar().date()));
+    assertEquals(Optional.empty(), fx(() -> calendar().grid().selectionProperty().get().day()));
+
+    // Nor does anything else move the user.
+    change("calendar.week.show_weekends = false\ncalendar.shade_weekends = true");
+    awaitCalendar();
+    assertEquals(SATURDAY, fx(() -> calendar().date()));
+    at.run(CommandId.GO_FORWARD);
+    awaitWorkdays(LocalDate.of(2024, 3, 4));
+    assertEquals(SATURDAY.plusDays(7), fx(() -> calendar().date()));
+    at.run(CommandId.GO_BACK);
+    awaitWorkdays(LocalDate.of(2024, 2, 26));
+
+    show(CommandId.SHOW_DAY);
+    awaitDays(SATURDAY, 1);
+    show(CommandId.SHOW_MONTH);
+    HeadlessFx.waitUntil(
+        "day of the month",
+        () -> calendar().month().selectionProperty().get().day().equals(Optional.of(SATURDAY)));
+    show(CommandId.SHOW_WEEK);
+    awaitWorkdays(LocalDate.of(2024, 2, 26));
+    assertEquals(SATURDAY, fx(() -> calendar().date()));
+    // It is there as soon as its column is.
+    change("");
+    awaitDays(LocalDate.of(2024, 2, 26), 7);
+  }
+
+  /** Who is on a Saturday when the weekends go stays on it, with nothing selected. */
+  @ParameterizedTest
+  @CsvSource({"columns", "lines"})
+  void theUserStaysOnADayThatGoes(String style) {
+    String styled = "calendar.week.style = \"" + style + "\"\n";
+    open(styled);
+    show(CommandId.SHOW_WEEK);
+    goTo(SATURDAY);
+    change(styled + "calendar.week.show_weekends = false");
+    awaitWorkdays(LocalDate.of(2024, 2, 26));
+    assertEquals(SATURDAY, fx(() -> calendar().date()));
+    change(styled);
+    awaitDays(LocalDate.of(2024, 2, 26), 7);
+    assertEquals(SATURDAY, fx(() -> calendar().date()));
+  }
+
+  @Test
+  void aLoneDayOfAWeekStillHasItsName() {
+    files.layout = Optional.of(Layout.JOURNAL);
+    open(
+        "calendar.week.style = \"columns\"\ncalendar.week.show_weekends = false\n"
+            + "calendar.weekend_days = [\"monday\", \"tuesday\", \"wednesday\", \"friday\","
+            + " \"saturday\", \"sunday\"]");
+    show(CommandId.SHOW_WEEK);
+    awaitDays(TODAY, 1);
+    assertFalse(fx(() -> calendar().grid().dayNamedAboveProperty().get()));
+    show(CommandId.SHOW_DAY);
+    assertTrue(fx(() -> calendar().grid().dayNamedAboveProperty().get()));
+  }
+
+  @Test
+  void aMonthIsWithoutItsWeekendsAtOnce() {
+    open("");
+    show(CommandId.SHOW_MONTH);
+    goTo(SATURDAY);
+    assertEquals(42, cellsInSight());
+    change("calendar.month.show_weekends = false");
+    HeadlessFx.waitUntil("fewer cells", () -> cellsInSight() == 30);
+    awaitCalendar();
+    assertEquals(SATURDAY, fx(() -> calendar().date()));
+    goTo(TODAY);
+    goTo(SATURDAY);
+    assertEquals(SATURDAY, fx(() -> calendar().date()));
+    Snapshots.save("calendar-month-without-weekends-window", at.scene);
+  }
+
+  private long cellsInSight() {
+    return fx(() ->
+        calendar().month().lookupAll(".month-cell").stream()
+            .filter(EntryWindow::isInSight)
+            .count());
+  }
+
+  @Test
+  void theSidebarShadesTheWeekendsToo() {
+    open("");
+    show(CommandId.SHOW_WEEK);
+    assertEquals(0, shades());
+    change("calendar.shade_weekends = true");
+    HeadlessFx.waitUntil("shades", () -> shades() == 2 + 12);
+    awaitCalendar();
+    Snapshots.save("calendar-shade-weekends-window", at.scene);
+    change("calendar.shade_weekends = true\ncalendar.weekend_days = [\"friday\"]");
+    HeadlessFx.waitUntil("fridays", () -> shades() == 1 + 6);
+  }
+
+  private long shades() {
+    return fx(() ->
+        at.scene.getRoot().lookupAll(".weekend-shade").stream()
+            .filter(EntryWindow::isInSight)
+            .count());
+  }
+
+  @Test
+  void onlyTheWorkingDayIsShownAtOnce() {
+    open("agenda.day_end_hour = 10");
+    show(CommandId.SHOW_DAY);
+    assertFalse(isInSight(".more-mark"));
+    change("agenda.day_end_hour = 10\ncalendar.hours.only_working_day = true");
+    HeadlessFx.waitUntil("number", () -> isInSight(".more-mark"));
+    Snapshots.save("calendar-only-working-day-window", at.scene);
   }
 
   // --- [calendar.list] and [calendar.year] -------------------------------------
