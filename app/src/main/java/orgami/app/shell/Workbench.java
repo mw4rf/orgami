@@ -134,10 +134,12 @@ import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
+import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SidebarPreferences.MonthMark;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
 import orgami.orgcore.tree.PlanningKeyword;
@@ -1278,7 +1280,9 @@ public final class Workbench {
     lastPage = new Journal(day);
     calendar.go(calendar.kind(), day);
     month.goTo(day);
-    if (calendarSeen) {
+    if (startsWithLast()) {
+      window.shownProperty().set(Optional.of(new WindowState.ShownNote(day, state.today())));
+    } else if (calendarSeen) {
       window
           .shownProperty()
           .set(Optional.of(new WindowState.ShownCalendar(calendar.kind(), day, state.today())));
@@ -1734,6 +1738,10 @@ public final class Workbench {
       place = new Wiki(Optional.empty());
       window.banners().show(refusal(messages.text("palette.gone.file")));
     }
+    if (startsWithLast()) {
+      there.ifPresent(
+          path -> window.shownProperty().set(Optional.of(new WindowState.ShownFile(path))));
+    }
     wikiPage.show(editor.isPresent() ? note : there, state, editor);
     show("", null, wikiPage);
   }
@@ -2119,7 +2127,12 @@ public final class Workbench {
         background,
         messages,
         session.stateProperty()::get,
-        () -> window.placesProperty().get().recent().stream().map(KeptPlaces.Place::file).toList(),
+        // The sidebar may have more of them.
+        () ->
+            window.placesProperty().get().recent().stream()
+                .limit(KeptPlaces.REMEMBERED)
+                .map(KeptPlaces.Place::file)
+                .toList(),
         recentEntries,
         names,
         wanted -> goToName(wanted, openFile));
@@ -3017,22 +3030,47 @@ public final class Workbench {
     return (place instanceof Editing || place instanceof DayNote) && notes.isUnsaved();
   }
 
-  /** Returns what a window that starts shows. */
+  /** Returns what a window that starts shows; {@link #fitPlace} has it fit the layout. */
   private Place begin() {
+    return switch (state.preferences().ui().startPage()) {
+      case LAYOUT -> beginAsLayout();
+      case LAST -> remembered();
+      case JOURNAL -> journalAtFirst();
+      case CALENDAR -> {
+        calendar.go(
+            window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last
+                ? last.kind()
+                : Period.Kind.of(state.preferences().agenda().defaultSpan()),
+            state.today());
+        yield new Calendar();
+      }
+      case FIRST_VIEW -> new Start();
+    };
+  }
+
+  private Place beginAsLayout() {
     return switch (window.arrangementProperty().get().opening()) {
       case REMEMBERED -> remembered();
       case TODAY_BY_DAY -> {
         calendar.go(Period.Kind.DAY, state.today());
         yield new Calendar();
       }
-      case JOURNAL -> {
-        if (window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last) {
-          calendarSeen = true;
-          calendar.go(last.kind(), state.today());
-        }
-        yield journal();
-      }
+      case JOURNAL -> journalAtFirst();
     };
+  }
+
+  /** The tab Agenda goes to the calendar that was shown last. */
+  private Place journalAtFirst() {
+    if (window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last) {
+      calendarSeen = true;
+      calendar.go(last.kind(), state.today());
+    }
+    return journal();
+  }
+
+  /** Whether a page of a tab is to be remembered as what was shown last. */
+  private boolean startsWithLast() {
+    return state.preferences().ui().startPage() == InterfacePreferences.StartPage.LAST;
   }
 
   /** Returns what was shown last; what is not there any more gives way to the first view. */
@@ -3040,13 +3078,15 @@ public final class Workbench {
     Optional<WindowState.Shown> last = window.shownProperty().get();
     return switch (last.orElse(null)) {
       case WindowState.ShownView(String name) -> new View(name);
-      case WindowState.ShownFile(Path path) -> new File(path);
+      case WindowState.ShownFile(Path path) -> startsWithLast() ? pageOf(path) : new File(path);
       case WindowState.ShownCalendar around -> {
         calendar.go(around.kind(), around.dateOn(state.today()));
         yield new Calendar();
       }
       case WindowState.ShownNote note when notebook.dailyProperty().get() ->
           new DayNote(note.dateOn(state.today()));
+      case WindowState.ShownNote note when startsWithLast() && window.hasTabs().get() ->
+          new Journal(note.dateOn(state.today()));
       case WindowState.ShownNote _ -> first();
       case null -> first();
     };
@@ -3124,17 +3164,22 @@ public final class Workbench {
     Marks wanted = new Marks(filter, window.closedEntriesProperty().get());
     marks = wanted;
     List<LocalDate> range = month.range();
+    List<MonthMark> shown = marked.preferences().ui().sidebar().monthMarks();
     monthSlot.submit(
         () ->
             new DaysOfMonth(
-                MarkedDays.between(
-                    range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed()),
-                new NoteWriter(marked.preferences(), () -> "none")
-                    .days(
-                        marked.content().index(),
-                        marked.content().roots(),
-                        range.getFirst(),
-                        range.getLast())),
+                shown.contains(MonthMark.ENTRIES)
+                    ? MarkedDays.between(
+                        range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed())
+                    : Set.of(),
+                shown.contains(MonthMark.NOTES)
+                    ? new NoteWriter(marked.preferences(), () -> "none")
+                        .days(
+                            marked.content().index(),
+                            marked.content().roots(),
+                            range.getFirst(),
+                            range.getLast())
+                    : Set.of()),
         days -> {
           month.setMarked(days.marked(), !wanted.filter().isEmpty(), wanted.closed());
           month.setNoted(days.noted());

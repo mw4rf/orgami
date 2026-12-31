@@ -137,4 +137,16 @@ class TagTreeTest {
     int keys = model("").keys().size();
     assertTrue(keys > 1_000 && keys < 10_000, "" + keys);
   }
+
+  @Test
+  void theTagsOfTheMostEntriesMayBeFirstInEachGroup() {
+    SidebarModel model = model("[ui.sidebar]\ncategories_order = \"count\"\n");
+    // Those with as many are by name.
+    assertEquals(List.of("work 4", "plants 2", "alone 1", "other 1"), lines(model));
+    assertEquals(
+        List.of("work", "plants", "alone", "other"),
+        lines(model("[ui.sidebar]\ncategories_order = \"count\"\nshow_counts = false\n")).stream()
+            .map(String::strip)
+            .toList());
+  }
 }

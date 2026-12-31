@@ -13,7 +13,6 @@ import java.time.DayOfWeek;
 import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -46,6 +45,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.Shortcuts;
@@ -123,8 +123,12 @@ class PreferencesWindowTest {
     show(Language.ENGLISH);
   }
 
-  private void pane(Panes pane) {
-    HeadlessFx.run(() -> window.select(pane));
+  private void page(String id) {
+    page(Catalog.page(id));
+  }
+
+  private void page(Page page) {
+    HeadlessFx.run(() -> window.select(page));
   }
 
   /** Waits until the changes asked for are in the file, or refused. */
@@ -170,7 +174,7 @@ class PreferencesWindowTest {
     commands = new Commands(Messages.load(Language.ENGLISH), Map.of());
     show();
     AtomicBoolean ran = new AtomicBoolean();
-    pane(Panes.KEYWORDS);
+    page("tasks/states");
     HeadlessFx.awaitLayout(scene);
     Button rename =
         HeadlessFx.call(() ->
@@ -197,7 +201,7 @@ class PreferencesWindowTest {
   @Test
   void saysWhatTheCalendarOfTheSystemAnswers() {
     show();
-    pane(Panes.VIEWS);
+    page("calendar/others");
     assertFalse(isSaid("Refused"));
     HeadlessFx.run(() -> systemCalendar.set("Refused"));
     HeadlessFx.awaitLayout(scene);
@@ -210,7 +214,7 @@ class PreferencesWindowTest {
   void saysWhatBecomesOfTheNotifications(Place where, String hint) {
     place = where;
     show();
-    pane(Panes.SYNC);
+    page("reminders/notifications");
     Messages messages = Messages.load(Language.ENGLISH);
     String key = "preferences.field.ui.notifications";
     assertTrue(isSaid(".preference-hint", messages.text(key + "." + hint)));
@@ -237,7 +241,7 @@ class PreferencesWindowTest {
   void saysWhetherThisSystemTellsOfChanges(OperatingSystem on, String hint, boolean disabled) {
     system = on;
     show();
-    pane(Panes.WORKSPACE);
+    page("files/folders");
     Messages messages = Messages.load(Language.ENGLISH);
     String watch = "preferences.field.workspace.watch";
 
@@ -265,7 +269,7 @@ class PreferencesWindowTest {
     files.globalShortcut = !disabled;
     files.preferences("[ui]\nglobal_capture_shortcut = \"F6\"\n");
     show();
-    pane(Panes.INTERFACE);
+    page("reminders/menu-bar");
     Messages messages = Messages.load(Language.ENGLISH);
     String item = "preferences.field.ui.menu_bar_item";
     String shortcut = "preferences.field.ui.global_capture_shortcut";
@@ -360,11 +364,12 @@ class PreferencesWindowTest {
       case FoldersEditor folders -> write(folders.text(), asText(value));
       case ChoiceEditor choice -> choose(choice, value);
       case ChecksEditor checks -> {
+        String set = value instanceof Boolean ? "" : setOf(path);
         for (CheckBox box : checks.boxes()) {
           boolean wanted =
               value instanceof Boolean flag
                   ? flag
-                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, word.toString()));
+                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, set, word.toString()));
           HeadlessFx.run(() -> {
             if (box.isSelected() != wanted) {
               box.fire();
@@ -417,9 +422,18 @@ class PreferencesWindowTest {
     }
   }
 
-  private static boolean isBoxOf(CheckBox box, String word) {
+  /** Returns the name of the texts of the boxes of a field. */
+  private static String setOf(PreferencePath path) {
+    return Catalog.settings(new Host(Place.MENU_BAR, OperatingSystem.MACOS)).stream()
+        .filter(setting -> setting.key().equals(path.toString()))
+        .map(setting -> ((Field.Checks) setting.field().orElseThrow().kind()).set())
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static boolean isBoxOf(CheckBox box, String set, String word) {
     return box.getText()
-        .equals(Messages.load(Language.ENGLISH).text("preferences.choice.log-mode." + word));
+        .equals(Messages.load(Language.ENGLISH).text("preferences.choice." + set + "." + word));
   }
 
   private static String asText(Object value) {
@@ -482,14 +496,14 @@ class PreferencesWindowTest {
     show();
     Map<?, ?> all = (Map<?, ?>) byHand.value(new PreferencePath(List.of())).orElseThrow();
 
-    for (Panes pane : Panes.values()) {
-      if (pane == Panes.SHORTCUTS) {
+    for (Page page : Catalog.pages()) {
+      if (page.category() == Category.SHORTCUTS) {
         continue;
       }
-      pane(pane);
+      page(page);
       fill(new PreferencePath(List.of()), all);
     }
-    pane(Panes.TAGS);
+    page("tasks/tags");
     for (String table : List.of("key", "color")) {
       ((Map<?, ?>) byHand.value(PreferencePath.of("tags", table)).orElseThrow())
           .forEach((tag, value) -> {
@@ -501,7 +515,7 @@ class PreferencesWindowTest {
             enter(PreferencePath.of("tags", table, (String) tag), value);
           });
     }
-    pane(Panes.SHORTCUTS);
+    page("shortcuts");
     ShortcutsSection shortcuts = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
     Map.of(CommandId.CAPTURE, KeyCode.J, CommandId.GO_TODAY, KeyCode.DIGIT0)
         .forEach((id, key) -> {
@@ -522,15 +536,14 @@ class PreferencesWindowTest {
     files.write(files.data().resolve("themes/notes.txt"), new byte[0]);
     files.preferences("[ui]\ntheme = \"dark\"\npalette = \"gone\"\n");
     show();
-    pane(Panes.INTERFACE);
+    page("appearance/theme");
     assertEquals(
         List.of("Of the layout", "Garnet", "Slate", "Azure", "Lime", "Violet", "moss", "gone"),
         palettes());
     assertEquals(
-        List.of("ui.theme", "ui.palette", "ui.layout"),
+        List.of("ui.theme", "ui.palette"),
         HeadlessFx.call(() ->
             window.form(path("ui.palette")).places().stream()
-                .limit(3)
                 .map(place -> place.path().toString())
                 .toList()));
     assertEquals(
@@ -582,7 +595,7 @@ class PreferencesWindowTest {
   void aHolidayHasOneKindOfDay() {
     files.preferences("agenda.holiday = [{ name = \"H\", date = \"12-25\" }]\n");
     show();
-    pane(Panes.VIEWS);
+    page("agenda/holidays");
     PreferencePath item = PreferencePath.of("agenda", "holiday").item(0);
 
     enter(item.key("easter"), 1L);
@@ -602,7 +615,7 @@ class PreferencesWindowTest {
         new Holiday.OnDate(MonthDay.of(2, 29)), written().agenda().holidays().getFirst().rule());
   }
 
-  /** Enters what the pane that is shown has a field or a list for. */
+  /** Enters what the page that is shown has a field or a list for. */
   private void fill(PreferencePath path, Object value) {
     if (value instanceof Map<?, ?> table && !isEdited(path)) {
       table.forEach((key, part) -> {
@@ -663,8 +676,8 @@ class PreferencesWindowTest {
   void theFieldsShowTheDefaultsOfOrg() {
     show();
     List<PreferencePath> shown = new ArrayList<>();
-    for (Panes pane : Panes.values()) {
-      pane(pane);
+    for (Page page : Catalog.pages()) {
+      page(page);
       HeadlessFx.run(() ->
           window
               .sections()
@@ -693,14 +706,18 @@ class PreferencesWindowTest {
     assertTrue(shown.size() > 50, "only " + shown.size());
   }
 
+  private static List<Page> pages() {
+    return Catalog.pages();
+  }
+
   @ParameterizedTest
-  @EnumSource
-  void aChangeLeavesTheRestOfTheFileAsItIs(Panes pane) {
+  @MethodSource("pages")
+  void aChangeLeavesTheRestOfTheFileAsItIs(Page page) {
     files.withDemo();
     files.preferences("# mine\n" + text() + "\n[unknown]\nkey = 1 # kept\n");
     String before = text();
     show();
-    pane(pane);
+    page(page);
     assertEquals(before, text(), "nothing is written by looking");
   }
 
@@ -710,7 +727,7 @@ class PreferencesWindowTest {
     String before = text();
     show();
 
-    pane(Panes.LOGGING);
+    page("org-text/logging");
     enter(path("log.done"), "note");
     assertEquals(before.replace("\ndone = \"time\"", "\ndone = \"note\""), text());
 
@@ -722,7 +739,7 @@ class PreferencesWindowTest {
   void aValueReturnsToItsDefaultByLeavingTheFile() {
     files.preferences("# mine\n[log]\ndone = \"time\"\nrepeat = \"none\" # own\n");
     show();
-    pane(Panes.LOGGING);
+    page("org-text/logging");
     Form form = HeadlessFx.call(() -> window.form(path("log.done")));
     Button reset = form.resetButton(path("log.done")).orElseThrow();
 
@@ -743,7 +760,7 @@ class PreferencesWindowTest {
   void theItemsOfAListAreAddedMovedAndRemoved() {
     files.withDemo();
     show();
-    pane(Panes.VIEWS);
+    page("agenda/views");
     ItemList list = HeadlessFx.call(() -> window.list(VIEWS));
     List<String> names = HeadlessFx.call(list::lines);
     assertEquals(List.of("Hearings", "Deadlines", "Waiting", "To bill"), names);
@@ -772,7 +789,7 @@ class PreferencesWindowTest {
     files.withDemo();
     String before = text();
     show();
-    pane(Panes.VIEWS);
+    page("agenda/views");
 
     ItemList blocks = HeadlessFx.call(() -> window.list(VIEWS.item(0).key("block")));
     click(blocks.removeButton());
@@ -791,7 +808,7 @@ class PreferencesWindowTest {
     files.write("a.org", "* TODO A\n");
     files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     show();
-    pane(Panes.KEYWORDS);
+    page("tasks/states");
     ItemList list = HeadlessFx.call(() -> window.list(SEQUENCES));
     assertEquals(List.of("TODO | DONE"), HeadlessFx.call(list::lines));
 
@@ -831,7 +848,7 @@ class PreferencesWindowTest {
     files.withDemo();
     String before = text();
     show();
-    pane(Panes.VIEWS);
+    page("calendar/display");
 
     write((TextEditor) editor("agenda.day_end_hour"), "evening");
     assertEquals(
@@ -857,7 +874,7 @@ class PreferencesWindowTest {
   @Test
   void valuesThatNeedEachOtherAreWrittenTogether() {
     show();
-    pane(Panes.PRIORITIES);
+    page("tasks/priorities");
 
     write((TextEditor) editor("priorities.highest"), "1");
     assertTrue(message(path("priorities.highest")).startsWith("Not saved"));
@@ -878,7 +895,7 @@ class PreferencesWindowTest {
     files.preferences(
         "[[property]]\nkey = \"P\"\ntype = \"enum\"\nvalues = [\"a\", \"b\"] # two\n");
     show();
-    pane(Panes.PROPERTIES);
+    page("tasks/properties");
     PreferencePath property = PreferencePath.of("property").item(0);
 
     enter(property.key("type"), "integer");
@@ -900,7 +917,7 @@ class PreferencesWindowTest {
         "[[capture.template]]\nname = \"N\"\n"
             + "target = { file = \"a.org\", outline = [\"X\"] } # there\n");
     show();
-    pane(Panes.CAPTURE);
+    page("capture/templates");
     PreferencePath target = PreferencePath.of("capture", "template").item(0).key("target");
 
     enter(target, Map.of("selected", true));
@@ -922,7 +939,7 @@ class PreferencesWindowTest {
   void aFileThatChangedMeanwhileIsReadAgainAndNotOverwritten() {
     files.preferences("[log]\ndone = \"none\"\n");
     show();
-    pane(Panes.LOGGING);
+    page("org-text/logging");
     String other = "# edited elsewhere\n[log]\ndone = \"none\"\nrepeat = \"none\"\n";
     files.preferences(other); // The session has not looked yet.
 
@@ -951,7 +968,7 @@ class PreferencesWindowTest {
     String one = "[[view]]\nname = \"One\"\nblock = [{ query = \"done\" }]\n";
     files.preferences(one);
     show();
-    pane(Panes.VIEWS);
+    page("agenda/views");
     PreferencePath name = VIEWS.item(0).key("name");
     String byHand = one.replace("One", "Zero") + "\n" + one;
 
@@ -979,7 +996,7 @@ class PreferencesWindowTest {
   void theWindowFollowsAChangeByHand() {
     files.preferences("[log]\ndone = \"none\"\n");
     show();
-    pane(Panes.LOGGING);
+    page("org-text/logging");
 
     files.preferences("[log]\ndone = \"time\"\n");
     session.refresh();
@@ -995,7 +1012,7 @@ class PreferencesWindowTest {
   void theGroupsOfTheSidebarAreMovedWithTheKeys() {
     files.preferences("[ui.sidebar]\ngroups = [\"tags\", \"views\"]\n");
     show();
-    pane(Panes.INTERFACE);
+    page("appearance/sidebar");
     OrderEditor order = HeadlessFx.call(() -> (OrderEditor) editorNow("ui.sidebar.groups"));
     assertEquals(
         List.of("tags", "views", "pinned", "recent", "files", "notes", "categories"),
@@ -1042,7 +1059,7 @@ class PreferencesWindowTest {
     files.preferences("");
     session.refresh();
     HeadlessFx.waitUntil("valid", () -> window.sections().findAny().isPresent());
-    pane(Panes.VIEWS);
+    page("calendar/display");
     HeadlessFx.run(() -> {
       TextEditor editor = (TextEditor) editorNow("agenda.day_end_hour");
       editor.input().requestFocus();
@@ -1078,7 +1095,7 @@ class PreferencesWindowTest {
     files.write("a.org", "* BLOCKED The delivery\n");
     show();
     assertEquals(Optional.empty(), keyword("a.org"));
-    pane(Panes.KEYWORDS);
+    page("tasks/states");
 
     List<Object> active = new ArrayList<>(written().todo().sequences().getFirst().active());
     active.add("BLOCKED");
@@ -1110,7 +1127,7 @@ class PreferencesWindowTest {
     files.withDemo();
     show();
     var content = HeadlessFx.call(() -> session.stateProperty().get().content());
-    pane(Panes.INTERFACE);
+    page("appearance/theme");
 
     enter(path("ui.theme"), "dark");
 
@@ -1123,7 +1140,7 @@ class PreferencesWindowTest {
   @Test
   void everyShortcutCanBeReplaced() {
     show();
-    pane(Panes.SHORTCUTS);
+    page("shortcuts");
     ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
 
     KeyCode[] keys = KeyCode.values();
@@ -1178,7 +1195,7 @@ class PreferencesWindowTest {
   @Test
   void keysThatAnotherCommandHasAreReportedThenTakenIfTheUserInsists() {
     show();
-    pane(Panes.SHORTCUTS);
+    page("shortcuts");
     ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
     ShortcutButton capture = HeadlessFx.call(() -> section.button(CommandId.CAPTURE));
 
@@ -1199,7 +1216,7 @@ class PreferencesWindowTest {
   @Test
   void aKeyWithoutModifierIsNoShortcut() {
     show();
-    pane(Panes.SHORTCUTS);
+    page("shortcuts");
     ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
     ShortcutButton search = HeadlessFx.call(() -> section.button(CommandId.SEARCH));
 
@@ -1227,7 +1244,7 @@ class PreferencesWindowTest {
     files.preferences(
         "[shortcuts]\ncapture = \"Cmd-J\"\nsearch = \"Cmd-J\"\nredo = \"J\"\ndance = \"Cmd-D\"\n");
     show();
-    pane(Panes.SHORTCUTS);
+    page("shortcuts");
     ShortcutsSection section = HeadlessFx.call(() -> window.section(ShortcutsSection.class));
 
     HeadlessFx.run(() -> {
@@ -1251,20 +1268,20 @@ class PreferencesWindowTest {
     files.withDemo();
     show(language);
     String suffix = language == Language.FRENCH ? "-fr" : "-en";
-    for (Panes pane : Panes.values()) {
-      pane(pane);
+    for (Page page : Catalog.pages()) {
+      page(page);
       HeadlessFx.awaitLayout(scene);
       HeadlessFx.awaitLayout(scene);
-      String name = "preferences-" + pane.name().toLowerCase(Locale.ROOT) + suffix;
-      assertNoTextIsCut(pane);
+      String name = "preferences-" + page.id().replace('/', '-') + suffix;
+      assertNoTextIsCut(page);
       Snapshots.save(name, scene);
-      if (Set.of(Panes.VIEWS, Panes.CAPTURE, Panes.KEYWORDS).contains(pane)) {
+      if (Set.of("agenda/views", "capture/templates", "tasks/states").contains(page.id())) {
         HeadlessFx.run(() -> ((ScrollPane) scene.lookup(".page-scroll")).setVvalue(1));
         HeadlessFx.awaitLayout(scene);
         Snapshots.save(name + "-end", scene);
       }
     }
-    pane(Panes.VIEWS);
+    page("calendar/display");
     HeadlessFx.run(() -> {
       TextEditor editor = (TextEditor) editorNow("agenda.day_end_hour");
       editor.input().requestFocus();
@@ -1277,7 +1294,7 @@ class PreferencesWindowTest {
   }
 
   /** A label or a button whose text does not fit ends with dots. */
-  private void assertNoTextIsCut(Panes pane) {
+  private void assertNoTextIsCut(Page page) {
     HeadlessFx.run(() ->
         all(scene.getRoot())
             .filter(node -> node instanceof Labeled && node.isVisible() && node.getScene() != null)
@@ -1291,7 +1308,7 @@ class PreferencesWindowTest {
                     .filter(text -> !label.getText().equals(text))
                     .findFirst()
                     .ifPresent(text -> {
-                      throw new AssertionError(pane + ": " + label.getText() + " / " + text);
+                      throw new AssertionError(page + ": " + label.getText() + " / " + text);
                     })));
   }
 

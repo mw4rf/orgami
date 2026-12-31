@@ -9,6 +9,7 @@ import orgami.app.shell.Arrangement.Opening;
 import orgami.app.shell.Arrangement.SearchPlace;
 import orgami.app.shell.Arrangement.Sides;
 import orgami.app.shell.Arrangement.Views;
+import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 
 class ArrangementTest {
@@ -26,7 +27,7 @@ class ArrangementTest {
             Opening.REMEMBERED,
             EntriesColumn.AS_CHOSEN,
             48),
-        Arrangement.of(Layout.PANES, 1));
+        Arrangement.of(InterfacePreferences.DEFAULTS.with(Layout.PANES)));
     assertEquals(
         new Arrangement(
             Sides.DRAWERS,
@@ -37,7 +38,7 @@ class ArrangementTest {
             Opening.REMEMBERED,
             EntriesColumn.AS_CHOSEN,
             48),
-        Arrangement.of(Layout.FOCUS, 1));
+        Arrangement.of(InterfacePreferences.DEFAULTS.with(Layout.FOCUS)));
     assertEquals(
         new Arrangement(
             Sides.DRAWERS,
@@ -48,7 +49,7 @@ class ArrangementTest {
             Opening.TODAY_BY_DAY,
             EntriesColumn.ALWAYS,
             48),
-        Arrangement.of(Layout.PLANNER, 1));
+        Arrangement.of(InterfacePreferences.DEFAULTS.with(Layout.PLANNER)));
     assertEquals(
         new Arrangement(
             Sides.DRAWERS,
@@ -59,11 +60,15 @@ class ArrangementTest {
             Opening.REMEMBERED,
             EntriesColumn.AS_CHOSEN,
             0),
-        Arrangement.of(Layout.STRIP, 1));
+        Arrangement.of(InterfacePreferences.DEFAULTS.with(Layout.STRIP)));
   }
 
   @Test
   void theColumnGrowsWithTheText() {
-    assertEquals(988, Arrangement.of(Layout.FOCUS, 1.3).measure(), 1e-9);
+    assertEquals(
+        988,
+        Arrangement.of(InterfacePreferences.DEFAULTS.with(Layout.FOCUS).withFontScale(1.3))
+            .measure(),
+        1e-9);
   }
 }

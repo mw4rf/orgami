@@ -189,6 +189,40 @@ final class TableReader {
         .orElse(List.of());
   }
 
+  /**
+   * Reads some of a few words, each once, in the order of the file. What else the list has is
+   * reported and left out: the rest of it applies.
+   */
+  <W extends PreferenceWord> List<W> someOf(String key, List<W> fallback, W[] words) {
+    return items(key)
+        .map(items -> {
+          List<W> found = new ArrayList<>();
+          items.forEach((at, node) ->
+              Stream.of(words)
+                  .filter(word -> word.word().equals(node.plain()))
+                  .findFirst()
+                  .ifPresentOrElse(
+                      word -> {
+                        if (found.contains(word)) {
+                          problems.warning(
+                              node.position(),
+                              at,
+                              Phrase.of(Kind.WORD_TWICE, Phrase.quoted(word.word())));
+                        } else {
+                          found.add(word);
+                        }
+                      },
+                      () ->
+                          problems.warning(
+                              node.position(),
+                              at,
+                              Phrase.of(
+                                  Kind.EXPECTED_FOUND_IGNORED, expected(words), describe(node)))));
+          return found;
+        })
+        .orElse(fallback);
+  }
+
   private <W extends PreferenceWord> Optional<W> word(
       PreferencePath at, TomlNode node, W[] words, Map<String, W> synonyms) {
     return Stream.of(words)

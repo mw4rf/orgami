@@ -1,5 +1,6 @@
 package orgami.engine.preferences;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -12,6 +13,13 @@ import java.util.Optional;
  * @param fontScale greater than 0
  * @param notifications whether reminders are also notifications of the system
  * @param globalCaptureShortcut a key combination, not checked here
+ * @param startPage what the window shows when it opens
+ * @param tabs those of the journal layout, in their order, each once and at least one
+ * @param headerViews the views of the calendar that have a button above the page
+ * @param statusItems what the line under the page has, beside what it always says
+ * @param focusWidth the width in pixels of the page of the layout {@code focus}, for a text of the
+ *     usual size
+ * @param noticesSeconds how long an information stays above the page; 0 until it is closed
  */
 public record InterfacePreferences(
     Theme theme,
@@ -25,6 +33,12 @@ public record InterfacePreferences(
     boolean menuBarItem,
     boolean notifications,
     Optional<String> globalCaptureShortcut,
+    StartPage startPage,
+    List<Tab> tabs,
+    List<HeaderView> headerViews,
+    List<StatusItem> statusItems,
+    int focusWidth,
+    int noticesSeconds,
     SidebarPreferences sidebar,
     InspectorPreferences inspector,
     OutlinePreferences outline,
@@ -44,12 +58,24 @@ public record InterfacePreferences(
           true,
           true,
           Optional.empty(),
+          StartPage.LAYOUT,
+          List.of(Tab.values()),
+          List.of(HeaderView.values()),
+          List.of(StatusItem.values()),
+          760,
+          8,
           SidebarPreferences.DEFAULTS,
           InspectorPreferences.DEFAULTS,
           OutlinePreferences.DEFAULTS,
           StripPreferences.DEFAULTS,
           PagePreferences.DEFAULTS,
           JournalPreferences.DEFAULTS);
+
+  public InterfacePreferences {
+    tabs = List.copyOf(tabs);
+    headerViews = List.copyOf(headerViews);
+    statusItems = List.copyOf(statusItems);
+  }
 
   /** Returns the same preferences with other colours of the window. */
   public InterfacePreferences with(Theme other) {
@@ -101,6 +127,12 @@ public record InterfacePreferences(
         menuBarItem,
         notifications,
         globalCaptureShortcut,
+        startPage,
+        tabs,
+        headerViews,
+        statusItems,
+        focusWidth,
+        noticesSeconds,
         sidebar,
         inspector,
         outline,
@@ -178,6 +210,97 @@ public record InterfacePreferences(
     private final String word;
 
     Layout(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** What the window shows when it opens. */
+  public enum StartPage implements PreferenceWord {
+    /** What the layout begins with. */
+    LAYOUT("layout"),
+    /** What was shown last. */
+    LAST("last"),
+    /** The day of today. */
+    JOURNAL("journal"),
+    /** The calendar around today. */
+    CALENDAR("calendar"),
+    /** The first of the views. */
+    FIRST_VIEW("first-view");
+
+    private final String word;
+
+    StartPage(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** A tab of the journal layout. */
+  public enum Tab implements PreferenceWord {
+    JOURNAL("journal"),
+    AGENDA("agenda"),
+    WIKI("wiki");
+
+    private final String word;
+
+    Tab(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** A view of the calendar, or the note of the day, with a button above the page. */
+  public enum HeaderView implements PreferenceWord {
+    DAY("day"),
+    WEEK("week"),
+    MONTH("month"),
+    YEAR("year"),
+    LIST("list"),
+    DAY_NOTE("day-note");
+
+    private final String word;
+
+    HeaderView(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** What can be left out of the line under the page. */
+  public enum StatusItem implements PreferenceWord {
+    /** The name of the file of the page. */
+    FILE("file"),
+    /** How many files and entries there are. */
+    COUNTS("counts"),
+    /** The clock that runs. */
+    CLOCK("clock"),
+    /** The state of the synchronisation. */
+    SYNC("sync"),
+    /** That the text is saved or modified; that it could not be saved is always said. */
+    TEXT_STATE("text-state"),
+    /** The buttons of the zoom. */
+    ZOOM("zoom");
+
+    private final String word;
+
+    StatusItem(String word) {
       this.word = word;
     }
 

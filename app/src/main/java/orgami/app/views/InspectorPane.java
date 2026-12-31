@@ -3,6 +3,7 @@ package orgami.app.views;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +55,8 @@ import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.SetTags;
+import orgami.engine.preferences.InspectorPreferences;
+import orgami.engine.preferences.InspectorPreferences.Section;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.TagSettings;
 import orgami.orgcore.tree.PlanningKeyword;
@@ -84,10 +87,20 @@ public final class InspectorPane extends StackPane {
 
   /** What can be opened from elsewhere. */
   public enum Field {
-    STATE,
-    PRIORITY,
-    TAGS,
-    PROPERTY
+    STATE(Section.STATE),
+    PRIORITY(Section.PRIORITY),
+    TAGS(Section.TAGS),
+    PROPERTY(Section.PROPERTIES);
+
+    private final Section section;
+
+    Field(Section section) {
+      this.section = section;
+    }
+
+    Section section() {
+      return section;
+    }
   }
 
   /** Changes several entries with one command. */
@@ -199,13 +212,16 @@ public final class InspectorPane extends StackPane {
     return model;
   }
 
-  /** Returns the field of a planned date, if the form is in sight. */
+  /** Returns the field of a planned date, if the form is in sight and has the dates. */
   public Optional<Node> dateField(PlanningKeyword which) {
-    return !isInSight()
-        ? Optional.empty()
-        : model.isPresent()
+    if (!isInSight()) {
+      return Optional.empty();
+    }
+    return model.isEmpty()
+        ? several.flatMap(shown -> shown.dateField(which))
+        : form.sections.isShown(Section.DATES)
             ? Optional.of(which == PlanningKeyword.DEADLINE ? form.deadline : form.scheduled)
-            : several.map(shown -> shown.dateField(which));
+            : Optional.empty();
   }
 
   /** Whether the pane is shown, whatever it has to show. */
@@ -350,7 +366,7 @@ public final class InspectorPane extends StackPane {
                       (entries, command) -> changer.change(entries, command, () -> load(false)),
                       dates));
         }
-        several.get().show(read, session.today());
+        several.get().show(read, session.today(), preferences().sections());
         getChildren().setAll(several.get());
         openWaiting();
       }
@@ -455,6 +471,10 @@ public final class InspectorPane extends StackPane {
         });
   }
 
+  private InspectorPreferences preferences() {
+    return session.preferences().ui().inspector();
+  }
+
   private boolean canEdit(InspectorModel entry) {
     return entry.obstacles().isEmpty() && !session.hasInvalidPreferences();
   }
@@ -495,6 +515,10 @@ public final class InspectorPane extends StackPane {
     private final TextArea source = new SpokenArea();
     private final Button showSource = new Button();
     private final Button openSource = new Button(messages.text("inspector.source.open"));
+    private final InspectorSections sections;
+
+    /** Whether the preferences want the source in sight at first, as they were read last. */
+    private boolean sourceAtFirst;
 
     /** Properties that the user is adding, by the form of their key in upper case. */
     private final Map<String, Property> added = new LinkedHashMap<>();
@@ -527,33 +551,30 @@ public final class InspectorPane extends StackPane {
       openSource.getStyleClass().add("quiet-button");
       openSource.setOnAction(_ -> whenSettled(onOpenSource));
       showSource(false);
-      content
-          .getChildren()
-          .addAll(
-              remarks,
-              title,
-              row(messages.text("inspector.state"), state),
-              row(messages.text("inspector.priority"), priority),
-              row(messages.text("inspector.tags"), tags),
+      Map<Section, List<Node>> parts = new EnumMap<>(Section.class);
+      parts.put(Section.STATE, List.of(row(messages.text("inspector.state"), state)));
+      parts.put(Section.PRIORITY, List.of(row(messages.text("inspector.priority"), priority)));
+      parts.put(Section.TAGS, List.of(row(messages.text("inspector.tags"), tags)));
+      parts.put(
+          Section.DATES,
+          List.of(
               row(messages.text("inspector.scheduled"), scheduled),
               row(messages.text("inspector.deadline"), deadline),
-              closedRow,
-              heading("inspector.properties"),
-              properties,
-              addArea,
-              clocks,
-              backlinks,
-              heading("inspector.log"),
-              log,
-              addNote,
+              closedRow));
+      parts.put(Section.PROPERTIES, List.of(heading("inspector.properties"), properties, addArea));
+      parts.put(Section.CLOCK, List.of(clocks));
+      parts.put(Section.LINKS, List.of(backlinks));
+      parts.put(Section.LOG, List.of(heading("inspector.log"), log, addNote));
+      parts.put(
+          Section.PLACE,
+          List.of(
               heading("inspector.place"),
               row(messages.text("inspector.category"), category),
               row(messages.text("inspector.file"), file),
               pathRow,
-              identifierRow,
-              showSource,
-              source,
-              openSource);
+              identifierRow));
+      parts.put(Section.SOURCE, List.of(showSource, source, openSource));
+      sections = new InspectorSections(content, List.of(remarks, title), parts);
     }
 
     /** Forgets what was typed for another entry. */
@@ -563,11 +584,13 @@ public final class InspectorPane extends StackPane {
       properties.getChildren().clear();
       addArea.getChildren().setAll(add);
       tags.clear();
-      showSource(false);
+      sections.forgetOpened();
+      showSource(sourceAtFirst);
       setVvalue(0);
     }
 
     void open(Field field) {
+      sections.open(field.section());
       switch (field) {
         case STATE -> SeveralForm.open(state);
         case PRIORITY -> SeveralForm.open(priority);
@@ -587,6 +610,12 @@ public final class InspectorPane extends StackPane {
      */
     void show(InspectorModel entry, boolean settled) {
       boolean writable = canEdit(entry);
+      sections.show(preferences().sections());
+      if (preferences().showSource() != sourceAtFirst) {
+        // What the user has chosen since holds until the preferences say something else.
+        sourceAtFirst = preferences().showSource();
+        showSource(sourceAtFirst);
+      }
       if (settled) {
         remarks
             .getChildren()

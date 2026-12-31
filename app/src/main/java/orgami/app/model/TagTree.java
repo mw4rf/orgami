@@ -15,6 +15,7 @@ import orgami.app.session.SessionState;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.Facet;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.preferences.SidebarPreferences;
 import orgami.engine.preferences.TagFamilies;
 import orgami.engine.query.TagGroups;
 
@@ -30,6 +31,7 @@ final class TagTree {
   private static final int DEEPEST = 50;
 
   private final Messages messages;
+  private final SidebarPreferences preferences;
   private final WorkspaceIndex listed;
   private final TagGroups groups;
   private final Set<String> used;
@@ -39,6 +41,7 @@ final class TagTree {
 
   TagTree(SessionState state, Messages messages) {
     this.messages = messages;
+    this.preferences = state.preferences().ui().sidebar();
     this.listed = state.content().listed();
     this.groups = TagGroups.of(state.content().listedFiles(), state.preferences());
     this.used = listed.counts(Facet.TAG).keySet();
@@ -55,14 +58,15 @@ final class TagTree {
 
   private List<SidebarItem> items(Set<String> tags, List<String> parents) {
     List<SidebarItem> items = new ArrayList<>();
-    for (String tag : tags.stream().sorted(SidebarModel.BY_NAME).toList()) {
+    for (String tag :
+        tags.stream().sorted(SidebarModel.order(preferences, this::counted)).toList()) {
       if (isShown(tag)) {
         lines++;
         items.add(
             new SidebarItem(
                 new SidebarItem.Tag(tag, parents),
                 tag,
-                messages.whole(counts.computeIfAbsent(tag, this::count)),
+                preferences.showCounts() ? messages.whole(counted(tag)) : "",
                 false,
                 lines > MOST || parents.size() > DEEPEST
                     ? List.of()
@@ -81,6 +85,10 @@ final class TagTree {
   private boolean isShown(String tag) {
     return used.contains(tag)
         || TagFamilies.below(tag, groups.members()).stream().anyMatch(used::contains);
+  }
+
+  private int counted(String tag) {
+    return counts.computeIfAbsent(tag, this::count);
   }
 
   /** An entry counts once, whichever tags of a group it has. */
