@@ -89,7 +89,8 @@ public final class Main {
       CompletableFuture<Void> toolkit = new CompletableFuture<>();
       Optional<Opening> opening =
           area.isPresent()
-              ? Optional.of(open(area.get().environment(), Optional.empty()))
+              ? Optional.of(
+                  open(area.get().environment().arrangedAs(options.layout()), Optional.empty()))
               : opening(options);
       opening.ifPresent(opened -> opened.session().start(toolkit));
       Platform.startup(() -> {
@@ -134,7 +135,10 @@ public final class Main {
     }
     Environment environment =
         Environment.of(
-            data.orElseGet(DataDirectory::current), DataDirectory.home(), path("orgami.workspace"));
+                data.orElseGet(DataDirectory::current),
+                DataDirectory.home(),
+                path("orgami.workspace"))
+            .arrangedAs(options.layout());
     if (options.smoke()) {
       return Optional.of(open(environment, Optional.empty()));
     }
@@ -205,7 +209,11 @@ public final class Main {
         UncaughtExceptions.install(System.err);
       }
       if (opening.isEmpty()) {
-        show(options, Preferences.DEFAULTS, opening);
+        Preferences none = Preferences.DEFAULTS;
+        show(
+            options,
+            options.layout().map(layout -> none.with(none.ui().with(layout))).orElse(none),
+            opening);
         return;
       }
       // The language and the shortcuts of the window are those of the preferences.

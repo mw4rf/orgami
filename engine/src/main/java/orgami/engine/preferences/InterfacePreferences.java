@@ -6,6 +6,8 @@ import java.util.Optional;
  * Section {@code ui}.
  *
  * @param userStylesheet a CSS file loaded after the theme
+ * @param palette the name of the colours; empty for those of the layout. Whether there is one of
+ *     that name is not checked here
  * @param layout how the window is arranged; it changes no command
  * @param fontScale greater than 0
  * @param notifications whether reminders are also notifications of the system
@@ -16,6 +18,7 @@ public record InterfacePreferences(
     Optional<String> userStylesheet,
     Language language,
     Density density,
+    String palette,
     Layout layout,
     double fontScale,
     boolean menuBarItem,
@@ -29,13 +32,31 @@ public record InterfacePreferences(
           Optional.empty(),
           Language.SYSTEM,
           Density.COMFORTABLE,
-          Layout.PANES,
+          "",
+          Layout.JOURNAL,
           1.0,
           true,
           true,
           Optional.empty(),
           SidebarPreferences.DEFAULTS,
           StripPreferences.DEFAULTS);
+
+  /** Returns the same preferences with another layout. */
+  public InterfacePreferences with(Layout other) {
+    return new InterfacePreferences(
+        theme,
+        userStylesheet,
+        language,
+        density,
+        palette,
+        other,
+        fontScale,
+        menuBarItem,
+        notifications,
+        globalCaptureShortcut,
+        sidebar,
+        strip);
+  }
 
   /** The colours of the window. */
   public enum Theme implements PreferenceWord {
@@ -92,6 +113,8 @@ public record InterfacePreferences(
 
   /** How the window is arranged. */
   public enum Layout implements PreferenceWord {
+    /** One page at a time, under a bar with three tabs: the journal, the agenda and the wiki. */
+    JOURNAL("journal"),
     /** Sidebar, content and inspector side by side. */
     PANES("panes"),
     /** One column. */

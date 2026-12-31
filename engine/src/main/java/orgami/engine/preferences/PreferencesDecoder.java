@@ -872,6 +872,7 @@ final class PreferencesDecoder {
         in.textOrNone("user_stylesheet", defaults.userStylesheet(), TextRule.NOT_BLANK),
         in.word("language", defaults.language(), InterfacePreferences.Language.values()),
         in.word("density", defaults.density(), InterfacePreferences.Density.values()),
+        in.text("palette", defaults.palette(), TextRule.ANY),
         in.word("layout", defaults.layout(), InterfacePreferences.Layout.values()),
         in.positive("font_scale", defaults.fontScale()),
         in.flag("menu_bar_item", defaults.menuBarItem()),

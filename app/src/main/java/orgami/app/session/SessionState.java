@@ -48,15 +48,12 @@ public record SessionState(
   /** The content is that of the files. It changes with them. */
   public record Ready() implements Phase {}
 
-  static SessionState starting(LocalDate today) {
+  /**
+   * @param preferences those that apply as long as none are read
+   */
+  static SessionState starting(LocalDate today, Preferences preferences) {
     return new SessionState(
-        new Starting(),
-        Preferences.DEFAULTS,
-        List.of(),
-        List.of(),
-        WorkspaceContent.EMPTY,
-        today,
-        false);
+        new Starting(), preferences, List.of(), List.of(), WorkspaceContent.EMPTY, today, false);
   }
 
   /** Whether the preferences file has an error, so that it does not apply. */

@@ -195,6 +195,8 @@ public final class SettingsSummary {
             given("user_stylesheet", given.ui().userStylesheet(), STANDARD.ui().userStylesheet()),
             code("language", given.ui().language()),
             code("density", given.ui().density()),
+            // A palette may be one of the user's, whose name is theirs.
+            given("palette", given.ui().palette(), STANDARD.ui().palette()),
             code("layout", given.ui().layout()),
             code("strip_side", given.ui().strip().side()),
             flag("strip_on_top", given.ui().strip().onTop()),

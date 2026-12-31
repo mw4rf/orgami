@@ -285,6 +285,7 @@ class PreferencesReaderTest {
                 Optional.of("~/my.css"),
                 InterfacePreferences.Language.FRENCH,
                 InterfacePreferences.Density.COMPACT,
+                "moss",
                 InterfacePreferences.Layout.PLANNER,
                 2.0,
                 false,
@@ -360,10 +361,11 @@ class PreferencesReaderTest {
   }
 
   @Test
-  void theWindowHasThreePanesUnlessTheFileSaysOtherwise() {
+  void theWindowIsTheJournalUnlessTheFileSaysOtherwise() {
     InterfacePreferences ui = reader.read("[ui]\ntheme = \"dark\"\n").preferences().ui();
 
-    assertEquals(InterfacePreferences.Layout.PANES, ui.layout());
+    assertEquals(InterfacePreferences.Layout.JOURNAL, ui.layout());
+    assertEquals("", ui.palette());
     assertEquals(new StripPreferences(StripPreferences.Side.RIGHT, false), ui.strip());
   }
 

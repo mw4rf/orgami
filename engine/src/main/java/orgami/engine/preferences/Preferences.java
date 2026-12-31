@@ -77,4 +77,36 @@ public record Preferences(
     reminders = List.copyOf(reminders);
     shortcuts = Copies.ordered(shortcuts);
   }
+
+  /** Returns the same preferences with another section {@code ui}. */
+  public Preferences with(InterfacePreferences other) {
+    return new Preferences(
+        workspace,
+        todo,
+        tags,
+        priorities,
+        log,
+        format,
+        ids,
+        startup,
+        properties,
+        agenda,
+        views,
+        projects,
+        capture,
+        refile,
+        archive,
+        attach,
+        notes,
+        reminders,
+        git,
+        ical,
+        calendar,
+        safety,
+        emacs,
+        other,
+        editor,
+        diagnostics,
+        shortcuts);
+  }
 }

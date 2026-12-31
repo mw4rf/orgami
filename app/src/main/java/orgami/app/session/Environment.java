@@ -13,6 +13,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.app.platform.SystemPresence;
 import orgami.app.platform.WakeUps;
+import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
@@ -39,6 +40,7 @@ import orgami.store.WritePolicy;
  * @param lastSeen the instant up to which reminders were shown
  * @param globalShortcut whether a shortcut can work in every application on this system
  * @param wakeUps notice changes of other programs sooner than {@code timing} says
+ * @param layout how the window is arranged, whatever the preferences say; nothing to follow them
  */
 public record Environment(
     Path dataDirectory,
@@ -51,7 +53,8 @@ public record Environment(
     GitSync git,
     LastSeen lastSeen,
     boolean globalShortcut,
-    WakeUps wakeUps) {
+    WakeUps wakeUps,
+    Optional<Layout> layout) {
   /**
    * What writes need.
    *
@@ -125,6 +128,7 @@ public record Environment(
     Objects.requireNonNull(git);
     Objects.requireNonNull(lastSeen);
     Objects.requireNonNull(wakeUps);
+    Objects.requireNonNull(layout);
   }
 
   /** Returns this environment with a place for the instant up to which reminders were shown. */
@@ -140,7 +144,8 @@ public record Environment(
         git,
         lastSeen,
         globalShortcut,
-        wakeUps);
+        wakeUps,
+        layout);
   }
 
   /** Returns this environment with what notices changes of other programs sooner. */
@@ -156,7 +161,32 @@ public record Environment(
         git,
         lastSeen,
         globalShortcut,
-        wakeUps);
+        wakeUps,
+        layout);
+  }
+
+  /**
+   * Returns this environment with a layout in place of that of the preferences, if one is given.
+   */
+  public Environment arrangedAs(Optional<Layout> layout) {
+    return new Environment(
+        dataDirectory,
+        home,
+        workspace,
+        today,
+        loader,
+        timing,
+        writing,
+        git,
+        lastSeen,
+        globalShortcut,
+        wakeUps,
+        layout);
+  }
+
+  /** Returns preferences with the layout that was given in place of theirs, if one was. */
+  Preferences arranged(Preferences preferences) {
+    return layout.map(given -> preferences.with(preferences.ui().with(given))).orElse(preferences);
   }
 
   /** Returns a path of the preferences, where a leading {@code ~} stands for the home directory. */
@@ -200,6 +230,7 @@ public record Environment(
         new GitSync(),
         LastSeen.NOT_KEPT,
         SystemPresence.placeOf(System::getProperty).hasShortcut(),
-        WakeUps.NONE);
+        WakeUps.NONE,
+        Optional.empty());
   }
 }

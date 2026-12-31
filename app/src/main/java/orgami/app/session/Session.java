@@ -263,7 +263,8 @@ public final class Session implements AutoCloseable {
         new PreferencesFile(
             environment.dataDirectory(),
             environment::besidePreferences,
-            environment.globalShortcut());
+            environment.globalShortcut(),
+            environment::arranged);
     this.synchronisation =
         new Synchronisation(
             environment.git(),
@@ -290,7 +291,9 @@ public final class Session implements AutoCloseable {
             this::later,
             environment.lastSeen(),
             next -> Platform.runLater(() -> due.set(next)));
-    this.latest = SessionState.starting(environment.today().get());
+    this.latest =
+        SessionState.starting(
+            environment.today().get(), environment.arranged(Preferences.DEFAULTS));
     this.state = new ReadOnlyObjectWrapper<>(this, "state", latest);
   }
 
@@ -310,6 +313,7 @@ public final class Session implements AutoCloseable {
         ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString),
         ui.language(),
         ui.density(),
+        ui.palette(),
         ui.layout(),
         ui.fontScale(),
         ui.menuBarItem(),
@@ -317,6 +321,11 @@ public final class Session implements AutoCloseable {
         ui.globalCaptureShortcut(),
         ui.sidebar(),
         ui.strip());
+  }
+
+  /** Whether the layout was given at the start, so that no preference changes it. */
+  public boolean hasGivenLayout() {
+    return environment.layout().isPresent();
   }
 
   /** Returns the calendar files, and the folders of them, that preferences name. */

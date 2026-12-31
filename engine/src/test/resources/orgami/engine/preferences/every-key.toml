@@ -268,6 +268,7 @@ theme = "dark"
 user_stylesheet = "~/my.css"
 language = "fr"
 density = "compact"
+palette = "moss"
 layout = "planner"
 font_scale = 2
 menu_bar_item = false

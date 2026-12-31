@@ -45,6 +45,7 @@ Windows: `./og fuzz` in Git Bash. The oracle is not made for Windows.
 | `--aot-training <directory>` | the run that `./og package` makes to train the AOT cache: show each main view once, rehearse one change, exit. Everything is read and written in the directory, which the build prepares |
 | `--stage=extended` | header bar in the title bar (default; standard title bar where unsupported) |
 | `--stage=decorated` | standard title bar |
+| `--layout NAME` | start in the layout `journal`, `panes`, `focus`, `planner` or `strip`, whatever the preferences say |
 
 ### Packaging
 

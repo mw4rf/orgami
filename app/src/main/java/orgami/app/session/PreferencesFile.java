@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.preferences.InterfacePreferences;
@@ -34,6 +35,7 @@ final class PreferencesFile {
   private final ApplicationFile file;
   private final Function<String, Optional<Path>> places;
   private final boolean globalShortcut;
+  private final UnaryOperator<Preferences> given;
   private final PreferencesReader reader = new PreferencesReader();
 
   /** The content that was last read or written here, by which a change of others is known. */
@@ -42,16 +44,22 @@ final class PreferencesFile {
   /**
    * @param places gives the place of a file that the preferences name, such as the stylesheet
    * @param globalShortcut whether a shortcut can work in every application here
+   * @param given puts what was given at the start in place of what the file says. It changes {@link
+   *     Loaded} and no {@link #document}, which is that of the file.
    */
   PreferencesFile(
-      Path dataDirectory, Function<String, Optional<Path>> places, boolean globalShortcut) {
+      Path dataDirectory,
+      Function<String, Optional<Path>> places,
+      boolean globalShortcut,
+      UnaryOperator<Preferences> given) {
     file = new ApplicationFile(dataDirectory.resolve("preferences.toml"));
     this.places = places;
     this.globalShortcut = globalShortcut;
+    this.given = given;
   }
 
   /**
-   * What the file says.
+   * What the file says, and what was given at the start.
    *
    * @param roots the folders that the file itself names. The default of the engine is no folder
    *     that the user has chosen, so it is never opened.
@@ -120,14 +128,15 @@ final class PreferencesFile {
     Optional<byte[]> content = file.read();
     known = content;
     if (content.isEmpty()) {
-      return new Loaded(new PreferencesResult(Preferences.DEFAULTS, List.of()), Optional.empty());
+      return new Loaded(
+          new PreferencesResult(given.apply(Preferences.DEFAULTS), List.of()), Optional.empty());
     }
     return loaded(document().result(), text(content.get()));
   }
 
   private Loaded loaded(PreferencesResult result, String text) {
     return new Loaded(
-        result,
+        new PreferencesResult(given.apply(result.preferences()), result.problems()),
         !result.hasErrors() && reader.isSet(text, ROOTS)
             ? Optional.of(result.preferences().workspace().roots())
             : Optional.empty());
