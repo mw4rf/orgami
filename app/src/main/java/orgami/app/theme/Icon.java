@@ -23,7 +23,12 @@ public enum Icon {
   DOWN("M8 3.5v9 M4.5 9l3.5 3.5l3.5-3.5"),
   SORT("M3.5 4.5h9 M3.5 8h6 M3.5 11.5h3"),
   RESET("M4 5.5a4.8 4.8 0 1 1-.6 4 M3.5 2.8v3h3"),
-  PENCIL("M3 13l.7-3.2l6.9-6.9l2.5 2.5l-6.9 6.9z M9 4.5l2.5 2.5");
+  PENCIL("M3 13l.7-3.2l6.9-6.9l2.5 2.5l-6.9 6.9z M9 4.5l2.5 2.5"),
+  MENU("M2.5 4h11 M2.5 8h11 M2.5 12h11"),
+  /** The mark of the application: a bird folded in paper. */
+  BIRD(
+      "M1.5 2.5L8.8 5.6L7.2 10.4z M8.8 5.6L11.4 3.2L14.8 4.8L12.2 5.3L10.6 10.6L7.2 10.4"
+          + " M8.8 5.6L10.6 10.6L6.4 13.8L4.2 13.8L7.2 10.4");
 
   /** Side of the square on which the paths are drawn. */
   private static final double SIZE = 16;

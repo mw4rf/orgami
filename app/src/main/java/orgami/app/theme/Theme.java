@@ -1,25 +1,57 @@
 package orgami.app.theme;
 
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
+import javafx.scene.Group;
 import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.text.Font;
 import orgami.app.platform.OperatingSystem;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
+import orgami.engine.preferences.InterfacePreferences.Layout;
 
 /**
  * The appearance of a scene. The first stylesheet, {@code orgami.css}, holds the tokens of both
  * appearances and chooses with {@code @media (prefers-color-scheme: dark)}, which JavaFX answers
  * with the preference of the scene. So a change of the system, or of the preference, restyles a
- * scene without any code here.
+ * scene without any code here. A palette is a stylesheet that gives the same tokens other colours;
+ * it is read after those of the application and before that of the user.
  */
 public final class Theme {
   /** Size of the text in pixels when the scale is 1. Every other size is relative to it. */
   static final double FONT_SIZE = 13;
+
+  /** The same for a serif face, whose letters are smaller. */
+  static final double SERIF_SIZE = 15;
+
+  /** The serif faces of the systems, the best first. */
+  private static final List<String> SERIFS =
+      List.of(
+          "Charter",
+          "Iowan Old Style",
+          "Georgia",
+          "Cambria",
+          "Noto Serif",
+          "DejaVu Serif",
+          "Liberation Serif");
+
+  /** The colours that orgami.css has, for which there is no file. */
+  private static final String SLATE = "slate";
+
+  /** The palettes that have a file, by the names that the preferences use. */
+  static final Map<String, String> PALETTES =
+      Map.of("garnet", "/orgami/app/theme/palettes/garnet.css");
 
   /** The first one has the tokens; the others use them. */
   static final List<String> PATHS =
@@ -38,7 +70,8 @@ public final class Theme {
           "/orgami/app/theme/properties.css",
           "/orgami/app/theme/events.css",
           "/orgami/app/theme/page.css",
-          "/orgami/app/theme/weekline.css");
+          "/orgami/app/theme/weekline.css",
+          "/orgami/app/theme/journal.css");
 
   /** Read after them on macOS only. */
   static final String MACOS_PATH = "/orgami/app/theme/macos.css";
@@ -52,12 +85,72 @@ public final class Theme {
         : PATHS;
   }
 
+  /**
+   * What a layout looks like unless the preferences say otherwise.
+   *
+   * @param palette the name of its colours
+   * @param serif whether its text has a serif face
+   */
+  private record Look(String palette, boolean serif) {
+    static Look of(Layout layout) {
+      return switch (layout) {
+        case JOURNAL -> new Look("garnet", true);
+        case PANES, FOCUS, PLANNER, STRIP -> new Look(SLATE, false);
+      };
+    }
+  }
+
+  /** The search for the face takes a moment, and most layouts need none. */
+  private static final class Serif {
+    /** Empty if there is none that can be used: the text keeps the face of the system. */
+    static final Optional<String> FACE = installed();
+
+    private static Optional<String> installed() {
+      Set<String> families = Set.copyOf(Font.getFamilies());
+      return SERIFS.stream().filter(families::contains).filter(Serif::isUsable).findFirst();
+    }
+
+    /**
+     * JavaFX gives some faces of a collection the metrics of something else: the line of a label in
+     * Charter is eleven times as high as its letters (JavaFX 27, macOS 27).
+     */
+    private static boolean isUsable(String family) {
+      Label line = new Label("Ag");
+      line.setFont(Font.font(family, FONT_SIZE));
+      new Scene(new Group(line)).getRoot().applyCss();
+      return line.prefHeight(-1) < 2 * FONT_SIZE;
+    }
+  }
+
+  /** Returns the file of the palette; none for the colours that orgami.css has. */
+  static Optional<String> palette(InterfacePreferences preferences) {
+    String wanted = preferences.palette();
+    String standard = Look.of(preferences.layout()).palette();
+    // A name that there is no palette of is the same as none.
+    boolean known = wanted.equals(SLATE) || PALETTES.containsKey(wanted);
+    return Optional.ofNullable(PALETTES.get(known ? wanted : standard));
+  }
+
+  /**
+   * A stylesheet and not a style of the root, which would stand above the stylesheet of the user.
+   */
+  private static String sheetOf(String face) {
+    String css = ".root { -fx-font-family: \"" + face + "\"; }";
+    return "data:text/css;base64,"
+        + Base64.getEncoder().encodeToString(css.getBytes(StandardCharsets.UTF_8));
+  }
+
   /** Gives a scene the appearance that the preferences ask for. May be called again. */
   public static void apply(Scene scene, InterfacePreferences preferences) {
-    Stream<String> own =
-        preferences.userStylesheet().map(path -> Path.of(path).toUri().toString()).stream();
-    Stream<String> all = paths(OperatingSystem.current()).stream().map(Theme::url);
-    scene.getStylesheets().setAll(Stream.concat(all, own).toList());
+    boolean serif = Look.of(preferences.layout()).serif();
+    List<String> sheets = new ArrayList<>();
+    paths(OperatingSystem.current()).forEach(path -> sheets.add(url(path)));
+    palette(preferences).ifPresent(path -> sheets.add(url(path)));
+    if (serif) {
+      Serif.FACE.ifPresent(face -> sheets.add(sheetOf(face)));
+    }
+    preferences.userStylesheet().ifPresent(path -> sheets.add(Path.of(path).toUri().toString()));
+    scene.getStylesheets().setAll(sheets);
     scene
         .getPreferences()
         .setColorScheme(
@@ -66,11 +159,8 @@ public final class Theme {
               case LIGHT -> ColorScheme.LIGHT;
               case DARK -> ColorScheme.DARK;
             });
-    scene
-        .getRoot()
-        .setStyle(
-            String.format(
-                Locale.ROOT, "-fx-font-size: %.2fpx", FONT_SIZE * preferences.fontScale()));
+    double size = (serif ? SERIF_SIZE : FONT_SIZE) * preferences.fontScale();
+    scene.getRoot().setStyle(String.format(Locale.ROOT, "-fx-font-size: %.2fpx", size));
     List<String> classes = scene.getRoot().getStyleClass();
     classes.remove("compact");
     if (preferences.density() == Density.COMPACT) {

@@ -32,6 +32,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
 import orgami.engine.preferences.InterfacePreferences.Language;
@@ -53,6 +55,146 @@ class ThemeTest {
     for (String path : Theme.PATHS.subList(1, Theme.PATHS.size())) {
       assertFalse(COLOR.matcher(stylesheet(path)).find(), path);
     }
+  }
+
+  /**
+   * A palette has all the colours of both appearances: one that it left out would be that of
+   * another palette. It has nothing else.
+   */
+  @Test
+  void aPaletteLeavesNoTokenOut() {
+    String css = stylesheet();
+    int dark = css.indexOf("@media");
+    String tokens = css.substring(css.indexOf(".root"), css.indexOf("/* ---- Window"));
+    TreeSet<String> all = tokens(css.substring(css.indexOf(".root"), dark));
+    assertTrue(all.size() > 40, all.toString());
+    assertTrue(all.containsAll(tokens(tokens)));
+
+    for (String path : Theme.PALETTES.values()) {
+      String palette = stylesheet(path).replaceAll("(?s)/\\*.*?\\*/", "");
+      List<String> parts = List.of(palette.split("@media \\(prefers-color-scheme: dark\\)"));
+      assertEquals(2, parts.size(), path);
+      for (String part : parts) {
+        assertEquals(all, tokens(part), path);
+        assertEquals(literalTokens(parts.getFirst()), literalTokens(part), path);
+        String rest = part.replaceAll("-og-[a-z-]+:\\s*[^;]+;", "").replaceAll("[\\s{}]", "");
+        assertEquals(".root", rest, path);
+      }
+    }
+  }
+
+  private static TreeSet<String> tokens(String css) {
+    return TOKEN
+        .matcher(css)
+        .results()
+        .map(match -> match.group(1))
+        .collect(Collectors.toCollection(TreeSet::new));
+  }
+
+  /** The least contrasts of WCAG 2.2, on every surface that a text may be on. */
+  @Test
+  void theTextOfAPaletteIsReadable() {
+    for (String path : Theme.PALETTES.values()) {
+      Map<String, String> tokens = new HashMap<>();
+      List<String> weak = new ArrayList<>();
+      for (String part : stylesheet(path).split("@media")) {
+        Pattern.compile("(-og-[a-z-]+): ([#a-z0-9-]+);")
+            .matcher(part)
+            .results()
+            .forEach(token -> tokens.put(token.group(1), token.group(2)));
+        for (String surface : List.of("window", "surface", "inspector", "hover", "control")) {
+          for (String ink :
+              List.of(
+                  "text",
+                  "text-secondary",
+                  "text-faint",
+                  "accent-text",
+                  "red",
+                  "orange",
+                  "yellow",
+                  "green",
+                  "teal",
+                  "blue",
+                  "purple",
+                  "pink",
+                  "brown",
+                  "gray")) {
+            weak.addAll(weaker(tokens, ink, surface, 4.5));
+          }
+          weak.addAll(weaker(tokens, "focus", surface, 3));
+        }
+        for (String surface : List.of("selected", "selected-inactive", "chip")) {
+          weak.addAll(weaker(tokens, "text", surface, 4.5));
+          weak.addAll(weaker(tokens, "text-secondary", surface, 4.5));
+          weak.addAll(weaker(tokens, "accent-text", surface, 4.5));
+        }
+        weak.addAll(weaker(tokens, "text-on-accent", "accent", 4.5));
+        weak.addAll(weaker(tokens, "text-on-accent", "accent-pressed", 4.5));
+        for (String stage : List.of("clear", "ready", "alert", "overdue")) {
+          for (String surface : List.of("surface", "hover", "selected", "selected-inactive")) {
+            weak.addAll(weaker(tokens, "habit-" + stage, surface, 3));
+            weak.addAll(weaker(tokens, "habit-" + stage + "-pale", surface, 3));
+          }
+        }
+      }
+      assertEquals(List.of(), weak, path);
+    }
+  }
+
+  private static List<String> weaker(
+      Map<String, String> tokens, String ink, String surface, double least) {
+    double found = contrast(color(tokens, "-og-" + ink), color(tokens, "-og-" + surface));
+    return found < least ? List.of(ink + " on " + surface + ": " + found) : List.of();
+  }
+
+  @Test
+  void theLayoutHasAPaletteUnlessThePreferencesNameOne() {
+    InterfacePreferences journal = InterfacePreferences.DEFAULTS;
+    String garnet = Theme.PALETTES.get("garnet");
+    assertEquals(Optional.of(garnet), Theme.palette(journal));
+    assertEquals(Optional.empty(), Theme.palette(TestWorkspace.PANES));
+    assertEquals(Optional.of(garnet), Theme.palette(with("garnet", TestWorkspace.PANES)));
+    assertEquals(Optional.empty(), Theme.palette(with("slate", journal)));
+    assertEquals(Optional.of(garnet), Theme.palette(with("no such palette", journal)));
+    assertEquals(Optional.empty(), Theme.palette(with("no such palette", TestWorkspace.PANES)));
+  }
+
+  private static InterfacePreferences with(String palette, InterfacePreferences other) {
+    return new InterfacePreferences(
+        other.theme(),
+        other.userStylesheet(),
+        other.language(),
+        other.density(),
+        palette,
+        other.layout(),
+        other.fontScale(),
+        other.menuBarItem(),
+        other.notifications(),
+        other.globalCaptureShortcut(),
+        other.sidebar(),
+        other.strip());
+  }
+
+  /** The palette and the face come before the stylesheet of the user, which has the last word. */
+  @Test
+  void theJournalHasAFaceOfItsOwnThatTheUserMayChange() {
+    Label label = HeadlessFx.call(() -> new Label("text"));
+    Scene scene = HeadlessFx.call(() -> new Scene(new StackPane(label)));
+    HeadlessFx.run(() -> {
+      Theme.apply(scene, InterfacePreferences.DEFAULTS);
+      scene.getRoot().applyCss();
+      assertEquals(Theme.SERIF_SIZE, label.getFont().getSize(), 0.01);
+      if (OperatingSystem.current() == OperatingSystem.MACOS) {
+        assertEquals("Georgia", label.getFont().getFamily());
+      }
+      assertTrue(label.prefHeight(-1) < 2 * Theme.SERIF_SIZE, "a face with a line of its size");
+      Theme.apply(scene, Typeface.WIDE.in(InterfacePreferences.DEFAULTS));
+      scene.getRoot().applyCss();
+      if (OperatingSystem.current() == OperatingSystem.MACOS) {
+        assertEquals("Verdana", label.getFont().getFamily());
+      }
+      assertTrue(scene.getStylesheets().getLast().endsWith("wide-font.css"));
+    });
   }
 
   /** What is no text, but says something, has a contrast of 3 to 1 (WCAG 1.4.11). */
@@ -131,7 +273,7 @@ class ThemeTest {
             Label text = new Label("text");
             text.getStyleClass().add("source-text");
             Scene scene = new Scene(new StackPane(text));
-            Theme.apply(scene, InterfacePreferences.DEFAULTS);
+            Theme.apply(scene, TestWorkspace.PANES);
             if (system != OperatingSystem.MACOS) {
               scene.getStylesheets().removeIf(sheet -> sheet.endsWith("/macos.css"));
             }
@@ -189,6 +331,7 @@ class ThemeTest {
               Optional.of(own.toString()),
               Language.SYSTEM,
               Density.COMPACT,
+              "",
               InterfacePreferences.Layout.PANES,
               2,
               true,
@@ -205,7 +348,7 @@ class ThemeTest {
       assertEquals(0.5, label.getOpacity());
       assertTrue(scene.getRoot().getStyleClass().contains("compact"));
 
-      Theme.apply(scene, InterfacePreferences.DEFAULTS);
+      Theme.apply(scene, TestWorkspace.PANES);
       scene.getRoot().applyCss();
       assertEquals(ColorScheme.LIGHT, scene.getPreferences().getColorScheme());
       assertEquals(Theme.paths(OperatingSystem.current()).size(), scene.getStylesheets().size());

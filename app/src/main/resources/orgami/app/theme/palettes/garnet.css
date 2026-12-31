@@ -1,0 +1,121 @@
+/*
+ * The palette "garnet": ink on cream paper, and one accent. A palette gives every token of the top
+ * of orgami.css for both appearances, and nothing else.
+ */
+.root {
+    -og-window: #fbf7f0;
+    -og-surface: #fdfaf5;
+    -og-inspector: #fbf7f0;
+    -og-hover: #f6efe6;
+    -og-selected: #f3e1de;
+    -og-selected-inactive: #efe7dc;
+    -og-control: #fefcf8;
+    -og-control-raised: #fefcf8;
+    -og-control-pressed: #ece2d6;
+    -og-chip: #f3ebe0;
+    -og-block: #2414100a;
+    -og-veil: #24141029;
+
+    -og-text: #241410;
+    -og-text-secondary: #5c4a42;
+    -og-text-faint: #6b5951;
+    -og-text-disabled: #a5968c;
+    -og-text-on-accent: #fffaf5;
+    -og-line: #ddd2c5;
+    -og-line-strong: #c0b1a3;
+
+    -og-accent: #7a1022;
+    -og-accent-pressed: #5c0a18;
+    -og-accent-text: #7a1022;
+    -og-focus: #7a1022;
+    -og-focus-on-accent: #eab8bf;
+
+    -og-red: #b3261e;
+    -og-orange: #974705;
+    -og-yellow: #745400;
+    -og-green: #2f6a34;
+    -og-teal: #0f646b;
+    -og-blue: #2a55a0;
+    -og-purple: #6d3b9e;
+    -og-pink: #9f2f69;
+    -og-brown: #6f4d31;
+    -og-gray: #5f5650;
+
+    -og-overdue: -og-red;
+    -og-late: -og-orange;
+    -og-soon: -og-orange;
+    -og-notice: -og-orange;
+    -og-open: -og-accent-text;
+    -og-done: -og-gray;
+
+    -og-habit-clear: -og-blue;
+    -og-habit-ready: -og-green;
+    -og-habit-alert: -og-yellow;
+    -og-habit-overdue: -og-red;
+    -og-habit-clear-pale: #5b7cb8;
+    -og-habit-ready-pale: #56875b;
+    -og-habit-alert-pale: #8c7230;
+    -og-habit-overdue-pale: #c45f58;
+
+    -og-base: #efe8de;
+}
+
+@media (prefers-color-scheme: dark) {
+    .root {
+        -og-window: #1d1816;
+        -og-surface: #211b19;
+        -og-inspector: #1d1816;
+        -og-hover: #2a2320;
+        -og-selected: #472a2c;
+        -og-selected-inactive: #362d29;
+        -og-control: #2d2522;
+        -og-control-raised: #584a44;
+        -og-control-pressed: #483c37;
+        -og-chip: #352c28;
+        -og-block: #f3e9df0f;
+        -og-veil: #00000073;
+
+        -og-text: #f3e9df;
+        -og-text-secondary: #c3b3a7;
+        -og-text-faint: #ae9e93;
+        -og-text-disabled: #75675f;
+        -og-text-on-accent: #fffaf5;
+        -og-line: #3b312d;
+        -og-line-strong: #5a4c46;
+
+        -og-accent: #b94156;
+        -og-accent-pressed: #952c3f;
+        -og-accent-text: #f29ba6;
+        -og-focus: #e27c8a;
+        -og-focus-on-accent: #f3e9df;
+
+        -og-red: #ff8f80;
+        -og-orange: #f0a765;
+        -og-yellow: #dcbd62;
+        -og-green: #8dcb8c;
+        -og-teal: #79c9cd;
+        -og-blue: #9dbcf4;
+        -og-purple: #cfaaf0;
+        -og-pink: #f29dc6;
+        -og-brown: #d4ae8d;
+        -og-gray: #b8aca3;
+
+        -og-overdue: -og-red;
+        -og-late: -og-orange;
+        -og-soon: -og-orange;
+        -og-notice: -og-orange;
+        -og-open: -og-accent-text;
+        -og-done: -og-gray;
+
+        -og-habit-clear: -og-blue;
+        -og-habit-ready: -og-green;
+        -og-habit-alert: -og-yellow;
+        -og-habit-overdue: -og-red;
+        -og-habit-clear-pale: #748cba;
+        -og-habit-ready-pale: #659567;
+        -og-habit-alert-pale: #9b8749;
+        -og-habit-overdue-pale: #c47269;
+
+        -og-base: #3d332f;
+    }
+}

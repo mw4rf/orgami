@@ -3,8 +3,9 @@
  * come after it.
  *
  * Tokens. JavaFX looks up colours only, so colours are variables, light first, dark in the media
- * query below, and nothing after the tokens contains a colour. The other tokens are scales to
- * choose from:
+ * query below, and nothing after the tokens contains a colour. A palette (palettes/) gives each
+ * -og- colour again, for both appearances. These are the palette "slate". The other tokens are
+ * scales to choose from:
  *
  *   type     caption 0.846em (11), body 1em (13), heading 1.077em (14), title 1.231em (16),
  *            display 1.538em (20); the size of .root is set by Theme from the preferences
@@ -44,6 +45,7 @@
     -og-accent-pressed: #2152a8;
     -og-accent-text: #245dbd;
     -og-focus: #2b66cc;
+    -og-focus-on-accent: -og-text; /* On what has the accent as its background */
 
     /* Hues for keywords, tags and categories, readable as text on every surface above */
     -og-red: #bb2f28;
@@ -76,7 +78,8 @@
     -og-habit-overdue-pale: #cd6560;
 
     /* What Modena derives its own colours from */
-    -fx-base: #ececef;
+    -og-base: #ececef;
+    -fx-base: -og-base;
     -fx-background: -og-surface;
     -fx-control-inner-background: -og-control;
     -fx-text-base-color: -og-text;
@@ -113,6 +116,7 @@
         -og-accent-pressed: #2f60ba;
         -og-accent-text: #90b7ff;
         -og-focus: #7aa5f5;
+        -og-focus-on-accent: -og-text;
 
         -og-red: #ff8d84;
         -og-orange: #f3a962;
@@ -130,7 +134,7 @@
         -og-habit-alert-pale: #968346;
         -og-habit-overdue-pale: #bf6d67;
 
-        -fx-base: #3a3a40;
+        -og-base: #3a3a40;
     }
 }
 
@@ -957,7 +961,7 @@
 }
 
 .month-days:focus-visible .month-day:cursor:today {
-    -fx-border-color: -og-text;
+    -fx-border-color: -og-focus-on-accent;
 }
 
 .sidebar-list {

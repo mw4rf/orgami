@@ -32,6 +32,8 @@ final class DayHeading extends Region {
     getStyleClass().add("day-heading");
     text.getStyleClass().add("day-heading-text");
     text.setManaged(false);
+    // The day of today is bold, which the style says after the first layout.
+    text.fontProperty().addListener(_ -> requestLayout());
     setManaged(false);
     setAccessibleRole(AccessibleRole.TEXT);
     getChildren().add(text);

@@ -1,0 +1,184 @@
+/*
+ * The window with the tabs (the layout "journal"): one sheet of paper, thin lines, no boxes. All of
+ * it is under the class that the window has only then; colours are the tokens of orgami.css.
+ */
+
+/* ---- The bar of the tabs --------------------------------------------------------------- */
+
+.tabbed .title-bar, .tabbed .menu-bar, .tabbed .header-tools:own-row, .tabbed .status-bar,
+.tabbed .sidebar-pane, .tabbed .inspector-pane {
+    -fx-background-color: -og-surface;
+}
+
+.top-bar {
+    -fx-background-color: -og-surface;
+    -fx-padding: 0 20px 0 20px;
+    -fx-border-color: transparent transparent -og-line-strong transparent;
+    -fx-border-width: 0 0 1px 0;
+}
+
+.top-bar-part {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
+.top-bar-mark {
+    -fx-alignment: center;
+    -fx-min-width: 30px;
+    -og-icon: -og-accent-text;
+}
+
+.top-bar-mark > .icon {
+    -fx-scale-x: 1.75;
+    -fx-scale-y: 1.75;
+}
+
+.top-bar-mark .icon-shape {
+    -fx-stroke-width: 0.8px;
+}
+
+.top-bar-name {
+    -fx-font-size: 1.5em;
+    -fx-text-fill: -og-text;
+    -fx-padding: 0 0 3px 0;
+}
+
+.top-bar-tabs {
+    -fx-alignment: bottom-center;
+    -fx-spacing: 20px;
+}
+
+.top-bar .top-bar-tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-font-size: 1.333em;
+    -fx-text-fill: -og-text;
+    -fx-padding: 9px 10px 6px 10px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 3px 0;
+    -fx-border-insets: 0;
+    -fx-border-radius: 0;
+}
+
+.top-bar .top-bar-tab:hover {
+    -fx-text-fill: -og-accent-text;
+}
+
+.top-bar .top-bar-tab:disabled {
+    -fx-text-fill: -og-text-disabled;
+}
+
+.top-bar .top-bar-tab:selected {
+    -fx-text-fill: -og-accent-text;
+    -fx-border-color: transparent transparent -og-accent-text transparent;
+}
+
+.top-bar .top-bar-tab:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px 2px 3px 2px;
+    -fx-padding: 7px 8px 6px 8px;
+}
+
+.top-bar .icon-button {
+    -og-icon: -og-text;
+}
+
+.top-bar .icon-button > .icon {
+    -fx-scale-x: 1.2;
+    -fx-scale-y: 1.2;
+}
+
+.top-bar-capture {
+    -fx-font-size: 1.067em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-accent-text;
+    -og-icon: -og-accent-text;
+}
+
+.top-bar-separator {
+    -fx-background-color: -og-line-strong;
+    -fx-min-width: 1px;
+    -fx-pref-width: 1px;
+    -fx-max-width: 1px;
+    -fx-max-height: 24px;
+}
+
+/* ---- The title of the page ------------------------------------------------------------- */
+
+.page-head {
+    -fx-background-color: -og-surface;
+    -fx-alignment: center-left;
+    -fx-spacing: 20px;
+    -fx-padding: 14px 20px 8px 24px;
+}
+
+.page-title {
+    -fx-font-size: 2em;
+    -fx-text-fill: -og-text;
+}
+
+.page-views, .page-steps {
+    -fx-alignment: center;
+    -fx-spacing: 4px;
+}
+
+.page-views > .toggle-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 4px 8px 4px 8px;
+}
+
+.page-views > .toggle-button:hover {
+    -fx-text-fill: -og-accent-text;
+}
+
+.page-views > .toggle-button:selected {
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: true;
+}
+
+/* ---- The search field ------------------------------------------------------------------- */
+
+.tabbed .header-tools:own-row {
+    -fx-padding: 10px 24px 10px 24px;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+
+.tabbed .header-tools:own-row > .search-field {
+    -fx-font-size: 1.333em;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 0 0 1px 0;
+    -fx-background-radius: 0;
+    -fx-padding: 4px 0 6px 0;
+}
+
+.tabbed .header-tools:own-row > .search-field:focused {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: 0, 0 0 2px 0;
+}
+
+/* ---- The page ----------------------------------------------------------------------------- */
+
+.tabbed .note-header {
+    -fx-background-color: -og-surface;
+}
+
+/* ---- The line under the page ------------------------------------------------------------ */
+
+.tabbed .status-bar {
+    -fx-padding: 5px 20px 6px 24px;
+}
+
+.tabbed .status-bar .status-file, .tabbed .status-bar .status-text {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text;
+    -og-icon: -og-text;
+}
+
+.tabbed .status-bar .status-text:not-saved {
+    -fx-text-fill: -og-notice;
+}
