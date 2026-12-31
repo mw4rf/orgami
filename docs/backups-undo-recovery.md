@@ -19,7 +19,7 @@ was in. **Redo** (`Cmd-Shift-Z`) makes it again.
 - A change that created a file cannot be undone: orgami deletes no Org file. Move it to the trash.
 - What Emacs changed cannot be undone here.
 - A change that orgami could not confirm may have no undo. Its backup is there.
-- While you type in the note editor, Undo is that of the text and never reaches the file. Once you are
+- While you type in the note editor or in a page, Undo is that of the text and never reaches the file. Once you are
   out of the editor, it takes back the last save.
 
 ## The trash

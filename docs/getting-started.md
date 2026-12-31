@@ -36,7 +36,7 @@ about two seconds.
 Do what you would do on a normal day: mark a task done, give it a date, write a new entry. With the
 dry run on, each change goes through the same checks as a real one. Then a sheet shows the lines
 that would change, and the file is left alone. The sheet of a new entry shows the lines that it would
-add before you confirm.
+add before you confirm. Text that you type in a page is not saved by itself.
 
 The dry run is about your Org files. The preferences are still written. Undo, Sync, Export Calendar
 and Export Report refuse to run.

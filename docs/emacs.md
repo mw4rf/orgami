@@ -30,7 +30,7 @@ text that orgami wrote is on the disk until you save over it.
 ## What orgami shows after Emacs saved
 
 It reads the file again by itself, within about two seconds of your saving it and mostly sooner. If you were changing the same entry,
-orgami refuses its own change and shows the entry as it is now. If its text is open in the note editor
+orgami refuses its own change and shows the entry as it is now. If its text is open in the note editor or in a page
 with changes of yours, you choose: keep both, compare, or take the text of the file. Nothing is
 written until you have chosen.
 
@@ -186,6 +186,8 @@ see its effect. These are the cases that you may meet.
   refused.
 - If a file mixes the line endings of Unix and of Windows, a line that is moved takes the ending of the
   place where it goes. In Emacs the ending goes with the line.
+- A link such as `[[Plan of the garden]]` that finds nothing in its own file leads to the
+  [note with that name](using.md#links). Emacs looks in the file only.
 - Links open entries, files of your folders, web pages and mail addresses, nothing else. The code of a
   link is never run. Attached files are opened by the system only if they are
   [documents](configuration.md#moving-archiving-and-notes-refile-archive-attach-notes).

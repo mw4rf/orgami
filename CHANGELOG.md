@@ -13,13 +13,20 @@ until you change it.
 - **The Journal layout.** One page at a time under three tabs: the journal of a day with its lines and its note,
   the agenda, and a wiki of the notes. It is the layout at first (`ui.layout = "journal"`).
 - **Pages.** An entry or a note is shown as a text to read, whose boxes can be checked and whose links can be
-  followed. A pencil opens its Org text in the note editor.
+  followed. It is written where it is read: a click in the text puts the caret there, and the page saves by
+  itself. What is written is the Org text, and the file keeps its lines.
 - **The week by lines.** A line for each day, with the hours from left to right, and under it a panel with the
-  text, the tasks and the linked pages of what is selected.
-- **The month** opens a day in place, with its entries, its note and the linked pages.
+  text, the tasks and the linked pages of what is selected, and a button that goes from these pages to the Wiki.
+- **The month** opens a day in place, with its entries, its note and the linked pages. An entry of several days is
+  one bar.
 - **Wiki.** The notes with a field to find one, and the page of one with what links to it and what mentions it.
-  Previous and Next go through the notes that were read.
-- **Search page.** The results by day with a preview, and five kinds of results. A tag can be typed as `:garden:`
+  Previous and Next go through the notes that were read. A note of a day that has only its date for a title is
+  listed as "Journal of 12 January".
+- **Links by name.** `[[Plan of the garden]]` leads to the note with this title or file name when nothing has the
+  name in its own file. Renaming a note does not change such links.
+- **Notes that do not exist yet.** Following a link to one offers to create it.
+- **Search page.** The results by day with a preview, whose pencil opens the result ready to be written, and five
+  kinds of results. A tag can be typed as `:garden:`
   and a period in words, such as `next week`.
 - **Colours.** Five palettes, each light and dark, and those that you write yourself in the folder `themes`
   (`ui.palette`).
@@ -60,7 +67,11 @@ New settings, by area. [Configuration](docs/configuration.md) has all of them:
 ### Changed
 
 - The window opens on the journal of today, in the Journal layout. **View > Layout > Three Panes**, or
-  `ui.layout = "panes"`, brings the former window back, with its colours.
+  `ui.layout = "panes"`, brings the former window back, with its colours and its note editor.
+- A link by name that led nowhere can now lead to a note, in every layout, and counts among the links to it.
+- A change of your own style sheet (`ui.user_stylesheet`) shows at once, without a restart.
+- **View > Zoom In**, **Zoom Out** and **Reset Zoom** change the size of the hours of the calendar, in every
+  layout, and the size is kept.
 
 ### Corrected
 

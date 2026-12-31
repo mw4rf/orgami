@@ -24,8 +24,8 @@ At the top is the week. A click chooses a day; the day that is shown is filled, 
 Under it, at the left, are the lines of the day: first what has a time, in the order of the day, then **To
 do**, with the tasks that have no time, those that are late and the deadlines that come near. On today, a
 line marks the time that it is now. Under the title of an entry stands the heading that it is in, or its
-category. A click on the mark of a task marks it done, or opens it again. An entry that is no task has a dot
-instead.
+category. A click on the mark of a task marks it done, or opens it again. An open task that is under way now
+has a ring with a dot. An entry that is no task has a dot instead.
 
 At the right is a page. Select a line and it shows the text of that entry, and under **Links to here** what
 links to it. With no line selected it shows the note of the day, or offers to create it. Looking at a day
@@ -38,11 +38,24 @@ with the dates in words. Drawers are left out, and tables and code are shown as 
 
 - **A box** is checked by a click, and a **link** followed. A link to a note opens it in the Wiki, and a
   link to an entry goes to the outline of its file.
-- **The pencil**, a double click, or Enter puts the [note editor](#the-note-editor) in the place of the
-  page, with the Org text itself. **Close** or Escape saves and shows the page again.
-- A page is not a second editor. All that you type, you type in the Org text, and orgami changes no line
-  that you did not touch.
 - The page of a file that cannot be written has no pencil, and its boxes cannot be checked.
+
+You write a page where you read it:
+
+- **A click in the text** puts the caret there. **The pencil** or `Cmd-E` puts it at the end. Escape, or the
+  pencil again, leaves the text. With the Vim keys, Escape belongs to the text: use the pencil.
+- **What you type is Org text.** The page keeps its look, and the marks of Org, such as the stars or the
+  brackets of a link, show in pale only where the caret is. The box of a list item is always drawn. Enter in
+  an item gives the next item, and Shift-Enter a plain new line.
+- **The page saves by itself**, two seconds after the last key and when the keyboard goes elsewhere. `Cmd-S`
+  saves at once. The line at the bottom says **Saved**, or why the text is not saved. In a dry run nothing is
+  saved by itself.
+- **The file keeps its lines.** A paragraph that is cut into lines in the file is shown as one text that flows,
+  but orgami changes no line that you did not touch. Each save goes through the same
+  [checks](safety.md) as any other change.
+
+The keys, the Format menu and the questions about a text that cannot be saved are those of the
+[note editor](#the-note-editor). The other layouts have that editor instead.
 
 ### Agenda
 
@@ -51,16 +64,19 @@ The calendar, by day, week or month: choose at the top. The other views are in t
 
 **The week** has a line for each day, and the hours go from left to right. Drag an entry to another hour or
 another day, or drag its end. The buttons in the line at the bottom, or `+`, `-` and `0`, change the size of
-the hours in the week and in the day.
+the hours in the week and in the day. A bar shows its start before its title when there is room.
 
 **The panel** under the week and the day shows the text of the entry that is selected, its tasks, and the
 pages that it links to and that link to it. With nothing selected, it is about the note of the day. A task
-can be checked there, and the text edited with the pencil. Drag the upper edge of the panel to change its
-height, which is remembered.
+can be checked there, and the text [written](#reading-and-editing-a-page) in its place: it then has the whole
+panel. The button beside the title **Pages** opens the first note among them in the Wiki. Drag the
+upper edge of the panel to change its height, which is remembered.
 
 **The month** opens a day in place: click the day, and its entries, its note and the linked pages appear
 under its week. One day is open at a time. The cross, Escape, or the day again closes it. A click on an
-entry of the open day goes to the Journal on that day.
+entry of the open day goes to the Journal on that day, and so does a click in the text of its note or on its
+pencil, to write there. An entry of several days is one bar across them. A day with room for one line shows
+its first entry, and `+N` for the N others.
 
 ### Wiki
 
@@ -86,10 +102,11 @@ search for the words. A filter that is understood is marked in the field.
 
 The results are in the order of the days, then come those without a date, then the notes. **All**,
 **Agenda**, **Tasks**, **Notes** and **Links** choose which are listed. Under them is the text of the
-result that is selected, with its links.
+result that is selected, with its links. An arrow marks the end of the selected line.
 
 - **Enter** opens the result: an entry with a date in the Journal on its day, a note in the Wiki, another
   entry in the outline of its file.
+- **The pencil** above the text opens the result in the same place, ready to be written.
 - **Escape** empties the field, then goes back to where you were.
 - **Save the View…** keeps the search as a view of the sidebar.
 - Archives and commented entries are not found. The entries of the areas with `agenda = false` are not
@@ -269,8 +286,8 @@ are about the line that the cursor of the sidebar is on, else about the file tha
 | Show in the File Manager | Shows it in the Finder, or in what your system has |
 
 Renaming and moving change no byte of the file itself. The **links** to it, and the relative links in it,
-follow in the same step, and so do the archive locations (`#+ARCHIVE:`, `:ARCHIVE:`). If there is
-something to know, a sheet says before anything is written:
+follow in the same step, and so do the archive locations (`#+ARCHIVE:`, `:ARCHIVE:`). A
+[link by name](#links) stays as it is. If there is something to know, a sheet says before anything is written:
 
 - how many links change, in which files;
 - the title of the note (`#+title:`), if the name of the file came from it: you can change both;
@@ -475,7 +492,10 @@ The events are never written: not into your files, the calendar export, the log 
 
 ## The note editor
 
-It edits the Org text itself: an entry with what is under it, the text of one entry, or a whole file.
+It edits the Org text itself: an entry with what is under it, the text of one entry, or a whole file. In the
+Journal layout, a page is [written in its place](#reading-and-editing-a-page) instead, without the buttons
+**Save** and **Close**.
+
 Titles, dates, links, lists, tables and code have their styles. Drawers are folded at first.
 
 - **Save** with `Cmd-S`. The text is also saved when you go to another application, and when you leave
@@ -514,6 +534,13 @@ hides them. `editor.inline_images` says whether they are shown at first; without
 follows the link at the caret.
 
 - A link to an entry or to a file of your folders opens it in orgami.
+- **A link by name**, such as `[[Plan of the garden]]`, leads to what has this name in its own file, as in Org:
+  a heading, a target or a `#+name:`. If nothing there has it, the link leads to the note with this title or
+  this file name in the folders of `notes.roots`. Letter case does not matter. If several notes have the name,
+  orgami opens one and says so.
+- A link by name counts among the links to that note. If no note has the name, orgami offers **Create the
+  Note**. A page shows such a link with its brackets, unless it has a description. Renaming a note does not
+  change the links by name.
 - If a link names a file that does not exist in a folder of `notes.roots`, orgami offers **Create the Note**,
   which makes that file as **New Note…** does and opens it.
 - Only `http`, `https` and `mailto` links leave orgami. The address that was opened is then shown under
@@ -553,8 +580,8 @@ note its folder, its name and its first lines. **Link to a Note…** puts a link
 can make the note. No existing file is ever replaced.
 
 **View > Show Note of the Day** (`Cmd-6`), or **Note** above the calendar, shows the note of one day with the
-agenda of that day beside it. In the Journal layout this is the tab [Journal](#journal), where the note is read as a page
-and edited with the pencil. In the others, write in it at once: if the day has no note, orgami makes it as soon as you
+agenda of that day beside it. In the Journal layout this is the tab [Journal](#journal), where the note is a page to read
+and to write. In the others, write in it at once: if the day has no note, orgami makes it as soon as you
 type, or with **Create the Note**. Looking at a day makes nothing.
 
 - **Previous**, **Next** and **Go to Today** go from day to day, and a click in the small month goes to that
@@ -586,6 +613,9 @@ number. These notes are listed with the others.
 
 To share your notes with org-roam or org-journal, see
 [Notes that Emacs makes too](emacs.md#notes-that-emacs-makes-too).
+
+In the Journal layout, the note of a day whose title is only its date is listed as **Journal of 12 January**, with
+the year if it is another one. Its own page and its file keep their title.
 
 If the folder of the notes does not exist, orgami asks before it makes it.
 
