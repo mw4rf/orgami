@@ -559,6 +559,19 @@ class PaletteNamesTest {
   }
 
   @ParameterizedTest
+  @ValueSource(
+      strings = {"", "command_palette.show = [\"entries\", \"files\", \"actions\", \"views\"]"})
+  void theViewWhoseKeyIsTypedIsFirstInEveryOrder(String settings) {
+    files.write("undo-log.org", "* Alpha\n");
+    open("* u\n", settings + UNDO.replace("[[view.block]]", "key = \"u\"\n[[view.block]]"));
+    look("u");
+    String view = messages.text("palette.view", "Undo list");
+    assertEquals(view, lines().getFirst().title());
+    assertEquals(1, names(Kind.VIEW).stream().filter(view::equals).count());
+    assertEquals(view, selected());
+  }
+
+  @ParameterizedTest
   @ValueSource(ints = {4, 10, 15})
   void theLinesInSightAreAsManyAsThePreferencesSay(int rows) {
     openWith(rows == 10 ? "" : "command_palette.rows = " + rows);

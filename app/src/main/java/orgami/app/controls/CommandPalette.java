@@ -326,10 +326,17 @@ public final class CommandPalette extends StackPane {
     return kind == Kind.ACTION || kind == Kind.VIEW;
   }
 
-  /** Returns lines with those of one kind together, as the preferences order the kinds. */
+  /**
+   * Returns lines with those of one kind together, as the preferences order the kinds, after the
+   * one whose key is typed.
+   */
   private List<PaletteItem> inOrder(List<PaletteItem> lines) {
-    return order.stream()
-        .flatMap(kind -> lines.stream().filter(item -> item.kind() == kind))
+    String typed = field.getText();
+    return Stream.concat(
+            lines.stream().filter(item -> item.isKey(typed)),
+            order.stream()
+                .flatMap(kind ->
+                    lines.stream().filter(item -> item.kind() == kind && !item.isKey(typed))))
         .toList();
   }
 
@@ -349,7 +356,8 @@ public final class CommandPalette extends StackPane {
 
   /** Whether an action or a view stays before every file and entry, whatever is found. */
   private boolean isBeforeOthers(PaletteItem item) {
-    return order.stream().takeWhile(CommandPalette::isOwn).anyMatch(item.kind()::equals);
+    return item.isKey(field.getText())
+        || order.stream().takeWhile(CommandPalette::isOwn).anyMatch(item.kind()::equals);
   }
 
   /**
