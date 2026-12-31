@@ -94,7 +94,7 @@ class TrayNotificationsTest {
     assertEquals(State.NO_ICON, system.open(false));
     var failure =
         assertThrows(
-            CompletionException.class, () -> system.post(new Note("k", "secret", "secret")));
+            CompletionException.class, () -> system.post(new Note("k", "secret", "secret", true)));
     assertInstanceOf(IllegalStateException.class, failure.getCause());
     assertFalse(failure.toString().contains("secret"));
   }
@@ -105,7 +105,7 @@ class TrayNotificationsTest {
     showIcon();
     done.clear();
     system.open(false);
-    system.post(new Note("k", "Title", "Body"));
+    system.post(new Note("k", "Title", "Body", true));
     assertEquals("Title, Body", calls.getLast());
 
     // The counter of the system goes from its end to its beginning.
@@ -114,7 +114,7 @@ class TrayNotificationsTest {
     click();
     assertEquals(List.of("k", "window"), done);
 
-    system.post(new Note("l", "Title", "Body"));
+    system.post(new Note("l", "Title", "Body", true));
     now += TrayPresence.MESSAGE_STAYS.toNanos();
     click();
     assertEquals(List.of("k", "window", "window"), done);
@@ -123,7 +123,7 @@ class TrayNotificationsTest {
   @Test
   void aClickAfterTheEndIsForNobody() {
     showIcon();
-    system.post(new Note("k", "Title", "Body"));
+    system.post(new Note("k", "Title", "Body", true));
     done.clear();
     system.close();
     click();
@@ -134,6 +134,7 @@ class TrayNotificationsTest {
   void aFailureOfTheToolkitComesBack() {
     showIcon();
     failing = true;
-    assertThrows(CompletionException.class, () -> system.post(new Note("k", "Title", "Body")));
+    assertThrows(
+        CompletionException.class, () -> system.post(new Note("k", "Title", "Body", true)));
   }
 }

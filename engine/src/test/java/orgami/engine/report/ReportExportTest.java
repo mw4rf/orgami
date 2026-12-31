@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import orgami.engine.Files;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.ReportPreferences;
+import orgami.engine.preferences.ReportPreferences.Separator;
 import orgami.engine.preferences.TypedProperty.Type;
 import orgami.engine.properties.TypedValue;
 import orgami.engine.query.GroupKey;
@@ -63,7 +66,7 @@ class ReportExportTest {
         No value       0:00        1        0
         Total     101:16:15       17        1
         """,
-        ReportText.of(report, LABELS));
+        ReportText.of(report, LABELS, DurationStyle.HOURS));
     assertEquals(
         """
         Group,Time,Minutes,Entries,Invalid
@@ -73,7 +76,7 @@ class ReportExportTest {
         Total,101:16:15,6076.25,17,1
         """
             .replace("\n", "\r\n"),
-        ReportCsv.text(report, LABELS));
+        ReportCsv.text(report, LABELS, Separator.COMMA, DurationStyle.HOURS));
   }
 
   @Test
@@ -85,14 +88,14 @@ class ReportExportTest {
 
     assertEquals(
         "Group,Time,Entries,Invalid\r\na,1234567.5,3,0\r\nTotal,-1234567.5,3,0\r\n",
-        ReportCsv.text(report, LABELS));
+        ReportCsv.text(report, LABELS, Separator.COMMA, DurationStyle.HOURS));
     assertEquals(
         """
         Group        Time  Entries  Invalid
         a       1234567.5        3        0
         Total  -1234567.5        3        0
         """,
-        ReportText.of(report, LABELS));
+        ReportText.of(report, LABELS, DurationStyle.HOURS));
   }
 
   @Test
@@ -100,17 +103,19 @@ class ReportExportTest {
     Report report = reading(Grouping.NONE, "Time", Type.DURATION);
 
     assertEquals(1, report.lines().size());
-    List<List<String>> records = read(ReportCsv.text(report, LABELS));
+    List<List<String>> records =
+        read(ReportCsv.text(report, LABELS, Separator.COMMA, DurationStyle.HOURS));
     assertEquals(2, records.size());
     assertEquals(List.of("Total", report.total().format()), records.getLast().subList(0, 2));
-    assertEquals(2, ReportText.of(report, LABELS).lines().count());
+    assertEquals(2, ReportText.of(report, LABELS, DurationStyle.HOURS).lines().count());
   }
 
   @Test
   void aFileOfTheFixturesIsExported() {
     Report report = reading(Grouping.CATEGORY, "Time", Type.DURATION);
 
-    List<List<String>> records = read(ReportCsv.text(report, LABELS));
+    List<List<String>> records =
+        read(ReportCsv.text(report, LABELS, Separator.COMMA, DurationStyle.HOURS));
 
     assertEquals(List.of("Group", "Time", "Minutes", "Entries", "Invalid"), records.getFirst());
     assertEquals(report.lines().size() + 2, records.size());
@@ -163,11 +168,13 @@ class ReportExportTest {
   }
 
   private static String name(GroupKey key) {
-    return read(ReportCsv.text(oneGroup(key), LABELS)).get(1).getFirst();
+    return read(ReportCsv.text(oneGroup(key), LABELS, Separator.COMMA, DurationStyle.HOURS))
+        .get(1)
+        .getFirst();
   }
 
   private static String rawName(GroupKey key) {
-    String text = ReportCsv.text(oneGroup(key), LABELS);
+    String text = ReportCsv.text(oneGroup(key), LABELS, Separator.COMMA, DurationStyle.HOURS);
     int start = text.indexOf("\r\n") + 2;
     return text.substring(start, text.indexOf(",7,3,0\r\n", start));
   }
@@ -199,16 +206,19 @@ class ReportExportTest {
 
     assertEquals(
         "\"a,b\",\"\"\"\",-m,=e,i\r\n@m,0:00,0,1,0\r\n+t,0:00,0,1,0\r\n",
-        ReportCsv.text(report, labels));
+        ReportCsv.text(report, labels, Separator.COMMA, DurationStyle.HOURS));
   }
 
   @Test
   void theBytesAreUtf8WithoutMark() {
     Report report = oneGroup(new GroupKey.Named("é😀"));
-    byte[] bytes = ReportCsv.bytes(report, LABELS);
+    byte[] bytes = ReportCsv.bytes(report, LABELS, ReportPreferences.DEFAULTS, DurationStyle.HOURS);
 
     assertEquals('G', bytes[0]);
-    assertArrayEquals(ReportCsv.text(report, LABELS).getBytes(StandardCharsets.UTF_8), bytes);
+    assertArrayEquals(
+        ReportCsv.text(report, LABELS, Separator.COMMA, DurationStyle.HOURS)
+            .getBytes(StandardCharsets.UTF_8),
+        bytes);
   }
 
   @Test
@@ -240,7 +250,9 @@ class ReportExportTest {
       }
       expected.add(List.of("Total", "0:01", "1", "9", "0"));
 
-      String text = ReportCsv.text(new Report(lines, duration(60, 9, 0)), LABELS);
+      String text =
+          ReportCsv.text(
+              new Report(lines, duration(60, 9, 0)), LABELS, Separator.COMMA, DurationStyle.HOURS);
 
       assertEquals(expected, read(text), "seed " + seed);
     }
@@ -294,7 +306,7 @@ class ReportExportTest {
                 line(new GroupKey.Named("a\tb\r\nc\u2028d"), number("5", 1))),
             number("365", 5));
 
-    String text = ReportText.of(report, LABELS);
+    String text = ReportText.of(report, LABELS, DurationStyle.HOURS);
 
     assertEquals(
         """
@@ -328,5 +340,72 @@ class ReportExportTest {
 
   private static Total number(String sum, int entries) {
     return new Total(Type.DECIMAL, entries, entries, new BigDecimal(sum), List.of());
+  }
+
+  // --- What the preferences choose -----------------------------------------------
+
+  private static final Report TIMES =
+      new Report(
+          List.of(line(new GroupKey.Named("a;b,c\td"), duration(26 * 3600 + 5 * 60, 1, 0))),
+          duration(26 * 3600 + 5 * 60, 1, 0));
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "comma | Group,Time | `\"a;b,c\td\",26:05,1565,1,0`",
+        "semicolon | Group;Time | `\"a;b,c\td\";26:05;1565;1;0`",
+        "tab | `Group\tTime` | `\"a;b,c\td\"\t26:05\t1565\t1\t0`",
+      })
+  void theSeparatorIsThatOfThePreferences(String word, String header, String record) {
+    ReportPreferences wanted =
+        Files.preferences("report.csv_separator = \"" + word + "\"\n").report();
+
+    String text = ReportCsv.text(TIMES, LABELS, wanted.csvSeparator(), DurationStyle.HOURS);
+
+    assertTrue(text.startsWith(header), text);
+    assertEquals(record, text.lines().toList().get(1));
+  }
+
+  /** Only the separator that is in use asks for quotes. */
+  @Test
+  void anotherSeparatorNeedsNoQuotes() {
+    Report report =
+        new Report(
+            List.of(line(new GroupKey.Named("a,b"), duration(60, 1, 0))), duration(60, 1, 0));
+
+    assertTrue(
+        ReportCsv.text(report, LABELS, Separator.SEMICOLON, DurationStyle.HOURS)
+            .contains("\r\na,b;0:01;"));
+  }
+
+  @Test
+  void theByteOrderMarkIsWrittenOnlyIfItIsWanted() {
+    byte[] plain = ReportCsv.bytes(TIMES, LABELS, ReportPreferences.DEFAULTS, DurationStyle.HOURS);
+    byte[] marked =
+        ReportCsv.bytes(
+            TIMES,
+            LABELS,
+            Files.preferences("report.csv_byte_order_mark = true\n").report(),
+            DurationStyle.HOURS);
+
+    assertEquals('G', plain[0]);
+    assertArrayEquals(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF}, Arrays.copyOf(marked, 3));
+    assertArrayEquals(plain, Arrays.copyOfRange(marked, 3, marked.length));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"h:mm, 26:05", "d h:mm, 1d 2:05", "decimal, 26.08h"})
+  void aTotalHasTheFormOfThePreferences(String word, String expected) {
+    DurationStyle style =
+        DurationStyle.of(Files.preferences("format.duration_display = \"" + word + "\"\n"));
+
+    assertTrue(
+        ReportText.of(TIMES, LABELS, style).lines().anyMatch(line -> line.contains(expected)));
+    // The minutes are for a program: they never change.
+    assertTrue(
+        ReportCsv.text(TIMES, LABELS, Separator.COMMA, style)
+            .endsWith("Total," + expected + ",1565,1,0\r\n"));
   }
 }

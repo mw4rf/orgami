@@ -431,7 +431,7 @@ class PreferencesWindowTest {
   /** Returns the name of the texts of the boxes of a field. */
   private static String setOf(PreferencePath path) {
     return Catalog.settings(new Host(Place.MENU_BAR, OperatingSystem.MACOS)).stream()
-        .filter(setting -> setting.key().equals(path.toString()))
+        .filter(setting -> setting.key().equals(path.toString().replaceAll("\\[\\d+]", "[]")))
         .map(setting -> ((Field.Checks) setting.field().orElseThrow().kind()).set())
         .findFirst()
         .orElseThrow();

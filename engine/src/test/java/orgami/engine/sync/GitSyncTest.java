@@ -21,6 +21,7 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -270,7 +271,9 @@ class GitSyncTest {
 
     SyncResult result =
         new GitSync(repositories::start, GitSync.Limits.DEFAULT)
-            .run(new SyncRequest(here, MESSAGE, everything, false), SyncListener.NONE);
+            .run(
+                new SyncRequest(here, true, true, message(MESSAGE), everything, false),
+                SyncListener.NONE);
 
     assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
     assertEquals(1, result.leftAlone());
@@ -725,7 +728,8 @@ class GitSyncTest {
         new GitSync(
             starter, new GitSync.Limits(Duration.ofSeconds(3), Duration.ofSeconds(3)), endsByForce);
     return sync.run(
-        new SyncRequest(here, MESSAGE, Repositories.workspace(here), dryRun), SyncListener.NONE);
+        new SyncRequest(here, true, true, message(MESSAGE), Repositories.workspace(here), dryRun),
+        SyncListener.NONE);
   }
 
   /**
@@ -988,10 +992,80 @@ class GitSyncTest {
   void refusesAnUnusableRequest() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> new SyncRequest(Path.of("here"), MESSAGE, Repositories.workspace(here), false));
+        () ->
+            new SyncRequest(
+                Path.of("here"),
+                true,
+                true,
+                message(MESSAGE),
+                Repositories.workspace(here),
+                false));
     assertThrows(
         IllegalArgumentException.class,
-        () -> new SyncRequest(here, " ", Repositories.workspace(here), false));
+        () -> new SyncRequest(here, true, true, message(" "), Repositories.workspace(here), false));
+  }
+
+  // What the preferences leave out.
+
+  @Test
+  void withoutPullNothingOfTheRemoteIsAskedFor() throws IOException {
+    repositories.pushFromThere("theirs.org", "* Theirs\n");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    SyncResult result = sync(false, false, MESSAGE);
+
+    assertEquals(
+        List.of(SyncStep.STATUS, SyncStep.ADD, SyncStep.COMMIT),
+        result.steps().stream().map(StepResult::step).toList());
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertFalse(Files.exists(here.resolve("theirs.org")));
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("pull")));
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("push")));
+  }
+
+  @Test
+  void withoutPushTheCommitStaysHere() throws IOException {
+    String remote = repositories.git(here, "ls-remote", "origin", "HEAD");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    SyncResult result = sync(true, false, MESSAGE);
+
+    assertEquals(
+        List.of(SyncStep.STATUS, SyncStep.PULL, SyncStep.ADD, SyncStep.COMMIT),
+        result.steps().stream().map(StepResult::step).toList());
+    assertEquals(remote, repositories.git(here, "ls-remote", "origin", "HEAD"));
+    assertEquals(MESSAGE, repositories.git(here, "log", "-1", "--format=%B"));
+  }
+
+  /** The refusals of a synchronisation do not depend on its steps, and no push is forced. */
+  @Test
+  void withoutPullAPushThatIsBehindIsRefused() throws IOException {
+    repositories.pushFromThere("theirs.org", "* Theirs\n");
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    SyncResult result = sync(false, true, MESSAGE);
+
+    assertEquals(SyncFailure.PUSH_REJECTED, result.failure().orElseThrow().reason());
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("--force")));
+  }
+
+  @Test
+  void theMessageHasTheTimeTheNumberOfFilesAndTheMachine() throws IOException {
+    Repositories.write(here, "agenda.org", "* Mine\n");
+    Repositories.write(here, "more.org", "* More\n");
+
+    sync(true, true, "{{{count}}} on {host}, {yyyy}-{MM}-{dd} {HH}:{mm}");
+
+    assertEquals(
+        "{2} on herons, 2026-10-24 09:05", repositories.git(here, "log", "-1", "--format=%B"));
+  }
+
+  private SyncResult sync(boolean pull, boolean push, String message) {
+    return new GitSync(repositories::start, GitSync.Limits.DEFAULT)
+        .run(
+            new SyncRequest(
+                here, pull, push, message(message), Repositories.workspace(here), false),
+            SyncListener.NONE);
   }
 
   private SyncResult sync() {
@@ -1008,7 +1082,8 @@ class GitSyncTest {
   }
 
   private static SyncRequest request(Path repository, Path root) {
-    return new SyncRequest(repository, MESSAGE, Repositories.workspace(root), false);
+    return new SyncRequest(
+        repository, true, true, message(MESSAGE), Repositories.workspace(root), false);
   }
 
   private String head(Path repository) throws IOException {
@@ -1021,5 +1096,9 @@ class GitSyncTest {
     assertEquals(step, failure.step());
     assertEquals(failure, result.steps().getLast());
     assertEquals(SyncResult.Outcome.FAILED, result.outcome());
+  }
+
+  private static CommitMessage message(String text) {
+    return new CommitMessage(text, () -> LocalDateTime.of(2026, 10, 24, 9, 5), () -> "herons");
   }
 }

@@ -220,10 +220,12 @@ final class MacUserNotifications implements UserNotifications {
       try {
         MacRuntime.run(content, "setTitle:", MacRuntime.string(note.title()));
         MacRuntime.run(content, "setBody:", MacRuntime.string(note.body()));
-        MacRuntime.run(
-            content,
-            "setSound:",
-            MacRuntime.send(MacRuntime.classNamed("UNNotificationSound"), "defaultSound"));
+        if (note.sound()) {
+          MacRuntime.run(
+              content,
+              "setSound:",
+              MacRuntime.send(MacRuntime.classNamed("UNNotificationSound"), "defaultSound"));
+        }
         // Without a trigger it is shown at once.
         MemorySegment request =
             MacRuntime.present(

@@ -120,6 +120,14 @@ attach.open_extensions = [""] | 1:27: attach.open_extensions[0]: expected a file
 attach.open_extensions = ["aaaaaaaaaaaaaaaaa"] | 1:27: attach.open_extensions[0]: expected a file extension without its dot: 1 to 16 of a-z, 0-9, _, + and -, found the text "aaaaaaaaaaaaaaaaa"
 attach.open_extensions = ["html", "exe"] | 1:35: attach.open_extensions[1]: "exe" is the extension of programs or scripts, which orgami never opens
 editor.inline_images = "x"          | 1:24: editor.inline_images: expected "file", "always" or "never", found the text "x"
+format.duration_display = "x"       | 1:27: format.duration_display: expected "h:mm", "d h:mm" or "decimal", found the text "x"
+report.csv_separator = ","          | 1:24: report.csv_separator: expected "comma", "semicolon" or "tab", found the text ","
+menu_bar.show = ["late", "x"]       | 1:26: menu_bar.show[1]: expected "scheduled", "late", "deadline", "warning", "timestamp" or "diary", found the text "x"
+ical.dates = ["x"]                  | 1:15: ical.dates[0]: expected "scheduled", "deadline", "timestamp" or "diary", found the text "x"
+ical.categories = ["x"]             | 1:20: ical.categories[0]: expected "tags", "own-tags", "category" or "keyword", found the text "x"
+reminder = [{ query = "q", dates = ["x"] }] | 1:37: reminder[0].dates[0]: expected "scheduled", "deadline" or "timestamp", found the text "x"
+git.commit_message = "at {now}"     | 1:22: git.commit_message: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {HH}, {mm}, {count}, {host} ({{ and }} are braces), found the text "at {now}"
+git.commit_message = " "            | 1:22: git.commit_message: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {HH}, {mm}, {count}, {host} ({{ and }} are braces), found the text " "
 """)
   void unknownWord(String text, String expected) {
     assertErrors(text, expected);
@@ -163,6 +171,24 @@ format.property_format = "%s"       | 1:26: format.property_format: expected a f
 format.property_format = "%d %s"    | 1:26: format.property_format: expected a format with %s for the key and %s for the value, found the text "%d %s"
 format.list_indent_offset = -1      | 1:29: format.list_indent_offset: expected a whole number, at least 0, found -1
 workspace.max_file_size_kb = 0      | 1:30: workspace.max_file_size_kb: expected a whole number, at least 1, found 0
+workspace.poll_seconds = 0          | 1:26: workspace.poll_seconds: expected a whole number from 1 to 60, found 0
+workspace.poll_seconds = 61         | 1:26: workspace.poll_seconds: expected a whole number from 1 to 60, found 61
+workspace.verify_minutes = 0        | 1:28: workspace.verify_minutes: expected a whole number from 1 to 60, found 0
+workspace.verify_minutes = 61       | 1:28: workspace.verify_minutes: expected a whole number from 1 to 60, found 61
+durations.hours_per_day = 0         | 1:27: durations.hours_per_day: expected a whole number from 1 to 24, found 0
+durations.hours_per_day = 25        | 1:27: durations.hours_per_day: expected a whole number from 1 to 24, found 25
+durations.days_per_week = 0         | 1:27: durations.days_per_week: expected a whole number from 1 to 7, found 0
+durations.days_per_week = 8         | 1:27: durations.days_per_week: expected a whole number from 1 to 7, found 8
+notifications.missed_days = -1      | 1:29: notifications.missed_days: expected a whole number from 0 to 30, found -1
+notifications.missed_days = 31      | 1:29: notifications.missed_days: expected a whole number from 0 to 30, found 31
+notifications.most_at_once = 0      | 1:30: notifications.most_at_once: expected a whole number from 1 to 10, found 0
+notifications.most_at_once = 11     | 1:30: notifications.most_at_once: expected a whole number from 1 to 10, found 11
+menu_bar.items = 0                  | 1:18: menu_bar.items: expected a whole number from 1 to 40, found 0
+menu_bar.items = 41                 | 1:18: menu_bar.items: expected a whole number from 1 to 40, found 41
+menu_bar.title_length = 19          | 1:25: menu_bar.title_length: expected a whole number from 20 to 200, found 19
+menu_bar.title_length = 201         | 1:25: menu_bar.title_length: expected a whole number from 20 to 200, found 201
+ical.horizon_days = 0               | 1:21: ical.horizon_days: expected a whole number from 1 to 3660, found 0
+ical.horizon_days = 3661            | 1:21: ical.horizon_days: expected a whole number from 1 to 3660, found 3661
 workspace.roots = ["org"]           | 1:20: workspace.roots[0]: expected an absolute path, or one that starts with ~/, found the text "org"
 workspace.roots = ["~/a", "~b"]     | 1:27: workspace.roots[1]: expected an absolute path, or one that starts with ~/, found the text "~b"
 workspace.include = ["*.org", "{a"] | 1:31: workspace.include[1]: not a glob pattern: "{a"
@@ -348,6 +374,8 @@ search.group_by = "property:K"      | 1:19: search.group_by: no such property is
 capture.default_keyword = "X"       | 1:27: capture.default_keyword: no sequence has this keyword
 capture.default_template = "T"      | 1:28: capture.default_template: no template has the name "T"
 [[capture.template]]/name = "T"/target = { ask = true }/keyword = "X" | 4:11: capture.template[0].keyword: no sequence has this keyword
+menu_bar.view = "V"                 | 1:17: menu_bar.view: no view has this name, the menu has the agenda of today
+diagnostics.off = ["unknown-tag", "Unknown-Tag"] | 1:35: diagnostics.off[1]: there is no kind of notice "Unknown-Tag"
 """)
   void doubtfulValue(String text, String expected) {
     assertProblems(Severity.WARNING, text, expected);

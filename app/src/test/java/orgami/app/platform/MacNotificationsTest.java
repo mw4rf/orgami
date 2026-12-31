@@ -162,7 +162,7 @@ class MacNotificationsTest {
   @Test
   void theEndTakesThemAway() {
     system.open(false);
-    system.post(new Note("k", "Title", "Body"));
+    system.post(new Note("k", "Title", "Body", true));
     system.remove("k");
     calls.clear();
     system.close();
@@ -183,7 +183,7 @@ class MacNotificationsTest {
   void aNotificationThatIsNotTakenIsAFailureWithoutItsText() {
     takes = false;
     system.open(false);
-    Note note = new Note("k", "secret", "secret");
+    Note note = new Note("k", "secret", "secret", true);
     var failure = assertThrows(IllegalStateException.class, () -> system.post(note));
     assertFalse((failure + " " + note).contains("secret"));
   }

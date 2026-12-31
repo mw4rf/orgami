@@ -34,11 +34,12 @@ import orgami.store.Log;
 import orgami.store.LogValue;
 
 /**
- * The item in the menu bar or in the tray, with the agenda of today, and the shortcut that captures
- * from every application (DEC-033, DEC-041). Both follow the preferences and the files as long as
- * the window is shown, and go with it. What the system refuses is said once and left alone until
- * the preference changes: the window works without it. What ended the application the last time is
- * not called ({@link NativeTrials}). Used on the JavaFX Application Thread.
+ * The item in the menu bar or in the tray, with the agenda of today or the entries of a view, and
+ * the shortcut that captures from every application (DEC-033, DEC-041). Both follow the preferences
+ * and the files as long as the window is shown, and go with it. What the system refuses is said
+ * once and left alone until the preference changes: the window works without it. What ended the
+ * application the last time is not called ({@link NativeTrials}). Used on the JavaFX Application
+ * Thread.
  */
 final class PresenceActions {
   private static final Log LOG = Log.of(PresenceActions.class);
@@ -70,6 +71,7 @@ final class PresenceActions {
   private final SystemPresence presence;
   private final NativeTrials trials;
   private final Consumer<EntryInfo> goTo;
+  private final Consumer<String> goToView;
   private final Background.Slot menuSlot;
   private final Background.Slot shortcutSlot;
 
@@ -95,6 +97,7 @@ final class PresenceActions {
 
   /**
    * @param goTo shows an entry in the window
+   * @param goToView shows the view with a name, if there is one
    */
   PresenceActions(
       MainWindow window,
@@ -103,13 +106,15 @@ final class PresenceActions {
       Messages messages,
       SystemPresence presence,
       NativeTrials trials,
-      Consumer<EntryInfo> goTo) {
+      Consumer<EntryInfo> goTo,
+      Consumer<String> goToView) {
     this.window = window;
     this.session = session;
     this.messages = messages;
     this.presence = presence;
     this.trials = trials;
     this.goTo = goTo;
+    this.goToView = goToView;
     this.menu =
         presence.place() == Place.TRAY
             ? new Installation(NativePart.TRAY, "tray", this::beginMenu, presence::hideMenu)
@@ -261,11 +266,19 @@ final class PresenceActions {
       menu.lines()
           .forEach(line -> lines.add(new Line(line.text(), Optional.of(() -> open(line.entry())))));
       if (menu.lines().isEmpty()) {
-        lines.add(new Line(messages.text("presence.empty"), Optional.empty()));
+        lines.add(
+            new Line(
+                messages.text(menu.view().isPresent() ? "presence.empty.view" : "presence.empty"),
+                Optional.empty()));
       }
       menu.more()
-          .ifPresent(
-              more -> lines.add(new Line(more, Optional.of(() -> runInFront(CommandId.GO_TODAY)))));
+          .ifPresent(more -> {
+            Runnable all =
+                menu.view()
+                    .<Runnable>map(view -> () -> showWindow(() -> goToView.accept(view.name())))
+                    .orElse(() -> runInFront(CommandId.GO_TODAY));
+            lines.add(new Line(more, Optional.of(all)));
+          });
       lines.add(Line.SEPARATOR);
     });
     lines.add(

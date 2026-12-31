@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
+import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.TypedProperty.Type;
 import orgami.engine.settings.Settings;
@@ -29,8 +30,10 @@ import orgami.orgcore.timestamp.OrgTimestamp;
  *     the preferences. They are suggestions unless the type is {@link Type#ENUM}.
  * @param open whether an enumeration accepts other values, which {@code :ETC} says in {@code
  *     NAME_ALL}
+ * @param durations how long the units of a duration are
  */
-public record PropertyDefinition(Type type, List<String> values, boolean open) {
+public record PropertyDefinition(
+    Type type, List<String> values, boolean open, DurationPreferences durations) {
   private static final String VALUES_SUFFIX = "_ALL";
   private static final String OPEN_MARK = ":ETC";
   private static final Map<String, Type> TYPES_OF_ORG =
@@ -47,6 +50,16 @@ public record PropertyDefinition(Type type, List<String> values, boolean open) {
 
   public PropertyDefinition {
     values = List.copyOf(values);
+  }
+
+  /** The same with the units of Org. */
+  public PropertyDefinition(Type type, List<String> values, boolean open) {
+    this(type, values, open, DurationPreferences.DEFAULTS);
+  }
+
+  /** Returns what a property of a type may hold, whatever the entry. */
+  public static PropertyDefinition of(Type type, DurationPreferences durations) {
+    return new PropertyDefinition(type, List.of(), true, durations);
   }
 
   /** Returns the definition of a property for an entry; letter case does not matter in the name. */
@@ -76,7 +89,8 @@ public record PropertyDefinition(Type type, List<String> values, boolean open) {
     return new PropertyDefinition(
         type,
         values.isEmpty() ? declared.map(TypedProperty::values).orElse(List.of()) : values,
-        open);
+        open,
+        settings.durations());
   }
 
   /**
@@ -125,7 +139,7 @@ public record PropertyDefinition(Type type, List<String> values, boolean open) {
           DECIMAL.matcher(text).matches()
               ? Optional.of(new TypedValue.Decimal(new BigDecimal(text)))
               : Optional.empty();
-      case DURATION -> Durations.seconds(text).map(TypedValue.Duration::new);
+      case DURATION -> Durations.seconds(text, durations).map(TypedValue.Duration::new);
       case DATE -> date(text).map(TypedValue.Date::new);
       case UUID ->
           UUID_FORM.matcher(text).matches()
@@ -133,6 +147,16 @@ public record PropertyDefinition(Type type, List<String> values, boolean open) {
               : Optional.empty();
       case TEXT, ENUM, URL -> throw new IllegalStateException("read above");
     };
+  }
+
+  /**
+   * Returns whether a text is a duration that would be another one with the units of Org. Written
+   * in hours it would no longer say what the user means, so it is kept as it is typed.
+   */
+  public boolean dependsOnUnits(String text) {
+    return type == Type.DURATION
+        && !durations.equals(DurationPreferences.DEFAULTS)
+        && !parse(text).equals(of(type, DurationPreferences.DEFAULTS).parse(text));
   }
 
   /**

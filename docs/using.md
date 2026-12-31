@@ -576,8 +576,9 @@ A block of a view that has `sum` adds up a property, or the clocked time with `s
 each group. If the block has a `period`, its title offers other periods, for this session only.
 
 **File > Copy Report** puts the totals on the clipboard. **File > Export Report…** saves them as a CSV
-file. These commands are there while such a view is in the preferences. An export never replaces an Org
-file, and is refused under a dry run.
+file. How times are shown, how long a day is in a duration such as `2d`, and what stands between the
+columns of the file are in **Preferences… > Sync and export > Reports**. These commands are there while
+such a view is in the preferences. An export never replaces an Org file, and is refused under a dry run.
 
 ## Reminders
 
@@ -587,6 +588,7 @@ Reminders** lists them. Enter goes to the entry, Delete dismisses the reminder. 
 touched.
 
 What fell due while orgami was closed, up to seven days back, is listed at the next start as missed.
+`notifications.missed_days` sets another number of days.
 
 ### Notifications of the system
 
@@ -594,6 +596,7 @@ Each reminder is also shown once as a notification of the system, unless you tur
 notifications of the system too** in **Preferences… > Reminders > Notifications**. A click on it brings the
 window to the front and goes to the entry; the reminder stays in the list until you dismiss it. More than
 three at once are one notification, which opens the list. They go when you quit.
+The same page can turn off their sound, or have them say only that something is due, without a title.
 
 - **macOS on Apple Silicon**: macOS asks you first. orgami lets it ask only when you choose **Ask for
   Permission** in the message of the window, or turn the preference on. You can change your answer in
@@ -610,7 +613,9 @@ Without a rule, and during a dry run, there are none either.
 While orgami runs, its item shows the agenda of today: what is not done yet, 15 entries at most. It is
 in the menu bar of macOS, and in the tray (the notification area) of Windows and Linux. Choosing an
 entry brings the window to the front and goes to the entry. **New Entry…** opens the capture sheet,
-**Show orgami** the window. The item goes when you close the window or quit. To do without it, turn off
+**Show orgami** the window. **Preferences… > Reminders > Menu bar** chooses which entries are there and
+how many, or puts one of your views there instead. The item goes when you close the window or quit. To do
+without it, turn off
 **Show orgami in the menu bar** in **Preferences… > Reminders > Menu bar**; on Windows and Linux it is called
 **Show orgami in the tray of the system**.
 

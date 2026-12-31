@@ -9,7 +9,8 @@ import orgami.store.GitIndexLock;
  * What a synchronisation did. Whatever it says, the files on disk are what counts: the caller lets
  * the store look again after every run.
  *
- * @param steps in order; the last one is the failure, if there is one
+ * @param steps in order, without those that the request leaves out; the last one is the failure, if
+ *     there is one
  * @param changedFiles the files of the workspace that the pull changed, created or removed, named
  *     as the workspace names them; also set when the pull failed, a conflict for example
  * @param otherChangedFiles how many files outside the workspace the pull changed
@@ -18,6 +19,7 @@ import orgami.store.GitIndexLock;
  *     belong to the workspace
  * @param lock what became of the {@code index.lock} that git left when orgami ended it; empty if
  *     there was none, or if it was no business of orgami (DEC-042)
+ * @param inPart whether the pull or the push was not wanted, so that the two sides may differ
  */
 public record SyncResult(
     List<StepResult> steps,
@@ -25,7 +27,19 @@ public record SyncResult(
     int otherChangedFiles,
     List<Path> conflictedFiles,
     int leftAlone,
-    Optional<GitIndexLock.Removal> lock) {
+    Optional<GitIndexLock.Removal> lock,
+    boolean inPart) {
+  /** The result of a synchronisation that has every step. */
+  public SyncResult(
+      List<StepResult> steps,
+      List<Path> changedFiles,
+      int otherChangedFiles,
+      List<Path> conflictedFiles,
+      int leftAlone,
+      Optional<GitIndexLock.Removal> lock) {
+    this(steps, changedFiles, otherChangedFiles, conflictedFiles, leftAlone, lock, false);
+  }
+
   public SyncResult {
     steps = List.copyOf(steps);
     changedFiles = List.copyOf(changedFiles);
@@ -34,9 +48,9 @@ public record SyncResult(
 
   /** The sequence as a whole. */
   public enum Outcome {
-    /** Both sides already were the same. */
+    /** Both sides already were the same, as far as the steps that were wanted can tell. */
     NOTHING_TO_DO,
-    /** Something was pulled, committed or pushed, and both sides are the same. */
+    /** Something was pulled, committed or pushed, and each step that was wanted is done. */
     SYNCHRONISED,
     /** A step failed; the ones before it did their work. */
     FAILED

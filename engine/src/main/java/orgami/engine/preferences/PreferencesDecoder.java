@@ -19,6 +19,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.preferences.AgendaPreferences.DimBlocked;
@@ -64,6 +65,7 @@ final class PreferencesDecoder {
     TableReader root = new TableReader(PreferencePath.ROOT, table, problems);
     TodoPreferences todo = todo(section(root, "todo"));
     List<TypedProperty> properties = properties(root);
+    List<ViewPreferences> views = views(root, properties);
     Preferences preferences =
         new Preferences(
             workspace(section(root, "workspace")),
@@ -80,7 +82,7 @@ final class PreferencesDecoder {
             dates(section(root, "dates")),
             properties,
             agenda(section(root, "agenda")),
-            views(root, properties),
+            views,
             lists(section(root, "lists")),
             search(section(root, "search"), properties),
             commandPalette(section(root, "command_palette")),
@@ -94,7 +96,7 @@ final class PreferencesDecoder {
             links(section(root, "links")),
             root.tables("reminder", List.of(), this::reminder),
             notifications(section(root, "notifications")),
-            menuBar(section(root, "menu_bar")),
+            menuBar(section(root, "menu_bar"), views),
             git(section(root, "git")),
             ical(section(root, "ical")),
             report(section(root, "report")),
@@ -132,6 +134,8 @@ final class PreferencesDecoder {
         in.texts("archives", defaults.archives(), TextRule.NOT_BLANK),
         in.whole("max_file_size_kb", defaults.maxFileSizeKb(), 1, Integer.MAX_VALUE),
         in.flag("watch", defaults.watch()),
+        in.whole("poll_seconds", defaults.pollSeconds(), 1, 60),
+        in.whole("verify_minutes", defaults.verifyMinutes(), 1, 60),
         in.tables(
             "area",
             defaults.areas(),
@@ -172,8 +176,17 @@ final class PreferencesDecoder {
   }
 
   private static DiagnosticPreferences diagnostics(TableReader in) {
+    DiagnosticPreferences defaults = DiagnosticPreferences.DEFAULTS;
+    List<String> kinds = Stream.of(Diagnostic.Kind.values()).map(Diagnostic.Kind::word).toList();
+    in.warnItems(
+        "off",
+        word ->
+            kinds.contains(word)
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.NO_SUCH_DIAGNOSTIC, Phrase.quoted(word))));
     return new DiagnosticPreferences(
-        in.texts("not_keywords", DiagnosticPreferences.DEFAULTS.notKeywords(), TextRule.KEYWORD));
+        in.texts("not_keywords", defaults.notKeywords(), TextRule.KEYWORD),
+        in.texts("off", defaults.off(), TextRule.ANY));
   }
 
   private TodoPreferences todo(TableReader in) {
@@ -405,7 +418,11 @@ final class PreferencesDecoder {
             defaults.blankBeforeNewEntry(),
             FormatPreferences.BlankBeforeEntry.values()),
         in.flag("adapt_indentation", defaults.adaptIndentation()),
-        in.whole("list_indent_offset", defaults.listIndentOffset(), 0, Integer.MAX_VALUE));
+        in.whole("list_indent_offset", defaults.listIndentOffset(), 0, Integer.MAX_VALUE),
+        in.word(
+            "duration_display",
+            defaults.durationDisplay(),
+            FormatPreferences.DurationDisplay.values()));
   }
 
   /** Returns nothing for a text that is not a language tag. */
@@ -419,7 +436,10 @@ final class PreferencesDecoder {
   }
 
   private static DurationPreferences durations(TableReader in) {
-    return new DurationPreferences();
+    DurationPreferences defaults = DurationPreferences.DEFAULTS;
+    return new DurationPreferences(
+        in.whole("hours_per_day", defaults.hoursPerDay(), 1, 24),
+        in.whole("days_per_week", defaults.daysPerWeek(), 1, 7));
   }
 
   private static IdPreferences ids(TableReader in) {
@@ -963,7 +983,14 @@ final class PreferencesDecoder {
             .toList(),
         in.text("all_day_at", TextRule.TIME_OF_DAY)
             .map(LocalTime::parse)
-            .orElse(LocalTime.of(9, 0)));
+            .orElse(LocalTime.of(9, 0)),
+        in.flag("whole_days", true),
+        words(in, "dates", ReminderPreferences.DateKind.values()));
+  }
+
+  /** Reads a list of words that has all of them if the key is absent. */
+  private static <W extends PreferenceWord> List<W> words(TableReader in, String key, W[] words) {
+    return in.has(key) ? in.words(key, words) : List.of(words);
   }
 
   /** Parses a text that {@link TextRule#LEAD_TIME} accepts. */
@@ -982,11 +1009,27 @@ final class PreferencesDecoder {
   }
 
   private static NotificationPreferences notifications(TableReader in) {
-    return new NotificationPreferences();
+    NotificationPreferences defaults = NotificationPreferences.DEFAULTS;
+    return new NotificationPreferences(
+        in.flag("show_title", defaults.showTitle()),
+        in.flag("sound", defaults.sound()),
+        in.flag("banner", defaults.banner()),
+        in.whole("missed_days", defaults.missedDays(), 0, 30),
+        in.whole("most_at_once", defaults.mostAtOnce(), 1, 10));
   }
 
-  private static MenuBarPreferences menuBar(TableReader in) {
-    return new MenuBarPreferences();
+  private static MenuBarPreferences menuBar(TableReader in, List<ViewPreferences> views) {
+    MenuBarPreferences defaults = MenuBarPreferences.DEFAULTS;
+    MenuBarPreferences read =
+        new MenuBarPreferences(
+            words(in, "show", MenuBarPreferences.Line.values()),
+            in.whole("items", defaults.items(), 1, 40),
+            in.whole("title_length", defaults.titleLength(), 20, 200),
+            in.text("view", defaults.view(), TextRule.ANY));
+    if (!read.view().isEmpty() && views.stream().noneMatch(v -> v.name().equals(read.view()))) {
+      in.warning("view", Phrase.of(Kind.NO_SUCH_VIEW));
+    }
+    return read;
   }
 
   private static AttachPreferences attach(TableReader in) {
@@ -1009,7 +1052,9 @@ final class PreferencesDecoder {
     return new GitPreferences(
         in.flag("enabled", defaults.enabled()),
         in.text("repository", defaults.repository(), TextRule.NOT_BLANK),
-        in.text("commit_message", defaults.commitMessage(), TextRule.NOT_BLANK));
+        in.flag("pull", defaults.pull()),
+        in.flag("push", defaults.push()),
+        in.text("commit_message", defaults.commitMessage(), TextRule.COMMIT_MESSAGE));
   }
 
   private static IcalPreferences ical(TableReader in) {
@@ -1019,11 +1064,21 @@ final class PreferencesDecoder {
         in.flag("enabled", defaults.enabled()),
         in.text("output", defaults.output(), TextRule.EXPORT_FILE),
         in.text("include", defaults.include(), TextRule.NOT_BLANK),
-        in.flag("include_holidays", defaults.includeHolidays()));
+        in.flag("include_holidays", defaults.includeHolidays()),
+        words(in, "dates", IcalPreferences.DateKind.values()),
+        in.text("scheduled_prefix", defaults.scheduledPrefix(), TextRule.ANY),
+        in.text("deadline_prefix", defaults.deadlinePrefix(), TextRule.ANY),
+        in.has("categories")
+            ? in.words("categories", IcalPreferences.Category.values())
+            : defaults.categories(),
+        in.whole("horizon_days", defaults.horizonDays(), 1, 3660));
   }
 
   private static ReportPreferences report(TableReader in) {
-    return new ReportPreferences();
+    ReportPreferences defaults = ReportPreferences.DEFAULTS;
+    return new ReportPreferences(
+        in.word("csv_separator", defaults.csvSeparator(), ReportPreferences.Separator.values()),
+        in.flag("csv_byte_order_mark", defaults.csvByteOrderMark()));
   }
 
   private CalendarPreferences calendar(TableReader in) {

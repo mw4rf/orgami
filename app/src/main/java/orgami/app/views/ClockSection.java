@@ -9,6 +9,7 @@ import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ClockLines;
 import orgami.app.model.ClockWords;
+import orgami.engine.report.DurationStyle;
 
 /** The part of the inspector that tells the time spent on an entry; not there if there is none. */
 final class ClockSection extends VBox {
@@ -43,9 +44,9 @@ final class ClockSection extends VBox {
     if (clocks.isEmpty()) {
       return;
     }
-    lines.getChildren().add(total("clock.own", clocks.own()));
+    lines.getChildren().add(total("clock.own", clocks.own(), clocks.style()));
     if (clocks.withChildren() != clocks.own()) {
-      lines.getChildren().add(total("clock.with-children", clocks.withChildren()));
+      lines.getChildren().add(total("clock.with-children", clocks.withChildren(), clocks.style()));
     }
   }
 
@@ -56,8 +57,8 @@ final class ClockSection extends VBox {
         "clock.duration", duration.substring(0, colon).strip(), duration.substring(colon + 1));
   }
 
-  private Node total(String key, long minutes) {
-    HBox row = line(messages.text(key), ClockWords.duration(messages, minutes));
+  private Node total(String key, long minutes, DurationStyle style) {
+    HBox row = line(messages.text(key), ClockWords.duration(messages, style, minutes));
     row.getStyleClass().add("total");
     row.setAccessibleText(messages.text(key) + " " + ClockWords.spoken(messages, minutes));
     return row;

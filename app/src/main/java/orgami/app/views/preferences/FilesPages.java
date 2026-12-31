@@ -36,7 +36,11 @@ final class FilesPages {
                 .fitting((field, host) ->
                     SystemWakeUps.areOn(host.system())
                         ? field
-                        : field.withHint("hint-none").asUnavailable())));
+                        : field.withHint("hint-none").asUnavailable())),
+        Block.of(
+            "looks",
+            Field.whole("workspace.poll_seconds", defaults.pollSeconds()),
+            Field.whole("workspace.verify_minutes", defaults.verifyMinutes())));
   }
 
   private static Page areas() {

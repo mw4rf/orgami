@@ -10,8 +10,11 @@ import java.util.List;
  * @param exclude glob patterns
  * @param archives glob patterns of files loaded read-only (DEC-029)
  * @param maxFileSizeKb larger files are read-only
- * @param watch whether the system is asked to tell of changes, besides the look every two seconds
- *     (DEC-024)
+ * @param watch whether the system is asked to tell of changes, besides the look every {@code
+ *     pollSeconds} (DEC-024)
+ * @param pollSeconds how many seconds are between two looks for changes of other programs
+ * @param verifyMinutes how many minutes are between two complete readings, which find what a look
+ *     cannot
  * @param areas optional grouping; without any, every file is an agenda file
  */
 public record WorkspacePreferences(
@@ -21,6 +24,8 @@ public record WorkspacePreferences(
     List<String> archives,
     int maxFileSizeKb,
     boolean watch,
+    int pollSeconds,
+    int verifyMinutes,
     List<Area> areas) {
   public static final WorkspacePreferences DEFAULTS =
       new WorkspacePreferences(
@@ -30,6 +35,8 @@ public record WorkspacePreferences(
           List.of("**/*.org_archive"),
           4096,
           true,
+          2,
+          5,
           List.of());
 
   public WorkspacePreferences {

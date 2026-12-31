@@ -33,7 +33,9 @@ paths = ["garden/**"]
 | `workspace.exclude` | list of patterns, `["**/.*"]` | The files and folders left out. It wins over the other two lists |
 | `workspace.archives` | list of patterns, `["**/*.org_archive"]` | The files read as archives. They are read-only and never appear in the agenda |
 | `workspace.max_file_size_kb` | whole number, `4096` | A larger file is read-only |
-| `workspace.watch` | true or false, `true` | The system tells orgami of changes, which then show at once. With or without it, orgami looks every two seconds. Without effect on Windows |
+| `workspace.watch` | true or false, `true` | The system tells orgami of changes, which then show at once. With or without it, orgami looks as often as `workspace.poll_seconds` says. Without effect on Windows |
+| `workspace.poll_seconds` | whole number from 1 to 60, `2` | How many seconds are between two looks for files that another program has changed |
+| `workspace.verify_minutes` | whole number from 1 to 60, `5` | How many minutes are between two complete comparisons of the files with what orgami has read. They find the rare change that a look misses, one that keeps the size and the time of the file. A change waits longer to show with a larger number, and nothing else changes: before each write, orgami reads the file again |
 | `workspace.area[].name` | text, required | The name of a group of files in the sidebar |
 | `workspace.area[].paths` | list of patterns, required | Its files. The first area that matches a file has it |
 | `workspace.area[].agenda` | true or false, `true` | Whether its files count for the views, the dates and the calendar export |
@@ -122,7 +124,7 @@ The `#+STARTUP:` line of a file may say otherwise, with the words of Org such as
 A counter of an entry whose property `COOKIE_DATA` has the word `recursive` counts the boxes of every
 level in any case.
 
-## Written text: `format`, `ids`, `startup`
+## Written text: `format`, `durations`, `ids`, `startup`
 
 | Key | Type and default | Effect |
 |---|---|---|
@@ -131,6 +133,9 @@ level in any case.
 | `format.blank_before_new_entry` | `"auto"`, `"always"` or `"never"`, `"auto"` | A blank line before a new entry. `"auto"` does as the entries around it |
 | `format.adapt_indentation` | true or false, `false` | Indent dates, properties and records under their title |
 | `format.list_indent_offset` | whole number, `0` | More indentation for nested lists, in the note editor |
+| `format.duration_display` | `"h:mm"`, `"d h:mm"` or `"decimal"`, `"h:mm"` | How a total of time is shown, in lists, reports and beside a running clock: `26:05`, `1d 2:05` or `26.08h`. Nothing that is written in a file has this form |
+| `durations.hours_per_day` | whole number from 1 to 24, `24` | How many hours the `d` of a duration such as `2d` counts, and the days of `"d h:mm"`. `8` is for days of work |
+| `durations.days_per_week` | whole number from 1 to 7, `7` | How many of these days the `w` of a duration counts. A month is always 30 days of 24 hours, and a year 365.25, as in Org |
 | `ids.ensure` | `"never"`, `"created"`, `"touched"` or `"file"`, `"never"` | `"never"`: no `:ID:` is added. `"created"`: an entry made with **New Entry…**, added to the note of a day or typed in the note editor gets one. `"touched"`: an entry whose text orgami changes gets one too. `"file"`: every entry of a file gets one when orgami writes to the file. See below |
 | `ids.case` | `"lower"` or `"upper"`, `"lower"` | The letters of a new ID |
 | `ids.link_with_id` | true or false, `false` | Links to entries use their ID, and an entry without one gets it |
@@ -484,20 +489,40 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `links.mentions_shown` | whole number from 1 to 200, `20` | How many of these places are listed at most |
 | `links.shown` | whole number from 1 to 500, `50` | How many links to a note, or to those of a day, are listed at most |
 
-## Reminders, git and calendar: `reminder`, `git`, `ical`, `calendar`
+## Reminders, git and calendar: `reminder`, `notifications`, `menu_bar`, `git`, `ical`, `report`, `calendar`
 
 | Key | Type and default | Effect |
 |---|---|---|
 | `reminder[].query` | query, required | The entries to be reminded of |
 | `reminder[].before` | list such as `["1d", "2h"]`, `[]` | How long before: `min`, `h`, `d` or `w`. Empty: at the time itself |
 | `reminder[].all_day_at` | time, `"09:00"` | When, for a date without time. Only the `d` and `w` of `before` count for it |
+| `reminder[].whole_days` | true or false, `true` | Announce dates without time too |
+| `reminder[].dates` | list among `"scheduled"`, `"deadline"` and `"timestamp"`, `["scheduled", "deadline", "timestamp"]` | Which dates of an entry are announced. `"timestamp"`: the active dates in its title and text |
+| `notifications.show_title` | true or false, `true` | A notification of the system has the title and the date of the entry. `false`: it says only that something is due; the window still names it |
+| `notifications.sound` | true or false, `true` | A notification makes the sound of the system. On macOS only: elsewhere the system decides |
+| `notifications.banner` | true or false, `true` | A new reminder opens a banner in the window. Without it, the status bar still says how many there are |
+| `notifications.missed_days` | whole number from 0 to 30, `7` | At the start, list what fell due while orgami was closed, up to so many days back. `0`: nothing |
+| `notifications.most_at_once` | whole number from 1 to 10, `3` | When more reminders than that fall due together, one notification of the system stands for all |
+| `menu_bar.show` | list among `"scheduled"`, `"late"`, `"deadline"`, `"warning"`, `"timestamp"` and `"diary"`, `["scheduled", "late", "deadline", "warning", "timestamp", "diary"]` | Which entries of today the menu of the menu bar or the tray has. `"late"`: planned earlier or past the deadline, and not done. `"warning"`: with a deadline soon. `"diary"`: the lines `%%(…)`. The open tasks of the note of the day are always there |
+| `menu_bar.items` | whole number from 1 to 40, `15` | How many entries the menu names at most. A last line says how many others there are |
+| `menu_bar.title_length` | whole number from 20 to 200, `60` | How many characters of a title the menu shows |
+| `menu_bar.view` | name of a view, `""` | The menu has the entries of this view in place of those of today, whatever `menu_bar.show` says. Empty: today. So is a name that no view has, with a warning |
 | `git.enabled` | true or false, `false` | Add the commands Sync and Show Sync Log |
 | `git.repository` | whole path, `"~/org"` | The top folder of the repository |
-| `git.commit_message` | text, `"update"` | The message of the commits |
+| `git.pull` | true or false, `true` | A synchronisation begins with `git pull`. Without it, a push is refused as long as the remote has commits that you do not have |
+| `git.push` | true or false, `true` | It ends with `git push`. Without it, the commits stay on this computer |
+| `git.commit_message` | text, `"update"` | The message of the commits. It can have `{yyyy}`, `{MM}`, `{dd}`, `{HH}` and `{mm}` for the date and the time, `{count}` for the number of files and `{host}` for the name of this computer. `{{` and `}}` are braces |
 | `ical.enabled` | true or false, `false` | Add the command Export Calendar |
 | `ical.output` | whole path, `"~/org/orgami.ics"` | The file that is written. It cannot be an Org file |
 | `ical.include` | query, `"sched:any or dead:any"` | The entries that are exported |
-| `ical.include_holidays` | true or false, `false` | Export the days of `agenda.holiday` too, for a year from today |
+| `ical.include_holidays` | true or false, `false` | Export the days of `agenda.holiday` too, for `ical.horizon_days` from today |
+| `ical.dates` | list among `"scheduled"`, `"deadline"`, `"timestamp"` and `"diary"`, `["scheduled", "deadline", "timestamp", "diary"]` | Which dates of an entry become events. `"timestamp"`: the active dates in its title and text. `"diary"`: the lines `%%(…)` |
+| `ical.scheduled_prefix` | text, `""` | What comes before the title of the event of a `SCHEDULED:` date, such as `"To do: "` |
+| `ical.deadline_prefix` | text, `""` | The same for a `DEADLINE:` |
+| `ical.categories` | list among `"tags"`, `"own-tags"`, `"category"` and `"keyword"`, `["tags"]` | What the categories of an event are, in this order. `"tags"`: the tags of the entry with those it inherits; `"own-tags"`: only those of its title |
+| `ical.horizon_days` | whole number from 1 to 3660, `366` | How many days ahead an event is written for each date, where a calendar has no rule for the repeats. The holidays go as far |
+| `report.csv_separator` | `"comma"`, `"semicolon"` or `"tab"`, `"comma"` | What is between two columns of an exported report |
+| `report.csv_byte_order_mark` | true or false, `false` | Begin an exported report with the mark by which Excel knows accented letters |
 | `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. During a dry run, only those of `calendar.ics` are |
 | `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars, of the system and of files. Empty: of all |
 | `calendar.ics` | list of paths, `[]` | With `system_events`, also the events of these [calendar files](using.md#calendar-files), on every system. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
@@ -616,6 +641,7 @@ Without a rule there are none.
 | `editor.search_case` | `"smart"`, `"ignore"` or `"exact"`, `"smart"` | Whether capital letters count in the searches of the Emacs and Vim keys. `"smart"`: only if what is searched has one |
 | `editor.kills_to_clipboard` | true or false, `true` | What the Emacs and Vim keys cut or copy goes on the clipboard too, and they paste what is there. Without it the two are apart |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
+| `diagnostics.off` | list of kinds, `[]` | The kinds of notices that are not looked for: `"setup-file-ignored"`, `"probable-keyword"`, `"invalid-property"`, `"duplicate-id"`, `"unknown-tag"`, `"planning-in-body"`, `"planning-letter-case"`, `"priority-letter-case"`, `"day-name-mismatch"`, `"diary-expression"`, `"unreadable-habit"`, `"tag-expression"`, `"group-contains-itself"`. The problems of the preferences, and what orgami refused, always show |
 | `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
 
 A font that this computer does not have, or that orgami cannot draw, gives a warning, and the built-in one is
@@ -778,6 +804,8 @@ and orgami write the same change in two different ways.
 | `org-adapt-indentation` | `format.adapt_indentation` |
 | `org-blank-before-new-entry` | `format.blank_before_new_entry`, for headings |
 | `org-list-indent-offset` | `format.list_indent_offset` |
+| `org-duration-format` | `format.duration_display`: `"h:mm"` is `h:mm`, `"d h:mm"` is `(("d") (special . h:mm))`, `"decimal"` is `(("h") (special . 2))`. For what is shown only |
+| `org-duration-units` | `durations.hours_per_day` for `d`, `durations.days_per_week` for `w` |
 | `org-id-link-to-org-use-id` | `ids.link_with_id` |
 | `org-startup-folded` | `startup.folded` |
 | `org-global-properties`, `org-use-property-inheritance` | `property`, one by one |
@@ -797,6 +825,9 @@ and orgami write the same change in two different ways.
 | `org-agenda-custom-commands` | `view`, without the keys of the commands |
 | `org-agenda-show-inherited-tags` | `lists.tags`: `"all"` for `t`, `"own"` for `nil` |
 | `org-agenda-sorting-strategy` | `lists.default_sort`, for the lists that are not an agenda |
+| `org-icalendar-use-scheduled`, `org-icalendar-use-deadline`, `org-icalendar-with-timestamps`, `org-icalendar-include-sexps` | `ical.dates` |
+| `org-icalendar-scheduled-summary-prefix`, `org-icalendar-deadline-summary-prefix` | `ical.scheduled_prefix`, `ical.deadline_prefix` |
+| `org-icalendar-categories` | `ical.categories`: `all-tags` is `"tags"`, `local-tags` is `"own-tags"`, `todo-state` is `"keyword"` |
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |
 | `org-reverse-note-order` | `refile.position`: `t` is `"first-child"` |

@@ -8,6 +8,7 @@ import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.properties.PropertyDefinition;
@@ -57,6 +58,7 @@ public final class FileMatcher implements Predicate<FileOutline> {
   private final TagGroups groups;
   private final LocalDate today;
   private final DayOfWeek weekStart;
+  private final DurationPreferences durations;
   private final Condition condition;
 
   /** Makes a query ready; see {@link QueryMatcher}. */
@@ -65,6 +67,7 @@ public final class FileMatcher implements Predicate<FileOutline> {
     this.groups = groups;
     this.today = today;
     this.weekStart = preferences.agenda().weekStart();
+    this.durations = preferences.durations();
     this.condition = compile(query);
   }
 
@@ -115,7 +118,11 @@ public final class FileMatcher implements Predicate<FileOutline> {
         Predicate<String> value =
             test.map(one ->
                     PropertyTester.of(
-                        PropertyDefinition.declaredType(properties, key), one, today, weekStart))
+                        PropertyDefinition.declaredType(properties, key),
+                        one,
+                        today,
+                        weekStart,
+                        durations))
                 .orElse(_ -> true);
         yield (file, _) -> Answer.of(file.property(key).filter(value).isPresent());
       }

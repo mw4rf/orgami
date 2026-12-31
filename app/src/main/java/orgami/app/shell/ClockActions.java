@@ -42,6 +42,7 @@ import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.ClockOut;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
+import orgami.engine.report.DurationStyle;
 import orgami.engine.write.OperationRequests;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -97,7 +98,11 @@ final class ClockActions {
     this.looking = background.slot();
     this.indicator =
         new ClockIndicator(
-            messages, this::now, clock -> goTo.accept(clock.entry()), clock -> stop(clock.entry()));
+            messages,
+            this::now,
+            this::style,
+            clock -> goTo.accept(clock.entry()),
+            clock -> stop(clock.entry()));
     BooleanBinding free = actions.available().and(busy.not());
     indicator.stop().disableProperty().bind(free.not());
     window.showClock(indicator);
@@ -253,8 +258,12 @@ final class ClockActions {
                   askNote(found.entry(), running, answer.get(), over);
                 }
               },
-              given -> new RunningClockSheet(messages, running, this::now, given));
+              given -> new RunningClockSheet(messages, running, this::now, style(), given));
     }
+  }
+
+  private DurationStyle style() {
+    return DurationStyle.of(session.stateProperty().get().preferences());
   }
 
   /** Asks for the note that the file of the clock wants, if it does. */

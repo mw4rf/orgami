@@ -38,6 +38,7 @@ import orgami.app.session.SessionState.Starting;
 import orgami.app.views.ReminderTexts;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.NotificationPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.reminders.ReminderId;
 import orgami.store.Log;
@@ -51,9 +52,6 @@ import orgami.store.LogValue;
  */
 final class NotificationActions {
   private static final Log LOG = Log.of(NotificationActions.class);
-
-  /** More than that at once, as after a week without orgami, are told in one notification. */
-  static final int MOST_AT_ONCE = 3;
 
   /** How long after a notification the process must still be there for the trial to end. */
   private static final Duration SETTLING = Duration.seconds(1);
@@ -252,29 +250,47 @@ final class NotificationActions {
   }
 
   /**
+   * Makes one notification for each reminder, or one for all of them if they are many, as after a
+   * week without orgami. Without titles nothing of an entry goes to the system, not even its date.
+   *
    * @param fresh the latest first
    */
   private List<Note> notes(List<Due> fresh) {
     LocalDate today = session.stateProperty().get().today();
-    if (fresh.size() > MOST_AT_ONCE) {
+    NotificationPreferences wanted = preferences();
+    if (fresh.size() > wanted.mostAtOnce()) {
       return List.of(
-          note(fresh, messages.count("reminders.due", fresh.size()), texts.summary(fresh, today)));
+          note(
+              fresh,
+              messages.count("reminders.due", fresh.size()),
+              wanted.showTitle()
+                  ? texts.summary(fresh, today)
+                  : messages.text("notifications.without-title")));
     }
     return fresh.reversed().stream()
         .map(due ->
-            note(
-                List.of(due),
-                texts.title(due),
-                due.missed()
-                    ? texts.date(due, today) + "\n" + texts.when(due, today)
-                    : texts.date(due, today)))
+            wanted.showTitle()
+                ? note(
+                    List.of(due),
+                    texts.title(due),
+                    due.missed()
+                        ? texts.date(due, today) + "\n" + texts.when(due, today)
+                        : texts.date(due, today))
+                : note(
+                    List.of(due),
+                    messages.count("reminders.due", 1),
+                    messages.text("notifications.without-title")))
         .toList();
+  }
+
+  private NotificationPreferences preferences() {
+    return session.stateProperty().get().preferences().notifications();
   }
 
   private Note note(List<Due> about, String title, String body) {
     String key = "reminder-" + ++count;
     posted.put(key, List.copyOf(about));
-    return new Note(key, title, body);
+    return new Note(key, title, body, preferences().sound());
   }
 
   private void clicked(String key) {

@@ -8,11 +8,11 @@ import java.util.regex.Pattern;
  * A report as plain text for the clipboard: a line of headers, one line per group and the total,
  * each ended by LF. Pure.
  *
- * <p>The columns are the name of the group, the sum as {@link Total#format} writes it, the number
- * of entries and that of invalid values. They are aligned with spaces for a font of fixed width.
- * Widths count code points, so a line with wide characters or combining marks is not aligned on a
- * screen. Numbers have no separator of thousands, and a point before the decimals. A report without
- * grouping has the total only.
+ * <p>The columns are the name of the group, the sum as {@link Total#format(DurationStyle)} writes
+ * it, the number of entries and that of invalid values. They are aligned with spaces for a font of
+ * fixed width. Widths count code points, so a line with wide characters or combining marks is not
+ * aligned on a screen. Numbers have no separator of thousands, and a point before the decimals. A
+ * report without grouping has the total only.
  */
 public final class ReportText {
   private static final String GAP = "  ";
@@ -23,15 +23,15 @@ public final class ReportText {
   private ReportText() {}
 
   /** Returns the text. It holds names of groups, so it never goes to a log. */
-  public static String of(Report report, ReportLabels labels) {
+  public static String of(Report report, ReportLabels labels, DurationStyle style) {
     List<List<String>> rows = new ArrayList<>();
     rows.add(row(labels.group(), labels.sum(), labels.entries(), labels.invalid()));
     for (Report.Line line : report.lines()) {
       if (!ReportNames.isWhole(line)) {
-        rows.add(row(ReportNames.of(line.key(), labels), line.total()));
+        rows.add(row(ReportNames.of(line.key(), labels), line.total(), style));
       }
     }
-    rows.add(row(labels.total(), report.total()));
+    rows.add(row(labels.total(), report.total(), style));
 
     int[] widths = new int[rows.getFirst().size()];
     for (List<String> row : rows) {
@@ -50,10 +50,10 @@ public final class ReportText {
     return text.toString();
   }
 
-  private static List<String> row(String name, Total total) {
+  private static List<String> row(String name, Total total, DurationStyle style) {
     return row(
         name,
-        total.format(),
+        total.format(style),
         Integer.toString(total.entries()),
         Integer.toString(total.invalid().size()));
   }

@@ -390,6 +390,109 @@ class CalendarExportTest {
     IcalendarRules.check(export(ALL, "* a <2026-12-02 Wed>\n* a <2026-12-02 Wed>\n").text());
   }
 
+  // --- What the preferences choose -----------------------------------------------
+
+  private static final String EVERY_DATE =
+      """
+      #+CATEGORY: garden
+      * Beds :bed:sun:
+      ** TODO Dig :spade:sun:
+      SCHEDULED: <2026-12-04 Fri> DEADLINE: <2026-12-05 Sat>
+      One <2026-12-06 Sun>, another <2026-12-07 Mon>.
+      %%(diary-date 12 8 2026) Frost
+      """;
+
+  /** What is left out changes nothing in the identifiers of the others. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "'scheduled', 'deadline', 'timestamp', 'diary' | SC DL TS1 TS2 DS1",
+        "'scheduled' | SC",
+        "'deadline' | DL",
+        "'timestamp' | TS1 TS2",
+        "'diary' | DS1",
+        "'diary', 'deadline' | DL DS1",
+        "'' | ''",
+      },
+      quoteCharacter = '`')
+  void onlyTheKindsOfDatesThatAreWantedAreExported(String wanted, String expected) {
+    String words = wanted.equals("''") ? "" : wanted;
+    String kinds = expected.equals("''") ? "" : expected;
+
+    Calendar calendar = export(ALL + "dates = [" + words + "]\n", EVERY_DATE);
+
+    IcalendarRules.check(calendar.text());
+    assertEquals(kinds, String.join(" ", kinds(calendar)));
+  }
+
+  @Test
+  void aKindThatIsLeftOutIsNotCountedAsUnread() {
+    String text = "* a\n%%(secret 4)\n";
+
+    assertEquals(1, export(ALL, text).unevaluated());
+    assertEquals(0, export(ALL + "dates = ['timestamp']\n", text).unevaluated());
+  }
+
+  /** As ox-icalendar with {@code org-icalendar-scheduled-summary-prefix} and the other one. */
+  @Test
+  void aPrefixIsForThePlannedDatesOnly() {
+    Calendar calendar =
+        export(
+            ALL + "scheduled_prefix = 'To do: '\ndeadline_prefix = 'Due; '\n",
+            EVERY_DATE.replace("%%(diary-date 12 8 2026) Frost\n", ""));
+
+    IcalendarRules.check(calendar.text());
+    assertEquals(List.of("To do: Dig", "Due\\; Dig", "Dig", "Dig"), summaries(calendar));
+  }
+
+  /** The expected texts are what ox-icalendar of Org 9.8.7 writes for these entries. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "'tags' | bed,spade,sun",
+        "'own-tags' | spade,sun",
+        "'category', 'own-tags' | garden,spade,sun",
+        "'keyword', 'category', 'tags' | TODO,garden,bed,spade,sun",
+        "'tags', 'own-tags' | bed,spade,sun",
+      })
+  void theCategoriesAreThoseThatAreWantedInTheirOrder(String wanted, String expected) {
+    Calendar calendar = export(ALL + "categories = [" + wanted + "]\n", EVERY_DATE);
+
+    IcalendarRules.check(calendar.text());
+    assertTrue(calendar.text().contains("\r\nCATEGORIES:" + expected + "\r\n"), calendar.text());
+  }
+
+  @Test
+  void anEventMayHaveNoCategory() {
+    assertFalse(export(ALL + "categories = []\n", EVERY_DATE).text().contains("CATEGORIES"));
+  }
+
+  /**
+   * A repeat that a calendar has no rule for, here for its text, is written out as far as the
+   * preferences say.
+   */
+  @Test
+  void theHorizonIsThatOfThePreferences() {
+    String text = "* TODO a\nSCHEDULED: <2026-12-03 Thu>\n%%(diary-cyclic 1 12 1 2026) Day %d\n";
+    String only = "dates = ['diary']\n";
+
+    assertEquals(367, export(ALL + only, text).events());
+    assertEquals(11, export(ALL + only + "horizon_days = 10\n", text).events());
+    assertEquals(
+        2,
+        export(
+                ALL
+                    + "include_holidays = true\nhorizon_days = 31\n"
+                    + "[[agenda.holiday]]\nname = 'Near'\ndate = '12-25'\n"
+                    + "[[agenda.holiday]]\nname = 'Next'\ndate = '01-01'\n"
+                    + "[[agenda.holiday]]\nname = 'Far'\ndate = '02-01'\n",
+                "* a\n")
+            .events());
+  }
+
   // --- Helpers -----------------------------------------------------------------
 
   private static String uid(String text) {

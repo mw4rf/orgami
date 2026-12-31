@@ -9,6 +9,7 @@ import orgami.engine.agenda.ComputedDate;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.operations.Dependencies;
+import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.TypedProperty.Type;
@@ -44,6 +45,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         groups,
         today,
         preferences.agenda().weekStart(),
+        preferences.durations(),
         new Projects(preferences),
         new Dependencies(preferences.todo()),
         ComputedDays.of(preferences, today));
@@ -65,6 +67,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         TagGroups.NONE,
         today,
         weekStart,
+        DurationPreferences.DEFAULTS,
         new Projects(Preferences.DEFAULTS),
         new Dependencies(Preferences.DEFAULTS.todo()),
         ComputedDays.of(Preferences.DEFAULTS, today));
@@ -76,11 +79,13 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       TagGroups groups,
       LocalDate today,
       DayOfWeek weekStart,
+      DurationPreferences durations,
       Projects projects,
       Dependencies dependencies,
       ComputedDays computed) {
     this.condition =
-        new Compiler(properties, groups, today, weekStart, projects, dependencies, computed)
+        new Compiler(
+                properties, groups, today, weekStart, durations, projects, dependencies, computed)
             .compile(query);
   }
 
@@ -94,6 +99,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       TagGroups groups,
       LocalDate today,
       DayOfWeek weekStart,
+      DurationPreferences durations,
       Projects projects,
       Dependencies dependencies,
       ComputedDays computed) {
@@ -174,7 +180,7 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         return entry -> entry.property(key).isPresent();
       }
       Type type = PropertyDefinition.declaredType(properties, key);
-      Predicate<String> value = PropertyTester.of(type, test.get(), today, weekStart);
+      Predicate<String> value = PropertyTester.of(type, test.get(), today, weekStart, durations);
       return entry -> entry.property(key).map(PropertyValue::text).filter(value).isPresent();
     }
 

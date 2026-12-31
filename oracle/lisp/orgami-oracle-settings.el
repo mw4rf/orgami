@@ -8,6 +8,7 @@
 ;;; Code:
 
 (require 'calendar)
+(require 'org-duration)
 (require 'orgami-oracle-toml)
 
 (defconst orgami-oracle-settings
@@ -47,6 +48,9 @@
     (org-adapt-indentation orgami-oracle--boolean "format.adapt_indentation")
     (org-blank-before-new-entry orgami-oracle--blank-before "format.blank_before_new_entry")
     (org-list-indent-offset orgami-oracle--integer "format.list_indent_offset")
+    (org-duration-format orgami-oracle--duration-format "format.duration_display")
+    (org-duration-units orgami-oracle--duration-units
+                        "durations.hours_per_day" "durations.days_per_week")
     (org-id-method)
     (org-id-link-to-org-use-id orgami-oracle--boolean "ids.link_with_id")
     (org-link-file-path-type orgami-oracle--file-paths "links.file_paths")
@@ -212,6 +216,23 @@ True means the drawer of the log, and a number that drawer from so many clock li
   (let ((rule (pcase value
                 ("auto" 'auto) ("always" t) ("never" nil) (_ (error "Unknown rule: %S" value)))))
     `((heading . ,rule) (plain-list-item . ,rule))))
+
+(defun orgami-oracle--duration-format (value)
+  "Convert VALUE, how a duration is shown."
+  (pcase value
+    ("h:mm" 'h:mm)
+    ("d h:mm" '(("d") (special . h:mm)))
+    ("decimal" '(("h") (special . 2)))
+    (_ (error "Unknown duration display: %S" value))))
+
+(defun orgami-oracle--duration-units (hours days)
+  "Return the units with days of HOURS hours and weeks of DAYS such days, nil for Org's.
+A case calls `org-duration-set-regexps' first, as Org asks for."
+  (let ((day (* 60 (if hours (orgami-oracle--integer hours) 24))))
+    `(("min" . 1) ("h" . 60)
+      ("d" . ,day) ("w" . ,(* day (if days (orgami-oracle--integer days) 7)))
+      ,@(seq-filter (lambda (unit) (member (car unit) '("m" "y")))
+                    (eval (car (get 'org-duration-units 'standard-value)) t)))))
 
 (defun orgami-oracle--todo-keywords (sequences keywords)
   "Convert SEQUENCES and the per-keyword table KEYWORDS."

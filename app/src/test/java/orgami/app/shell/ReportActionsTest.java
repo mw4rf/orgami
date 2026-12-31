@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -68,7 +69,9 @@ import orgami.app.testing.EventfulSession;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.ReportPreferences;
 import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.report.DurationStyle;
 import orgami.engine.report.Report;
 import orgami.engine.report.ReportCsv;
 import orgami.engine.report.ReportLabels;
@@ -607,13 +610,18 @@ class ReportActionsTest {
     withViews("");
     open();
     choose("Costs");
-    String expected = ReportText.of(evaluated("Costs", 0).report().orElseThrow(), labels("Cost"));
+    String expected =
+        ReportText.of(
+            evaluated("Costs", 0).report().orElseThrow(), labels("Cost"), DurationStyle.HOURS);
     assertEquals(expected, copy());
     assertEquals("Report copied to the clipboard", status());
 
     choose("Times");
     assertEquals(
-        ReportText.of(evaluated("Times", 0).report().orElseThrow(), labels("Clocked time")),
+        ReportText.of(
+            evaluated("Times", 0).report().orElseThrow(),
+            labels("Clocked time"),
+            DurationStyle.HOURS),
         copy());
   }
 
@@ -645,7 +653,12 @@ class ReportActionsTest {
     withViews("");
     open();
     choose("Costs");
-    byte[] expected = ReportCsv.bytes(evaluated("Costs", 0).report().orElseThrow(), labels("Cost"));
+    byte[] expected =
+        ReportCsv.bytes(
+            evaluated("Costs", 0).report().orElseThrow(),
+            labels("Cost"),
+            ReportPreferences.DEFAULTS,
+            DurationStyle.HOURS);
     Path file = directory.resolve("out.csv");
     AtomicReference<Consumer<FileSaver.Chosen>> dialog = new AtomicReference<>();
     HeadlessFx.run(() -> {
@@ -889,5 +902,42 @@ class ReportActionsTest {
     choose("Times");
     // One block without a title has a line of its own for the period.
     assertInstanceOf(BlockTitle.class, items().getFirst());
+  }
+
+  // --- What the preferences choose -------------------------------------------------
+
+  @Test
+  void theFormOfTimesAndTheFileAreThoseOfThePreferences() {
+    withViews(
+        """
+        [report]
+        csv_separator = "semicolon"
+        csv_byte_order_mark = true
+        [format]
+        duration_display = "decimal"
+        """);
+    open();
+    choose("Times");
+    assertTrue(
+        items().stream()
+            .filter(GroupTitle.class::isInstance)
+            .anyMatch(item -> ((GroupTitle) item).total().equals(Optional.of("1.50h"))),
+        () -> "" + items());
+    assertTrue(copy().contains("1.50h"), copy());
+
+    Path file = directory.resolve("out.csv");
+    export(file, false);
+    String text = new String(bytes(file), StandardCharsets.UTF_8);
+    assertTrue(text.startsWith("\uFEFF"), text);
+    assertTrue(text.contains(";1.50h;90;"), text);
+
+    files.preferences(preferences("[report]\ncsv_separator = \"tab\"\n"));
+    session.refresh();
+    TestWorkspace.await(session, state -> !state.preferences().report().csvByteOrderMark());
+    awaitList();
+    export(file, true);
+    text = new String(bytes(file), StandardCharsets.UTF_8);
+    assertFalse(text.startsWith("\uFEFF"));
+    assertTrue(text.contains("\t1:30\t90\t"), text);
   }
 }

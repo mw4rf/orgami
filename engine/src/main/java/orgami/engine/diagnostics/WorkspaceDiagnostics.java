@@ -19,8 +19,9 @@ import orgami.engine.settings.OrgFile;
 import orgami.orgcore.text.Span;
 
 /**
- * The diagnostics of a set of files. Immutable. What concerns one file is kept with it, so that
- * after a change only the files that changed are examined again.
+ * The diagnostics of a set of files, without the kinds that the preferences turn off. Immutable.
+ * What concerns one file is kept with it, so that after a change only the files that changed are
+ * examined again.
  */
 public final class WorkspaceDiagnostics {
   /** What was found in one file; the candidates depend on the other files. */
@@ -71,6 +72,9 @@ public final class WorkspaceDiagnostics {
         }
       }
     }
+    // None of them is wanted, whatever found it and wherever it would be shown or counted.
+    List<String> off = preferences.diagnostics().off();
+    found.removeIf(diagnostic -> off.contains(diagnostic.kind().word()));
     found.sort(
         Comparator.comparing((Diagnostic diagnostic) -> diagnostic.file().toString())
             .thenComparing(diagnostic -> diagnostic.span().start())

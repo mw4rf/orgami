@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -52,6 +53,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.notes.DayNoteAgenda;
 import orgami.engine.notes.DayNotes;
 import orgami.engine.phrase.Phrase;
+import orgami.engine.preferences.GitPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferenceProblem;
@@ -66,6 +68,7 @@ import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.reminders.ReminderId;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
+import orgami.engine.sync.CommitMessage;
 import orgami.engine.sync.SyncRequest;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.WorkspaceAgenda;
@@ -171,7 +174,10 @@ public final class Session implements AutoCloseable {
                   environment.loader());
       this.detector =
           new ChangeDetector(
-              workspace, environment.timing(), Scheduler.on(thread), wakeUps(wanted.watch()));
+              workspace,
+              environment.timing().apply(wanted),
+              Scheduler.on(thread),
+              wakeUps(wanted.watch()));
       workspace.addListener(_ -> {
         if (!news.getAndSet(true)) {
           post(() -> show(this));
@@ -332,9 +338,9 @@ public final class Session implements AutoCloseable {
         .toList();
   }
 
-  /** How often to look for changes of other programs. */
+  /** How often to look at what is no Org file, such as the preferences; no preference says it. */
   public Duration poll() {
-    return environment.timing().poll();
+    return environment.timing().apply(WorkspacePreferences.DEFAULTS).poll();
   }
 
   /** What writes the Org files. */
@@ -413,14 +419,20 @@ public final class Session implements AutoCloseable {
         synchronisation.refuse(SyncRecord.Reason.DRY_RUN);
         return;
       }
-      Path repository = environment.expanded(opened.preferences.git().repository());
+      GitPreferences wanted = opened.preferences.git();
+      Path repository = environment.expanded(wanted.repository());
       if (!repository.isAbsolute()) {
         synchronisation.refuse(SyncRecord.Reason.RELATIVE_PATH);
       } else {
         synchronisation.start(
             new SyncRequest(
                 repository,
-                opened.preferences.git().commitMessage(),
+                wanted.pull(),
+                wanted.push(),
+                new CommitMessage(
+                    wanted.commitMessage(),
+                    () -> LocalDateTime.now(environment.writing().clock()),
+                    environment.hostName()),
                 opened.workspace.settings(),
                 opened.preferences.safety().dryRun()));
       }
@@ -558,7 +570,7 @@ public final class Session implements AutoCloseable {
         DAY_CHECK.toMillis(),
         DAY_CHECK.toMillis(),
         TimeUnit.MILLISECONDS);
-    long poll = environment.timing().poll().toMillis();
+    long poll = poll().toMillis();
     thread.scheduleWithFixedDelay(
         () -> guarded(this::checkPreferences), poll, poll, TimeUnit.MILLISECONDS);
   }

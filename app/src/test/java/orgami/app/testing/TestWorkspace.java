@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -41,6 +42,7 @@ import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.FileSnapshot;
@@ -86,6 +88,9 @@ public final class TestWorkspace implements AutoCloseable {
 
   /** Used by the sessions opened next, as what follows. */
   public ChangeDetector.Timing timing = ON_REQUEST;
+
+  /** The preferences for which {@link #timing} was asked for. */
+  public final List<WorkspacePreferences> asked = new CopyOnWriteArrayList<>();
 
   /** The time that changes record. */
   public Clock clock = Clock.fixed(Instant.parse("2026-12-02T09:30:00Z"), ZoneOffset.UTC);
@@ -283,11 +288,15 @@ public final class TestWorkspace implements AutoCloseable {
                 override,
                 () -> today,
                 loader,
-                timing,
+                wanted -> {
+                  asked.add(wanted);
+                  return timing;
+                },
                 new Environment.Writing(clock, policy, opening),
                 git,
                 lastSeen,
                 globalShortcut,
+                () -> "herons",
                 wakeUps,
                 layout));
     sessions.add(session);

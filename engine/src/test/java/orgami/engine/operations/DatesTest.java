@@ -240,7 +240,12 @@ class DatesTest {
     Preferences known = orgami.engine.Files.preferences(LOG);
     FormatPreferences format =
         new FormatPreferences(
-            Locale.of("xx"), "%-10s %s", FormatPreferences.BlankBeforeEntry.AUTO, false, 0);
+            Locale.of("xx"),
+            "%-10s %s",
+            FormatPreferences.BlankBeforeEntry.AUTO,
+            false,
+            0,
+            FormatPreferences.DurationDisplay.HOURS);
     Preferences unknown =
         new Preferences(
             known.workspace(),

@@ -35,6 +35,8 @@ org-property-format "%-10s %s"
 org-adapt-indentation nil
 org-blank-before-new-entry ((heading . auto) (plain-list-item . auto))
 org-list-indent-offset 0
+org-duration-format (("d") (special . h:mm))
+org-duration-units (("min" . 1) ("h" . 60) ("d" . 1440) ("w" . 10080) ("m" . 43200) ("y" . 525960.0))
 org-id-method uuid
 org-id-link-to-org-use-id nil
 org-link-file-path-type adaptive

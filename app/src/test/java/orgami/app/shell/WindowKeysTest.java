@@ -54,6 +54,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.views.InspectorPane;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.report.DurationStyle;
 import orgami.orgcore.tree.PlanningKeyword;
 
 /**
@@ -439,7 +440,8 @@ class WindowKeysTest {
       assertTrue(bar.getChildren().contains(sync));
 
       ClockIndicator clock =
-          new ClockIndicator(messages, () -> TODAY.atTime(9, 40), _ -> {}, _ -> {});
+          new ClockIndicator(
+              messages, () -> TODAY.atTime(9, 40), () -> DurationStyle.HOURS, _ -> {}, _ -> {});
       bar.setClock(clock);
       assertFalse(bar.getChildren().contains(clock));
       bar.setItems(List.of(InterfacePreferences.StatusItem.CLOCK));

@@ -215,7 +215,12 @@ class PlanningAndLogTest {
     // The runtime has no data for such a language, and answers in English.
     FormatPreferences unknown =
         new FormatPreferences(
-            Locale.of("xx"), "%-10s %s", FormatPreferences.BlankBeforeEntry.AUTO, false, 0);
+            Locale.of("xx"),
+            "%-10s %s",
+            FormatPreferences.BlankBeforeEntry.AUTO,
+            false,
+            0,
+            FormatPreferences.DurationDisplay.HOURS);
     assertFalse(new Stamps(unknown).canWriteDayNames());
   }
 }
