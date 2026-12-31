@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -283,23 +284,28 @@ final class DayColumn extends VBox {
     placeNow();
     if (!waiting && getScene() != null) {
       waiting = true;
-      waitForNextMinute(new WeakReference<>(this), clock.get());
+      waitForNextMinute(
+          new WeakReference<>(this),
+          clock.get(),
+          column -> {
+            column.waiting = false;
+            if (column.getScene() != null) {
+              column.tick();
+            }
+          });
     }
   }
 
-  /** What waits must not keep the column, and with it a window that was closed. */
-  private static void waitForNextMinute(WeakReference<DayColumn> column, LocalDateTime time) {
+  /** What waits must not keep the part of a window, and with it the window that was closed. */
+  static <T> void waitForNextMinute(WeakReference<T> part, LocalDateTime time, Consumer<T> then) {
     CompletableFuture.delayedExecutor(
             60_000 - 1000L * time.getSecond() - time.getNano() / 1_000_000,
             TimeUnit.MILLISECONDS,
             Platform::runLater)
         .execute(() -> {
-          DayColumn known = column.get();
+          T known = part.get();
           if (known != null) {
-            known.waiting = false;
-            if (known.getScene() != null) {
-              known.tick();
-            }
+            then.accept(known);
           }
         });
   }
@@ -417,6 +423,7 @@ final class DayColumn extends VBox {
   /** An entry. */
   private final class EntryNode extends HBox {
     private final EntryLine line;
+    private final DayMark mark;
     private final int index;
 
     EntryNode(EntryLine line, int index) {
@@ -428,7 +435,8 @@ final class DayColumn extends VBox {
       if (timed) {
         getChildren().add(time(line.time()));
       }
-      getChildren().add(new DayMark(line, messages, () -> requests.toggle(line)));
+      mark = new DayMark(line, messages, () -> requests.toggle(line));
+      getChildren().add(mark);
       VBox texts = new VBox(words(line.row().plainTitle(), "journal-row-title"));
       texts.setMinWidth(0);
       if (timed) {
@@ -449,6 +457,7 @@ final class DayColumn extends VBox {
 
     void underWay(boolean value) {
       pseudoClassStateChanged(UNDER_WAY, value);
+      mark.underWay(value);
       say(value);
     }
 

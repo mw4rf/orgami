@@ -19,6 +19,7 @@ import orgami.app.session.FilesOnDisk;
 import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.notes.Notes;
 
 /** The tags of the sidebar as groups with their tags under them. */
 @ExtendWith(HeadlessFx.class)
@@ -60,6 +61,7 @@ class TagTreeTest {
         state,
         FilesOnDisk.look(state, Set.of()),
         SidebarOrders.DEFAULT,
+        Notes::title,
         Messages.load(Language.ENGLISH));
   }
 

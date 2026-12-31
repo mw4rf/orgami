@@ -820,6 +820,33 @@ class AgendaPageTest {
         lines.stream().map(List::getLast).filter(text -> !text.isEmpty()).sorted().toList());
   }
 
+  @Test
+  void theBandMarksWhatIsUnderWayToday() {
+    openMonth();
+    openDay(TODAY);
+    assertEquals(List.of("Visit of the building site"), underWay());
+    openDay(TODAY.plusDays(1));
+    assertEquals(List.of(), underWay());
+  }
+
+  /** What has the dot of now, which is what a screen reader says of it. */
+  private List<String> underWay() {
+    return fx(() -> {
+      List<Node> lines =
+          EntryWindow.all(band().node())
+              .filter(node -> node.getStyleClass().contains("band-line"))
+              .toList();
+      lines.forEach(line ->
+          assertEquals(
+              line.lookup(".day-mark-now") != null,
+              line.getAccessibleText().contains(messages.text("journal.under-way"))));
+      return lines.stream()
+          .filter(line -> line.lookup(".day-mark-now") != null)
+          .map(line -> ((Text) line.lookup(".journal-row-title")).getText())
+          .toList();
+    });
+  }
+
   /** The title of each line, the last style of its mark, the text of its deadline and its tone. */
   private List<List<String>> marks(String line) {
     return fx(() ->

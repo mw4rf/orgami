@@ -25,6 +25,7 @@ import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.ChoiceButton.Choice;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
+import orgami.app.links.PlaceNames;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.KeptPlaces.Opening;
 import orgami.app.model.KeptPlaces.Place;
@@ -59,6 +60,7 @@ final class SidebarActions {
   private final SidebarView sidebar;
   private final ObjectProperty<SidebarOrders> orders;
   private final ObjectProperty<KeptPlaces> places;
+  private final Function<WorkspaceContent, PlaceNames> names;
   private final Consumer<SidebarModel> onShown;
   private final Consumer<Throwable> onFailure;
   private final Background.Slot counting;
@@ -78,6 +80,7 @@ final class SidebarActions {
   private Made made;
 
   /**
+   * @param names what the notes of a state are called
    * @param onShown called each time that the sidebar shows something else
    */
   SidebarActions(
@@ -85,10 +88,12 @@ final class SidebarActions {
       Background background,
       Messages messages,
       SidebarView sidebar,
+      Function<WorkspaceContent, PlaceNames> names,
       Consumer<SidebarModel> onShown,
       Consumer<Throwable> onFailure) {
     this.messages = messages;
     this.sidebar = sidebar;
+    this.names = names;
     this.orders = window.sidebarOrdersProperty();
     this.places = window.placesProperty();
     this.onShown = onShown;
@@ -145,6 +150,13 @@ final class SidebarActions {
     count();
   }
 
+  /** Makes it again, as the notes are called otherwise now. */
+  void namesChanged() {
+    if (state != null) {
+      count();
+    }
+  }
+
   /** Makes nothing more until there are files again. */
   void cancel() {
     state = null;
@@ -174,16 +186,19 @@ final class SidebarActions {
   private void count() {
     SessionState counted = state;
     SidebarOrders wanted = orders.get();
+    PlaceNames named = names.apply(counted.content());
     counting.submit(
         () -> {
           FilesOnDisk found = FilesOnDisk.look(counted, times(wanted, counted));
-          SidebarModel model = SidebarModel.of(counted, found, wanted, messages);
+          SidebarModel model = SidebarModel.of(counted, found, wanted, named::name, messages);
           boolean hasNotes = counted.preferences().ui().sidebar().groups().contains(Group.NOTES);
           return new Made(
               counted,
               found,
               model,
-              hasNotes ? model : SidebarModel.ofNotes(counted, found, wanted, messages));
+              hasNotes
+                  ? model
+                  : SidebarModel.ofNotes(counted, found, wanted, named::name, messages));
         },
         value -> {
           made = value;
@@ -193,7 +208,9 @@ final class SidebarActions {
   }
 
   private void show() {
-    SidebarModel model = made.model().with(places.get(), made.state(), messages);
+    SidebarModel model =
+        made.model()
+            .with(places.get(), made.state(), names.apply(made.state().content())::name, messages);
     sidebar.show(model);
     showNotes.accept(made.notes().notes(places.get(), messages));
     onShown.accept(model);

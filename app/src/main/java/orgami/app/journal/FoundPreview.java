@@ -15,11 +15,13 @@ import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.PageView.Where;
 import orgami.app.links.LinkedFrom;
+import orgami.app.links.PlaceNames;
 import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.links.Backlinks;
+import orgami.engine.notes.Notes;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -104,7 +106,9 @@ final class FoundPreview extends HBox {
       links.getChildren().clear();
       return;
     }
-    String title = words.title(wanted);
+    String name = words.title(wanted);
+    // The page of a file has the title that it has elsewhere.
+    String title = wanted.entry().isPresent() ? name : Notes.title(wanted.file());
     reading.submit(
         () ->
             wanted
@@ -120,7 +124,7 @@ final class FoundPreview extends HBox {
                       new Where(
                           words.file(wanted),
                           () -> onGo.accept(wanted.file().file().path(), Optional.empty())),
-                      new Where(title, () -> onOpen.accept(wanted))));
+                      new Where(name, () -> onOpen.accept(wanted))));
           page.setContent(content);
         },
         failure -> LOG.error("A result could not be shown: {0}", LogValue.type(failure)));
@@ -134,6 +138,7 @@ final class FoundPreview extends HBox {
     }
     FoundRow wanted = row;
     WorkspaceContent content = state.content();
+    PlaceNames names = PlaceNames.ofDays(state, messages);
     Optional<Backlinks> known = backlinks.apply(content);
     if (known.isEmpty()) {
       // It comes again when they are found.
@@ -146,7 +151,8 @@ final class FoundPreview extends HBox {
                     .entry()
                     .map(known.get()::to)
                     .orElseGet(() -> known.get().to(wanted.file().file().path())),
-                content),
+                content,
+                names),
         this::show,
         failure -> LOG.error("The links could not be listed: {0}", LogValue.type(failure)));
   }

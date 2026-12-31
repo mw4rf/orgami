@@ -13,6 +13,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.PanelBelow;
 import orgami.app.i18n.Messages;
+import orgami.app.links.PlaceNames;
 import orgami.app.links.WorkspaceLinks;
 import orgami.app.model.DateMark;
 import orgami.app.model.DateWords;
@@ -257,11 +258,12 @@ public final class AgendaPage implements PaneHost {
     }
     SessionState now = state;
     var backlinks = paneOwner.backlinks(now.content());
+    PlaceNames names = PlaceNames.ofDays(now, messages);
     listing = true;
     links.ask(
         linking,
         now.content(),
-        resolver -> LinkedPages.of(List.of(of.get()), now.content(), resolver, backlinks),
+        resolver -> LinkedPages.of(List.of(of.get()), now.content(), names, resolver, backlinks),
         found -> {
           listing = false;
           failed = false;

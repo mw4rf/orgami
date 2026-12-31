@@ -323,7 +323,7 @@ public final class PagePane extends Region {
                 Path path = subject.file();
                 above.add(
                     new Where(
-                        PlaceNames.name(path, parent, now.content()),
+                        PlaceNames.ofDays(now, messages).name(path, parent),
                         () -> owner.open(path, parent)));
                 return new Read(
                     new PageSubject.OfEntry(found),
@@ -403,6 +403,7 @@ public final class PagePane extends Region {
     }
     WorkspaceContent content = state.content();
     PageSubject subject = shown.get().get();
+    PlaceNames names = PlaceNames.ofDays(state, messages);
     owner
         .backlinks(content)
         .ifPresent(known ->
@@ -413,7 +414,8 @@ public final class PagePane extends Region {
                           case PageSubject.OfEntry(EntryInfo entry) -> known.to(entry);
                           case PageSubject.OfFile(Path path) -> known.to(path);
                         },
-                        content),
+                        content,
+                        names),
                 this::showLinks,
                 failure ->
                     LOG.error("The links could not be listed: {0}", LogValue.type(failure))));

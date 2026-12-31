@@ -58,7 +58,7 @@ public record LinkedFrom(List<Row> rows, int total) {
   }
 
   /** Lists links, in the order that they have. Reads the text of the files. */
-  public static LinkedFrom of(List<Backlink> links, WorkspaceContent content) {
+  public static LinkedFrom of(List<Backlink> links, WorkspaceContent content, PlaceNames names) {
     Map<EntryInfo, List<FoundLink>> ofEntries = new IdentityHashMap<>();
     Map<Path, List<FoundLink>> ofFiles = new LinkedHashMap<>();
     List<List<FoundLink>> holders = new ArrayList<>();
@@ -80,10 +80,11 @@ public record LinkedFrom(List<Row> rows, int total) {
       holder.add(found);
     }
     return new LinkedFrom(
-        holders.stream().limit(LIMIT).map(holder -> row(holder, content)).toList(), holders.size());
+        holders.stream().limit(LIMIT).map(holder -> row(holder, content, names)).toList(),
+        holders.size());
   }
 
-  private static Row row(List<FoundLink> links, WorkspaceContent content) {
+  private static Row row(List<FoundLink> links, WorkspaceContent content, PlaceNames names) {
     FoundLink first = links.getFirst();
     boolean inTitle =
         first
@@ -94,7 +95,7 @@ public record LinkedFrom(List<Row> rows, int total) {
     return new Row(
         first.file(),
         first.entry(),
-        PlaceNames.name(first.file(), first.entry(), content),
+        names.name(first.file(), first.entry()),
         PlaceNames.place(first.file(), first.entry(), content),
         inTitle
             ? ""

@@ -98,6 +98,11 @@ public final class DayNotes {
     return trees.contains(file.path()) ? above(file, entry, true) : ofName(file.path());
   }
 
+  /** Returns the day that a file is the note of, by its name; nothing for a date tree. */
+  public Optional<LocalDate> dayOf(Path file) {
+    return ofName(file);
+  }
+
   private Optional<LocalDate> ofName(Path file) {
     if (names.isEmpty()) {
       return Optional.empty();

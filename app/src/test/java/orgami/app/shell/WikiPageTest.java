@@ -19,6 +19,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ToggleButton;
@@ -53,6 +54,7 @@ import orgami.app.testing.AccessibilityBaseline;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.notes.NoteTree;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.store.FileLook;
 import orgami.store.WritePolicy;
@@ -926,5 +928,112 @@ class WikiPageTest {
                     .anyMatch(one -> one.tone() == Banner.Tone.REFUSAL)));
     assertEquals(before, files.disk());
     assertFalse(isEditing());
+  }
+
+  // --- Links by a name, and the names of the notes of days -----------------------------------
+
+  @Test
+  void aNameLeadsToItsNoteAndMakesTheOneThatIsNotThere() {
+    writeNotes();
+    Path plan =
+        files.write("notes/plan.org", "#+title: Plan\nFrom [[The pond]] to [[Hedge row]].\n");
+    open(1000, 700, "");
+    run(CommandId.SHOW_WIKI);
+    awaitPage();
+    final String before = files.read(plan);
+    choose(plan);
+    followLink("[[The pond]]");
+    awaitShown(pond);
+    HeadlessFx.waitUntil("links", () -> linkNames().contains("Plan"));
+    run(CommandId.GO_BACK);
+    awaitShown(plan);
+    followLink("[[Hedge row]]");
+    take("notes.offer.create");
+    awaitEditor();
+    Path hedge = files.root().resolve("notes/hedge-row.org");
+    assertEquals("#+title: Hedge row\n", files.read(hedge));
+    type(KeyCode.ESCAPE);
+    awaitShown(hedge);
+    run(CommandId.GO_BACK);
+    awaitShown(plan);
+    followLink("[[Hedge row]]");
+    awaitShown(hedge);
+    assertEquals(before, files.read(plan));
+  }
+
+  private List<String> linkNames() {
+    return fx(() -> page().pane().links().stream().map(one -> one.getText()).toList());
+  }
+
+  private Optional<String> label(SidebarItem.Key key) {
+    return rows().stream().filter(row -> row.key().equals(key)).map(Row::label).findFirst();
+  }
+
+  /** This year, another one, and a title of the user, in the lists of the tab and of the search. */
+  @ParameterizedTest
+  @CsvSource({
+    "ENGLISH, Journal of 12 January, Journal of 1 January 2025",
+    "FRENCH, Journal du 12 janvier, Journal du 1er janvier 2025"
+  })
+  void theNoteOfADayIsNamedInWords(Language language, String near, String far) {
+    messages = Messages.load(language);
+    writeNotes();
+    Path first =
+        files.write("notes/days/2026-01-12.org", "#+title: 2026-01-12\nIce on [[The pond]].\n");
+    Path second = files.write("notes/days/2025-01-01.org", "Snow. [[The pond]] is under it.\n");
+    Path named =
+        files.write("notes/days/2026-01-13.org", "#+title: First thaw\nSee [[The pond]].\n");
+    files.write("notes/days/2026-01-14.org", "#+title: 2026-01-14\nThe pond is dark.\n");
+    open(1000, 700, "[notes.daily]\ndirectory = \"notes/days\"\n");
+    run(CommandId.SHOW_WIKI);
+    awaitPage();
+    choose(pond);
+    HeadlessFx.waitUntil("links", () -> linkNames().contains("First thaw"));
+    assertTrue(linkNames().containsAll(List.of(near, far)), () -> "" + linkNames());
+    HeadlessFx.waitUntil(
+        "mentions",
+        () ->
+            fx(() ->
+                EntryWindow.all(page().mentions())
+                    .anyMatch(node ->
+                        node instanceof Labeled one
+                            && one.getText() != null
+                            && one.getText().contains(near.replace("12", "14")))));
+
+    HeadlessFx.run(() -> page().lines().goTo(new SidebarItem.NotesOf(NoteTree.Length.DAY)));
+    HeadlessFx.run(() -> list().requestFocus());
+    type(KeyCode.RIGHT);
+    assertEquals(Optional.of(near), label(new SidebarItem.Note(first)));
+    assertEquals(Optional.of(far), label(new SidebarItem.Note(second)));
+    assertEquals(Optional.of("First thaw"), label(new SidebarItem.Note(named)));
+    choose(first);
+    HeadlessFx.waitUntil(
+        "recent",
+        () ->
+            rows().stream()
+                .anyMatch(
+                    row -> row.key() instanceof SidebarItem.Recent && row.label().equals(near)));
+    Snapshots.save("wiki-days-" + language.name().toLowerCase(Locale.ROOT), scene);
+
+    run(CommandId.SEARCH);
+    HeadlessFx.run(() -> workbench.foundPage().field().setText("ice"));
+    HeadlessFx.waitUntil("results", () -> fx(workbench.foundPage()::isReady));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.waitUntil(
+        "result",
+        () ->
+            fx(() ->
+                EntryWindow.all(workbench.foundPage().node())
+                    .anyMatch(node ->
+                        node instanceof Labeled one && near.equals(one.getText())
+                            || node instanceof Text text && near.equals(text.getText()))));
+
+    run(CommandId.LAYOUT_PANES);
+    HeadlessFx.waitUntil(
+        "the titles in the other layouts",
+        () ->
+            fx(() -> workbench.sidebar().rows()).stream()
+                .anyMatch(row ->
+                    row.key() instanceof SidebarItem.Recent && row.label().equals("2026-01-12")));
   }
 }

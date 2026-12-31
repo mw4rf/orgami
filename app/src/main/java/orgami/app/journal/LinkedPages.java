@@ -45,6 +45,7 @@ record LinkedPages(List<LinkedFrom.Row> to, LinkedFrom from) {
   static LinkedPages of(
       List<PageSubject> pages,
       WorkspaceContent content,
+      PlaceNames names,
       LinkResolver resolver,
       Optional<Backlinks> backlinks) {
     Map<Path, List<FoundLink>> links = new HashMap<>();
@@ -70,7 +71,7 @@ record LinkedPages(List<LinkedFrom.Row> to, LinkedFrom from) {
               new LinkedFrom.Row(
                   found.file(),
                   found.entry(),
-                  PlaceNames.name(found.file(), found.entry(), content),
+                  names.name(found.file(), found.entry()),
                   PlaceNames.place(found.file(), found.entry(), content),
                   "",
                   1));
@@ -88,7 +89,7 @@ record LinkedPages(List<LinkedFrom.Row> to, LinkedFrom from) {
           .filter(from::add)
           .forEach(inOrder::add);
     }
-    return new LinkedPages(to, LinkedFrom.of(inOrder, content));
+    return new LinkedPages(to, LinkedFrom.of(inOrder, content, names));
   }
 
   private static boolean isIn(EntryInfo entry, FileOutline outline) {

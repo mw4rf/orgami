@@ -15,13 +15,17 @@ import orgami.app.theme.Icon;
 
 /**
  * The mark of an entry among the lines of a day: the state of a task, round beside a time and
- * square without one; a dot for what is no task.
+ * square without one; a dot for what is no task. That of an open task that is under way has a dot
+ * inside its ring.
  */
 final class DayMark extends StackPane {
   private static final PseudoClass SOON = PseudoClass.getPseudoClass("soon");
   private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
 
+  private static final PseudoClass UNDER_WAY = PseudoClass.getPseudoClass("under-way");
+
   private final boolean done;
+  private final boolean canBeUnderWay;
 
   /** What a click does; null where the mark is a drawing only. */
   private Runnable act;
@@ -30,6 +34,7 @@ final class DayMark extends StackPane {
   DayMark(EntryLine line) {
     boolean task = line.row().keyword().isPresent();
     done = task && line.row().done();
+    canBeUnderWay = task && !done && line.start().isPresent();
     getStyleClass()
         .addAll(
             "day-mark",
@@ -60,6 +65,21 @@ final class DayMark extends StackPane {
         act.run();
       }
     });
+  }
+
+  /** Says whether the entry has started and is not over: {@link EntryLine#isUnderWay}. */
+  void underWay(boolean value) {
+    if (!canBeUnderWay || value == !getChildren().isEmpty()) {
+      return;
+    }
+    pseudoClassStateChanged(UNDER_WAY, value);
+    if (value) {
+      Region dot = new Region();
+      dot.getStyleClass().add("day-mark-now");
+      getChildren().add(dot);
+    } else {
+      getChildren().clear();
+    }
   }
 
   /** Returns the date of a deadline with its flag, which says too that it is near or late. */

@@ -16,6 +16,7 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.notes.Notes;
 
 /** Prints how long it takes to open a workspace; the wait for a state is the only limit. */
 @ExtendWith(HeadlessFx.class)
@@ -67,6 +68,7 @@ class LoadTimeTest {
           state,
           FilesOnDisk.look(state, Set.of()),
           SidebarOrders.DEFAULT,
+          Notes::title,
           Messages.load(Language.ENGLISH));
       print(name, "sidebar counted", start);
     }

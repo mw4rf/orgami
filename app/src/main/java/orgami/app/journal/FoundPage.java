@@ -348,7 +348,7 @@ public final class FoundPage {
     Read read = words.read(text);
     if (text.isBlank()) {
       asked = null;
-      said = new FoundWords(messages, state.today(), state.content().roots());
+      said = new FoundWords(messages, state);
       found = new FoundRows("", List.of(), List.of(), found.links());
       busy = false;
       wrong = false;
@@ -379,7 +379,7 @@ public final class FoundPage {
         query.mark(Optional.of(read.inTyped(error)));
         if (asked == null) {
           busy = false;
-          said = new FoundWords(messages, state.today(), state.content().roots());
+          said = new FoundWords(messages, state);
           showRows(Optional.empty());
         } else {
           asked = new Asked(asked.text(), filter, state);
@@ -406,7 +406,7 @@ public final class FoundPage {
           busy = false;
           failed = false;
           found = answer.rows();
-          said = new FoundWords(messages, wanted.state().today(), wanted.state().content().roots());
+          said = new FoundWords(messages, wanted.state());
           showRows(answer.selected());
           if (saving.isOpen()) {
             saving.setNotice(ofView());

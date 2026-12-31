@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -54,6 +55,7 @@ public final class LinkMapPage {
   private final Background.Slot slot;
   private final Runnable onSelected;
   private final Consumer<Path> open;
+  private final Function<WorkspaceContent, PlaceNames> names;
   private final LinkMapView view;
   private final ListView<Point> list = new ListView<>();
   private final ChoiceButton scopes;
@@ -88,13 +90,19 @@ public final class LinkMapPage {
   /**
    * @param onSelected runs when {@link #selected} is another one
    * @param open opens a file
+   * @param names what the files of a state are called
    */
   public LinkMapPage(
-      Background background, Messages messages, Runnable onSelected, Consumer<Path> open) {
+      Background background,
+      Messages messages,
+      Runnable onSelected,
+      Consumer<Path> open,
+      Function<WorkspaceContent, PlaceNames> names) {
     this.messages = messages;
     this.slot = background.slot();
     this.onSelected = onSelected;
     this.open = open;
+    this.names = names;
     this.view = new LinkMapView(messages.text("map.title"));
     this.scopes = new ChoiceButton(messages.text("map.scope"));
     this.center = new Button(messages.text("map.center"));
@@ -255,12 +263,15 @@ public final class LinkMapPage {
     asked = Optional.of(now);
     long request = ++requests;
     WorkspaceContent state = content;
+    PlaceNames named = names.apply(state);
     MapPicture before = view.picture();
     if (before == MapPicture.EMPTY) {
       status.setText(messages.text("map.loading"));
     }
     slot.submit(
-        () -> MapPicture.of(state, now.links(), now.scope(), before, () -> request != requests),
+        () ->
+            MapPicture.of(
+                state, now.links(), named, now.scope(), before, () -> request != requests),
         made -> show(made, !before.scope().equals(made.scope())),
         failure -> {
           asked = Optional.empty();
@@ -353,7 +364,7 @@ public final class LinkMapPage {
     Path file = around.center().orElseThrow();
     return messages.text(
         "map.around",
-        content == null ? "" : PlaceNames.name(file, Optional.empty(), content),
+        content == null ? "" : names.apply(content).name(file, Optional.empty()),
         messages.count("map.links", around.distance()));
   }
 

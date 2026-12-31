@@ -37,6 +37,18 @@ class DateWordsTest {
     assertEquals(inFrench, french.relative(day));
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "2026-01-12, Journal of 12 January, Journal du 12 janvier",
+    "2026-08-01, Journal of 1 August, Journal du 1er août",
+    "2025-01-12, Journal of 12 January 2025, Journal du 12 janvier 2025",
+    "2027-01-01, Journal of 1 January 2027, Journal du 1er janvier 2027",
+  })
+  void theNoteOfADayHasItsNameInWords(LocalDate day, String inEnglish, String inFrench) {
+    assertEquals(inEnglish, english.journal(day));
+    assertEquals(inFrench, french.journal(day));
+  }
+
   @Test
   void theTitleOfADayHasItsDate() {
     assertEquals("Today, Wednesday 2 December 2026", english.title(SampleAgenda.TODAY));

@@ -608,6 +608,26 @@ class FoundPageTest {
         told.title());
   }
 
+  @Test
+  void aNameOfNoNoteIsToldInThePreview() {
+    withPond();
+    files.write("ask.org", "* Quince tree\nAsk [[Hedge row]] first.\n");
+    open(1000, 700);
+    write("quince");
+    awaitPreview();
+    HeadlessFx.click(
+        scene,
+        () ->
+            page().node().lookupAll(".found-preview .page-run").stream()
+                .filter(node -> node instanceof Text run && run.getText().contains("Hedge"))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.waitUntil("told", () -> fx(() -> window.banners().banners().size() == 1));
+    Banner told = fx(() -> window.banners().banners().getFirst());
+    assertEquals(List.of(), told.actions());
+    assertEquals(messages.text("editor.link.no-note", "Hedge row"), told.title());
+  }
+
   private static boolean isIn(Node node, Node one) {
     return one != null && (one == node || isIn(node, one.getParent()));
   }

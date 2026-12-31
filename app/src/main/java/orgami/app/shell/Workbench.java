@@ -65,6 +65,7 @@ import orgami.app.journal.PageRow;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.PaneHost;
 import orgami.app.journal.WikiPage;
+import orgami.app.links.PlaceNames;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
@@ -582,7 +583,8 @@ public final class Workbench {
     MentionActions mentions =
         new MentionActions(window, session, background, messages, actions, links, notes);
     this.backlinks =
-        new BacklinkActions(background, messages, links.workspace(), this::goTo, mentions::link);
+        new BacklinkActions(
+            background, messages, links.workspace(), this::names, this::goTo, mentions::link);
     actions.inspector().setBacklinks(backlinks.ofEntry(), backlinks.ofFile());
     this.notebook =
         new NotebookActions(
@@ -602,7 +604,11 @@ public final class Workbench {
     WriterChanges changes = new WriterChanges(session.writer(), () -> state, messages);
     this.linkMap =
         new LinkMapPage(
-            background, messages, this::updateSelected, path -> goAndFocus(pageOf(path)));
+            background,
+            messages,
+            this::updateSelected,
+            path -> goAndFocus(pageOf(path)),
+            this::names);
     backlinks.setOnFound(() -> {
       if (place instanceof Links) {
         showLinks();
@@ -696,6 +702,7 @@ public final class Workbench {
             background,
             messages,
             sidebar,
+            this::names,
             model -> {
               window.showSidebar(sidebar);
               sidebarReady = true;
@@ -1519,6 +1526,7 @@ public final class Workbench {
             background,
             messages,
             links.workspace(),
+            () -> LocalDateTime.now(session.clock()),
             bandPaneOwner(() -> made[0]),
             bandOwner());
     made[0] = band;
@@ -1836,6 +1844,8 @@ public final class Workbench {
     if (before.head() != now.head()) {
       place = inWiki(place);
       arrangeSearch();
+      sidebarActions.namesChanged();
+      backlinks.namesChanged();
     }
     if (!wantsColumn() && column.node().isFocusWithin()) {
       // Before it is hidden, as when the user hides it: the keyboard would be nowhere.
@@ -1867,6 +1877,13 @@ public final class Workbench {
           default -> state.today();
         };
     leaveNote(() -> showCalendar(kind, date));
+  }
+
+  /** With tabs the note of a day is named in words; the other layouts have its title. */
+  private PlaceNames names(WorkspaceContent content) {
+    return window.hasTabs().get()
+        ? PlaceNames.ofDays(content, state.preferences().notes(), state.today(), messages)
+        : PlaceNames.titles(content);
   }
 
   private void showCalendar(Period.Kind kind, LocalDate date) {
