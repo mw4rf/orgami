@@ -199,12 +199,12 @@ public final class ViewRows {
         blocked);
   }
 
-  TagMark tag(String name) {
+  public TagMark tag(String name) {
     return new TagMark(name, Tint.of(Optional.ofNullable(tagColors.get(name)), Tint.NEUTRAL));
   }
 
   /** The colour comes from the settings of the file, which may declare its own keywords. */
-  static KeywordMark keyword(EntryInfo entry, String word) {
+  public static KeywordMark keyword(EntryInfo entry, String word) {
     TodoKeywords keywords = entry.file().settings().keywords();
     boolean done = keywords.isDone(word);
     return new KeywordMark(
@@ -214,7 +214,7 @@ public final class ViewRows {
         keywords.settings(word).key());
   }
 
-  static Optional<PriorityLabel> priority(EntryInfo entry) {
+  public static Optional<PriorityLabel> priority(EntryInfo entry) {
     PriorityRange range = entry.file().settings().priorities();
     return entry
         .entry()
@@ -232,7 +232,7 @@ public final class ViewRows {
   // --- Dates -----------------------------------------------------------------
 
   /** Returns a date of the planning line, if the entry has it. */
-  Optional<DateMark> date(EntryInfo entry, DateMark.Kind kind) {
+  public Optional<DateMark> date(EntryInfo entry, DateMark.Kind kind) {
     PlanningKeyword keyword =
         switch (kind) {
           case SCHEDULED -> PlanningKeyword.SCHEDULED;

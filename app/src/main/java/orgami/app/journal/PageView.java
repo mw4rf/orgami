@@ -1,0 +1,168 @@
+package orgami.app.journal;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.scene.AccessibleRole;
+import javafx.scene.control.Control;
+import javafx.scene.control.Skin;
+import orgami.app.i18n.Messages;
+import orgami.app.journal.PageRow.Heading;
+
+/**
+ * An entry or a file as a page to read (plan/UI.md §3, right pane of the Journal): where it is, its
+ * title with what is said of it, then each heading below as a section that folds, with its
+ * paragraphs, lists, boxes, links, tables and blocks.
+ *
+ * <p>It writes nothing and opens nothing. A box, a link and the wish to edit are {@link
+ * PageRequest}s to its owner, who gives it the new text. It keeps what is folded, the place and the
+ * part that has the keyboard when it gets another state of the same page; what is folded is known
+ * by the titles of the headings, without their dates and counts.
+ *
+ * <p>Left out, as they are no text to read:
+ *
+ * <ul>
+ *   <li>drawers with all that is in them, those of the properties and of the log included;
+ *   <li>the planning line, whose dates are said in words under the title;
+ *   <li>the lines {@code #+KEY: value}, those of a caption, a name, the formulas of a table
+ *       included, and the first and last lines of a block; of a source block the language is said;
+ *   <li>comments, {@code # text}, and the lines {@code CLOCK:};
+ *   <li>blank lines, but those inside a block;
+ *   <li>the marks of emphasis, the brackets and the target of a link that has a description, the
+ *       brackets of a target;
+ *   <li>of an item its bullet, which is drawn, and its counter {@code [@5]}; the margin that all
+ *       lines of a block have, the colon of {@code : text}, the bars of a table, which are drawn.
+ * </ul>
+ *
+ * <p>Whatever else Org does not read is a paragraph, and is shown as it is written. So are
+ * entities, macros, footnote references, LaTeX, timestamps in a text and counts such as {@code
+ * [1/3]}.
+ *
+ * <p>Keys: the page is one stop for the Tab key, which leaves it. Up and Down walk the parts: where
+ * it is, the title, the sections, the boxes, the links; if the next one is far they scroll. Left
+ * and Right fold and unfold a section, Page Up, Page Down, Home and End scroll. Space checks a box.
+ * Enter follows a link, folds or unfolds a section, and asks to edit elsewhere.
+ *
+ * <p>Only the rows in sight have nodes.
+ */
+public final class PageView extends Control {
+  /**
+   * A part of the place of a page, such as the file that it is in.
+   *
+   * @param action goes there
+   */
+  public record Where(String text, Runnable action) {}
+
+  private final Messages messages;
+  private final ObjectProperty<PageContent> content = new SimpleObjectProperty<>(this, "content");
+  private final ObjectProperty<List<Where>> where =
+      new SimpleObjectProperty<>(this, "where", List.of());
+  private final BooleanProperty boxesDisabled = new SimpleBooleanProperty(this, "boxesDisabled");
+  private final BooleanProperty editOffered = new SimpleBooleanProperty(this, "editOffered", true);
+  private final Set<String> folded = new HashSet<>();
+  private Consumer<PageRequest> handler = _ -> {};
+
+  /** Makes a page that shows nothing yet. */
+  public PageView(Messages messages) {
+    this.messages = messages;
+    getStyleClass().add("page-view");
+    setFocusTraversable(true);
+    setAccessibleRole(AccessibleRole.LIST_VIEW);
+    setAccessibleHelp(messages.text("page.help"));
+    content.subscribe(now ->
+        setAccessibleText(
+            messages.text("page.name", now == null ? "" : PageRuns.plain(now.title().runs()))));
+  }
+
+  /** What is shown; null for nothing. */
+  public ObjectProperty<PageContent> contentProperty() {
+    return content;
+  }
+
+  public void setContent(PageContent value) {
+    content.set(value);
+  }
+
+  /** Where the page is, the outermost first: the line over its title. */
+  public ObjectProperty<List<Where>> whereProperty() {
+    return where;
+  }
+
+  /** Whether the boxes are shown and cannot be checked, as in a preview or a read-only file. */
+  public BooleanProperty boxesDisabledProperty() {
+    return boxesDisabled;
+  }
+
+  /** Whether the text can be edited: without it there is no pencil and no {@code Edit}. */
+  public BooleanProperty editOfferedProperty() {
+    return editOffered;
+  }
+
+  /** Sets what does what the user asks for. */
+  public void setOnRequest(Consumer<PageRequest> value) {
+    handler = value;
+  }
+
+  void request(PageRequest request) {
+    handler.accept(request);
+  }
+
+  public boolean isFolded(Heading heading) {
+    return folded.contains(heading.key());
+  }
+
+  /** Folds or unfolds a section, and tells the owner if that changes something. */
+  public void setFolded(Heading heading, boolean value) {
+    if (heading.empty()) {
+      return;
+    }
+    if (value ? folded.add(heading.key()) : folded.remove(heading.key())) {
+      if (getSkin() instanceof PageSkin skin) {
+        skin.foldsChanged();
+      }
+      request(new PageRequest.Fold(heading, value));
+    }
+  }
+
+  /**
+   * Brings the part of the page at an offset of the text of the file to the top, unfolding the
+   * sections that it is in. To be called once the page is in a window.
+   */
+  public void reveal(int offset) {
+    if (content.get() == null) {
+      return;
+    }
+    Heading[] open = new Heading[content.get().rows().size() + 1];
+    PageRow found = content.get().title();
+    for (PageRow row : content.get().rows()) {
+      if (row.start() > offset) {
+        break;
+      }
+      if (row instanceof Heading heading) {
+        open[heading.depth()] = heading;
+      }
+      found = row;
+    }
+    int depth = found instanceof Heading ? found.depth() - 1 : found.depth();
+    for (int i = 1; i <= depth; i++) {
+      setFolded(open[i], false);
+    }
+    if (getSkin() instanceof PageSkin skin) {
+      skin.showAtTop(found);
+    }
+  }
+
+  Messages messages() {
+    return messages;
+  }
+
+  @Override
+  protected Skin<?> createDefaultSkin() {
+    return new PageSkin(this);
+  }
+}

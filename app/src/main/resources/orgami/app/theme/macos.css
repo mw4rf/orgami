@@ -6,6 +6,8 @@
 .inline-title > .run-code,
 .diff-line .label,
 .source-text,
+.page-run-code,
+.page-fixed,
 .sync-message {
     -fx-font-family: "Menlo";
 }

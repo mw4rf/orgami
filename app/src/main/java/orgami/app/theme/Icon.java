@@ -22,7 +22,8 @@ public enum Icon {
   UP("M8 12.5v-9 M4.5 7l3.5-3.5l3.5 3.5"),
   DOWN("M8 3.5v9 M4.5 9l3.5 3.5l3.5-3.5"),
   SORT("M3.5 4.5h9 M3.5 8h6 M3.5 11.5h3"),
-  RESET("M4 5.5a4.8 4.8 0 1 1-.6 4 M3.5 2.8v3h3");
+  RESET("M4 5.5a4.8 4.8 0 1 1-.6 4 M3.5 2.8v3h3"),
+  PENCIL("M3 13l.7-3.2l6.9-6.9l2.5 2.5l-6.9 6.9z M9 4.5l2.5 2.5");
 
   /** Side of the square on which the paths are drawn. */
   private static final double SIZE = 16;

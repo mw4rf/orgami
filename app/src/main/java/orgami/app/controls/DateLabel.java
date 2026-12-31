@@ -8,7 +8,7 @@ import orgami.app.model.DateMark;
 import orgami.app.theme.Icon;
 
 /** A date with the icon of its kind, coloured when it is near or past. */
-final class DateLabel extends Region {
+public final class DateLabel extends Region {
   private static final double ICON_GAP = 4;
   private static final PseudoClass SOON = PseudoClass.getPseudoClass("soon");
   private static final PseudoClass LATE = PseudoClass.getPseudoClass("late");
@@ -18,7 +18,7 @@ final class DateLabel extends Region {
   private final Node icon;
   private final Label label = new Label();
 
-  DateLabel(DateMark.Kind kind) {
+  public DateLabel(DateMark.Kind kind) {
     this.kind = kind;
     Icon shape =
         switch (kind) {
@@ -36,7 +36,7 @@ final class DateLabel extends Region {
     return kind;
   }
 
-  void show(DateMark mark) {
+  public void show(DateMark mark) {
     label.setText(mark.text());
     pseudoClassStateChanged(SOON, mark.tone() == DateMark.Tone.SOON);
     pseudoClassStateChanged(LATE, mark.tone() == DateMark.Tone.LATE);

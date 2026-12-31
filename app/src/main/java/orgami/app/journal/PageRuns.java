@@ -1,0 +1,160 @@
+package orgami.app.journal;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import orgami.app.model.TitleRun.Style;
+import orgami.orgcore.inline.Emphasis;
+import orgami.orgcore.inline.Entity;
+import orgami.orgcore.inline.FootnoteReference;
+import orgami.orgcore.inline.InlineObject;
+import orgami.orgcore.inline.InlineParser;
+import orgami.orgcore.inline.InlineTimestamp;
+import orgami.orgcore.inline.Link;
+import orgami.orgcore.inline.Macro;
+import orgami.orgcore.inline.StatisticsCookie;
+import orgami.orgcore.inline.Target;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
+
+/**
+ * Reads the markup of a part of a text into the pieces that a page shows. Line breaks stay where
+ * they are in the file, without the margin of the lines that follow them.
+ *
+ * <p>A link shows its description, or else its target. One without a description that leads to a
+ * place by its name, {@code [[Name]]}, stays as it is written, brackets included.
+ */
+final class PageRuns {
+  /** Deeper objects are shown as written. */
+  private static final int MAX_DEPTH = 8;
+
+  private final SourceText source;
+  private final List<PageRun> runs = new ArrayList<>();
+
+  private PageRuns(SourceText source) {
+    this.source = source;
+  }
+
+  /** Returns the pieces of a span, none of them empty. */
+  static List<PageRun> of(SourceText source, Span span) {
+    PageRuns read = new PageRuns(source);
+    Span text = stripped(source, span);
+    read.add(text, InlineParser.parse(source, text), EnumSet.noneOf(Style.class), null, 0);
+    return List.copyOf(read.runs);
+  }
+
+  /** Returns a span without the blanks at both ends. */
+  static Span stripped(SourceText source, Span span) {
+    int start = span.start();
+    int end = span.end();
+    while (end > start && Character.isWhitespace(source.charAt(end - 1))) {
+      end--;
+    }
+    while (start < end && Character.isWhitespace(source.charAt(start))) {
+      start++;
+    }
+    return new Span(start, end);
+  }
+
+  static String plain(List<PageRun> runs) {
+    return runs.stream().map(PageRun::text).collect(Collectors.joining());
+  }
+
+  private void add(Span span, List<InlineObject> objects, Set<Style> styles, Link link, int depth) {
+    int at = span.start();
+    for (InlineObject object : objects) {
+      text(new Span(at, object.span().start()), styles, link);
+      object(object, styles, link, depth);
+      at = object.span().end();
+    }
+    text(new Span(at, span.end()), styles, link);
+  }
+
+  private void object(InlineObject object, Set<Style> styles, Link link, int depth) {
+    switch (object) {
+      case Emphasis emphasis -> {
+        Set<Style> with = with(styles, style(emphasis.style()));
+        if (emphasis.contents().isPresent()) {
+          inside(object, emphasis.text(), with, link, depth);
+        } else {
+          text(emphasis.text(), with, link);
+        }
+      }
+      case Link found -> {
+        Link outer = link == null ? found : link;
+        Set<Style> with = with(styles, Style.LINK);
+        if (found.description().isPresent()) {
+          inside(object, found.description().get(), with, outer, depth);
+        } else {
+          text(isName(found) ? found.span() : found.target(), with, outer);
+        }
+      }
+      case Target target -> text(target.name(), styles, link);
+      case InlineTimestamp _, StatisticsCookie _, FootnoteReference _, Macro _ ->
+          text(object.span(), with(styles, Style.ANNOTATION), link);
+      case Entity _ -> text(object.span(), styles, link);
+    }
+  }
+
+  private static boolean isName(Link link) {
+    return link.form() == Link.Form.BRACKET
+        && switch (link.kind()) {
+          case FUZZY, HEADING, CUSTOM_ID, CODE_REFERENCE -> true;
+          case FILE, ID, EXTERNAL -> false;
+        };
+  }
+
+  private void inside(InlineObject object, Span text, Set<Style> styles, Link link, int depth) {
+    if (depth < MAX_DEPTH) {
+      add(text, InlineParser.parseContents(source, object), styles, link, depth + 1);
+    } else {
+      text(text, styles, link);
+    }
+  }
+
+  /** Adds one piece for each line, with its end. */
+  private void text(Span span, Set<Style> styles, Link link) {
+    int at = span.start();
+    while (at < span.end()) {
+      if (at > 0 && source.charAt(at - 1) == '\n') {
+        while (at < span.end() && isBlank(source.charAt(at))) {
+          at++;
+        }
+      }
+      int end = at;
+      while (end < span.end() && source.charAt(end) != '\n') {
+        end++;
+      }
+      boolean broken = end < span.end();
+      int last = broken && end > at && source.charAt(end - 1) == '\r' ? end - 1 : end;
+      String text = source.text(new Span(at, last)) + (broken ? "\n" : "");
+      if (!text.isEmpty()) {
+        runs.add(new PageRun(text, styles, at, Optional.ofNullable(link)));
+      }
+      at = broken ? end + 1 : end;
+    }
+  }
+
+  private static boolean isBlank(char character) {
+    return character == ' ' || character == '\t';
+  }
+
+  private static Set<Style> with(Set<Style> styles, Style style) {
+    Set<Style> all = EnumSet.of(style);
+    all.addAll(styles);
+    return all;
+  }
+
+  private static Style style(Emphasis.Style style) {
+    return switch (style) {
+      case BOLD -> Style.BOLD;
+      case ITALIC -> Style.ITALIC;
+      case UNDERLINE -> Style.UNDERLINE;
+      case STRIKE_THROUGH -> Style.STRIKE_THROUGH;
+      case VERBATIM, CODE -> Style.CODE;
+    };
+  }
+}

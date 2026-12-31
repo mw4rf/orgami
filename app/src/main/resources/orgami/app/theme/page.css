@@ -1,0 +1,204 @@
+/*
+ * The page of an entry or of a file (PageView): read after orgami.css, whose tokens it uses. It has
+ * no colour of its own, and its sizes are relative, so that a palette and the type of a layout
+ * apply to it. An em of JavaFX is the size of the text of the root, whatever that of the parent is:
+ * the text of a page is 1.154em (15), and the rest is said from the same size.
+ */
+
+.page-view {
+    -fx-background-color: -og-surface;
+}
+
+.page-unit {
+    -fx-font-size: 1.154em;
+}
+
+.page-row {
+    -fx-padding: 0 28px 0 28px;
+}
+
+/* ---- The head ------------------------------------------------------------------------------ */
+
+.page-head {
+    -fx-padding: 24px 28px 10px 28px;
+}
+
+.page-where-text {
+    -fx-font-size: 1em;
+    -fx-font-style: italic;
+    -fx-fill: -og-text-secondary;
+}
+
+.page-where-place {
+    -fx-cursor: hand;
+}
+
+.page-where-place:hover {
+    -fx-fill: -og-accent-text;
+    -fx-underline: true;
+}
+
+.page-title .page-run {
+    -fx-font-size: 2.3em;
+    -fx-font-weight: bold;
+}
+
+.page-pencil {
+    -og-icon: -og-accent-text;
+    -fx-background-radius: 6px;
+    -fx-padding: 6px;
+    -fx-cursor: hand;
+}
+
+.page-pencil:hover {
+    -fx-background-color: -og-control-pressed;
+}
+
+.page-facts {
+    -fx-hgap: 10px;
+    -fx-vgap: 5px;
+    -fx-row-valignment: center;
+}
+
+.page-date {
+    -fx-font-size: 1em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.page-date:soon { -fx-text-fill: -og-soon; }
+.page-date:late { -fx-text-fill: -og-late; }
+.page-date:overdue { -fx-text-fill: -og-overdue; }
+
+/* ---- Text ------------------------------------------------------------------------------------- */
+
+.page-flow {
+    -fx-line-spacing: 0.25em;
+}
+
+.page-run {
+    -fx-font-size: 1.154em;
+    -fx-fill: -og-text;
+}
+
+.page-body {
+    -fx-padding: 4px 28px 6px 28px;
+}
+
+.page-item {
+    -fx-padding: 4px 28px 4px 28px;
+}
+
+.page-mark {
+    -fx-font-size: 1.154em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.page-bullet {
+    -fx-shape: "M0 2a2 2 0 1 1 4 0a2 2 0 1 1-4 0z";
+    -fx-background-color: -og-text-secondary;
+}
+
+.page-run-bold { -fx-font-weight: bold; }
+.page-run-italic { -fx-font-style: italic; }
+.page-run-underline { -fx-underline: true; }
+.page-run-strike-through { -fx-strikethrough: true; }
+.page-run-code { -fx-font-family: "Monospaced"; -fx-font-size: 1.077em; }
+
+.page-row .page-run-annotation { -fx-fill: -og-text-faint; }
+
+.page-row .page-run-link {
+    -fx-fill: -og-accent-text;
+    -fx-underline: true;
+    -fx-cursor: hand;
+}
+
+.page-body:checked .page-run {
+    -fx-strikethrough: true;
+    -fx-fill: -og-text-secondary;
+}
+
+/* ---- Sections -------------------------------------------------------------------------------- */
+
+.page-heading {
+    -fx-padding: 14px 28px 4px 28px;
+}
+
+.page-heading .page-run {
+    -fx-fill: -og-accent-text;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.page-heading-1 .page-run { -fx-font-size: 1.6em; }
+.page-heading-2 .page-run { -fx-font-size: 1.38em; }
+.page-heading-3 .page-run { -fx-font-size: 1.2em; }
+
+.page-triangle {
+    -fx-shape: "M0 0h10l-5 7.5z";
+    -fx-background-color: -og-accent-text;
+    -fx-cursor: hand;
+}
+
+.page-heading:folded > .page-triangle {
+    -fx-rotate: -90;
+}
+
+/* ---- Boxes ------------------------------------------------------------------------------------- */
+
+.page-box {
+    -og-icon: transparent;
+    -fx-background-color: -og-text-secondary, -og-surface;
+    -fx-background-insets: 0, 1.2px;
+    -fx-cursor: hand;
+}
+
+.page-box:hover {
+    -fx-background-color: -og-accent, -og-surface;
+}
+
+.page-box-checked, .page-box-checked:hover {
+    -og-icon: -og-text-on-accent;
+    -fx-background-color: -og-accent, -og-accent;
+}
+
+.page-box-partial, .page-box-partial:hover {
+    -og-icon: -og-accent-text;
+    -fx-background-color: -og-accent, -og-surface;
+}
+
+.page-box:disabled {
+    -fx-cursor: default;
+    -fx-opacity: 0.6;
+}
+
+/* ---- Tables and blocks ---------------------------------------------------------------------------- */
+
+.page-fixed .page-run { -fx-font-size: 1em; }
+
+.page-fixed { -fx-font-family: "Monospaced"; -fx-padding: 0 28px 0 28px; }
+.page-fixed:first { -fx-padding: 6px 28px 0 28px; }
+.page-fixed:last { -fx-padding: 0 28px 8px 28px; }
+.page-fixed:first:last { -fx-padding: 6px 28px 8px 28px; }
+
+.page-fixed-ground { -fx-background-color: -og-block; }
+.page-fixed-ground:first { -fx-background-radius: 8px 8px 0 0; }
+.page-fixed-ground:last { -fx-background-radius: 0 0 8px 8px; }
+.page-fixed-ground:first:last { -fx-background-radius: 8px; }
+
+.page-caption {
+    -fx-font-family: "System";
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.page-rule-line {
+    -fx-background-color: -og-line-strong;
+}
+
+/* ---- The part that has the keyboard ---------------------------------------------------------------- */
+
+.page-focus-ring {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+}
