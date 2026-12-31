@@ -702,6 +702,9 @@ public final class Workbench {
             paneOwner(),
             journalOwner());
     journalPage.setEvents(systemEvents);
+    journalPage.setChanges(
+        new DayChangeActions(window, session, background, messages, links, notes, () -> state)
+            .part());
     this.wikiPage =
         new WikiPage(
             background, messages, window.commands(), paneOwner(), this::goToPlace, mentions::link);

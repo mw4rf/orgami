@@ -356,3 +356,30 @@
     -fx-font-style: italic;
     -fx-text-fill: -og-text-secondary;
 }
+
+/* ---- Changed that day ---------------------------------------------------------------------- */
+
+.page-links > .changed-day {
+    -fx-padding: 10px 0 0 0;
+}
+
+.changed-day-row {
+    -fx-padding: 0 0 4px 0;
+}
+
+/* Under the name, after the sign. */
+.changed-day-words {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 4px 0 23px;
+}
+
+.changed-day-done {
+    -fx-shape: "M1.2 6.6L0 7.8l3.8 3.8l7.2-7.4l-1.2-1.2l-6 6.2z";
+    -fx-background-color: -og-accent-text;
+    -fx-min-width: 11px;
+    -fx-pref-width: 11px;
+    -fx-max-width: 11px;
+    -fx-min-height: 10px;
+    -fx-pref-height: 10px;
+    -fx-max-height: 10px;
+}

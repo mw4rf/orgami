@@ -130,6 +130,9 @@ public final class PagePane extends Region {
   /** Something below the links; null if there is none. */
   private Node below;
 
+  /** Whether it stays when something is in the place of the page. */
+  private boolean belowAll;
+
   public PagePane(Background background, Messages messages, Owner owner) {
     this.messages = messages;
     this.owner = owner;
@@ -197,6 +200,15 @@ public final class PagePane extends Region {
     below = node;
     links.getChildren().add(node);
     node.visibleProperty().addListener((_, _, _) -> showParts());
+  }
+
+  /**
+   * Does the same for something that is about more than the page: it is below what is in the place
+   * of the page too, such as the words that there is none.
+   */
+  public void setBelowAll(Node node) {
+    belowAll = true;
+    setBelow(node);
   }
 
   /** Sets what a page of a file is called, where its title is said already. */
@@ -465,8 +477,7 @@ public final class PagePane extends Region {
     rows.setVisible(any);
     rows.setManaged(any);
     linked.setVisible(
-        isPage
-            && page.contentProperty().get() != null
+        (isPage && page.contentProperty().get() != null || belowAll && !there)
             && (any || below != null && below.isVisible()));
     List<Node> all = new ArrayList<>(List.of(page, linked));
     if (!there) {
