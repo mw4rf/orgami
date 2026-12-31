@@ -58,7 +58,8 @@ public record UpdateCookies(boolean everywhere) implements Operation {
         plan.refuse(Refusal.CHECKBOX_IN_LITERAL_TEXT, entry.entry().span().start());
       }
       PartEdits edits = new PartEdits(part);
-      boolean recursive = Statistics.isRecursiveForBoxes(statistics.cookieData(target));
+      boolean recursive =
+          Statistics.countsEveryBox(statistics.cookieData(target), situation.preferences());
       new CheckboxCookies(lists, recursive).fill(plan, edits, situation);
       edits.addTo(plan);
     } else if (!entry.entry().entries().isEmpty()) {
@@ -87,13 +88,13 @@ public record UpdateCookies(boolean everywhere) implements Operation {
 
     Part start = Part.beforeFirstHeadline(document);
     PartEdits beforeEntries = new PartEdits(start);
-    boxes(start, outline.property(Statistics.COOKIE_DATA))
+    boxes(situation, start, outline.property(Statistics.COOKIE_DATA))
         .ifPresent(cookies -> cookies.fillText(plan, beforeEntries));
     List<Headline> lines = new ArrayList<>();
     for (int i = 0; i < outline.entries().size(); i++) {
       Part part = Part.of(document, i);
       Headline line = headline(situation, i);
-      Optional<CheckboxCookies> cookies = boxes(part, statistics.cookieData(i));
+      Optional<CheckboxCookies> cookies = boxes(situation, part, statistics.cookieData(i));
       if (cookies.isPresent()) {
         PartEdits edits = new PartEdits(part);
         cookies.get().fillText(plan, edits);
@@ -120,11 +121,14 @@ public record UpdateCookies(boolean everywhere) implements Operation {
   }
 
   /** Returns what fills the cookies that count checkboxes, if there can be any. */
-  private static Optional<CheckboxCookies> boxes(Part part, Optional<String> cookieData) {
+  private static Optional<CheckboxCookies> boxes(
+      Situation situation, Part part, Optional<String> cookieData) {
     return Statistics.countsTasksOnly(cookieData) || !CheckboxCookies.mayHaveSome(part)
         ? Optional.empty()
         : Optional.of(
-            new CheckboxCookies(Checklists.of(part), Statistics.isRecursiveForBoxes(cookieData)));
+            new CheckboxCookies(
+                Checklists.of(part),
+                Statistics.countsEveryBox(cookieData, situation.preferences())));
   }
 
   /** Whether counting can change anything: most entries are under no cookie at all. */

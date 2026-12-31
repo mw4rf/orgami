@@ -296,4 +296,40 @@ class EachEntryTest {
     assertEquals(wanted.toString(), read("a.org"));
     assertTrue(millis < 20_000, millis + " ms");
   }
+
+  // --- How far the undo goes --------------------------------------------------------
+
+  private int undoable() {
+    int steps = 0;
+    while (HeadlessFx.call(() -> writer.undoableProperty().get().isPresent())) {
+      back(false);
+      steps++;
+    }
+    return steps;
+  }
+
+  private void writeStates(int count) {
+    for (int i = 0; i < count; i++) {
+      submit(steps(toState(i % 2 == 0 ? "TODO" : "DONE", "A")), false);
+    }
+  }
+
+  @Test
+  void theUndoGoesAsFarAsThePreferencesSay() {
+    open("[edit]\nundo_levels = 20\n", "* A\n");
+    writeStates(23);
+    assertEquals(20, undoable());
+    assertTrue(read("a.org").startsWith("* TODO A\n"), read("a.org"));
+  }
+
+  @Test
+  void aLowerNumberForgetsTheOldestAtOnce() {
+    open("", "* A\n");
+    writeStates(23);
+    files.preferences("edit.undo_levels = 20\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    TestWorkspace.await(session, state -> state.preferences().edit().undoLevels() == 20);
+    HeadlessFx.run(() -> {});
+    assertEquals(20, undoable());
+  }
 }

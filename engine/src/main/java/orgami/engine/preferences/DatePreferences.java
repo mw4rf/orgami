@@ -1,11 +1,80 @@
 package orgami.engine.preferences;
 
 /**
- * Section {@code dates}: how dates and times are shown and typed. Nothing here changes what is
- * written in a file.
+ * Section {@code dates}: how dates and times are shown and typed. Nothing here changes how a date
+ * is written in a file.
  *
- * <p>It has no key yet: the tasks of milestone M13 add them.
+ * @param format how the date of a day is shown
+ * @param clock how the time of a day is shown
+ * @param relative whether a day near today is named after it, such as tomorrow
+ * @param pastDaysCounted up to how many days ago a past day is a number of days; before, it is a
+ *     date
+ * @param preferFuture whether a day or a month typed without its year is the next one from today
+ *     on, instead of that of the present month or year
+ * @param startOn the day that is proposed for an entry without a date
  */
-public record DatePreferences() {
-  public static final DatePreferences DEFAULTS = new DatePreferences();
+public record DatePreferences(
+    Format format,
+    Clock clock,
+    boolean relative,
+    int pastDaysCounted,
+    boolean preferFuture,
+    StartOn startOn) {
+  public static final DatePreferences DEFAULTS =
+      new DatePreferences(Format.TEXT, Clock.HOURS_24, true, 30, true, StartOn.TODAY);
+
+  /** How the date of a day is shown. */
+  public enum Format implements PreferenceWord {
+    /** With the name of the month. */
+    TEXT("text"),
+    /** Year, month and day, as in 2024-03-06. */
+    ISO("iso"),
+    /** In figures, the day first. */
+    NUMERIC("numeric");
+
+    private final String word;
+
+    Format(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** How the time of a day is shown. */
+  public enum Clock implements PreferenceWord {
+    HOURS_24("24h"),
+    HOURS_12("12h");
+
+    private final String word;
+
+    Clock(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** The day that is proposed first. */
+  public enum StartOn implements PreferenceWord {
+    TODAY("today"),
+    TOMORROW("tomorrow");
+
+    private final String word;
+
+    StartOn(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
 }

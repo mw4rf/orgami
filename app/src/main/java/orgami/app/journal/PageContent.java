@@ -29,7 +29,10 @@ import orgami.app.model.ViewRows;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.ItemPlace;
+import orgami.engine.preferences.PagePreferences;
+import orgami.engine.preferences.PagePreferences.Fact;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.StartupPreferences.Folding;
 import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -75,11 +78,24 @@ public final class PageContent {
   private final Title title;
   private final List<PageRow> rows;
 
-  private PageContent(SourceText source, String key, Title title, List<PageRow> rows) {
+  /** What is said of an entry with its title. */
+  private final Set<Fact> facts;
+
+  private final Optional<Set<String>> foldedAtStart;
+
+  private PageContent(
+      SourceText source,
+      String key,
+      Title title,
+      List<PageRow> rows,
+      Set<Fact> facts,
+      Optional<Set<String>> foldedAtStart) {
     this.source = source;
     this.key = key;
     this.title = title;
     this.rows = List.copyOf(rows);
+    this.facts = Set.copyOf(facts);
+    this.foldedAtStart = foldedAtStart.map(Set::copyOf);
   }
 
   /**
@@ -98,7 +114,7 @@ public final class PageContent {
     if (index < 0) {
       throw new IllegalArgumentException("not an entry of the file");
     }
-    Reader reader = new Reader(file, new ViewRows(preferences, messages, today), messages);
+    Reader reader = reader(file, preferences, messages, today);
     Title title =
         new Title(
             Optional.of(entry),
@@ -124,8 +140,13 @@ public final class PageContent {
             0,
             name.isEmpty() ? List.of() : List.of(new PageRun(name, Set.of(), 0, Optional.empty())),
             Facts.NONE);
-    return new Reader(file, new ViewRows(preferences, messages, today), messages)
-        .read(key(file), title, -1);
+    return reader(file, preferences, messages, today).read(key(file), title, -1);
+  }
+
+  private static Reader reader(
+      FileOutline file, Preferences preferences, Messages messages, LocalDate today) {
+    return new Reader(
+        file, ViewRows.whole(preferences, messages, today), messages, preferences.ui().page());
   }
 
   private static String key(FileOutline file) {
@@ -154,6 +175,33 @@ public final class PageContent {
   /** What is under the title, in the order of the text. */
   public List<PageRow> rows() {
     return rows;
+  }
+
+  /** Whether something is said of the entries of the page. The rows have it in any case. */
+  boolean shows(Fact fact) {
+    return facts.contains(fact);
+  }
+
+  /** What the page says of an entry, of what there is to say. */
+  Facts shown(Facts all) {
+    return new Facts(
+        shows(Fact.STATE) ? all.keyword() : Optional.empty(),
+        shows(Fact.PRIORITY) ? all.priority() : Optional.empty(),
+        shows(Fact.TAGS) ? all.tags() : List.of(),
+        shows(Fact.DATES) ? all.dates() : List.of());
+  }
+
+  /** The same for each state of the page. */
+  String key() {
+    return key;
+  }
+
+  /**
+   * The keys of the headings that the file wants folded when it is opened; nothing if the
+   * preferences do not ask for that.
+   */
+  Optional<Set<String>> foldedAtStart() {
+    return foldedAtStart;
   }
 
   /**
@@ -211,6 +259,7 @@ public final class PageContent {
     private final SourceText source;
     private final ViewRows words;
     private final Messages messages;
+    private final PagePreferences preferences;
     private final List<PageRow> rows = new ArrayList<>();
     private int depth;
     private Optional<EntryInfo> entry = Optional.empty();
@@ -218,11 +267,12 @@ public final class PageContent {
     /** Whether the lines of the text are kept as they are in the file. */
     private boolean verse;
 
-    Reader(FileOutline file, ViewRows words, Messages messages) {
+    Reader(FileOutline file, ViewRows words, Messages messages, PagePreferences preferences) {
       this.file = file;
       this.source = file.file().document().source();
       this.words = words;
       this.messages = messages;
+      this.preferences = preferences;
     }
 
     /** One heading that the next ones may be in. */
@@ -272,7 +322,43 @@ public final class PageContent {
                 path,
                 rows.size() == at && info.entry().entries().isEmpty()));
       }
-      return new PageContent(source, key, title, rows);
+      return new PageContent(
+          source,
+          key,
+          title,
+          rows,
+          Set.copyOf(preferences.facts()),
+          switch (preferences.sections()) {
+            case OPEN -> Optional.empty();
+            case STARTUP -> Optional.of(foldedAtStart());
+          });
+    }
+
+    /**
+     * What {@code #+STARTUP:} folds, or else the preferences. A section is folded with those below
+     * it: where these are to be seen, its own text is seen too.
+     */
+    private Set<String> foldedAtStart() {
+      Folding folding = file.file().settings().folded();
+      return rows.stream()
+          .filter(Heading.class::isInstance)
+          .map(Heading.class::cast)
+          .filter(heading -> !heading.empty() && isFolded(heading.entry().orElseThrow(), folding))
+          .map(Heading::key)
+          .collect(Collectors.toSet());
+    }
+
+    private static boolean isFolded(EntryInfo entry, Folding folding) {
+      int level = entry.entry().level();
+      return switch (folding) {
+        case FOLD -> true;
+        case CONTENT -> entry.entry().entries().isEmpty();
+        case TWO_LEVELS -> level >= 2;
+        case THREE_LEVELS -> level >= 3;
+        case FOUR_LEVELS -> level >= 4;
+        case FIVE_LEVELS -> level >= 5;
+        case NO_FOLD, SHOW_EVERYTHING -> false;
+      };
     }
 
     private void section(EntryInfo info) {
@@ -376,7 +462,7 @@ public final class PageContent {
       for (Span part : parts(PageRuns.stripped(source, span))) {
         List<PageRun> runs = new ArrayList<>(first);
         List<PageRun> text = PageRuns.of(source, part);
-        runs.addAll(verse ? text : PageRuns.joined(text));
+        runs.addAll(verse || preferences.keepLineBreaks() ? text : PageRuns.joined(text));
         rows.add(new Body(depth, entry, part.start(), runs, indent, itsMark, itsBox));
         itsMark = Optional.empty();
         itsBox = Optional.empty();

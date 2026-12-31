@@ -46,7 +46,7 @@ class InTurnTest {
             new RemoveArchived(
                 file.document().source().text(SubtreeRemoval.span(file.document(), entry)))),
     TAG(false, (file, entry) -> new ToggleArchiveTag()),
-    ARCHIVE(false, (file, entry) -> new ArchiveInFile(HOME, ArchiveRules.DEFAULTS)),
+    ARCHIVE(false, (file, entry) -> new ArchiveInFile(HOME)),
     REFILE(false, null);
 
     private final boolean fromTheEnd;

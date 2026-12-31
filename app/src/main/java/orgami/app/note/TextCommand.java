@@ -3,8 +3,11 @@ package orgami.app.note;
 import java.util.Locale;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import orgami.engine.editing.lists.ListCommands;
 import orgami.engine.editing.lists.ListCommands.Direction;
+import orgami.engine.editing.lists.ListInput;
+import orgami.engine.editing.lists.ListResult;
 import orgami.engine.editing.structure.EditResult;
 import orgami.engine.editing.structure.EditorText;
 import orgami.engine.editing.structure.Selection;
@@ -21,20 +24,25 @@ public enum TextCommand {
   // Keys that do something else where these do not apply
 
   /** Enter: the row below, or the next item of a list. */
-  CONTINUE(
-      input -> input.table(TableCommand.NEXT_ROW).or(() -> input.list(ListCommands::continueList))),
+  CONTINUE(input ->
+      input
+          .table(TableCommand.NEXT_ROW)
+          .or(() ->
+              onlyIf(
+                  input.preferences().editor().continueLists(),
+                  () -> input.list(ListCommands::continueList)))),
   /** Tab: the next cell, or the item goes to the right with its children. */
   FORWARD(input ->
       input
           .atCaret()
           .table(TableCommand.NEXT_CELL)
-          .or(() -> input.list(ListCommands::indentItemTree))),
+          .or(() -> byTab(input, ListCommands::indentItemTree))),
   /** Shift-Tab: the reverse. */
   BACK(input ->
       input
           .atCaret()
           .table(TableCommand.PREVIOUS_CELL)
-          .or(() -> input.list(ListCommands::outdentItemTree))),
+          .or(() -> byTab(input, ListCommands::outdentItemTree))),
   NEXT_CELL(input -> input.atCaret().table(TableCommand.NEXT_CELL)),
   PREVIOUS_CELL(input -> input.atCaret().table(TableCommand.PREVIOUS_CELL)),
   /** {@code M-RET} in a list. */
@@ -133,6 +141,15 @@ public enum TextCommand {
 
   Answer on(CommandInput input) {
     return command.apply(input);
+  }
+
+  /** Moves an item, if the preferences let Tab do it. In a table Tab always goes on. */
+  private static Answer byTab(CommandInput input, Function<ListInput, ListResult> command) {
+    return onlyIf(input.preferences().editor().tabIndentsLists(), () -> input.list(command));
+  }
+
+  private static Answer onlyIf(boolean wanted, Supplier<Answer> command) {
+    return wanted ? command.get() : new Answer.NothingToDo();
   }
 
   /** The key of what the user is told of a refusal in a table, such as {@code editor.table…}. */

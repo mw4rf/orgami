@@ -1,7 +1,9 @@
 package orgami.app.calendar;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EntryRow;
@@ -9,6 +11,7 @@ import orgami.app.theme.Tint;
 import orgami.app.write.DateDraft.Times;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.TimeBlock;
+import orgami.orgcore.timestamp.ClockTime;
 
 /**
  * Entries of a list that the user holds over a calendar, and how it shows where they would be: as
@@ -16,7 +19,7 @@ import orgami.app.write.TimeBlock;
  *
  * @param rows at least one
  * @param tint the colour of the chip
- * @param defaultLength the minutes of an entry that has no range
+ * @param defaultLength the minutes given to an entry that has no range, 0 for no end
  */
 public record ComingEntries(List<EntryRow> rows, Tint tint, int defaultLength) {
   public ComingEntries {
@@ -39,7 +42,7 @@ public record ComingEntries(List<EntryRow> rows, Tint tint, int defaultLength) {
     return messages.count("inspector.several", rows.size());
   }
 
-  /** Returns the time from the first start to the last end, or the day. */
+  /** Returns the time from the first start to the last end if there is one, or the day. */
   Slot slot(TimeBlock block) {
     if (block.start().isEmpty()) {
       return Slot.day(block.day());
@@ -49,10 +52,11 @@ public record ComingEntries(List<EntryRow> rows, Tint tint, int defaultLength) {
             .flatMap(row -> block.times(new SelectedEntry(row.entry()), defaultLength).stream())
             .toList();
     int start = times.stream().mapToInt(one -> one.start().toMinutes()).min().orElseThrow();
-    int end =
-        times.stream().mapToInt(one -> one.end().orElseThrow().toMinutes()).max().orElseThrow();
+    OptionalInt end =
+        times.stream().flatMap(one -> one.end().stream()).mapToInt(ClockTime::toMinutes).max();
+    LocalDateTime midnight = block.day().atStartOfDay();
     return new Slot(
-        block.day().atStartOfDay().plusMinutes(start),
-        Optional.of(block.day().atStartOfDay().plusMinutes(end)));
+        midnight.plusMinutes(start),
+        end.isPresent() ? Optional.of(midnight.plusMinutes(end.getAsInt())) : Optional.empty());
   }
 }

@@ -12,16 +12,19 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.CalendarPreferences;
 
 /**
  * The days that a calendar shows as a whole.
  *
  * @param first the first of them, without those that a month shows of its neighbours
+ * @param days how many there are if the kind is {@link Kind#THREE_DAYS}, whatever its name says
  */
-public record Period(Kind kind, LocalDate first) {
+public record Period(Kind kind, LocalDate first, int days) {
   /** How much a calendar shows. */
   public enum Kind {
     DAY,
+    /** Some days, as many as the preferences say: three if they say nothing. */
     THREE_DAYS,
     WEEK,
     MONTH,
@@ -37,8 +40,10 @@ public record Period(Kind kind, LocalDate first) {
     /**
      * Returns how the calendar shows a span of the preferences: the shortest period that holds as
      * many days, as it has not all those of Org.
+     *
+     * @param days how many {@link #THREE_DAYS} are
      */
-    public static Kind of(AgendaPreferences.Span span) {
+    public static Kind of(AgendaPreferences.Span span, int days) {
       return switch (span) {
         case NamedSpan.DAY -> DAY;
         case NamedSpan.WEEK -> WEEK;
@@ -47,7 +52,19 @@ public record Period(Kind kind, LocalDate first) {
         case AgendaPreferences.Days(int count) ->
             count == 1
                 ? DAY
-                : count <= 3 ? THREE_DAYS : count <= 7 ? WEEK : count <= 31 ? MONTH : YEAR;
+                : count <= days ? THREE_DAYS : count <= 7 ? WEEK : count <= 31 ? MONTH : YEAR;
+      };
+    }
+
+    /** Returns the kind of a view of the preferences. */
+    public static Kind of(CalendarPreferences.View view) {
+      return switch (view) {
+        case DAY -> DAY;
+        case DAYS -> THREE_DAYS;
+        case WEEK -> WEEK;
+        case MONTH -> MONTH;
+        case YEAR -> YEAR;
+        case LIST -> LIST;
       };
     }
 
@@ -56,8 +73,12 @@ public record Period(Kind kind, LocalDate first) {
     }
   }
 
-  /** Returns the period of a day; three days begin with it. */
-  public static Period of(Kind kind, LocalDate day, DayOfWeek weekStart) {
+  /**
+   * Returns the period of a day; some days begin with it.
+   *
+   * @param days how many {@link Kind#THREE_DAYS} are
+   */
+  public static Period of(Kind kind, LocalDate day, DayOfWeek weekStart, int days) {
     return new Period(
         kind,
         switch (kind) {
@@ -65,14 +86,15 @@ public record Period(Kind kind, LocalDate first) {
           case WEEK -> day.with(TemporalAdjusters.previousOrSame(weekStart));
           case MONTH -> day.withDayOfMonth(1);
           case YEAR -> day.withDayOfYear(1);
-        });
+        },
+        days);
   }
 
   /** Returns the first day of the period that comes so many periods later. */
   private LocalDate later(int periods) {
     return switch (kind) {
       case DAY -> first.plusDays(periods);
-      case THREE_DAYS -> first.plusDays(3L * periods);
+      case THREE_DAYS -> first.plusDays((long) days * periods);
       case WEEK, LIST -> first.plusWeeks(periods);
       case MONTH -> first.plusMonths(periods);
       case YEAR -> first.plusYears(periods);
@@ -81,7 +103,7 @@ public record Period(Kind kind, LocalDate first) {
 
   /** Returns the period that comes so many periods later, or before. */
   public Period plus(int periods) {
-    return new Period(kind, later(periods));
+    return new Period(kind, later(periods), days);
   }
 
   public LocalDate last() {
@@ -116,9 +138,9 @@ public record Period(Kind kind, LocalDate first) {
               "calendar.window.days",
               first.getYear() == last().getYear()
                   // The year is said once.
-                  ? messages.text("date.short", first.getDayOfMonth(), month(messages, first))
-                  : longDate(messages, first),
-              longDate(messages, last()));
+                  ? words.dayAndMonth(first)
+                  : words.dayMonthAndYear(first),
+              words.dayMonthAndYear(last()));
       case WEEK -> {
         LocalDate middle = middle();
         yield messages.text(
@@ -134,8 +156,9 @@ public record Period(Kind kind, LocalDate first) {
 
   /** Returns shorter forms of the title, the longest first, for a place without room for it. */
   public List<String> shorterTitles(Messages messages, LocalDate today) {
+    DateWords words = new DateWords(messages, today);
     return switch (kind) {
-      case DAY -> new DateWords(messages, today).shorterTitles(first);
+      case DAY -> words.shorterTitles(first);
       case WEEK -> {
         LocalDate middle = middle();
         String number = messages.text("months.week", MonthGridModel.weekNumber(first));
@@ -158,9 +181,7 @@ public record Period(Kind kind, LocalDate first) {
       case THREE_DAYS ->
           List.of(
               messages.text(
-                  "calendar.window.days",
-                  messages.text("date.short", first.getDayOfMonth(), month(messages, first)),
-                  messages.text("date.short", last().getDayOfMonth(), month(messages, last()))));
+                  "calendar.window.days", words.dayAndMonth(first), words.dayAndMonth(last())));
       case YEAR -> List.of();
     };
   }
@@ -168,14 +189,6 @@ public record Period(Kind kind, LocalDate first) {
   /** A week is in the month that has most of it, as it is in the year. */
   private LocalDate middle() {
     return first.with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY));
-  }
-
-  private static String longDate(Messages messages, LocalDate day) {
-    return messages.text(
-        "date.short-year",
-        day.getDayOfMonth(),
-        month(messages, day),
-        Integer.toString(day.getYear()));
   }
 
   private static String month(Messages messages, LocalDate day) {

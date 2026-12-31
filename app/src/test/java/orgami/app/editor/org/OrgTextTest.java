@@ -21,6 +21,7 @@ import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
@@ -99,7 +100,9 @@ class OrgTextTest {
   /** The whole text, parsed at once: nothing here is cut into parts. */
   private static List<LineStyle> stylesAtOnce(TextDocument document) {
     OrgFile file = READER.read(Path.of("any.org"), SourceText.of(document.text()));
-    LinePainter painter = new LinePainter(file.document(), file.settings().keywords()::isDone);
+    LinePainter painter =
+        new LinePainter(
+            file.document(), file.settings().keywords()::isDone, EditorPreferences.DEFAULTS);
     return IntStream.range(0, document.lineCount())
         .mapToObj(line -> painter.style(line, document.line(line).length()))
         .toList();

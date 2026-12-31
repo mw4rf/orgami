@@ -144,6 +144,10 @@
     -fx-text-fill: -og-text-faint;
 }
 
+.entry-chip:struck > .chip-title > .text {
+    -fx-strikethrough: true;
+}
+
 /* What goes on over midnight is cut there */
 .entry-chip:continues-before, .entry-chip:continues-before > .chip-background {
     -fx-background-radius: 0 0 5px 5px;

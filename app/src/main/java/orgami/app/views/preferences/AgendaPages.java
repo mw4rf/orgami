@@ -2,6 +2,7 @@ package orgami.app.views.preferences;
 
 import static orgami.app.views.preferences.Declaring.ABSENT;
 import static orgami.app.views.preferences.Declaring.NONE;
+import static orgami.app.views.preferences.Declaring.groupBy;
 import static orgami.app.views.preferences.Declaring.span;
 import static orgami.app.views.preferences.Declaring.table;
 import static orgami.app.views.preferences.Declaring.text;
@@ -20,9 +21,6 @@ import orgami.engine.preferences.ViewPreferences;
  */
 final class AgendaPages {
   private static final AgendaPreferences AGENDA = NONE.agenda();
-
-  /** What the key of a property begins with, where the file names a way to group. */
-  private static final String PROPERTY = "property:";
 
   private AgendaPages() {}
 
@@ -108,14 +106,7 @@ final class AgendaPages {
         Field.text("block.title", ""),
         Field.text("block.query", ""),
         span("block.agenda", true, ABSENT),
-        Field.choice(
-                "block.group_by",
-                "group",
-                ViewPreferences.NamedGroup.values(),
-                ViewPreferences.NamedGroup.NONE)
-            .orOther(
-                value -> value.toString().replaceFirst("^" + PROPERTY, ""),
-                key -> PROPERTY + key.strip()),
+        groupBy("block.group_by", ViewPreferences.NamedGroup.NONE),
         Field.words("block.sort", List.of()),
         Field.words("block.columns", List.of()),
         Field.text("block.sum", ""),

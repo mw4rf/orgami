@@ -1,0 +1,469 @@
+/*
+ * The window of the preferences (plan/UI.md section 14): a tree, and a page of cards at its right.
+ * Colours are the tokens of orgami.css. An em is the size of the text of the root.
+ */
+
+.preferences-window, .preference-main {
+    -fx-background-color: -og-window;
+}
+
+/* ---- The column at the left --------------------------------------------------------------- */
+
+.preference-navigation-pane {
+    -fx-background-color: -og-line, -og-window;
+    -fx-background-insets: 0, 0 1px 0 0;
+}
+
+.preference-navigation-tools {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+    -fx-padding: 12px 9px 8px 12px;
+}
+
+/* The frame of the field is around the glass and the button that clears, too. */
+.preference-search {
+    -fx-alignment: center-left;
+    -fx-padding: 0 2px 0 7px;
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.preference-search:writing {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.preference-search > .preference-search-field, .preference-search > .preference-search-field:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 5px 4px 5px 6px;
+}
+
+.preference-search-clear {
+    -fx-padding: 3px;
+}
+
+.preference-search-clear > .icon {
+    -fx-scale-x: 0.8;
+    -fx-scale-y: 0.8;
+}
+
+.preference-navigation-tools > .toggle-button:selected {
+    -fx-background-color: -og-selected;
+    -og-icon: -og-accent-text;
+}
+
+.preference-navigation {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 1px 12px 0;
+}
+
+.preference-navigation .tree-cell {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 8px 0 8px;
+    -fx-background-radius: 6px;
+    -fx-indent: 24px;
+    -fx-padding: 0 12px 0 10px;
+}
+
+.preference-navigation-line {
+    -fx-spacing: 8px;
+    -fx-padding: 5px 0 5px 2px;
+}
+
+.preference-navigation-line > .label {
+    -fx-text-fill: -og-text;
+}
+
+.preference-navigation .tree-cell:filled:hover {
+    -fx-background-color: -og-control-pressed;
+}
+
+.preference-navigation .tree-cell:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.preference-navigation:focus-visible .tree-cell:filled:selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0 8px 0 8px;
+    -fx-border-radius: 6px;
+}
+
+.preference-navigation .tree-disclosure-node {
+    -fx-padding: 0.615em 6px 0 6px;
+    -fx-background-color: transparent;
+}
+
+.preference-navigation .tree-disclosure-node > .arrow {
+    -fx-shape: "M0 1l1-1l4.5 4.5l-4.5 4.5l-1-1l3.5-3.5z";
+    -fx-padding: 4.5px 2.75px 4.5px 2.75px;
+    -fx-background-color: -og-text-faint;
+}
+
+.preference-navigation .tree-cell:expanded > .tree-disclosure-node > .arrow {
+    -fx-rotate: 90;
+}
+
+/* ---- The page ------------------------------------------------------------------------------ */
+
+.preference-head {
+    -fx-padding: 14px 24px 10px 24px;
+    -fx-font-size: 1.231em;
+    -fx-background-color: transparent, -og-window;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+/* Something of the page is above what is in sight. */
+.preference-head:scrolled {
+    -fx-background-color: -og-line, -og-window;
+}
+
+.preference-head-above {
+    -fx-fill: -og-text-secondary;
+}
+
+.preference-head-title {
+    -fx-fill: -og-text;
+    -fx-font-weight: bold;
+}
+
+.preference-page {
+    -fx-padding: 6px 24px 24px 24px;
+    -fx-spacing: 16px;
+}
+
+.preference-notice {
+    -fx-padding: 8px 24px 8px 24px;
+    -fx-text-fill: -og-notice;
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 0 0 1px 0;
+}
+
+/* A section */
+.preference-block {
+    -fx-spacing: 6px;
+    -fx-padding: 14px 16px 14px 16px;
+    -fx-max-width: 66em;
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 10px, 9px;
+}
+
+/* That of a page that has errors */
+.preference-title {
+    -fx-padding: 8px 0 0 0;
+    -fx-font-size: 1.231em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.preference-heading {
+    -fx-font-size: 1.077em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.preference-text {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.preference-hint {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-faint;
+}
+
+.preference-message {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.preference-message:error {
+    -fx-text-fill: -og-red;
+}
+
+/* ---- The row of a setting -------------------------------------------------------------------- */
+
+.preference-row {
+    -fx-padding: 11px 0 10px 0;
+    -fx-border-color: -og-line transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.preference-row:first {
+    -fx-border-color: transparent;
+}
+
+.preference-row:found {
+    -fx-background-color: -og-selected;
+    -fx-background-insets: 2px -8px 1px -8px;
+    -fx-background-radius: 6px;
+}
+
+.preference-row:found .preference-hint {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.preference-words {
+    -fx-spacing: 3px;
+}
+
+/* In line with the text of the control */
+.preference-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+    -fx-padding: 5px 0 0 0;
+}
+
+.preferences-window .number-field {
+    -fx-max-width: 8em;
+}
+
+.shortcut-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.shortcut-row {
+    -fx-spacing: 2px;
+    -fx-padding: 2px 0 2px 0;
+}
+
+.preference-weekday {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+}
+
+.preference-target, .preference-folders {
+    -fx-spacing: 4px;
+}
+
+.preference-choice {
+    -fx-spacing: 8px;
+}
+
+.preference-checks {
+    -fx-hgap: 16px;
+    -fx-vgap: 8px;
+    -fx-padding: 4px 0 4px 0;
+}
+
+.preference-order-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+    -fx-max-width: 300px;
+}
+
+.preference-items {
+    -fx-spacing: 8px;
+}
+
+.preference-item {
+    -fx-spacing: 16px;
+    -fx-padding: 4px 0 0 0;
+}
+
+.preference-item .preference-items {
+    -fx-padding: 0 0 0 16px;
+    -fx-border-color: transparent transparent transparent -og-line;
+    -fx-border-width: 0 0 0 2px;
+}
+
+.preference-tools {
+    -fx-spacing: 4px;
+}
+
+.preference-note {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
+.preference-list {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-padding: 4px 1px 4px 1px;
+    -fx-fixed-cell-size: 2.077em;
+}
+
+.preference-list:focused {
+    -fx-background-color: -og-focus, -og-control;
+}
+
+.preference-list > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -og-text;
+    -fx-padding: 0 12px 0 12px;
+}
+
+.preference-list > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected {
+    -fx-background-color: -og-selected-inactive;
+}
+
+.preference-list:focused > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.preference-list > .placeholder > .label {
+    -fx-text-fill: -og-text-faint;
+}
+
+.preferences-window .text-area {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-text;
+    -fx-highlight-fill: -og-accent;
+    -fx-highlight-text-fill: -og-text-on-accent;
+    -fx-padding: 1px;
+}
+
+.preferences-window .text-area:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.preferences-window .text-area .scroll-pane,
+.preferences-window .text-area .viewport,
+.preferences-window .text-area .content {
+    -fx-background-color: transparent;
+}
+
+.preferences-window .text-area .scroll-pane {
+    -fx-vbar-policy: never;
+}
+
+.preferences-window .text-area:long .scroll-pane {
+    -fx-vbar-policy: as-needed;
+}
+
+.preferences-window .text-area .content {
+    -fx-padding: 4px 7px 4px 7px;
+}
+
+.preferences-window .text-field:readonly,
+.preferences-window .text-area:readonly {
+    -fx-text-fill: -og-text-faint;
+}
+
+.preferences-window .combo-box {
+    -fx-background-color: -og-line-strong, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.preferences-window .combo-box:hover {
+    -fx-background-color: -og-line-strong, -og-hover;
+}
+
+.preferences-window .combo-box:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
+}
+
+.preferences-window .combo-box > .list-cell {
+    -fx-text-fill: -og-text;
+    -fx-padding: 5px 8px 5px 8px;
+}
+
+.preferences-window .combo-box > .arrow-button > .arrow {
+    -fx-background-color: -og-text-secondary;
+}
+
+.preferences-window .check-box {
+    -fx-text-fill: -og-text;
+}
+
+.preferences-window .check-box > .box {
+    -fx-background-color: -og-text-faint, -og-control;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 5px, 4.5px;
+}
+
+.preferences-window .check-box:selected > .box {
+    -fx-background-color: -og-accent, -og-accent;
+}
+
+.preferences-window .check-box:selected > .box > .mark {
+    -fx-background-color: -og-text-on-accent;
+}
+
+.preferences-window .check-box:focus-visible > .box {
+    -fx-background-color: -og-focus, -og-surface, -og-control;
+    -fx-background-insets: -3px, -1px, 1px;
+}
+
+.preferences-window .check-box:focus-visible:selected > .box {
+    -fx-background-color: -og-focus, -og-surface, -og-accent;
+    -fx-background-insets: -3px, -1px, 0;
+}
+
+.shortcut-button {
+    -fx-min-width: 11em;
+}
+
+.shortcut-button:waiting {
+    -fx-background-color: -og-focus, -og-selected;
+}
+
+/* ---- What a search has found ----------------------------------------------------------------- */
+
+.preference-results {
+    -fx-background-color: -og-window;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.preference-results .list-cell {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 12px 0 12px;
+    -fx-background-radius: 6px;
+    -fx-padding: 8px 24px 9px 24px;
+}
+
+.preference-results .list-cell:filled:hover {
+    -fx-background-color: -og-hover;
+}
+
+.preference-results .list-cell:filled:selected {
+    -fx-background-color: -og-selected-inactive;
+}
+
+.preference-results:focused .list-cell:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.preference-results:focus-visible .list-cell:filled:selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0 12px 0 12px;
+    -fx-border-radius: 6px;
+}
+
+.preference-result {
+    -fx-spacing: 2px;
+}
+
+.preference-result .marked-letters {
+    -fx-fill: -og-text-secondary;
+}
+
+.preference-result-title .marked-letters {
+    -fx-fill: -og-text;
+    -fx-font-weight: bold;
+}
+
+.preference-result-path, .preference-result-key, .preference-result-excerpt {
+    -fx-font-size: 0.923em;
+}
+
+.preference-result .mark {
+    -fx-fill: -og-yellow;
+    -fx-stroke: transparent;
+    -fx-opacity: 0.22;
+}

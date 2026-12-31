@@ -24,7 +24,7 @@ public record ClockCancel() implements Operation {
     if (clock.isPresent()) {
       boolean adapts = situation.preferences().format().adaptIndentation();
       new Logbook(plan, target, new Metadata(plan, target, adapts))
-          .removeClock(clock.get().stamp().start());
+          .removeClock(clock.get().stamp().start(), _ -> true);
     }
     return plan.build();
   }

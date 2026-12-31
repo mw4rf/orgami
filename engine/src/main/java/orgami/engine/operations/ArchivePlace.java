@@ -88,7 +88,7 @@ final class ArchivePlace {
     if (!bare && hasOddLevels(place.document)) {
       plan.refuse(Refusal.ODD_LEVELS, 0);
     } else if (reversed) {
-      place.first(bare);
+      place.first(bare, header);
     } else if (place.isEmpty()) {
       place.inNewText(location, day, header);
     } else if (location.dateTree()) {
@@ -161,11 +161,16 @@ final class ArchivePlace {
     plan.addEntries(position, text, outlines);
   }
 
-  /** Oracle {@code archive-reversed}: before the first entry, without blank line. */
-  private void first(boolean bare) {
+  /**
+   * Oracle {@code archive-reversed*}: before the first entry, or after the text of a file without
+   * entry, and without blank line.
+   */
+  private void first(boolean bare, List<String> header) {
     position = 0;
-    if (!bare || all.isEmpty()) {
-      plan.refuse(Refusal.ARCHIVE_PLACE, 0);
+    if (!bare) {
+      plan.refuse(Refusal.ARCHIVE_NEWEST_FIRST, 0);
+    } else if (isEmpty() && !header.isEmpty()) {
+      plan.insertLines(Scope.Place.ZEROTH_SECTION, source.length(), header);
     }
   }
 

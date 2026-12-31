@@ -165,7 +165,7 @@ final class PageRowNode extends Region {
       getChildren().add(pencil);
     }
     String when = view.whenProperty().get();
-    facts(title.facts(), true, when);
+    facts(view.contentProperty().get().shown(title.facts()), true, when);
     setAccessibleText(joined(joined(spoken, when), spoken(title.facts())));
   }
 
@@ -181,7 +181,7 @@ final class PageRowNode extends Region {
     Runnable fold = () -> view.setFolded(heading, !view.isFolded(heading));
     parts.add(new PagePart(PagePart.Kind.HEADING, this, flow, fold));
     text(heading.runs());
-    facts(heading.facts(), false, "");
+    facts(view.contentProperty().get().shown(heading.facts()), false, "");
     String name =
         messages.text(
             heading.empty()
@@ -356,7 +356,8 @@ final class PageRowNode extends Region {
     getChildren().add(facts);
   }
 
-  private String spoken(Facts some) {
+  private String spoken(Facts all) {
+    Facts some = view.contentProperty().get().shown(all);
     return Stream.of(
             some.keyword().map(keyword -> keyword.word()).stream(),
             some

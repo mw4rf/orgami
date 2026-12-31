@@ -61,8 +61,10 @@ import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.theme.Theme;
+import orgami.engine.preferences.DatePreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
 
 @ExtendWith(HeadlessFx.class)
 class TimeGridViewTest {
@@ -1140,5 +1142,32 @@ class TimeGridViewTest {
       String name, TimeGridModel model, Language language, double width, double height) {
     show(model, language, width, height);
     Snapshots.save(name, scene);
+  }
+
+  @Test
+  void theHoursFollowTheClockThatIsAskedFor() {
+    show(model("* Walk\n" + stamp(MONDAY, "13:00-14:30") + "\n", MONDAY, 7));
+    assertTrue(hourNames().contains("13:00"));
+    HeadlessFx.run(() -> view.messages().setDates(TWELVE));
+    HeadlessFx.awaitLayout(scene);
+    List<String> names = hourNames();
+    assertTrue(names.containsAll(List.of("10:00 AM", "1:00 PM")), names.toString());
+    assertFalse(names.contains("13:00"));
+    for (Label name : visible(Label.class)) {
+      if (name.getStyleClass().contains("hour-name")) {
+        assertTrue(name.getWidth() >= Math.floor(name.prefWidth(-1)), name.getText() + " is cut");
+        assertTrue(name.getLayoutX() >= 0, name.getText() + " begins before the window");
+      }
+    }
+  }
+
+  static final DatePreferences TWELVE =
+      new PreferencesReader().read("dates.clock = \"12h\"").preferences().dates();
+
+  private List<String> hourNames() {
+    return visible(Label.class).stream()
+        .filter(name -> name.getStyleClass().contains("hour-name"))
+        .map(Label::getText)
+        .toList();
   }
 }

@@ -39,6 +39,7 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 
 /** The search field, its results and saved searches (plan/UI.md §4). */
@@ -543,5 +544,70 @@ class SearchTest {
                 && workbench.search().list().statusProperty().get() == AgendaListView.Status.READY);
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("search-none-fr", scene);
+  }
+
+  // --- What a new search starts with --------------------------------------------
+
+  private void change(String settings) {
+    files.preferences(
+        settings + "\n[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
+    session.refresh();
+    var wanted = new PreferencesReader().read(files.read(files.preferencesFile()));
+    assertEquals(List.of(), wanted.problems());
+    TestWorkspace.await(
+        session,
+        state ->
+            state.preferences().lists().equals(wanted.preferences().lists())
+                && state.preferences().search().equals(wanted.preferences().search()));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private void awaitGroups(String... names) {
+    HeadlessFx.waitUntil(
+        "groups " + List.of(names),
+        () ->
+            workbench.search().list().listProperty().get().items().stream()
+                .filter(GroupTitle.class::isInstance)
+                .map(item -> ((GroupTitle) item).name())
+                .toList()
+                .equals(List.of(names)));
+  }
+
+  @Test
+  void aNewSearchIsGroupedAsThePreferencesSay() {
+    files.write("pots.org", "* Clay pot :shop:\n:PROPERTIES:\n:ROOM: Shed\n:END:\n");
+    show(Language.ENGLISH);
+    write("tag:shop");
+    awaitGroups();
+    HeadlessFx.type(KeyCode.ESCAPE);
+    change("search.group_by = \"category\"");
+    write("tag:shop");
+    awaitGroups("Garden", "House", "pots");
+
+    // Another one for this search only.
+    HeadlessFx.run(() -> workbench.search().groupBy(NamedGroup.NONE));
+    awaitGroups();
+    HeadlessFx.type(KeyCode.ESCAPE);
+    write("tag:shop");
+    awaitGroups("Garden", "House", "pots");
+
+    HeadlessFx.type(KeyCode.ESCAPE);
+    change("search.group_by = \"property:ROOM\"\n[[property]]\nkey = \"ROOM\"\ntype = \"text\"\n");
+    write("tag:shop");
+    HeadlessFx.waitUntil(
+        "rooms",
+        () ->
+            workbench.search().list().listProperty().get().items().stream()
+                .anyMatch(item -> item instanceof GroupTitle one && one.name().contains("Shed")));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("search-by-property", scene);
+  }
+
+  @Test
+  void theResultsHaveTheUsualOrder() {
+    show(Language.ENGLISH);
+    change("lists.default_sort = [\"-title\"]");
+    write("tag:shop");
+    awaitResults("Paint the door", "Order the seeds", "Buy a spade");
   }
 }

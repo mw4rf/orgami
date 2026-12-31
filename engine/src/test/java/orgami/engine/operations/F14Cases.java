@@ -8,20 +8,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import orgami.engine.index.WrittenPath;
-import orgami.engine.operations.ArchiveRules.Context;
-import orgami.engine.operations.ArchiveRules.InheritedTags;
-import orgami.engine.operations.CaseForm.Symbol;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.settings.OrgFile;
 
 /** F14: {@link Archiving}, {@link ArchiveToSibling} and {@link ToggleArchiveTag}. */
 final class F14Cases implements FeatureCases {
-  private static final String REVERSED = "org-archive-reversed-order";
-  private static final String MARK_DONE = "org-archive-mark-done";
-  private static final String INHERITED_TAGS = "org-archive-subtree-add-inherited-tags";
-  private static final String HEADER = "org-archive-file-header-format";
-  private static final String CONTEXT = "org-archive-save-context-info";
-
   @Override
   public String feature() {
     return "F14";
@@ -41,9 +32,8 @@ final class F14Cases implements FeatureCases {
 
   /** Does what the interface does with an entry that the user archives. */
   private static List<FileChange> archive(Step step, CaseFiles files) {
-    ArchiveRules rules = rules(files.one().variables());
     int entry = files.entry();
-    return switch (Archiving.of(files.file(), entry, files.home(), rules)) {
+    return switch (Archiving.of(files.file(), entry, files.home())) {
       case Archiving.InTwoFiles two -> {
         Path org = CaseFiles.directory(files.home());
         String archive = WrittenPath.of(org.relativize(two.archive()));
@@ -55,37 +45,8 @@ final class F14Cases implements FeatureCases {
           List.of(FileChange.onEntry(step.file(), entry, operation));
       // The operation on the entry gives the same reason.
       case Archiving.Impossible _ ->
-          List.of(FileChange.onEntry(step.file(), entry, new ArchiveInFile(files.home(), rules)));
+          List.of(FileChange.onEntry(step.file(), entry, new ArchiveInFile(files.home())));
     };
-  }
-
-  private static ArchiveRules rules(Map<String, Object> variables) {
-    ArchiveRules org = ArchiveRules.DEFAULTS;
-    return new ArchiveRules(
-        isSet(variables, REVERSED),
-        isSet(variables, MARK_DONE),
-        !variables.containsKey(INHERITED_TAGS)
-            ? org.inheritedTags()
-            : isSet(variables, INHERITED_TAGS) ? InheritedTags.ALWAYS : InheritedTags.NEVER,
-        !variables.containsKey(HEADER) || isSet(variables, HEADER),
-        variables.containsKey(CONTEXT)
-            ? ((List<?>) variables.get(CONTEXT))
-                .stream()
-                    .map(one ->
-                        Context.valueOf(((Symbol) one).name().toUpperCase(java.util.Locale.ROOT)))
-                    .toList()
-            : org.context());
-  }
-
-  private static boolean isSet(Map<String, Object> variables, String name) {
-    return variables.containsKey(name)
-        && !(variables.get(name) instanceof List<?> list && list.isEmpty())
-        && !(variables.get(name) instanceof Symbol(String word) && word.equals("nil"));
-  }
-
-  @Override
-  public Set<String> variables() {
-    return Set.of(REVERSED, MARK_DONE, INHERITED_TAGS, HEADER, CONTEXT);
   }
 
   /**
@@ -114,7 +75,8 @@ final class F14Cases implements FeatureCases {
 
   /** The entry stays where it is. */
   private static boolean stays(OperationCase one) {
-    return one.steps().getFirst().command().equals("org-toggle-archive-tag") || one.unchanged();
+    return one.steps().getFirst().command().equals("org-toggle-archive-tag")
+        || one.unchanged() && !one.name().equals("archive-reversed-same-file-first");
   }
 
   /** Nothing is left in the file of the entry. */
@@ -147,7 +109,7 @@ final class F14Cases implements FeatureCases {
   @Override
   public boolean surrounds(OperationCase one, HostileNeighbours neighbours) {
     return switch (neighbours) {
-      case BEFORE -> true;
+      case BEFORE -> !one.name().startsWith("archive-reversed-same-file");
       case AFTER -> !AT_THE_END_OF_ITS_FILE.contains(one.name()) && !leavesNothing(one);
       case INSIDE -> stays(one);
     };
@@ -155,7 +117,8 @@ final class F14Cases implements FeatureCases {
 
   /**
    * Emacs counts for the parent of the headline that follows, or of the last one, and orgami for
-   * that of the entry. And Emacs takes the copy away again if it is directly above the entry.
+   * that of the entry. And Emacs takes the copy away again if it is directly above the entry, or
+   * where the entry was.
    */
   @Override
   public Map<String, Deviation> deviations() {
@@ -164,6 +127,19 @@ final class F14Cases implements FeatureCases {
         entry(
             "archive-location-heading-tab-after-keyword",
             Deviation.refuses(Refusal.HEADLINE_READ_DIFFERENTLY)),
+        entry(
+            "archive-reversed-same-file-first",
+            everywhere(
+                """
+                Text.
+                * Walk
+                :PROPERTIES:
+                :ARCHIVE_TIME: 2024-02-29 Thu 14:05
+                :ARCHIVE_FILE: ~/oracle/input.org
+                :ARCHIVE_CATEGORY: input
+                :END:
+                * B
+                """)),
         entry("archive-parent-cookie-last-child", everywhere("* Plan [0/0] :t:\n* B\n")),
         entry(
             "archive-olpath-forms",
@@ -225,7 +201,6 @@ final class F14Cases implements FeatureCases {
     return new AddToArchive(
         ArchivedEntry.of(file, entry, HOME),
         ArchiveLocation.of("archive.org" + location, file.path(), HOME).orElseThrow(),
-        ArchiveRules.DEFAULTS,
         false);
   }
 

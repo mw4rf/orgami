@@ -11,16 +11,19 @@ import java.util.Optional;
 final class TimelineWindow {
   static final int LONGEST_STEP = 2 * 365;
 
+  /** How many days are asked for at a time. */
+  private int days = TimelinePeriod.STEP;
+
   /** One end of the days. */
-  private static final class End {
-    private int step = TimelinePeriod.STEP;
+  private final class End {
+    private int step = days;
 
     /** Whether the last days asked for on this side had nothing. */
     private boolean quiet;
 
     void arrived(boolean nothing) {
       quiet = nothing;
-      step = nothing ? Math.min(2 * step, LONGEST_STEP) : TimelinePeriod.STEP;
+      step = nothing ? Math.min(2 * step, Math.max(days, LONGEST_STEP)) : days;
     }
   }
 
@@ -28,6 +31,17 @@ final class TimelineWindow {
   private Optional<TimelinePeriod> wanted = Optional.empty();
   private End start = new End();
   private End end = new End();
+
+  /** Sets how many days are asked for at a time. If that is new, those shown count no more. */
+  void setDays(int value) {
+    if (value != days) {
+      days = value;
+      shown = Optional.empty();
+      wanted = Optional.empty();
+      start = new End();
+      end = new End();
+    }
+  }
 
   /** Returns the days asked for last, which are those shown if no answer is awaited. */
   Optional<TimelinePeriod> wanted() {
@@ -63,7 +77,7 @@ final class TimelineWindow {
 
   /** Returns what to ask for to go to a day that is not one of those shown. */
   TimelinePeriod jump(LocalDate day) {
-    TimelinePeriod period = TimelinePeriod.around(day);
+    TimelinePeriod period = TimelinePeriod.around(day, days);
     wanted = Optional.of(period);
     return period;
   }

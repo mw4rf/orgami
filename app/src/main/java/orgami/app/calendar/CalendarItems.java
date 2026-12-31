@@ -18,6 +18,7 @@ import orgami.engine.agenda.DueRepeat;
 import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.CalendarEntries;
 import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -45,8 +46,13 @@ final class CalendarItems {
   private final Messages messages;
   private final EntryColors colors;
   private final DateWords words;
+  private final CalendarEntries look;
 
-  CalendarItems(Messages messages, EntryColors colors, LocalDate today) {
+  /**
+   * @param look how the preferences have entries look
+   */
+  CalendarItems(Messages messages, EntryColors colors, LocalDate today, CalendarEntries look) {
+    this.look = look;
     this.messages = messages;
     this.colors = colors;
     this.words = new DateWords(messages, today);
@@ -218,6 +224,6 @@ final class CalendarItems {
             .flatMap(texts -> texts)
             .filter(text -> !text.isEmpty())
             .collect(Collectors.joining(", "));
-    return new GridItem(rank, row, reason, colors.of(row.entry()), shown, description);
+    return new GridItem(rank, row, reason, colors.of(row.entry()), shown, description, look);
   }
 }

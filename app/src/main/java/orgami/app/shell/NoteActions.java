@@ -236,9 +236,16 @@ final class NoteActions {
         .focusedProperty()
         .addListener((_, _, focused) -> {
           if (!focused) {
-            leaveWindow();
+            loseFocus();
           }
         });
+  }
+
+  /** Another window takes the keyboard: the text is saved, unless the preferences keep that off. */
+  void loseFocus() {
+    if (state.preferences().editor().saveOnFocusLoss()) {
+      leaveWindow();
+    }
   }
 
   /** The commands of the menu that change the text, while it has the keyboard. */

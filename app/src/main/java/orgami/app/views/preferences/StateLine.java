@@ -11,6 +11,9 @@ final class StateLine implements Section {
   private final Label label = new Label();
   private final ChangeListener<String> listener = (_, _, _) -> refresh();
 
+  /** Whether only what the file sets is shown, which this is not. */
+  private boolean hidden;
+
   StateLine(ObservableValue<String> text) {
     this.text = text;
     label.getStyleClass().add("preference-text");
@@ -28,7 +31,14 @@ final class StateLine implements Section {
   @Override
   public void refresh() {
     label.setText(text.getValue());
-    label.setVisible(!text.getValue().isEmpty());
+    label.setVisible(!hidden && !text.getValue().isEmpty());
+  }
+
+  @Override
+  public boolean filter(boolean changedOnly) {
+    hidden = changedOnly;
+    refresh();
+    return label.isVisible();
   }
 
   @Override

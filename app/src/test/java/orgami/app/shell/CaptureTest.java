@@ -26,6 +26,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -62,6 +63,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CaptureSheet;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.PreferencesReader;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
@@ -1086,5 +1088,232 @@ class CaptureTest {
       var area = add.localToScene(add.getLayoutBounds());
       assertTrue(area.getMaxY() <= scene.getHeight() && area.getMinY() >= 0);
     });
+  }
+
+  // --- What the preferences say of a new entry ------------------------------------
+
+  private void change(String settings) {
+    String key = settings.replaceFirst(" = .*(?s:.*)", "");
+    String others =
+        files
+            .read(files.preferencesFile())
+            .lines()
+            .filter(line -> !line.startsWith(key + " = "))
+            .collect(Collectors.joining("\n"));
+    files.preferences(settings + "\n" + others + "\n");
+    session.refresh();
+    var wanted = new PreferencesReader().read(files.read(files.preferencesFile()));
+    TestWorkspace.await(
+        session, one -> one.preferences().capture().equals(wanted.preferences().capture()));
+  }
+
+  private void add(String title) {
+    title(title);
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitClosed();
+  }
+
+  private String place() {
+    return fx(() -> sheet().chooser().button().getText());
+  }
+
+  private void awaitSuggested(String name) {
+    HeadlessFx.waitUntil("suggested " + name, () -> place().equals(TestWorkspace.shown(name)));
+  }
+
+  @Test
+  void aNewFormStartsWithTheTemplateOfThePreferences() {
+    Path file = files.write("garden.org", GARDEN);
+    open("capture.default_template = \"Seeds to order\"\n" + OTHER_TEMPLATES);
+    start(CommandId.CAPTURE);
+    assertEquals("How many:", HeadlessFx.call(() -> sheet().body().getText()));
+    title("Beans");
+    awaitLines("BUY Beans");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitClosed();
+    assertEquals(GARDEN, text(file));
+  }
+
+  /** The blank form, and a warning of the preferences. */
+  @Test
+  void aTemplateThatIsNotThereIsNoneAndIsSaid() {
+    files.write("garden.org", GARDEN);
+    open("capture.default_template = \"Gone\"\n" + OTHER_TEMPLATES);
+    var read = new PreferencesReader().read(files.read(files.preferencesFile()));
+    assertEquals(
+        1,
+        read.problems().stream()
+            .filter(problem -> problem.path().toString().equals("capture.default_template"))
+            .count());
+    assertEquals(List.of(), read.errors());
+    start(CommandId.CAPTURE);
+    assertEquals("", HeadlessFx.call(() -> sheet().body().getText()));
+  }
+
+  @Test
+  void anEntryWithoutATemplateHasTheStateAndTheTagsOfThePreferences() {
+    Path file = files.write("a.org", "* A\n");
+    open("");
+    select("A");
+    change("capture.default_keyword = \"TODO\"\ncapture.default_tags = [\"new\", \"home\"]");
+    start(CommandId.CAPTURE);
+    add("One");
+    String[] first = text(file).split("\n");
+    assertEquals("* TODO One :new:home:", first[0].replaceAll(" +", " "));
+    start(CommandId.CAPTURE);
+    add("DONE Two :own:");
+    assertTrue(
+        text(file)
+            .lines()
+            .map(line -> line.replaceAll(" +", " "))
+            .toList()
+            .getFirst()
+            .startsWith("* DONE Two :"),
+        text(file));
+    assertTrue(text(file).lines().findFirst().orElseThrow().contains(":own:"));
+  }
+
+  /** The same is done as for the state of a template. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aStateThatTheFileDoesNotKnow(boolean ofTemplate) {
+    Path file = files.write("a.org", "#+TODO: ONE | TWO\n* A\n");
+    open(
+        ofTemplate
+            ? "capture.default_template = \"T\"\n[[capture.template]]\nname = \"T\"\n"
+                + "target = { file = \"a.org\" }\nkeyword = \"TODO\"\n"
+            : "capture.default_keyword = \"TODO\"");
+    select("A");
+    start(CommandId.CAPTURE);
+    title("New");
+    HeadlessFx.type(KeyCode.ENTER);
+    assertEquals("The file does not have this state.", awaitProblem());
+    assertEquals("#+TODO: ONE | TWO\n* A\n", text(file));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"recent, garden.org › Beds", "current-file, b.org", "first-file, a.org"})
+  void thePlaceProposedIsThatOfThePreferences(String word, String place) {
+    files.write("a.org", "* A\n");
+    files.write("b.org", "* B\n");
+    files.write("garden.org", GARDEN);
+    open("");
+    start(CommandId.CAPTURE);
+    choosePlace("beds", "garden.org › Beds");
+    add("One");
+    select("B");
+    change("capture.suggest = \"" + word + "\"");
+    start(CommandId.CAPTURE);
+    awaitSuggested(place);
+  }
+
+  @Test
+  void theLastPlacesAreAsManyAsThePreferencesSayAndNoneIsForgotten() {
+    files.write("a.org", "* A\n* B\n* C\n");
+    open("");
+    for (String heading : List.of("A", "B", "C")) {
+      start(CommandId.CAPTURE);
+      choosePlace(heading, "a.org › " + heading);
+      add("new");
+    }
+    assertEquals(3, recent());
+    change("capture.recent_count = 2");
+    assertEquals(2, recent());
+    change("capture.recent_count = 0");
+    assertEquals(0, recent());
+    assertEquals(3, HeadlessFx.call(() -> window.state().captured().size()));
+  }
+
+  /** How many places the form calls recent. */
+  private long recent() {
+    start(CommandId.CAPTURE);
+    HeadlessFx.run(sheet().chooser().button()::fire);
+    HeadlessFx.awaitLayout(scene);
+    long count =
+        HeadlessFx.call(() ->
+            sheet().chooser().shown().stream()
+                .filter(row -> row.note().startsWith("Recent"))
+                .count());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitClosed();
+    return count;
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"notice", "show", "nothing"})
+  void whatFollowsANewEntryIsThatOfThePreferences(String word) {
+    Path file = files.write("a.org", "* A\n");
+    open("");
+    change("capture.after = \"" + word + "\"");
+    start(CommandId.CAPTURE);
+    add("New");
+    HeadlessFx.waitUntil("written", () -> text(file).contains("* New"));
+    if (word.equals("show")) {
+      HeadlessFx.waitUntil(
+          "file",
+          () ->
+              window.shownProperty().get().orElseThrow() instanceof WindowState.ShownFile(Path path)
+                  && path.equals(file));
+    } else {
+      HeadlessFx.awaitLayout(scene);
+      assertTrue(
+          HeadlessFx.call(
+              () -> window.shownProperty().get().orElseThrow() instanceof WindowState.ShownView));
+    }
+    assertEquals(
+        word.equals("notice") ? List.of("New entry in a.org") : List.of(),
+        HeadlessFx.call(() -> window.banners().banners().stream().map(Banner::title).toList()));
+  }
+
+  @Test
+  void whatWasTypedIsGivenUpIfThePreferencesSaySo() {
+    files.write("a.org", "* A\n");
+    open("");
+    change("capture.keep_draft = false");
+    start(CommandId.CAPTURE);
+    title("Half a thou");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitClosed();
+    start(CommandId.CAPTURE);
+    assertEquals("", HeadlessFx.call(() -> sheet().title().getText()));
+  }
+
+  @Test
+  void theLinesAddedAreNotShownIfThePreferencesSaySo() {
+    Path file = files.write("a.org", "* A\n");
+    open("");
+    start(CommandId.CAPTURE);
+    assertTrue(HeadlessFx.call(() -> EntryWindow.isInSight(sheet().lines())));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitClosed();
+    change("capture.show_preview = false");
+    start(CommandId.CAPTURE);
+    assertFalse(HeadlessFx.call(() -> EntryWindow.isInSight(sheet().lines())));
+    Snapshots.save("capture-without-lines", scene);
+    add("New");
+    assertEquals("* New\n* A\n", text(file));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"first-child, '* New\n* A\n'", "last-child, '* A\n* New\n'"})
+  void thePositionProposedIsThatOfThePreferences(String word, String expected) {
+    Path file = files.write("a.org", "* A\n");
+    open("capture.position = \"ask\"\ncapture.asked_position = \"" + word + "\"");
+    start(CommandId.CAPTURE);
+    add("New");
+    assertEquals(expected.replace("\\n", "\n"), text(file));
+  }
+
+  /** Among the open entries, as when the user chooses it: oracle {@code capture-*-by-date}. */
+  @Test
+  void thePositionByDateIsProposed() {
+    files.write("a.org", "* A\n");
+    open("capture.position = \"ask\"\ncapture.asked_position = \"by-date-desc\"");
+    start(CommandId.CAPTURE);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(
+        messages.text("capture.position.by-date"),
+        HeadlessFx.call(() -> sheet().order().getText()));
   }
 }

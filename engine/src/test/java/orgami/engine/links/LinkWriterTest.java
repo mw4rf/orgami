@@ -30,6 +30,7 @@ import orgami.engine.links.Resolution.Found;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Situation;
+import orgami.engine.preferences.LinkPreferences.FilePaths;
 import orgami.engine.preferences.Preferences;
 import orgami.orgcore.inline.InlineObject;
 import orgami.orgcore.inline.InlineParser;
@@ -41,6 +42,8 @@ class LinkWriterTest {
   private static final Path ROOT = Path.of("/home/anna/org").toAbsolutePath();
   private static final String ID = "11111111-1111-4111-8111-000000000001";
   private static final Preferences BY_PLACE = Files.preferences("ids.link_with_id = false");
+  private static final Preferences BY_WHOLE_PATH =
+      Files.preferences("ids.link_with_id = false\nlinks.file_paths = \"absolute\"");
   private static final Preferences BY_ID = Files.preferences("ids.link_with_id = true");
 
   /** Oracle link-insert-*, but for the last ones. */
@@ -237,7 +240,8 @@ class LinkWriterTest {
       WorkspaceIndex index = index(texts);
       List<FileIndex> files = List.copyOf(index.files());
       Path from = path(files.get(random.nextInt(files.size())));
-      Preferences preferences = random.nextBoolean() ? BY_ID : BY_PLACE;
+      Preferences preferences =
+          random.nextBoolean() ? BY_ID : random.nextBoolean() ? BY_PLACE : BY_WHOLE_PATH;
       LinkWriter writer = writer(index, preferences);
       String description = title(random);
       for (FileIndex file : files) {
@@ -280,6 +284,32 @@ class LinkWriterTest {
     assertTrue(ready > 5000, "ready: " + ready);
     assertTrue(identified > 2000, "identified: " + identified);
     assertTrue(impossible > 100 && impossible < ready, "impossible: " + impossible);
+  }
+
+  /** Oracle link-insert-absolute-*: the whole path, with ~ for the home, but in the same file. */
+  @Test
+  void thePathOfAFileIsWrittenWholeIfThePreferencesSaySo() {
+    WorkspaceIndex index = index(Map.of("a.org", "* Walk\n", "sub/b.org", "* Swim\n"));
+    Path a = ROOT.resolve("a.org");
+    Path b = ROOT.resolve("sub/b.org");
+    EntryInfo swim = index.file(b).orElseThrow().outline().entries().getFirst();
+    assertEquals(
+        new Ready("[[file:../a.org][x]]"), writer(index, BY_PLACE).toFile(b, a, "x"), "default");
+    assertEquals(
+        new Ready("[[file:~/org/a.org][x]]"), writer(index, BY_WHOLE_PATH).toFile(b, a, "x"));
+    assertEquals(
+        new Ready("[[file:~/org/sub/b.org::*Swim][x]]"),
+        writer(index, BY_WHOLE_PATH).toEntry(a, swim, "x"));
+    assertEquals(new Ready("[[*Swim][x]]"), writer(index, BY_WHOLE_PATH).toEntry(b, swim, "x"));
+  }
+
+  @Test
+  void aWholePathOutsideTheHomeHasNoTilde() {
+    Path home = ROOT.getParent();
+    Path other = home.resolveSibling("annabel/b.org");
+    assertEquals(
+        "file:" + WrittenPath.of(other) + "::*x",
+        LinkWriter.target(FilePaths.ABSOLUTE, home, ROOT.resolve("a.org"), other, "*x"));
   }
 
   /** A path without root stands for one on another drive, which only Windows has. */

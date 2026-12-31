@@ -344,6 +344,35 @@ class ViewEvaluatorTest {
     assertEquals("everything [" + expected.replace(" ", ", ") + "]", lines(block));
   }
 
+  /** Only a block that names no order has it, and the agenda keeps its own. */
+  @Test
+  void theUsualOrderIsForTheBlocksThatNameNone() {
+    String usual = "lists.default_sort = [\"-title\"]\n";
+    String tasks = "* TODO b\nSCHEDULED: <2026-11-12 Thu>\n* TODO c\n* TODO a\n";
+    String query = "query = \"todo:any\"";
+    assertEquals("everything [1, 3, 4]", lines(evaluate(view(query), NO_AGENDA, tasks)));
+    assertEquals("everything [3, 1, 4]", lines(evaluate(usual + view(query), NO_AGENDA, tasks)));
+    assertEquals(
+        "everything [4, 1, 3]",
+        lines(evaluate(usual + view(query + "\nsort = [\"title\"]"), NO_AGENDA, tasks)));
+
+    List<AgendaItem> items = new ArrayList<>();
+    AgendaSource source =
+        (outlines, _, _, _) -> {
+          outlines
+              .getFirst()
+              .entries()
+              .forEach(entry -> items.add(item(entry, TODAY, Kind.SCHEDULED)));
+          return items;
+        };
+    assertEquals(
+        List.of(1, 3, 4),
+        evaluate(usual + view("agenda = \"day\""), source, tasks).groups().stream()
+            .flatMap(group -> group.rows().stream())
+            .map(row -> row.entry().line() + 1)
+            .toList());
+  }
+
   @Test
   void filesAreInTheOrderOfTheCaller() {
     Preferences preferences = Files.preferences(view("query = \"a\""));

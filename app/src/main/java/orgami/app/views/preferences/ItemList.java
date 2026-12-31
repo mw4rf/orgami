@@ -1,5 +1,6 @@
 package orgami.app.views.preferences;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,6 +25,7 @@ import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesChange;
+import orgami.engine.preferences.PreferencesDocument;
 
 /**
  * An array of tables of the file: a list of its items, buttons that add, remove and move one, and
@@ -128,6 +130,7 @@ final class ItemList implements Section {
   private List<Section> sections = List.of();
   private int shown = -1;
   private boolean updating;
+  private boolean changedOnly;
 
   /**
    * @param path the array
@@ -280,6 +283,36 @@ final class ItemList implements Section {
   }
 
   @Override
+  public boolean filter(boolean changedOnly) {
+    this.changedOnly = changedOnly;
+    boolean shown = !changedOnly || context.store().isSet(path);
+    Section.show(box, shown);
+    item.setVisible(this.shown >= 0 && Section.filter(sections, changedOnly));
+    return shown;
+  }
+
+  @Override
+  public Optional<Spot> spot(Setting setting) {
+    if (!setting.isIn(path)) {
+      return Optional.empty();
+    }
+    if (changedOnly) {
+      // The item in sight may be one without the key.
+      PreferencesDocument document = context.store().document();
+      IntStream.range(0, list.getItems().size())
+          .filter(index -> setting.isSetIn(path.item(index), document))
+          .boxed()
+          .min(Comparator.comparing(index -> index != shown))
+          .filter(index -> index != shown)
+          .ifPresent(this::select);
+    }
+    return sections.stream()
+        .flatMap(section -> section.spot(setting).stream())
+        .findFirst()
+        .or(() -> Optional.of(new Spot(box, add)));
+  }
+
+  @Override
   public void close() {
     sections.forEach(Section::close);
   }
@@ -311,8 +344,8 @@ final class ItemList implements Section {
             : kind.parts().stream()
                 .map(part -> part.section(context, path.item(index), true))
                 .toList();
-    item.setVisible(index >= 0);
     item.getChildren().setAll(sections.stream().map(Section::node).toList());
+    item.setVisible(index >= 0 && Section.filter(sections, changedOnly));
     message.setText("");
     allow();
   }

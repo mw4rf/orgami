@@ -53,10 +53,9 @@ final class TopBar extends Region {
     tabs.setAccessibleRole(AccessibleRole.TOOL_BAR);
     tabs.setAccessibleText(messages.text("topbar.tabs"));
     for (Tab tab : Tab.values()) {
-      ToggleButton button = tabButton(commands.get(tab.command()), messages);
-      buttons.put(tab, button);
-      tabs.getChildren().add(button);
+      buttons.put(tab, tabButton(commands.get(tab.command()), messages));
     }
+    showTabs(List.of(Tab.values()));
 
     capture = new Button(messages.text("topbar.capture"), Icon.ADD.node());
     capture.getStyleClass().addAll("quiet-button", "top-bar-capture");
@@ -89,6 +88,14 @@ final class TopBar extends Region {
     line.getStyleClass().add("top-bar-separator");
     line.setMouseTransparent(true);
     return line;
+  }
+
+  /** Has these tabs, in this order. The others are commands of the menu and the palette only. */
+  void showTabs(List<Tab> wanted) {
+    List<ToggleButton> shown = wanted.stream().map(buttons::get).toList();
+    if (!tabs.getChildren().equals(shown)) {
+      tabs.getChildren().setAll(shown);
+    }
   }
 
   /** Marks the tab whose page is shown; none if the page is that of no tab. */
@@ -200,8 +207,8 @@ final class TopBar extends Region {
     button.setOnAction(_ -> command.run());
   }
 
-  /** For the tests: the button of each tab. */
+  /** For the tests: the button of each tab that is shown, in their order. */
   List<ToggleButton> tabButtons() {
-    return List.copyOf(buttons.values());
+    return tabs.getChildren().stream().map(ToggleButton.class::cast).toList();
   }
 }

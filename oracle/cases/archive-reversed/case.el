@@ -2,5 +2,5 @@
 (:time "2024-02-29 14:05"
  :target "Walk"
  :command org-archive-subtree
- :variables ((org-archive-reversed-order t))
+ :settings "archive.newest_first = true"
  :profiles (org-defaults sample-preferences))

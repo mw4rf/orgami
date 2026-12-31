@@ -24,7 +24,7 @@ class PeriodTest {
   private static final LocalDate TODAY = LocalDate.of(2024, 2, 29);
 
   private static Period of(Kind kind, String day) {
-    return Period.of(kind, LocalDate.parse(day), DayOfWeek.MONDAY);
+    return Period.of(kind, LocalDate.parse(day), DayOfWeek.MONDAY, 3);
   }
 
   @ParameterizedTest
@@ -51,7 +51,7 @@ class PeriodTest {
   void aWeekBeginsWithTheDayOfThePreferences() {
     assertEquals(
         LocalDate.of(2024, 3, 3),
-        Period.of(Kind.WEEK, LocalDate.of(2024, 3, 6), DayOfWeek.SUNDAY).first());
+        Period.of(Kind.WEEK, LocalDate.of(2024, 3, 6), DayOfWeek.SUNDAY, 3).first());
   }
 
   @ParameterizedTest
@@ -130,7 +130,7 @@ class PeriodTest {
             NamedSpan.FORTNIGHT, Kind.MONTH,
             NamedSpan.MONTH, Kind.MONTH,
             NamedSpan.YEAR, Kind.YEAR);
-    kinds.forEach((span, kind) -> assertEquals(kind, Kind.of(span)));
+    kinds.forEach((span, kind) -> assertEquals(kind, Kind.of(span, 3)));
     assertEquals(
         List.of(
             Kind.DAY,
@@ -142,7 +142,18 @@ class PeriodTest {
             Kind.MONTH,
             Kind.YEAR),
         Stream.of(1, 2, 3, 4, 7, 8, 31, 32)
-            .map(days -> Kind.of(new AgendaPreferences.Days(days)))
+            .map(days -> Kind.of(new AgendaPreferences.Days(days), 3))
             .toList());
+    assertEquals(Kind.WEEK, Kind.of(new AgendaPreferences.Days(3), 2));
+    assertEquals(Kind.THREE_DAYS, Kind.of(new AgendaPreferences.Days(5), 5));
+  }
+
+  @Test
+  void someDaysAreAsManyAsWanted() {
+    LocalDate day = LocalDate.of(2024, 2, 27);
+    Period days = Period.of(Kind.THREE_DAYS, day, DayOfWeek.MONDAY, 5);
+    assertEquals(day.plusDays(4), days.last());
+    assertEquals(day.plusDays(5), days.plus(1).first());
+    assertEquals("27 Feb – 2 Mar 2024", days.title(Messages.load(Language.ENGLISH), day));
   }
 }

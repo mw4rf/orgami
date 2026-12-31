@@ -3,6 +3,6 @@
  :target "Walk"
  :command orgami-oracle-refile
  :arguments ("input.org" "Plan")
- :settings "format.adapt_indentation = true"
- :variables ((org-log-refile time))
+ :settings "format.adapt_indentation = true
+log.refile = \"time\""
  :profiles (org-defaults sample-preferences))

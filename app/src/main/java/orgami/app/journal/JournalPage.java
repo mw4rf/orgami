@@ -217,6 +217,7 @@ public final class JournalPage extends Region implements PaneHost {
     boolean otherDay = asked == null || !asked.day().equals(day);
     week.show(day, state.today(), state.preferences().agenda().weekStart());
     column.showDay(day, state.today(), filter.names(messages));
+    column.setShowsNow(state.preferences().calendar().hours().showNow());
     if (otherDay) {
       selected = Optional.empty();
       otherwise = null;
@@ -246,7 +247,10 @@ public final class JournalPage extends Region implements PaneHost {
     slot.submit(
         () ->
             DayLines.of(
-                DayView.request(wanted.day(), wanted.filter(), wanted.state()), known, messages),
+                DayView.request(wanted.day(), wanted.filter(), wanted.state()),
+                wanted.state().preferences().ui().journal(),
+                known,
+                messages),
         found -> show(found, wanted),
         failure -> {
           busy = false;

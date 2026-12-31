@@ -1,5 +1,6 @@
 package orgami.app.editor.org;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -19,6 +20,9 @@ final class OrgStyles {
   private static final int LEVELS = 8;
 
   private static final String LEVEL = "org-level-";
+
+  /** Of every headline, if the levels are to have one colour. */
+  private static final String LEVEL_PLAIN = "org-level-plain";
 
   // Of a part of a line
 
@@ -81,8 +85,20 @@ final class OrgStyles {
 
   private OrgStyles() {}
 
-  static List<String> headline(int level, boolean done) {
-    String ofLevel = LEVEL + ((level - 1) % LEVELS + 1);
-    return done ? List.of(HEADLINE, ofLevel, HEADLINE_DONE) : List.of(HEADLINE, ofLevel);
+  /**
+   * @param faded whether it is shown as that of a finished task
+   * @param colored whether its level has its own colour
+   */
+  static List<String> headline(int level, boolean faded, boolean colored) {
+    List<String> classes = new ArrayList<>();
+    classes.add(HEADLINE);
+    classes.add(LEVEL + ((level - 1) % LEVELS + 1));
+    if (!colored) {
+      classes.add(LEVEL_PLAIN);
+    }
+    if (faded) {
+      classes.add(HEADLINE_DONE);
+    }
+    return List.copyOf(classes);
   }
 }

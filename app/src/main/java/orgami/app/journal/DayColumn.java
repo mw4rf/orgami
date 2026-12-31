@@ -6,7 +6,6 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -39,8 +38,10 @@ import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
 import orgami.app.journal.DayLines.EventLine;
 import orgami.app.journal.DayLines.Line;
+import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EventRow;
+import orgami.engine.preferences.JournalPreferences.Part;
 
 /**
  * The column of a day in the Journal: its number, what has a time with the line of now, and what is
@@ -82,7 +83,11 @@ final class DayColumn extends VBox {
   private final List<EntryNode> nodes = new ArrayList<>();
   private final NowLine now = new NowLine();
   private DayLines lines;
+  private boolean showsNow = true;
   private int selected = -1;
+
+  /** Where the first line with a time is in the list. */
+  private int firstTimed;
 
   /** Whether the next minute is waited for. */
   private boolean waiting;
@@ -151,6 +156,8 @@ final class DayColumn extends VBox {
                 Stream.concat(Stream.of(one), filters.stream()).collect(Collectors.joining(" · ")))
             .toList());
     list.setAccessibleText(messages.text("journal.lines", words.title(day)));
+    // The lines may stay the same while the time is said in another way.
+    placeNow();
   }
 
   /** Shows no lines until there are others. */
@@ -168,23 +175,39 @@ final class DayColumn extends VBox {
     selected = -1;
     nodes.clear();
     List<Node> all = new ArrayList<>();
-    for (Line line : value.timed()) {
-      switch (line) {
-        case EntryLine entry -> all.add(node(entry));
-        case EventLine event -> all.add(new EventNode(event));
+    for (Part part : value.parts()) {
+      List<? extends Line> ofPart =
+          switch (part) {
+            case SCHEDULE -> value.timed();
+            case TO_DO -> value.others();
+          };
+      if (ofPart.isEmpty()) {
+        continue;
       }
-    }
-    if (!value.others().isEmpty()) {
       if (!all.isEmpty()) {
         all.add(rule());
       }
-      Label title = new Label(messages.text("journal.to-do"));
-      title.getStyleClass().add("day-column-title");
-      all.add(title);
-      value.others().forEach(line -> all.add(node(line)));
+      if (part == Part.SCHEDULE) {
+        firstTimed = all.size();
+      } else {
+        Label title = new Label(messages.text("journal.to-do"));
+        title.getStyleClass().add("day-column-title");
+        all.add(title);
+      }
+      for (Line line : ofPart) {
+        switch (line) {
+          case EntryLine entry -> all.add(node(entry));
+          case EventLine event -> all.add(new EventNode(event));
+        }
+      }
     }
     if (all.isEmpty()) {
-      Label nothing = new Label(messages.text("journal.nothing"));
+      Label nothing =
+          new Label(
+              messages.text(
+                  value.parts().size() > 1
+                      ? "journal.nothing"
+                      : "journal.nothing." + value.parts().getFirst().word()));
       nothing.getStyleClass().add("day-column-nothing");
       nothing.setWrapText(true);
       all.add(nothing);
@@ -250,21 +273,31 @@ final class DayColumn extends VBox {
 
   // --- The line of now -------------------------------------------------------
 
+  /** Has a line of now, or none. */
+  void setShowsNow(boolean value) {
+    if (showsNow != value) {
+      showsNow = value;
+      placeNow();
+    }
+  }
+
   /** Puts the line of now between what has started and what has not. */
   private void placeNow() {
     LocalDateTime time = clock.get();
-    boolean there =
+    boolean today =
         lines != null && lines.day().equals(time.toLocalDate()) && !lines.timed().isEmpty();
     int minute = DayLines.minute(time.toLocalTime());
     for (EntryNode node : nodes) {
-      node.underWay(there && node.line.isUnderWay(minute));
+      node.underWay(today && node.line.isUnderWay(minute));
     }
+    boolean there = today && showsNow;
     int place = 0;
     if (there) {
       while (place < lines.timed().size()
           && lines.timed().get(place).start().orElse(-1) <= minute) {
         place++;
       }
+      place += firstTimed;
       now.show(time);
     }
     int before = list.getChildren().indexOf(now);
@@ -319,8 +352,7 @@ final class DayColumn extends VBox {
     }
 
     void show(LocalDateTime when) {
-      String minute = String.format(Locale.ROOT, "%02d", when.getMinute());
-      String text = messages.text("time.clock", when.getHour(), minute);
+      String text = new ClockWords(messages, when.toLocalDate()).time(when);
       time.setText(text);
       time.setAccessibleText(messages.text("journal.now", text));
     }
@@ -431,7 +463,7 @@ final class DayColumn extends VBox {
       getChildren().add(new DayMark(line, messages, () -> requests.toggle(line)));
       VBox texts = new VBox(words(line.row().plainTitle(), "journal-row-title"));
       texts.setMinWidth(0);
-      if (timed) {
+      if (timed && !line.place().isEmpty()) {
         texts.getChildren().add(words(line.place(), "journal-row-place"));
       }
       HBox.setHgrow(texts, Priority.ALWAYS);

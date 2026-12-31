@@ -18,6 +18,7 @@ import orgami.app.session.SyncRecord;
 import orgami.app.session.SyncState;
 import orgami.app.views.SyncLogSheet;
 import orgami.app.views.SyncTexts;
+import orgami.engine.preferences.InterfacePreferences.StatusItem;
 
 /**
  * The synchronisation in the window: its two commands, which exist while {@code git.enabled} is
@@ -48,7 +49,7 @@ final class SyncActions {
         new SyncIndicator(
             messages.text(CommandId.SHOW_SYNC_LOG.messageKey()),
             commands.get(CommandId.SHOW_SYNC_LOG)::run);
-    window.addStatus(indicator);
+    window.addStatus(indicator, StatusItem.SYNC);
 
     commands.presentWhile(CommandId.SYNC, enabled);
     commands.presentWhile(CommandId.SHOW_SYNC_LOG, enabled);

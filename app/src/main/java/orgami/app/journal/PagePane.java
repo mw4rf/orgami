@@ -236,6 +236,7 @@ public final class PagePane extends Region {
     page.whereProperty().set(read.above());
     page.boxesDisabledProperty().set(!read.writable());
     page.editOfferedProperty().set(read.writable());
+    page.foldAtStart(read.page());
     page.setContent(read.page());
     shown.set(Optional.of(read.subject()));
     if (other) {
@@ -401,6 +402,12 @@ public final class PagePane extends Region {
     if (state == null || shown.get().isEmpty()) {
       return;
     }
+    if (!state.preferences().ui().page().linksHere()) {
+      listing.cancel();
+      showLinks(LinkedFrom.NONE);
+      return;
+    }
+    int limit = state.preferences().links().shown();
     WorkspaceContent content = state.content();
     PageSubject subject = shown.get().get();
     owner
@@ -413,7 +420,8 @@ public final class PagePane extends Region {
                           case PageSubject.OfEntry(EntryInfo entry) -> known.to(entry);
                           case PageSubject.OfFile(Path path) -> known.to(path);
                         },
-                        content),
+                        content,
+                        limit),
                 this::showLinks,
                 failure ->
                     LOG.error("The links could not be listed: {0}", LogValue.type(failure))));

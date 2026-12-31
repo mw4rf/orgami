@@ -38,6 +38,9 @@ class DocumentedPreferencesTest {
   private static final Pattern DEFAULT =
       Pattern.compile("\\| `([a-z_.]+)` \\| (?:[^|]*[ ,])?`([^`|]+)` \\|.*");
 
+  /** A row whose key is not in an array and has no default: what applies without it is said. */
+  private static final Pattern ABSENT = Pattern.compile("\\| `([a-z_.]+)` \\| [^|]*, absent \\|.*");
+
   private static final Pattern LITERAL = Pattern.compile("\"([a-z][a-z_]*)\"");
   private static final Pattern EXAMPLE = Pattern.compile("(?ms)^```toml\\n(.*?)^```$");
   private static final String UNKNOWN = "unknown key, ignored";
@@ -107,6 +110,8 @@ class DocumentedPreferencesTest {
             new PreferencesReader().read(row.group(1) + " = " + row.group(2) + "\n");
         assertEquals(Preferences.DEFAULTS, read.preferences(), row.group(1));
         assertEquals(List.of(), read.problems(), row.group(1));
+        defaults++;
+      } else if (ABSENT.matcher(line).matches()) {
         defaults++;
       }
     }

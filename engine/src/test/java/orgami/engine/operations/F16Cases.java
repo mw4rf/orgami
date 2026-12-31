@@ -100,17 +100,10 @@ final class F16Cases implements FeatureCases {
     };
   }
 
-  /** The last six have no preference: their cases are deviations. */
+  /** The last two have no preference: their cases are deviations. */
   @Override
   public Set<String> variables() {
-    return Set.of(
-        RESUME,
-        "org-log-note-clock-out",
-        "org-clock-in-switch-to-state",
-        "org-clock-out-switch-to-state",
-        "org-clock-out-remove-zero-time-clocks",
-        "org-clock-rounding-minutes",
-        "org-clock-out-when-done");
+    return Set.of(RESUME, "org-clock-in-switch-to-state", "org-clock-out-switch-to-state");
   }
 
   @Override
@@ -222,6 +215,17 @@ final class F16Cases implements FeatureCases {
                 Text.
                 """)),
         entry(
+            "clock-in-drawer-from-two-reached",
+            inBoth(
+                """
+                * Walk
+                :LOGBOOK:
+                CLOCK: [2024-02-29 Thu 14:05]
+                :END:
+                CLOCK: [2024-02-28 Wed 10:00]--[2024-02-28 Wed 11:00] =>  1:00
+                Text.
+                """)),
+        entry(
             "clock-cancel-existing-lines",
             inBoth(
                 """
@@ -249,40 +253,7 @@ final class F16Cases implements FeatureCases {
         entry(
             "clock-in-switch-state",
             inBoth("* TODO Walk\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n")),
-        entry("clock-out-switch-state", inBoth(closed("* TODO Walk", ""))),
-        entry(
-            "clock-out-zero-removed",
-            inBoth(
-                """
-                * Walk
-                :LOGBOOK:
-                CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 14:05] =>  0:00
-                :END:
-                """)),
-        entry(
-            "clock-out-zero-removed-existing-logbook",
-            inBoth(
-                """
-                * Walk
-                :LOGBOOK:
-                CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 14:05] =>  0:00
-                - Note taken on [2024-02-28 Wed 10:00]
-                :END:
-                """)),
-        entry(
-            "clock-rounding-five",
-            inBoth(
-                """
-                * Walk
-                :LOGBOOK:
-                CLOCK: [2024-02-29 Thu 14:07]--[2024-02-29 Thu 15:13] =>  1:06
-                :END:
-                """)),
-        entry(
-            "clock-out-when-done-kept",
-            DateSteps.writes(
-                closed("* DONE Walk", ""),
-                closed("* DONE Walk\nCLOSED: [2024-02-29 Thu 15:12]", ""))));
+        entry("clock-out-switch-state", inBoth(closed("* TODO Walk", ""))));
   }
 
   private static String closed(String above, String below) {

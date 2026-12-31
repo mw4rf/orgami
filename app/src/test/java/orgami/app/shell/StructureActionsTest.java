@@ -49,6 +49,7 @@ import orgami.app.command.CommandId;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ConfirmSheet;
+import orgami.app.controls.FolderSheet;
 import orgami.app.controls.NoteSheet;
 import orgami.app.controls.RefileSheet;
 import orgami.app.i18n.Messages;
@@ -883,6 +884,109 @@ class StructureActionsTest {
     refileTo("plan");
     awaitFile(target, text("refile-file-log-startup/expected/target.org"));
     at.awaitFile(text("refile-file-log-startup/expected.org"));
+  }
+
+  @Test
+  void thePreferencesSayWhatIsRecorded() {
+    open(text("refile-log-time/input.org"), "log.refile = \"time\"\n");
+    at.select("Walk");
+    at.run(CommandId.REFILE);
+    refileTo("plan");
+    at.awaitFile(text("refile-log-time/expected.org"));
+  }
+
+  @Test
+  void thePreferencesMayWantANote() {
+    String before = "* Walk\n* Plan\n";
+    open(before, "log.refile = \"note\"\n");
+    at.select("Walk");
+    at.run(CommandId.REFILE);
+    refileTo("plan");
+    awaitSheet(NoteSheet.class);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+    at.assertFile(before);
+  }
+
+  @Test
+  void thePreferencesSayHowManyOfTheLastHeadingsComeFirst() {
+    open("* A\n* B\n* C\n* Walk\n* Run\n* Swim\n* Fly\n", "refile.recent_count = 1\n");
+    for (String[] move : new String[][] {{"Walk", "b"}, {"Run", "c"}}) {
+      at.select(move[0]);
+      at.run(CommandId.REFILE);
+      refileTo("a.org " + move[1]);
+      awaitOver();
+      HeadlessFx.waitUntil("moved", () -> files.read(at.file).contains("** " + move[0]));
+    }
+    at.select("Swim");
+    at.run(CommandId.REFILE);
+    RefileSheet sheet = awaitSheet(RefileSheet.class);
+    assertEquals(List.of("a.org › C", "a.org › A", "a.org › B", "a.org › Fly"), fx(sheet::shown));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+  }
+
+  // --- To the first place ----------------------------------------------------
+
+  private static final String FIRST = "refile.position = \"first-child\"\n";
+
+  /** They keep their order, and their text is that of the commands of Emacs in a row. */
+  @ParameterizedTest
+  @CsvSource({
+    "refile-two-last, Walk Run",
+    "refile-two-first, Walk Run",
+    "refile-three-last, Walk Run Swim",
+    "refile-three-first, Walk Run Swim"
+  })
+  void severalEntriesAreRefiledInTheirFile(String name, String titles) {
+    open(text(name + "/input.org"), name.endsWith("first") ? FIRST : "");
+    selectAll(titles.split(" "));
+    at.run(CommandId.REFILE);
+    refileTo("plan");
+    at.awaitFile(text(name + "/expected.org"));
+    awaitOver();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"last", "first"})
+  void severalEntriesAreRefiledToAnotherFile(String place) {
+    String name = "refile-file-three-" + place;
+    Path target = files.write("target.org", text(name + "/files/target.org"));
+    open(text(name + "/input.org"), WORKSPACE_TARGETS + (place.equals("first") ? POSITION : ""));
+    selectAll("Walk", "Run", "Swim");
+    at.run(CommandId.REFILE);
+    refileTo("target plan");
+    awaitFile(target, text(name + "/expected/target.org"));
+    at.awaitFile(text(name + "/expected.org"));
+    awaitOver();
+  }
+
+  private static final String POSITION = "position = \"first-child\"\n";
+
+  /** What came from another file moves those of the file that are below. */
+  @Test
+  void entriesOfTwoFilesGoFirstTogether() {
+    Path b = files.write("b.org", "* C\n** Child\n* D\n* E\n");
+    open("* A\n* Plan\nText.\n** One\n* B\n* F\n", WORKSPACE_TARGETS + POSITION);
+    selectAll("A", "One", "B", "C", "D");
+    at.run(CommandId.REFILE);
+    refileTo("plan");
+    at.awaitFile("* Plan\nText.\n** A\n** One\n** B\n** C\n*** Child\n** D\n* F\n");
+    awaitFile(b, "* E\n");
+    awaitOver();
+  }
+
+  @Test
+  void severalEntriesGoFirstInTheirFile() {
+    String name = "refile-three-top-level-first";
+    open(text(name + "/input.org"), FIRST);
+    selectAll("Walk", "Run", "Swim");
+    at.run(CommandId.REFILE_TO_FILE);
+    FolderSheet sheet = awaitSheet(FolderSheet.class);
+    HeadlessFx.run(() -> sheet.field().setText("a.org"));
+    HeadlessFx.type(KeyCode.ENTER);
+    at.awaitFile(text(name + "/expected.org"));
+    awaitOver();
   }
 
   // --- Several entries -------------------------------------------------------
@@ -1836,5 +1940,62 @@ class StructureActionsTest {
     Snapshots.save("dry-run-pair" + suffix, at.scene);
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitOver();
+  }
+
+  // --- The question before a delete -----------------------------------------------
+
+  private boolean asks(String... titles) {
+    HeadlessFx.run(() -> {
+      at.list().requestFocus();
+      at.list()
+          .select(
+              at.list().listProperty().get().items().stream()
+                  .filter(EntryRow.class::isInstance)
+                  .map(EntryRow.class::cast)
+                  .filter(row -> List.of(titles).contains(row.plainTitle()))
+                  .map(EntryRow::entry)
+                  .toList());
+    });
+    HeadlessFx.waitUntil("selected", () -> selected().size() == titles.length);
+    String before = files.read(at.file);
+    at.run(CommandId.DELETE_ENTRY);
+    HeadlessFx.waitUntil(
+        "asked or gone",
+        () -> node(ConfirmSheet.class).isPresent() || !files.read(at.file).equals(before));
+    boolean asked = node(ConfirmSheet.class).isPresent();
+    if (asked) {
+      HeadlessFx.type(KeyCode.ESCAPE);
+      awaitOver();
+      at.assertFile(before);
+    } else {
+      at.awaitFile(files.read(at.file));
+      at.run(CommandId.UNDO);
+      at.awaitFile(before);
+      HeadlessFx.waitUntil("back", () -> titles(at.list()).size() == 4);
+    }
+    return asked;
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "always, true, true, true",
+    "with-children, false, true, true",
+    "never, false, false, false"
+  })
+  void theQuestionBeforeADeleteIsAskedAsThePreferencesSay(
+      String word, boolean alone, boolean withChild, boolean several) {
+    open(THREE, "edit.confirm_delete = \"" + word + "\"\n");
+    assertEquals(alone, asks("B"), "alone");
+    assertEquals(withChild, asks("Walk"), "with a child");
+    assertEquals(several, asks("Child", "B"), "several");
+  }
+
+  @Test
+  void whatIsDeletedWithoutAQuestionIsWhatEmacsCuts() {
+    open(text("cut-middle/input.org"), "edit.confirm_delete = \"never\"\n");
+    at.select("Walk");
+    at.run(CommandId.DELETE_ENTRY);
+    at.awaitFile(text("cut-middle/expected.org"));
+    awaitSelected("B");
   }
 }

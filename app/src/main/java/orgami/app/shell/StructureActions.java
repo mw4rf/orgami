@@ -63,8 +63,10 @@ import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.Promote;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.ToggleArchiveTag;
 import orgami.engine.operations.ToggleOrdered;
+import orgami.engine.preferences.RefilePreferences;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Entry;
 import orgami.store.Log;
@@ -470,6 +472,16 @@ final class StructureActions {
   private void delete(List<SelectedEntry> entries, Runnable over) {
     int contained = entries.stream().mapToInt(StructureChanges::contained).sum();
     boolean one = entries.size() == 1;
+    boolean asks =
+        switch (state().preferences().edit().confirmDelete()) {
+          case ALWAYS -> true;
+          case WITH_CHILDREN -> !one || contained > 0;
+          case NEVER -> false;
+        };
+    if (!asks) {
+      look(entries, over, now -> deleteAgreed(entries, now, over));
+      return;
+    }
     String text =
         contained == 0
             ? messages.text(one ? "delete.alone" : "delete.several.alone")
@@ -480,21 +492,7 @@ final class StructureActions {
             over.run();
             return;
           }
-          look(
-              entries,
-              over,
-              now -> {
-                // Nothing goes away that was not there when the user said yes. What is written
-                // from now on is seen by the change itself.
-                if (isSame(entries, now)) {
-                  inBackground(
-                      () -> StructureChanges.delete(now),
-                      over,
-                      parts -> leave("delete-subtree", now, parts, over));
-                } else {
-                  delete(now, over);
-                }
-              });
+          look(entries, over, now -> deleteAgreed(entries, now, over));
         },
         answer ->
             new ConfirmSheet(
@@ -506,6 +504,25 @@ final class StructureActions {
                 messages.text("delete.yes"),
                 messages.text("note.cancel"),
                 answer));
+  }
+
+  /**
+   * Deletes entries.
+   *
+   * @param agreed as they were when the user wanted them to go away
+   * @param now as they are in the files
+   */
+  private void deleteAgreed(List<SelectedEntry> agreed, List<SelectedEntry> now, Runnable over) {
+    // Nothing goes away that was not there when the user said yes. What is written from now on is
+    // seen by the change itself.
+    if (isSame(agreed, now)) {
+      inBackground(
+          () -> StructureChanges.delete(now),
+          over,
+          parts -> leave("delete-subtree", now, parts, over));
+    } else {
+      delete(now, over);
+    }
   }
 
   private static boolean isSame(List<SelectedEntry> entries, List<SelectedEntry> now) {
@@ -585,7 +602,11 @@ final class StructureActions {
                 },
                 answer ->
                     new RefileSheet(
-                        messages, titles(entries), targets, List.copyOf(recent), answer)));
+                        messages,
+                        titles(entries),
+                        targets,
+                        recent.stream().limit(now.preferences().refile().recentCount()).toList(),
+                        answer)));
   }
 
   private void refile(List<SelectedEntry> entries, Target target, Runnable over) {
@@ -603,7 +624,7 @@ final class StructureActions {
   private void remember(CapturePlace place) {
     recent.remove(place);
     recent.addFirst(place);
-    if (recent.size() > RefileTargets.REMEMBERED) {
+    if (recent.size() > RefilePreferences.MOST_RECENT) {
       recent.removeLast();
     }
   }
@@ -673,13 +694,18 @@ final class StructureActions {
     begin(entries, (now, over) -> refileToFile(now, file, over));
   }
 
+  private RefileRules rules() {
+    return RefileRules.of(state().preferences());
+  }
+
   /** Asks once for the note that the file of the heading wants for each entry, if it does. */
   private void askNote(List<SelectedEntry> entries, Destination destination, Runnable over) {
     OperationRequests requests = new OperationRequests(state().preferences(), session.clock());
     inBackground(
         () ->
             requests.question(
-                StructureChanges.adding(entries.getFirst(), destination, new NoteInput.Unasked()),
+                StructureChanges.adding(
+                    entries.getFirst(), destination, rules(), new NoteInput.Unasked()),
                 destination.file(),
                 destination
                     .heading()
@@ -710,8 +736,9 @@ final class StructureActions {
       NoteInput note,
       boolean overriding,
       Runnable over) {
+    RefileRules rules = rules();
     inBackground(
-        () -> StructureChanges.refile(entries, destination, note),
+        () -> StructureChanges.refile(entries, destination, rules, note),
         over,
         parts ->
             writer.concerning(

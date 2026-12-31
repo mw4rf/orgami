@@ -343,7 +343,9 @@ final class EmacsProfile extends Profile {
   // Search
 
   private void search(boolean forward) {
-    search = new IncrementalSearch(document, editor.selection().caret(), forward, lastSearched);
+    search =
+        new IncrementalSearch(
+            document, editor.selection().caret(), forward, lastSearched, layer.searchCase());
     showSearch();
   }
 

@@ -1,0 +1,6 @@
+#+TODO: TODO | DONE(d!)
+* DONE Walk
+CLOSED: [2024-02-29 Thu 14:05]
+:LOGBOOK:
+- State "DONE"       from "TODO"       [2024-02-29 Thu 14:05]
+:END:

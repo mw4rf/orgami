@@ -17,7 +17,6 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.ArchiveInFile;
-import orgami.engine.operations.ArchiveRules;
 import orgami.engine.operations.Archiving;
 import orgami.engine.operations.DeleteSubtree;
 import orgami.engine.operations.InTurn;
@@ -28,8 +27,8 @@ import orgami.engine.operations.Refile;
 import orgami.engine.operations.RefileAdd;
 import orgami.engine.operations.RefilePlace;
 import orgami.engine.operations.RefileRemove;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.Unchanged;
-import orgami.engine.preferences.LogMode;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Document;
@@ -232,32 +231,29 @@ public final class StructureChanges {
   }
 
   /**
-   * Moves entries under a heading, after the entries that it has, as {@code org-refile} does
-   * without {@code org-reverse-note-order}. Org records nothing by default; a {@code #+STARTUP:}
-   * line may say otherwise.
+   * Moves entries under a heading or to the first level of a file, after the entries that are there
+   * or before them, as {@code org-refile} does. The text is what the same commands write one after
+   * the other.
    *
    * <p>Those of other files come first, one file after the other, then those of the file of the
-   * heading.
+   * destination. To the first place they go from the last one to the first one, so that they are in
+   * the order that they had.
    *
-   * @param heading in none of the entries
+   * @param destination a heading in none of the entries, or a file
    * @param note the same for each
    */
   public static List<Part> refile(
-      List<SelectedEntry> entries, SelectedEntry heading, NoteInput note) {
-    return refile(entries, Destination.under(heading), note);
-  }
-
-  /** Moves entries under a heading, or after the last entry of a file, at its first level. */
-  public static List<Part> refile(
-      List<SelectedEntry> entries, Destination destination, NoteInput note) {
+      List<SelectedEntry> entries, Destination destination, RefileRules rules, NoteInput note) {
     Path to = destination.path();
+    boolean first = rules.place() == RefilePlace.FIRST;
     Optional<SelectedEntry> heading = destination.heading();
-    Map<Path, List<SelectedEntry>> files = byFile(entries);
+    Map<Path, List<SelectedEntry>> files = byFile(first ? entries.reversed() : entries);
     List<SelectedEntry> own = Optional.ofNullable(files.remove(to)).orElse(List.of());
     List<Part> parts = new ArrayList<>();
     int added = 0;
     for (Map.Entry<Path, List<SelectedEntry>> file : files.entrySet()) {
       List<SelectedEntry> moved = file.getValue();
+      List<SelectedEntry> removed = first ? moved : moved.reversed();
       parts.add(
           new Part(
               file.getKey(),
@@ -270,12 +266,13 @@ public final class StructureChanges {
                         requests,
                         to,
                         moved.stream()
-                            .map(entry -> new InTurn.Step(under, adding(entry, destination, note)))
+                            .map(entry ->
+                                new InTurn.Step(under, adding(entry, destination, rules, note)))
                             .toList()),
                     request(
                         requests,
                         file.getKey(),
-                        moved.reversed().stream()
+                        removed.stream()
                             .map(entry ->
                                 new InTurn.Step(
                                     Optional.of(entry.reference(false)),
@@ -286,7 +283,12 @@ public final class StructureChanges {
     }
     if (!own.isEmpty()) {
       int before = added;
-      int end = heading.map(one -> one.index() + size(one)).orElse(Integer.MAX_VALUE);
+      // Before this entry nothing is added. A first entry without a heading above may move or not;
+      // it is then found by what it is.
+      int place =
+          first
+              ? heading.map(SelectedEntry::index).orElse(0) + 1
+              : heading.map(one -> one.index() + size(one)).orElse(Integer.MAX_VALUE);
       parts.add(
           new Part(
               to,
@@ -296,10 +298,9 @@ public final class StructureChanges {
                 Operation refile =
                     new Refile(
                         heading.map(one -> now(one, one.index(), written)),
-                        RefilePlace.LAST,
-                        LogMode.NONE,
+                        rules.place(),
+                        rules.log(),
                         note);
-                // What came from the other files is after what the heading had, or the file.
                 int shift = written.containsKey(to) ? before : 0;
                 return List.of(
                     request(
@@ -310,7 +311,7 @@ public final class StructureChanges {
                               int index = entry.index();
                               return new InTurn.Step(
                                   Optional.of(
-                                      now(entry, index < end ? index : index + shift, written)),
+                                      now(entry, index < place ? index : index + shift, written)),
                                   refile);
                             })
                             .toList()));
@@ -320,9 +321,10 @@ public final class StructureChanges {
   }
 
   /** Returns the first half of a move to another file, to ask what it wants to know. */
-  public static RefileAdd adding(SelectedEntry entry, Destination destination, NoteInput note) {
+  public static RefileAdd adding(
+      SelectedEntry entry, Destination destination, RefileRules rules, NoteInput note) {
     return new RefileAdd(
-        subtree(entry), destination.heading().isPresent(), RefilePlace.LAST, LogMode.NONE, note);
+        subtree(entry), destination.heading().isPresent(), rules.place(), rules.log(), note);
   }
 
   /**
@@ -364,7 +366,7 @@ public final class StructureChanges {
       List<SelectedEntry> inFile = new ArrayList<>();
       List<Outcome.Finished> obstacles = new ArrayList<>();
       for (SelectedEntry entry : file.getValue()) {
-        Operation within = new ArchiveInFile(home, ArchiveRules.DEFAULTS);
+        Operation within = new ArchiveInFile(home);
         Archiving archiving = Archiving.of(entry.file(), entry.index(), home);
         ClockChanges.obstacle(within, entry)
             .map(why -> new Outcome.Finished(within.name(), entry.path(), why, Optional.empty()))
@@ -403,7 +405,7 @@ public final class StructureChanges {
                                 .map(entry ->
                                     new InTurn.Step(
                                         Optional.of(without(gone, entry, written)),
-                                        new ArchiveInFile(home, ArchiveRules.DEFAULTS)))
+                                        new ArchiveInFile(home)))
                                 .toList()))));
       }
       // What a file receives must not move what still has to leave it.

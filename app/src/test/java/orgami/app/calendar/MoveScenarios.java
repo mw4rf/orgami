@@ -3,6 +3,7 @@ package orgami.app.calendar;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -522,6 +523,54 @@ abstract class MoveScenarios {
     awaitFile(oracle(name, "expected.org"));
     awaitSettled();
     assertEquals("", notice());
+  }
+
+  /** The steps of the preferences change the time that is chosen, not how it is written. */
+  @Test
+  void theStepsAreThoseOfThePreferences() {
+    open(
+        "* Walk\nMeet <2024-02-29 Thu 10:05-12:00 +1w -2d> there.\n",
+        "[calendar.gestures]\ndrag_step_minutes = 30\nfine_step_minutes = 1");
+
+    drag(chip("Walk"), At.MIDDLE, 0, 0.8);
+    awaitFile("* Walk\nMeet <2024-02-29 Thu 11:00-12:55 +1w -2d> there.\n");
+    awaitSettled();
+
+    press(chip("Walk"), At.MIDDLE);
+    move(0, 0.1, true);
+    move(0, 0.1, true);
+    release();
+    awaitFile("* Walk\nMeet <2024-02-29 Thu 11:12-13:07 +1w -2d> there.\n");
+    awaitSettled();
+
+    select("Walk");
+    holdAlt(false, KeyCode.DOWN);
+    releaseAlt();
+    awaitFile("* Walk\nMeet <2024-02-29 Thu 11:30-13:25 +1w -2d> there.\n");
+  }
+
+  @Test
+  void theMouseMovesNoEntryIfItMustNot() {
+    String text = "* Walk\n<2024-02-29 Thu 10:00-12:00>\n";
+    open(text, "calendar.gestures.drag_entries = false");
+
+    press(chip("Walk"), At.MIDDLE);
+    move(0, 1);
+    assertEquals(List.of(), ghosts());
+    release();
+    press(chip("Walk"), At.BOTTOM);
+    assertNotEquals(Cursor.V_RESIZE, HeadlessFx.call(view::getCursor));
+    assertNotEquals(Cursor.H_RESIZE, HeadlessFx.call(view::getCursor));
+    move(0, 1);
+    assertEquals(List.of(), ghosts());
+    release();
+    assertEquals("", notice());
+
+    // The keys still do: their first change is the only one.
+    select("Walk");
+    holdAlt(false, KeyCode.DOWN);
+    releaseAlt();
+    awaitFile("* Walk\n<2024-02-29 Thu 10:15-12:15>\n");
   }
 
   /** Oracle {@code move-new-range-at-timestamp}: another start is typed with the same end. */

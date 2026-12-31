@@ -3,5 +3,5 @@
  :target "Walk [0/0]"
  :at "D|eep"
  :command org-toggle-checkbox
- :variables ((org-checkbox-hierarchical-statistics nil))
+ :settings "checkboxes.hierarchical = false"
  :profiles (org-defaults sample-preferences))

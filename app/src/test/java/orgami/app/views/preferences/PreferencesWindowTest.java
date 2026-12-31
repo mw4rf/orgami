@@ -62,6 +62,7 @@ import orgami.app.testing.HostKeys;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.Holiday;
+import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -115,7 +116,7 @@ class PreferencesWindowTest {
                 () -> place,
                 system));
     HeadlessFx.run(window::show);
-    HeadlessFx.show(window.stage(), 860, 700);
+    HeadlessFx.show(window.stage(), PreferencesWindow.WIDTH, PreferencesWindow.HEIGHT);
     scene = HeadlessFx.call(window.stage()::getScene);
   }
 
@@ -226,7 +227,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(key)))
+                .filter(check -> messages.text(key).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertTrue(HeadlessFx.call(box::isSelected));
@@ -250,7 +251,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(watch)))
+                .filter(check -> messages.text(watch).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertEquals(disabled, HeadlessFx.call(box::isDisabled));
@@ -279,7 +280,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(item + name)))
+                .filter(check -> messages.text(item + name).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertFalse(HeadlessFx.call(box::isDisabled));
@@ -344,7 +345,9 @@ class PreferencesWindowTest {
       settle();
     } else {
       HeadlessFx.run(editor::chooseOther);
-      write(editor.other().orElseThrow(), value.toString().replaceFirst("^property:", ""));
+      String text =
+          value instanceof List<?> list ? asText(list).replace('\n', ' ') : value.toString();
+      write(editor.other().orElseThrow(), text.replaceFirst("^property:", ""));
     }
   }
 
@@ -364,12 +367,12 @@ class PreferencesWindowTest {
       case FoldersEditor folders -> write(folders.text(), asText(value));
       case ChoiceEditor choice -> choose(choice, value);
       case ChecksEditor checks -> {
+        String set = value instanceof Boolean ? "" : setOf(path);
         for (CheckBox box : checks.boxes()) {
           boolean wanted =
               value instanceof Boolean flag
                   ? flag
-                  : ((List<?>) value)
-                      .stream().anyMatch(word -> isBoxOf(path, box, word.toString()));
+                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, set, word.toString()));
           HeadlessFx.run(() -> {
             if (box.isSelected() != wanted) {
               box.fire();
@@ -417,21 +420,24 @@ class PreferencesWindowTest {
       }
       default -> throw new AssertionError(editor.getClass());
     }
-    if (!path.toString().startsWith("priorities.")) { // These are valid together only.
+    // The first are valid together only, and what the last two name is entered after them.
+    if (!path.toString().startsWith("priorities.")
+        && !path.toString().equals("todo.repeat_to_state")
+        && !path.toString().equals("capture.default_template")) {
       assertEquals("", message(path), path.toString());
     }
   }
 
-  private boolean isBoxOf(PreferencePath path, CheckBox box, String word) {
-    String key = path.toString().replaceAll("\\[\\d+]", "[]");
-    Field field =
-        Catalog.settings(new Host(place, system)).stream()
-            .filter(setting -> setting.key().equals(key))
-            .findFirst()
-            .orElseThrow()
-            .field()
-            .orElseThrow();
-    String set = ((Field.Checks) field.kind()).set();
+  /** Returns the name of the texts of the boxes of a field. */
+  private static String setOf(PreferencePath path) {
+    return Catalog.settings(new Host(Place.MENU_BAR, OperatingSystem.MACOS)).stream()
+        .filter(setting -> setting.key().equals(path.toString().replaceAll("\\[\\d+]", "[]")))
+        .map(setting -> ((Field.Checks) setting.field().orElseThrow().kind()).set())
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static boolean isBoxOf(CheckBox box, String set, String word) {
     return box.getText()
         .equals(Messages.load(Language.ENGLISH).text("preferences.choice." + set + "." + word));
   }
@@ -752,6 +758,18 @@ class PreferencesWindowTest {
         Optional.of("none"),
         HeadlessFx.call(
             () -> ((ChoiceEditor) form.editor(path("log.done")).orElseThrow()).chosen()));
+  }
+
+  @Test
+  void aNumberOfClocksIsEnteredAsANumberAndADrawerAsAName() {
+    files.preferences("");
+    show();
+    page("org-text/logging");
+
+    enter(path("log.clock_into_drawer"), 3L);
+    assertEquals(new LogPreferences.ClockDrawer.FromLine(3), written().log().clockIntoDrawer());
+    enter(path("log.clock_into_drawer"), "TIMES");
+    assertEquals(new LogPreferences.ClockDrawer.Named("TIMES"), written().log().clockIntoDrawer());
   }
 
   // --- Lists -----------------------------------------------------------------

@@ -2,5 +2,5 @@
 (:time "2024-02-29 14:05"
  :target "Walk"
  :command org-archive-subtree
- :variables ((org-archive-file-header-format nil))
+ :settings "archive.file_header = false"
  :profiles (org-defaults sample-preferences))

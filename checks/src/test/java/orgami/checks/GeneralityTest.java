@@ -70,6 +70,7 @@ class GeneralityTest {
           // Common words
           new Allowed("délai", IN_SENTENCES, "French for the delay of a timestamp"),
           new Allowed("client", IN_SENTENCES, "client of a network share"),
+          new Allowed("recherches", IN_SENTENCES, "French for searches"),
           new Allowed("urgent", IN_SENTENCES, "English word"),
           new Allowed("important", IN_SENTENCES, "English word"),
           new Allowed("Hours", IN_SENTENCES, "English word"),

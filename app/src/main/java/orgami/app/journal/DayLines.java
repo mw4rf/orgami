@@ -21,6 +21,9 @@ import orgami.app.views.ListPage;
 import orgami.app.work.Background;
 import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.JournalPreferences;
+import orgami.engine.preferences.JournalPreferences.LineDetail;
+import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.ViewEvaluator;
 import orgami.engine.view.ViewResult;
@@ -32,8 +35,9 @@ import orgami.engine.view.ViewResult;
  * @param timed by their time; the events that have none on this day are the first
  * @param others the entries without a time, those that are late and the deadlines that come, in the
  *     order of the agenda
+ * @param parts which of the two are shown, in this order; the other one is empty
  */
-public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) {
+public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, List<Part> parts) {
   private static final int DAY = 24 * 60;
 
   /** How long an entry without an end is under way. */
@@ -50,7 +54,8 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
    *
    * @param end the minute that it ends at, which may be on the next day
    * @param time what is shown of its time; empty if it has none
-   * @param place the heading above, else the category
+   * @param place what is shown under the title: the heading above or else the category, the
+   *     category, or nothing
    * @param deadline what is shown with a flag
    */
   public record EntryLine(
@@ -82,23 +87,28 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
   public record EventLine(EventRow row, OptionalInt start) implements Line {}
 
   public DayLines {
-    timed = List.copyOf(timed);
-    others = List.copyOf(others);
+    parts = List.copyOf(parts);
+    timed = parts.contains(Part.SCHEDULE) ? List.copyOf(timed) : List.of();
+    others = parts.contains(Part.TO_DO) ? List.copyOf(others) : List.of();
   }
 
   static DayLines none(LocalDate day) {
-    return new DayLines(day, List.of(), List.of());
+    return new DayLines(day, List.of(), List.of(), JournalPreferences.DEFAULTS.parts());
   }
 
   /** The entries, in the order in which they are shown. The same one may be there twice. */
   public List<EntryLine> entries() {
     List<EntryLine> all = new ArrayList<>();
-    for (Line line : timed) {
-      if (line instanceof EntryLine entry) {
-        all.add(entry);
+    for (Part part : parts) {
+      switch (part) {
+        case SCHEDULE ->
+            timed.stream()
+                .filter(EntryLine.class::isInstance)
+                .map(EntryLine.class::cast)
+                .forEach(all::add);
+        case TO_DO -> all.addAll(others);
       }
     }
-    all.addAll(others);
     return all;
   }
 
@@ -106,9 +116,14 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
    * Evaluates the agenda of a day. Not on the JavaFX Application Thread.
    *
    * @param request that of the list of the day
-   * @param events those of the day
+   * @param shown what is shown of it
+   * @param events those of the day, which are left out if the preferences want none in lists
    */
-  public static DayLines of(ListPage.Request request, List<SystemEvent> events, Messages messages) {
+  public static DayLines of(
+      ListPage.Request request,
+      JournalPreferences shown,
+      List<SystemEvent> events,
+      Messages messages) {
     Background.requireBackground();
     ViewResult result =
         new ViewEvaluator(request.preferences(), request.agenda())
@@ -116,7 +131,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
                 request.filter().in(request.view(), request.preferences()),
                 request.files(),
                 request.today());
-    ViewRows words = new ViewRows(request.preferences(), messages, request.today());
+    ViewRows words = ViewRows.whole(request.preferences(), messages, request.today());
     DateWords dates = new DateWords(messages, request.today());
     List<EntryRow> rows = new ArrayList<>();
     for (ListItem item : words.of(result).items()) {
@@ -139,14 +154,16 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
                 request.day(),
                 messages,
                 request.today())
-            .in(new AgendaList(List.of()), events)
+            .in(
+                new AgendaList(List.of()),
+                request.preferences().calendar().eventsInLists() ? events : List.of())
             .items()) {
       if (item instanceof EventRow row) {
         timed.add(new EventLine(row, start(row.event(), request.day())));
       }
     }
     for (int i = 0; i < rows.size(); i++) {
-      EntryLine line = line(rows.get(i), found.get(i).item(), words, dates);
+      EntryLine line = line(rows.get(i), found.get(i).item(), words, dates, shown.lineDetail());
       if (line.start().isPresent()) {
         timed.add(line);
       } else {
@@ -154,7 +171,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
       }
     }
     timed.sort(Comparator.comparingInt(line -> line.start().orElse(-1)));
-    return new DayLines(request.day(), timed, others);
+    return new DayLines(request.day(), timed, others, shown.parts());
   }
 
   private static OptionalInt start(SystemEvent event, LocalDate day) {
@@ -168,7 +185,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
   }
 
   private static EntryLine line(
-      EntryRow row, Optional<AgendaItem> item, ViewRows words, DateWords dates) {
+      EntryRow row, Optional<AgendaItem> item, ViewRows words, DateWords dates, LineDetail detail) {
     Optional<TimeOfDay> time = item.flatMap(AgendaItem::time);
     // An hour of 24 or more is on the next day, on which the agenda has it already.
     OptionalInt start =
@@ -184,7 +201,11 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others) 
         start,
         end,
         time.map(when -> dates.time(when.start(), Optional.empty())).orElse(""),
-        above.isEmpty() ? row.entry().category() : above.getLast(),
+        switch (detail) {
+          case PLACE -> above.isEmpty() ? row.entry().category() : above.getLast();
+          case CATEGORY -> row.entry().category();
+          case NONE -> "";
+        },
         start.isPresent() || !isOfDeadline(item)
             ? Optional.empty()
             : words.date(row.entry(), DateMark.Kind.DEADLINE));

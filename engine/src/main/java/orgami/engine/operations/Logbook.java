@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import orgami.engine.clock.RunningClocks;
 import orgami.orgcore.edit.BodyOutline;
@@ -256,8 +257,9 @@ final class Logbook {
    * clock-cancel-blank-logbook}). Refuses if the text below would become another thing.
    *
    * @param offset in the line
+   * @param goes whether a drawer of some name may go too
    */
-  void removeClock(int offset) {
+  void removeClock(int offset, Predicate<String> goes) {
     Span line =
         new Span(source.lineStart(source.positionAt(offset).line()), Lines.end(source, offset));
     Optional<Drawer> drawer =
@@ -266,6 +268,7 @@ final class Logbook {
                 around.elements().stream()
                     .allMatch(element ->
                         element instanceof BlankLines || element.span().contains(offset)))
+            .filter(around -> around.name().map(source::text).filter(goes).isPresent())
             .filter(around -> all(Clock.class).stream().anyMatch(around.elements()::contains));
     Span removed = drawer.map(Drawer::span).orElse(line);
     if (drawer.isPresent()) {

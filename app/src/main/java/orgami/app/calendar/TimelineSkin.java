@@ -87,6 +87,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
     getChildren().setAll(viewport, empty, scrollBar);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> modelChanged());
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> view.requestLayout());
     registerChangeListener(scrollBar.pressedProperty(), _ -> view.requestLayout());
@@ -532,7 +533,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
     if (event.getButton() == MouseButton.PRIMARY
         && event.isStillSincePress()
         && target(event).orElse(null) instanceof TimelineEntry entry
-        && event.getClickCount() == entry.item().clicks()) {
+        && event.getClickCount() == entry.item().clicks(model.gestures())) {
       getSkinnable().emit(entry.item().open());
     }
   }

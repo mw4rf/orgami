@@ -22,8 +22,9 @@ final class ChecksEditor extends FieldEditor {
     boxes.forEach(box -> box.setOnAction(_ -> commit(value())));
   }
 
-  static ChecksEditor flag(String label) {
-    return new ChecksEditor(List.of(), List.of(new CheckBox(label)));
+  /** Makes a box without a text: the title of the setting is beside it. */
+  static ChecksEditor flag() {
+    return new ChecksEditor(List.of(), List.of(new CheckBox()));
   }
 
   static ChecksEditor list(Field.Checks checks, Messages messages) {
@@ -54,6 +55,30 @@ final class ChecksEditor extends FieldEditor {
   @Override
   Control control() {
     return boxes.getFirst();
+  }
+
+  @Override
+  void setName(String title) {
+    for (CheckBox box : boxes) {
+      box.setAccessibleText(words.isEmpty() ? title : box.getText() + ", " + title);
+    }
+  }
+
+  @Override
+  void setHelp(String text) {
+    boxes.forEach(box -> box.setAccessibleHelp(text));
+  }
+
+  @Override
+  double leastWidth() {
+    return Math.ceil(boxes.stream().mapToDouble(box -> box.prefWidth(-1)).max().orElse(0));
+  }
+
+  /** Ticks the only box, or takes the tick away, as a click on it does. */
+  void toggle() {
+    if (words.isEmpty() && !boxes.getFirst().isDisabled()) {
+      boxes.getFirst().fire();
+    }
   }
 
   @Override

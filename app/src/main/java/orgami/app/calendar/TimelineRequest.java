@@ -21,8 +21,9 @@ import orgami.engine.view.ViewResult;
 
 /**
  * Asks for the days of a timeline. Each has the lines that a {@link MonthGridRequest} puts on it,
- * in the same order; the days without any are left out, but not today. So the reminders of today
- * are left out too, except those of a late date whose repeat is due today, shown as that repeat.
+ * in the same order; the days without any are left out, but not today, unless the preferences want
+ * them. So the reminders of today are left out too, except those of a late date whose repeat is due
+ * today, shown as that repeat.
  *
  * @param files those that contribute to calendars, in the order of the workspace
  * @param closed whether the entries closed on a day are there too, as the log of Emacs shows them
@@ -73,12 +74,19 @@ public record TimelineRequest(
         CalendarItems.ask(
             period.first(), period.last(), filter, preferences, files, agenda, today, closed);
     // Without groups and titles, there is a line for each row of the result, in the same order.
-    AgendaList list = new ViewRows(preferences, messages, today).of(result);
+    AgendaList list = ViewRows.whole(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
-    CalendarItems texts = new CalendarItems(messages, colors, today);
+    CalendarItems texts =
+        new CalendarItems(messages, colors, today, preferences.calendar().entries());
     Map<LocalDate, List<GridItem>> days = new TreeMap<>();
+    if (preferences.calendar().list().emptyDays()) {
+      period
+          .first()
+          .datesUntil(period.last().plusDays(1))
+          .forEach(day -> days.put(day, new ArrayList<>()));
+    }
     if (period.contains(today)) {
-      days.put(today, new ArrayList<>());
+      days.putIfAbsent(today, new ArrayList<>());
     }
     for (int i = 0; i < reasons.size(); i++) {
       AgendaItem reason = reasons.get(i);
@@ -93,7 +101,8 @@ public record TimelineRequest(
         period,
         days.entrySet().stream().map(day -> new TimelineDay(day.getKey(), day.getValue())).toList(),
         list,
-        today);
+        today,
+        preferences.calendar().gestures());
   }
 
   /** Describes the period only. */

@@ -18,6 +18,7 @@ agenda = false
 [todo]
 enforce_dependencies = true
 enforce_checkbox_dependencies = true
+repeat_to_state = "GROW"
 
 [[todo.sequence]]
 type = "type"
@@ -33,6 +34,9 @@ color = "#00Ff7f"
 log_enter = "time"
 log_leave = "note"
 requires = ["Area", "Depth"]
+
+[checkboxes]
+hierarchical = false
 
 [tags]
 persistent = ["été", "@home"]
@@ -65,6 +69,16 @@ redeadline = "note"
 repeat = "none"
 states_order_reversed = false
 clock_into_drawer = "CLOCK"
+refile = "time"
+clock_out_note = true
+done_with_time = false
+keep_closed = true
+
+[clock]
+when_another_runs = "stop"
+remove_zero = true
+rounding_minutes = 5
+out_when_done = false
 
 [format]
 day_names = "fr"
@@ -85,6 +99,14 @@ link_with_id = true
 
 [startup]
 folded = "content"
+
+[dates]
+format = "iso"
+clock = "12h"
+relative = false
+past_days_counted = 0
+prefer_future = false
+start_on = "tomorrow"
 
 [[property]]
 key = "Area"
@@ -148,6 +170,33 @@ key = "gp"
   agenda = 3
   group_by = "month"
 
+[lists]
+tags = "all"
+show_category = false
+show_priority = false
+dates = ["deadline", "closed"]
+done_style = "strike"
+keyword_click = "next"
+open_in = "inspector"
+open_with = "click"
+default_sort = ["-priority", "Area"]
+soon_days = 5
+habit_graph = false
+sticky_titles = false
+
+[search]
+group_by = "category"
+kind = "tasks"
+preview = false
+
+[command_palette]
+rows = 14
+show = ["entries", "actions"]
+
+[edit]
+undo_levels = 50
+confirm_delete = "with-children"
+
 [projects]
 match = "tag:project"
 next_keywords = ["GROW", "*"]
@@ -156,6 +205,15 @@ next_text = "now"
 
 [capture]
 position = "ask"
+asked_position = "last-child"
+default_template = "Diary"
+default_keyword = "SEED"
+default_tags = ["sun"]
+suggest = "first-file"
+recent_count = 3
+after = "show"
+keep_draft = false
+show_preview = false
 
 [[capture.template]]
 name = "Under a heading"
@@ -185,9 +243,18 @@ target = { ask = true }
 
 [refile]
 targets = [{ scope = "workspace", max_level = 2 }]
+position = "first-child"
+show_path = "path"
+recent_count = 0
+done_headings = false
 
 [archive]
 location = "::* Old"
+context = ["ltags", "time"]
+mark_done = true
+inherited_tags = "always"
+newest_first = true
+file_header = false
 
 [attach]
 directory = "files"
@@ -241,6 +308,12 @@ template = ["{id}"]
 datetree_file = "years.org"
 also_named = ["{yyyy}.txt"]
 
+[links]
+file_paths = "absolute"
+mentions = false
+mentions_shown = 5
+shown = 8
+
 [[reminder]]
 query = "tag:sun"
 before = ["90min", "2h", "1d", "3w"]
@@ -287,6 +360,54 @@ csv_byte_order_mark = true
 system_events = true
 system_calendars = ["Garden club", "Été"]
 ics = ["~/calendars", "work.ics"]
+hidden_calendars = ["Birthdays"]
+all_day_events = false
+events_in_lists = false
+default_view = "month"
+reopen_at = "last"
+days_count = 4
+plan_query = "todo:NEXT and sched:none"
+note_line = false
+
+[calendar.hours]
+open_at = "now"
+shade_outside = false
+show_now = false
+lane_lines = 6
+deadlines = "with-all-day"
+max_columns = 3
+
+[calendar.week]
+style = "lines"
+starts_on = "today"
+
+[calendar.month]
+week_numbers = false
+weeks = "needed"
+show_end_time = true
+other_months = "hidden"
+click_opens_day = false
+
+[calendar.list]
+empty_days = true
+days = 30
+
+[calendar.year]
+steps = [1, 3, 6, 10]
+click_opens = "week"
+
+[calendar.entries]
+done_look = "strike"
+show = ["keyword"]
+
+[calendar.gestures]
+drag_step_minutes = 30
+fine_step_minutes = 10
+drag_entries = false
+open_with = "click"
+double_click_creates = false
+new_entry_with_end = true
+drop_adds_end = false
 
 [safety]
 backup_keep_days = 1
@@ -307,18 +428,74 @@ font_scale = 2
 menu_bar_item = false
 notifications = false
 global_capture_shortcut = "Cmd-Shift-N"
+start_page = "calendar"
+tabs = ["wiki", "journal"]
+header_views = ["week", "month"]
+status_items = ["file", "zoom"]
+focus_width = 900
+notices_seconds = 20
+
+[ui.fonts]
+interface = "Serif"
+monospace = "SansSerif"
+editor = "Monospaced"
+editor_scale = 1.5
+editor_line_spacing = 0.5
+page_line_spacing = 2
 
 [ui.sidebar]
 groups = ["notes", "views", "recent"]
 notes = "flat"
+show_counts = false
+recent_count = 20
+categories_order = "count"
+side = "right"
+month_marks = ["notes"]
+
+[ui.inspector]
+sections = ["tags", "state", "log"]
+show_source = true
+
+[ui.outline]
+show_text = true
+body_lines = 5
 
 [ui.strip]
 side = "left"
 on_top = true
 
+[ui.page]
+links_here = false
+sections = "startup"
+facts = ["state", "dates"]
+keep_line_breaks = true
+
+[ui.journal]
+parts = ["to-do", "schedule"]
+line_detail = "category"
+
 [editor]
 keymap = "vim"
 inline_images = "always"
+wrap = false
+save_on_focus_loss = false
+image_width = 320
+fold_drawers = false
+fold_blocks = true
+continue_lists = false
+tab_indents_lists = false
+return_follows_link = true
+click_follows_link = true
+click_checks_boxes = false
+paste_address_as_link = false
+tab_writes = "spaces"
+caret_blink = false
+caret = "block"
+highlight_code = false
+fade_done_headlines = false
+level_colors = false
+search_case = "exact"
+kills_to_clipboard = false
 
 [diagnostics]
 not_keywords = ["GARDEN", "ÉTÉ"]

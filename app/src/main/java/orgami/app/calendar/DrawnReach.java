@@ -12,11 +12,15 @@ import orgami.app.calendar.layout.DayPart;
  * @param head that of the edge that Shift and the arrows move, before or after the other
  */
 record DrawnReach(LocalDate day, int anchor, int head) {
-  /** Moves the edge over the other one if need be: there is always a range. */
-  DrawnReach extended(int minutes) {
+  /**
+   * Moves the edge over the other one if need be: there is always a range.
+   *
+   * @param step the shortest range
+   */
+  DrawnReach extended(int minutes, int step) {
     int wanted = Math.clamp(head + minutes, 0, DayPart.DAY_MINUTES);
     if (wanted == anchor) {
-      wanted = Math.clamp(anchor + Integer.signum(minutes) * Slot.STEP, 0, DayPart.DAY_MINUTES);
+      wanted = Math.clamp(anchor + Integer.signum(minutes) * step, 0, DayPart.DAY_MINUTES);
     }
     return wanted == anchor ? this : new DrawnReach(day, anchor, wanted);
   }

@@ -1,7 +1,7 @@
 package orgami.app.controls;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -9,7 +9,9 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
@@ -28,13 +30,15 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.command.PaletteItem;
+import orgami.app.command.PaletteItem.Kind;
 import orgami.app.i18n.Messages;
 
 /**
- * Every action by its name (plan/UI.md §4), then the views, the files and the entries: a field and
- * what matches what is typed in it. The files and the entries are looked for elsewhere ({@link
- * Names}) and come a moment later; those of the text before stay until then. It lies over the
- * window while it is open, and closes when the focus goes elsewhere.
+ * Every action by its name (plan/UI.md §4), then the views, the files and the entries, unless the
+ * preferences order or choose them otherwise: a field and what matches what is typed in it. The
+ * files and the entries are looked for elsewhere ({@link Names}) and come a moment later; those of
+ * the text before stay until then. It lies over the window while it is open, and closes when the
+ * focus goes elsewhere.
  *
  * <p>Keys: up, down, Page Up and Page Down choose; Enter runs what is chosen, unless it is not
  * available; Escape closes.
@@ -45,7 +49,6 @@ import orgami.app.i18n.Messages;
  */
 public final class CommandPalette extends StackPane {
   private static final PseudoClass UNAVAILABLE = PseudoClass.getPseudoClass("unavailable");
-  private static final int ROWS = 10;
 
   /**
    * The files and the entries that are found.
@@ -62,8 +65,9 @@ public final class CommandPalette extends StackPane {
      * Only the answer to the last question comes.
      *
      * @param typed if it is blank, the places opened last are found
+     * @param wanted the kinds to look for, files or entries, in the order of the lines
      */
-    void find(String typed, Consumer<Lines> found);
+    void find(String typed, List<Kind> wanted, Consumer<Lines> found);
 
     /** The answer is not wanted any more. */
     void cancel();
@@ -92,16 +96,28 @@ public final class CommandPalette extends StackPane {
 
   private List<PaletteItem> items = List.of();
 
+  /** How many lines are in sight at most. */
+  private final IntegerProperty rows = new SimpleIntegerProperty(this, "rows", 10);
+
+  /** What it finds when it opens on everything, in the order of the lines. */
+  private List<Kind> all = List.of(Kind.values());
+
+  /** The same for the mode that it is open in. */
+  private List<Kind> order = all;
+
   /** Where the files and entries come from when it opens on everything. */
   private final Names ofAll;
 
   private Names names;
 
-  /** The lines at the start of the list that are of actions and views. */
-  private int own;
+  /** The lines of actions and views, in the order of the list. */
+  private List<PaletteItem> own = List.of();
 
-  /** The first of them that has more than the letters typed in order, or -1. */
-  private int close;
+  /** The first of them that has more than the letters typed in order; null if none has. */
+  private PaletteItem close;
+
+  /** The lines of files and entries, in the order of the list. */
+  private Lines others = Lines.NONE;
 
   /** Whether the files and entries are not those of what is typed yet. */
   private boolean searching;
@@ -142,7 +158,7 @@ public final class CommandPalette extends StackPane {
     list.prefHeightProperty()
         .bind(
             list.fixedCellSizeProperty()
-                .multiply(Bindings.max(1, Bindings.min(ROWS, Bindings.size(list.getItems()))))
+                .multiply(Bindings.max(1, Bindings.min(rows, Bindings.size(list.getItems()))))
                 .add(1));
     list.setMinHeight(0);
     // A screen reader stays in the field: it tells what Enter would run.
@@ -162,6 +178,18 @@ public final class CommandPalette extends StackPane {
           event.consume();
         });
     getChildren().add(card);
+  }
+
+  /**
+   * Takes what the preferences say.
+   *
+   * @param most how many lines are in sight at most
+   * @param shown what it finds when it opens on everything, in this order; the others are not
+   *     looked for. It counts from the next time that it opens
+   */
+  public void follow(int most, List<Kind> shown) {
+    rows.set(most);
+    all = List.copyOf(shown);
   }
 
   public boolean isOpen() {
@@ -215,13 +243,15 @@ public final class CommandPalette extends StackPane {
     field.setPromptText(messages.text(kind + "prompt"));
     field.setAccessibleText(messages.text(kind + "name"));
     list.setAccessibleText(messages.text(kind + "name"));
-    items = List.copyOf(actions);
+    order = wanted == Mode.ALL ? all : List.of(Kind.values());
+    items = actions.stream().filter(item -> order.contains(item.kind())).toList();
     Scene scene = overlay.getScene();
     before = scene.getFocusOwner();
     overlay.getChildren().add(this);
     field.clear();
     list.getItems().clear();
-    own = 0;
+    own = List.of();
+    others = Lines.NONE;
     filter();
     field.requestFocus();
     scene.focusOwnerProperty().addListener(focus);
@@ -269,45 +299,91 @@ public final class CommandPalette extends StackPane {
       run(found.getFirst());
       return;
     }
-    boolean more = mode != Mode.KEYS && isOpen();
-    List<PaletteItem> lines = new ArrayList<>(found);
+    List<Kind> sought = order.stream().filter(kind -> !isOwn(kind)).toList();
+    boolean more = mode != Mode.KEYS && isOpen() && !sought.isEmpty();
+    own = mode == Mode.KEYS ? found : inOrder(found);
+    close = own.stream().filter(item -> item.isClose(typed)).findFirst().orElse(null);
     // The places opened last are no answer to a name.
-    if (more && !typed.isBlank()) {
-      lines.addAll(list.getItems().subList(own, list.getItems().size()));
+    if (!more || typed.isBlank()) {
+      others = Lines.NONE;
     }
-    own = found.size();
-    close = IntStream.range(0, own).filter(i -> found.get(i).isClose(typed)).findFirst().orElse(-1);
-    list.getItems().setAll(lines);
+    showLines();
     top = 0;
-    int first = 0;
-    // What matches best is chosen even if it cannot run: Enter must not run something else.
-    while (typed.isBlank() && first < found.size() && !found.get(first).available()) {
-      first++;
+    PaletteItem first = close;
+    if (typed.isBlank()) {
+      // What matches best is chosen even if it cannot run: Enter must not run something else.
+      first = own.stream().filter(PaletteItem::available).findFirst().orElse(null);
     }
-    select(!typed.isBlank() ? Math.max(close, 0) : first < found.size() ? first : 0);
+    select(first == null ? 0 : placeOf(first));
     searching = more;
     showNone();
     if (more) {
-      names.find(typed, this::found);
+      names.find(typed, sought, this::found);
     }
   }
 
+  private static boolean isOwn(Kind kind) {
+    return kind == Kind.ACTION || kind == Kind.VIEW;
+  }
+
+  /** Returns lines with those of one kind together, as the preferences order the kinds. */
+  private List<PaletteItem> inOrder(List<PaletteItem> lines) {
+    return order.stream()
+        .flatMap(kind -> lines.stream().filter(item -> item.kind() == kind))
+        .toList();
+  }
+
+  private void showLines() {
+    list.getItems()
+        .setAll(
+            mode == Mode.KEYS
+                ? own
+                : inOrder(Stream.concat(own.stream(), others.items().stream()).toList()));
+  }
+
+  /** Two lines may say the same: a line is itself only. */
+  private int placeOf(PaletteItem item) {
+    List<PaletteItem> lines = list.getItems();
+    return IntStream.range(0, lines.size()).filter(i -> lines.get(i) == item).findFirst().orElse(0);
+  }
+
+  /** Whether an action or a view stays before every file and entry, whatever is found. */
+  private boolean isBeforeOthers(PaletteItem item) {
+    return order.stream().takeWhile(CommandPalette::isOwn).anyMatch(item.kind()::equals);
+  }
+
   /**
-   * Takes the files and the entries. What the user has chosen among the lines before them stays so;
-   * else the first line that matches closely is chosen, whatever its kind.
+   * Takes the files and the entries. What the user has chosen among the actions and the views stays
+   * so; else the first line that matches closely is chosen, whatever its kind.
    */
   private void found(Lines lines) {
     searching = false;
     showNone();
-    int chosen = list.getSelectionModel().getSelectedIndex();
+    PaletteItem chosen = list.getSelectionModel().getSelectedItem();
+    boolean ofOwn = chosen != null && isOwn(chosen.kind());
     boolean latest = field.getText().isBlank();
-    list.getItems().remove(own, list.getItems().size());
-    list.getItems().addAll(lines.items());
-    if ((moved || latest) && chosen < own) {
-      select(chosen);
+    others = lines;
+    showLines();
+    if (ofOwn && (moved || latest && isBeforeOthers(chosen))) {
+      select(placeOf(chosen));
+    } else if (latest && !moved) {
+      select(0);
     } else {
-      boolean ofNames = moved || latest || close < 0 && lines.close() >= 0;
-      select(ofNames ? own + Math.max(lines.close(), 0) : Math.max(close, 0));
+      PaletteItem name =
+          lines.items().isEmpty() ? null : lines.items().get(Math.max(lines.close(), 0));
+      PaletteItem closest = lines.close() < 0 ? null : name;
+      int place;
+      if (moved) {
+        place = name == null ? list.getItems().size() - 1 : placeOf(name);
+      } else {
+        place =
+            Stream.of(close, closest)
+                .filter(Objects::nonNull)
+                .mapToInt(this::placeOf)
+                .min()
+                .orElse(0);
+      }
+      select(place);
       moved = false;
     }
     if (takes) {
@@ -333,7 +409,7 @@ public final class CommandPalette extends StackPane {
     }
     int row = Math.clamp(index, 0, list.getItems().size() - 1);
     list.getSelectionModel().clearAndSelect(row);
-    top = Math.clamp(top, Math.max(0, row - ROWS + 1), row);
+    top = Math.clamp(top, Math.max(0, row - rows.get() + 1), row);
     list.scrollTo(top);
   }
 
@@ -346,8 +422,8 @@ public final class CommandPalette extends StackPane {
     switch (event.getCode()) {
       case UP -> move(-1);
       case DOWN -> move(1);
-      case PAGE_UP -> move(1 - ROWS);
-      case PAGE_DOWN -> move(ROWS - 1);
+      case PAGE_UP -> move(1 - rows.get());
+      case PAGE_DOWN -> move(rows.get() - 1);
       case ENTER -> {
         // With a modifier it is the shortcut of a command, which is not meant here.
         if (!event.isShortcutDown() && !event.isAltDown() && !event.isControlDown()) {
@@ -366,11 +442,15 @@ public final class CommandPalette extends StackPane {
 
   /** Runs what is chosen, once it is known if the user has not chosen it. */
   private void take() {
-    boolean chosen = field.getText().isBlank() && own > 0;
-    if (searching && !moved && !chosen && close < 0) {
+    PaletteItem chosen = list.getSelectionModel().getSelectedItem();
+    boolean known =
+        field.getText().isBlank()
+            ? chosen != null && isBeforeOthers(chosen)
+            : close != null && isBeforeOthers(close);
+    if (searching && !moved && !known) {
       takes = true;
     } else {
-      run(list.getSelectionModel().getSelectedItem());
+      run(chosen);
     }
   }
 

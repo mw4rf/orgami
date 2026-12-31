@@ -23,6 +23,8 @@ final class MonthCell extends Region {
   private static final PseudoClass OUTSIDE = PseudoClass.getPseudoClass("outside");
   private static final PseudoClass CURSOR = PseudoClass.getPseudoClass("cursor");
   private static final PseudoClass OPENED = PseudoClass.getPseudoClass("opened");
+  private static final PseudoClass LAST_RIGHT = PseudoClass.getPseudoClass("last-right");
+  private static final PseudoClass LAST_BELOW = PseudoClass.getPseudoClass("last-below");
   private static final double GAP = 2;
 
   private final Messages messages;
@@ -82,6 +84,12 @@ final class MonthCell extends Region {
     name = texts.name();
     describe();
     requestLayout();
+  }
+
+  /** Says beside which edges another day would be, and is not shown: they get a line. */
+  void markEdges(boolean right, boolean below) {
+    pseudoClassStateChanged(LAST_RIGHT, right);
+    pseudoClassStateChanged(LAST_BELOW, below);
   }
 
   /** Marks the day whose band is under its week. */

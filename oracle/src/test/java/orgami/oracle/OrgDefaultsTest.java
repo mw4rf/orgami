@@ -16,6 +16,10 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.ArchivePreferences;
+import orgami.engine.preferences.ClockPreferences;
+import orgami.engine.preferences.DatePreferences;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.preferences.FormatPreferences;
 import orgami.engine.preferences.HabitPreferences;
 import orgami.engine.preferences.LogMode;
@@ -26,6 +30,7 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
 import orgami.engine.preferences.ProjectPreferences;
+import orgami.engine.preferences.RefilePreferences;
 import orgami.engine.preferences.TagPreferences;
 import orgami.engine.preferences.TodoPreferences;
 import orgami.oracle.LispReader.Symbol;
@@ -57,8 +62,21 @@ class OrgDefaultsTest {
               "nil means no agenda; without areas, orgami takes every file of the workspace",
           "org-duration-format",
               "orgami shows hours, which it always did; Org turns them into days",
+          "org-refile-use-outline-path",
+              "nil gives the title alone; the list of orgami says where a heading is",
           "org-id-method", "no preference: identifiers are always UUIDs",
-          "org-agenda-custom-commands", "the built-in views come with M2-T09");
+          "org-agenda-custom-commands", "the built-in views come with M2-T09",
+          "org-agenda-show-inherited-tags",
+              "Org shows them; the rows of orgami have the tags of the entry unless lists.tags says"
+                  + " otherwise",
+          "org-agenda-sorting-strategy",
+              "a list of orgami is in the order of the files unless lists.default_sort says"
+                  + " otherwise",
+          "org-link-file-path-type",
+              "adaptive writes a file outside the folder whole; orgami keeps every path relative,"
+                  + " so that a workspace can be moved",
+          "org-mouse-1-follows-link",
+              "a delay for a long click; in orgami a click places the caret, unless asked");
 
   @Test
   void builtInDefaultsAreThoseOfOrg() throws IOException {
@@ -127,7 +145,18 @@ class OrgDefaultsTest {
           case ClockDrawer.SameAsLog _ -> new Symbol("t");
           case ClockDrawer.Body _ -> nil;
           case ClockDrawer.Named(String drawer) -> drawer;
+          case ClockDrawer.FromLine(int lines) -> (long) lines;
         });
+    org.put("org-log-refile", logging(log.refile()));
+    org.put("org-log-note-clock-out", flag(log.clockOutNote()));
+    org.put("org-log-done-with-time", flag(log.doneWithTime()));
+    org.put("org-closed-keep-when-no-todo", flag(log.keepClosed()));
+
+    ClockPreferences clock = preferences.clock();
+    org.put("org-clock-out-remove-zero-time-clocks", flag(clock.removeZero()));
+    org.put("org-clock-rounding-minutes", (long) clock.roundingMinutes());
+    org.put("org-clock-out-when-done", flag(clock.outWhenDone()));
+    org.put("org-checkbox-hierarchical-statistics", flag(preferences.checkboxes().hierarchical()));
 
     FormatPreferences format = preferences.format();
     org.put("org-property-format", format.propertyFormat());
@@ -148,7 +177,18 @@ class OrgDefaultsTest {
         LispReader.read("((heading . auto) (plain-list-item . auto))"));
 
     org.put("org-id-link-to-org-use-id", flag(preferences.ids().linkWithId()));
+    EditorPreferences editor = preferences.editor();
+    org.put("org-return-follows-link", flag(editor.returnFollowsLink()));
+    org.put("org-image-actual-width", flag(editor.imageWidth() == 0));
+    org.put("org-cycle-hide-drawer-startup", flag(editor.foldDrawers()));
+    org.put("org-cycle-hide-block-startup", flag(editor.foldBlocks()));
+    org.put("org-src-fontify-natively", flag(editor.highlightCode()));
+    org.put("org-fontify-done-headline", flag(editor.fadeDoneHeadlines()));
     org.put("org-startup-folded", new Symbol(preferences.startup().folded().word()));
+    org.put("org-read-date-prefer-future", flag(preferences.dates().preferFuture()));
+    org.put(
+        "org-agenda-timegrid-use-ampm",
+        flag(preferences.dates().clock() == DatePreferences.Clock.HOURS_12));
     org.put("org-global-properties", list(preferences.properties()));
     org.put("org-use-property-inheritance", list(preferences.properties()));
 
@@ -170,6 +210,8 @@ class OrgDefaultsTest {
     org.put(
         "org-enforce-todo-checkbox-dependencies",
         flag(preferences.todo().enforceCheckboxDependencies()));
+    assertEquals(new TodoPreferences.RepeatToState.First(), preferences.todo().repeatToState());
+    org.put("org-todo-repeat-to-state", nil);
     assertEquals(AgendaPreferences.DimBlocked.DIM, agenda.dimBlocked());
     org.put("org-agenda-dim-blocked-tasks", new Symbol("t"));
 
@@ -186,7 +228,29 @@ class OrgDefaultsTest {
 
     org.put("org-capture-templates", list(preferences.capture().templates()));
     org.put("org-refile-targets", list(preferences.refile().targets()));
-    org.put("org-archive-location", preferences.archive().location());
+    org.put(
+        "org-reverse-note-order",
+        flag(preferences.refile().position() == RefilePreferences.Position.FIRST_CHILD));
+    assertTrue(preferences.refile().doneHeadings());
+    org.put("org-refile-target-verify-function", nil);
+
+    ArchivePreferences archive = preferences.archive();
+    org.put("org-archive-location", archive.location());
+    org.put(
+        "org-archive-save-context-info",
+        archive.context().stream().map(one -> new Symbol(one.word())).toList());
+    org.put("org-archive-mark-done", flag(archive.markDone()));
+    org.put(
+        "org-archive-subtree-add-inherited-tags",
+        switch (archive.inheritedTags()) {
+          case NEVER -> nil;
+          case IN_SAME_FILE -> new Symbol("infile");
+          case ALWAYS -> new Symbol("t");
+        });
+    org.put("org-archive-reversed-order", flag(archive.newestFirst()));
+    // The text itself is in the cases, such as archive-new-file.
+    assertTrue(archive.fileHeader());
+    org.put("org-archive-file-header-format", "\nArchived entries from file %s\n\n");
     return org;
   }
 
