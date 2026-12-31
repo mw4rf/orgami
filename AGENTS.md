@@ -52,6 +52,14 @@ is a directory of Emacs Org-mode files. It is written in Java with JavaFX.
    started with `--batch` only. Interface work is judged on headless tests and on the images
    that `orgami.app.testing.Snapshots` renders off screen. Whatever needs a visible window is
    prepared, then left to the owner and listed in the report.
+9. **Work is finished only on `master`, merged and pushed** (owner, 2026-12-31). A task, a
+   milestone or any change that was asked for is not done while it sits on a task branch, an
+   integration branch or a worktree, or on a local `master` that `origin` does not have. The
+   lead always carries the work to the end without being asked: merge every accepted branch,
+   bring `master` in if it moved, pass the gate (`./og check`), move `master` to the result,
+   and push it to `origin`. A report never calls work finished before that push has
+   succeeded; if the push cannot be made (it signs through the owner's password manager),
+   the report says first that the work is not finished, and how many commits wait.
 
 ## 3. Roles (DEC-015)
 
@@ -147,6 +155,8 @@ A task is done when the lead has verified that:
 3. the suites named in the task (`oracle`, `fuzz`, UI tests) pass;
 4. documentation in `plan/` reflects the result;
 5. the milestone's task table is updated (status and commit).
+6. the result is merged into `master` and `master` is pushed to `origin` (rule 9): until
+   then the task is not done, whatever its branch holds.
 
 A milestone is done when its exit criteria and its demo scenario pass on the packaged
 application, not only from the IDE.

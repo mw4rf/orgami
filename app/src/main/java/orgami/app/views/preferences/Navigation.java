@@ -120,7 +120,7 @@ final class Navigation {
     HBox.setHgrow(field, Priority.ALWAYS);
     clear.getStyleClass().addAll("icon-button", "preference-search-clear");
     // Else it is that of a text, which it has not, and is not the same each time.
-    clear.setMinHeight(Region.USE_PREF_SIZE);
+    clear.setMinHeight(Button.USE_PREF_SIZE);
     clear.setTooltip(new Tooltip(messages.text("preferences.search.clear")));
     clear.setAccessibleText(messages.text("preferences.search.clear"));
     clear.visibleProperty().bind(field.textProperty().isNotEmpty());
@@ -147,7 +147,7 @@ final class Navigation {
     widen.run();
 
     changedOnly.getStyleClass().add("icon-button");
-    changedOnly.setMinHeight(Region.USE_PREF_SIZE);
+    changedOnly.setMinHeight(ToggleButton.USE_PREF_SIZE);
     changedOnly.setTooltip(new Tooltip(messages.text("preferences.changed-only")));
     changedOnly.setAccessibleText(messages.text("preferences.changed-only"));
     changedOnly.selectedProperty().addListener((_, _, on) -> listener.changedOnlyChanged(on));
