@@ -524,6 +524,10 @@ class PageChangesTest {
     HeadlessFx.run(() -> marks().foldedProperty().set(true));
     settle();
     audit(audit, "changes of a version");
+    // Where lines that are new and lines that changed are in sight together.
+    HeadlessFx.run(() -> reader().goToChange(lineNow("** TODO Choose")));
+    settle();
+    audit(audit, "changes of a version");
     run(CommandId.SHOW_CHANGES_SINCE);
     since(1, "3 changes");
     audit(audit, "changes since");
