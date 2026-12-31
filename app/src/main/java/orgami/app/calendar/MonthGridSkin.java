@@ -809,7 +809,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     } else if (firstClick.isPresent() && !firstClick.equals(emptyPlace(event))) {
       event.consume();
       if (event.getEventType() == MouseEvent.MOUSE_CLICKED && event.getClickCount() == 2) {
-        getSkinnable().create(firstClick.get());
+        create(firstClick.get());
       }
     }
   }
@@ -914,16 +914,23 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       return;
     }
     EntryChip chip = ancestor(event, EntryChip.class);
-    if (chip != null && event.getClickCount() == chip.item().clicks()) {
+    if (chip != null && event.getClickCount() == chip.item().clicks(model.look().gestures())) {
       getSkinnable().emit(chip.item().open());
     } else if (ancestor(event, MoreMark.class) != null) {
       showAll(ancestor(event, MonthCell.class));
     } else if (chip == null
         && event.getClickCount() == 2
         && ancestor(event, MonthCell.class) instanceof MonthCell cell) {
-      getSkinnable().create(cell.day().date());
+      create(cell.day().date());
     } else if (event.getClickCount() == 1) {
       emptyPlace(event).ifPresent(this::chosen);
+    }
+  }
+
+  /** What a double-click on an empty place of a day does. */
+  private void create(LocalDate day) {
+    if (model.look().gestures().doubleClickCreates()) {
+      getSkinnable().create(day);
     }
   }
 

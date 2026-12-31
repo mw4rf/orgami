@@ -86,7 +86,8 @@ public final class SystemEventItems {
             .map(day -> new MonthDay(day.date(), among(day.items(), day.date(), false, words)))
             .toList(),
         model.rows(),
-        model.today());
+        model.today(),
+        model.look());
   }
 
   /** A day that has events only is there too. */
@@ -113,7 +114,8 @@ public final class SystemEventItems {
                 new TimelineDay(day.getKey(), among(day.getValue(), day.getKey(), true, words)))
             .toList(),
         model.rows(),
-        model.today());
+        model.today(),
+        model.gestures());
   }
 
   private static SystemEvent eventOf(GridItem item) {

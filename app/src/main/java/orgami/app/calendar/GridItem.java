@@ -11,6 +11,7 @@ import orgami.app.model.RowIntent;
 import orgami.app.platform.SystemEvent;
 import orgami.app.theme.Tint;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.CalendarGestures;
 import orgami.engine.view.AgendaItem;
 
 /**
@@ -132,9 +133,9 @@ public final class GridItem {
     return event != null ? new RowIntent.ShowEvent(event) : new RowIntent.ShowMenu(row);
   }
 
-  /** How many clicks open it. */
-  int clicks() {
-    return event != null ? 1 : 2;
+  /** How many clicks open it. An event is only shown, which one click always does. */
+  int clicks(CalendarGestures gestures) {
+    return event != null || gestures.openWith() == CalendarGestures.OpenWith.CLICK ? 1 : 2;
   }
 
   /** Returns what the same item is in a model made later; nothing if the entry is gone. */

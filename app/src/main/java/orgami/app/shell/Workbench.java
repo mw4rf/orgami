@@ -1435,7 +1435,12 @@ public final class Workbench {
     keepCalendarInFrame();
     Period.Kind kind = calendar.kind();
     boolean panel = tabs && (kind == Period.Kind.DAY || kind == Period.Kind.WEEK);
-    calendar.setByLines(tabs);
+    calendar.setByLines(
+        switch (state.preferences().calendar().week().style()) {
+          case LAYOUT -> tabs;
+          case COLUMNS -> false;
+          case LINES -> true;
+        });
     calendar.grid().dayNamedAboveProperty().set(tabs);
     calendar.month().setOnOpenDay(tabs ? this::openBand : null);
     calendar.show(filter, state, window.closedEntriesProperty().get());

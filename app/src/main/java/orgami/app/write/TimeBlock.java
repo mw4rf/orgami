@@ -7,6 +7,7 @@ import orgami.app.write.DateChanges.Plan;
 import orgami.app.write.DateChanges.Remark;
 import orgami.app.write.DateDraft.Times;
 import orgami.app.write.DateDraft.Wanted;
+import orgami.engine.preferences.Preferences;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.tree.PlanningKeyword;
 
@@ -30,11 +31,18 @@ public record TimeBlock(LocalDate day, Optional<ClockTime> start) {
     Objects.requireNonNull(start);
   }
 
+  /** Returns the minutes that the preferences give to what has no range, 0 for no end. */
+  public static int addedMinutes(Preferences preferences) {
+    return preferences.calendar().gestures().dropAddsEnd()
+        ? preferences.agenda().defaultEventMinutes()
+        : 0;
+  }
+
   /**
    * Returns the times that an entry has there. A range keeps its length, and starts earlier if Org
    * could not write its end. What has no range gets one, which ends with the day at the latest.
    *
-   * @param defaultLength the minutes of what has no range
+   * @param defaultLength the minutes given to what has no range; with 0, it has no end
    * @return nothing for an entry without a time that gets none
    */
   public Optional<Times> times(SelectedEntry entry, int defaultLength) {
@@ -49,6 +57,9 @@ public record TimeBlock(LocalDate day, Optional<ClockTime> start) {
     int length =
         old.flatMap(times -> times.end().map(end -> end.toMinutes() - times.start().toMinutes()))
             .orElse(0);
+    if (length <= 0 && defaultLength == 0) {
+      return Optional.of(new Times(clock(from), Optional.empty()));
+    }
     if (length <= 0) {
       return Optional.of(times(from, Math.min(from + defaultLength, DAY_MINUTES)));
     }

@@ -137,6 +137,21 @@ workspace.roots = [" "]             | 1:20: workspace.roots[0]: expected a text 
 agenda.default_span = 0             | 1:23: agenda.default_span: expected a whole number, at least 1, found 0
 view = [{ name = "V", block = [{ agenda = 0 }] }] | 1:43: view[0].block[0].agenda: expected a whole number, at least 1, found 0
 view = [{ name = "V", block = [{ agenda = true }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found true
+calendar.default_view = "x"         | 1:25: calendar.default_view: expected "day", "days", "week", "month", "year" or "list", found the text "x"
+calendar.days_count = 7             | 1:23: calendar.days_count: expected a whole number from 2 to 6, found 7
+calendar.plan_query = " "           | 1:23: calendar.plan_query: expected a text that is not empty, found the text " "
+calendar.hidden_calendars = [""]    | 1:30: calendar.hidden_calendars[0]: expected a text that is not empty, found the text ""
+calendar.hours.lane_lines = 0       | 1:29: calendar.hours.lane_lines: expected a whole number from 1 to 20, found 0
+calendar.hours.max_columns = 9      | 1:30: calendar.hours.max_columns: expected a whole number from 1 to 8, found 9
+calendar.list.days = 6              | 1:22: calendar.list.days: expected a whole number from 7 to 365, found 6
+calendar.year.steps = 3             | 1:23: calendar.year.steps: expected an array, found 3
+calendar.year.steps = [1, 2, 4]     | 1:23: calendar.year.steps: expected 4 whole numbers from 1 on, each greater than the one before
+calendar.year.steps = [1, 2, 2, 7]  | 1:23: calendar.year.steps: expected 4 whole numbers from 1 on, each greater than the one before
+calendar.year.steps = [0, 2, 4, 7]  | 1:23: calendar.year.steps: expected 4 whole numbers from 1 on, each greater than the one before
+calendar.year.steps = [1, 2, 4, "x"] | 1:23: calendar.year.steps: expected 4 whole numbers from 1 on, each greater than the one before
+calendar.entries.show = ["tag"]     | 1:26: calendar.entries.show[0]: expected "time" or "keyword", found the text "tag"
+calendar.gestures.drag_step_minutes = 7 | 1:39: calendar.gestures.drag_step_minutes: expected 5, 10, 15, 20, 30 or 60, found 7
+calendar.gestures.fine_step_minutes = "5" | 1:39: calendar.gestures.fine_step_minutes: expected 1, 5, 10 or 15, found the text "5"
 agenda.log_mode = "closed"          | 1:19: agenda.log_mode: expected an array, found the text "closed"
 agenda.diary_date_style = "french"  | 1:27: agenda.diary_date_style: expected "american", "european" or "iso", found the text "french"
 [[agenda.holiday]]/name = "H"       | 1:1: agenda.holiday[0]: expected exactly one of date, float and easter

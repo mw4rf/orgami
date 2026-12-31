@@ -254,6 +254,54 @@ include_holidays = true
 system_events = true
 system_calendars = ["Garden club", "Été"]
 ics = ["~/calendars", "work.ics"]
+hidden_calendars = ["Birthdays"]
+all_day_events = false
+events_in_lists = false
+default_view = "month"
+reopen_at = "last"
+days_count = 4
+plan_query = "todo:NEXT and sched:none"
+note_line = false
+
+[calendar.hours]
+open_at = "now"
+shade_outside = false
+show_now = false
+lane_lines = 6
+deadlines = "with-all-day"
+max_columns = 3
+
+[calendar.week]
+style = "lines"
+starts_on = "today"
+
+[calendar.month]
+week_numbers = false
+weeks = "needed"
+show_end_time = true
+other_months = "hidden"
+click_opens_day = false
+
+[calendar.list]
+empty_days = true
+days = 30
+
+[calendar.year]
+steps = [1, 3, 6, 10]
+click_opens = "week"
+
+[calendar.entries]
+done_look = "strike"
+show = ["keyword"]
+
+[calendar.gestures]
+drag_step_minutes = 30
+fine_step_minutes = 10
+drag_entries = false
+open_with = "click"
+double_click_creates = false
+new_entry_with_end = true
+drop_adds_end = false
 
 [safety]
 backup_keep_days = 1

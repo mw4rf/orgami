@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
@@ -87,6 +88,37 @@ final class TableReader {
                 ? Optional.of(number.intValue())
                 : this.<Integer>mismatch(path.key(key), node, expected))
         .orElse(fallback);
+  }
+
+  /** Reads a whole number that is one of a few. */
+  int oneOf(String key, int fallback, List<Integer> numbers) {
+    return node(key)
+        .flatMap(node ->
+            numbers.stream()
+                .filter(number -> node.plain() instanceof Long found && found == number.longValue())
+                .findFirst()
+                .or(() -> mismatch(path.key(key), node, Phrase.of(Kind.ONE_OF, numbers))))
+        .orElse(fallback);
+  }
+
+  /** Reads a list of whole numbers that a rule accepts as a whole. */
+  List<Integer> wholes(
+      String key, List<Integer> fallback, Predicate<List<Integer>> rule, Phrase expected) {
+    Optional<Map<PreferencePath, TomlNode>> items = items(key);
+    if (items.isEmpty()) {
+      return fallback;
+    }
+    List<Integer> numbers = new ArrayList<>();
+    for (TomlNode item : items.get().values()) {
+      if (item.plain() instanceof Long number && number == number.intValue()) {
+        numbers.add(number.intValue());
+      }
+    }
+    if (numbers.size() == items.get().size() && rule.test(numbers)) {
+      return numbers;
+    }
+    error(key, Phrase.of(Kind.EXPECTED, expected));
+    return fallback;
   }
 
   /** Reads a whole number that the table must have; {@code min} after an error. */

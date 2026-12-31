@@ -97,7 +97,7 @@ public record MonthGridRequest(
       items.get(i).sort(Comparator.comparing(GridItem::reason, CalendarItems.ORDER));
       days.add(new MonthDay(first.plusDays(i), items.get(i)));
     }
-    return new MonthGridModel(month, days, list, today);
+    return new MonthGridModel(month, days, list, today, MonthGridModel.Look.of(preferences));
   }
 
   /** Describes the period only. */

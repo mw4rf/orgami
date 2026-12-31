@@ -93,7 +93,8 @@ public record TimelineRequest(
         period,
         days.entrySet().stream().map(day -> new TimelineDay(day.getKey(), day.getValue())).toList(),
         list,
-        today);
+        today,
+        preferences.calendar().gestures());
   }
 
   /** Describes the period only. */

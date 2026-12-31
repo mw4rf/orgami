@@ -82,6 +82,7 @@ final class DayColumn extends VBox {
   private final List<EntryNode> nodes = new ArrayList<>();
   private final NowLine now = new NowLine();
   private DayLines lines;
+  private boolean showsNow = true;
   private int selected = -1;
 
   /** Whether the next minute is waited for. */
@@ -250,15 +251,24 @@ final class DayColumn extends VBox {
 
   // --- The line of now -------------------------------------------------------
 
+  /** Has a line of now, or none. */
+  void setShowsNow(boolean value) {
+    if (showsNow != value) {
+      showsNow = value;
+      placeNow();
+    }
+  }
+
   /** Puts the line of now between what has started and what has not. */
   private void placeNow() {
     LocalDateTime time = clock.get();
-    boolean there =
+    boolean today =
         lines != null && lines.day().equals(time.toLocalDate()) && !lines.timed().isEmpty();
     int minute = DayLines.minute(time.toLocalTime());
     for (EntryNode node : nodes) {
-      node.underWay(there && node.line.isUnderWay(minute));
+      node.underWay(today && node.line.isUnderWay(minute));
     }
+    boolean there = today && showsNow;
     int place = 0;
     if (there) {
       while (place < lines.timed().size()

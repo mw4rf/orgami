@@ -18,7 +18,6 @@ import orgami.app.model.ViewRows;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
-import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.AgendaSource;
@@ -109,17 +108,12 @@ public record TimeGridRequest(
     // Without groups and titles, there is a line for each row of the result, in the same order.
     AgendaList list = new ViewRows(preferences, messages, today).of(result);
     List<AgendaItem> reasons = CalendarItems.reasons(result);
-    AgendaPreferences hours = preferences.agenda();
-    Sorter sorter = new Sorter(messages, colors, hours.defaultEventMinutes(), reasons);
+    Sorter sorter =
+        new Sorter(messages, colors, preferences.agenda().defaultEventMinutes(), reasons);
     for (int i = 0; i < reasons.size(); i++) {
       sorter.add(i, (EntryRow) list.items().get(i));
     }
-    return new TimeGridModel(
-        sorter.days(),
-        list,
-        new TimeGridModel.Hours(
-            hours.dayStartHour(), hours.dayEndHour(), hours.defaultEventMinutes()),
-        today);
+    return new TimeGridModel(sorter.days(), list, TimeGridModel.Hours.of(preferences), today);
   }
 
   /** Describes the period only. */

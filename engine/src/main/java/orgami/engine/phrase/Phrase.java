@@ -97,6 +97,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     WHOLE_NUMBER("a whole number"),
     WHOLE_NUMBER_FROM("a whole number, at least {0}"),
     WHOLE_NUMBER_BETWEEN("a whole number from {0} to {1}"),
+    RISING_NUMBERS("{0} whole numbers from 1 on, each greater than the one before"),
     POSITIVE_NUMBER("a number greater than 0"),
     TEXT("a text"),
     TEXT_NOT_EMPTY("a text that is not empty"),

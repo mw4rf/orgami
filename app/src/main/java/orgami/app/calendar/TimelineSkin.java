@@ -532,7 +532,7 @@ final class TimelineSkin extends SkinBase<TimelineView> {
     if (event.getButton() == MouseButton.PRIMARY
         && event.isStillSincePress()
         && target(event).orElse(null) instanceof TimelineEntry entry
-        && event.getClickCount() == entry.item().clicks()) {
+        && event.getClickCount() == entry.item().clicks(model.gestures())) {
       getSkinnable().emit(entry.item().open());
     }
   }

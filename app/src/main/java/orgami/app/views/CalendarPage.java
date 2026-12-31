@@ -1,5 +1,6 @@
 package orgami.app.views;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Year;
@@ -174,7 +175,7 @@ public final class CalendarPage {
             rows.size() == 1
                 ? EntryColors.of(state.preferences()).of(rows.getFirst().entry())
                 : Tint.NEUTRAL,
-            state.preferences().agenda().defaultEventMinutes());
+            TimeBlock.addedMinutes(state.preferences()));
     Optional<HoursView> hours = hoursInSight();
     if (hours.isPresent()) {
       Point2D at = node(hours.get()).sceneToLocal(sceneX, sceneY);
@@ -422,7 +423,7 @@ public final class CalendarPage {
     this.state = state;
     this.closed = closed;
     if (period.kind() == Kind.WEEK) {
-      period = Period.of(Kind.WEEK, date, state.preferences().agenda().weekStart());
+      period = Period.of(Kind.WEEK, date, weekStart(state));
     }
     Period wanted = period;
     EntryColors colors = EntryColors.of(state.preferences());
@@ -489,6 +490,13 @@ public final class CalendarPage {
         }
       }
     }
+  }
+
+  private static DayOfWeek weekStart(SessionState state) {
+    return switch (state.preferences().calendar().week().startsOn()) {
+      case WEEK_START -> state.preferences().agenda().weekStart();
+      case TODAY -> state.today().getDayOfWeek();
+    };
   }
 
   /** Sets where the events of the calendar of the system come from. */

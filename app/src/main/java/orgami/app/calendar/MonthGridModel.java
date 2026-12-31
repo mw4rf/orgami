@@ -7,6 +7,9 @@ import java.time.temporal.IsoFields;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import orgami.app.model.AgendaList;
+import orgami.engine.preferences.CalendarGestures;
+import orgami.engine.preferences.CalendarMonth;
+import orgami.engine.preferences.Preferences;
 
 /**
  * What a month shows. Immutable, and made in the background by a {@link MonthGridRequest}.
@@ -15,9 +18,19 @@ import orgami.app.model.AgendaList;
  *     model is there
  * @param rows every entry of the days, for {@link orgami.app.model.EntryMatches#between}
  * @param today the day that is marked as such
+ * @param look the preferences that say how the month looks, and what the mouse does there
  */
 public record MonthGridModel(
-    YearMonth month, List<MonthDay> days, AgendaList rows, LocalDate today) {
+    YearMonth month, List<MonthDay> days, AgendaList rows, LocalDate today, Look look) {
+  /** The preferences of a month. */
+  public record Look(CalendarMonth month, CalendarGestures gestures) {
+    static final Look DEFAULTS = new Look(CalendarMonth.DEFAULTS, CalendarGestures.DEFAULTS);
+
+    static Look of(Preferences preferences) {
+      return new Look(preferences.calendar().month(), preferences.calendar().gestures());
+    }
+  }
+
   /** Always, so that a week has the same height in every month. */
   public static final int WEEKS = 6;
 
@@ -28,6 +41,11 @@ public record MonthGridModel(
 
   public MonthGridModel {
     days = List.copyOf(days);
+  }
+
+  /** A month that looks as the preferences have it by default. */
+  public MonthGridModel(YearMonth month, List<MonthDay> days, AgendaList rows, LocalDate today) {
+    this(month, days, rows, today, Look.DEFAULTS);
   }
 
   /** Returns the place of a day, or -1. */

@@ -30,7 +30,7 @@ final class ModelDigest {
   static String of(TimeGridModel model) {
     return digest(
         Stream.concat(
-            Stream.of(model.hours() + " " + model.today() + rows(model.rows().items())),
+            Stream.of(hours(model.hours()) + " " + model.today() + rows(model.rows().items())),
             model.days().stream()
                 .flatMap(day ->
                     Stream.of(
@@ -43,6 +43,12 @@ final class ModelDigest {
                                 .map(item ->
                                     item.start() + " " + item.end() + " " + text(item.key())))
                         .flatMap(lines -> lines))));
+  }
+
+  /** The preferences of the look, which came later, are no part of the digests. */
+  private static String hours(TimeGridModel.Hours hours) {
+    return "Hours[start=%d, end=%d, defaultLength=%d]"
+        .formatted(hours.start(), hours.end(), hours.defaultLength());
   }
 
   static String of(YearModel model) {
