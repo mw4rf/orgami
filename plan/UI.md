@@ -339,6 +339,15 @@ and the one above disagree, this one holds.
     is open; on today it is folded until something is in it.
   - A user's own parts: `[[ui.journal.section]]` gives a name and a query; it is listed
     on today, or on every day if it says so.
+  As built (M14-T08): the column is at least 18 times the size of the text wide. Folds
+  are kept by part (`[journal] parts` of `state.toml`); Done is folded at first, except
+  on a past day, which is remembered apart. Up and Down walk the lines across the open
+  parts; Left goes to the head of the part, where Left and Right fold and unfold and Up
+  and Down go to the other heads. The note of the day stays while lines are selected;
+  Enter or a double click opens the page of a line in its place, and "Note of the day"
+  above it, or Escape, comes back. The changes of state and the words of a note stand
+  under the title of their line, not at its right. A query that cannot be evaluated is
+  said under the count.
 - **A line** has its mark (the box or the ring of the page), its title, under it in
   italics its place (`ui.journal.line_detail`), and at its right the sign of why it is
   there: a flag and the days for a deadline, the days for what is late, the part of a
@@ -369,6 +378,18 @@ and the one above disagree, this one holds.
   the note is **Add an entry…**: a field whose text is added to the note of the day shown
   by the pattern `notes.daily.entry` (the command Add to the Note of the Day…); a keyword
   typed first makes it a task.
+  As built (M14-T11): the list is under the caret and the text keeps the keyboard; Up,
+  Down, Enter, Tab and Escape are the list's while it is open; there is none in a block,
+  in code, in a comment, in a property drawer or in a link that is complete. A day in
+  whole words or in figures comes before the notes; a word only begun gives two days at
+  most, after them. A link that needs an identifier in the file being written saves the
+  text first, as Insert Link and Link to Note now do. The bar stands in the margin above
+  the page and moves nothing; a click leaves the caret in the text and `Ctrl-Tab` reaches
+  it. Its commands: Make a Task (`make-task`), Make a Box (`make-checkbox`: an item with
+  an empty box of a plain line, the box of an item that has none, the check of one that
+  has), Heading, List (`toggle-item`, the bytes of `org-toggle-item`; on a blank line it
+  starts an item, where Emacs does nothing), Insert Link, Insert Date, Insert Time
+  (`insert-time`). None has a shortcut.
 - **Under the note**: **Linked to this day** lists the entries and files that link to the
   note of the day, the entries elsewhere whose text names the day by an inactive date
   (`[2027-02-03 Wed]`), and what mentions the note by its name (`ui.journal.linked`);
