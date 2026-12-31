@@ -296,6 +296,14 @@ and the one above disagree, this one holds.
   popover, with the same marks, to go to any day; Go to Date… asks for a day in words or
   figures. A line of the column dragged onto a cell is given that day (the write of
   Schedule). Back and Forward (Previous and Next Place) walk the days that were shown.
+  As built (M14-T13): the marks of the row and of the popover follow the filter and the
+  choice of counting closed entries, as those of the sidebar do; `ui.sidebar.month_marks`
+  governs the month of the sidebar only. There is no mark of a note when daily notes are
+  off. A day chosen in the popover closes it and is shown; Escape gives the keyboard back
+  to the button. Go to Date… (`go-to-date`, on every page once a folder is open) says in
+  words the day that it understood before Enter, and refuses in place what it cannot read
+  or a date with a time; Show the Small Month (`show-small-month`) is of the Journal.
+  Neither has a shortcut. The choice of level takes no room while there is one level.
 - **The column of the day**, at the left, a third. The number of the day, the weekday,
   the month and year; under them the count of the tasks of the day that are done and in
   all, and the time clocked that day. Then the **parts**, in the order of
