@@ -108,13 +108,13 @@ class SettingSearchTest {
             .filter(setting -> setting.key().equals("log.into_drawer"))
             .findFirst()
             .orElseThrow();
-    assertTrue(explained.explanation(messages).orElseThrow().contains("usual name"));
+    assertTrue(explained.explanation(messages).orElseThrow().contains("stays folded"));
     Hit found =
-        find(Language.ENGLISH, "usual name").stream()
+        find(Language.ENGLISH, "stays folded").stream()
             .filter(hit -> hit.setting().equals(explained))
             .findFirst()
             .orElseThrow();
-    assertTrue(found.excerpt().orElseThrow().text().contains("usual name"));
+    assertTrue(found.excerpt().orElseThrow().text().contains("stays folded"));
     // What is in sight already is not said again.
     assertTrue(find(Language.ENGLISH, "org-log-into-drawer").getFirst().excerpt().isEmpty());
   }
