@@ -10,17 +10,16 @@ import orgami.orgcore.tree.PlanningKeyword;
 import orgami.orgcore.tree.PlanningLine;
 
 /**
- * How the state of a heading is drawn on a page to read and in one that is written: as the mark of
- * a line of a day, a ring for a task that is planned at a time and a box for another one.
+ * How the state of a task is drawn, in the lines of a day and at the headings of a page: a ring for
+ * a task that is planned at a time and a box for another one, with a check once it is done.
  */
 public final class TaskMark {
   private TaskMark() {}
 
   /** Draws a mark in a state, in place of what it had. */
   public static void draw(StackPane mark, boolean round, boolean done) {
-    mark.getStyleClass()
-        .removeAll("page-task", "day-mark", "day-mark-box", "day-mark-round", "day-mark-done");
-    mark.getStyleClass().addAll("page-task", "day-mark", round ? "day-mark-round" : "day-mark-box");
+    mark.getStyleClass().removeAll("day-mark", "day-mark-box", "day-mark-round", "day-mark-done");
+    mark.getStyleClass().addAll("day-mark", round ? "day-mark-round" : "day-mark-box");
     if (done) {
       mark.getStyleClass().add("day-mark-done");
       mark.getChildren().setAll(Icon.CHECK.node());

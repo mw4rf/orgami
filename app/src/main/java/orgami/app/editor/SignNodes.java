@@ -139,6 +139,7 @@ final class SignNodes {
       task = null;
       if (sign instanceof LineFrame.Task(boolean done, boolean round, _)) {
         task = new Mark(sign, line, signs);
+        task.getStyleClass().add("page-task");
         TaskMark.draw(task, round, done);
         task.setManaged(false);
       }

@@ -358,6 +358,69 @@ class JournalNoteTest {
     assertTrue(pale().contains("Rain"));
   }
 
+  /** As in the other layouts, the first key is one of the normal mode, and it is not lost. */
+  @Test
+  void theFirstKeyOfVimIsForTheEditor() {
+    open("[editor]\nkeymap = \"vim\"\n", TEMPLATE);
+    goToDraft(1);
+    focusText();
+    write("iRain");
+    awaitEditor();
+    awaitText(day(3), "Rain");
+    assertEquals("#+title: Day 2026-12-03\n* Morning\n\nRain", files.read(day(3)).stripTrailing());
+  }
+
+  /** The pale page, the field and what names the day are one below the other. */
+  @Test
+  void whatNamesADayWithoutANoteIsUnderItsPalePage() {
+    nameThursday();
+    open("", TEMPLATE);
+    goToDraft(1);
+    awaitUnder();
+    double text = bottom(scene.lookup(".page-caret"));
+    double field = bottom(field());
+    double list = bottom(scene.lookup(".under-note-name"));
+    assertTrue(text < field && field < list, text + ", " + field + ", " + list);
+    focusText();
+    write("Rain");
+    awaitEditor();
+    awaitText(day(3), "Rain");
+    awaitUnder();
+    assertTrue(bottom(field()) < bottom(scene.lookup(".under-note-name")));
+  }
+
+  private void nameThursday() {
+    files.write(
+        "plan.org",
+        "#+title: Plan\nThe roof is lifted on [[file:days/2026-12-03.org][Thursday]].\n");
+    files.write("days/2025-12-03.org", "#+title: 2025-12-03\nThe first snow.\n");
+  }
+
+  private void awaitUnder() {
+    HeadlessFx.waitUntil(
+        "under", () -> page().under().isReady() && scene.lookup(".under-note-name") != null);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private static double bottom(Node node) {
+    return fx(() -> node.localToScene(node.getLayoutBounds()).getMaxY());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1000, ENGLISH", "760, FRENCH"})
+  void imagesOfWhatIsUnderThePalePage(int width, Language language) {
+    messages = Messages.load(language);
+    nameThursday();
+    preferences("", TEMPLATE);
+    open(width, 760);
+    goToDraft(1);
+    awaitUnder();
+    focusText();
+    Snapshots.save(
+        "journal-note-empty-under-" + width + "-" + language.name().toLowerCase(Locale.ROOT),
+        scene);
+  }
+
   /** A click, or a space alone, only gives the text to be written. */
   @Test
   void openingTheTextCreatesNothing() {

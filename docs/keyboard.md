@@ -292,7 +292,8 @@ read. It has these keys in each of them. In a day of the month, writing goes to 
 While you write, the keys are those of [the note editor](#the-note-editor). In a paragraph that is cut into
 lines in the file, Up, Down, Home and End go by the lines that you see. `Ctrl-A` and `Ctrl-E`, on a Mac or
 with the keys `"emacs"`, go by those of the file. With the keys `"vim"`, Escape goes back
-to the normal mode: leave the text with the pencil.
+to the normal mode: leave the text with the pencil. The first key on the pale page of a day without a note
+is a key of the normal mode too: `i` or `a`, then the text.
 
 At the top right of the page are buttons for a task, a box, a heading, a list item, a link, a date and the
 time. A click leaves the caret where it is. From the text, `Ctrl-Tab` goes to them, Tab and Shift-Tab from one

@@ -60,6 +60,7 @@ record PagePart(Kind kind, Node node, Node ringed, Runnable act) {
     TaskBox(boolean round, boolean done, String spoken, Runnable act) {
       this.done = done;
       this.act = act;
+      getStyleClass().add("page-task");
       TaskMark.draw(this, round, done);
       setPickOnBounds(true);
       setAccessibleRole(AccessibleRole.CHECK_BOX);
