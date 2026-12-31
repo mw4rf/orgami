@@ -1978,6 +1978,35 @@ class CalendarWindowTest {
         this::noteHeights);
   }
 
+  /**
+   * The text that an icon button does not show has a height that JavaFX rounds or not from one time
+   * to the next: the header moved all that is under it by a pixel.
+   */
+  @ParameterizedTest
+  @ValueSource(doubles = {11, 13, 14, 14.5, 16, 18.2, 20.8})
+  void anIconButtonIsAsHighAsItsIcon(double size) {
+    open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    on(() -> scene.getRoot().setStyle("-fx-font-size: " + size + "px"));
+    HeadlessFx.awaitLayout(scene);
+    for (String part : List.of(".window-header", ".month-header")) {
+      List<Button> buttons =
+          fx(() ->
+              all(scene.lookup(part))
+                  .filter(node -> node.getStyleClass().contains("icon-button"))
+                  .map(Button.class::cast)
+                  .toList());
+      assertFalse(buttons.isEmpty(), part);
+      for (Button button : buttons) {
+        Region icon = (Region) button.getGraphic();
+        double height =
+            fx(() ->
+                icon.prefHeight(-1) + button.getInsets().getTop() + button.getInsets().getBottom());
+        assertEquals(height, fx(() -> button.minHeight(-1)), part);
+        assertEquals(height, fx(() -> button.prefHeight(-1)), part);
+      }
+    }
+  }
+
   /** The heights that the parts of the line want, at least and at best: they make its own. */
   private String noteHeights() {
     return fx(() ->
@@ -1992,6 +2021,17 @@ class CalendarWindowTest {
                     + node.prefHeight(-1)
                     + (node instanceof Labeled label ? " of " + label.getFont().getSize() : ""))
             .collect(Collectors.joining(", ")));
+  }
+
+  /** The heights of what leaves the rest of the window to the calendar and its note. */
+  private String heightsAround() {
+    return fx(() ->
+        Stream.of(".menu-bar", ".window-header", ".day-note", ".status-bar")
+            .flatMap(part -> scene.getRoot().lookupAll(part).stream())
+            .map(Region.class::cast)
+            .filter(Node::isManaged)
+            .map(node -> " " + String.join(".", node.getStyleClass()) + " " + node.getHeight())
+            .collect(Collectors.joining()));
   }
 
   private void awaitNote(String line) {
@@ -2017,6 +2057,7 @@ class CalendarWindowTest {
         fx(() -> workbench.calendarNote().add().getAccessibleText()));
     Bounds before = fx(() -> calendar().node().getBoundsInParent());
     String parts = noteHeights();
+    String around = heightsAround();
     Snapshots.save("window-note-" + kind.word() + "-en", scene);
 
     // The day after, which is in another period or in this one.
@@ -2041,6 +2082,9 @@ class CalendarWindowTest {
               + noteHeights()
               + ", "
               + fx(() -> calendar().node().getBoundsInParent())
+              + around
+              + ", then"
+              + heightsAround()
               + "\n ";
         });
 

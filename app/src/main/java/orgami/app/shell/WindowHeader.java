@@ -341,6 +341,8 @@ final class WindowHeader extends HBox {
     Button button = new Button(command.title(), icon.node());
     button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
     button.getStyleClass().add("icon-button");
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    button.setMinHeight(Region.USE_PREF_SIZE);
     bind(button, command);
     return button;
   }
