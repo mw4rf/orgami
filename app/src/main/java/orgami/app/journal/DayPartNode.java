@@ -88,6 +88,28 @@ final class DayPartNode extends VBox {
     head.show(name, all.size());
   }
 
+  /**
+   * Shows something above the lines, in the place of some of them, which are counted all the same.
+   *
+   * @param size how many there are, events included
+   * @param instead stays where it is if it is there already, with the keyboard if it has it
+   * @param under the lines that are left
+   * @param entries all the entries
+   */
+  void showInstead(
+      String name, int size, Node instead, List<Node> under, List<DayLineNode> entries) {
+    lines = List.copyOf(entries);
+    List<Node> shown = body.getChildren();
+    if (!shown.isEmpty() && shown.getFirst() == instead) {
+      shown.subList(1, shown.size()).clear();
+      shown.addAll(under);
+    } else {
+      body.getChildren().setAll(instead);
+      shown.addAll(under);
+    }
+    head.show(name, size);
+  }
+
   boolean isOpen() {
     return open;
   }

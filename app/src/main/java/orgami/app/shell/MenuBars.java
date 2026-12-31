@@ -129,7 +129,8 @@ final class MenuBars {
             List.of(
                 CommandId.TOGGLE_CLOSED_ENTRIES,
                 CommandId.TOGGLE_ENTRIES_COLUMN,
-                CommandId.TOGGLE_SYSTEM_EVENTS),
+                CommandId.TOGGLE_SYSTEM_EVENTS,
+                CommandId.TOGGLE_JOURNAL_HOURS),
             List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
             List.of(CommandId.SHOW_REMINDERS),
             List.of(CommandId.SHOW_JOURNAL_DAY, CommandId.SHOW_JOURNAL_ALL),

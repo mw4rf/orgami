@@ -258,12 +258,16 @@ class StateFileTest {
     assertEquals(folded, open(NEVER).read());
     assertFalse(folded.journal().toString().contains("wait"));
 
-    WindowState all = with(new JournalChoices(Set.of("late"), "all"));
+    WindowState all = with(new JournalChoices(Set.of("late"), "all", true));
     save(all);
-    assertTrue(Files.readString(file()).contains("level = \"all\""));
+    String text = Files.readString(file());
+    assertTrue(text.contains("level = \"all\"") && text.contains("hours = true"), text);
     assertEquals(all, open(NEVER).read());
+    WindowState listed = with(new JournalChoices(Set.of("late"), "all", false));
+    save(listed);
+    assertEquals(listed, open(NEVER).read(), "a list again");
 
-    write("[journal]\nparts = 3\nlevel = 4\n");
+    write("[journal]\nparts = 3\nlevel = 4\nhours = \"yes\"\n");
     assertEquals(JournalChoices.NONE, open(NEVER).read().journal());
   }
 

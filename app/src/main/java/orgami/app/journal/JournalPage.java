@@ -33,6 +33,7 @@ import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
@@ -40,6 +41,7 @@ import orgami.app.theme.Icon;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.journal.DayJournal.EarlierTask;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -148,6 +150,9 @@ public final class JournalPage extends Region implements PaneHost {
   private final WeekRow week;
   private final DayMarker marker;
   private final DayColumn column;
+  private final DayHours hours;
+  private final ReadOnlyBooleanWrapper hasSchedule =
+      new ReadOnlyBooleanWrapper(this, "hasSchedule");
   private final PartFolds folds;
   private final Region line = new Region();
   private final PagePane pane;
@@ -256,12 +261,14 @@ public final class JournalPage extends Region implements PaneHost {
               unmarked = true;
               LOG.error("The marks of a week could not be found: {0}", LogValue.type(failure));
             });
+    hours = new DayHours(background, messages, clock, new HoursOwner());
     this.folds = new PartFolds(folds);
     column =
         new DayColumn(
             messages,
             clock,
             this.folds,
+            hours,
             new DayColumn.Requests() {
               @Override
               public void select(int wanted) {
@@ -345,6 +352,16 @@ public final class JournalPage extends Region implements PaneHost {
             inLines = false;
           }
         });
+    hours
+        .grid()
+        .focusedProperty()
+        .subscribe(focused -> {
+          if (focused) {
+            inLines = true;
+          }
+        });
+    hours.onProperty().subscribe(this::showHours);
+    shown.subscribe(this::findSchedule);
     days = new DayStream(background, messages, clock, owner.days());
     months = new MonthCells(messages, List.of());
     days.datesProperty()
@@ -500,6 +517,7 @@ public final class JournalPage extends Region implements PaneHost {
   public void setLevel(JournalLevel wanted) {
     if (wanted != chosen) {
       chosen = wanted;
+      findSchedule();
       week.showLevel(wanted);
       showLevel(wanted == JournalLevel.ALL ? Optional.of(days) : Optional.empty());
     }
@@ -679,11 +697,14 @@ public final class JournalPage extends Region implements PaneHost {
     }
   }
 
+  /** The holidays are among the names of the day. */
+  private List<SystemEvent> eventsOf(LocalDate day) {
+    return events.between(day, day).stream().filter(event -> !event.holiday()).toList();
+  }
+
   /** What a day is made from now, wherever it is listed. */
   JournalDay.Request request(LocalDate day, Filter filter, SessionState state) {
-    // The holidays are among the names of the day.
-    List<SystemEvent> known =
-        events.between(day, day).stream().filter(event -> !event.holiday()).toList();
+    List<SystemEvent> known = eventsOf(day);
     BiFunction<LocalDate, SessionState, List<EarlierTask>> left = earlier;
     return new JournalDay.Request(
         day, filter, state, clock.get(), () -> left.apply(day, state), known);
@@ -692,10 +713,11 @@ public final class JournalPage extends Region implements PaneHost {
   private void load() {
     Asked wanted = asked;
     busy = true;
+    hours.cancel();
     JournalDay.Request request = request(wanted.day(), wanted.filter(), wanted.state());
     slot.submit(
         () -> JournalDay.of(request, messages),
-        found -> show(found, wanted),
+        found -> hours.prepare(found, wanted.state(), request.events(), () -> show(found, wanted)),
         failure -> {
           busy = false;
           failed = true;
@@ -749,7 +771,8 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   private void show(JournalDay found) {
-    if (!Optional.of(found).equals(shown.get())) {
+    boolean others = hours.put();
+    if (others || !Optional.of(found).equals(shown.get())) {
       column.show(found, asked.state().preferences());
       shown.set(Optional.of(found));
     }
@@ -773,6 +796,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   private void markSelected() {
     column.select(selected.map(this::indexOf).orElse(OptionalInt.empty()), unfolded);
+    hours.select();
   }
 
   private List<EntryLine> entries() {
@@ -1059,12 +1083,116 @@ public final class JournalPage extends Region implements PaneHost {
     if (chosen == JournalLevel.ALL) {
       return days.isReady();
     }
-    return !busy && (shown.get().isPresent() || failed) && marker.isReady() && pane.isReady();
+    return !busy
+        && hours.isReady()
+        && (shown.get().isPresent() || failed)
+        && marker.isReady()
+        && pane.isReady();
   }
 
   @Override
   public boolean hasFailed() {
-    return failed || unmarked || pane.hasFailed() || days.hasFailed() || under.hasFailed();
+    return failed
+        || hours.hasFailed()
+        || unmarked
+        || pane.hasFailed()
+        || days.hasFailed()
+        || under.hasFailed();
+  }
+
+  // --- The hours of the day ----------------------------------------------------
+
+  /** The hours that Schedule is shown as, if the user wants them. */
+  public DayHours hours() {
+    return hours;
+  }
+
+  /**
+   * Shows where lines would be in the hours if the user let go of them now, for {@link
+   * DayHours#takeIn}.
+   *
+   * @param fine whether to take the finer steps
+   */
+  public void bringToHours(List<EntryRow> rows, double sceneX, double sceneY, boolean fine) {
+    column.bringToHours(rows, sceneX, sceneY, fine);
+  }
+
+  /**
+   * Whether a day alone is shown that has a place for Schedule, which the preferences may leave
+   * out: only there are hours.
+   */
+  public ReadOnlyBooleanProperty hasScheduleProperty() {
+    return hasSchedule.getReadOnlyProperty();
+  }
+
+  private void findSchedule() {
+    hasSchedule.set(
+        chosen == JournalLevel.DAY
+            && shown.get().stream()
+                .flatMap(day -> day.journal().partsWith(NamedPart.SCHEDULE).stream())
+                .anyMatch(part -> part.part() == NamedPart.SCHEDULE));
+  }
+
+  /** The hours have come in the place of the lines, or the lines in theirs. */
+  private void showHours() {
+    if (busy) {
+      load();
+    } else if (asked != null && shown.get().isPresent()) {
+      JournalDay day = shown.get().get();
+      hours.cancel();
+      hours.prepare(
+          day,
+          asked.state(),
+          eventsOf(asked.day()),
+          () -> {
+            // The hours have no room under an entry.
+            unfolded = false;
+            hours.put();
+            column.show(day, asked.state().preferences());
+            markSelected();
+          });
+    }
+  }
+
+  private final class HoursOwner implements DayHours.Owner {
+    @Override
+    public Optional<EntryLine> selected() {
+      return selected.stream()
+          .flatMap(one -> indexOf(one).stream().boxed())
+          .map(index -> entries().get(index))
+          .filter(line -> line.part() == NamedPart.SCHEDULE && hours.has(line))
+          .findFirst();
+    }
+
+    @Override
+    public void select(EntryLine line) {
+      int index = entries().indexOf(line);
+      if (index >= 0) {
+        JournalPage.this.select(index);
+      }
+    }
+
+    @Override
+    public void leave() {
+      if (!opened) {
+        dropSelected();
+      }
+    }
+
+    @Override
+    public void open(EntryInfo entry) {
+      openEntry(entry);
+    }
+
+    @Override
+    public void showMenu(EntryInfo entry, Node place) {
+      owner.showMenu(entry, place);
+    }
+
+    @Override
+    public void showEvent(SystemEvent event, Node place) {
+      owner.showEvent(event, place);
+    }
   }
 
   // --- Layout ----------------------------------------------------------------

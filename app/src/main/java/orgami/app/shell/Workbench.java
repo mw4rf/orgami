@@ -58,6 +58,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
 import orgami.app.journal.AgendaPage;
 import orgami.app.journal.DayBand;
+import orgami.app.journal.DayHours;
 import orgami.app.journal.DayStream;
 import orgami.app.journal.FoundPage;
 import orgami.app.journal.FoundRow;
@@ -147,6 +148,7 @@ import orgami.engine.notes.JournalNotes;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
+import orgami.engine.operations.When;
 import orgami.engine.preferences.CalendarPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ListPreferences.OpenIn;
@@ -1020,6 +1022,18 @@ public final class Workbench {
             () -> state,
             new JournalLines.Surroundings(
                 this::leavePane, inJournal, ready, selected.getReadOnlyProperty()));
+    JournalHours journalHours =
+        new JournalHours(
+            journalPage,
+            messages,
+            commands,
+            new JournalHours.Kept(window.journalHoursProperty(), window.hoursZoomProperty()),
+            changes,
+            inJournal,
+            this::captureAt);
+    journalLines.addPlace(journalHours.place(changes, actions));
+    window.journalHoursProperty().subscribe(this::showHasHours);
+    journalPage.hasScheduleProperty().subscribe(this::showHasHours);
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,
@@ -1087,11 +1101,7 @@ public final class Workbench {
       }
     });
     calendar.setOnPeriod(this::showPage);
-    calendar.setOnCreate(when -> {
-      if (!window.commands().get(CommandId.CAPTURE).disabled().get()) {
-        captures.start(PlannedDate.of(when));
-      }
-    });
+    calendar.setOnCreate(this::captureAt);
     calendar.setOnDay(day -> {
       calendar.go(
           switch (state.preferences().calendar().year().clickOpens()) {
@@ -1102,6 +1112,13 @@ public final class Workbench {
           day);
       goAndFocus(new Calendar());
     });
+  }
+
+  /** A new entry is asked for at an empty place of the hours. */
+  private void captureAt(When when) {
+    if (!window.commands().get(CommandId.CAPTURE).disabled().get()) {
+      captures.start(PlannedDate.of(when));
+    }
   }
 
   /**
@@ -1794,15 +1811,12 @@ public final class Workbench {
     calendar.lines().zoomProperty().subscribe(this::showZoom);
     String noHours = messages.text("palette.reason.no-hours");
     commands.on(
-        CommandId.ZOOM_IN, () -> calendar.hours().ifPresent(HoursView::zoomIn), hasHours, noHours);
+        CommandId.ZOOM_IN, () -> hoursInSight().ifPresent(HoursView::zoomIn), hasHours, noHours);
     commands.on(
-        CommandId.ZOOM_OUT,
-        () -> calendar.hours().ifPresent(HoursView::zoomOut),
-        hasHours,
-        noHours);
+        CommandId.ZOOM_OUT, () -> hoursInSight().ifPresent(HoursView::zoomOut), hasHours, noHours);
     commands.on(
         CommandId.RESET_ZOOM,
-        () -> calendar.hours().ifPresent(HoursView::resetZoom),
+        () -> hoursInSight().ifPresent(HoursView::resetZoom),
         hasHours,
         noHours);
     calendar.month().setOnCloseDay(this::closeBand);
@@ -1817,11 +1831,25 @@ public final class Workbench {
         });
   }
 
+  /** The hours that the page shows: those of the calendar, or of the day of the Journal. */
+  private Optional<HoursView> hoursInSight() {
+    return inJournal.get()
+        ? Optional.of(journalPage.hours())
+            .filter(hours -> hours.onProperty().get() && journalPage.hasScheduleProperty().get())
+            .map(DayHours::grid)
+        : inCalendar.get() ? calendar.hours() : Optional.empty();
+  }
+
+  private void showHasHours() {
+    hasHours.set(hoursInSight().isPresent());
+    showZoom();
+  }
+
   /** The zoom has its buttons in the line under the page, which only a window with tabs has. */
   private void showZoom() {
     window.showZoom(
         hasHours.get() && window.hasTabs().get()
-            ? calendar.hours().stream().mapToDouble(view -> view.zoomProperty().get()).findFirst()
+            ? hoursInSight().stream().mapToDouble(view -> view.zoomProperty().get()).findFirst()
             : OptionalDouble.empty());
   }
 
@@ -4406,8 +4434,7 @@ public final class Workbench {
     inWiki.set(isReady && shown == wikiPage);
     inJournal.set(isReady && shown == journalPage);
     inCalendar.set(hasDays && onCalendar);
-    hasHours.set(inCalendar.get() && calendar.hours().isPresent());
-    showZoom();
+    showHasHours();
     besideColumn.set(inCalendar.get() && hasPlacesForEntries());
     mark();
     showLine();

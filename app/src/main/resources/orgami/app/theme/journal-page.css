@@ -738,3 +738,24 @@
     -fx-background-insets: 0 -8px 0 -8px;
     -fx-padding: 4px 0 4px 0;
 }
+
+/* ---- Schedule as hours -------------------------------------------------------------------- */
+
+/* As high as the action of another part. */
+.day-part-action .hours-toggle {
+    -fx-padding: 3px;
+}
+
+/* On: with a frame, as its surface alone is hardly seen. */
+.hours-toggle:selected {
+    -fx-background-color: -og-text-secondary, -og-control-pressed;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.hours-toggle:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
+}
