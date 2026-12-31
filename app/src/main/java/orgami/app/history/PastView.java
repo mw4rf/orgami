@@ -576,26 +576,31 @@ public final class PastView {
               switch (loader.state()) {
                 case NONE, LOADING -> "history.loading";
                 case FAILED -> "history.failed";
-                case COMPLETE ->
-                    loader.isInRepository() ? "history.none.yet" : "history.none.nowhere";
+                case COMPLETE -> "history.none" + whyNone();
               }));
     }
     bar.showTrouble(failed && !versions.isEmpty() ? messages.text("history.failed") : "", failed);
     bar.showLimit(
-        loader
-            .limit()
-            .map(limit ->
-                messages.text(
-                    switch (limit) {
-                      case NO_GIT -> "history.limit.no-git";
-                      case GIT_UNREADABLE -> "history.limit.git-unreadable";
-                      case BACKUPS_UNREADABLE -> "history.limit.backups-unreadable";
-                    }))
-            .orElse(""));
+        versions.isEmpty()
+            ? ""
+            : loader.limit().map(limit -> messages.text("history.limit" + word(limit))).orElse(""));
     tellLoading();
     bar.select(place());
     say();
     answer();
+  }
+
+  private static String word(VersionSource.Limit limit) {
+    return switch (limit) {
+      case NO_GIT -> ".no-git";
+      case GIT_UNREADABLE -> ".git-unreadable";
+      case BACKUPS_UNREADABLE -> ".backups-unreadable";
+    };
+  }
+
+  /** What the reason is that a note has no version, as the end of a key. */
+  private String whyNone() {
+    return loader.limit().map(PastView::word).orElse(loader.isInRepository() ? ".yet" : ".nowhere");
   }
 
   private int place() {
@@ -823,8 +828,10 @@ public final class PastView {
   private void sayWhen() {
     boolean any = !loader.versions().isEmpty();
     VersionWords words = words();
+    String now = any ? messages.text("history.now.shown") : "";
     bar.showWhen(
-        wanted.map(words::shortly).orElse(any ? messages.text("history.now.mark") : ""),
+        wanted.map(words::shortly).orElse(now),
+        wanted.map(words::origin).orElse(now),
         wanted.map(words::whole).orElse(any ? messages.text("history.now.mark") : ""));
   }
 

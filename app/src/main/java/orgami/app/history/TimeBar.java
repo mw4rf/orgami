@@ -25,6 +25,9 @@ import orgami.engine.history.Version;
  * changed. It draws what {@link PastView} says, and asks it for everything; it knows no file.
  */
 final class TimeBar extends VBox {
+  /** Below this width only the origin is beside the line: the date is under it. */
+  private static final double NARROW = 640;
+
   /** What the bar asks for. */
   interface Owner {
     /**
@@ -64,6 +67,11 @@ final class TimeBar extends VBox {
   private final Label limit = new Label();
 
   private int versions;
+
+  /** What is said beside the line, and in a bar that has no room for it. */
+  private String said = "";
+
+  private String saidShorter = "";
 
   TimeBar(Messages messages, Owner owner) {
     this.messages = messages;
@@ -196,11 +204,16 @@ final class TimeBar extends VBox {
 
   /** Shows a list, which may have grown; the version that is shown keeps its place. */
   void showVersions(List<Version> list, VersionWords words) {
+    // It had the keyboard for want of the line of time.
+    boolean waited = !strip.isVisible() && close.isFocused();
     versions = list.size();
     nothing.setText("");
     strip.setVisible(true);
     strip.show(list, words);
     enable();
+    if (waited) {
+      strip.requestFocus();
+    }
   }
 
   /** Has one line in place of the versions. */
@@ -229,11 +242,24 @@ final class TimeBar extends VBox {
 
   /**
    * @param shortly which version is marked, and where it comes from
+   * @param shorter where it comes from only
    * @param whole the same with the full date
    */
-  void showWhen(String shortly, String whole) {
-    when.setText(shortly);
+  void showWhen(String shortly, String shorter, String whole) {
+    said = shortly;
+    saidShorter = shorter;
     when.getTooltip().setText(whole);
+    fit();
+  }
+
+  private void fit() {
+    when.setText(getWidth() > 0 && getWidth() < NARROW ? saidShorter : said);
+  }
+
+  @Override
+  protected void layoutChildren() {
+    fit();
+    super.layoutChildren();
   }
 
   /** Says that the text is one of the past; empty for that of now. */

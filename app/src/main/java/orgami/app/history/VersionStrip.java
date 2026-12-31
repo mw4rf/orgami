@@ -50,6 +50,9 @@ final class VersionStrip extends Region {
 
   private static final double HEIGHT = 24;
 
+  /** Left free at both ends, for the frame of the focus. */
+  private static final double EDGE = 6;
+
   /**
    * A name on the line.
    *
@@ -242,29 +245,36 @@ final class VersionStrip extends Region {
     return index == NOW ? 0 : places[index];
   }
 
+  private double room() {
+    return Math.max(0, getWidth() - 2 * EDGE);
+  }
+
   private double farthest() {
-    return Math.max(0, whole - getWidth());
+    return Math.max(0, whole - room());
   }
 
   /** Scrolls as little as it takes to have a mark in sight, with some of its neighbours. */
   private void reveal(int index) {
     double place = placeOf(index);
-    double around = Math.min(3 * MARK, Math.max(0, (getWidth() - MARK) / 2));
-    scrolled = Math.max(Math.min(scrolled, place - around), place + MARK + around - getWidth());
+    double around = Math.min(3 * MARK, Math.max(0, (room() - MARK) / 2));
+    scrolled = Math.max(Math.min(scrolled, place - around), place + MARK + around - room());
   }
 
   @Override
   protected void layoutChildren() {
     ruler.resizeRelocate(0, 0, 1, HEIGHT);
     arrange();
-    if (toReveal && getWidth() > 0 && selected < places.length) {
+    if (toReveal && room() > 0 && selected < places.length) {
       toReveal = false;
       reveal(selected);
     }
     scrolled = Math.clamp(scrolled, 0, farthest());
     double top = Math.round((getHeight() - HEIGHT) / 2);
     line.resizeRelocate(
-        Math.max(0, x(whole)), top + HEIGHT / 2 - 0.5, Math.min(getWidth(), x(0) - x(whole)), 1);
+        Math.max(EDGE, x(whole)),
+        top + HEIGHT / 2 - 0.5,
+        Math.max(0, x(0) - Math.max(EDGE, x(whole))),
+        1);
     int used = 0;
     // The first one whose left side is in sight, from the right.
     int first = Arrays.binarySearch(places, scrolled - MARK);
@@ -272,7 +282,7 @@ final class VersionStrip extends Region {
     if (selected != NOW && scrolled < MARK) {
       place(used++, NOW, top);
     }
-    for (int i = first; i < places.length && places[i] < scrolled + getWidth(); i++) {
+    for (int i = first; i < places.length && places[i] < scrolled + room(); i++) {
       if (i != selected) {
         place(used++, i, top);
       }
@@ -312,7 +322,7 @@ final class VersionStrip extends Region {
       }
     }
     int used = 0;
-    for (int i = low; i < days.size() && days.get(i).right() < scrolled + getWidth(); i++) {
+    for (int i = low; i < days.size() && days.get(i).right() < scrolled + room(); i++) {
       if (used == names.size()) {
         Label label = new Label();
         label.getStyleClass().add("version-day");
@@ -334,7 +344,7 @@ final class VersionStrip extends Region {
 
   /** Where something is on the screen by its distance from the right end. */
   private double x(double distance) {
-    return Math.round(getWidth() - distance + scrolled);
+    return Math.round(EDGE + room() - distance + scrolled);
   }
 
   private void scrolled(ScrollEvent event) {

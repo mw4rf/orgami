@@ -84,11 +84,11 @@
 
 /* The page of a version */
 .past-head {
-    -fx-padding: 0 0 12 0;
+    -fx-padding: 26 28 4 28;
 }
 
 .past-title {
-    -fx-font-size: 1.538em;
+    -fx-font-size: 2.2em;
     -fx-font-weight: bold;
     -fx-text-fill: -og-text;
 }

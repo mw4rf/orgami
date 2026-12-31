@@ -298,6 +298,15 @@ final class NoteActions {
             Platform.runLater(this::leaveText);
           }
         });
+    window
+        .stage()
+        .showingProperty()
+        .addListener((_, _, showing) -> {
+          if (!showing) {
+            // Nothing goes on reading for a window that is not there.
+            past.forget();
+          }
+        });
     quiet.setOnFinished(_ -> saveByItself());
     editor.modifiedProperty().addListener((_, _, _) -> tellText());
     window
