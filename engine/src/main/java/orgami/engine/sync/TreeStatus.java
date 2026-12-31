@@ -12,12 +12,14 @@ import java.util.OptionalInt;
  * @param commit the one checked out; none before the first commit
  * @param branch none if a commit is checked out instead of a branch
  * @param ahead how many commits the upstream branch does not have, if that is known
+ * @param behind how many commits it has that are not here, if that is known
  */
 record TreeStatus(
     Optional<String> commit,
     Optional<String> branch,
     boolean hasUpstream,
     OptionalInt ahead,
+    OptionalInt behind,
     List<Entry> entries) {
 
   /**
@@ -50,6 +52,7 @@ record TreeStatus(
     Optional<String> branch = Optional.empty();
     boolean upstream = false;
     OptionalInt ahead = OptionalInt.empty();
+    OptionalInt behind = OptionalInt.empty();
     List<Entry> entries = new ArrayList<>();
     for (Iterator<String> rest = lines.iterator(); rest.hasNext(); ) {
       String line = rest.next();
@@ -61,7 +64,10 @@ record TreeStatus(
             case "branch.oid" -> commit = Optional.of(value).filter(id -> !id.startsWith("("));
             case "branch.head" -> branch = Optional.of(value).filter(b -> !b.equals("(detached)"));
             case "branch.upstream" -> upstream = true;
-            case "branch.ab" -> ahead = ahead(value);
+            case "branch.ab" -> {
+              ahead = count(value, 0);
+              behind = count(value, 1);
+            }
             default -> {}
           }
         }
@@ -78,7 +84,7 @@ record TreeStatus(
         default -> throw new GitFailure(SyncFailure.UNREADABLE_ANSWER);
       }
     }
-    return new TreeStatus(commit, branch, upstream, ahead, entries);
+    return new TreeStatus(commit, branch, upstream, ahead, behind, entries);
   }
 
   private static Entry changed(String line, int fields) throws GitFailure {
@@ -96,11 +102,11 @@ record TreeStatus(
     return parts[fields];
   }
 
-  /** Reads {@code +2 -1}. */
-  private static OptionalInt ahead(String value) throws GitFailure {
+  /** Reads one of the two numbers of {@code +2 -1}. */
+  private static OptionalInt count(String value, int place) throws GitFailure {
     try {
-      return OptionalInt.of(Integer.parseInt(value.split(" ", 2)[0]));
-    } catch (NumberFormatException e) {
+      return OptionalInt.of(Math.abs(Integer.parseInt(value.split(" ", 2)[place])));
+    } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
       throw new GitFailure(SyncFailure.UNREADABLE_ANSWER);
     }
   }

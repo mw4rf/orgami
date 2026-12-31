@@ -20,7 +20,7 @@ import orgami.engine.git.Questions;
 /**
  * Synchronises a repository with its remote: status, add, commit, fetch, a rehearsed merge, push,
  * up to the first failure. {@link #run} does it all; the parts can be asked for one by one. It runs
- * when it is called, never by itself.
+ * when it is called, never by itself: {@link VersionRhythm} says when that is due.
  *
  * <p>Invariants:
  *
@@ -44,7 +44,8 @@ import orgami.engine.git.Questions;
  *       {@code git add} or a {@code git commit} of this run leaves when it is ended here. {@link
  *       SyncResult#lock} tells.
  *   <li>One run at a time for a repository, whichever part it is: a second one is refused, not
- *       queued. This holds for the runs of one instance, so an application has one.
+ *       queued. This holds for the runs of one instance and of those made {@link #with} it, so an
+ *       application has one.
  * </ul>
  *
  * <p>A merge changes Org files beside the store, as another program does (plan/SAFETY.md §7). The
@@ -79,7 +80,7 @@ public final class GitSync {
   private final boolean endsByForce;
 
   /** Real paths. */
-  private final Set<Path> running = ConcurrentHashMap.newKeySet();
+  private final Set<Path> running;
 
   public GitSync() {
     this(ProcessStarter.SYSTEM, Limits.DEFAULT);
@@ -93,22 +94,40 @@ public final class GitSync {
    * @param environment where git and the agent of ssh are found; asked at the first run
    */
   public GitSync(ProcessStarter starter, Limits limits, GitEnvironment environment) {
-    this(starter, limits, environment, !ProcessHandle.current().supportsNormalTermination());
+    this(
+        starter,
+        limits,
+        environment,
+        !ProcessHandle.current().supportsNormalTermination(),
+        ConcurrentHashMap.newKeySet());
   }
 
   /**
    * @param endsByForce whether a program cannot be asked to end, and so leaves its files
    */
   GitSync(ProcessStarter starter, Limits limits, boolean endsByForce) {
-    this(starter, limits, GitEnvironment.inherited(), endsByForce);
+    this(starter, limits, GitEnvironment.inherited(), endsByForce, ConcurrentHashMap.newKeySet());
   }
 
   private GitSync(
-      ProcessStarter starter, Limits limits, GitEnvironment environment, boolean endsByForce) {
+      ProcessStarter starter,
+      Limits limits,
+      GitEnvironment environment,
+      boolean endsByForce,
+      Set<Path> running) {
     this.starter = Objects.requireNonNull(starter);
     this.environment = Objects.requireNonNull(environment);
     this.limits = Objects.requireNonNull(limits);
     this.endsByForce = endsByForce;
+    this.running = running;
+  }
+
+  /**
+   * The same with git and the agent of ssh found elsewhere, and with the questions of that
+   * environment. The two never run at once in a repository.
+   */
+  public GitSync with(GitEnvironment environment) {
+    return new GitSync(starter, limits, environment, endsByForce, running);
   }
 
   /** What asks the user for ssh while git runs, if something does. */
@@ -130,7 +149,16 @@ public final class GitSync {
    * one whole.
    */
   public SyncResult commit(SyncRequest request) {
-    return start(request, SyncListener.NONE, run -> run.commit(Optional.empty()));
+    return commit(request, SyncListener.NONE);
+  }
+
+  /**
+   * As {@link #commit(SyncRequest)}.
+   *
+   * @param listener told of the steps only
+   */
+  public SyncResult commit(SyncRequest request, SyncListener listener) {
+    return start(request, listener, run -> run.commit(Optional.empty()));
   }
 
   /**
@@ -156,7 +184,24 @@ public final class GitSync {
 
   /** Sends the commits that the remote does not have. Never merges: a rejection is a failure. */
   public SyncResult send(SyncRequest request) {
-    return start(request, SyncListener.NONE, SyncRun::send);
+    return send(request, SyncListener.NONE);
+  }
+
+  /**
+   * As {@link #send(SyncRequest)}.
+   *
+   * @param listener told of the steps only
+   */
+  public SyncResult send(SyncRequest request, SyncListener listener) {
+    return start(request, listener, SyncRun::send);
+  }
+
+  /**
+   * Finds what waits to be committed, sent and received, and what keeps it from being so. Changes
+   * no file, no commit and no reference, and does not ask the remote.
+   */
+  public SyncLook look(SyncRequest request) {
+    return start(request, SyncListener.NONE, SyncRun::look, SyncLook::failed);
   }
 
   /**
@@ -178,17 +223,25 @@ public final class GitSync {
 
   private SyncResult start(
       SyncRequest request, SyncListener listener, Function<SyncRun, SyncResult> part) {
+    return start(request, listener, part, GitSync::refused);
+  }
+
+  private <T> T start(
+      SyncRequest request,
+      SyncListener listener,
+      Function<SyncRun, T> part,
+      Function<SyncFailure, T> refused) {
     Path real;
     try {
       real = request.repository().toRealPath();
     } catch (IOException e) {
-      return refused(SyncFailure.NO_DIRECTORY);
+      return refused.apply(SyncFailure.NO_DIRECTORY);
     }
     if (!Files.isDirectory(real)) {
-      return refused(SyncFailure.NO_DIRECTORY);
+      return refused.apply(SyncFailure.NO_DIRECTORY);
     }
     if (!running.add(real)) {
-      return refused(SyncFailure.ALREADY_RUNNING);
+      return refused.apply(SyncFailure.ALREADY_RUNNING);
     }
     try {
       return part.apply(
@@ -214,7 +267,8 @@ public final class GitSync {
     return directory -> new GitProcess(starter, directory, environment);
   }
 
-  private static SyncResult refused(SyncFailure reason) {
+  /** The result of a run that was refused before git was started. */
+  public static SyncResult refused(SyncFailure reason) {
     return new SyncResult(
         List.of(new StepResult.Failed(SyncStep.STATUS, reason, OptionalInt.empty(), List.of())),
         List.of(),
