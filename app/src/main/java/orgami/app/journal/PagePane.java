@@ -13,14 +13,18 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.util.Subscription;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.PageView.Where;
@@ -51,6 +55,9 @@ public final class PagePane extends Region {
 
   /** The part of the height that the links have at most, unless the page leaves more. */
   private static final double LINKS_SHARE = 0.34;
+
+  /** How many lines of its text the page keeps in sight before the links have that part. */
+  private static final int LINES_FIRST = 8;
 
   /** What the pane asks of the page that it is in. */
   public interface Owner {
@@ -138,6 +145,17 @@ public final class PagePane extends Region {
   /** Something between the text and the links; null if there is none. */
   private Region after;
 
+  /** Over what is after the text, while some of the text is hidden there. */
+  private final Region edge = new Region();
+
+  /** That of the text in sight, read or written; null for none. */
+  private ScrollBar textBar;
+
+  /** What {@link #textBar} is in. */
+  private Node scrolled;
+
+  private Subscription following = Subscription.EMPTY;
+
   /** What the draft that is in sight or on its way is of; null without one. */
   private Object draft;
 
@@ -188,6 +206,10 @@ public final class PagePane extends Region {
             owner.request(new PageRequest.Write());
           }
         });
+    edge.getStyleClass().add("page-edge");
+    edge.setManaged(false);
+    edge.setMouseTransparent(true);
+    edge.setVisible(false);
     getChildren().addAll(page, linked);
     showParts();
   }
@@ -664,6 +686,7 @@ public final class PagePane extends Region {
       if (!there) {
         all.add(1, instead);
       }
+      all.add(edge);
     } else if (!there) {
       all.add(instead);
     }
@@ -810,29 +833,126 @@ public final class PagePane extends Region {
     double added = isAfter() ? Math.ceil(after.prefHeight(width)) : 0;
     if (instead != null && !linked.isVisible() && added == 0) {
       instead.resizeRelocate(left, top, width, height);
+      follow(null);
       return;
     }
     Node text = instead == null ? page : instead;
     double wanted = Math.ceil(text.prefHeight(width));
-    align(width);
+    align(width, 0);
     height = Math.max(0, height - added);
     double below = linked.isVisible() ? Math.ceil(beside.prefHeight(width)) : 0;
-    double room = Math.min(below, Math.max(Math.floor(height * LINKS_SHARE), height - wanted));
+    double room = below == 0 ? 0 : Math.min(below, linksRoom(width, height, wanted));
+    if (room < below) {
+      // The scroll bar stands in the margin: what is beside it ends where the text over it does.
+      align(width, barWidth());
+    }
     double high = Math.min(wanted, height - room);
     text.resizeRelocate(left, top, width, high);
     if (added > 0) {
       after.resizeRelocate(left, top + high, width, added);
+      double side = page.sideOf(width) + PageSkin.TEXT_LEFT;
+      edge.resizeRelocate(left + side, top + high - 1, Math.max(0, width - 2 * side), 1);
     }
+    follow(added > 0 && (instead == null || isEditor()) ? text : null);
     linked.resizeRelocate(left, top + high + added, width, room);
     if (instead == null) {
       goToWanted();
     }
   }
 
-  private void align(double width) {
+  /**
+   * The height that the links have at most. They leave the page its first lines, as long as their
+   * own first line is whole and in their part; what the page does not need is theirs.
+   */
+  private double linksRoom(double width, double height, double wanted) {
+    double share = Math.floor(height * LINKS_SHARE);
+    double free = height - wanted;
+    if (instead != null && !isEditor() || free >= share) {
+      return Math.max(share, free);
+    }
+    double page = Math.min(wanted, Math.ceil(this.page.heightWithLines(LINES_FIRST, width)));
+    double first = Math.ceil(heightToFirst(beside, width).height());
+    return Math.clamp(height - page, Math.min(first, share), share);
+  }
+
+  /** The height of a part down to its first line that leads somewhere. */
+  private record ToFirst(double height, boolean found) {}
+
+  private static ToFirst heightToFirst(Node node, double width) {
+    if (node instanceof ButtonBase || !(node instanceof VBox box)) {
+      return new ToFirst(node.prefHeight(width), node instanceof ButtonBase);
+    }
+    double inner = width - box.snappedLeftInset() - box.snappedRightInset();
+    double height = box.snappedTopInset();
+    boolean first = true;
+    for (Node child : box.getChildren()) {
+      if (!child.isManaged()) {
+        continue;
+      }
+      ToFirst part = heightToFirst(child, inner);
+      height += part.height() + (first ? 0 : box.getSpacing());
+      first = false;
+      if (part.found()) {
+        return new ToFirst(height, true);
+      }
+    }
+    return new ToFirst(height + box.snappedBottomInset(), false);
+  }
+
+  private double barWidth() {
+    return bar(linked).map(bar -> bar.prefWidth(-1)).orElse(0.0);
+  }
+
+  private static Optional<ScrollBar> bar(Parent in) {
+    return in.lookupAll(".scroll-bar").stream()
+        .filter(ScrollBar.class::isInstance)
+        .map(ScrollBar.class::cast)
+        .filter(bar -> bar.getOrientation() == Orientation.VERTICAL)
+        .findFirst();
+  }
+
+  /** Has the edge show whether some of a text is hidden under it; null for no edge. */
+  private void follow(Node text) {
+    if (scrolled != text || textBar == null && text != null) {
+      scrolled = text;
+      following.unsubscribe();
+      textBar = text instanceof Parent parent ? bar(parent).orElse(null) : null;
+      following =
+          textBar == null
+              ? Subscription.EMPTY
+              : Subscription.combine(
+                  textBar.visibleProperty().subscribe((_, _) -> showEdge()),
+                  textBar.maxProperty().subscribe((_, _) -> showEdge()),
+                  textBar.visibleAmountProperty().subscribe((_, _) -> showEdge()),
+                  textBar.valueProperty().subscribe((_, _) -> showEdge()));
+    }
+    showEdge();
+  }
+
+  private void showEdge() {
+    edge.setVisible(hidden() > PageSkin.END);
+  }
+
+  /** The height of what is under the end of the text in sight, its last margin too. */
+  private double hidden() {
+    if (textBar == null || !textBar.isVisible() || textBar.getVisibleAmount() <= 0) {
+      return 0;
+    }
+    // The page that is read counts in pixels, the one that is written in parts of its height.
+    double all = textBar.getMax() * textBar.getHeight() / textBar.getVisibleAmount();
+    return (1 - textBar.getValue() / textBar.getMax()) * (all - textBar.getHeight());
+  }
+
+  /**
+   * Gives what is under the text the margins of the text.
+   *
+   * @param bar the width of what is in the right margin of the links already
+   */
+  private void align(double width, double bar) {
     double side = page.sideOf(width);
-    if (beside.getPadding().getLeft() != side) {
-      beside.setPadding(new Insets(0, side, 0, side));
+    Insets around = new Insets(0, side - bar, 0, side);
+    if (!beside.getPadding().equals(around)) {
+      beside.setPadding(around);
     }
     if (after != null && after.getPadding().getLeft() != side) {
       after.setPadding(new Insets(0, side, 0, side));

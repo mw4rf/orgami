@@ -965,3 +965,9 @@
     -fx-border-insets: -2px;
     -fx-border-radius: 8px;
 }
+
+/* ---- The end of a text that goes on under what is after it ------------------------------------ */
+
+.page-edge {
+    -fx-background-color: -og-line-strong;
+}

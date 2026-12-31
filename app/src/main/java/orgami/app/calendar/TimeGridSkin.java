@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -580,26 +581,22 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   /**
-   * Scrolls on if now is not in the first two thirds of what is in sight, or the first entry of a
-   * day that is not today: what comes after it is what one looks for.
+   * Goes to the whole hour before the first entry, or before now if that is earlier, with the name
+   * of the hour in sight. No entry is cut by the top then, as none starts before it.
    */
   private void openWhereSomethingIs() {
     LocalDateTime now = getSkinnable().nowProperty().get();
-    boolean isToday = dayOf(now.toLocalDate()) >= 0;
-    OptionalInt minute =
-        isToday
-            ? OptionalInt.of(now.getHour() * 60 + now.getMinute())
-            : arrangements.stream()
+    IntStream present =
+        dayOf(now.toLocalDate()) >= 0
+            ? IntStream.of(now.getHour() * 60 + now.getMinute())
+            : IntStream.empty();
+    IntStream.concat(
+            present,
+            arrangements.stream()
                 .flatMap(day -> day.timed().placements().stream())
-                .mapToInt(placed -> placed.from())
-                .min();
-    if (minute.isEmpty()) {
-      return;
-    }
-    double y = geometry.y(minute.getAsInt());
-    if (y < scrolled() || y > scrolled() + viewHeight * 2 / 3) {
-      scrollTo(y - (isToday ? viewHeight / 3 : Math.min(em, viewHeight / 3)));
-    }
+                .mapToInt(placed -> placed.from()))
+        .min()
+        .ifPresent(minute -> scrollTo(geometry.y(minute / 60 * 60) - Math.ceil(em)));
   }
 
   /** Computes what has a place on each day, with the hours as high as they are. */

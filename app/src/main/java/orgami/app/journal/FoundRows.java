@@ -31,6 +31,7 @@ import orgami.engine.links.FoundLink;
 import orgami.engine.notes.JournalNotes;
 import orgami.engine.notes.Note;
 import orgami.engine.notes.Notes;
+import orgami.engine.preferences.JournalPreferences.StreamOrder;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 import orgami.engine.query.DateField;
@@ -72,22 +73,57 @@ import orgami.orgcore.timestamp.OrgTimestamp;
  * @param problems why a query that is valid cannot be answered, such as one about projects while
  *     the preferences do not say what they are
  * @param links those of each file, kept for the next query of the same files
+ * @param newestFirst whether the notes of the last days come first among those of the journal
  */
 record FoundRows(
     String text,
     List<FoundRow> rows,
     List<String> problems,
-    Map<FileOutline, List<FoundLink>> links) {
-  static final FoundRows NONE = new FoundRows("", List.of(), List.of(), Map.of());
+    Map<FileOutline, List<FoundLink>> links,
+    boolean newestFirst) {
+  static final FoundRows NONE = none("", Map.of());
 
   FoundRows {
     rows = List.copyOf(rows);
     problems = List.copyOf(problems);
   }
 
-  /** Returns the rows of a kind. */
+  /** Returns no rows. */
+  static FoundRows none(String text, Map<FileOutline, List<FoundLink>> links) {
+    return new FoundRows(text, List.of(), List.of(), links, true);
+  }
+
+  /**
+   * Returns the rows of a kind. What is found in the journal is in the order in which its days are
+   * read one under another, but for what has a date of its own: the days, then the weeks, the
+   * months and the years. Each note stays before its headings.
+   */
   List<FoundRow> of(SearchKind kind) {
-    return rows.stream().filter(row -> row.kinds().contains(kind)).toList();
+    Stream<FoundRow> of = rows.stream().filter(row -> row.kinds().contains(kind));
+    return (kind == SearchKind.JOURNAL ? of.sorted(inJournal()) : of).toList();
+  }
+
+  private Comparator<FoundRow> inJournal() {
+    Comparator<LocalDate> days =
+        newestFirst ? Comparator.reverseOrder() : Comparator.naturalOrder();
+    Comparator<JournalNotes.Of> notes =
+        Comparator.comparing(
+                (JournalNotes.Of of) -> of.period().map(period -> period.ordinal() + 1).orElse(0))
+            .thenComparing(JournalNotes.Of::day, days);
+    return (one, other) -> {
+      int groups = Integer.compare(place(one.group()), place(other.group()));
+      return groups != 0 || one.group() instanceof Day
+          ? groups
+          : notes.compare(one.journal().orElseThrow(), other.journal().orElseThrow());
+    };
+  }
+
+  private static int place(Group group) {
+    return switch (group) {
+      case Day _ -> 0;
+      case FoundRow.Undated _ -> 1;
+      case FoundRow.Notes _ -> 2;
+    };
   }
 
   /** Returns the view of a query, grouped by day as this page is. */
@@ -122,7 +158,7 @@ record FoundRows(
             .evaluate(view, files, state.today());
     if (!(QueryParser.parse(view.blocks().getFirst().query(), state.preferences().properties())
         instanceof ParsedQuery.Valid(Query query))) {
-      return new FoundRows(text, List.of(), List.of(), before.links());
+      return none(text, before.links());
     }
     // Their words are those of a view. Without one there is no need for the rows of a view.
     // The query says no order, so a wrong one is of lists.default_sort: the views tell of it.
@@ -152,7 +188,8 @@ record FoundRows(
             ? new Finder(query, state, searched, notes, journal, links).rows(result)
             : List.of(),
         problems,
-        links);
+        links,
+        state.preferences().ui().journal().streamOrder() == StreamOrder.NEWEST_FIRST);
   }
 
   /** The files in the folders of the notes, whatever their area says. */

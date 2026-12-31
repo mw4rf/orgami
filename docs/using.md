@@ -122,8 +122,8 @@ is created only once you agree. If one task cannot be moved, none is, and orgami
 
 #### The hours
 
-The button with a clock, at the right of **Schedule**, shows that part as hours, as the calendar has them, with now
-in sight on today and the first entry on another day.
+The button with a clock, at the right of **Schedule**, shows that part as hours, as the calendar has them. They
+open at the whole hour before the first entry, or before now if that is earlier today.
 
 - Drag a line of another part onto the hours to give it that time on the day shown.
 - Drag an entry to move it, or its end to make it longer.
@@ -185,10 +185,11 @@ your weeks start on another day; the page then says which one it is.
 checked there and links followed. A click in a text opens the day with the caret at that place, the pencil at the
 end of its note, and a click on a date only goes to the day. **View > Back** returns to the place where you were.
 
-The row at the top has the months with notes. `ui.journal.stream_order` puts the oldest day first.
+The row at the top has the months with notes; one of another year than the month in sight says its year. `ui.journal.stream_order` puts the oldest day first.
 
 **Search the Journal**, in the menu Edit, looks in the notes of the days, weeks, months and years only. It is the kind
-**Journal** of the [search](#search). A result opens in the Journal, on its day, week, month or year.
+**Journal** of the [search](#search). The days come first, the newest at the top unless `ui.journal.stream_order`
+says otherwise, then the weeks, the months and the years. A result opens in the Journal, on its day, week, month or year.
 
 #### The same day in the Agenda
 

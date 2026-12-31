@@ -17,7 +17,10 @@ final class MonthCells implements RowLevel {
   /** How many cells there are at most. */
   private static final int CELLS = 7;
 
-  /** With the year, with a shorter name, without the year. */
+  /**
+   * With the year, with a shorter name, without the year. In the last one a month of another year
+   * than the one that is shown still says its year, in two figures.
+   */
   private static final int FORMS = 3;
 
   private final Messages messages;
@@ -53,14 +56,23 @@ final class MonthCells implements RowLevel {
     DateWords words = new DateWords(messages, today);
     return new Cell(
         firstOf(month),
-        IntStream.range(0, FORMS).mapToObj(form -> name(words, month, form)).toList(),
+        IntStream.range(0, FORMS)
+            .mapToObj(form -> name(words, month, form, shown.getYear()))
+            .toList(),
         words.month(month),
         month.equals(YearMonth.from(shown)),
         month.equals(YearMonth.from(today)));
   }
 
-  private static String name(DateWords words, YearMonth month, int form) {
-    return form == 0 ? words.month(month) : words.shorterMonths(month).get(form - 1);
+  /**
+   * @param year that of the month that is shown
+   */
+  private static String name(DateWords words, YearMonth month, int form, int year) {
+    return form == 0
+        ? words.month(month)
+        : form == FORMS - 1 && month.getYear() != year
+            ? words.shortestMonthWithYear(month)
+            : words.shorterMonths(month).get(form - 1);
   }
 
   private LocalDate firstOf(YearMonth month) {
@@ -88,7 +100,7 @@ final class MonthCells implements RowLevel {
     return IntStream.rangeClosed(1, 12)
         .mapToDouble(month ->
             // Its figures are as wide as any.
-            width.applyAsDouble(name(words, YearMonth.of(2000, month), form)))
+            width.applyAsDouble(name(words, YearMonth.of(2000, month), form, 1999)))
         .max()
         .orElseThrow();
   }
@@ -108,6 +120,11 @@ final class MonthCells implements RowLevel {
   @Override
   public boolean isMarked() {
     return false;
+  }
+
+  @Override
+  public boolean isExplained() {
+    return true;
   }
 
   @Override

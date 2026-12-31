@@ -40,6 +40,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.journal.DayBand;
 import orgami.app.journal.JournalDay;
+import orgami.app.journal.JournalLevel;
 import orgami.app.platform.SystemEvent;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
@@ -590,6 +591,35 @@ class AgendaDayTest {
     });
     audit.measure(name, scene, scene::getRoot);
     audit.walk(name, scene, scene::getRoot);
+  }
+
+  // --- The notes of the periods ----------------------------------------------
+
+  /** Here the link leads to the level of the Journal and creates nothing, and says so. */
+  @ParameterizedTest
+  @CsvSource({
+    "SHOW_THREE_DAYS, Week 5, Show the week in the Journal",
+    "SHOW_YEAR, 2027, Show the year in the Journal",
+    "SHOW_LIST, Week 5, Show the week in the Journal"
+  })
+  void theLinkOfAPeriodSaysThatItLeadsToTheJournal(CommandId view, String title, String what) {
+    open(
+        1000,
+        900,
+        JournalDays.preferences(
+            files, "[notes.weekly]\nmode = \"file\"\n[notes.yearly]\nmode = \"file\"\n"));
+    show(CommandId.SHOW_AGENDA);
+    show(view);
+    HeadlessFx.waitUntil("links", () -> said().stream().anyMatch(text -> text.startsWith(title)));
+    assertEquals(title + ", " + what, call(this::said).getFirst());
+    HeadlessFx.run(() -> workbench.calendarNote().links().getFirst().fire());
+    awaitPage();
+    assertTrue(call(() -> workbench.journalView().level() != JournalLevel.DAY));
+    assertFalse(files.root().resolve("journal").toFile().exists(), "nothing is created");
+  }
+
+  private List<String> said() {
+    return workbench.calendarNote().links().stream().map(Node::getAccessibleText).toList();
   }
 
   // --- To be looked at -------------------------------------------------------

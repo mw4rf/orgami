@@ -237,8 +237,8 @@ public final class TimeGridView extends Control implements HoursView {
   /**
    * Whether the view is a part of a page that has its day, and what has no time, in other parts. A
    * lone day then has neither a name nor a place for what has no time as long as there is nothing
-   * in it. The hours open where there is something: on today with now in sight, on another day with
-   * the first entry, and again on each other day. At their end the wheel is left to the page.
+   * in it. The hours open at the whole hour before the first entry, or before now on today if that
+   * is earlier, and again on each other day. At their two ends the wheel is left to the page.
    */
   public BooleanProperty amongLinesProperty() {
     return amongLines;

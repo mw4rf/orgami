@@ -1,6 +1,7 @@
 package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
@@ -31,6 +32,7 @@ import javafx.scene.text.TextFlow;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -779,5 +781,114 @@ class JournalFitTest {
             .filter(button -> button.getStyleClass().contains("icon-button"))
             .count(),
         part);
+  }
+
+  // --- The note, the field and the lists ---------------------------------------
+
+  private static final double PIXEL = 1;
+
+  private Bounds inScene(Node node) {
+    return node.localToScene(node.getLayoutBounds());
+  }
+
+  private Node there(String selector) {
+    return workbench.journalView().pane().lookup(selector);
+  }
+
+  private boolean hasEdge() {
+    return fx(() -> there(".page-edge").isVisible());
+  }
+
+  /** The right end of the line that is drawn of a node, inside its bounds. */
+  private double endOfLine(String selector) {
+    Region node = (Region) there(selector);
+    double inset =
+        node.getBorder() != null && !node.getBorder().getStrokes().isEmpty()
+            ? node.getBorder().getStrokes().getFirst().getInsets().getRight()
+            : node.getBackground().getFills().getFirst().getInsets().getRight();
+    return inScene(node).getMaxX() - inset;
+  }
+
+  /**
+   * The lists under a note leave it its first lines, down to their own first line, and what is
+   * hidden of the text is so under an edge; the lines around the field end where the text does.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "1280, 800, ENGLISH",
+    "1280, 800, FRENCH",
+    "1000, 700, ENGLISH",
+    "1000, 700, FRENCH",
+    "560, 760, ENGLISH",
+    "560, 760, FRENCH"
+  })
+  void theNoteKeepsItsLinesAndIsCutAtAnEdge(double width, double height, Language language) {
+    writeAll();
+    files.write(
+        "days/2026-09-23.org",
+        "#+title: 2026-09-23\n" + "One line of the day.\n\n".repeat(30) + "The last one.\n");
+    open(1000, language, 1.0, Typeface.SYSTEM);
+    HeadlessFx.run(() -> {
+      window.stage().setMinWidth(0);
+      window.stage().setWidth(width);
+      window.stage().setHeight(height);
+    });
+    awaitPage();
+    HeadlessFx.waitUntil("lists", () -> isThere(".row-button"));
+    HeadlessFx.awaitLayout(scene);
+
+    HeadlessFx.run(() -> {
+      Bounds text = inScene(workbench.journalView().pane().page());
+      Bounds lists = inScene(there(".page-links-scroll"));
+      double title = inScene(there(".page-pencil")).getMaxY() - text.getMinY();
+      double lines = (text.getHeight() - title) / (1.5 * 17);
+      double first = inScene(there(".row-button")).getMaxY();
+      boolean least = Math.abs(first - lists.getMaxY()) <= 2;
+      if (width > 560) {
+        assertTrue(first <= lists.getMaxY() + PIXEL, "the first line of the lists is whole");
+        assertTrue(lines >= 8 || least, lines + " lines");
+      }
+      assertTrue(
+          lists.getHeight() <= 0.34 * (text.getHeight() + lists.getHeight()) + PIXEL, "the lists");
+      Bounds edge = inScene(there(".page-edge"));
+      assertEquals(text.getMaxY(), edge.getMaxY(), PIXEL);
+      assertEquals(endOfLine(".journal-add"), edge.getMaxX(), 0.01);
+      assertEquals(endOfLine(".journal-add"), endOfLine(".page-links"), 0.01);
+    });
+    assertTrue(hasEdge(), "at the start");
+    HeadlessFx.run(() -> workbench.journalView().pane().page().requestFocus());
+    HeadlessFx.type(KeyCode.END);
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(hasEdge(), "at the end");
+    HeadlessFx.type(KeyCode.HOME);
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(hasEdge(), "at the start again");
+
+    HeadlessFx.click(scene, () -> there(".page-pencil"));
+    HeadlessFx.waitUntil("editor", () -> workbench.journalView().pane().isEditor());
+    HeadlessFx.run(() -> workbench.notes().editor().moveTo(0));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(hasEdge(), "written");
+    HeadlessFx.run(workbench.notes().editor()::moveToEnd);
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(hasEdge(), "written, at the end");
+  }
+
+  @Test
+  void aTextThatIsWholeHasNoEdgeAndAShortListTheSameLine() {
+    open(1000, Language.ENGLISH, 1.0, Typeface.SYSTEM);
+    HeadlessFx.waitUntil("page", () -> isThere(".page-view"));
+    assertFalse(hasEdge());
+    files.write("days/2025-09-23.org", "#+title: 2025-09-23\nThe first leaves are down.\n");
+    session.refresh();
+    HeadlessFx.waitUntil("list", () -> isThere(".row-button"));
+    awaitPage();
+    HeadlessFx.run(() -> {
+      ScrollPane under = (ScrollPane) there(".page-links-scroll");
+      assertTrue(
+          under.lookupAll(".scroll-bar").stream().noneMatch(Node::isVisible), "no scroll bar");
+      assertEquals(endOfLine(".journal-add"), endOfLine(".page-links"), 0.01);
+    });
+    assertFalse(hasEdge());
   }
 }

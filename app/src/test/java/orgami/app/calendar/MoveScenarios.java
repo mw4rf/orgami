@@ -577,6 +577,8 @@ abstract class MoveScenarios {
   @Test
   void theStartMovesAlone() {
     open("* Walk\nMeet <2024-02-29 Thu 10:00-12:00 +1w -2d> there.\n");
+    // The hours among the lines of a day open at this entry: at the edge a drag scrolls them.
+    on(() -> bar().setValue(7.5 * shown.hour()));
 
     drag(chip("Walk"), At.TOP, 0, -1.1);
 
