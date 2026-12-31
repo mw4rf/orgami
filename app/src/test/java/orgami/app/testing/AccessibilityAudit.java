@@ -135,6 +135,11 @@ public final class AccessibilityAudit {
     return all;
   }
 
+  /** The contrasts of texts and icons alone: the frames of controls are fainter on purpose. */
+  public List<String> unreadable() {
+    return contrast().stream().filter(finding -> !finding.startsWith("frame ")).toList();
+  }
+
   // --- Nodes -----------------------------------------------------------------
 
   /** The nodes of a page. Those that a control of JavaFX is made of are left out. */
