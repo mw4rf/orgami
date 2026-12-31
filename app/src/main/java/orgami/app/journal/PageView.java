@@ -1,5 +1,6 @@
 package orgami.app.journal;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -205,6 +206,33 @@ public final class PageView extends Control {
         folded.removeAll(sections);
       }
     }
+  }
+
+  /** Whether something is folded, or was as its file asks for. */
+  boolean hasFolds() {
+    return !folded.isEmpty() || !foldedAtStart.isEmpty();
+  }
+
+  /** The title and the rows that no fold hides; none without a page. */
+  List<PageRow> visibleRows() {
+    if (content.get() == null) {
+      return List.of();
+    }
+    List<PageRow> all = new ArrayList<>();
+    all.add(content.get().title());
+    int hidden = Integer.MAX_VALUE;
+    for (PageRow one : content.get().rows()) {
+      boolean heading = one instanceof Heading;
+      if (heading ? one.depth() > hidden : one.depth() >= hidden) {
+        continue;
+      }
+      hidden = Integer.MAX_VALUE;
+      all.add(one);
+      if (one instanceof Heading title && isFolded(title)) {
+        hidden = title.depth();
+      }
+    }
+    return all;
   }
 
   /** Folds or unfolds a section, and tells the owner if that changes something. */

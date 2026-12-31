@@ -13,11 +13,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.index.PlainText;
 import orgami.engine.index.WorkspaceIndex;
@@ -354,6 +357,41 @@ public final class NoteWriter {
     return first.datesUntil(last.plusDays(1)).filter(hasNote).collect(Collectors.toSet());
   }
 
+  /**
+   * Returns every day that has a note, with the note: what {@link #daily} says of each of them,
+   * found in one pass over the files.
+   *
+   * @param roots the folders of the workspace, in the form of the paths of the index
+   */
+  public SortedMap<LocalDate, DailyNote> written(WorkspaceIndex index, List<Path> roots) {
+    NotePreferences.Daily daily = preferences.notes().daily();
+    SortedMap<LocalDate, DailyNote> written = new TreeMap<>();
+    switch (daily.mode()) {
+      case OFF -> {}
+      case FILE_PER_DAY -> {
+        DayNotes notes = DayNotes.of(preferences.notes(), roots);
+        Files files = Files.of(daily);
+        for (FileIndex file : index.files()) {
+          notes
+              .dayOf(file.outline().file().path())
+              .ifPresent(day ->
+                  existing(index, roots, files, day)
+                      .findFirst()
+                      .ifPresent(first -> written.put(day, new DailyNote.InFile(first))));
+        }
+      }
+      case DATETREE -> {
+        for (FileIndex file : treesOf(index, roots, daily.datetreeFile())) {
+          List<EntryInfo> entries = file.outline().entries();
+          CreateDay.all(file.outline().file())
+              .forEach((day, entry) ->
+                  written.putIfAbsent(day, new DailyNote.AtHeading(entries.get(entry))));
+        }
+      }
+    }
+    return written;
+  }
+
   private static Stream<Path> existing(
       WorkspaceIndex index, List<Path> roots, Files files, LocalDate day) {
     try {
@@ -364,10 +402,13 @@ public final class NoteWriter {
   }
 
   private static List<OrgFile> trees(WorkspaceIndex index, List<Path> roots, String name) {
+    return treesOf(index, roots, name).stream().map(file -> file.outline().file()).toList();
+  }
+
+  private static List<FileIndex> treesOf(WorkspaceIndex index, List<Path> roots, String name) {
     try {
       return roots.stream()
           .flatMap(root -> index.file(root.resolve(name).normalize()).stream())
-          .map(file -> file.outline().file())
           .toList();
     } catch (InvalidPathException e) {
       return List.of();

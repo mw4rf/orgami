@@ -47,6 +47,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Results: Tasks | none | `search-tasks` |
 | Results: Notes | none | `search-notes` |
 | Results: Links | none | `search-links` |
+| Search the Journal | none | `search-journal` |
 | Rename Tag… | none | `rename-tag` |
 | Merge Tag… | none | `merge-tag` |
 | Remove Tag… | none | `remove-tag` |
@@ -136,6 +137,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Go to Today | `Cmd-T` | `go-today` |
 | Go to Date… | none | `go-to-date` |
 | Show the Small Month | none | `show-small-month` |
+| Show the Journal by Day | none | `show-journal-day` |
+| Show All Days of the Journal | none | `show-journal-all` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
 | Back | none | `place-back` |
@@ -333,7 +336,8 @@ Show the Small Month opens a month beside the week, to go to any day. Go to Date
 every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
 field, Enter goes there, and Escape changes nothing.
 
-Back and Forward go through the days that you have seen here, however you came to them. They have no
+Back and Forward go through the days that you have seen here, however you came to them. With **All**, below,
+they come back to the days one under another where you left them; to scroll is no step. They have no
 shortcut at first. You can give them one in the preferences, or run them from the command palette.
 
 | Key | Effect |
@@ -353,6 +357,18 @@ shortcut at first. You can give them one in the preferences, or run them from th
 | Any character | On the pale page of a day without a note: create the note and write in it |
 | Enter, Escape | In **Add an entry…**: add the text to the note; go back to the note |
 | Escape | On the page of a line: back to the note of the day. In the lines of the day: close the line that is open, then the same, then select no line. In the text: save, and go back to reading |
+
+With **All**, which Show All Days of the Journal chooses, the days are one under another:
+
+| Key | Effect |
+|---|---|
+| Left, Right, Page Up, Page Down | In the row above: another month that has notes |
+| Up, Down, Page Up, Page Down, Home, End | In the days: scroll |
+| Tab, Shift-Tab | In the days: the next date, box, section or link in sight, or the one before. After the last one, Tab leaves the days |
+| Control-Tab | Leave the days at once |
+| Enter | On a date: write the note of the day, on its page. On a link: follow it |
+| Space | On a box: check it or empty it |
+| Left, Right | On a section: fold it, unfold it |
 
 ## In the Wiki
 

@@ -88,6 +88,17 @@ In a narrow window the page is under the lines, and only Schedule and To do are 
   and is ready for the next entry. A keyword typed first, as in `TODO Call the plumber`, makes it a task.
 - If the preferences want no daily notes, the page says so and leads to the setting.
 
+**All**, at the left of the week, shows the days one under another: every day that has a note, each with its
+date, how many of its tasks are done, the time that was clocked, and its note. Today is there too, without a
+note as well. `ui.journal.stream_order` says whether the newest or the oldest day comes first. Boxes are
+checked there and links followed. A click in a text opens the day with the caret at that place, the pencil at
+the end of its note, and a click on a date only goes to the day. The row at the top then has the months with
+notes: a click goes to a month, **Previous** and **Next** to the one before or after. From a day that you opened there,
+**View > Back** returns to the days at the place where you were, and **Forward** goes to the day again. **Day** comes back to one day, and
+the window keeps the choice for the next start.
+
+**Search the Journal**, in the menu Edit, looks in the notes of the days, weeks, months and years only.
+
 ### Reading and editing a page
 
 A page shows your Org text as something to read: headings that fold, paragraphs, lists, boxes and links,
@@ -161,7 +172,8 @@ writing are read as filters too: a tag as Org writes it, `:garden:`, and a perio
 search for the words. A filter that is understood is marked in the field.
 
 The results are in the order of the days, then come those without a date, then the notes. **All**,
-**Agenda**, **Tasks**, **Notes** and **Links** choose which are listed. Under them is the text of the
+**Agenda**, **Tasks**, **Notes**, **Links** and **Journal** choose which are listed; **Journal** has the notes
+of the days, weeks, months and years, wherever you keep them, and opens them in the Journal. Under them is the text of the
 result that is selected, with its links. An arrow marks the end of the selected line.
 
 - **Enter** opens the result: an entry with a date in the Journal on its day, a note in the Wiki, another

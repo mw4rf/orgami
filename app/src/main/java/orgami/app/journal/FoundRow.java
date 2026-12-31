@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.Set;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.notes.JournalNotes;
 import orgami.orgcore.timestamp.ClockTime;
 
 /**
@@ -14,6 +15,7 @@ import orgami.orgcore.timestamp.ClockTime;
  * @param entry empty for a file
  * @param group what it is listed under
  * @param time the time of day of the date that it is listed under
+ * @param journal the note of the journal that it is or that it is in
  * @param kinds those that show it; {@link SearchKind#ALL} is said too
  */
 public record FoundRow(
@@ -22,6 +24,7 @@ public record FoundRow(
     Group group,
     Optional<ClockTime> time,
     Sign sign,
+    Optional<JournalNotes.Of> journal,
     Set<SearchKind> kinds) {
   /** What the results are listed under, in the order of the page. */
   public sealed interface Group {}

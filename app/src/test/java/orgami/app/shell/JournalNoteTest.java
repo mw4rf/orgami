@@ -308,8 +308,11 @@ class JournalNoteTest {
             .anyMatch(node -> node instanceof Label label && label.getText().contains(text)));
   }
 
+  /** The folder of the user; that of orgami may still be made after the window is there. */
   private Map<Path, String> disk() {
-    return files.disk();
+    return files.disk().entrySet().stream()
+        .filter(one -> one.getKey().startsWith(files.root()))
+        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   private static String name(Node node) {
