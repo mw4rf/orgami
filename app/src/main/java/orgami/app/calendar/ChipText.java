@@ -26,6 +26,20 @@ final class ChipText extends Label {
     return getText().isEmpty() ? 0 : Math.ceil(prefWidth(-1));
   }
 
+  /**
+   * Returns the width of the first word with the sign that more follows; of a short text, its own.
+   */
+  double leastWidth() {
+    String text = getText().strip();
+    int end = 0;
+    while (end < text.length() && !Character.isWhitespace(text.charAt(end))) {
+      end++;
+    }
+    Text word = new Text(text.substring(0, end) + (end < text.length() ? "…" : ""));
+    word.setFont(getFont());
+    return Math.min(wantedWidth(), Math.ceil(word.getLayoutBounds().getWidth()));
+  }
+
   /** Returns the width under which a text on several lines would be cut inside a word. */
   double widestWord() {
     if (!measured.equals(getText()) || !getFont().equals(measuredWith)) {

@@ -355,16 +355,28 @@ final class EntryChip extends Region {
       return;
     }
     double end = left + Math.max(0, room);
-    boolean withTime = !time.getText().isEmpty() && (whole || timeFirst || deadline);
     boolean withKeyword = !keyword.getText().isEmpty() && (whole || hasRoomOnLine(room));
+    double beside = room - (withKeyword ? keyword.wantedWidth() + GAP : 0);
+    boolean withTime =
+        !time.getText().isEmpty()
+            && (whole
+                || timeFirst
+                || deadline
+                || place == DayArrangement.Place.HOURS
+                    && time.wantedWidth() + GAP + leastTitle() <= beside);
     double x = placeBeside(time, withTime, left, 0, height, end);
     x = placeBeside(keyword, withKeyword, x, 0, height, end);
     title.setWrapText(false);
     title.setAlignment(Pos.CENTER_LEFT);
     title.setTextOverrun(overrunIn(end - x));
     // After a time, less than a few letters is only an ellipsis.
-    title.setVisible(end - x > (x > left ? 2 * line : line / 2));
+    title.setVisible(whole || end - x > (x > left ? 2 * line : line / 2));
     title.resizeRelocate(x, 0, Math.max(0, end - x), height);
+  }
+
+  /** Returns the room without which nothing is put before the title: that of its first word. */
+  private double leastTitle() {
+    return Math.max(title.leastWidth(), Math.min(title.wantedWidth(), 2 * title.lineHeight() + 1));
   }
 
   /** Returns the width of the title with what comes before it. */
@@ -397,7 +409,10 @@ final class EntryChip extends Region {
     double keywordWidth = keyword.wantedWidth();
     double timeWidth = time.wantedWidth();
     boolean withKeyword = keywordWidth > 0 && keywordWidth <= room;
-    boolean withTime = timeWidth > 0 && timeWidth + (withKeyword ? keywordWidth + GAP : 0) <= room;
+    boolean withTime =
+        timeWidth > 0
+            && timeWidth + (withKeyword ? keywordWidth + GAP : 0) <= room
+            && (withKeyword || hasRoomUnderTime(room, metaLine));
     double above = withKeyword || withTime ? metaLine : 0;
     // Where a word would be cut in two, one line and its ellipsis say more.
     title.setWrapText(title.widestWord() <= room);
@@ -410,6 +425,18 @@ final class EntryChip extends Region {
     placeBeside(keyword, withKeyword, x, y, metaLine, end);
     title.setVisible(room > title.lineHeight() / 2);
     title.resizeRelocate(left, y + above, Math.max(0, room), titleHeight);
+  }
+
+  /** Whether a time above the title cuts no title that is whole without it, and no first word. */
+  private boolean hasRoomUnderTime(double room, double metaLine) {
+    double wanted = title.widestWord() <= room ? wrappedHeight(room) : title.lineHeight();
+    double height = getHeight() - 2;
+    return wanted <= height - metaLine || wanted > height && title.leastWidth() <= room;
+  }
+
+  private double wrappedHeight(double room) {
+    title.setWrapText(true);
+    return title.prefHeight(Math.max(1, Math.floor(room)));
   }
 
   /** Puts a text at a place if it is wanted, and returns where the next one starts. */

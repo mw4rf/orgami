@@ -482,7 +482,6 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
       assertTrue(all.indexOf(drawn) < all.indexOf(bar), "behind the bar");
       assertEquals(bar.getViewOrder(), drawn.getViewOrder());
     });
-    // On today a bar says its start.
     assertEquals("9:30", text(chip("long"), ".chip-time"));
     assertTrue(isShown(chip("long"), ".chip-time"));
 
@@ -543,9 +542,69 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
     assertFalse(isShown(chip("Some words"), ".chip-time"));
     assertFalse(isShown(chip("Some words"), ".chip-keyword"));
     assertTrue(isShown(chip("Some words"), ".chip-title"));
-    // On another day than today, its place says the time.
+    // On another day than today it is the same.
     show(model(text, MONDAY, 7, MONDAY.plusDays(1)));
-    assertEquals("", text(chip("Long bar"), ".chip-time"));
+    assertEquals("8:00", text(chip("Long bar"), ".chip-time"));
+    assertTrue(isShown(chip("Long bar"), ".chip-time"));
+    assertFalse(isShown(chip("Bar"), ".chip-time"));
+  }
+
+  /** From the widest to the narrowest: all, the time and the first words, the title alone. */
+  @Test
+  void aBarNamesItsStartAsLongAsTheFirstWordOfItsTitleIsWhole() {
+    show(
+        model(
+            entry("Visit of the site by the river", MONDAY, "09:00-12:00")
+                + "* Watch\n"
+                + stamp(MONDAY.plusDays(1), "15:00")
+                + "--"
+                + stamp(MONDAY.plusDays(2), "11:00")
+                + "\n",
+            MONDAY,
+            7));
+    EntryChip chip = chip("Visit of the site by the river");
+    assertTrue(HeadlessFx.call(chip::getAccessibleText).contains("9:00–12:00"));
+    String title = "Visit of the site by the river";
+    int all = 0;
+    int cut = 0;
+    int alone = 0;
+    for (int width = 320; width > 24; width -= 3) {
+      int wide = width;
+      List<String> drawn =
+          HeadlessFx.call(() -> {
+            // Too low for two lines.
+            chip.place(0, 0, wide, 22);
+            chip.layout();
+            ChipText time = (ChipText) chip.lookup(".chip-time");
+            ChipText words = (ChipText) chip.lookup(".chip-title");
+            words.layout();
+            if (time.isVisible()) {
+              assertTrue(time.getWidth() >= time.wantedWidth(), "the time is whole");
+              assertTrue(time.getLayoutX() + time.getWidth() < words.getLayoutX());
+            }
+            assertTrue(words.isVisible() && words.getLayoutX() + words.getWidth() <= wide);
+            return List.of(
+                time.isVisible() ? time.getText() : "", ((Text) words.lookup(".text")).getText());
+          });
+      if (drawn.getFirst().isEmpty()) {
+        alone++;
+      } else {
+        assertEquals(0, alone, "the time goes once, at " + width);
+        assertEquals("9:00", drawn.getFirst());
+        assertTrue(drawn.getLast().startsWith("Visit"), drawn.getLast());
+        if (drawn.getLast().equals(title)) {
+          all++;
+        } else {
+          cut++;
+        }
+      }
+    }
+    assertTrue(all > 5 && cut > 5 && alone > 5, all + " " + cut + " " + alone);
+
+    // The part of the next day does not start there.
+    List<EntryChip> watch = chips("Watch");
+    assertEquals(2, watch.size());
+    assertEquals(List.of("15:00", ""), watch.stream().map(one -> text(one, ".chip-time")).toList());
   }
 
   @Test

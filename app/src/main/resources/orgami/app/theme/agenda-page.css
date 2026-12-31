@@ -137,7 +137,9 @@
 
 /* On the colour of an entry that is selected, the lighter texts are too faint in this layout. */
 .tabbed .time-grid .entry-chip:selected > .chip-keyword,
-.tabbed .time-grid .entry-chip:selected > .chip-time {
+.tabbed .time-grid .entry-chip:selected > .chip-time,
+.tabbed .week-lines .entry-chip:selected > .chip-keyword,
+.tabbed .week-lines .entry-chip:selected > .chip-time {
     -fx-text-fill: -og-text;
 }
 
