@@ -22,7 +22,8 @@ import orgami.orgcore.text.Span;
 
 /**
  * Reads the markup of a part of a text into the pieces that a page shows. Line breaks stay where
- * they are in the file, without the margin of the lines that follow them.
+ * they are in the file, without the margin of the lines that follow them; {@link #joined} makes one
+ * text of them.
  *
  * <p>A link shows its description, or else its target. One without a description that leads to a
  * place by its name, {@code [[Name]]}, stays as it is written, brackets included.
@@ -30,6 +31,9 @@ import orgami.orgcore.text.Span;
 final class PageRuns {
   /** Deeper objects are shown as written. */
   private static final int MAX_DEPTH = 8;
+
+  /** What ends a line inside a paragraph. */
+  private static final String BREAK = "\\\\";
 
   private final SourceText source;
   private final List<PageRun> runs = new ArrayList<>();
@@ -57,6 +61,28 @@ final class PageRuns {
       start++;
     }
     return new Span(start, end);
+  }
+
+  /**
+   * Joins the lines of a paragraph into one text: an end of a line is a space, which is one
+   * character too, so that every place stays. Two backslashes at the end of a line end it, as in
+   * Org.
+   */
+  static List<PageRun> joined(List<PageRun> runs) {
+    return runs.stream()
+        .map(run -> {
+          String text = run.text();
+          if (!text.endsWith("\n")) {
+            return run;
+          }
+          String line = text.substring(0, text.length() - 1);
+          String shown =
+              line.endsWith(BREAK)
+                  ? line.substring(0, line.length() - BREAK.length()) + "\n"
+                  : line + " ";
+          return new PageRun(shown, run.styles(), run.start(), run.link());
+        })
+        .toList();
   }
 
   static String plain(List<PageRun> runs) {

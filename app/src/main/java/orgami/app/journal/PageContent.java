@@ -171,6 +171,9 @@ public final class PageContent {
     private int depth;
     private Optional<EntryInfo> entry = Optional.empty();
 
+    /** Whether the lines of the text are kept as they are in the file. */
+    private boolean verse;
+
     Reader(FileOutline file, ViewRows words, Messages messages) {
       this.file = file;
       this.source = file.file().document().source();
@@ -290,6 +293,13 @@ public final class PageContent {
           case PropertyDrawer _, Drawer _, Clock _, Comment _, KeywordLine _, BlankLines _ -> {}
           case Paragraph paragraph ->
               paragraph(paragraph.span(), indent, Optional.empty(), Optional.empty(), List.of());
+          // A quotation is text, with a margin.
+          case Block block when !block.elements().isEmpty() -> {
+            boolean outer = verse;
+            verse = block.name().map(source::text).filter("verse"::equalsIgnoreCase).isPresent();
+            elements(block.elements(), indent + 1);
+            verse = outer;
+          }
           case PlainList list -> list.items().forEach(item -> item(item, indent + 1));
           case FootnoteDefinition note -> footnote(note, indent + 1);
           case Block block ->
@@ -321,7 +331,8 @@ public final class PageContent {
       List<PageRun> first = before;
       for (Span part : parts(PageRuns.stripped(source, span))) {
         List<PageRun> runs = new ArrayList<>(first);
-        runs.addAll(PageRuns.of(source, part));
+        List<PageRun> text = PageRuns.of(source, part);
+        runs.addAll(verse ? text : PageRuns.joined(text));
         rows.add(new Body(depth, entry, part.start(), runs, indent, itsMark, itsBox));
         itsMark = Optional.empty();
         itsBox = Optional.empty();

@@ -68,11 +68,11 @@ class PageContentTest {
   }
 
   @Test
-  void aParagraphKeepsItsLinesAndLosesTheMarksOfItsEmphasis() {
+  void aParagraphIsOneTextAndLosesTheMarksOfItsEmphasis() {
     PageContent page = SamplePage.garden();
     assertEquals(
         """
-        The light comes through the old branches at dawn.
+        The light comes through the old branches at dawn. \
         Keep the north side free, prune --dry and never in frost.\
         """,
         SamplePage.words(page).getFirst());
@@ -193,13 +193,46 @@ class PageContentTest {
     assertEquals(Optional.of("sh"), fixed.get(1).caption());
   }
 
+  /** The margin of a quotation is that of its rows; its text is that of any paragraph. */
+  @Test
+  void aQuotationIsTextWithAMarginAndAVerseKeepsItsLines() {
+    PageContent page =
+        SamplePage.whole(
+            """
+            One line \\\\
+            of an address
+
+            #+begin_quote
+            A garden is
+            a *slow* book.
+
+            - Said once
+            #+end_quote
+            #+begin_verse
+            Rain,
+            then light
+            #+end_verse
+            """);
+    assertEquals(
+        List.of(
+            "0 One line \nof an address",
+            "1 A garden is a slow book.",
+            "2 Said once",
+            "1 Rain,\nthen light"),
+        rows(page, Body.class).stream()
+            .map(row -> row.indent() + " " + PageRuns.plain(row.runs()))
+            .toList());
+    assertEquals(List.of(), rows(page, Fixed.class));
+    assertEquals(Set.of("slow"), with(page, Style.BOLD));
+  }
+
   /** Each piece that is of the file is at its place there. */
   @Test
   void everyPieceKnowsWhereItIs() {
     PageContent page = SamplePage.garden();
     for (PageRow row : page.rows()) {
       for (PageRun run : row.runs()) {
-        String text = run.text().replace("\n", "");
+        String text = run.text().stripTrailing();
         if (!text.isBlank() && !text.matches("[ │─┼–]+")) {
           assertTrue(SamplePage.GARDEN.startsWith(text, run.start()), run::toString);
         }
@@ -269,19 +302,23 @@ class PageContentTest {
   @Test
   void theDemonstrationFileIsShown() {
     FileOutline demo = SampleAgenda.demo();
-    int blocks = 0;
+    int quoted = 0;
     for (EntryInfo entry : demo.entries()) {
       PageContent page =
           PageContent.of(
               demo, entry, SampleAgenda.preferences(), SamplePage.MESSAGES, SampleAgenda.TODAY);
-      blocks += rows(page, Fixed.class).size();
+      quoted +=
+          (int)
+              rows(page, Body.class).stream()
+                  .filter(row -> row.indent() > 0 && row.mark().isEmpty())
+                  .count();
       long below =
           demo.entries().stream()
               .filter(one -> one != entry && entry.entry().span().contains(one.entry().span()))
               .count();
       assertEquals(below, rows(page, Heading.class).size());
     }
-    assertTrue(blocks > 0);
+    assertTrue(quoted > 0);
     PageContent whole =
         PageContent.of(
             demo, "Demo", SampleAgenda.preferences(), SamplePage.MESSAGES, SampleAgenda.TODAY);

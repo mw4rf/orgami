@@ -39,6 +39,10 @@ import orgami.app.journal.PageRow.Heading;
  *       lines of a block have, the colon of {@code : text}, the bars of a table, which are drawn.
  * </ul>
  *
+ * <p>The lines of a paragraph are one text, which is broken where the page ends; two backslashes at
+ * the end of a line break it there. A verse block keeps its lines. The text of a quotation has a
+ * margin.
+ *
  * <p>Whatever else Org does not read is a paragraph, and is shown as it is written. So are
  * entities, macros, footnote references, LaTeX, timestamps in a text and counts such as {@code
  * [1/3]}.

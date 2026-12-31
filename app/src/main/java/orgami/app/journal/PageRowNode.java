@@ -116,7 +116,7 @@ final class PageRowNode extends Region {
   // --- Content -----------------------------------------------------------------
 
   private void title(Title title) {
-    getStyleClass().add("page-head");
+    getStyleClass().add("page-top");
     List<Where> places = view.whereProperty().get();
     if (!places.isEmpty()) {
       where = new TextFlow();
@@ -136,7 +136,7 @@ final class PageRowNode extends Region {
       }
       getChildren().add(where);
     }
-    flow.getStyleClass().add("page-title");
+    flow.getStyleClass().add("page-name");
     // The ring goes round the words, not round the pencil.
     flow.setAccessibleRole(AccessibleRole.TEXT);
     String spoken = messages.text("page.title", PageRuns.plain(title.runs()));
