@@ -432,7 +432,8 @@ and the one above disagree, this one holds.
   link of a period leads to its level in the Journal, whatever the mode of its note
   (M14-T18). On a
   day without a note a click, or a space alone, opens the text and creates nothing; the
-  first character creates the note (with the keys of Vim the first key is a key of the
+  first character creates the note; a pale page that has the keyboard has the focus
+  ring around the line of its caret (with the keys of Vim the first key is a key of the
   normal mode, as on the day page of the other layouts). A heading with a state has a
   ring if its SCHEDULED date has a time, else a box (`controls.TaskMark`, which draws
   the mark of the column too), in the page that is read and in the one that is written
