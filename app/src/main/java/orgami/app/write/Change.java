@@ -27,9 +27,40 @@ import orgami.engine.operations.SetTitle;
  * @param operation makes the operation with what the user has answered; it is first asked with
  *     {@link Answers#NONE}, and again after each question of the operation
  * @param overriding whether to write against the advice of the policy
+ * @param basis what it was rehearsed with, if the user was shown its lines
  */
 public record Change(
-    SelectedEntry entry, Function<Answers, Operation> operation, boolean overriding) {
+    SelectedEntry entry,
+    Function<Answers, Operation> operation,
+    boolean overriding,
+    Optional<Basis> basis) {
+  /**
+   * What the lines that the user was shown were made with. A change that has one is not written
+   * with other preferences or folders.
+   */
+  public static final class Basis {
+    private final Object origin;
+
+    Basis(Object origin) {
+      this.origin = origin;
+    }
+
+    /** Returns whether it is these preferences and folders. */
+    boolean isFrom(Object current) {
+      return origin == current;
+    }
+  }
+
+  /**
+   * What became of a rehearsal.
+   *
+   * @param outcome {@link Outcome.Rehearsed}, or why nothing can be written
+   * @param asks whether the change asks something
+   * @param basis for the change, if it is made as it was rehearsed; empty if it could not even be
+   *     rehearsed
+   */
+  public record Rehearsal(Outcome outcome, boolean asks, Optional<Basis> basis) {}
+
   /**
    * What the user has answered so far.
    *
@@ -50,6 +81,11 @@ public record Change(
   public Change {
     Objects.requireNonNull(entry);
     Objects.requireNonNull(operation);
+    Objects.requireNonNull(basis);
+  }
+
+  public Change(SelectedEntry entry, Function<Answers, Operation> operation, boolean overriding) {
+    this(entry, operation, overriding, Optional.empty());
   }
 
   public Change(SelectedEntry entry, Function<Answers, Operation> operation) {
@@ -57,8 +93,18 @@ public record Change(
   }
 
   /** Returns the same change of an entry that was read again. */
-  Change of(SelectedEntry now) {
-    return new Change(now, operation, overriding);
+  public Change of(SelectedEntry now) {
+    return new Change(now, operation, overriding, basis);
+  }
+
+  /** Returns the same change, to be written only as it was rehearsed. */
+  public Change on(Optional<Basis> shown) {
+    return new Change(entry, operation, overriding, shown);
+  }
+
+  /** Whether other preferences or folders are in use than those it was shown with. */
+  boolean isOutdated(Object current) {
+    return basis.filter(shown -> !shown.isFrom(current)).isPresent();
   }
 
   /** Makes a change with an operation that never asks anything. */
@@ -104,7 +150,8 @@ public record Change(
     return new Change(
         entry,
         answers -> new SetStateWithProperties(properties, (SetState) operation.apply(answers)),
-        overriding);
+        overriding,
+        basis);
   }
 
   /** Adds a note, which the user is asked for. */

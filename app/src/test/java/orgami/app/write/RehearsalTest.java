@@ -2,6 +2,7 @@ package orgami.app.write;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -29,7 +31,8 @@ import orgami.engine.operations.NewEntry;
 import orgami.engine.preferences.InterfacePreferences;
 
 /**
- * How long a capture that was rehearsed may be written: as long as what it was made with stands.
+ * How long a capture or a change that was rehearsed may be written: as long as what it was made
+ * with stands.
  */
 @ExtendWith(HeadlessFx.class)
 class RehearsalTest {
@@ -183,6 +186,58 @@ class RehearsalTest {
 
     assertInstanceOf(Outcome.Finished.class, write(rehearse()));
     assertEquals(BEFORE + "* New\n", files.read(file));
+  }
+
+  /**
+   * A change whose lines were shown is written as they were, alone or with others, or not at all.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "log.done;time, false, false",
+    "log.done;time, true, false",
+    "ui.theme;dark, false, true",
+    "ui.theme;dark, true, true"
+  })
+  void aChangeIsWrittenAsItWasShownOrNotAtAll(String key, boolean each, boolean written) {
+    var before = HeadlessFx.call(() -> session.stateProperty().get().preferences());
+    SelectedEntry entry =
+        new SelectedEntry(
+            HeadlessFx.call(() ->
+                session
+                    .stateProperty()
+                    .get()
+                    .content()
+                    .outline(file)
+                    .orElseThrow()
+                    .entries()
+                    .getFirst()));
+    Change plain = Change.state(entry, Optional.of("DONE"));
+    Change.Rehearsal rehearsal = ask(done -> session.writer().rehearse(plain, done));
+    Change shown = plain.on(rehearsal.basis());
+    assertTrue(shown.basis().isPresent());
+    preferences("");
+    files.preferences(key.replace(";", " = \"") + "\"\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    TestWorkspace.await(
+        session, state -> state.phase() instanceof Ready && !state.preferences().equals(before));
+
+    Outcome outcome;
+    if (each) {
+      EachEntry.Answered step =
+          new EachEntry.Answered(
+              entry, shown.operation().apply(Change.Answers.NONE), shown.basis());
+      EachEntry.Done done =
+          ask(answer -> session.writer().submitEach(List.of(step), false, answer));
+      outcome = written ? done.writes().getFirst() : done.left().getFirst().why();
+    } else {
+      outcome = ask(done -> session.writer().submit(shown, done));
+    }
+    if (written) {
+      assertInstanceOf(Outcome.Finished.class, outcome);
+    } else {
+      assertEquals(Obstacle.CLOSED, assertInstanceOf(Blocked.class, outcome).obstacle());
+    }
+    assertEquals(written ? "* DONE A\n" : BEFORE, files.read(file));
   }
 
   /** The files are not opened again for the appearance, and what was rehearsed is still right. */

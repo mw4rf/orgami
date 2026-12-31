@@ -141,6 +141,14 @@ public final class EventfulSession implements AutoCloseable {
         interface = "zqx interface"
         monospace = "zqx monospace"
         editor = "zqx editor"
+        editor_scale = 1.15
+        editor_line_spacing = 0.5
+        [dates]
+        past_days_counted = 9
+        [clock]
+        rounding_minutes = 5
+        [refile]
+        recent_count = 4
         [search]
         group_by = "property:Zqxproperty"
         [capture]

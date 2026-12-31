@@ -103,6 +103,7 @@ public final class SettingsSummary {
             STANDARD.clock(),
             code("when_another_runs", given.clock().whenAnotherRuns()),
             flag("remove_zero", given.clock().removeZero()),
+            Fact.of("rounding_minutes", given.clock().roundingMinutes()),
             flag("out_when_done", given.clock().outWhenDone())),
         section(
             "format",
@@ -136,6 +137,7 @@ public final class SettingsSummary {
             code("format", given.dates().format()),
             code("clock", given.dates().clock()),
             flag("relative", given.dates().relative()),
+            Fact.of("past_days_counted", given.dates().pastDaysCounted()),
             flag("prefer_future", given.dates().preferFuture()),
             code("start_on", given.dates().startOn())),
         section(
@@ -245,6 +247,7 @@ public final class SettingsSummary {
             count("targets", given.refile().targets()),
             code("position", given.refile().position()),
             code("show_path", given.refile().showPath()),
+            Fact.of("recent_count", given.refile().recentCount()),
             flag("done_headings", given.refile().doneHeadings())),
         section(
             "archive",
@@ -389,6 +392,9 @@ public final class SettingsSummary {
                 given.ui().fonts().monospace(),
                 STANDARD.ui().fonts().monospace()),
             given("fonts_editor", given.ui().fonts().editor(), STANDARD.ui().fonts().editor()),
+            percent("fonts_editor_scale_percent", given.ui().fonts().editorScale()),
+            percent("fonts_editor_line_spacing_percent", given.ui().fonts().editorLineSpacing()),
+            percent("fonts_page_line_spacing_percent", given.ui().fonts().pageLineSpacing()),
             code("start_page", given.ui().startPage()),
             count("tabs", given.ui().tabs()),
             count("header_views", given.ui().headerViews()),
@@ -468,6 +474,11 @@ public final class SettingsSummary {
 
   private static Fact count(String name, List<?> things) {
     return Fact.of(name, things.size());
+  }
+
+  /** A size relative to another one, as the log has whole numbers only. */
+  private static Fact percent(String name, double share) {
+    return Fact.of(name, Math.round(share * 100));
   }
 
   private static Fact flag(String name, boolean value) {
