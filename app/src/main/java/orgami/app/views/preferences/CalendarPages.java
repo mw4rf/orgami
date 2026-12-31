@@ -187,7 +187,7 @@ final class CalendarPages {
             "clicks",
             Field.choice(
                 "calendar.gestures.open_with",
-                "open-with",
+                "calendar-open",
                 CalendarGestures.OpenWith.values(),
                 defaults.openWith()),
             Field.flag("calendar.gestures.double_click_creates", defaults.doubleClickCreates()),
