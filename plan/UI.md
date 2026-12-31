@@ -398,6 +398,8 @@ and the one above disagree, this one holds.
   the scheduled lines of Late only, after the sheet of Move Late Tasks to Today, which
   says their number; deadlines are left alone. A line dragged onto a day of the row is
   scheduled on that day. The head of the column says "3 tasks" until one is done.
+  The first four lines of the text are shown with the ends of lines of the page: the
+  lines of a paragraph are joined, unless the preferences keep them (M14-T20).
 - **The head of the note**, at the right. First line: the week, the month and the year
   of the day, each a link to its page in the Journal; at the right the writing bar, the
   pencil and the menu of the note (Open in the Wiki, Show the Org Text, Carry Over, Show

@@ -21,6 +21,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Region;
@@ -104,7 +105,15 @@ class JournalFitTest {
 
   /** The names that the user gives may be cut, by an ellipsis; no words of the interface. */
   private static final Set<String> CONTENT =
-      Set.of("chip-title", "sidebar-name", "found-title", "found-file", "status-file");
+      Set.of(
+          // Around the words that matter, under a note, it gives way to them.
+          "under-note-place",
+          "under-note-text",
+          "chip-title",
+          "sidebar-name",
+          "found-title",
+          "found-file",
+          "status-file");
 
   @TempDir private Path directory;
   private Messages messages;
@@ -113,6 +122,11 @@ class JournalFitTest {
   private MainWindow window;
   private Workbench workbench;
   private Scene scene;
+
+  /** What the preferences have besides, before and among those of the notes of the days. */
+  private String more = "";
+
+  private String daily = "";
 
   /** How the names of the images begin; empty for none. */
   private String images;
@@ -152,10 +166,12 @@ class JournalFitTest {
                     (int) width, language.name().toLowerCase(Locale.ROOT), (int) (scale * 100));
     files.preferences(
         font.in(
-            "[ui]\nfont_scale = "
+            more
+                + "[ui]\nfont_scale = "
                 + scale
                 + "\n[notes]\nfile_id = false\nroots = [\"notes\"]\n"
                 + "[notes.daily]\ndirectory = \"days\"\n"
+                + daily
                 + "[workspace]\nroots = ["
                 + TestWorkspace.quoted(files.root())
                 + "]"
@@ -563,6 +579,153 @@ class JournalFitTest {
           "the row of today is in sight: " + level);
     }
     assertEquals("", String.join("\n", problems));
+  }
+
+  /** Everything that a day and a period can have, with the longest words of it. */
+  private void writeAll() {
+    more =
+        """
+        [[todo.sequence]]
+        active = ["TODO", "ONGOING"]
+        done = ["DONE"]
+        [[property]]
+        key = "Mood"
+        type = "enum"
+        values = ["good", "low"]
+        [[property]]
+        key = "Sleep"
+        type = "duration"
+        [[property]]
+        key = "Weather"
+        [[agenda.holiday]]
+        name = "Feast of the lamps"
+        date = "09-23"
+        """;
+    daily = "properties = [\"Mood\", \"Sleep\", \"Weather\"]\n";
+    for (String period : List.of("weekly", "monthly", "yearly")) {
+      daily += "[notes." + period + "]\nmode = \"file\"\ndirectory = \"periods\"\n";
+    }
+    daily +=
+        "[ui.journal]\nunder_way = \"todo:ONGOING\"\n[[ui.journal.section]]\nname = \"Bench\"\n"
+            + "query = \"tag:bench\"\non = \"today\"\n";
+    files.write(
+        "house.org",
+        HOUSE
+            + """
+            ** TODO Remind the notary of the letter
+            SCHEDULED: <2026-09-08 Tue>
+            ** TODO Pay the insurance of the building site
+            DEADLINE: <2026-09-20 Sun>
+            ** ONGOING Write the report of the survey
+            :LOGBOOK:
+            CLOCK: [2026-09-23 Wed 09:05]
+            :END:
+            ** TODO Sand the bench :bench:
+            ** Walk along the coast
+            <2026-09-21 Mon>--<2026-09-30 Wed>
+            ** TODO Water the plants of the hall
+            SCHEDULED: <2026-09-23 Wed .+2d/4d>
+            :PROPERTIES:
+            :STYLE: habit
+            :END:
+            - State "DONE"       from "TODO"       [2026-09-21 Mon 18:00]
+            """);
+    files.write(
+        "days/2026-09-23.org",
+        ":PROPERTIES:\n:Mood: good\n:Sleep: 7:30\n:Weather: rain, then a long clear evening\n:END:\n"
+            + NOTE
+            + "* TODO Order the bulbs\n");
+    files.write(
+        "days/2026-09-21.org",
+        ":PROPERTIES:\n:Sleep: 6:45\n:END:\n#+title: 2026-09-21\nRain.\n"
+            + "* TODO Ask who lends a small digger for the hedges\n");
+    files.write("days/2025-09-23.org", "#+title: 2025-09-23\nThe first leaves are down.\n");
+    files.write(
+        "notes/pond.org",
+        "#+title: The pond behind the house\nAs [[file:../days/2026-09-23.org][the note of that"
+            + " morning]] says.\n* Depth\nMeasured on [2026-09-23 Wed 10:00], and noted.\n");
+    files.write("periods/2026-W39.org", "#+title: 2026-W39\nThe week of the roof.\n");
+    files.write("periods/2026-09.org", "#+title: 2026-09\nA quiet month.\n");
+  }
+
+  /** The levels of the Journal with all that each can show. */
+  @ParameterizedTest
+  @CsvSource({
+    "640, ENGLISH, 1.0, SYSTEM",
+    "640, FRENCH, 1.0, SYSTEM",
+    "760, ENGLISH, 1.0, SYSTEM",
+    "760, FRENCH, 1.0, SYSTEM",
+    "640, ENGLISH, 1.0, WIDE",
+    "640, FRENCH, 1.0, WIDE",
+    "760, ENGLISH, 1.0, WIDE",
+    "760, FRENCH, 1.0, WIDE",
+  })
+  void everyLevelOfTheJournalHasRoomForAllThatItShows(
+      double width, Language language, double scale, Typeface font) {
+    writeAll();
+    open(width, language, scale, font);
+    walkTheLevels("full", workbench.journalView());
+    assertEquals("", String.join("\n", problems));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"ENGLISH, SYSTEM", "FRENCH, SYSTEM", "ENGLISH, WIDE", "FRENCH, WIDE"})
+  void everyLevelOfANarrowPageHasRoomForAllThatItShows(Language language, Typeface font) {
+    writeAll();
+    open(1000, language, 1.0, font);
+    HeadlessFx.run(() -> {
+      window.stage().setMinWidth(0);
+      window.stage().setWidth(560);
+    });
+    awaitPage();
+    walkTheLevels("stacked", workbench.journalView());
+    assertEquals("", String.join("\n", problems));
+  }
+
+  private void walkTheLevels(String name, Node part) {
+    check(name + "-day", part);
+    assertTrue(isThere(".journal-property-value") && isThere(".journal-add"), name);
+    // Every part open, and the column from its top to its end.
+    HeadlessFx.run(() -> workbench.journalView().focusLines());
+    HeadlessFx.type(KeyCode.HOME);
+    HeadlessFx.type(KeyCode.RIGHT);
+    HeadlessFx.waitUntil("open line", () -> isThere(".open-line"));
+    awaitPage();
+    check(name + "-day-open-line", part);
+    HeadlessFx.type(KeyCode.END);
+    awaitPage();
+    check(name + "-day-end", part);
+    // What is under the note.
+    HeadlessFx.run(() -> {
+      ScrollPane under = (ScrollPane) workbench.journalView().pane().lookup(".page-links-scroll");
+      assertTrue(under.isVisible());
+      under.setVvalue(1);
+    });
+    awaitPage();
+    check(name + "-day-under", part);
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    HeadlessFx.waitUntil("hours", () -> isThere(".grid-viewport"));
+    check(name + "-day-hours", part);
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    HeadlessFx.run(() -> workbench.journalView().days().requestFocus());
+    HeadlessFx.type(KeyCode.RIGHT);
+    awaitPage();
+    HeadlessFx.waitUntil("pale", () -> workbench.journalView().pane().isDraft());
+    check(name + "-day-pale", part);
+    for (CommandId level :
+        List.of(
+            CommandId.SHOW_JOURNAL_WEEK,
+            CommandId.SHOW_JOURNAL_MONTH,
+            CommandId.SHOW_JOURNAL_YEAR,
+            CommandId.SHOW_JOURNAL_ALL)) {
+      run(level);
+      run(CommandId.GO_TODAY);
+      check(name + "-" + level.name().toLowerCase(Locale.ROOT).replace('_', '-'), part);
+    }
+  }
+
+  private boolean isThere(String selector) {
+    return fx(() -> scene.getRoot().lookupAll(selector).stream().anyMatch(EntryWindow::isInSight));
   }
 
   /**

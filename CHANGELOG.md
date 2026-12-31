@@ -12,30 +12,39 @@ until you change it.
 
 - **The Journal layout.** One page at a time under three tabs: the journal of a day with its lines and its note,
   the agenda, and a wiki of the notes. It is the layout at first (`ui.layout = "journal"`).
-- **The week, the month and the year in the Journal.** Each has its tasks done, the time clocked, a row for each day,
-  week or month that leads to it, the totals of the properties of its days, and its note, which is written in
-  place, over the notes of its days. They are chosen at the left of the row, or with Show the Journal by Week, by
-  Month and by Year.
-- **Tasks left in earlier notes.** Today lists the open tasks without a date of the notes of the last 30 days, and
-  **Carry Over Open Tasks…** moves them to the note of today, all in one change to undo. A line of the list can
-  move alone. Nothing moves by itself (`notes.daily.carry_over`).
-- **Properties of the day.** The values that you name in `notes.daily.properties` stand at the head of the note of
-  each day, and are filled in there. They are Org properties of the note.
+- **A day in the Journal.** The day is listed in parts: its hours, what is to do, late, near its deadline, under way
+  and done, the habits, and parts of your own (`ui.journal`).
+  - The note is written beside it. A heading with a state has its box, `[[` offers notes, headings and days, buttons
+    above the text make a task, a box or a link, and **Add an entry…** adds a line with the time.
+  - A line opens in its place, with its text, its boxes and what can be done with it. **To Today** schedules for today
+    what is late, in one change.
+  - Open tasks left in the notes of the last 30 days are listed, and **Carry Over** moves them to the note of today.
+    Nothing moves by itself (`notes.daily.carry_over`).
+  - The schedule can be shown as hours, where a task is dropped to give it a time.
+  - Values that you fill in each day, such as how you slept, stand above the note as Org properties
+    (`notes.daily.properties`).
+  - Under the note are the links to the day, the places that name its date, and the notes of the same day of earlier
+    years.
+- **Weeks, months, years and all days.** A week, a month and a year have their figures, the totals of the properties
+  of their days, their note, and the notes of their days. **All** shows every day one under another, and the search
+  has the kind Journal.
+- **From day to day.** **Go to Date…** understands `tomorrow` or `+3d`, a small month opens beside the week, and
+  **Back** and **Forward** return to what you saw before. A click on a date in a page goes to that day.
 - **Pages.** An entry or a note is shown as a text to read, whose boxes can be checked and whose links can be
   followed. It is written where it is read: a click in the text puts the caret there, and the page saves by
   itself. What is written is the Org text, and the file keeps its lines.
 - **The week by lines.** A line for each day, with the hours from left to right, and under it a panel with the
   text, the tasks and the linked pages of what is selected, and a button that goes from these pages to the Wiki.
 - **The month** opens a day in place, with its lines in the parts of the Journal, its note and the linked pages. An
-  entry of several days is one bar.
+  entry of several days is one bar. The panel under the week lists the day in the same way.
 - **Wiki.** The notes with a field to find one, and the page of one with what links to it and what mentions it.
   Previous and Next go through the notes that were read. A note of a day that has only its date for a title is
   listed as "Journal of 12 January".
 - **Links by name.** `[[Plan of the garden]]` leads to the note with this title or file name when nothing has the
   name in its own file. Renaming a note does not change such links.
 - **Notes that do not exist yet.** Following a link to one offers to create it.
-- **Search page.** The results by day with a preview, whose pencil opens the result ready to be written, and five
-  kinds of results. A tag can be typed as `:garden:`
+- **Search page.** The results by day with a preview, whose pencil opens the result ready to be written, and the
+  kinds of results to choose from. A tag can be typed as `:garden:`
   and a period in words, such as `next week`.
 - **Colours.** Five palettes, each light and dark, and those that you write yourself in the folder `themes`
   (`ui.palette`).
