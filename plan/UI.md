@@ -233,17 +233,19 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   pencil, Enter and `Cmd-E` put it at the end; Escape or the pencil again leaves. What is
   written is the Org text of the entry with its children, by the note editor in its page
   face: the same document, commands and way through the gate, drawn as the page (`UI.md`
-  §8). The marks of Org are shown, dimmed, only on the lines that the caret or the
-  selection touches; the box of an item is always the drawn one, and its characters show
+  §8). The marks of Org are shown, dimmed, only in the paragraphs, or the other lines, that the caret
+  or the selection touches; the box of an item is always the drawn one, and its characters show
   only when the caret is moved into them; blank lines, `#+` lines, comments, clocks and
   folded drawers take no room until the caret is on them. Nothing is out of reach of the
   arrow keys, and copy gives the Org text. Keyword, priority and tags of the headings
   below show in their line while written, and their planning line small under it. There
   is no row with Save and Close: the page saves by itself (§8), and the bottom line says
   Saved, or what is not saved and why. A notice of conflict or refusal stands above the
-  text. Known limit: the read page joins the lines of a paragraph that is cut by hand in
-  the file, the written page has a row for each line of the file, so such a paragraph
-  shows its short lines while it is written.
+  text. The lines of a paragraph, or of the text of an item, that is cut by hand in the file
+  are written as one text that flows, with the breaks of the read page (M12-T15); the
+  file keeps its lines, and none is filled again. Up, Down, Home and End go by the lines
+  drawn, Ctrl-A, Ctrl-E and the motions of Vim by those of the file; a triple click takes
+  the paragraph. The images that its lines link to are below it.
 - As built (M12-T05): Today is at the right of the week. A task without an end counts as
   under way for 30 minutes. An entry without a state has a dot and no box. A link of the
   page, or a row of Links to here, goes to the entry in its outline, to be read. In a file
