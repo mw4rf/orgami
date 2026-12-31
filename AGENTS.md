@@ -40,11 +40,14 @@ is a directory of Emacs Org-mode files. It is written in Java with JavaFX.
 8. **Never show anything on the owner's screen** (owner, 2026-12-28). An agent, lead
    included, never opens a window, an application, a Dock icon, a menu-bar item, a
    notification or a system prompt on the machine it works on. Agents therefore never run
-   `./og run`, `./og package`, `./og package dmg`, `./og package measure` or `./og dist`, never use `open`, never
-   start a packaged application (`./og package link`, which links the image and starts
-   nothing, is theirs to run), and start a JavaFX program only on the headless platform
+   `./og run`, `./og package`, `./og package dmg` or `./og package measure`, never pass
+   `-Porgami.training=screen`, never use `open`, never start a packaged application on the
+   screen, and start a JavaFX program only on the headless platform
    (`-Dglass.platform=headless -Dprism.order=sw`, which `./og check` and `./og test` set
-   themselves). Every agent shell exports
+   themselves). Two packaging commands are theirs to run: `./og package link`, which links
+   the image and starts nothing, and `./og dist`, which starts the application on the
+   headless platform only (DEC-047). `./og package dmg` shows nothing either, but stays the
+   owner's: a signature for distribution asks the keychain. Every agent shell exports
    `JAVA_TOOL_OPTIONS="-Dglass.platform=headless -Dprism.order=sw"` as a guard. Emacs is
    started with `--batch` only. Interface work is judged on headless tests and on the images
    that `orgami.app.testing.Snapshots` renders off screen. Whatever needs a visible window is
@@ -115,11 +118,11 @@ Open questions / proposed plan edits
   | `./og fuzz [--minutes N] [--seed S] [--target T]` | round-trip fuzzing of the parser (`parser`, `inline`, `timestamp`, `codec`, `diary`, `all`), or with `--target operations` the operations on generated files through the gate (not in `all`); prints the seed, never the input |
   | `./og bench` | performance benchmarks |
   | `./og run` | run the application on the JVM |
-  | `./og package` | app image with its AOT cache, started with and without it (PACKAGING.md) |
-  | `./og package link` | link the app image and check its content without starting it (the only packaging command for agents) |
-  | `./og package dmg [-Porgami.name=value...]` | the app image and its installer; signed for distribution and notarised only when the properties are given |
-  | `./og package measure [runs]` | time to the first frame, time to the loaded workspace and memory of the last app image, on generated files; opens many windows, owner only |
-  | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run |
+  | `./og package` | app image with its AOT cache trained on the screen, started on the screen with and without it (PACKAGING.md); owner only |
+  | `./og package link` | link the app image and check its content without starting it |
+  | `./og package dmg [-Porgami.name=value...]` | the app image and its installer, built and checked off the screen; signed for distribution and notarised only when the properties are given |
+  | `./og package measure [runs]` | time to the first frame, time to the loaded workspace and memory of the image of the last `./og package`, on generated files; opens many windows, owner only |
+  | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run; built, trained and checked off the screen, so it needs no display (DEC-047) |
   | `./og corpus <dir> [--keywords 'A,B\|C,D'] [--preferences file.toml] [--today YYYY-MM-DD]` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
   | `./og apply <dir> <operation> <FILE:LINE \| id:ID \| FILE> [arguments] [--preferences FILE] [--now YYYY-MM-DDTHH:MM] [--write --data DIR] [--despite-lock] [--diff]` | what an operation would change in a directory of Org files; writes nothing without `--write`, prints no content without `--diff`, which is never used on real data in a transcript; `./og apply --help` lists the operations |
   | `./og format` | apply the formatter to all Java sources |

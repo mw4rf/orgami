@@ -1030,3 +1030,42 @@ the palettes beside garnet and slate take their hues from the other three drawin
 
 Rules out: a WYSIWYG editor of Org text; a bundled font; palettes that change anything but
 colours (a user stylesheet does that already).
+
+## DEC-047 — Packaging shows nothing: `./og dist` runs off the screen
+
+Status: Accepted (owner, 2026-12-31). Details provisional (lead), marked below.
+
+The owner ran `./og dist` and saw the application start again and again: the training run
+of the AOT cache, then six starts that checked the result. The owner asked that the command
+compile and package, that it does not start the application on the machine, and that it can
+run without a display. (Number 046 is taken by the milestone M13, on its branch.)
+
+1. **`./og dist` and `./og package dmg` show nothing.** No window, no Dock icon: every
+   process of the application that they start runs on the headless JavaFX platform
+   (`-Dglass.platform=headless -Dprism.order=sw`), away from the files of the user. They
+   need no display.
+2. **The bundle keeps its AOT cache** (DEC-002). The training run goes through the launcher
+   of the image, off the screen. Such a cache lacks the Metal and macOS windowing classes
+   (`PACKAGING.md` §3, rule 6); the JVM accepts it.
+3. **The checks stay, off the screen**: the image starts without a cache, then with its
+   cache, which the JVM must accept, and once more from `dist/` before the previous bundle
+   is deleted.
+4. **The screen is asked for by name.** `./og package` (training on the screen, starts with
+   and without the cache) and `./og package measure` are the only packaging commands that
+   use it, and are the owner's. `-Porgami.training=screen` trains on the screen; `./og
+   package` passes it, and `./og package dmg` takes it.
+5. **Rule 8 of `AGENTS.md` is amended**: agents may run `./og dist`. The line of DEC-038
+   that leaves the finished application to the owner's `./og dist` no longer holds.
+
+Evidence (lead's spike, 2026-12-31, macOS 27, JDK 25, on the linked image of the day): the
+launcher started on the headless platform reports its first page and never registers with
+Launch Services (`lsappinfo` read every 30 ms during the run); the training run through it
+takes about 5 s and writes a cache of 63 MB; the start that follows prints no `[aot]` line.
+
+Provisional (lead): how much later the first frame comes with a cache trained off the screen
+is not measured, since a measure needs a lit window. `./og package measure` measures the
+image of the last `packageApp`: the owner compares its figures after `./og package` (trained
+on the screen) and after `./gradlew :app:packageApp` (trained off the screen, then shown
+like the other); if the difference matters, `./og package dmg -Porgami.training=screen`
+makes the installer with the other cache. Without a logged-in session (a remote shell on a
+machine where nobody is logged in) the command is untried.

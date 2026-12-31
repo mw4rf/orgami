@@ -1,11 +1,14 @@
 // Packaging pipeline (plan/PACKAGING.md §1 to §5), applied by app/build.gradle.kts and called by
-// ./og package, ./og package link and ./og dist. The application is started only by appImage (the AOT
-// training run), packageApp, dist and measureStartup; packageLink depends on none of them, because
-// agents run it (AGENTS.md §2, rule 8). On Linux and on Windows ./og package makes an archive of the
-// image, and the task packageInstaller the packages of the system, without signature or AOT cache;
-// both start the application only on the headless platform. The rest is for macOS. `check` runs none of it except the tasks check..., which test the plain code on
-// small directories, and make the runs of measureStartup off the screen. Everything is written under
-// app/build/package, and ./og dist also writes dist/orgami.app.
+// ./og package, ./og package link, ./og package dmg and ./og dist. Only packageApp and measureStartup
+// show the application, and appImage when orgami.training=screen, which ./og package gives it. All
+// the rest, dist and dmg included, starts it on the headless platform only: no window, no Dock icon.
+// packageLink starts nothing (AGENTS.md §2, rule 8). On Linux and on Windows ./og package makes an
+// archive of the image, and the task packageInstaller the packages of the system, without signature
+// or AOT cache; both start the application only on the headless platform. The rest is for macOS.
+// `check` runs none of it except checkBundleReplacement and the tasks named beside it at the end of
+// this file, which test the plain code on small directories, and make the runs of measureStartup off
+// the screen. Everything is written under app/build/package, and ./og dist also writes
+// dist/orgami.app.
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -112,6 +115,9 @@ fun optionalProperty(name: String) =
 
 val signingIdentity = optionalProperty("orgami.signing.identity")
 val notaryProfile = optionalProperty("orgami.signing.notaryProfile")
+
+/** Where the AOT cache is trained: see [trainingPlatform]. */
+val training = optionalProperty("orgami.training")
 
 val javaHome =
     layout.dir(optionalProperty("orgami.packagingJdk").map { File(it) }).orElse(
@@ -672,16 +678,41 @@ fun requireConsistent(identity: String?, notary: String?) {
     }
 }
 
+/**
+ * The options of a JVM that shows nothing. The hardware pipelines do not work with the headless
+ * platform (JDK-8382148).
+ */
+val headlessPlatform = listOf("-Dglass.platform=headless", "-Dprism.order=sw")
+
+/**
+ * The options that choose the platform of the training run, by the property orgami.training:
+ * `headless`, also when it is absent, or `screen`. A cache trained off the screen lacks the Metal and
+ * macOS windowing classes (plan/PACKAGING.md §3, rule 6).
+ */
+fun trainingPlatform(training: String?): List<String> = when (training) {
+    null, "headless" -> headlessPlatform
+    "screen" -> listOf()
+    else -> throw GradleException("orgami.training is headless or screen, not $training")
+}
+
+/** The options of the JVM for the training run, which writes [cache]. */
+fun trainingOptions(cache: File, home: File, training: String?): List<String> =
+    listOf("-XX:AOTCacheOutput=${cache.path}", "-Duser.home=${home.path}") + trainingPlatform(training)
+
 val releaseSettings = tasks.register("releaseSettings") {
-    description = "Checks the optional properties of the signature and of the notarisation."
+    description = "Checks the optional properties of the training, the signature and the notarisation."
     dependsOn(requireMacOs)
-    doLast { requireConsistent(signingIdentity.orNull, notaryProfile.orNull) }
+    doLast {
+        requireConsistent(signingIdentity.orNull, notaryProfile.orNull)
+        trainingPlatform(training.orNull)
+    }
 }
 linkImage { mustRunAfter(releaseSettings) }
 
 val appImage = tasks.register("appImage") {
-    description = "Trains the AOT cache of the application image, which it starts, and signs it."
-    dependsOn(linkImage, releaseSettings, "trainingInput")
+    description = "Trains the AOT cache of the application image, off the screen by default, and signs it."
+    // checkImageStart: the start without a cache.
+    dependsOn(linkImage, releaseSettings, "trainingInput", "checkImageStart")
     doLast {
         val image = imageDir.get().asFile
         val launcher = image.resolve("Contents/MacOS/$appName").path
@@ -694,13 +725,13 @@ val appImage = tasks.register("appImage") {
         val area = temporaryDir.resolve("run")
         tools.files.sync { from(tasks.named("trainingInput")); into(area) }
         // Training goes through the launcher, so it has the JVM options of the launcher.
-        val toolOptions = listOf("-XX:AOTCacheOutput=${cache.path}", "-Duser.home=$area/user")
-        val training = output(
+        val toolOptions = trainingOptions(cache, area.resolve("user"), training.orNull)
+        val said = output(
             listOf(launcher, "--aot-training", area.path),
             mapOf("JAVA_TOOL_OPTIONS" to toolOptions.joinToString(" ") { "\"$it\"" }),
         )
-        if (!cache.isFile || training.lines().none { it.startsWith("training: ") }) {
-            throw GradleException("The training run wrote no AOT cache:\n$training")
+        if (!cache.isFile || said.lines().none { it.startsWith("training: ") }) {
+            throw GradleException("The training run wrote no AOT cache:\n$said")
         }
         // Only now: the JVM refuses AOTCache and AOTCacheOutput together.
         config.writeText("$options\njava-options=-XX:AOTCache=\$APPDIR/$cacheName\n")
@@ -798,8 +829,10 @@ tasks.register("packageLink") {
 /**
  * Makes one smoke start with [command], off the screen and away from the files of the user: on the
  * demonstration file, everything under [area]. Returns the line of its report, or null without one.
+ *
+ * @param cacheExpected fails if the JVM refuses its AOT cache
  */
-fun headlessStart(command: List<String>, area: File): String? {
+fun headlessStart(command: List<String>, area: File, cacheExpected: Boolean = false): String? {
     val data = area.resolve("data")
     val workspace = area.resolve("workspace")
     val home = area.resolve("home")
@@ -808,11 +841,8 @@ fun headlessStart(command: List<String>, area: File): String? {
     val demo = rootProject.file("fixtures/demo")
     tools.files.copy { from(demo.resolve("preferences.toml")); into(data) }
     tools.files.copy { from(demo.resolve("demo.org")); into(workspace) }
-    // The launcher takes no option for the JVM. The hardware pipelines do not work with the headless
-    // platform (JDK-8382148).
-    val options = listOf(
-        "-Dglass.platform=headless",
-        "-Dprism.order=sw",
+    // The launcher takes no option for the JVM.
+    val options = headlessPlatform + listOf(
         "-Duser.home=${home.path}",
         "-Dorgami.data=${data.path}",
         "-Dorgami.workspace=${workspace.path}",
@@ -825,6 +855,8 @@ fun headlessStart(command: List<String>, area: File): String? {
         if (!condition) throw GradleException("$what: ${command.joinToString(" ")}\n$text")
     }
     expect("WARNING:" !in text, "The start had a warning")
+    // The JVM says there why it refuses a cache, and goes on without it.
+    expect(!cacheExpected || "[aot]" !in text, "The JVM refused the AOT cache")
     // Written at the end of a start that went well.
     expect(data.resolve("state.toml").isFile, "The start left no state.toml in $data")
     // JavaFX unpacks its native libraries there when it does not find them in the runtime.
@@ -836,8 +868,16 @@ fun headlessStart(command: List<String>, area: File): String? {
     return line
 }
 
-// First the JVM of the image, which says on its output what is wrong, then the launcher. On macOS the
-// launcher stays unstarted: it belongs to a bundle, which packageApp starts on the screen.
+/** Starts the launcher of a finished bundle of macOS off the screen: the JVM must accept its cache. */
+fun startWithCache(bundle: File, area: File) {
+    val launcher = bundle.resolve(macLayout.launcher).path
+    val line = headlessStart(listOf(launcher), area, cacheExpected = true)
+        ?: throw GradleException("$launcher started without a report")
+    logger.quiet("Off the screen, cache accepted: $line")
+}
+
+// First the JVM of the image, which says on its output what is wrong, then the launcher. On macOS too
+// the launcher shows nothing: on the headless platform its bundle gets no window and no Dock icon.
 val checkImageStart = tasks.register("checkImageStart") {
     group = "verification"
     description = "Starts what packageLink linked, on the headless platform: no window is shown."
@@ -852,7 +892,6 @@ val checkImageStart = tasks.register("checkImageStart") {
             run,
         ) ?: throw GradleException("The JVM of the image started without a report")
         logger.quiet("JVM of the image: $line")
-        if (onMac) return@doLast
 
         val launcher = imageDir.get().asFile.resolve(hostLayout.launcher).path
         val said = headlessStart(listOf(launcher), run)
@@ -862,6 +901,15 @@ val checkImageStart = tasks.register("checkImageStart") {
         }
         logger.quiet("Launcher: ${said ?: "status 0, no output"}")
     }
+}
+
+// The start without a cache is that of checkImageStart, before the training.
+val checkAppImage = tasks.register("checkAppImage") {
+    group = "verification"
+    description = "Starts the application image with its AOT cache, on the headless platform."
+    dependsOn(appImage)
+    timeout = java.time.Duration.ofMinutes(5)
+    doLast { startWithCache(imageDir.get().asFile, temporaryDir.resolve("run")) }
 }
 
 // What is given to users of Linux and Windows. A zip file made here would not keep what may be
@@ -1126,17 +1174,20 @@ tasks.register("packageInstaller") {
     description = "Makes the packages of this system: .deb and .rpm on Linux, .msi on Windows."
     dependsOn(installers)
     doLast {
-        // jpackage is not run here: what is made for macOS is started on the screen of its owner.
+        // jpackage is not run here: macOS has its own tasks, dist and dmg.
         if (onMac) {
             throw GradleException(
                 "Packages for Linux and Windows are made on these systems; " +
-                    "for macOS the owner runs ./og dist (plan/PACKAGING.md §1)",
+                    "for macOS run ./og dist or ./og package dmg (plan/PACKAGING.md §1)",
             )
         }
     }
 }
 
-/** Starts the packaged application and checks whether the JVM complained about its AOT cache. */
+/**
+ * Starts the packaged application on the screen and checks whether the JVM complained about its AOT
+ * cache. For packageApp only: whatever else starts a bundle uses [startWithCache].
+ */
 fun smoke(image: File, cacheExpected: Boolean) {
     val command = listOf(image.resolve("Contents/MacOS/$appName").path, "--smoke")
     // The first start of new binaries is slower; the figure of the second one is comparable.
@@ -1152,7 +1203,7 @@ fun smoke(image: File, cacheExpected: Boolean) {
 
 tasks.register("packageApp") {
     group = "distribution"
-    description = "Builds the application image and starts it with and without its AOT cache."
+    description = "Builds the application image and shows it with and without its AOT cache."
     dependsOn(appImage)
     doLast {
         val image = imageDir.get().asFile
@@ -1213,8 +1264,8 @@ fun verifySignature(bundle: Path) {
 
 tasks.register("dist") {
     group = "distribution"
-    description = "Puts the application built by packageApp in dist/, replacing the previous one."
-    dependsOn("packageApp")
+    description = "Builds the application and puts it in dist/, replacing the previous one; shows nothing."
+    dependsOn(checkAppImage)
     doLast {
         val staged = distStagingDir.get().file("$appName.app").asFile.toPath()
         deleteTree(distStagingDir.get().asFile.toPath())
@@ -1223,7 +1274,7 @@ tasks.register("dist") {
         verifySignature(staged)
         replaceBundle(staged, distDir.asFile.toPath()) { bundle ->
             verifySignature(bundle)
-            smoke(bundle.toFile(), cacheExpected = true)
+            startWithCache(bundle.toFile(), temporaryDir.resolve("run"))
         }
         logger.quiet("Application: ${distDir.file("$appName.app").asFile.path}")
     }
@@ -1258,8 +1309,8 @@ fun releaseCommands(dmg: File, identity: String?, notary: String?): List<List<St
 
 tasks.register("dmg") {
     group = "distribution"
-    description = "Makes the installer from the application built by packageApp."
-    dependsOn("packageApp")
+    description = "Builds the application and makes its installer; shows nothing by default."
+    dependsOn(checkAppImage)
     doLast {
         val staging = dmgStagingDir.get().asFile
         deleteTree(staging.toPath())
@@ -1752,8 +1803,49 @@ val checkMeasure = tasks.register("checkMeasure") {
     }
 }
 
+// What ./og dist and ./og package dmg start, by the tasks they depend on, and the platform of the
+// training run, by its options. Nothing is run.
+val checkUnseenPackaging = tasks.register("checkUnseenPackaging") {
+    group = "verification"
+    description = "Checks that ./og dist and ./og package dmg start nothing on the screen."
+    doLast {
+        fun expect(condition: Boolean, what: String) {
+            if (!condition) throw GradleException("Packaging off the screen: $what")
+        }
+
+        for (name in listOf("dist", "dmg")) {
+            val found = mutableSetOf<Task>()
+            val left = ArrayDeque(listOf(tasks.getByName(name)))
+            while (left.isNotEmpty()) {
+                val task = left.removeFirst()
+                if (found.add(task)) left += task.taskDependencies.getDependencies(task)
+            }
+            val names = found.map { it.name }
+            val shown = names.filter { it in setOf("packageApp", "measureStartup") }
+            expect(shown.isEmpty(), "$name depends on $shown")
+            expect("checkAppImage" in names, "$name does not depend on checkAppImage")
+        }
+
+        fun platform(training: String?) =
+            trainingOptions(File("a.aot"), File("user"), training).filter {
+                it == "-Dglass.platform=headless" || it == "-Dprism.order=sw"
+            }
+        expect(platform(null).size == 2, "by default the training has the options ${platform(null)}")
+        expect(platform("headless").size == 2, "headless gives the options ${platform("headless")}")
+        expect(platform("screen").isEmpty(), "screen gives the options ${platform("screen")}")
+        val refused = try {
+            platform("other")
+            false
+        } catch (e: GradleException) {
+            true
+        }
+        expect(refused, "another value of orgami.training was accepted")
+    }
+}
+
 tasks.named("check") {
     dependsOn(checkBundleReplacement, checkPackagingRules, checkInstallerRules, checkMeasure)
+    dependsOn(checkUnseenPackaging)
 }
 
 tasks.register<Exec>("measureStartup") {
