@@ -181,8 +181,8 @@
     -fx-padding: 0 20px 0 0;
 }
 
-.found-preview .page-head {
-    -fx-padding: 10px 20px 4px 0;
+.found-preview .page-top {
+    -fx-padding: 24px 20px 10px 0;
 }
 
 .found-preview .page-title .page-run {
