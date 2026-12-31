@@ -1150,3 +1150,24 @@ record as the menu-bar item does. A refusal, a missing icon or an unpackaged sta
 in the preferences only; not asked yet, a failure and an ended trial also give a notice.
 Nothing is called without a rule or in a dry run. No notification has been shown by an
 agent: the first one is the owner's.
+
+## 14. The Preferences window (DEC-046, M13)
+
+A window of its own, on the model of the owner's other application. At the left, a search
+field over a tree of categories and their pages; at the right, the page: sections with
+titles, and in them one row for each setting. A row has the title of the setting with its
+explanation under it, smaller and muted; its control; and a button that returns to the
+default, which shows only when the file sets the key and so marks what was changed. A
+setting that applies at the next start says so under its explanation, where what the
+reader refuses is said too.
+
+Typing in the search field puts a list of the settings found in the place of the page:
+the title, the path "Category › Page › Section", the key as `preferences.toml` writes it
+and the Org variable, with the found letters marked. Letter case and accents do not
+count, every word must be found, and no value that the user entered is searched. Enter or
+a click goes to the setting on its page, with the focus in its control; Escape returns to
+the page that was shown. A toggle keeps only the settings that the file sets.
+
+Each change is written to the file at once, as before; while the file has errors, the
+errors take the place of the pages. Every setting has a title and an explanation in both
+languages (tested). The categories and their pages are in `M13.md`, T01.
