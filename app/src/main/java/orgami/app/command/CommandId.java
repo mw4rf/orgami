@@ -73,7 +73,11 @@ public enum CommandId {
   TOGGLE_CHECKBOX("Cmd-Shift-U"),
   TOGGLE_HEADING("Cmd-Shift-H"),
   CYCLE_STATE("Cmd-Shift-K"),
+  MAKE_TASK(""),
+  TOGGLE_ITEM(""),
+  MAKE_CHECKBOX(""),
   INSERT_TIMESTAMP("Cmd-;"),
+  INSERT_TIME(""),
   INSERT_DRAWER(""),
   INSERT_LINK("Cmd-L"),
   FOLLOW_LINK("Cmd-Shift-O"),
@@ -258,6 +262,10 @@ public enum CommandId {
           DELETE_ENTRY ->
           true;
       case TOGGLE_CHECKBOX,
+          MAKE_TASK,
+          TOGGLE_ITEM,
+          MAKE_CHECKBOX,
+          INSERT_TIME,
           TOGGLE_HEADING,
           CYCLE_STATE,
           INSERT_TIMESTAMP,

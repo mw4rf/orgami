@@ -103,6 +103,7 @@ public record AgendaDump(
       boolean done,
       boolean diary,
       boolean habit,
+      boolean inactive,
       Optional<String> text) {}
 
   private static final DateTimeFormatter NOW =
@@ -183,6 +184,7 @@ public record AgendaDump(
                 "done".equals(values.remove("state")),
                 "yes".equals(values.remove("diary")),
                 "yes".equals(values.remove("habit")),
+                "yes".equals(values.remove("inactive")),
                 shown));
     reader.require(values.isEmpty(), "unknown value");
     return item;

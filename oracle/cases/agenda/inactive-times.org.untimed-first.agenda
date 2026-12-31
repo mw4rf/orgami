@@ -1,0 +1,40 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-times.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-12
+days: 5
+setting: org-agenda-sort-notime-is-late nil
+
+day: 2024-02-13
+item: range entry=9 line=10 part=1/3 keyword=DONE state=done inactive=yes
+item: timestamp entry=25 line=26 date=2024-02-13 inactive=yes
+item: timestamp entry=31 line=32 date=2024-02-13 inactive=yes
+item: timestamp entry=27 line=28 date=2024-02-13 time=24:30 inactive=yes
+
+day: 2024-02-14
+item: timestamp entry=5 line=6 date=2024-02-14 keyword=TODO state=active inactive=yes
+item: scheduled entry=33 line=34 date=2024-02-14 keyword=TODO state=active
+item: deadline entry=40 line=41 date=2024-02-14 keyword=TODO state=active
+item: range entry=9 line=10 part=2/3 keyword=DONE state=done inactive=yes
+item: timestamp entry=7 line=8 date=2024-02-14 keyword=DONE state=done inactive=yes
+item: timestamp entry=18 line=19 date=2024-02-14 inactive=yes
+item: timestamp entry=18 line=20 date=2024-02-14 inactive=yes
+item: timestamp entry=23 line=24 date=2024-02-07
+item: timestamp entry=29 line=30 date=2024-02-14 inactive=yes
+item: timestamp entry=33 line=35 date=2024-02-14 keyword=TODO state=active inactive=yes
+item: timestamp entry=40 line=42 date=2024-02-14 keyword=TODO state=active inactive=yes
+item: timestamp entry=43 line=44 date=2024-02-14
+item: timestamp entry=15 line=15 date=2024-02-14 time=07:00 inactive=yes
+item: timestamp entry=15 line=15 date=2024-02-14 time=08:00 inactive=yes
+item: timestamp entry=16 line=17 date=2024-02-14 time=08:00 inactive=yes
+item: timestamp entry=11 line=12 date=2024-02-14 time=09:30 inactive=yes
+item: timestamp entry=1 line=2 date=2024-02-14 time=10:00 inactive=yes
+item: timestamp entry=3 line=4 date=2024-02-14 time=10:00 minutes=90 inactive=yes
+item: timestamp entry=13 line=14 date=2024-02-14 time=11:00 inactive=yes
+item: timestamp entry=16 line=17 date=2024-02-14 time=18:00 inactive=yes
+
+day: 2024-02-15
+item: range entry=9 line=10 part=3/3 keyword=DONE state=done inactive=yes

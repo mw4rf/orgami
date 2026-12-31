@@ -1,6 +1,8 @@
 package orgami.engine.index;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -8,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.text.OrgCharacters;
@@ -31,6 +34,12 @@ public final class FileIndex {
 
   private final Map<Facet, Map<String, List<EntryInfo>>> facets = new EnumMap<>(Facet.class);
 
+  /** The inactive timestamps of one day, by that day. */
+  private final Map<LocalDate, List<NamedDay>> days;
+
+  /** Those of several days. Their days are not written out: a range may have thousands. */
+  private final List<NamedDay> periods;
+
   private FileIndex(FileOutline outline) {
     this.outline = outline;
     Map<String, List<IdHolder>> ids = new HashMap<>();
@@ -48,6 +57,17 @@ public final class FileIndex {
       }
       facets.put(facet, frozen(entries));
     }
+    Map<LocalDate, List<NamedDay>> days = new HashMap<>();
+    List<NamedDay> periods = new ArrayList<>();
+    for (NamedDay named : NamedDay.all(outline)) {
+      if (named.first().equals(named.last())) {
+        add(days, named.first(), named);
+      } else {
+        periods.add(named);
+      }
+    }
+    this.days = frozen(days);
+    this.periods = List.copyOf(periods);
   }
 
   public static FileIndex of(OrgFile file) {
@@ -117,6 +137,16 @@ public final class FileIndex {
     return facets.get(facet);
   }
 
+  /** Returns the inactive timestamps that name a day, in text order. */
+  public List<NamedDay> naming(LocalDate day) {
+    List<NamedDay> alone = days.getOrDefault(day, List.of());
+    return periods.isEmpty()
+        ? alone
+        : Stream.concat(alone.stream(), periods.stream().filter(period -> period.names(day)))
+            .sorted(Comparator.comparingInt(named -> named.stamp().start()))
+            .toList();
+  }
+
   /** A blank value is no identifier, as for Org. */
   private void addId(Map<String, List<IdHolder>> ids, Optional<EntryInfo> entry, String id) {
     if (!id.isBlank()) {
@@ -125,11 +155,11 @@ public final class FileIndex {
     }
   }
 
-  private static <T> void add(Map<String, List<T>> map, String key, T value) {
+  private static <K, T> void add(Map<K, List<T>> map, K key, T value) {
     map.computeIfAbsent(key, _ -> new ArrayList<>(1)).add(value);
   }
 
-  private static <T> Map<String, List<T>> frozen(Map<String, List<T>> map) {
+  private static <K, T> Map<K, List<T>> frozen(Map<K, List<T>> map) {
     map.replaceAll((_, values) -> List.copyOf(values));
     return Map.copyOf(map);
   }

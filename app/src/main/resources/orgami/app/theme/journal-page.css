@@ -96,18 +96,35 @@
     -fx-text-fill: -og-text-secondary;
 }
 
+.day-column-summary {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 14px 8px 20px;
+}
+
+/* The note is under the lines: the head is a row. */
+.day-column:stacked > .day-column-head {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 10px;
+    -fx-padding: 2px 14px 2px 20px;
+}
+
+.day-column:stacked .day-column-number {
+    -fx-font-size: 1.867em;
+}
+
+.day-column:stacked .day-column-weekday {
+    -fx-font-size: 1.267em;
+}
+
+.day-column:stacked .day-column-summary {
+    -fx-padding: 0 0 0 10px;
+}
+
 .day-column-rule {
     -fx-background-color: -og-line-strong;
     -fx-min-height: 1px;
     -fx-pref-height: 1px;
     -fx-max-height: 1px;
-}
-
-.journal-rows > .day-column-rule {
-    -fx-min-height: 17px;
-    -fx-pref-height: 17px;
-    -fx-max-height: 17px;
-    -fx-background-insets: 8px 12px 8px 12px;
 }
 
 .day-column-scroll, .page-links-scroll {
@@ -119,7 +136,7 @@
 
 .journal-rows {
     -fx-background-color: -og-surface;
-    -fx-spacing: 2px;
+    -fx-spacing: 10px;
     -fx-padding: 8px;
 }
 
@@ -131,14 +148,17 @@
 }
 
 .journal-row {
-    -fx-alignment: top-left;
-    -fx-spacing: 10px;
     -fx-padding: 6px 10px 6px 10px;
     -fx-background-radius: 6px;
     -fx-border-color: transparent;
     -fx-border-width: 2px;
     -fx-border-radius: 6px;
     -fx-cursor: hand;
+}
+
+.journal-row-parts {
+    -fx-alignment: top-left;
+    -fx-spacing: 10px;
 }
 
 .journal-row:hover {
@@ -149,7 +169,7 @@
     -fx-background-color: -og-selected;
 }
 
-.journal-rows:focus-visible > .journal-row:selected {
+.journal-rows:focus-visible .journal-row:selected {
     -fx-border-color: -og-focus;
 }
 
@@ -175,11 +195,11 @@
     -fx-fill: -og-text-secondary;
 }
 
-.journal-row:done > .journal-row-time {
+.journal-row:done .journal-row-time {
     -fx-text-fill: -og-text-secondary;
 }
 
-.journal-row:under-way > .journal-row-time {
+.journal-row:under-way .journal-row-time {
     -fx-font-weight: bold;
 }
 
@@ -206,6 +226,38 @@
     -fx-text-fill: -og-overdue;
 }
 
+/* Why a line is there, at its end. */
+.journal-row-signs {
+    -fx-alignment: top-right;
+    -fx-padding: 1px 0 0 0;
+}
+
+.journal-row-sign {
+    -og-icon: -og-text-secondary;
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-graphic-text-gap: 3px;
+}
+
+.journal-row-sign:late, .journal-row-sign:soon {
+    -og-icon: -og-soon;
+    -fx-text-fill: -og-soon;
+}
+
+.journal-row-sign:overdue {
+    -og-icon: -og-overdue;
+    -fx-text-fill: -og-overdue;
+}
+
+.journal-row-running {
+    -og-icon: -og-accent-text;
+    -fx-text-fill: -og-accent-text;
+}
+
+.journal-row-habit {
+    -fx-padding: 4px 0 2px 0;
+}
+
 .day-mark {
     -og-icon: transparent;
     -fx-min-width: 1.2em;
@@ -224,6 +276,10 @@
 
 .day-mark-round {
     -fx-background-radius: 999px;
+}
+
+.day-mark:disabled {
+    -fx-opacity: 0.5;
 }
 
 .day-mark-round:hover, .day-mark-box:hover {
@@ -257,7 +313,7 @@
     -fx-max-height: 5px;
 }
 
-.journal-row:under-way > .day-mark-none > .day-mark-dot {
+.journal-row:under-way .day-mark-none > .day-mark-dot {
     -fx-background-color: -og-accent-text;
     -fx-min-width: 11px;
     -fx-max-width: 11px;
@@ -288,11 +344,71 @@
     -fx-border-style: segments(5px, 4px);
 }
 
+/* ---- A part of the day ------------------------------------------------------------------- */
+
+.day-part-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+    -fx-padding: 2px 10px 2px 4px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.day-part-head:hover {
+    -fx-background-color: -og-hover;
+}
+
+.journal-rows:focus-visible .day-part-head:current {
+    -fx-border-color: -og-focus;
+}
+
+.day-part-names {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 8px;
+}
+
+.day-part-lines {
+    -fx-spacing: 2px;
+}
+
 .day-column-title {
-    -fx-font-size: 1.6em;
+    -fx-font-size: 1.267em;
     -fx-font-weight: bold;
     -fx-text-fill: -og-accent-text;
-    -fx-padding: 2px 12px 4px 12px;
+}
+
+.day-part-count {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.day-column-problem {
+    -fx-fill: -og-notice;
+}
+
+/* ---- Above the note ----------------------------------------------------------------------- */
+
+.journal-back {
+    -fx-text-fill: -og-accent-text;
+    -og-icon: -og-accent-text;
+}
+
+.journal-back-row {
+    -fx-alignment: center-left;
+    -fx-padding: 6px 28px 0 20px;
+}
+
+.journal-note-head {
+    -fx-alignment: center-left;
+}
+
+.journal-dates {
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 10px 28px 0 28px;
 }
 
 .day-column-nothing {

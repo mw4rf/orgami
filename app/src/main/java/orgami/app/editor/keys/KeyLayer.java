@@ -364,6 +364,10 @@ public final class KeyLayer {
   // Events
 
   private void pressed(KeyEvent event) {
+    if (event.getTarget() != editor) {
+      // For a button in the head of a page.
+      return;
+    }
     KeyStroke stroke = KeyStroke.of(event);
     // Where Control is the key of the shortcuts, it is one only if the profile leaves it.
     boolean shortcut = asSeen(stroke).modifiers().contains(Modifier.SHORTCUT);
@@ -388,6 +392,9 @@ public final class KeyLayer {
   }
 
   private void typed(KeyEvent event) {
+    if (event.getTarget() != editor) {
+      return;
+    }
     if (swallowTyped) {
       event.consume();
       return;

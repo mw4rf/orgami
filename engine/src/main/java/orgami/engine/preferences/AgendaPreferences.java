@@ -109,29 +109,35 @@ public record AgendaPreferences(
 
   /** Returns these preferences with other records listed. */
   public AgendaPreferences withLogMode(Set<LogRecordKind> kinds) {
-    return with(futureRepeats, scheduledBesideDeadline, kinds, habit);
+    return with(futureRepeats, scheduledBesideDeadline, kinds, habit, inactiveTimestamps);
   }
 
   /** Returns these preferences with habits listed otherwise. */
   public AgendaPreferences withHabit(HabitPreferences habit) {
-    return with(futureRepeats, scheduledBesideDeadline, logMode, habit);
+    return with(futureRepeats, scheduledBesideDeadline, logMode, habit, inactiveTimestamps);
   }
 
   /** Returns these preferences with other repeats after today. */
   public AgendaPreferences withFutureRepeats(FutureRepeats repeats) {
-    return with(repeats, scheduledBesideDeadline, logMode, habit);
+    return with(repeats, scheduledBesideDeadline, logMode, habit, inactiveTimestamps);
   }
 
   /** Returns these preferences with scheduled dates beside deadlines listed otherwise. */
   public AgendaPreferences withScheduledBesideDeadline(ScheduledBesideDeadline scheduled) {
-    return with(futureRepeats, scheduled, logMode, habit);
+    return with(futureRepeats, scheduled, logMode, habit, inactiveTimestamps);
+  }
+
+  /** Returns these preferences with inactive timestamps listed or not. */
+  public AgendaPreferences withInactiveTimestamps(boolean inactive) {
+    return with(futureRepeats, scheduledBesideDeadline, logMode, habit, inactive);
   }
 
   private AgendaPreferences with(
       FutureRepeats futureRepeats,
       ScheduledBesideDeadline scheduledBesideDeadline,
       Set<LogRecordKind> logMode,
-      HabitPreferences habit) {
+      HabitPreferences habit,
+      boolean inactiveTimestamps) {
     return new AgendaPreferences(
         deadlineWarningDays,
         skipScheduledIfDone,

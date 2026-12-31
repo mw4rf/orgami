@@ -1,6 +1,7 @@
 package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
 import java.nio.file.Path;
@@ -445,6 +446,9 @@ class JournalFitTest {
     HeadlessFx.type(KeyCode.ESCAPE);
     HeadlessFx.click(scene, () -> scene.lookup(".journal-row-title"));
     awaitPage();
+    check("journal-selected");
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitPage();
     check("journal-line");
     HeadlessFx.click(scene, () -> workbench.journalView().pane().lookup(".page-pencil"));
     HeadlessFx.waitUntil("editor", () -> workbench.journalView().pane().isEditor());
@@ -503,6 +507,34 @@ class JournalFitTest {
     HeadlessFx.type(KeyCode.ESCAPE);
     search("roof or todo:any and (");
     check("search-wrong");
+    assertEquals("", String.join("\n", problems));
+  }
+
+  /** Under 40 em the lines are over the note, which has the most of the height. */
+  @ParameterizedTest
+  @CsvSource({"ENGLISH, SYSTEM", "FRENCH, SYSTEM", "ENGLISH, WIDE", "FRENCH, WIDE"})
+  void aNarrowPageHasItsLinesOverItsNote(Language language, Typeface font) {
+    open(1000, language, 1.0, font);
+    HeadlessFx.run(() -> {
+      window.stage().setMinWidth(0);
+      window.stage().setWidth(560);
+    });
+    awaitPage();
+    Region page = workbench.journalView();
+    check("journal-narrow", page);
+    HeadlessFx.run(() -> {
+      Region column = (Region) page.lookup(".day-column");
+      Region pane = workbench.journalView().pane();
+      double days = ((Region) page.lookup(".week-row")).getHeight();
+      assertEquals(page.getWidth(), column.getWidth());
+      assertEquals(page.getWidth(), pane.getWidth());
+      assertTrue(pane.getLayoutY() >= column.getLayoutY() + column.getHeight());
+      assertTrue(column.getHeight() <= 0.4 * (page.getHeight() - days) + 1);
+    });
+    HeadlessFx.click(scene, () -> scene.lookup(".journal-row-title"));
+    HeadlessFx.type(KeyCode.ENTER);
+    awaitPage();
+    check("journal-narrow-line", page);
     assertEquals("", String.join("\n", problems));
   }
 

@@ -313,7 +313,7 @@ timestamp. `sum` adds the values written in the entries themselves, never inheri
 apart, and an entry with several tags counts once in the total. `sum = "CLOCKSUM"`, in any
 letter case, adds the time of the entry's own clock lines instead of a property (Org
 reserves the name). `period` takes a date of the query language (`closed:`, `sched:`,
-`dead:`, `date:`) or `clocked:`, with its days, except `any` and `none`; it holds together
+`dead:`, `date:`, `inactive:`) or `clocked:`, with its days, except `any` and `none`; it holds together
 with `query`. With `clocked:` only the entries with time in the period are listed and only
 that time counts; otherwise the period chooses the entries and all their time counts. A
 period that cannot be read lists nothing and says why. In the window another period can be
@@ -1334,6 +1334,20 @@ inactive_timestamps = false         # org-agenda-include-inactive-timestamps
   not changed afterwards. They are not allowed in `file_name`.
 - `agenda.inactive_timestamps`, as in Org, also lists on a day the entries that have an
   inactive date of that day. The part Linked to this day does not depend on it.
+  As built (M14-T03, oracle `agenda/inactive-*.org`): such a date is on the day it is
+  written for: its repeater adds none, and a range is on each of its days. It is listed
+  wherever an active one would be (title, text, lists, tables, drawers, property values),
+  not before the first heading, in blocks, comments or archived entries. Planning lines
+  are never listed so; a clock line with an end is, as a range, and the lines of a
+  logbook are, also beside those of the log mode. The reminders and the iCalendar export
+  do not read the key. An inactive date cannot be moved in a calendar. Seen with the
+  cases: the dates of a habit are sorted by the urgency of the habit, with the key or
+  without.
+  In the Journal (M14-T02) an inactive date comes after everything else: it takes its
+  entry from no part and adds no line to an entry that stands in a part for another
+  reason; an entry that nothing else puts on the day is placed as by an active date. The
+  date of a line that Done lists (a stopped clock, a change of state, a note of a logbook,
+  `CLOSED`) is in no other part. The count of the day is the same with the key or without.
 
 As built (M14-T01):
 

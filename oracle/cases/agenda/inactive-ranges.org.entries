@@ -1,0 +1,95 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-ranges.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 1
+category: inactive-ranges
+priority: 1000
+
+entry: 3
+category: inactive-ranges
+priority: 1000
+
+entry: 5
+category: inactive-ranges
+priority: 1000
+
+entry: 7
+category: inactive-ranges
+priority: 1000
+
+entry: 9
+category: inactive-ranges
+priority: 1000
+
+entry: 10
+category: inactive-ranges
+priority: 1000
+
+entry: 12
+category: inactive-ranges
+priority: 1000
+
+entry: 14
+category: inactive-ranges
+priority: 1000
+
+entry: 16
+category: inactive-ranges
+priority: 1000
+
+entry: 18
+category: inactive-ranges
+priority: 1000
+
+entry: 20
+category: inactive-ranges
+priority: 1000
+
+entry: 22
+category: inactive-ranges
+priority: 1000
+
+entry: 24
+category: inactive-ranges
+priority: 1000
+
+entry: 26
+category: inactive-ranges
+priority: 1000
+
+entry: 28
+category: inactive-ranges
+priority: 1000
+
+entry: 30
+category: inactive-ranges
+priority: 1000
+
+entry: 34
+category: inactive-ranges
+priority: 1000
+
+entry: 36
+category: inactive-ranges
+priority: 1000
+
+entry: 40
+category: inactive-ranges
+priority: 1000
+
+entry: 44
+category: inactive-ranges
+priority: 1000
+
+entry: 46
+category: inactive-ranges
+priority: 1000
+
+entry: 48
+category: inactive-ranges
+priority: 1000
+commented: yes

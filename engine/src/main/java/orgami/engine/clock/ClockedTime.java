@@ -10,6 +10,7 @@ import java.util.Optional;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.tree.Clock;
 
@@ -109,8 +110,9 @@ public final class ClockedTime {
    * @param start when the clock was started, which may be before the period
    * @param minutes those in the period; 0 only for a clock that was stopped in the minute in which
    *     it was started
+   * @param stamp where both timestamps are in the text of the file
    */
-  public record Stretch(LocalDateTime start, long minutes) {}
+  public record Stretch(LocalDateTime start, long minutes, Span stamp) {}
 
   /**
    * Returns the clock lines of the own text of an entry that have a date and some time in a period,
@@ -131,7 +133,7 @@ public final class ClockedTime {
               && !start.get().isBefore(period.start())
               && start.get().isBefore(period.end());
       if (minutes > 0 || empty) {
-        found.add(new Stretch(start.get(), minutes));
+        found.add(new Stretch(start.get(), minutes, clock.timestamp().orElseThrow().span()));
       }
     }
     return found;

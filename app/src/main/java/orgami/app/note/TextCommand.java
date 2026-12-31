@@ -95,6 +95,12 @@ public enum TextCommand {
   TOGGLE_CHECKBOX(
       input -> input.atCaret().list(list -> ListCommands.toggleCheckbox(list, Change.TOGGLE))),
   TOGGLE_HEADING(input -> input.structure(StructureCommands::toggleHeading)),
+  /** The first half of a new task: a headline of the line of the caret, a blank one too. */
+  MAKE_HEADING(input -> input.atCaret().heading()),
+  /** {@code C-c -} on text, and the reverse. */
+  TOGGLE_ITEM(input -> input.atCaret().list(ItemToggle::of)),
+  /** An item with a box, whatever the line was; where it has a box, that is checked or emptied. */
+  MAKE_CHECKBOX(input -> input.atCaret().list(ItemToggle::box)),
   INSERT_PROPERTY_DRAWER(input -> input.structure(StructureCommands::insertPropertyDrawer)),
   INSERT_ROW(input -> input.atCaret().table(TableCommand.INSERT_ROW)),
   DELETE_ROW(input -> input.atCaret().table(TableCommand.DELETE_ROW)),

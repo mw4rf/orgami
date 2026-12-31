@@ -16,7 +16,7 @@ import orgami.engine.agenda.HabitGraph.Stage;
  * was too early, time, the last day or too late to do it. A dot is a day on which it was done, and
  * today is underlined. The row says it in words, and so does the tooltip.
  */
-final class HabitGraphNode extends Region {
+public final class HabitGraphNode extends Region {
   /** The width of a day, in sizes of the text. */
   private static final double DAY = 0.5;
 
@@ -35,17 +35,17 @@ final class HabitGraphNode extends Region {
   private final Tooltip words = new Tooltip();
   private int shown;
 
-  HabitGraphNode() {
+  public HabitGraphNode() {
     getStyleClass().add("habit-graph");
     Tooltip.install(this, words);
   }
 
   /** Returns how wide a graph is: whole pixels for each day, so that all look the same. */
-  static double width(int days, double em) {
+  public static double width(int days, double em) {
     return days * Math.max(3, Math.floor(DAY * em));
   }
 
-  void show(HabitMark mark) {
+  public void show(HabitMark mark) {
     HabitGraph graph = mark.graph();
     words.setText(mark.description());
     shown = graph.days().size();

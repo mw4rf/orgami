@@ -63,19 +63,23 @@ class DayJournalSpeedTest {
     double text = millis(files, "[ui.journal]\nunder_way = \"nowhere\"\n", TODAY);
     double past = millis(files, "", TODAY.minusDays(30));
 
+    double inactive = millis(files, "[agenda]\ninactive_timestamps = true\n", TODAY);
+
     System.out.printf(
         Locale.ROOT,
         "MEASURE a day of %,d entries: all parts with a query and a section %.1f ms; without them"
             + " %.1f ms; without the notes of the logs %.1f ms; two parts %.1f ms; a query of a"
-            + " text %.1f ms; a past day %.1f ms%n",
+            + " text %.1f ms; a past day %.1f ms; with the inactive dates %.1f ms%n",
         FILES * ENTRIES,
         all,
         noQuery,
         noNotes,
         without,
         text,
-        past);
+        past,
+        inactive);
     assertTrue(all < LIMIT, "a day takes " + all + " ms");
+    assertTrue(inactive < LIMIT, "a day with the inactive dates takes " + inactive + " ms");
   }
 
   /** A tenth is on the day, for one reason or another; each has a log of three records. */

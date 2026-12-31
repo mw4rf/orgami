@@ -1,0 +1,44 @@
+* With a time
+[2024-02-14 Wed 10:00]
+* With a range of hours
+[2024-02-14 Wed 10:00-11:30]
+* TODO [#A] With a keyword and a priority
+[2024-02-14 Wed]
+* DONE With a done keyword
+[2024-02-14 Wed]
+* DONE Range with a done keyword
+[2024-02-13 Tue]--[2024-02-15 Thu]
+* Meeting at 9:30, time in the title
+[2024-02-14 Wed]
+* Meeting at 9:30, time in both
+[2024-02-14 Wed 11:00]
+* [2024-02-14 Wed 07:00] and [2024-02-14 Wed 08:00] in the title
+* Two on the same day
+[2024-02-14 Wed 08:00] and [2024-02-14 Wed 18:00]
+* Twice the same
+[2024-02-14 Wed]
+[2024-02-14 Wed]
+* Every week
+[2024-02-07 Wed +1w]
+* Every week, active
+<2024-02-07 Wed +1w>
+* From the day done
+[2024-02-13 Tue .+1d]
+* Time past midnight
+[2024-02-13 Tue 24:30]
+* No date of the calendar
+[2024-02-30 Fri] [2024-02-14 Wed]
+* Yesterday
+[2024-02-13 Tue]
+* TODO Scheduled and in the text
+SCHEDULED: <2024-02-14 Wed>
+[2024-02-14 Wed]
+* TODO Scheduled with an inactive date
+SCHEDULED: [2024-02-14 Wed]
+* TODO Deadline with an inactive date
+DEADLINE: [2024-02-14 Wed 12:00]
+* TODO Deadline and in the text
+DEADLINE: <2024-02-14 Wed>
+[2024-02-14 Wed]
+* Active, without a time
+<2024-02-14 Wed>

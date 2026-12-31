@@ -231,7 +231,10 @@ Computed by Emacs, they show that the zone of the run is in force."
                             (list (or headline
                                       (org-with-point-at marker (org-back-to-heading t) (point)))
                                   marker)))
-             (diary (progn (goto-char marker) (looking-at-p "<?%%("))))
+             (diary (progn (goto-char marker) (looking-at-p "<?%%(")))
+             ;; The marker of a range is after it.  Org leaves the leader of a habit out.
+             (inactive (or (and (equal type "timestamp") (looking-at-p "\\["))
+                           (string-prefix-p org-agenda-inactive-leader extra))))
          (concat
           "item: " kind
           (format " entry=%d line=%d" (car lines) (cadr lines))
@@ -245,6 +248,7 @@ Computed by Emacs, they show that the zone of the run is in force."
                                " state=" (if (member keyword org-done-keywords) "done" "active")))
           (and diary " diary=yes")
           (and habit " habit=yes")
+          (and inactive " inactive=yes")
           "\n"
           ;; Emacs computes it; the text of any other item is the headline.
           (and (equal type "sexp")

@@ -466,6 +466,227 @@ class DayJournalTest {
     assertEquals(List.of(), new Workspace("", entry).on(TODAY).problems());
   }
 
+  // --- Inactive timestamps -----------------------------------------------------------
+
+  private static final String INACTIVE = "[agenda]\ninactive_timestamps = true\n";
+
+  /** On the day before today, on today and on the day after, as the active ones. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "[2027-02-03 Wed] | - | to-do None | -",
+        "[2027-02-03 Wed 09:00-10:00] | - | schedule None 540-600 | -",
+        "[2027-02-03 Wed]--[2027-02-03 Wed] | - | to-do None | -",
+        "[2027-02-02 Tue]--[2027-02-04 Thu] | under-way 1/3 | under-way 2/3 | under-way 3/3",
+        "[2027-02-02 Tue 21:00]--[2027-02-03 Wed 06:00] | schedule 1/2 1260- | schedule 2/2 360- |"
+            + " -",
+      })
+  void anInactiveTimestampIsWhereAnActiveOneIs(
+      String stamp, String before, String today, String after) {
+    String expected = "%s | %s | %s".formatted(before, today, after);
+    for (String written : List.of(stamp, stamp.replace('[', '<').replace(']', '>'))) {
+      Workspace workspace = new Workspace(INACTIVE, "* TODO E\nSee " + written + ".\n");
+      assertEquals(
+          expected,
+          "%s | %s | %s"
+              .formatted(
+                  shown(workspace.on(TODAY.minusDays(1))),
+                  shown(workspace.on(TODAY)),
+                  shown(workspace.on(TODAY.plusDays(1)))));
+    }
+    assertEquals("-", shown(new Workspace("", "* TODO E\nSee " + stamp + ".\n").on(TODAY)));
+  }
+
+  /** The line of each record, with the word of Done that takes it. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "clock | CLOCK: [2027-02-03 Wed 09:00]--[2027-02-03 Wed 09:45] =>  0:45 | schedule",
+        "clock | CLOCK: [2027-02-02 Tue 23:00]--[2027-02-03 Wed 00:45] =>  1:45 | schedule",
+        "state | - State ^WAITING^    from ^TODO^       [2027-02-03 Wed 08:00] | schedule",
+        "note | - Note taken on [2027-02-03 Wed 08:30] | schedule",
+        "note | - Note taken on [2027-02-03 Wed] | to-do",
+        "closed | CLOSED: [2027-02-03 Wed 08:30] | schedule",
+      })
+  void aLineOfDoneIsInNoOtherPart(String word, String line, String part) {
+    // The first line of the text, so that CLOSED: is not that of the planning line.
+    String text = "* E\nText.\n:LOGBOOK:\n%s\n:END:\n".formatted(line.replace('^', '"'));
+    for (String done : List.of("closed", "clock", "state", "note")) {
+      DayJournal journal =
+          new Workspace(KEYWORDS + INACTIVE + "[ui.journal]\ndone = [\"" + done + "\"]\n", text)
+              .on(TODAY);
+      assertEquals((done.equals(word) ? "done" : part), words(journal), () -> done + ": " + line);
+    }
+    assertEquals(
+        part,
+        words(new Workspace(KEYWORDS + INACTIVE + parts("schedule", "to-do"), text).on(TODAY)));
+  }
+
+  private static String words(DayJournal journal) {
+    return journal.parts().stream()
+        .map(found -> found.part().word())
+        .collect(Collectors.joining(" "));
+  }
+
+  /** Other records and a date in a note stay; the agenda has no line for a clock that runs. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "- Refiled on [2027-02-03 Wed 07:05] | schedule",
+        "- Rescheduled from ^[2027-02-09 Tue]^ on [2027-02-03 Wed 07:05] | schedule",
+        "CLOCK: [2027-02-03 Wed 10:00] | under-way",
+        "CLOCK: [2027-02-03 Wed 10:00]--[2027-02-03 Wed 09:00] => -1:00 | schedule",
+        "- Note taken on [2027-02-01 Mon 07:05] \\\\/  For [2027-02-03 Wed]. | to-do",
+      })
+  void whatDoneDoesNotListStays(String line, String part) {
+    String text =
+        "* E\n:LOGBOOK:\n%s\n:END:\n".formatted(line.replace('^', '"').replace('/', '\n'));
+    assertEquals(part, words(new Workspace(KEYWORDS + INACTIVE, text).on(TODAY)));
+  }
+
+  /** The change to the state in which it was closed is not listed, but Done has the entry. */
+  @Test
+  void aClosedEntryIsUnderDoneOnly() {
+    String text =
+        """
+        * DONE Review
+        CLOSED: [2027-02-03 Wed 09:40]
+        :LOGBOOK:
+        - State "DONE"       from "TODO"       [2027-02-03 Wed 09:40]
+        :END:
+        """;
+    assertEquals("done Closed 580-", shown(new Workspace(INACTIVE, text).on(TODAY)));
+  }
+
+  /** The entry is there for the other reason, wherever the part of the inactive date is. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "SCHEDULED: <2027-02-01 Mon> | late DaysLate[days=2]",
+        "DEADLINE: <2027-02-01 Mon> | late DaysPast[days=2]",
+        "DEADLINE: <2027-02-05 Fri> | deadlines DaysLeft[days=2]",
+        "SCHEDULED: <2027-02-01 Mon> DEADLINE: <2027-02-05 Fri> | under-way DaysLeft[days=2]",
+        "SCHEDULED: <2027-02-03 Wed> | to-do None",
+        "<2027-02-02 Tue>--<2027-02-04 Thu> | under-way 2/3",
+        "CLOCK: [2027-02-03 Wed 11:00] | under-way Running[since=2027-02-03T11:00, minutes=26]",
+        ":LOGBOOK:/:END: | Yard None",
+        "Text. | schedule None 600-",
+      })
+  void anInactiveDateTakesNoEntryFromAnotherPart(String first, String expected) {
+    String section = "[[ui.journal.section]]\nname = \"Yard\"\nquery = \"tag:yard\"\n";
+    String text =
+        "* TODO E%s\n%s\nSee [2027-02-03 Wed 10:00].\n"
+            .formatted(expected.startsWith("Yard") ? " :yard:" : "", first.replace('/', '\n'));
+
+    assertEquals(expected, shown(new Workspace(INACTIVE + section, text).on(TODAY)));
+  }
+
+  @Test
+  void anInactiveDateLeavesAHabitAndAnEarlierNoteWhereTheyAre() {
+    Workspace workspace =
+        new Workspace(
+            INACTIVE,
+            """
+            * TODO Walk
+            SCHEDULED: <2027-02-03 Wed .+1d>
+            :PROPERTIES:
+            :STYLE: habit
+            :END:
+            [2027-02-03 Wed 10:00]
+            * TODO Left
+            [2027-02-03 Wed 10:00]
+            """);
+    EntryInfo left = workspace.files.getFirst().entries().getLast();
+    workspace.earlier = List.of(new EarlierTask(left, TODAY.minusDays(1)));
+
+    assertEquals("earlier-notes: Left\nhabits: Walk\n", titles(workspace.on(TODAY)));
+  }
+
+  /** The active range is one with the date before it, so that only this one is on the day. */
+  @Test
+  void aRangeThatAnInactiveDateStartsIsNotLost() {
+    Workspace workspace = new Workspace(INACTIVE, "* TODO E\n[2027-02-02 Tue]--<2027-02-04 Thu>\n");
+
+    assertEquals("under-way 3/3", shown(workspace.on(TODAY.plusDays(1))));
+  }
+
+  /** The agenda has a task of the note for a date of its text in place of the note. */
+  @Test
+  void aClockedTaskOfTheNoteOfTheDayStaysToDo() {
+    String clocked = "CLOCK: [2027-02-03 Wed 08:00]--[2027-02-03 Wed 08:30] =>  0:30\n";
+    String text = "* TODO A\n" + clocked + "* TODO B\n* TODO C\n[2027-02-03 Wed 07:00]\n";
+
+    DayJournal without = ofNote("", text);
+    DayJournal with = ofNote(INACTIVE, text);
+
+    assertEquals("to-do: A, B, C\ndone: A Clocked\n", titles(without));
+    assertEquals("to-do: A, B, C\ndone: A Clocked\n", titles(with));
+    assertEquals(new Summary(0, 3, 30), without.summary());
+    assertEquals(without.summary(), with.summary());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        "[ui.journal]\nparts = [\"schedule\", \"to-do\"]\n",
+        "[ui.journal]\nparts = [\"under-way\", \"schedule\", \"late\", \"to-do\"]\n",
+        "[ui.journal]\ndone = []\n",
+      })
+  void aMentionDoesNotChangeTheCount(String more) {
+    String text =
+        EVERYTHING
+            + """
+            * TODO Late, and named today
+            SCHEDULED: <2027-02-01 Mon>
+            [2027-02-03 Wed] and [2027-02-01 Mon]--[2027-02-05 Fri]
+            * TODO Announced, and named at nine
+            DEADLINE: <2027-02-05 Fri>
+            [2027-02-03 Wed 09:00]
+            * TODO Named only [2027-02-03 Wed]
+            * TODO From one bracket to the other
+            <2027-02-02 Tue>--[2027-02-04 Thu]
+            * TODO Clocked now
+            <2027-02-03 Wed>
+            CLOCK: [2027-02-03 Wed 11:00]
+            """;
+    Workspace without = new Workspace(KEYWORDS + more, text);
+    Workspace with = new Workspace(KEYWORDS + INACTIVE + more, text);
+    boolean differs = false;
+    for (int i = -5; i <= 5; i++) {
+      DayJournal expected = without.on(TODAY.plusDays(i));
+      DayJournal journal = with.on(TODAY.plusDays(i));
+      assertEquals(expected.summary(), journal.summary(), "day " + i);
+      assertEquals(expected.dates().size(), journal.dates().size());
+      differs |= !titles(expected).equals(titles(journal));
+    }
+    assertTrue(differs);
+  }
+
+  @Test
+  void theEarlierNotesAreAskedOnce() {
+    Workspace workspace = new Workspace(INACTIVE, "* TODO A\n");
+    int[] asked = {0};
+    DayJournal.of(
+        new Request(
+            workspace.files,
+            WorkspaceAgenda.of(workspace.files, workspace.preferences.agenda()),
+            workspace.preferences,
+            TODAY,
+            TODAY,
+            NOW,
+            _ -> true,
+            () -> {
+              asked[0]++;
+              return List.of();
+            }));
+    assertEquals(1, asked[0]);
+  }
+
   // --- Sections, earlier notes, filter --------------------------------------------
 
   @Test
@@ -496,30 +717,34 @@ class DayJournalTest {
 
   @Test
   void theTasksOfTheNoteOfTheDayAreToDo() {
-    Path root = Path.of("org").toAbsolutePath();
-    String text =
-        "[notes.daily]\nmode = \"file-per-day\"\ndirectory = \"journal\"\ntasks = \"show\"\n";
-    Preferences preferences = Files.preferences(text);
-    List<FileOutline> files =
-        List.of(
-            FileOutline.of(
-                Files.file(root.resolve("journal/2027-02-03.org").toString(), text, "* TODO A\n")));
-    AgendaSource agenda =
-        DayNoteAgenda.of(
-            WorkspaceAgenda.of(files, preferences.agenda()),
-            DayNotes.of(preferences.notes(), List.of(root)),
-            true,
-            files);
-
-    DayJournal journal =
-        DayJournal.of(
-            new Request(files, agenda, preferences, TODAY, TODAY, NOW, _ -> true, List::of));
+    DayJournal journal = ofNote("", "* TODO A\n");
 
     assertEquals("to-do None", shown(journal));
     assertEquals(
         Optional.of(AgendaItem.Kind.NOTE),
         journal.parts().getFirst().lines().getFirst().item().map(AgendaItem::kind));
     assertEquals(new Summary(0, 1, 0), journal.summary());
+  }
+
+  /** Returns today, whose note has a text. */
+  private static DayJournal ofNote(String more, String note) {
+    Path root = Path.of("org").toAbsolutePath();
+    String text =
+        "[notes.daily]\nmode = \"file-per-day\"\ndirectory = \"journal\"\ntasks = \"show\"\n"
+            + more;
+    Preferences preferences = Files.preferences(text);
+    List<FileOutline> files =
+        List.of(
+            FileOutline.of(
+                Files.file(root.resolve("journal/2027-02-03.org").toString(), text, note)));
+    AgendaSource agenda =
+        DayNoteAgenda.of(
+            WorkspaceAgenda.of(files, preferences.agenda()),
+            DayNotes.of(preferences.notes(), List.of(root)),
+            true,
+            files);
+    return DayJournal.of(
+        new Request(files, agenda, preferences, TODAY, TODAY, NOW, _ -> true, List::of));
   }
 
   @Test

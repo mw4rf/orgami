@@ -12,6 +12,7 @@ import java.util.OptionalInt;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -862,16 +863,10 @@ public final class FoundPage {
         instanceof ParsedQuery.Valid(Query whole))) {
       return asked.text();
     }
-    Query dated = new Query.Dated(DateField.ACTIVE, DateTest.Presence.ANY);
     Optional<Query> of =
         switch (kind.get()) {
           case ALL, LINKS, PAST -> Optional.empty();
-          case AGENDA ->
-              Optional.of(
-                  asksFor(whole, DateField.CLOSED)
-                      ? new Query.Or(
-                          List.of(dated, new Query.Dated(DateField.CLOSED, DateTest.Presence.ANY)))
-                      : dated);
+          case AGENDA -> Optional.of(dated(whole));
           case TASKS -> Optional.of(new Query.State(Query.State.Status.ANY));
           case NOTES -> inNotes();
         };
@@ -882,6 +877,16 @@ public final class FoundPage {
         new ArrayList<>(whole instanceof Query.And(List<Query> all) ? all : List.of(whole));
     parts.add(of.get());
     return new Query.And(parts).print();
+  }
+
+  /** An entry has a day by an active date, or by another one that the query asks for. */
+  private static Query dated(Query whole) {
+    List<Query> dates =
+        Stream.of(DateField.ACTIVE, DateField.CLOSED, DateField.INACTIVE)
+            .filter(field -> field == DateField.ACTIVE || asksFor(whole, field))
+            .<Query>map(field -> new Query.Dated(field, DateTest.Presence.ANY))
+            .toList();
+    return dates.size() == 1 ? dates.getFirst() : new Query.Or(dates);
   }
 
   /** The folders of the notes, by their names; the whole workspace needs no condition. */

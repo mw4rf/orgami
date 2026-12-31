@@ -93,10 +93,14 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 
 | Command | Shortcut | Name in `[shortcuts]` |
 |---|---|---|
+| Turn into List Item or Text | none | `toggle-item` |
+| Make a Box | none | `make-checkbox` |
 | Check or Uncheck Item | `Cmd-Shift-U` | `toggle-checkbox` |
 | Turn into Heading or Text | `Cmd-Shift-H` | `toggle-heading` |
+| Turn into Task | none | `make-task` |
 | Next State of Heading | `Cmd-Shift-K` | `cycle-state` |
 | Insert Date… | `Cmd-;` | `insert-timestamp` |
+| Insert Time | none | `insert-time` |
 | Insert Drawer… | none | `insert-drawer` |
 | Insert Property Drawer | none | `insert-properties` |
 | Insert Link… | `Cmd-L` | `insert-link` |
@@ -295,6 +299,10 @@ lines in the file, Up, Down, Home and End go by the lines that you see. `Ctrl-A`
 with the keys `"emacs"`, go by those of the file. With the keys `"vim"`, Escape goes back
 to the normal mode: leave the text with the pencil.
 
+At the top right of the page are buttons for a task, a box, a heading, a list item, a link, a date and the
+time. A click leaves the caret where it is. From the text, `Ctrl-Tab` goes to them, Tab and Shift-Tab from one
+to the next; Enter or Space does what the button says and goes back to the text, and Escape only goes back.
+
 ## In the Agenda of the Journal layout
 
 The calendar keeps its keys, also `+`, `-` and `0` for the size of the hours. In the week, whose hours go from left to right, Up and Down change the day,
@@ -329,11 +337,13 @@ field, Enter goes there, and Escape changes nothing.
 | Page Up, Page Down | In the week: the week before or after, as the commands Previous and Next |
 | Home | In the week: today |
 | Arrows, Page Up, Page Down, Home | In the small month: another day, another month, today. Enter shows the day, Escape closes the month |
-| Up, Down, Home, End | In the lines of the day: select a line, whose page is then shown |
+| Up, Down, Home, End | In the lines of the day: select a line, across the parts that are open. On the name of a part, Up and Down go to another part |
+| Left | On a line of the day: go to the name of its part. There: fold the part |
+| Right | On the name of a part: unfold the part, or go into it |
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
-| Space | In the lines of the day: Mark Done. On a box of the page: check it or empty it |
-| Enter | In the lines of the day: write the text of the line. On the page: follow the link, fold the section, else write the text |
-| Escape | In the lines of the day: back to the note of the day. In the text: save, and go back to reading |
+| Space | In the lines of the day: Mark Done. On the name of a part: fold it or unfold it. On a box of the page: check it or empty it |
+| Enter | In the lines of the day: open the page of the line in the place of the note. On the page: follow the link, fold the section, else write the text |
+| Escape | On the page of a line: back to the note of the day. In the lines of the day: the same, then select no line. In the text: save, and go back to reading |
 
 ## In the Wiki
 
@@ -396,6 +406,21 @@ Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that y
 - Tab folds a drawer or a block on its first line. Elsewhere it writes a tab.
 - With the keys `"vim"`, Enter and `Alt-Enter` do this in the insert mode only. In the normal mode, Tab
   goes from cell to cell and folds, and writes nothing.
+
+### While a link is typed, in all three
+
+After `[[` a list is open under the caret: your notes, and after `[[*` the headings of all files. What you type
+next chooses among them.
+
+| Keys | Effect |
+|---|---|
+| Up, Down | The line above or below |
+| Enter, Tab | Write the link |
+| Escape | Close the list. What you have typed stays |
+
+The list closes by itself when nothing has what you type, after `]]`, and when the caret leaves the link. There
+is none in a block, in code, in a comment or in properties. With the keys `"vim"` it is there in the insert mode
+only, and the next Escape goes back to the normal mode.
 
 ### `"macos"`, the default
 

@@ -256,6 +256,18 @@ final class NoteActions {
     this.editor = new OrgEditor(messages);
     editor.setImages(background, home);
     editor.setOnSave(this::save);
+    editor.setSaving(
+        new OrgEditor.Saving() {
+          @Override
+          public boolean isPossible() {
+            return isOpen() && maySaveByItself() && editor.isWritable();
+          }
+
+          @Override
+          public void save(BiConsumer<Boolean, String> done) {
+            saveFor(done);
+          }
+        });
     editor.setOnClose(close);
     editor.setOnEdit(this::edited);
     editor.setOnReloadCrossed(this::reloadCrossed);
@@ -375,11 +387,14 @@ final class NoteActions {
   private void implementTextCommands() {
     Map<CommandId, Runnable> commands = new EnumMap<>(CommandId.class);
     commands.put(CommandId.CYCLE_STATE, editor::cycleState);
+    commands.put(CommandId.MAKE_TASK, editor::makeTask);
     commands.put(CommandId.INSERT_TIMESTAMP, () -> editor.insertTimestamp(true));
+    commands.put(CommandId.INSERT_TIME, editor::insertTime);
     commands.put(CommandId.INSERT_DRAWER, editor::insertDrawer);
     Map.of(
             CommandId.TOGGLE_CHECKBOX, TextCommand.TOGGLE_CHECKBOX,
             CommandId.TOGGLE_HEADING, TextCommand.TOGGLE_HEADING,
+            CommandId.TOGGLE_ITEM, TextCommand.TOGGLE_ITEM,
             CommandId.INSERT_PROPERTIES, TextCommand.INSERT_PROPERTY_DRAWER,
             CommandId.INSERT_ROW, TextCommand.INSERT_ROW,
             CommandId.DELETE_ROW, TextCommand.DELETE_ROW,
@@ -387,6 +402,7 @@ final class NoteActions {
             CommandId.DELETE_COLUMN, TextCommand.DELETE_COLUMN,
             CommandId.INSERT_RULE, TextCommand.INSERT_RULE)
         .forEach((id, command) -> commands.put(id, () -> editor.run(command)));
+    commands.put(CommandId.MAKE_CHECKBOX, () -> editor.run(TextCommand.MAKE_CHECKBOX));
     commands.put(CommandId.INSERT_LINK, editor::insertLink);
     ObservableBooleanValue available = editor.takesCommands();
     String reason = messages.text("palette.reason.no-text");
@@ -845,6 +861,26 @@ final class NoteActions {
       setReason(messages.text("note-editor.page.dry-run"));
     } else if (!editor.isRefused()) {
       leaveWindow();
+    }
+  }
+
+  /** Saves for something of the editor that goes on afterwards. */
+  private void saveFor(BiConsumer<Boolean, String> done) {
+    if (isBusy()) {
+      afterwards.add(() -> saveFor(done));
+    } else if (!editor.isModified()) {
+      done.accept(true, "");
+    } else if (!maySaveByItself()) {
+      done.accept(false, messages.text("editor.link.save-first"));
+    } else {
+      String text = editor.text();
+      save(
+          Asked.LEAVING,
+          () -> {
+            boolean saved = !editor.isModified() || !editor.text().equals(text);
+            // Any other reason is told already.
+            done.accept(saved, !saved && waitsForSync ? reason : "");
+          });
     }
   }
 

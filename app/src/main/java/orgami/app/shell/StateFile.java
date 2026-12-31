@@ -95,6 +95,8 @@ final class StateFile implements AutoCloseable {
 
   private static final PreferencePath REFILED = PreferencePath.of("refile", "recent");
 
+  private static final PreferencePath JOURNAL_PARTS = PreferencePath.of("journal", "parts");
+
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
   private static final PreferencePath WAITING = PreferencePath.of("reminders", "waiting");
 
@@ -176,7 +178,8 @@ final class StateFile implements AutoCloseable {
             size(document, PANEL_HEIGHT),
             size(document, HOURS_ZOOM).orElse(defaults.calendar().hours()),
             size(document, LINES_ZOOM).orElse(defaults.calendar().lines())),
-        places(document, REFILED));
+        places(document, REFILED),
+        new JournalChoices(Set.copyOf(texts(document, JOURNAL_PARTS))));
   }
 
   private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
@@ -499,8 +502,8 @@ final class StateFile implements AutoCloseable {
     }
     after = withOrder(after, NOTES_ORDER, state.sidebarOrders().notes());
     after = withOrder(after, FILES_ORDER, state.sidebarOrders().files());
-    after = withTags(after, TAGS, state.tags().tags());
-    after = withTags(after, WITHOUT_TAGS, state.tags().without());
+    after = withTexts(after, TAGS, state.tags().tags());
+    after = withTexts(after, WITHOUT_TAGS, state.tags().without());
     if (state.entriesColumn() || after.value(COLUMN).isPresent()) {
       after = set(after, COLUMN, state.entriesColumn());
     }
@@ -508,7 +511,8 @@ final class StateFile implements AutoCloseable {
       after = set(after, TAGS_MATCH, state.tags().any() ? ANY : "all");
     }
     after = withPlaces(after, CAPTURED, state.captured());
-    return withPlaces(after, REFILED, state.refiled());
+    after = withPlaces(after, REFILED, state.refiled());
+    return withTexts(after, JOURNAL_PARTS, state.journal().parts().stream().sorted().toList());
   }
 
   private static StateDocument withPlaces(
@@ -528,9 +532,11 @@ final class StateFile implements AutoCloseable {
     return zoom == 1 && document.value(path).isEmpty() ? document : set(document, path, zoom);
   }
 
-  private static StateDocument withTags(
-      StateDocument document, PreferencePath path, List<String> tags) {
-    return tags.isEmpty() && document.value(path).isEmpty() ? document : set(document, path, tags);
+  private static StateDocument withTexts(
+      StateDocument document, PreferencePath path, List<String> texts) {
+    return texts.isEmpty() && document.value(path).isEmpty()
+        ? document
+        : set(document, path, texts);
   }
 
   private static StateDocument withOrder(

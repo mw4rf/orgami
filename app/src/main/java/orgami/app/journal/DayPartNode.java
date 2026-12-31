@@ -1,0 +1,177 @@
+package orgami.app.journal;
+
+import java.util.List;
+import java.util.Optional;
+import javafx.css.PseudoClass;
+import javafx.scene.AccessibleAction;
+import javafx.scene.AccessibleAttribute;
+import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import orgami.app.controls.Disclosure;
+import orgami.app.i18n.Messages;
+import orgami.engine.preferences.JournalPreferences.Part;
+
+/**
+ * A part of the column of a day: a head with its name, its count, a fold and the place of one
+ * action, then its lines. It stays the same node while the lines change, and with it the action.
+ */
+final class DayPartNode extends VBox {
+  private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
+  private static final PseudoClass FOLDED = PseudoClass.getPseudoClass("folded");
+
+  /** What a part asks of the column. */
+  interface Owner {
+    /** Folds the part, or unfolds it. */
+    void fold(DayPartNode part);
+
+    /** Gives the head the keyboard among the lines. */
+    void go(DayPartNode part);
+
+    int indexOf(Node node);
+  }
+
+  private final Part part;
+  private final Messages messages;
+  private final Head head;
+  private final VBox body = new VBox();
+  private List<DayLineNode> lines = List.of();
+  private boolean open = true;
+
+  DayPartNode(Part part, Messages messages, Owner owner) {
+    this.part = part;
+    this.messages = messages;
+    this.head = new Head(owner);
+    getStyleClass().add("day-part");
+    body.getStyleClass().add("day-part-lines");
+    getChildren().addAll(head, body);
+  }
+
+  Part part() {
+    return part;
+  }
+
+  Node head() {
+    return head;
+  }
+
+  /** The entries, folded or not. */
+  List<DayLineNode> lines() {
+    return lines;
+  }
+
+  /** Where the lines and what is between them are. */
+  VBox body() {
+    return body;
+  }
+
+  /**
+   * @param all the lines, events included
+   * @param entries those of them that are entries
+   */
+  void show(String name, List<Node> all, List<DayLineNode> entries) {
+    lines = List.copyOf(entries);
+    body.getChildren().setAll(all);
+    head.show(name, all.size());
+  }
+
+  boolean isOpen() {
+    return open;
+  }
+
+  void setOpen(boolean value) {
+    open = value;
+    body.setVisible(value);
+    body.setManaged(value);
+    pseudoClassStateChanged(FOLDED, !value);
+    head.say();
+  }
+
+  /** Whether the head has the keyboard, and not a line. */
+  void setCurrent(boolean value) {
+    head.pseudoClassStateChanged(CURRENT, value);
+  }
+
+  /** Puts the action of the part at the right of its head, or takes it away. */
+  void setAction(Optional<Node> action) {
+    head.action.getChildren().setAll(action.stream().toList());
+  }
+
+  private final class Head extends HBox {
+    private final Owner owner;
+    private final Disclosure disclosure = new Disclosure();
+    private final Label name = new Label();
+    private final Label count = new Label();
+    private final StackPane action = new StackPane();
+    private int size;
+
+    Head(Owner owner) {
+      this.owner = owner;
+      getStyleClass().add("day-part-head");
+      setAccessibleRole(AccessibleRole.LIST_ITEM);
+      name.getStyleClass().add("day-column-title");
+      name.setMinWidth(0);
+      name.setWrapText(true);
+      count.getStyleClass().add("day-part-count");
+      count.setMinWidth(USE_PREF_SIZE);
+      action.getStyleClass().add("day-part-action");
+      action.setMinWidth(USE_PREF_SIZE);
+      HBox names = new HBox(name, count);
+      names.getStyleClass().add("day-part-names");
+      names.setMinWidth(0);
+      HBox.setHgrow(names, Priority.ALWAYS);
+      getChildren().addAll(disclosure, names, action);
+      setOnMouseClicked(event -> {
+        if (event.getButton() == MouseButton.PRIMARY) {
+          event.consume();
+          owner.fold(DayPartNode.this);
+        }
+      });
+      // What is done with the action is no click on the head.
+      action.setOnMouseClicked(event -> {
+        if (!action.getChildren().isEmpty()) {
+          event.consume();
+        }
+      });
+    }
+
+    void show(String text, int number) {
+      name.setText(text);
+      size = number;
+      count.setText(messages.whole(number));
+      say();
+    }
+
+    private void say() {
+      disclosure.show(open, messages.text(open ? "journal.part.fold" : "journal.part.unfold"));
+      setAccessibleText(
+          messages.text(
+              open ? "journal.part.open" : "journal.part.folded",
+              name.getText(),
+              messages.count("journal.part.lines", size)));
+    }
+
+    @Override
+    public Object queryAccessibleAttribute(AccessibleAttribute attribute, Object... parameters) {
+      return switch (attribute) {
+        case INDEX -> owner.indexOf(this);
+        case EXPANDED -> open;
+        default -> super.queryAccessibleAttribute(attribute, parameters);
+      };
+    }
+
+    @Override
+    public void executeAccessibleAction(AccessibleAction kind, Object... parameters) {
+      switch (kind) {
+        case FIRE, EXPAND, COLLAPSE -> owner.fold(DayPartNode.this);
+        case REQUEST_FOCUS -> owner.go(DayPartNode.this);
+        default -> super.executeAccessibleAction(kind, parameters);
+      }
+    }
+  }
+}

@@ -280,7 +280,7 @@ class JournalLayoutTest {
     preferences("", false);
     open(WindowState.DEFAULT, 1000, 700);
     awaitJournal();
-    assertFalse(fx(() -> workbench.journalView().lines().orElseThrow().entries().isEmpty()));
+    assertFalse(fx(() -> workbench.journalView().day().orElseThrow().entries().isEmpty()));
     assertEquals(List.of("Journal"), current());
     assertEquals("", text(".status-file"));
     assertEquals("", text(".status-text"));
