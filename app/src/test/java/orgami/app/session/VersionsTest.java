@@ -619,6 +619,8 @@ class VersionsTest {
     files.refresh(session, file);
     pass(15);
     awaitKind(Standing.Kind.NEEDS_CHOICE);
+    // It comes just after the state.
+    HeadlessFx.waitUntil("conflict", () -> session.conflictProperty().get().isPresent());
     return conflict().orElseThrow();
   }
 
