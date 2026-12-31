@@ -429,7 +429,8 @@ and the one above disagree, this one holds.
   by the pattern `notes.daily.entry` (the command Add to the Note of the Day…); a keyword
   typed first makes it a task.
   As built (M14-T10): the head is `journal.NoteHead`, held by `journal.JournalNote`; a
-  link of a period whose mode is off is plain text that says where to turn it on. On a
+  link of a period leads to its level in the Journal, whatever the mode of its note
+  (M14-T18). On a
   day without a note a click, or a space alone, opens the text and creates nothing; the
   first character creates the note (with the keys of Vim the first key is a key of the
   normal mode, as on the day page of the other layouts). A heading with a state has a
@@ -495,6 +496,20 @@ and the one above disagree, this one holds.
   days counts on each. The mean of a property is over the days that have a value, also
   for a year. The dots and the corners of a year are those of the small month
   (`DayMarker`).
+  As built (M14-T18): the levels are `JournalLevel` `WEEK`, `MONTH`, `YEAR`, between
+  Day and All, each a command (`show-journal-week`, `-month`, `-year`) and kept in
+  `state.toml`. The row has seven cells centred on the period shown (`PeriodCells`); the
+  dates of a week are in its tooltip and said. The column (`PeriodColumn`) has the
+  head, the totals, a row for each day, week or month, and the table of the properties
+  (total and mean; a property that cannot be summed says on how many days it has a
+  value); the rows are one Tab stop, and Enter, Space or a click goes one level down, a
+  step of the history. At the right the note of the period: without a file the page is
+  pale and typing creates it, by the creation of M12; with its mode off the page keeps
+  its figures and says where to turn the note on. Under the note stand the days of the
+  period that have a note, and today (`DayStream`, bounded); the note takes at most
+  55 % of the height. Where the row has no room for the five levels they are one menu.
+  The links above the note of a day always lead to the level, whatever the mode of the
+  note. A year with 365 notes is shown in 15 to 65 ms.
 - **All**: the days in a row. Every day that has a note, one under another, the newest
   first (`ui.journal.stream_order`), each with its date in words, its count and the note
   as a page to read: boxes are checked and links followed there; a click in a text, Enter
