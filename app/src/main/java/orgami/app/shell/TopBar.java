@@ -60,6 +60,8 @@ final class TopBar extends Region {
 
     capture = new Button(messages.text("topbar.capture"), Icon.ADD.node());
     capture.getStyleClass().addAll("quiet-button", "top-bar-capture");
+    // It may have only its icon too.
+    capture.setMinHeight(USE_PREF_SIZE);
     bind(capture, commands.get(CommandId.CAPTURE));
     // What is seen is what is said; the tip has the name of the command.
     capture.setAccessibleText(messages.text("topbar.capture"));
@@ -175,6 +177,8 @@ final class TopBar extends Region {
   private static Button iconButton(Command command, Icon icon) {
     Button button = new Button(command.title(), icon.node());
     button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    button.setMinHeight(USE_PREF_SIZE);
     button.getStyleClass().add("icon-button");
     bind(button, command);
     return button;

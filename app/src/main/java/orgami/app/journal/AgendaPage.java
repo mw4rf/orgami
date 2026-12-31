@@ -132,6 +132,8 @@ public final class AgendaPage implements PaneHost {
     title.getStyleClass().add("part-title");
     toWiki.setGraphic(Icon.OPEN.node());
     toWiki.getStyleClass().addAll("icon-button", "part-button");
+    // Else it is that of a text, which it has not, and is not the same each time.
+    toWiki.setMinHeight(Region.USE_PREF_SIZE);
     toWiki.setAccessibleText(messages.text("agenda.panel.wiki"));
     toWiki.setTooltip(new Tooltip(messages.text("agenda.panel.wiki")));
     toWiki.setOnAction(_ -> owner.openWiki(listed.all()));

@@ -458,4 +458,69 @@ class JournalFitTest {
     check("search-wrong");
     assertEquals("", String.join("\n", problems));
   }
+
+  /**
+   * The text that an icon button does not show has a height that JavaFX rounds or not from one time
+   * to the next: what is beside the button or under it moved by a pixel.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "11, SYSTEM",
+    "13, SYSTEM",
+    "14.5, SYSTEM",
+    "16, SYSTEM",
+    "18.2, SYSTEM",
+    "20.8, SYSTEM",
+    "13, WIDE",
+    "16.9, WIDE"
+  })
+  void anIconButtonIsAsHighAsItsIcon(double size, Typeface font) {
+    open(760, Language.ENGLISH, 1, font);
+    HeadlessFx.run(() -> scene.getRoot().setStyle("-fx-font-size: " + size + "px"));
+    checkIconButtons("top-bar", 2);
+    checkIconButtons("week-row", 2);
+    run(CommandId.SHOW_AGENDA);
+    checkIconButtons("page-head", 2);
+    checkIconButtons("zoom-buttons", 2);
+    HeadlessFx.run(
+        () -> workbench.calendar().lines().select(row -> row.plainTitle().startsWith("Visit")));
+    awaitPage();
+    checkIconButtons("agenda-panel", 1);
+    run(CommandId.SHOW_MONTH);
+    HeadlessFx.run(() -> {
+      workbench.calendar().month().goTo(TODAY);
+      workbench.calendar().requestFocus();
+    });
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("open", () -> workbench.openedBand().isPresent());
+    awaitPage();
+    checkIconButtons("band-head", 1);
+    run(CommandId.SHOW_WIKI);
+    checkIconButtons("wiki-tools", 2);
+    HeadlessFx.run(window.commands().get(CommandId.SHOW_LINK_MAP)::run);
+    HeadlessFx.waitUntil("map", () -> scene.lookup(".map-bar") != null);
+    checkIconButtons("map-bar", 3);
+  }
+
+  /** A part has some buttons without a text, whose least height is the one that they prefer. */
+  private void checkIconButtons(String part, int count) {
+    HeadlessFx.awaitLayout(scene);
+    List<ButtonBase> buttons =
+        fx(() ->
+            EntryWindow.all(scene.lookup("." + part))
+                .filter(EntryWindow::isInSight)
+                .filter(node -> node.getStyleClass().contains("icon-button"))
+                .map(ButtonBase.class::cast)
+                .toList());
+    assertEquals(count, buttons.size(), part);
+    for (ButtonBase button : buttons) {
+      double height =
+          fx(() ->
+              button.getGraphic().prefHeight(-1)
+                  + button.getInsets().getTop()
+                  + button.getInsets().getBottom());
+      assertEquals(height, fx(() -> button.minHeight(-1)), 0.01, part);
+      assertEquals(height, fx(() -> button.prefHeight(-1)), 0.01, part);
+    }
+  }
 }

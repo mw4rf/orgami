@@ -133,6 +133,8 @@ public final class DayBand {
     lines.getStyleClass().add("band-lines");
     Button cross = new Button(messages.text("agenda.band.close"), Icon.CLOSE.node());
     cross.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    cross.setMinHeight(Region.USE_PREF_SIZE);
     cross.getStyleClass().addAll("icon-button", "band-close");
     cross.setAccessibleText(messages.text("agenda.band.close"));
     cross.setTooltip(new Tooltip(messages.text("agenda.band.close")));

@@ -174,6 +174,8 @@ public final class LinkMapPage {
     Button button = new Button();
     button.setGraphic(icon.node());
     button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+    // Else it is that of the text, which is not shown and has not the same height each time.
+    button.setMinHeight(Button.USE_PREF_SIZE);
     button.setAccessibleText(messages.text(key));
     button.setTooltip(new Tooltip(messages.text(key)));
     button.getStyleClass().add("icon-button");
