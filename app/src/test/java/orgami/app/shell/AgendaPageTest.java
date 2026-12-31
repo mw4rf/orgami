@@ -352,7 +352,13 @@ class AgendaPageTest {
     assertEquals("2026-12-02.org", fx(() -> shown(page())));
     assertEquals("2026-12-02.org", text(".status-file"));
     assertEquals(List.of("Note of Wednesday 2 December 2026"), namesOfPage());
-    assertEquals(List.of("Ask who lends a small digger"), tasks());
+    assertEquals(List.of(), tasks(), "the boxes of the note are in its text");
+    assertEquals(
+        List.of(
+            "Visit of the building site",
+            "Call the carpenter",
+            "Compare the quotes of the painters"),
+        lines(scene.getRoot()));
     assertEquals(List.of("The garden"), texts("page-link"));
     assertFalse(fx(() -> EntryWindow.isInSight(workbench.calendarNote())), "the panel says it");
 
@@ -818,6 +824,19 @@ class AgendaPageTest {
     return fx(() -> workbench.openedBand().orElseThrow());
   }
 
+  /** The titles of the lines of a day, whether they are scrolled into sight or not. */
+  private List<String> lines(Node of) {
+    return fx(() ->
+        EntryWindow.all(of)
+            .filter(node -> node.getStyleClass().contains("journal-row"))
+            .map(AgendaPageTest::titleOf)
+            .toList());
+  }
+
+  private static String titleOf(Node line) {
+    return ((Text) line.lookup(".journal-row-title")).getText();
+  }
+
   private Optional<LocalDate> opened() {
     return fx(() -> workbench.calendar().month().openedDayProperty().get());
   }
@@ -869,7 +888,7 @@ class AgendaPageTest {
             "Visit of the building site",
             "Call the carpenter",
             "Compare the quotes of the painters"),
-        texts("band-line"));
+        lines(band().node()));
     assertEquals("2026-12-02.org", fx(() -> shown(band().pane().shownProperty().get())));
     HeadlessFx.waitUntil("links", () -> texts("page-link").size() == 4);
     assertEquals(
@@ -877,7 +896,7 @@ class AgendaPageTest {
         texts("page-link").stream().sorted().toList());
 
     openDay(TODAY.plusDays(1));
-    assertEquals(List.of("Reading group"), texts("band-line"));
+    assertEquals(List.of("Reading group"), lines(band().node()));
     type(KeyCode.ESCAPE);
     assertEquals(Optional.empty(), opened());
     assertTrue(fx(() -> workbench.openedBand().isEmpty()));
@@ -903,20 +922,17 @@ class AgendaPageTest {
   @Test
   void theLinesOfTheBandHaveTheMarksOfTheJournal() {
     files.write("due.org", DUE);
-    // The band has the two parts that a day had before.
-    preferences("[ui.journal]\nparts = [\"schedule\", \"to-do\"]\n");
+    preferences("");
     open(1000, 900);
-    List<List<String>> journal = marks("journal-row");
+    List<List<String>> journal = marks(workbench.journalView());
     assertEquals(8, journal.size());
     show(CommandId.SHOW_AGENDA);
     show(CommandId.SHOW_MONTH);
     openDay(TODAY);
     Snapshots.save("agenda-band-marks", scene);
-    List<List<String>> lines = marks("band-line");
+    List<List<String>> lines = marks(band().node());
     assertEquals(journal, lines);
     assertTrue(lines.contains(List.of("Oil the gate", "day-mark-box", "")), "" + lines);
-    assertEquals(
-        2, fx(() -> band().node().lookupAll(".journal-row-deadline").size()), "with their dates");
     assertEquals(
         List.of("overdue", "soon"),
         lines.stream().map(List::getLast).filter(text -> !text.isEmpty()).sorted().toList());
@@ -936,7 +952,7 @@ class AgendaPageTest {
     return fx(() -> {
       List<Node> lines =
           EntryWindow.all(band().node())
-              .filter(node -> node.getStyleClass().contains("band-line"))
+              .filter(node -> node.getStyleClass().contains("journal-row"))
               .toList();
       lines.forEach(line ->
           assertEquals(
@@ -950,17 +966,15 @@ class AgendaPageTest {
   }
 
   /**
-   * The title of each line, the last style of its mark, and the tone of its deadline, which the
-   * band says as a date and the Journal in days.
+   * The title of each line, the last style of its mark, and the tone of the sign of why it is
+   * there.
    */
-  private List<List<String>> marks(String line) {
+  private List<List<String>> marks(Node of) {
     return fx(() ->
-        EntryWindow.all(scene.getRoot())
-            .filter(node -> node.getStyleClass().contains(line))
+        EntryWindow.all(of)
+            .filter(node -> node.getStyleClass().contains("journal-row"))
             .map(node -> {
-              Node due =
-                  node.lookup(
-                      line.equals("band-line") ? ".journal-row-deadline" : ".journal-row-sign");
+              Node due = node.lookup(".journal-row-sign");
               return List.of(
                   ((Text) node.lookup(".journal-row-title")).getText(),
                   node.lookup(".day-mark").getStyleClass().getLast(),
@@ -1103,8 +1117,8 @@ class AgendaPageTest {
         () ->
             inSight()
                 .filter(node ->
-                    node.getStyleClass().contains("band-line")
-                        && ((Labeled) node).getText().equals("Call the carpenter"))
+                    node.getStyleClass().contains("journal-row")
+                        && titleOf(node).equals("Call the carpenter"))
                 .findFirst()
                 .orElseThrow());
     HeadlessFx.waitUntil(
@@ -1183,5 +1197,29 @@ class AgendaPageTest {
     show(CommandId.SHOW_MONTH);
     openDay(TODAY);
     Snapshots.save(name + "-month", scene);
+  }
+
+  /** What a day that opens changes is not to be seen until one does. */
+  @ParameterizedTest
+  @CsvSource({"1000, ENGLISH", "760, ENGLISH", "1000, FRENCH", "760, FRENCH"})
+  void imagesOfAMonthWithoutADayOpen(int width, Language language) {
+    messages = Messages.load(language);
+    files.write("due.org", DUE);
+    files.write("trip.org", "* Walk along the coast\n<2026-12-08 Tue>--<2026-12-11 Fri>\n");
+    open(width);
+    show(CommandId.SHOW_MONTH);
+    assertEquals(Optional.empty(), opened());
+    Snapshots.save(
+        "agenda-month-closed-"
+            + width
+            + "-"
+            + language.name().substring(0, 2).toLowerCase(Locale.ROOT),
+        scene);
+  }
+
+  private void open(int width) {
+    preferences("");
+    open(width, 700);
+    show(CommandId.SHOW_AGENDA);
   }
 }

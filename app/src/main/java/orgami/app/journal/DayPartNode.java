@@ -45,9 +45,16 @@ final class DayPartNode extends VBox {
   private boolean open = true;
 
   DayPartNode(Part part, Messages messages, Owner owner) {
+    this(part, messages, owner, true);
+  }
+
+  /**
+   * @param folds whether the head folds the part; else it is a text only
+   */
+  DayPartNode(Part part, Messages messages, Owner owner, boolean folds) {
     this.part = part;
     this.messages = messages;
-    this.head = new Head(owner);
+    this.head = new Head(owner, folds);
     getStyleClass().add("day-part");
     body.getStyleClass().add("day-part-lines");
     getChildren().addAll(head, body);
@@ -109,12 +116,14 @@ final class DayPartNode extends VBox {
     private final Label name = new Label();
     private final Label count = new Label();
     private final StackPane action = new StackPane();
+    private final boolean folds;
     private int size;
 
-    Head(Owner owner) {
+    Head(Owner owner, boolean folds) {
       this.owner = owner;
+      this.folds = folds;
       getStyleClass().add("day-part-head");
-      setAccessibleRole(AccessibleRole.LIST_ITEM);
+      setAccessibleRole(folds ? AccessibleRole.LIST_ITEM : AccessibleRole.TEXT);
       name.getStyleClass().add("day-column-title");
       name.setMinWidth(0);
       name.setWrapText(true);
@@ -126,6 +135,10 @@ final class DayPartNode extends VBox {
       names.getStyleClass().add("day-part-names");
       names.setMinWidth(0);
       HBox.setHgrow(names, Priority.ALWAYS);
+      if (!folds) {
+        getChildren().add(names);
+        return;
+      }
       getChildren().addAll(disclosure, names, action);
       setOnMouseClicked(event -> {
         if (event.getButton() == MouseButton.PRIMARY) {
@@ -151,12 +164,14 @@ final class DayPartNode extends VBox {
     }
 
     private void say() {
+      String lines = messages.count("journal.part.lines", size);
+      if (!folds) {
+        setAccessibleText(name.getText() + ", " + lines);
+        return;
+      }
       disclosure.show(open, messages.text(open ? "journal.part.fold" : "journal.part.unfold"));
       setAccessibleText(
-          messages.text(
-              open ? "journal.part.open" : "journal.part.folded",
-              name.getText(),
-              messages.count("journal.part.lines", size)));
+          messages.text(open ? "journal.part.open" : "journal.part.folded", name.getText(), lines));
     }
 
     @Override
@@ -170,6 +185,10 @@ final class DayPartNode extends VBox {
 
     @Override
     public void executeAccessibleAction(AccessibleAction kind, Object... parameters) {
+      if (!folds) {
+        super.executeAccessibleAction(kind, parameters);
+        return;
+      }
       switch (kind) {
         case FIRE, EXPAND, COLLAPSE -> owner.fold(DayPartNode.this);
         case REQUEST_FOCUS -> owner.go(DayPartNode.this);

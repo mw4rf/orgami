@@ -6,25 +6,23 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyObjectProperty;
-import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
+import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
@@ -52,7 +50,6 @@ import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.model.SignWords;
-import orgami.engine.journal.DayJournal.Summary;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.engine.preferences.Preferences;
@@ -73,9 +70,6 @@ import orgami.engine.preferences.Preferences;
 final class DayColumn extends VBox {
   private static final PseudoClass STACKED = PseudoClass.getPseudoClass("stacked");
   private static final PseudoClass NONE_SELECTED = PseudoClass.getPseudoClass("none-selected");
-
-  /** What is said to be folded of a part of a day that is not today, where it is another thing. */
-  private static final String PAST = "/past";
 
   /** What the user asks for. */
   interface Requests {
@@ -152,9 +146,7 @@ final class DayColumn extends VBox {
   /** Where the selected line was among those in sight, for one that is gone. */
   private int place = -1;
 
-  /** The parts that the user has folded, or unfolded if they are folded at first. */
-  private final ReadOnlyObjectWrapper<Set<String>> toggled =
-      new ReadOnlyObjectWrapper<>(this, "toggled", Set.of());
+  private final PartFolds folds;
 
   /** Whether some parts are open now against what is kept; not kept. */
   private final Map<Part, Boolean> forNow = new HashMap<>();
@@ -171,14 +163,12 @@ final class DayColumn extends VBox {
 
   /**
    * @param clock the time of the line of now
-   * @param folds what {@link #toggledProperty} had
    */
-  DayColumn(
-      Messages messages, Supplier<LocalDateTime> clock, Set<String> folds, Requests requests) {
+  DayColumn(Messages messages, Supplier<LocalDateTime> clock, PartFolds folds, Requests requests) {
     this.messages = messages;
     this.clock = clock;
     this.requests = requests;
-    toggled.set(Set.copyOf(folds));
+    this.folds = folds;
     this.list = new Lines();
     this.scroll = new ScrollPane(list);
     getStyleClass().add("day-column");
@@ -205,6 +195,13 @@ final class DayColumn extends VBox {
     VBox.setVgrow(scroll, Priority.ALWAYS);
     getChildren().addAll(top, rule(), scroll);
     placeHead();
+    // They may be changed where the day is listed elsewhere.
+    folds
+        .toggledProperty()
+        .subscribe(_ -> {
+          openParts();
+          showCurrent();
+        });
     sceneProperty()
         .subscribe(scene -> {
           if (scene != null) {
@@ -265,7 +262,7 @@ final class DayColumn extends VBox {
     forNow.clear();
     nodes = List.of();
     parts = List.of();
-    showSummary("", "");
+    DaySummary.NONE.showIn(summary);
     list.getChildren().clear();
     scroll.setVvalue(0);
   }
@@ -279,7 +276,7 @@ final class DayColumn extends VBox {
     day = value;
     selected = -1;
     SignWords words = new SignWords(messages, preferences, today);
-    showSummary(value.journal().summary(), words);
+    DaySummary.of(value.journal().summary(), words, messages).showIn(summary);
     List<DayLineNode> all = new ArrayList<>();
     List<DayPartNode> shown = new ArrayList<>();
     for (Group group : value.groups()) {
@@ -294,7 +291,7 @@ final class DayColumn extends VBox {
             entries.add(node);
             inPart.add(node);
           }
-          case EventLine event -> inPart.add(new EventNode(event));
+          case EventLine event -> inPart.add(new EventNode(event, messages, requests::show));
         }
       }
       DayPartNode part = known.computeIfAbsent(group.part(), this::part);
@@ -328,36 +325,6 @@ final class DayColumn extends VBox {
     DayPartNode node = new DayPartNode(part, messages, partOwner);
     node.setAction(Optional.ofNullable(actions.get(part)));
     return node;
-  }
-
-  private void showSummary(Summary value, SignWords words) {
-    List<String> shown = new ArrayList<>();
-    List<String> said = new ArrayList<>();
-    if (value.tasks() > 0) {
-      String done =
-          value.done() == 0
-              ? messages.count("journal.summary.tasks", value.tasks())
-              : messages.text(
-                  "journal.summary.done",
-                  messages.whole(value.done()),
-                  messages.whole(value.tasks()));
-      shown.add(done);
-      said.add(done);
-    }
-    if (value.clockedMinutes() > 0) {
-      shown.add(messages.text("journal.summary.clocked", words.duration(value.clockedMinutes())));
-      said.add(
-          messages.text(
-              "journal.summary.clocked", ClockWords.spoken(messages, value.clockedMinutes())));
-    }
-    showSummary(String.join(" · ", shown), String.join(", ", said));
-  }
-
-  private void showSummary(String text, String said) {
-    summary.setText(text);
-    summary.setAccessibleText(said);
-    summary.setVisible(!text.isEmpty());
-    summary.setManaged(!text.isEmpty());
   }
 
   /** Puts the action of a part at the right of its head; null for none. */
@@ -570,11 +537,6 @@ final class DayColumn extends VBox {
 
   // --- Folds -----------------------------------------------------------------
 
-  /** The parts that the user has folded, or unfolded if they are folded at first: to be kept. */
-  ReadOnlyObjectProperty<Set<String>> toggledProperty() {
-    return toggled.getReadOnlyProperty();
-  }
-
   /** Has only the two first parts of orgami open at first, and keeps nothing of what follows. */
   void setStacked(boolean value) {
     if (value == stacked) {
@@ -615,21 +577,11 @@ final class DayColumn extends VBox {
     }
     return stacked
         ? part == NamedPart.SCHEDULE || part == NamedPart.TO_DO
-        : toggled.get().contains(key(part)) == isFoldedAtFirst(part);
-  }
-
-  /** What was done stays out of the way of what is to do; a past day has nothing else. */
-  private boolean isFoldedAtFirst(Part part) {
-    return part == NamedPart.DONE && !isPast();
+        : folds.isOpen(part, isPast());
   }
 
   private boolean isPast() {
     return day != null && day.day().isBefore(today);
-  }
-
-  /** What is kept of the parts of a past day is about them only. */
-  private String key(Part part) {
-    return part == NamedPart.DONE && isPast() ? part.word() + PAST : part.word();
   }
 
   private void fold(DayPartNode part) {
@@ -638,12 +590,7 @@ final class DayColumn extends VBox {
     if (stacked) {
       forNow.put(part.part(), open);
     } else if (isOpen(part.part()) != open) {
-      Set<String> all = new HashSet<>(toggled.get());
-      String key = key(part.part());
-      if (!all.remove(key)) {
-        all.add(key);
-      }
-      toggled.set(Set.copyOf(all));
+      folds.toggle(part.part(), isPast());
     }
     boolean hides = !open && selected >= 0 && part.lines().contains(nodes.get(selected));
     openParts();
@@ -976,8 +923,10 @@ final class DayColumn extends VBox {
   }
 
   /** An event of the calendar of the system, on the surface that such events have everywhere. */
-  private final class EventNode extends StackPane {
-    EventNode(EventLine line) {
+  static final class EventNode extends StackPane {
+    private final Runnable act;
+
+    EventNode(EventLine line, Messages messages, BiConsumer<EventRow, Node> show) {
       EventRow row = line.row();
       getStyleClass().addAll("event-line", "day-event");
       row.tint().apply(this);
@@ -993,11 +942,26 @@ final class DayColumn extends VBox {
       HBox.setHgrow(texts.getChildren().getLast(), Priority.ALWAYS);
       texts.getStyleClass().add("day-event-texts");
       getChildren().addAll(surface, texts);
+      act = () -> show.accept(row, this);
       setOnMouseClicked(event -> {
         if (event.getButton() == MouseButton.PRIMARY) {
-          requests.show(row, this);
+          act.run();
         }
       });
+    }
+
+    /** Shows what there is to know of the event. */
+    void act() {
+      act.run();
+    }
+
+    @Override
+    public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
+      if (action == AccessibleAction.FIRE) {
+        act.run();
+      } else {
+        super.executeAccessibleAction(action, parameters);
+      }
     }
   }
 }

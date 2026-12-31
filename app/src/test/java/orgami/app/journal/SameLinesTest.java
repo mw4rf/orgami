@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -27,21 +29,24 @@ import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.DayView;
+import orgami.app.views.ListPage;
+import orgami.engine.agenda.TimeOfDay;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.journal.DayJournal;
 import orgami.engine.journal.DayLine;
 import orgami.engine.journal.DayPart;
-import orgami.engine.preferences.JournalPreferences;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.query.GroupKey;
 import orgami.engine.view.AgendaItem;
+import orgami.engine.view.ViewEvaluator;
 import orgami.engine.view.ViewResult;
 
 /**
- * With the two parts that the Journal had first, a day of the engine has the lines of {@link
- * DayLines}, in the same order and with the same words. Two differences are wanted: the lines of
- * the diary without a time name the day and are no lines any more, and an entry that has a line
- * with a time has no other one without.
+ * With the two parts that the Journal had first, a day of the engine has the lines of the list of
+ * that day, which the other layouts show, with the same words: those with a time by their time,
+ * then the others in the order of the list. Two differences are wanted: the lines of the diary
+ * without a time name the day and are no lines any more, and an entry that has a line with a time
+ * has no other one without.
  */
 @ExtendWith(HeadlessFx.class)
 class SameLinesTest {
@@ -176,14 +181,56 @@ class SameLinesTest {
 
   private record Shown(EntryRow row, OptionalInt start, OptionalInt end) {}
 
+  /** The rows of the list of a day: those with a time by their time, then the others. */
+  private static List<Shown> listed(ListPage.Request request) {
+    ViewResult result =
+        new ViewEvaluator(request.preferences(), request.agenda())
+            .evaluate(
+                request.filter().in(request.view(), request.preferences()),
+                request.files(),
+                request.today());
+    List<EntryRow> rows =
+        ViewRows.whole(request.preferences(), ENGLISH, request.today()).of(result).items().stream()
+            .filter(EntryRow.class::isInstance)
+            .map(EntryRow.class::cast)
+            .toList();
+    List<Optional<TimeOfDay>> times =
+        result.blocks().stream()
+            .flatMap(block -> block.groups().stream())
+            .flatMap(group -> group.rows().stream())
+            .map(row -> row.item().flatMap(AgendaItem::time))
+            .toList();
+    assertEquals(times.size(), rows.size());
+    List<Shown> timed = new ArrayList<>();
+    List<Shown> others = new ArrayList<>();
+    for (int i = 0; i < rows.size(); i++) {
+      if (times.get(i).isEmpty()) {
+        others.add(new Shown(rows.get(i), OptionalInt.empty(), OptionalInt.empty()));
+        continue;
+      }
+      TimeOfDay time = times.get(i).get();
+      // An hour of 24 or more is on the next day, on which the agenda has it already.
+      int start = time.start().toMinutes() % (24 * 60);
+      timed.add(
+          new Shown(
+              rows.get(i),
+              OptionalInt.of(start),
+              time.minutes()
+                  .map(length -> OptionalInt.of(start + length))
+                  .orElse(OptionalInt.empty())));
+    }
+    timed.sort(Comparator.comparingInt(line -> line.start().getAsInt()));
+    timed.addAll(others);
+    return timed;
+  }
+
   private static void assertSame(
       SessionState state,
       LocalDate day,
       Filter filter,
       Predicate<EntryInfo> accepted,
       Set<AgendaItem.Kind> kinds) {
-    JournalPreferences shown = state.preferences().ui().journal();
-    DayLines before = DayLines.of(DayView.request(day, filter, state), shown, List.of(), ENGLISH);
+    List<Shown> before = listed(DayView.request(day, filter, state));
     DayJournal after =
         DayJournal.of(
             new DayJournal.Request(
@@ -197,10 +244,9 @@ class SameLinesTest {
                 List::of));
 
     List<Shown> expected =
-        before.entries().stream()
-            .filter(line -> !line.entry().title().equals("Anniversary"))
-            .filter(line -> line.start().isPresent() || !line.entry().title().equals("Both"))
-            .map(line -> new Shown(line.row(), line.start(), line.end()))
+        before.stream()
+            .filter(line -> !line.row().entry().title().equals("Anniversary"))
+            .filter(line -> line.start().isPresent() || !line.row().entry().title().equals("Both"))
             .toList();
     List<DayLine> lines = after.parts().stream().map(DayPart::lines).flatMap(List::stream).toList();
     ViewResult.Block block =

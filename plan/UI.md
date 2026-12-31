@@ -364,6 +364,16 @@ and the one above disagree, this one holds.
   menu of an entry). Left closes it; one line is open at most. Enter, a double click or
   Open show its whole page in the place of the note, written where it is read as before;
   a line "Note of the day" above it, or Escape, comes back to the note.
+  As built (M14-T09): one line is open at most; a second click, Left or Escape closes it.
+  It survives a refresh and closes when its entry leaves the day. Its actions: State,
+  Schedule (Today, Tomorrow, Next Week, a date, No Date; the three first behave as a
+  drop: times and repetition stay), Clock In or Out, Open, Add a Link to the Note
+  (`link-to-day-note`, which creates the note if the day has none), and the menu of the
+  entry. Tab walks its boxes and actions, then goes to the next line. A file that cannot
+  be written, or a dry run, disables what writes. To Today (in French Replanifier) moves
+  the scheduled lines of Late only, after the sheet of Move Late Tasks to Today, which
+  says their number; deadlines are left alone. A line dragged onto a day of the row is
+  scheduled on that day. The head of the column says "3 tasks" until one is done.
 - **The head of the note**, at the right. First line: the week, the month and the year
   of the day, each a link to its page in the Journal; at the right the writing bar, the
   pencil and the menu of the note (Open in the Wiki, Show the Org Text, Carry Over, Show
@@ -448,6 +458,15 @@ and the one above disagree, this one holds.
   its parts folded but Schedule and To do.
 - The other layouts keep their day page as it is. The band of the month and the panel of
   the Agenda list a day by the same parts, in their own size.
+  As built (M14-T19): one list, `journal.DayGlance`, for the band of a day of the month
+  and for the panel of the Agenda with nothing selected (This Day; with an entry selected
+  the middle part is its Tasks, as before): the parts of `ui.journal.parts`, the marks
+  and the signs of the column, the count over them, the names of the day under the
+  title; no action of a part, no line opened in its place, no line of now. A box does
+  what it does in the Journal; a line, or Enter, goes to the Journal on that day. The
+  parts fold in the panel, with the folds of the Journal (`journal.PartFolds`); they do
+  not fold in the band, where Done is open. The words of the count are
+  `journal.DaySummary`, for the column, the band and the panel.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the
