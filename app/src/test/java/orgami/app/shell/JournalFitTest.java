@@ -98,13 +98,9 @@ class JournalFitTest {
       - [ ] Clean the gutter
       """;
 
-  /**
-   * The names that the user gives may be cut, by an ellipsis, and the line that says whose note it
-   * is; no other words of the interface.
-   */
+  /** The names that the user gives may be cut, by an ellipsis; no words of the interface. */
   private static final Set<String> CONTENT =
-      Set.of(
-          "chip-title", "sidebar-name", "found-title", "found-file", "status-file", "agenda-when");
+      Set.of("chip-title", "sidebar-name", "found-title", "found-file", "status-file");
 
   @TempDir private Path directory;
   private Messages messages;
