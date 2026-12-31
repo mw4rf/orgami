@@ -8,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -99,6 +98,8 @@ import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.sync.GitSync;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.store.FileLook;
+import orgami.store.OrderedFiles;
 import orgami.store.WritePolicy;
 
 /** The calendar views in the window. The day is Thursday 29 February 2024, at 14:05. */
@@ -273,11 +274,7 @@ class CalendarWindowTest {
   }
 
   private static byte[] bytes(Path file) {
-    try {
-      return Files.readAllBytes(file);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    return OrderedFiles.read(file);
   }
 
   private static String oracle(String name, String text) {
@@ -2052,7 +2049,7 @@ class CalendarWindowTest {
     on(button::requestFocus);
     HeadlessFx.type(KeyCode.SPACE);
     Path note = files.root().resolve("journal/" + day + ".org");
-    HeadlessFx.waitUntil("made", () -> Files.exists(note));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(note));
     HeadlessFx.waitUntil(
         "edited",
         () -> workbench.notes().editor().passage().filter(p -> p.path().equals(note)).isPresent());
@@ -2104,7 +2101,7 @@ class CalendarWindowTest {
               .fire());
       HeadlessFx.waitUntil("closed", () -> !window.sheets().openProperty().get());
     }
-    HeadlessFx.waitUntil("made", () -> Files.exists(folder.resolve("2024-02-29.org")));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(folder.resolve("2024-02-29.org")));
   }
 
   @Test
@@ -2278,7 +2275,8 @@ class CalendarWindowTest {
     run(CommandId.SHOW_WEEK);
     awaitLinks("Week 1");
     on(() -> workbench.calendarNote().links().getFirst().fire());
-    HeadlessFx.waitUntil("made", () -> Files.exists(files.root().resolve("journal/2025-W01.org")));
+    HeadlessFx.waitUntil(
+        "made", () -> FileLook.isThere(files.root().resolve("journal/2025-W01.org")));
   }
 
   @Test

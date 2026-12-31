@@ -68,6 +68,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.store.FileLook;
 import orgami.store.WritePolicy;
 
 /** The page of the tab Agenda in the window (plan/UI.md §3, Agenda). */
@@ -660,7 +661,7 @@ class AgendaPageTest {
     Path missing = files.root().resolve("days/2026-12-05.org");
     assertFalse(Files.exists(missing));
     HeadlessFx.click(scene, () -> scene.lookup(".agenda-panel .primary-button"));
-    HeadlessFx.waitUntil("made", () -> Files.exists(missing));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(missing));
     HeadlessFx.waitUntil("editor", () -> isEditing(page()));
     assertEquals("2026-12-05.org", text(".status-file"));
   }

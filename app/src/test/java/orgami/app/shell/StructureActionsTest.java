@@ -84,6 +84,7 @@ import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.sync.GitSync;
 import orgami.orgcore.text.SourceText;
+import orgami.store.FileLook;
 import orgami.store.UndoToken;
 import orgami.store.WritePolicy;
 import orgami.store.WriteResult;
@@ -179,7 +180,7 @@ class StructureActionsTest {
   }
 
   private void awaitFile(Path file, String text) {
-    HeadlessFx.waitUntil("file", () -> Files.exists(file) && files.read(file).equals(text));
+    HeadlessFx.waitUntil("file", () -> FileLook.isThere(file) && files.read(file).equals(text));
   }
 
   private List<String> selected() {

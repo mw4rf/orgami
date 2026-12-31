@@ -7,8 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +42,7 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
 import orgami.store.FileSnapshot;
+import orgami.store.OrderedFiles;
 import orgami.store.OrgText;
 import orgami.store.Workspace;
 import orgami.store.WritePolicy;
@@ -63,10 +62,6 @@ public final class TestWorkspace implements AutoCloseable {
   /** What a window is built with that has the three panes, as most tests of the window want it. */
   public static final InterfacePreferences PANES = InterfacePreferences.DEFAULTS.with(Layout.PANES);
 
-  /** What a file held when it was read, a while after it was written. */
-  private record Seen(FileTime time, long size, String text) {}
-
-  private final Map<Path, Seen> read = new ConcurrentHashMap<>();
   private final Path directory;
   private final List<Session> sessions = new ArrayList<>();
 
@@ -146,27 +141,9 @@ public final class TestWorkspace implements AutoCloseable {
     }
   }
 
-  /**
-   * Reads a file, but does not open it again while it stays the same: the tests ask for it all the
-   * time while they wait for a write, and Windows lets nobody replace a file that is open.
-   */
+  /** Reads a file. It never keeps the application from replacing it: see {@link OrderedFiles}. */
   public String read(Path file) {
-    try {
-      BasicFileAttributes now = Files.readAttributes(file, BasicFileAttributes.class);
-      Seen seen = read.get(file);
-      if (seen != null && seen.time().equals(now.lastModifiedTime()) && seen.size() == now.size()) {
-        return seen.text();
-      }
-      // A second change within the resolution of the time, 16 ms at most, would not be seen.
-      boolean settled = now.lastModifiedTime().toMillis() < System.currentTimeMillis() - 20;
-      String text = Files.readString(file);
-      if (settled) {
-        read.put(file, new Seen(now.lastModifiedTime(), now.size(), text));
-      }
-      return text;
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+    return new String(OrderedFiles.read(file), StandardCharsets.UTF_8);
   }
 
   /**

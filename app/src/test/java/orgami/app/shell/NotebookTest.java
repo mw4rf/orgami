@@ -43,6 +43,7 @@ import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.WrittenPath;
 import orgami.engine.notes.Note;
+import orgami.store.FileLook;
 
 /** Notes, the note of a day, the folder they need and links to them, in the window. */
 @ExtendWith(HeadlessFx.class)
@@ -372,7 +373,7 @@ class NotebookTest {
     create("Walk");
     awaitQuestion("first");
     note.press("notes.folder.yes");
-    HeadlessFx.waitUntil("made", () -> Files.exists(path("first")));
+    HeadlessFx.waitUntil("made", () -> FileLook.isThere(path("first")));
     HeadlessFx.waitUntil(
         "settled", () -> NoteWindow.fx(() -> note.window.banners().banners().isEmpty()));
   }
@@ -589,7 +590,7 @@ class NotebookTest {
   }
 
   private void awaitText(Path file, String expected) {
-    HeadlessFx.waitUntil("text", () -> Files.exists(file) && files.read(file).equals(expected));
+    HeadlessFx.waitUntil("text", () -> FileLook.isThere(file) && files.read(file).equals(expected));
   }
 
   @Test

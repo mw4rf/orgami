@@ -74,6 +74,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CalendarPage;
+import orgami.store.FileLook;
 import orgami.store.Log;
 import orgami.store.LogFile;
 
@@ -989,7 +990,7 @@ class SystemEventsTest {
     Path output = files.root().resolve("orgami.ics");
     Files.deleteIfExists(output);
     run(CommandId.EXPORT_CALENDAR);
-    HeadlessFx.waitUntil("export", () -> Files.exists(output));
+    HeadlessFx.waitUntil("export", () -> FileLook.isThere(output));
     HeadlessFx.waitUntil(
         "end", () -> !window.commands().get(CommandId.EXPORT_CALENDAR).disabled().get());
     return read("orgami.ics");

@@ -42,6 +42,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.write.Change;
 import orgami.app.write.SelectedEntry;
 import orgami.store.FileCommand;
+import orgami.store.FileLook;
 import orgami.store.FileOperation;
 import orgami.store.FilePreview;
 import orgami.store.MirrorDrive;
@@ -297,7 +298,7 @@ class FilesUnderWayTest extends FileWindow {
     HeadlessFx.waitUntil("reading", reading::hasWaiting);
     HeadlessFx.type(KeyCode.ENTER);
     reading.letThrough();
-    HeadlessFx.waitUntil("gone", () -> !Files.exists(path("work")));
+    HeadlessFx.waitUntil("gone", () -> !FileLook.isThere(path("work")));
     reading.open();
     HeadlessFx.waitUntil("closed", () -> !window.isEditing());
     working.open();

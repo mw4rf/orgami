@@ -54,6 +54,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.store.FileLook;
 import orgami.store.WritePolicy;
 
 /** The page of the tab Wiki in the window (plan/UI.md §3, Wiki). */
@@ -630,7 +631,7 @@ class WikiPageTest {
                     .findFirst()
                     .orElseThrow());
     HeadlessFx.run(() -> ((Button) sheet.lookup(".primary-button")).fire());
-    HeadlessFx.waitUntil("gone", () -> !Files.exists(pond) && shown().isEmpty());
+    HeadlessFx.waitUntil("gone", () -> !FileLook.isThere(pond) && shown().isEmpty());
     HeadlessFx.awaitLayout(scene);
     assertTrue(
         fx(() -> window.banners().banners()).stream()
