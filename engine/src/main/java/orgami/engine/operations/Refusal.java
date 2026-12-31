@@ -15,6 +15,11 @@ public enum Refusal {
   BLOCKED_BY_CHECKBOX,
   /** The entry repeats, and archiving it would complete it: see {@link SetState} for that. */
   REPEATING_ENTRY,
+  /**
+   * The file that receives the entry has other keywords, so that it cannot be marked done there
+   * ({@code archive.mark_done}).
+   */
+  ARCHIVE_OTHER_KEYWORDS,
   /** A note was given and nothing records it: it would be lost. */
   NOTE_NOT_EXPECTED,
   /** A line of the note would be read as a drawer, a keyword line or half a block. */
@@ -180,6 +185,11 @@ public enum Refusal {
   ARCHIVE_INSIDE_ENTRY,
   /** The archive file has no place of the kind that is asked for. */
   ARCHIVE_PLACE,
+  /**
+   * The location has a heading or a date tree, where no case shows an entry that comes first
+   * ({@code archive.newest_first}).
+   */
+  ARCHIVE_NEWEST_FIRST,
   /** The path of the archive or of the file archived from makes another file of a new archive. */
   UNUSUAL_ARCHIVE_NAME,
   /** Emacs would destroy the headline without title that is before the place. */

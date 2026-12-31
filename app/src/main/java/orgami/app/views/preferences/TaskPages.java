@@ -89,6 +89,16 @@ final class TaskPages {
             Field.flag(
                     "todo.enforce_checkbox_dependencies", NONE.todo().enforceCheckboxDependencies())
                 .withOrg("org-enforce-todo-checkbox-dependencies")),
+        Block.of(
+            "repeating",
+            Field.choice(
+                    "todo.repeat_to_state",
+                    "repeat-to-state",
+                    List.of("", TodoPreferences.RepeatToState.Previous.WORD),
+                    "")
+                .orNamed(context -> keywords(context.store()))
+                .orOther(Object::toString, text -> text)
+                .withOrg("org-todo-repeat-to-state")),
         Block.of("words", Field.words("diagnostics.not_keywords", List.of())));
   }
 

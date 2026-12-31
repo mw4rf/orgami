@@ -31,6 +31,7 @@ import orgami.engine.preferences.PriorityPreferences.Priority;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.preferences.StartupPreferences.Folding;
 import orgami.engine.preferences.TodoPreferences.Keyword;
+import orgami.engine.preferences.TodoPreferences.RepeatToState;
 import orgami.engine.preferences.TodoPreferences.Sequence;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.toml.TomlNode;
@@ -199,7 +200,24 @@ final class PreferencesDecoder {
         sequences,
         keywords,
         in.flag("enforce_dependencies", false),
-        in.flag("enforce_checkbox_dependencies", false));
+        in.flag("enforce_checkbox_dependencies", false),
+        repeatToState(in, words));
+  }
+
+  /** A word that no sequence has may be one of a file with keywords of its own. */
+  private static RepeatToState repeatToState(TableReader in, Set<String> words) {
+    String key = "repeat_to_state";
+    return in.textOrNone(key, Optional.empty(), TextRule.KEYWORD)
+        .<RepeatToState>map(word -> {
+          if (word.equals(RepeatToState.Previous.WORD)) {
+            return new RepeatToState.Previous();
+          }
+          if (!words.contains(word)) {
+            in.warning(key, Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD));
+          }
+          return new RepeatToState.Named(word);
+        })
+        .orElseGet(RepeatToState.First::new);
   }
 
   private static Set<String> words(List<Sequence> sequences) {
@@ -250,7 +268,8 @@ final class PreferencesDecoder {
   }
 
   private static CheckboxPreferences checkboxes(TableReader in) {
-    return new CheckboxPreferences();
+    return new CheckboxPreferences(
+        in.flag("hierarchical", CheckboxPreferences.DEFAULTS.hierarchical()));
   }
 
   private static TagPreferences tags(TableReader in) {
@@ -329,7 +348,11 @@ final class PreferencesDecoder {
         in.word("redeadline", defaults.redeadline(), LogMode.values()),
         in.word("repeat", defaults.repeat(), LogMode.values()),
         in.flag("states_order_reversed", defaults.statesOrderReversed()),
-        clockDrawer(in));
+        clockDrawer(in),
+        in.word("refile", defaults.refile(), LogMode.values()),
+        in.flag("clock_out_note", defaults.clockOutNote()),
+        in.flag("done_with_time", defaults.doneWithTime()),
+        in.flag("keep_closed", defaults.keepClosed()));
   }
 
   private static ClockDrawer clockDrawer(TableReader in) {
@@ -340,16 +363,28 @@ final class PreferencesDecoder {
     if (in.isFlag(key)) {
       return in.flag(key, true) ? new ClockDrawer.SameAsLog() : new ClockDrawer.Body();
     }
+    if (in.isNumber(key)) {
+      return new ClockDrawer.FromLine(in.whole(key, 1, 1, Integer.MAX_VALUE));
+    }
     TextRule rule =
         new TextRule(
-            Phrase.of(Kind.TRUE_FALSE_OR, TextRule.DRAWER.expected()), TextRule.DRAWER.accepts());
+            Phrase.of(Kind.TRUE_FALSE_NUMBER_OR, TextRule.DRAWER.expected()),
+            TextRule.DRAWER.accepts());
     return in.textOrNone(key, Optional.empty(), rule)
         .<ClockDrawer>map(ClockDrawer.Named::new)
         .orElse(new ClockDrawer.Body());
   }
 
   private static ClockPreferences clock(TableReader in) {
-    return new ClockPreferences();
+    ClockPreferences defaults = ClockPreferences.DEFAULTS;
+    return new ClockPreferences(
+        in.word(
+            "when_another_runs",
+            defaults.whenAnotherRuns(),
+            ClockPreferences.WhenAnotherRuns.values()),
+        in.flag("remove_zero", defaults.removeZero()),
+        in.whole("rounding_minutes", defaults.roundingMinutes(), 0, 60),
+        in.flag("out_when_done", defaults.outWhenDone()));
   }
 
   private static FormatPreferences format(TableReader in) {
@@ -797,10 +832,11 @@ final class PreferencesDecoder {
   }
 
   private static RefilePreferences refile(TableReader in) {
+    RefilePreferences defaults = RefilePreferences.DEFAULTS;
     return new RefilePreferences(
         in.tables(
             "targets",
-            RefilePreferences.DEFAULTS.targets(),
+            defaults.targets(),
             target -> {
               if (!target.has("max_level")) {
                 target.error(
@@ -810,13 +846,26 @@ final class PreferencesDecoder {
                   target.requiredWord(
                       "scope", RefilePreferences.Scope.WORKSPACE, RefilePreferences.Scope.values()),
                   target.whole("max_level", 1, 1, Integer.MAX_VALUE));
-            }));
+            }),
+        in.word("position", defaults.position(), RefilePreferences.Position.values()),
+        in.word("show_path", defaults.showPath(), RefilePreferences.ShownPath.values()),
+        in.whole("recent_count", defaults.recentCount(), 0, RefilePreferences.MOST_RECENT),
+        in.flag("done_headings", defaults.doneHeadings()));
   }
 
   private static ArchivePreferences archive(TableReader in) {
     in.warnText("location", TextRule.ARCHIVE_LOCATION, WrittenNames::ofArchive);
+    ArchivePreferences defaults = ArchivePreferences.DEFAULTS;
     return new ArchivePreferences(
-        in.text("location", ArchivePreferences.DEFAULTS.location(), TextRule.ARCHIVE_LOCATION));
+        in.text("location", defaults.location(), TextRule.ARCHIVE_LOCATION),
+        in.has("context")
+            ? in.words("context", ArchivePreferences.Context.values())
+            : defaults.context(),
+        in.flag("mark_done", defaults.markDone()),
+        in.word(
+            "inherited_tags", defaults.inheritedTags(), ArchivePreferences.InheritedTags.values()),
+        in.flag("newest_first", defaults.newestFirst()),
+        in.flag("file_header", defaults.fileHeader()));
   }
 
   private NotePreferences notes(TableReader in) {

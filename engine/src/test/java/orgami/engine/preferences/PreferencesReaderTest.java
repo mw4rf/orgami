@@ -32,6 +32,7 @@ import orgami.engine.preferences.PriorityPreferences.Priority;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.preferences.ReminderPreferences.Unit;
 import orgami.engine.preferences.TodoPreferences.Keyword;
+import orgami.engine.preferences.TodoPreferences.RepeatToState;
 import orgami.engine.preferences.TodoPreferences.Sequence;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.preferences.ViewPreferences.Block;
@@ -140,8 +141,9 @@ class PreferencesReaderTest {
                         LogMode.NOTE,
                         List.of("Area", "Depth"))),
                 true,
-                true),
-            CheckboxPreferences.DEFAULTS,
+                true,
+                new RepeatToState.Named("GROW")),
+            new CheckboxPreferences(false),
             new TagPreferences(
                 List.of("été", "@home"),
                 false,
@@ -161,8 +163,12 @@ class PreferencesReaderTest {
                 LogMode.NOTE,
                 LogMode.NONE,
                 false,
-                new ClockDrawer.Named("CLOCK")),
-            ClockPreferences.DEFAULTS,
+                new ClockDrawer.Named("CLOCK"),
+                LogMode.TIME,
+                true,
+                false,
+                true),
+            new ClockPreferences(ClockPreferences.WhenAnotherRuns.STOP, true, 5, false),
             new FormatPreferences(
                 Locale.FRENCH, "%s = %s", FormatPreferences.BlankBeforeEntry.ALWAYS, true, 2),
             DurationPreferences.DEFAULTS,
@@ -274,8 +280,18 @@ class PreferencesReaderTest {
                     plainTemplate("Here", new Target.UnderSelected()),
                     plainTemplate("Anywhere", new Target.Asked()))),
             new RefilePreferences(
-                List.of(new RefilePreferences.Target(RefilePreferences.Scope.WORKSPACE, 2))),
-            new ArchivePreferences("::* Old"),
+                List.of(new RefilePreferences.Target(RefilePreferences.Scope.WORKSPACE, 2)),
+                RefilePreferences.Position.FIRST_CHILD,
+                RefilePreferences.ShownPath.PATH,
+                0,
+                false),
+            new ArchivePreferences(
+                "::* Old",
+                List.of(ArchivePreferences.Context.LTAGS, ArchivePreferences.Context.TIME),
+                true,
+                ArchivePreferences.InheritedTags.ALWAYS,
+                true,
+                false),
             new AttachPreferences("files", List.of("html", "7z")),
             new NotePreferences(
                 List.of("n"),
@@ -455,11 +471,32 @@ class PreferencesReaderTest {
   }
 
   @Test
-  void clockDrawerAcceptsThreeForms() {
+  void clockDrawerAcceptsFourForms() {
     assertEquals(new ClockDrawer.SameAsLog(), clockDrawer("true"));
     assertEquals(new ClockDrawer.Body(), clockDrawer("false"));
     assertEquals(new ClockDrawer.Body(), clockDrawer("\"\""));
     assertEquals(new ClockDrawer.Named("C"), clockDrawer("\"C\""));
+    assertEquals(new ClockDrawer.FromLine(2), clockDrawer("2"));
+  }
+
+  @Test
+  void stateAfterACompletion() {
+    assertEquals(new RepeatToState.First(), repeatToState(""));
+    assertEquals(new RepeatToState.Previous(), repeatToState("previous"));
+    assertEquals(new RepeatToState.Named("DONE"), repeatToState("DONE"));
+  }
+
+  private RepeatToState repeatToState(String value) {
+    return reader
+        .read("todo.repeat_to_state = \"" + value + "\"")
+        .preferences()
+        .todo()
+        .repeatToState();
+  }
+
+  @Test
+  void anEmptyListOfWhatAnArchivedEntryKeepsIsNoDefault() {
+    assertEquals(List.of(), reader.read("archive.context = []").preferences().archive().context());
   }
 
   private ClockDrawer clockDrawer(String value) {

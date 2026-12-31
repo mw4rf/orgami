@@ -118,8 +118,10 @@ public record ClockIn(Answer answer) implements Operation {
       plan.refuse(Refusal.DAY_NAMES_MISSING, entry.entry().span().start());
       return plan.build();
     }
+    LocalDateTime start =
+        ClockTimes.start(situation.now(), situation.preferences().clock().roundingMinutes());
     new Logbook(plan, target, new Metadata(plan, target, format.adaptIndentation()))
-        .addClock("CLOCK: " + stamps.inactive(situation.now()).format(), ClockRules.of(entry));
+        .addClock("CLOCK: " + stamps.inactive(start).format(), ClockRules.of(entry));
     return plan.build();
   }
 }

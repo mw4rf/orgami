@@ -4,5 +4,5 @@
  :target "Walk"
  :command orgami-oracle-refile
  :arguments ("input.org" "Plan")
- :variables ((org-log-refile time))
+ :settings "log.refile = \"time\""
  :profiles (org-defaults sample-preferences))

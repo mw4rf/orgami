@@ -6,6 +6,8 @@ org-todo-keywords ((sequence "TODO" "DONE"))
 org-todo-keyword-faces nil
 org-enforce-todo-dependencies nil
 org-enforce-todo-checkbox-dependencies nil
+org-todo-repeat-to-state nil
+org-checkbox-hierarchical-statistics t
 org-tag-alist nil
 org-tag-persistent-alist nil
 org-group-tags t
@@ -22,6 +24,13 @@ org-log-redeadline nil
 org-log-repeat time
 org-log-states-order-reversed t
 org-clock-into-drawer t
+org-log-refile nil
+org-log-note-clock-out nil
+org-log-done-with-time t
+org-closed-keep-when-no-todo nil
+org-clock-out-remove-zero-time-clocks nil
+org-clock-rounding-minutes 0
+org-clock-out-when-done t
 org-property-format "%-10s %s"
 org-adapt-indentation nil
 org-blank-before-new-entry ((heading . auto) (plain-list-item . auto))
@@ -59,6 +68,14 @@ org-agenda-show-inherited-tags t
 org-agenda-sorting-strategy ((agenda habit-down time-up urgency-down category-keep) (todo urgency-down category-keep) (tags urgency-down category-keep) (search category-keep))
 org-capture-templates nil
 org-refile-targets nil
+org-reverse-note-order nil
+org-refile-use-outline-path nil
+org-refile-target-verify-function nil
 org-archive-location "%s_archive::"
+org-archive-save-context-info (time file olpath category todo itags)
+org-archive-mark-done nil
+org-archive-subtree-add-inherited-tags infile
+org-archive-reversed-order nil
+org-archive-file-header-format "\nArchived entries from file %s\n\n"
 # org-roam-directory is not a variable of Org
 # org-roam-dailies-directory is not a variable of Org

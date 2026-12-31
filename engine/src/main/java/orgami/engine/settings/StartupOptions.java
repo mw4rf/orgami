@@ -23,7 +23,7 @@ final class StartupOptions {
   private LogMode redeadline;
   private LogMode repeat;
   private boolean statesOrderReversed;
-  private final LogPreferences.ClockDrawer clockIntoDrawer;
+  private final LogPreferences preferred;
   private boolean persistentTags = true;
   private boolean oddLevels;
 
@@ -39,7 +39,7 @@ final class StartupOptions {
     redeadline = log.redeadline();
     repeat = log.repeat();
     statesOrderReversed = log.statesOrderReversed();
-    clockIntoDrawer = log.clockIntoDrawer();
+    preferred = log;
   }
 
   void add(String line) {
@@ -91,7 +91,17 @@ final class StartupOptions {
 
   LogPreferences log() {
     return new LogPreferences(
-        done, intoDrawer, reschedule, redeadline, repeat, statesOrderReversed, clockIntoDrawer);
+        done,
+        intoDrawer,
+        reschedule,
+        redeadline,
+        repeat,
+        statesOrderReversed,
+        preferred.clockIntoDrawer(),
+        preferred.refile(),
+        preferred.clockOutNote(),
+        preferred.doneWithTime(),
+        preferred.keepClosed());
   }
 
   boolean oddLevels() {

@@ -5,15 +5,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import orgami.engine.operations.CaseForm.Symbol;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.settings.OrgFile;
 
 /** F18: {@link ToggleCheckbox}. */
 final class F18Cases implements FeatureCases {
-  /** At {@code nil}, items of every level count; at {@code t}, which is the default, one level. */
-  private static final String HIERARCHICAL = "org-checkbox-hierarchical-statistics";
-
   /**
    * A line around a block, or an item without text, which a carriage return at the end of the line
    * hides, as it hides a drawer; the result of Emacs on the case is then no example.
@@ -35,20 +31,10 @@ final class F18Cases implements FeatureCases {
   public Map<String, FilesTranslation> fileCommands() {
     return Map.of(
         "org-toggle-checkbox",
-        (step, files) -> {
-          Object hierarchical = files.one().variables().getOrDefault(HIERARCHICAL, new Symbol("t"));
-          return List.of(
-              new FileChange(
-                  step.file(),
-                  files.entry(),
-                  toggle(
-                      step, files.file(), files.entry(), hierarchical.equals(new Symbol("nil")))));
-        });
-  }
-
-  @Override
-  public Set<String> variables() {
-    return Set.of(HIERARCHICAL);
+        (step, files) ->
+            List.of(
+                new FileChange(
+                    step.file(), files.entry(), toggle(step, files.file(), files.entry()))));
   }
 
   /** {@code ToggleCheckboxTest} says what becomes of such texts. */
@@ -58,7 +44,7 @@ final class F18Cases implements FeatureCases {
         || !HIDDEN_BY_CARRIAGE_RETURNS.contains(one.name());
   }
 
-  private static Operation toggle(Step step, OrgFile file, int entry, boolean everyLevel) {
+  private static Operation toggle(Step step, OrgFile file, int entry) {
     ToggleCheckbox.Change change =
         switch (step.prefix().map(Object::toString).orElse("")) {
           case "" -> ToggleCheckbox.Change.TOGGLE;
@@ -76,7 +62,7 @@ final class F18Cases implements FeatureCases {
     }
     int at = found + cursor.indexOf('|');
     int line = (int) text.substring(0, at).chars().filter(c -> c == '\n').count();
-    return new ToggleCheckbox(place(part, line), change, everyLevel);
+    return new ToggleCheckbox(place(part, line), change, false);
   }
 
   private static Part part(OrgFile file, int entry) {

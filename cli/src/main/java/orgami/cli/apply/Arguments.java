@@ -49,6 +49,7 @@ final class Arguments {
           "--child",
           "--task",
           "--first",
+          "--last",
           "--alone",
           "--every-level",
           "--subtree");

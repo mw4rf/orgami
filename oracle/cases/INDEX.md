@@ -160,6 +160,13 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `repeat-last-repeat-lower-case` | F02 | An existing :last_repeat: is written again in capitals. |
 | `repeat-log-repeat-none-clock-child` | F02 | log.repeat = none and a clock line in a child: no LAST_REPEAT. |
 | `repeat-lone-block-line` | F02 | A date with a repeater in a line that opens a block which nothing closes. |
+| `repeat-to-state-set` | F02 | todo.repeat_to_state names the state after completion. |
+| `repeat-to-state-set-previous` | F02 | todo.repeat_to_state = previous: the state that the entry had. |
+| `repeat-to-state-set-previous-no-keyword` | F02 | todo.repeat_to_state = previous, for an entry that had no keyword. |
+| `repeat-to-state-set-unknown` | F02 | todo.repeat_to_state that is no keyword of the file is ignored. |
+| `repeat-to-state-set-type` | F02 | todo.repeat_to_state wins over the old state of a set of types. |
+| `repeat-to-state-set-property` | F02 | REPEAT_TO_STATE wins over todo.repeat_to_state. |
+| `repeat-to-state-set-property-unknown` | F02 | REPEAT_TO_STATE that is no keyword of the file wins over todo.repeat_to_state too: the first state of the sequence. |
 | `priority-add` | F03 | The cookie goes after the keyword; tags are realigned. |
 | `priority-add-comment` | F03 | The cookie goes before COMMENT. |
 | `priority-add-comment-tags` | F03 | The tags of a COMMENT entry are aligned with COMMENT in the line. |
@@ -835,6 +842,13 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `refile-odd-levels-even` | F12 | #+STARTUP: odd and a target of an even level: the entry goes to the next odd one. |
 | `refile-top-level-first-is-first` | F12 | To the first place of the top level, which the entry has: nothing changes. |
 | `refile-top-level-first-is-first-with-children` | F12 | The same for an entry that has children: Emacs pastes it before its first child, then deletes the wrong text, and the child is there twice. |
+| `refile-two-last` | F12 | Two entries, one after the other, last child. |
+| `refile-three-last` | F12 | Three entries of the target file, before and after the target, last child. |
+| `refile-file-three-last` | F12 | Three entries to another file, last child. |
+| `refile-two-first` | F12 | Two entries, one after the other, first child; the last one goes first, so that they keep their order. |
+| `refile-three-first` | F12 | Three entries of the target file, before and after the target, first child; the last one goes first, so that they keep their order. |
+| `refile-file-three-first` | F12 | Three entries to another file, first child; the last one goes first, so that they keep their order. |
+| `refile-three-top-level-first` | F12 | Three entries to the first place of the top level; the last one goes first, so that they keep their order. |
 | `promote-subtree` | F13 | Every headline of the subtree gets one star less, the tags of each are realigned, text and properties are untouched. |
 | `demote-subtree` | F13 | Every headline of the subtree gets one star more, the tags of each are realigned, text and properties are untouched. |
 | `promote-entry-only` | F13 | The headline alone gets one star less; its children keep their level. |
@@ -975,6 +989,18 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `archive-sibling-other-case` | F14 | A sibling called archive, in other letters, counts. |
 | `archive-sibling-last-child` | F14 | The entry was the last child. |
 | `archive-location-heading-tab-after-keyword` | F14 | The headline above is a keyword and a tab: it loses the tab and becomes a task. |
+| `archive-reversed-new-file` | F14 | archive.newest_first = true: a new archive file. |
+| `archive-reversed-new-file-without-header` | F14 | archive.newest_first = true and archive.file_header = false: a new archive file. |
+| `archive-reversed-text-only` | F14 | archive.newest_first = true: an archive file without headline. |
+| `archive-reversed-empty-file` | F14 | archive.newest_first = true: an empty archive file. |
+| `archive-reversed-twice` | F14 | archive.newest_first = true: two entries, to a new archive file. |
+| `archive-reversed-headline-first` | F14 | archive.newest_first = true: an archive file that starts with a headline. |
+| `archive-reversed-same-file` | F14 | archive.newest_first = true, archive.location = "::": to the first place of its own file. |
+| `archive-reversed-same-file-first` | F14 | archive.newest_first = true, archive.location = "::": the first entry of the file. Emacs takes away the copy that it has just made. |
+| `archive-reversed-same-file-next` | F14 | archive.newest_first = true, archive.location = "::": the second entry of the file. |
+| `archive-reversed-empty-org-file` | F14 | archive.newest_first = true: an empty archive file whose name ends with .org. |
+| `archive-context-none` | F14 | archive.context = []: no property is written. |
+| `archive-mark-done-other-file` | F14 | archive.mark_done = true: an entry that is done stays as it is. |
 | `note-adapt-indentation` | F15 | format.adapt_indentation = true. |
 | `note-adapt-indentation-deep` | F15 | format.adapt_indentation = true at level 8: tabs in all lines. |
 | `note-adapt-indentation-tab-in-note` | F15 | format.adapt_indentation = true at level 5: the text of the note is at column 8, which is a tab. |
@@ -1155,6 +1181,33 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `clock-cancel-blank-logbook` | F16 | Cancelling also deletes a logbook in which only a blank line is left. |
 | `clock-cancel-empty-logbook` | F16 | Cancelling also deletes a logbook that was there and empty. |
 | `clock-in-dangling-file-kept` | F16 | The unfinished clock is in another file, answered K 30: both files change. |
+| `clock-in-drawer-from-two` | F16 | log.clock_into_drawer = 2: the first line goes in the body. |
+| `clock-in-drawer-from-two-reached` | F16 | log.clock_into_drawer = 2: with the second line, both go to a new drawer. |
+| `clock-in-drawer-from-two-property` | F16 | A CLOCK_INTO_DRAWER property wins over log.clock_into_drawer = 2. |
+| `clock-in-drawer-from-one` | F16 | log.clock_into_drawer = 1: the first line goes to a drawer. |
+| `clock-rounding-start-down` | F16 | clock.rounding_minutes = 5: the nearest multiple is before now. |
+| `clock-rounding-start-up` | F16 | clock.rounding_minutes = 5: the nearest multiple is to come, so that the start is one before it. |
+| `clock-rounding-start-exact` | F16 | clock.rounding_minutes = 5: a multiple that is exactly now is not in the past. |
+| `clock-rounding-start-seconds` | F16 | clock.rounding_minutes = 5: a multiple that is some seconds ago. |
+| `clock-rounding-half` | F16 | clock.rounding_minutes = 10: of two multiples that are as near, the even one. |
+| `clock-rounding-half-up` | F16 | clock.rounding_minutes = 10: the same half of the hour, the other way. |
+| `clock-rounding-hour` | F16 | clock.rounding_minutes = 60: the end may be to come. |
+| `clock-rounding-seven` | F16 | clock.rounding_minutes = 7: multiples start again at each hour. |
+| `clock-rounding-midnight` | F16 | clock.rounding_minutes = 15: the start falls on the day before. |
+| `clock-rounding-when-done` | F16 | clock.rounding_minutes = 5: entering a done state rounds the end too. |
+| `clock-rounding-switch` | F16 | clock.rounding_minutes = 5: the clock that runs is stopped by starting another. |
+| `clock-out-zero-other-drawer` | F16 | clock.remove_zero = true: a drawer whose clocks went elsewhere stays, empty. |
+| `clock-out-zero-body` | F16 | clock.remove_zero = true, log.clock_into_drawer = false: the line in the body is removed. |
+| `clock-out-zero-named-drawer` | F16 | clock.remove_zero = true, clocks in a drawer of their own. |
+| `clock-out-zero-other-clocks` | F16 | clock.remove_zero = true: the other clocks stay. |
+| `clock-out-not-zero-kept` | F16 | clock.remove_zero = true: a clock of a minute stays. |
+| `clock-out-zero-no-note` | F16 | clock.remove_zero = true, log.clock_out_note = true: no note is asked for a line that is removed. |
+| `clock-out-zero-rounded` | F16 | clock.remove_zero = true, clock.rounding_minutes = 5: what counts is the rounded length. |
+| `clock-out-zero-switch` | F16 | clock.remove_zero = true: starting another clock removes the one that did not last. |
+| `clock-out-when-done-zero` | F16 | clock.remove_zero = true: entering a done state removes the clock that did not last. |
+| `clock-out-when-done-zero-record` | F16 | clock.remove_zero = true: the same with a record of the state. |
+| `clock-out-when-done-zero-repeater` | F16 | clock.remove_zero = true: completing a repeating entry whose only clock did not last. |
+| `clock-out-when-done-kept-repeater` | F16 | clock.out_when_done = false: completing a repeating entry, the clock goes on. |
 | `cookie-add-keyword` | F17 | Adding a keyword to a child changes the total. |
 | `cookie-checkbox` | F17 | COOKIE_DATA checkbox: a state change does not touch the cookie. |
 | `cookie-checkboxes-and-children` | F17 | A parent with checkboxes and children, no COOKIE_DATA: the state change counts the children. |
@@ -1179,6 +1232,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `cookie-unchanged-value-keeps-tags` | F17 | A cookie whose value does not change leaves the headline of the parent alone, badly aligned tags included. |
 | `cookie-command-items` | F17 | org-update-statistics-cookies on an entry with checkboxes: the cookies of the text and of the items too; no box changes. |
 | `cookie-command-all-items` | F17 | With a prefix argument, the cookies of all items and texts of the file, before the first headline too. |
+| `cookie-not-hierarchical` | F17 | checkboxes.hierarchical = false: the command counts the boxes of every level. |
+| `cookie-not-hierarchical-all` | F17 | checkboxes.hierarchical = false: the same for the whole file. |
 | `checkbox-check` | F18 | An empty box becomes [X]; there is no cookie. |
 | `checkbox-uncheck` | F18 | [X] becomes [ ]. |
 | `checkbox-partial-to-checked` | F18 | [-] becomes [X]. |
@@ -1309,6 +1364,8 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `capture-then-schedule-datetree` | F11 | A captured task, then org-schedule: under its day in a date tree. |
 | `capture-then-schedule-selected` | F11 | A captured task, then org-schedule: under the selected entry, with a text. |
 | `capture-then-schedule-selected-adapt-indentation` | F11 | A captured task, then org-schedule: under the selected entry with format.adapt_indentation = true. |
+| `capture-title-cookie-checkboxes-nested` | F11 | Cookies in the title and boxes on two levels, checkboxes.hierarchical = true. |
+| `capture-title-cookie-checkboxes-not-hierarchical` | F11 | Cookies in the title and boxes on two levels, checkboxes.hierarchical = false. |
 | `edit-structure-demote` | M8-T08 | The headline alone goes down; the caret in the title. |
 | `edit-structure-demote-adapt-indentation` | M8-T08 | With adapted indentation the text moves with the headline; the caret in it. |
 | `edit-structure-demote-adapt-indentation-first-letter` | M8-T08 | The caret before the first letter of an indented line. |
@@ -2109,3 +2166,7 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `state-with-properties-adapt-indentation` | F01 | Everything that is new is indented under the title. |
 | `state-with-properties-parent-cookie` | F01 | The cookie of the entry above counts the new state. |
 | `state-with-properties-from-none` | F01 | An entry without a state gets a property and its first one. |
+| `todo-done-without-time` | F01 | log.done_with_time = false: CLOSED has the date only. |
+| `todo-done-without-time-note` | F01 | log.done_with_time = false: the record of a note keeps its time. |
+| `todo-remove-keeps-closed` | F01 | log.keep_closed = true: CLOSED stays when the keyword is removed. |
+| `todo-reopen-not-kept-closed` | F01 | log.keep_closed = true: CLOSED goes away when the entry is opened again. |

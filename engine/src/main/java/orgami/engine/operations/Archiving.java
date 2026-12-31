@@ -23,17 +23,14 @@ import orgami.engine.settings.OrgFile;
  * is made. Reads no file: whether the archive exists is for the caller to know.
  */
 public sealed interface Archiving {
-  /** Returns what archiving an entry of a file is, as Org does it by default. */
-  static Archiving of(OrgFile file, int entry, Path home) {
-    return of(file, entry, home, ArchiveRules.DEFAULTS);
-  }
-
   /**
+   * Returns what archiving an entry of a file is.
+   *
    * @param file as displayed, with its absolute path
    * @param entry its place in {@code Document.allEntries}
    * @param home the home directory of the user, which locations and properties call {@code ~}
    */
-  static Archiving of(OrgFile file, int entry, Path home, ArchiveRules rules) {
+  static Archiving of(OrgFile file, int entry, Path home) {
     Optional<ArchiveLocation> location = ArchiveLocation.of(file, entry, home);
     if (location.isEmpty()) {
       return new Impossible(
@@ -42,9 +39,9 @@ public sealed interface Archiving {
               file.document().allEntries().get(entry).span().start()));
     }
     return location.get().isIn(file.path())
-        ? new InOneFile(new ArchiveInFile(home, rules))
+        ? new InOneFile(new ArchiveInFile(home))
         : new InTwoFiles(
-            location.get().file(), ArchivedEntry.of(file, entry, home), location.get(), rules);
+            location.get().file(), ArchivedEntry.of(file, entry, home), location.get());
   }
 
   /** The location is the file itself: one operation, on the entry. */
@@ -66,14 +63,11 @@ public sealed interface Archiving {
     private final Path archive;
     private final ArchivedEntry entry;
     private final ArchiveLocation location;
-    private final ArchiveRules rules;
 
-    private InTwoFiles(
-        Path archive, ArchivedEntry entry, ArchiveLocation location, ArchiveRules rules) {
+    private InTwoFiles(Path archive, ArchivedEntry entry, ArchiveLocation location) {
       this.archive = archive;
       this.entry = entry;
       this.location = location;
-      this.rules = rules;
     }
 
     /** Returns the absolute path of the file that receives the entry. */
@@ -83,7 +77,7 @@ public sealed interface Archiving {
 
     /** Returns the change of the archive, which comes first. */
     public Operation add(boolean exists) {
-      return new AddToArchive(entry, location, rules, !exists);
+      return new AddToArchive(entry, location, !exists);
     }
 
     /** Returns the change of the file of the entry, on the entry. */

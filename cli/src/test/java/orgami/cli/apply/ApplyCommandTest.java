@@ -243,6 +243,30 @@ class ApplyCommandTest {
   }
 
   @Test
+  void thePreferencesAnswerForTheClockThatRuns() throws IOException {
+    Path preferences = files.place.resolve("p.toml");
+    files.write("a.org", "* One\nCLOCK: [2024-02-29 Thu 13:00]\n");
+    files.write("b.org", "* Two\n* Three\n");
+    String[] two = {"clock-in", "b.org:1", "--preferences", preferences.toString()};
+    Files.writeString(preferences, "clock.when_another_runs = \"discard\"\n");
+    assertEquals(0, files.runAndWrite(two));
+    assertEquals("* One\n", files.read("a.org"));
+    String running = "* Two\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n* Three\n";
+    assertEquals(running, files.read("b.org"));
+    files.assertDryRun(0, two);
+    assertEquals(running, files.read("b.org"));
+
+    // Without a clock that runs there is nothing to answer.
+    assertEquals(0, files.runAndWrite("clock-cancel", "b.org:1"));
+    Files.writeString(preferences, "clock.when_another_runs = \"stop\"\n");
+    assertEquals(0, files.runAndWrite(two));
+    assertEquals(running, files.read("b.org"));
+    assertEquals(
+        0, files.runAndWrite("clock-in", "b.org:5", "--preferences", preferences.toString()));
+    assertTrue(files.read("b.org").contains("--[2024-02-29 Thu 14:05] =>  0:00\n"));
+  }
+
+  @Test
   void aDayIsCreatedInAFileThatMayBeNew() throws IOException {
     String tree = "* 2024\n** 2024-02 February\n*** 2024-02-29 Thursday\n";
     files.write("a.org", "* One\n");

@@ -37,6 +37,12 @@ public final class Stamps {
         Optional.empty());
   }
 
+  /** Returns a date without a time of day: {@code [2024-02-29 Thu]}. */
+  DateStamp inactive(LocalDate date) {
+    return stamp(
+        false, date, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+  }
+
   /** Returns a timestamp of a date, which gets its day name here. */
   DateStamp stamp(
       boolean active,

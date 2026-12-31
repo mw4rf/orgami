@@ -3,5 +3,5 @@
 (:time "2024-02-29 14:05"
  :target "Walk"
  :command org-archive-subtree
- :variables ((org-archive-subtree-add-inherited-tags t))
+ :settings "archive.inherited_tags = \"always\""
  :profiles (org-defaults sample-preferences))

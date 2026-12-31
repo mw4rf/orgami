@@ -58,6 +58,7 @@ folder of your account there too.
 | `todo.keyword.<WORD>.requires` | list of properties, `[]` | Properties that must have a value when a task enters this state. orgami asks for those that are missing. Properties with `read_only` are not asked for |
 | `todo.enforce_dependencies` | true or false, `false` | A task cannot be finished while an entry below it is open, nor before the entries that come first where the entry above them has the property `ORDERED` |
 | `todo.enforce_checkbox_dependencies` | true or false, `false` | A task cannot be finished while a box in its own text is not checked |
+| `todo.repeat_to_state` | a keyword, `"previous"` or empty, `""` | The state of a repeating task once it is done and its dates have moved. Empty: the first one of its sequence. `"previous"`: the one it had. A property `REPEAT_TO_STATE` of the task wins, and a file without the keyword does as if this were empty |
 
 Without any sequence there are `TODO` and `DONE`. A word can be in one sequence only. A file with
 its own keyword lines uses those only.
@@ -98,8 +99,28 @@ works, and is then the same in both.
 | `log.reschedule` | the same, `"none"` | When a scheduled date changes |
 | `log.redeadline` | the same, `"none"` | When a deadline changes |
 | `log.into_drawer` | name, `""` | The drawer for these records, usually `"LOGBOOK"`. Empty: in the text of the entry |
-| `log.clock_into_drawer` | true, false or a name, `true` | Where clock times go. `true`: the drawer above, or `LOGBOOK`. `false`: the text of the entry |
+| `log.clock_into_drawer` | true, false, a whole number or a name, `true` | Where clock times go. `true`: the drawer above, or `LOGBOOK`. `false`: the text of the entry. A number: that drawer once the entry has as many clock lines, its text before |
 | `log.states_order_reversed` | true or false, `true` | The latest record comes first |
+| `log.refile` | `"none"`, `"time"` or `"note"`, `"none"` | When an entry is moved with Refile |
+| `log.clock_out_note` | true or false, `false` | A note is asked for when a clock stops |
+| `log.done_with_time` | true or false, `true` | The line `CLOSED:` has the time of day. `false`: the date only |
+| `log.keep_closed` | true or false, `false` | An entry whose state is removed keeps its line `CLOSED:`. One that is opened again loses it in any case |
+
+The `#+STARTUP:` line of a file may say otherwise, with the words of Org such as `logrefile` or
+`nolognoteclock-out`.
+
+## Clocks and boxes: `clock`, `checkboxes`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `clock.when_another_runs` | `"ask"`, `"stop"` or `"discard"`, `"ask"` | Starting a clock while another one runs. `"stop"`: the other one stops now, and its time is kept. `"discard"`: its line is removed, and its time is lost |
+| `clock.remove_zero` | true or false, `false` | The line of a clock that ends at 0:00 is removed, with its drawer if nothing else is in it |
+| `clock.rounding_minutes` | whole number from 0 to 60, `0` | Clock times are multiples of so many minutes: the start is before now, the end is the nearest one. `0`: they are not rounded |
+| `clock.out_when_done` | true or false, `true` | A task that is done stops its clock |
+| `checkboxes.hierarchical` | true or false, `true` | A counter such as `[1/3]` counts the boxes directly below it. `false`: those of every level |
+
+A counter of an entry whose property `COOKIE_DATA` has the word `recursive` counts the boxes of every
+level in any case.
 
 ## Written text: `format`, `ids`, `startup`
 
@@ -372,7 +393,16 @@ come first.
 |---|---|---|
 | `refile.targets[].scope` | `"workspace"`, required | Refile offers the headings of all the files |
 | `refile.targets[].max_level` | whole number, required | How deep these headings go. Without any target, Refile offers the top headings of the same file |
+| `refile.position` | `"last-child"` or `"first-child"`, `"last-child"` | Where a moved entry goes among those that are there: last or first |
+| `refile.show_path` | `"file-and-path"`, `"path"` or `"title"`, `"file-and-path"` | What the list says of each heading, and what a search in it looks at: its file and the titles above it, these titles only, or its own title only |
+| `refile.recent_count` | whole number from 0 to 20, `6` | How many of the headings chosen last come first in the list |
+| `refile.done_headings` | true or false, `true` | Headings that are done are offered too |
 | `archive.location` | text with `::`, `"%s_archive::"` | A file, `::` and a heading. `%s` is the name of the file of the entry |
+| `archive.context` | list of `"time"`, `"file"`, `"olpath"`, `"olid"`, `"category"`, `"todo"`, `"itags"` and `"ltags"`, `["time", "file", "olpath", "category", "todo", "itags"]` | What an archived entry keeps in properties `ARCHIVE_…`, in this order: when it was archived, its file, the titles above it, the ID of the entry above it, its category, its state, the tags it inherited, its own tags. Empty: nothing |
+| `archive.mark_done` | true or false, `false` | An archived entry that is not done gets the first finished state. An entry that repeats is then not archived, nor one whose archive has other states |
+| `archive.inherited_tags` | `"never"`, `"same-file"` or `"always"`, `"same-file"` | When the tags that an entry inherits are written on it: `"same-file"` is when its archive is a heading of its own file |
+| `archive.newest_first` | true or false, `false` | An archived entry comes before the others. With a heading or a date tree in `archive.location`, archiving is then refused |
+| `archive.file_header` | true or false, `true` | A new archive file starts with a line that names the file of its entries |
 | `attach.directory` | folder, `"data"` | Where the files are that `attachment:` links name, for an entry with an ID and no `DIR` property. Relative to the folder of the file of the entry |
 | `attach.open_extensions` | list of extensions, `[]` | Attached files that orgami may have the system open, beside documents. See below |
 | `notes.roots` | list of folders, `["notes"]` | The folders of notes, relative to a folder that is open. Empty: no notes |
@@ -723,6 +753,7 @@ and orgami write the same change in two different ways.
 | `org-todo-keywords` | `todo.sequence`; `key`, `log_enter` and `log_leave` of `todo.keyword` |
 | `org-todo-keyword-faces` | `color` of `todo.keyword` |
 | `org-enforce-todo-dependencies`, `org-enforce-todo-checkbox-dependencies` | `todo.enforce_dependencies`, `todo.enforce_checkbox_dependencies` |
+| `org-todo-repeat-to-state` | `todo.repeat_to_state`; `t` is `"previous"` |
 | `org-tag-alist`, `org-tag-persistent-alist` | `tags.persistent`, `tags.group`, `tags.key` |
 | `org-use-tag-inheritance` | `tags.inherit` |
 | `org-tags-exclude-from-inheritance` | `tags.exclude_from_inheritance` |
@@ -735,6 +766,14 @@ and orgami write the same change in two different ways.
 | `org-log-repeat` | `log.repeat` |
 | `org-log-states-order-reversed` | `log.states_order_reversed` |
 | `org-clock-into-drawer` | `log.clock_into_drawer` |
+| `org-log-refile` | `log.refile` |
+| `org-log-note-clock-out` | `log.clock_out_note` |
+| `org-log-done-with-time` | `log.done_with_time` |
+| `org-closed-keep-when-no-todo` | `log.keep_closed` |
+| `org-clock-out-remove-zero-time-clocks` | `clock.remove_zero` |
+| `org-clock-rounding-minutes` | `clock.rounding_minutes` |
+| `org-clock-out-when-done` | `clock.out_when_done` |
+| `org-checkbox-hierarchical-statistics` | `checkboxes.hierarchical` |
 | `org-property-format` | `format.property_format` |
 | `org-adapt-indentation` | `format.adapt_indentation` |
 | `org-blank-before-new-entry` | `format.blank_before_new_entry`, for headings |
@@ -760,7 +799,15 @@ and orgami write the same change in two different ways.
 | `org-agenda-sorting-strategy` | `lists.default_sort`, for the lists that are not an agenda |
 | `org-capture-templates` | `capture.template` |
 | `org-refile-targets` | `refile.targets` |
+| `org-reverse-note-order` | `refile.position`: `t` is `"first-child"` |
+| `org-refile-use-outline-path` | `refile.show_path`: `nil` is `"title"`, `t` is `"path"`, `file` is `"file-and-path"` |
+| `org-refile-target-verify-function` | `refile.done_headings`, for that condition only |
 | `org-archive-location` | `archive.location` |
+| `org-archive-save-context-info` | `archive.context` |
+| `org-archive-mark-done` | `archive.mark_done` |
+| `org-archive-subtree-add-inherited-tags` | `archive.inherited_tags`: `infile` is `"same-file"` |
+| `org-archive-reversed-order` | `archive.newest_first` |
+| `org-archive-file-header-format` | `archive.file_header`; the text itself is that of Org |
 | `org-attach-id-dir` | `attach.directory` |
 | `org-startup-with-link-previews` (`org-startup-with-inline-images`) | `editor.inline_images`, for images only |
 | `org-image-actual-width` | `editor.image_width`; `0` is `t` |
@@ -779,19 +826,9 @@ command gives another text there and here.
 | Org variable | What orgami assumes |
 |---|---|
 | `org-log-note-headings` | The usual wording of the records |
-| `org-closed-keep-when-no-todo` | When changes of state are recorded, a task that loses its state also loses `CLOSED:` |
-| `org-todo-repeat-to-state` | A repeating task goes back to the first state, or to its property `REPEAT_TO_STATE` |
 | `org-track-ordered-property-with-tag` | `ORDERED` is a property only, without a tag |
 | `org-provide-todo-statistics`, `org-hierarchical-todo-statistics` | Counters such as `[1/3]` count the direct children that have a keyword |
-| `org-checkbox-hierarchical-statistics` | The same for boxes |
 | `org-priority-start-cycle-with-default` | Raising an entry without priority starts from the default one |
-| `org-clock-out-when-done` | A task that is done stops its clock |
-| `org-clock-rounding-minutes`, `org-clock-out-remove-zero-time-clocks` | Clock times are not rounded, and one of 0:00 is kept |
-| `org-log-refile` | Refiling leaves no record, unless you ask for one in [`./og apply`](command-line.md) |
-| `org-reverse-note-order` | A refiled entry goes last |
-| `org-archive-mark-done`, `org-archive-reversed-order` | Archiving changes no state, and adds at the end |
-| `org-archive-save-context-info` | All the properties `ARCHIVE_…` are added |
-| `org-archive-subtree-add-inherited-tags`, `org-archive-file-header-format` | As Org has them |
 | `org-id-method` | IDs are UUIDs |
 | `org-odd-levels-only` | Every level is used |
 | `org-datetree-add-timestamp` | The headings of a date tree have no timestamp |

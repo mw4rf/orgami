@@ -4,5 +4,5 @@
  :target "Walk"
  :command orgami-oracle-refile
  :arguments ("input.org" "Plan")
- :variables ((org-reverse-note-order t))
+ :settings "refile.position = \"first-child\""
  :profiles (org-defaults sample-preferences))

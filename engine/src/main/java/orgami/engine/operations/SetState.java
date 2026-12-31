@@ -12,6 +12,8 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.preferences.LogMode;
+import orgami.engine.preferences.LogPreferences;
+import orgami.engine.preferences.TodoPreferences.RepeatToState;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.parser.SyntaxSettings;
@@ -61,6 +63,36 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
 
   @Override
   public Outcome plan(Situation situation) {
+    Outcome changed = changed(situation);
+    return changed instanceof Outcome.Planned ? withoutClock(situation).orElse(changed) : changed;
+  }
+
+  /**
+   * Removes the clock of the entry first, if it stops with this state and the preferences want no
+   * line of one that did not last, as {@code org-todo} does before it writes a record (oracle
+   * {@code clock-out-when-done-zero*}). Where that is not possible, the clock is stopped as any
+   * other.
+   */
+  private Optional<Outcome> withoutClock(Situation situation) {
+    int target = situation.target();
+    EntryInfo entry = FileOutline.of(situation.file()).entries().get(target);
+    LocalDateTime now = ClockOut.now(situation);
+    Optional<RunningClock> clock =
+        clock(situation, entry, target, now)
+            .filter(running -> ClockOut.isRemoved(running, now, situation));
+    if (clock.isEmpty()) {
+      return Optional.empty();
+    }
+    int offset = clock.get().stamp().start();
+    PlanSequence sequence = new PlanSequence(situation);
+    sequence.add(new ClockOut(new NoteInput.Cancelled()).plan(sequence.at(target)), offset);
+    if (!sequence.isRefused()) {
+      sequence.add(changed(sequence.at(target)), offset);
+    }
+    return sequence.isRefused() ? Optional.empty() : Optional.of(sequence.build());
+  }
+
+  private Outcome changed(Situation situation) {
     int target = situation.target();
     Document document = situation.file().document();
     SourceText source = document.source();
@@ -102,11 +134,15 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
     boolean restamps = repeats || repetition == Repetition.END;
     // Emacs sets the state, then the one that follows.
     List<Optional<String>> states =
-        repeats ? List.of(state, following(entry, keywords)) : List.of(state);
+        repeats
+            ? List.of(
+                state, following(entry, keywords, situation.preferences().todo().repeatToState()))
+            : List.of(state);
 
     rewriteHeadline(situation, plan, states, repeaters, restamps);
 
     LogRules rules = LogRules.of(entry);
+    LogPreferences logged = situation.preferences().log();
     DateStamp now = stamps.inactive(situation.now());
     Metadata metadata =
         new Metadata(plan, target, situation.preferences().format().adaptIndentation());
@@ -118,11 +154,13 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
     String heading = "";
     if (rules.followsStates()) {
       boolean opens = state.isPresent() && !isDone && (old.isEmpty() || wasDone);
-      if (state.isEmpty() || opens) {
+      if (state.isEmpty() && !logged.keepClosed() || opens) {
         metadata.remove(PlanningKeyword.CLOSED);
       }
       if (completes && rules.done() != LogMode.NONE) {
-        metadata.add(PlanningKeyword.CLOSED, now);
+        metadata.add(
+            PlanningKeyword.CLOSED,
+            logged.doneWithTime() ? now : stamps.inactive(situation.now().toLocalDate()));
       }
       LogMode change = rules.ofChange(old, state);
       if (state.isPresent() && change != LogMode.NONE) {
@@ -189,8 +227,8 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
       new Logbook(plan, target, metadata).add(record, rules);
     }
 
-    if (isDone && !plan.isRefused()) {
-      stopClock(plan, entry, target, situation.now(), stamps);
+    if (!plan.isRefused()) {
+      stopClock(plan, entry, target, situation, stamps);
     }
 
     if (!plan.changes(target)) {
@@ -210,32 +248,56 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
   /**
    * Stops the clock of the entry, as {@code org-clock-out-if-current} does: also if the entry was
    * done, never asking for a note, and not that of a child (oracle {@code clock-out-when-done-*}).
-   * Emacs does it to the clock that it started; here only if there is no doubt which one that is. A
-   * state never fails for its clock.
    */
-  private static void stopClock(
-      PlanBuilder plan, EntryInfo entry, int target, LocalDateTime now, Stamps stamps) {
-    List<RunningClock> running = RunningClocks.of(entry, target);
-    if (running.size() != 1 || ClockOut.minute(now).isBefore(running.getFirst().start())) {
-      return;
-    }
-    if (!stamps.canWriteDayNames()) {
-      plan.refuse(Refusal.DAY_NAMES_MISSING, running.getFirst().stamp().start());
-      return;
-    }
-    ClockOut.close(plan, running.getFirst(), now, stamps);
+  private void stopClock(
+      PlanBuilder plan, EntryInfo entry, int target, Situation situation, Stamps stamps) {
+    LocalDateTime now = ClockOut.now(situation);
+    clock(situation, entry, target, now)
+        .ifPresent(clock -> {
+          if (stamps.canWriteDayNames()) {
+            ClockOut.close(plan, clock, now, stamps);
+          } else {
+            plan.refuse(Refusal.DAY_NAMES_MISSING, clock.stamp().start());
+          }
+        });
   }
 
   /**
-   * Returns the state of a repeating entry after its completion: the one that its property names,
-   * the old one in a set of types, the first of the sequence, or none if it had none (oracle {@code
-   * repeat-to-*}, {@code repeat-type-keywords}, {@code repeat-from-no-keyword}).
+   * Returns the clock that stops with this state. Emacs stops the one that it started; here there
+   * is one only if there is no doubt which one that is. A state never fails for its clock.
+   *
+   * @param now not before its start
    */
-  private static Optional<String> following(EntryInfo entry, TodoKeywords keywords) {
+  private Optional<RunningClock> clock(
+      Situation situation, EntryInfo entry, int target, LocalDateTime now) {
+    List<RunningClock> running = RunningClocks.of(entry, target);
+    return situation.preferences().clock().outWhenDone()
+            && state.filter(situation.file().settings().keywords()::isDone).isPresent()
+            && running.size() == 1
+            && !now.isBefore(running.getFirst().start())
+        ? Optional.of(running.getFirst())
+        : Optional.empty();
+  }
+
+  /**
+   * Returns the state of a repeating entry after its completion: the one that its property or the
+   * preferences name, the old one in a set of types, the first of the sequence, or none if it had
+   * none (oracle {@code repeat-to-*}, {@code repeat-type-keywords}, {@code
+   * repeat-from-no-keyword}). A property that names no keyword still wins over the preferences
+   * (oracle {@code repeat-to-state-set-property-unknown}).
+   */
+  private static Optional<String> following(
+      EntryInfo entry, TodoKeywords keywords, RepeatToState preferred) {
     Optional<String> old = entry.keyword();
     return entry
         .property(REPEAT_TO_STATE)
         .map(PropertyValue::text)
+        .or(() ->
+            switch (preferred) {
+              case RepeatToState.First _ -> Optional.empty();
+              case RepeatToState.Previous _ -> old;
+              case RepeatToState.Named(String keyword) -> Optional.of(keyword);
+            })
         .filter(keywords::contains)
         .or(() ->
             old.flatMap(word ->

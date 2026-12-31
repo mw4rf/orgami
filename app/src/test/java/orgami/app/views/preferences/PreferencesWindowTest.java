@@ -62,6 +62,7 @@ import orgami.app.testing.HostKeys;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.Holiday;
+import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
@@ -419,8 +420,9 @@ class PreferencesWindowTest {
       }
       default -> throw new AssertionError(editor.getClass());
     }
-    // These are valid together only, and the templates have a page after that of their default.
+    // The first are valid together only, and what the last two name is entered after them.
     if (!path.toString().startsWith("priorities.")
+        && !path.toString().equals("todo.repeat_to_state")
         && !path.toString().equals("capture.default_template")) {
       assertEquals("", message(path), path.toString());
     }
@@ -756,6 +758,18 @@ class PreferencesWindowTest {
         Optional.of("none"),
         HeadlessFx.call(
             () -> ((ChoiceEditor) form.editor(path("log.done")).orElseThrow()).chosen()));
+  }
+
+  @Test
+  void aNumberOfClocksIsEnteredAsANumberAndADrawerAsAName() {
+    files.preferences("");
+    show();
+    page("org-text/logging");
+
+    enter(path("log.clock_into_drawer"), 3L);
+    assertEquals(new LogPreferences.ClockDrawer.FromLine(3), written().log().clockIntoDrawer());
+    enter(path("log.clock_into_drawer"), "TIMES");
+    assertEquals(new LogPreferences.ClockDrawer.Named("TIMES"), written().log().clockIntoDrawer());
   }
 
   // --- Lists -----------------------------------------------------------------

@@ -63,8 +63,10 @@ import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.Promote;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.ToggleArchiveTag;
 import orgami.engine.operations.ToggleOrdered;
+import orgami.engine.preferences.RefilePreferences;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Entry;
 import orgami.store.Log;
@@ -600,7 +602,11 @@ final class StructureActions {
                 },
                 answer ->
                     new RefileSheet(
-                        messages, titles(entries), targets, List.copyOf(recent), answer)));
+                        messages,
+                        titles(entries),
+                        targets,
+                        recent.stream().limit(now.preferences().refile().recentCount()).toList(),
+                        answer)));
   }
 
   private void refile(List<SelectedEntry> entries, Target target, Runnable over) {
@@ -618,7 +624,7 @@ final class StructureActions {
   private void remember(CapturePlace place) {
     recent.remove(place);
     recent.addFirst(place);
-    if (recent.size() > RefileTargets.REMEMBERED) {
+    if (recent.size() > RefilePreferences.MOST_RECENT) {
       recent.removeLast();
     }
   }
@@ -688,13 +694,18 @@ final class StructureActions {
     begin(entries, (now, over) -> refileToFile(now, file, over));
   }
 
+  private RefileRules rules() {
+    return RefileRules.of(state().preferences());
+  }
+
   /** Asks once for the note that the file of the heading wants for each entry, if it does. */
   private void askNote(List<SelectedEntry> entries, Destination destination, Runnable over) {
     OperationRequests requests = new OperationRequests(state().preferences(), session.clock());
     inBackground(
         () ->
             requests.question(
-                StructureChanges.adding(entries.getFirst(), destination, new NoteInput.Unasked()),
+                StructureChanges.adding(
+                    entries.getFirst(), destination, rules(), new NoteInput.Unasked()),
                 destination.file(),
                 destination
                     .heading()
@@ -725,8 +736,9 @@ final class StructureActions {
       NoteInput note,
       boolean overriding,
       Runnable over) {
+    RefileRules rules = rules();
     inBackground(
-        () -> StructureChanges.refile(entries, destination, note),
+        () -> StructureChanges.refile(entries, destination, rules, note),
         over,
         parts ->
             writer.concerning(

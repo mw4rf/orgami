@@ -2,6 +2,7 @@ package orgami.engine.operations;
 
 import java.util.List;
 import java.util.Optional;
+import orgami.engine.preferences.ArchivePreferences;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.edit.BodyOutline;
 import orgami.orgcore.edit.DocumentOutline;
@@ -17,8 +18,7 @@ import orgami.orgcore.text.SourceText;
  *     an empty file that exists does not (oracle {@code archive-new-file}, {@code
  *     archive-existing-file-empty})
  */
-record AddToArchive(
-    ArchivedEntry entry, ArchiveLocation location, ArchiveRules rules, boolean isNew)
+record AddToArchive(ArchivedEntry entry, ArchiveLocation location, boolean isNew)
     implements Operation {
   @Override
   public String name() {
@@ -38,6 +38,7 @@ record AddToArchive(
   @Override
   public Outcome plan(Situation situation) {
     OrgFile file = situation.file();
+    ArchivePreferences rules = situation.preferences().archive();
     if (isNew && file.document().source().length() > 0) {
       return new Outcome.Refused(Refusal.FILE_HAS_TEXT, 0);
     }
@@ -49,7 +50,7 @@ record AddToArchive(
       return new Outcome.Refused(Refusal.UNUSUAL_ARCHIVE_NAME, 0);
     }
     SyntaxSettings syntax = file.settings().syntax();
-    List<String> header = ArchivePlace.header(entry, fileName, isNew, rules.header());
+    List<String> header = ArchivePlace.header(entry, fileName, isNew, rules.fileHeader());
     if (!isPlain(header, syntax)) {
       return new Outcome.Refused(Refusal.UNUSUAL_ARCHIVE_NAME, 0);
     }
@@ -62,7 +63,7 @@ record AddToArchive(
             location,
             entry.closed().orElse(situation.now().toLocalDate()),
             header,
-            rules.reversed());
+            rules.newestFirst());
     if (plan.isRefused()) {
       return plan.build();
     }

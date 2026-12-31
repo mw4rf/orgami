@@ -26,8 +26,10 @@ import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.NewEntry;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.SetTags;
 import orgami.engine.operations.ToggleArchiveTag;
+import orgami.engine.preferences.Preferences;
 import orgami.store.FaultyDrive;
 import orgami.store.FaultyDrive.Fault;
 import orgami.store.FaultyDrive.Trouble;
@@ -160,7 +162,10 @@ class WriterFaultsTest {
 
     private static List<Part> refile(WriterDesk desk, String... titles) {
       return StructureChanges.refile(
-          desk.entries(titles), desk.entries("C1").getFirst(), new NoteInput.Unasked());
+          desk.entries(titles),
+          StructureChanges.Destination.under(desk.entries("C1").getFirst()),
+          RefileRules.of(Preferences.DEFAULTS),
+          new NoteInput.Unasked());
     }
 
     private static Told parts(WriterDesk desk, List<Part> parts) {

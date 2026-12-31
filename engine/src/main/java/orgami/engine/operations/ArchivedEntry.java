@@ -15,7 +15,8 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.PropertyValue;
 import orgami.engine.index.WrittenPath;
-import orgami.engine.operations.ArchiveRules.Context;
+import orgami.engine.preferences.ArchivePreferences;
+import orgami.engine.preferences.ArchivePreferences.Context;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.edit.DocumentOutline;
@@ -193,6 +194,7 @@ record ArchivedEntry(
    * @param level the number of stars that it gets
    * @param there how the file that receives it is read
    * @param sameFile whether that is its own file
+   * @param rules what is written besides the text
    */
   Optional<Written> written(
       PlanBuilder plan,
@@ -200,7 +202,7 @@ record ArchivedEntry(
       int level,
       SyntaxSettings there,
       boolean sameFile,
-      ArchiveRules rules,
+      ArchivePreferences rules,
       Preferences preferences,
       LocalDateTime now) {
     if (text.indexOf('\r') >= 0) {
@@ -242,8 +244,12 @@ record ArchivedEntry(
           outline = outline.withTags(tags);
         }
         if (rules.markDone() && !isDone) {
-          if (done.isEmpty() || !syntax.equals(there) || REPEATER.matcher(text).find()) {
+          if (REPEATER.matcher(text).find()) {
             plan.refuse(Refusal.REPEATING_ENTRY, offset);
+            return Optional.empty();
+          }
+          if (done.isEmpty() || !syntax.equals(there)) {
+            plan.refuse(Refusal.ARCHIVE_OTHER_KEYWORDS, offset);
             return Optional.empty();
           }
           line = line.withKeyword(done).aligned(column);
@@ -292,7 +298,7 @@ record ArchivedEntry(
     };
   }
 
-  private boolean writesTags(boolean sameFile, ArchiveRules rules) {
+  private boolean writesTags(boolean sameFile, ArchivePreferences rules) {
     return !inheritedTags.isEmpty()
         && switch (rules.inheritedTags()) {
           case NEVER -> false;

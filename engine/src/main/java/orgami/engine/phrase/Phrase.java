@@ -94,6 +94,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     ONE_BLOCK("at least one block"),
     TRUE_OR_FALSE("true or false"),
     TRUE_FALSE_OR("true, false or {0}"),
+    TRUE_FALSE_NUMBER_OR("true, false, a whole number or {0}"),
     WHOLE_NUMBER("a whole number"),
     WHOLE_NUMBER_FROM("a whole number, at least {0}"),
     WHOLE_NUMBER_BETWEEN("a whole number from {0} to {1}"),

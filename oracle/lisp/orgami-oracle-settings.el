@@ -18,6 +18,8 @@
     (org-enforce-todo-dependencies orgami-oracle--boolean "todo.enforce_dependencies")
     (org-enforce-todo-checkbox-dependencies orgami-oracle--boolean
                                             "todo.enforce_checkbox_dependencies")
+    (org-todo-repeat-to-state orgami-oracle--repeat-to-state "todo.repeat_to_state")
+    (org-checkbox-hierarchical-statistics orgami-oracle--boolean "checkboxes.hierarchical")
     (org-tag-alist)
     (org-tag-persistent-alist)
     (org-group-tags orgami-oracle--boolean "tags.group_search")
@@ -34,6 +36,13 @@
     (org-log-repeat orgami-oracle--logging "log.repeat")
     (org-log-states-order-reversed orgami-oracle--boolean "log.states_order_reversed")
     (org-clock-into-drawer orgami-oracle--clock-drawer "log.clock_into_drawer")
+    (org-log-refile orgami-oracle--logging "log.refile")
+    (org-log-note-clock-out orgami-oracle--boolean "log.clock_out_note")
+    (org-log-done-with-time orgami-oracle--boolean "log.done_with_time")
+    (org-closed-keep-when-no-todo orgami-oracle--boolean "log.keep_closed")
+    (org-clock-out-remove-zero-time-clocks orgami-oracle--boolean "clock.remove_zero")
+    (org-clock-rounding-minutes orgami-oracle--integer "clock.rounding_minutes")
+    (org-clock-out-when-done orgami-oracle--boolean "clock.out_when_done")
     (org-property-format orgami-oracle--string "format.property_format")
     (org-adapt-indentation orgami-oracle--boolean "format.adapt_indentation")
     (org-blank-before-new-entry orgami-oracle--blank-before "format.blank_before_new_entry")
@@ -71,7 +80,15 @@
     (org-agenda-sorting-strategy)
     (org-capture-templates)
     (org-refile-targets)
+    (org-reverse-note-order orgami-oracle--reverse-order "refile.position")
+    (org-refile-use-outline-path)
+    (org-refile-target-verify-function)
     (org-archive-location orgami-oracle--string "archive.location")
+    (org-archive-save-context-info orgami-oracle--archive-context "archive.context")
+    (org-archive-mark-done orgami-oracle--boolean "archive.mark_done")
+    (org-archive-subtree-add-inherited-tags orgami-oracle--archive-tags "archive.inherited_tags")
+    (org-archive-reversed-order orgami-oracle--boolean "archive.newest_first")
+    (org-archive-file-header-format orgami-oracle--archive-header "archive.file_header")
     (org-roam-directory)
     (org-roam-dailies-directory))
   "Org variables of plan/CONFIG.md section 12, in its order.
@@ -147,8 +164,37 @@ PREFIX is the path of TABLE.  Used for the settings a case asks for by name."
   (if (equal value "") nil (orgami-oracle--string value)))
 
 (defun orgami-oracle--clock-drawer (value)
-  "Convert VALUE, a drawer name or a boolean; true means the drawer of the log."
-  (if (stringp value) (orgami-oracle--drawer value) (orgami-oracle--boolean value)))
+  "Convert VALUE, a drawer name, a number of lines or a boolean.
+True means the drawer of the log, and a number that drawer from so many clock lines on."
+  (cond ((stringp value) (orgami-oracle--drawer value))
+        ((integerp value) value)
+        (t (orgami-oracle--boolean value))))
+
+(defun orgami-oracle--repeat-to-state (value)
+  "Convert VALUE, a keyword, \"previous\" or nothing."
+  (pcase value ("" nil) ("previous" t) (_ (orgami-oracle--string value))))
+
+(defun orgami-oracle--reverse-order (value)
+  "Convert VALUE, the place of a refiled entry."
+  (pcase value ("last-child" nil) ("first-child" t) (_ (error "Unknown place: %S" value))))
+
+(defun orgami-oracle--archive-context (value)
+  "Convert the array of names VALUE to symbols."
+  (mapcar (lambda (name)
+            (if (member name '("time" "file" "olpath" "olid" "category" "todo" "itags" "ltags"))
+                (intern name)
+              (error "Unknown context: %S" name)))
+          (orgami-oracle--string-list value)))
+
+(defun orgami-oracle--archive-tags (value)
+  "Convert VALUE, when inherited tags are written."
+  (pcase value
+    ("never" nil) ("same-file" 'infile) ("always" t) (_ (error "Unknown word: %S" value))))
+
+(defun orgami-oracle--archive-header (value)
+  "Convert the boolean VALUE; true means the header that Org has by default."
+  (when (orgami-oracle--boolean value)
+    (eval (car (get 'org-archive-file-header-format 'standard-value)) t)))
 
 (defun orgami-oracle--priority (value)
   "Convert the priority VALUE, a capital letter or a number written as a string."

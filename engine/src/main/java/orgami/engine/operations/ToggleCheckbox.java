@@ -317,7 +317,9 @@ public record ToggleCheckbox(ItemPlace item, Change change, boolean everyLevel)
     if (!Statistics.countsTasksOnly(properties.cookieData())
         && CheckboxCookies.mayHaveSome(lists.part())) {
       new CheckboxCookies(
-              lists, everyLevel || Statistics.isRecursiveForBoxes(properties.cookieData()))
+              lists,
+              everyLevel
+                  || Statistics.countsEveryBox(properties.cookieData(), situation.preferences()))
           .fill(plan, edits, situation);
     }
   }
