@@ -2,15 +2,9 @@ package orgami.app.journal;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
-import java.util.stream.IntStream;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
 import javafx.scene.AccessibleAction;
@@ -30,73 +24,88 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import orgami.app.command.Command;
+import orgami.app.controls.DaySigns;
 import orgami.app.i18n.Messages;
-import orgami.app.model.DateWords;
+import orgami.app.model.DayMarks;
 import orgami.app.theme.Icon;
 
 /**
- * The seven days of a week, with the day that is shown and today marked, between the buttons that
- * go to the weeks around it and to today. The days are one stop for the Tab key: Left and Right
- * choose a day, Page Up and Page Down go by a week, Home goes to today.
+ * The row over the page of the Journal: the choice of the level, if there is one, then the cells of
+ * the level between the buttons that go to the ones around them, then the small month and today.
+ * For a day the cells are the seven days of its week, with the day that is shown and today marked,
+ * and the marks of the small month. The cells are one stop for the Tab key: Left and Right choose
+ * one, Page Up and Page Down go by a row, Home goes to today.
  *
- * <p>No name is cut: where the seven days have no room, the word of the button that goes to today
- * is a shorter one, then all seven names are.
+ * <p>No name is cut: where the cells have no room, the word of the button that goes to today is a
+ * shorter one, then all their names are.
  */
 final class WeekRow extends HBox {
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
   private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
 
-  /** How a day is named, the longest first. */
-  private enum Form {
-    /** The short name and the number. */
-    NAME,
-    /** The initial and the number. */
-    INITIAL,
-    NUMBER
-  }
+  /** What the ground of a cell leaves free at its sides, as in {@code .week-day}. */
+  private static final double GAP = 2;
 
   /**
    * What the row says.
    *
+   * @param form which of the names of the cells
    * @param today the word of the button that goes to today
    */
-  private record Shown(Form form, String today) {}
+  private record Shown(int form, String today) {}
 
   private final Messages messages;
   private final Consumer<LocalDate> choose;
-  private final Days days;
+  private final LevelChoice<JournalLevel> levels;
+  private final Cells cells;
+  private final Button month;
   private final Button toToday;
 
   /** The words of that button, the longest first. */
   private final List<String> todayWords;
 
-  /** The room that the widest day takes in each form, in {@link #measured}. */
-  private final Map<Form, Double> widest = new EnumMap<>(Form.class);
+  /** The room that the widest cell takes in each form, in {@link #measured}. */
+  private final List<Double> widest = new ArrayList<>();
 
+  /** What the cells are; null before the first day is shown. */
+  private RowLevel level;
+
+  private WeekDays week;
+  private DayOfWeek weekStart;
   private Font measured;
   private LocalDate today = LocalDate.EPOCH;
   private LocalDate day = LocalDate.EPOCH;
+  private DayMarks marks = DayMarks.NONE;
 
   /**
+   * @param smallMonth shows the month in little beside {@link #monthButton}
    * @param choose is asked for a day; {@link #show} then says which one it is
    */
   WeekRow(
       Messages messages,
       Command previous,
       Command next,
+      Command smallMonth,
       Command goToday,
       Consumer<LocalDate> choose) {
     this.messages = messages;
     this.choose = choose;
-    this.days = new Days();
+    this.cells = new Cells();
     getStyleClass().add("week-row");
-    HBox.setHgrow(days, Priority.ALWAYS);
+    HBox.setHgrow(cells, Priority.ALWAYS);
+    levels =
+        new LevelChoice<>(
+            messages.text("journal.levels"), one -> messages.text(one.messageKey()), _ -> {});
+    levels.show(List.of(JournalLevel.values()), JournalLevel.DAY);
+    month = button(smallMonth, Icon.SCHEDULED);
     todayWords = List.of(messages.text("header.today"), messages.text("header.today.short"));
     toToday = new Button(todayWords.getFirst());
     toToday.getStyleClass().add("quiet-button");
     toToday.setMinWidth(USE_PREF_SIZE);
     bind(toToday, goToday);
-    getChildren().addAll(button(previous, Icon.BACK), days, button(next, Icon.FORWARD), toToday);
+    getChildren()
+        .addAll(
+            levels, button(previous, Icon.BACK), cells, button(next, Icon.FORWARD), month, toToday);
   }
 
   private static Button button(Command command, Icon icon) {
@@ -119,73 +128,96 @@ final class WeekRow extends HBox {
     button.setOnAction(_ -> command.run());
   }
 
+  /** Shows the week of a day. */
   void show(LocalDate shown, LocalDate now, DayOfWeek first) {
+    if (week == null || first != weekStart) {
+      weekStart = first;
+      week = new WeekDays(messages, first);
+    }
+    show(week, shown, now);
+  }
+
+  /** Shows the cells of a level around a day. The names are measured again for another level. */
+  void show(RowLevel wanted, LocalDate shown, LocalDate now) {
+    if (wanted != level) {
+      level = wanted;
+      measured = null;
+      cells.setAccessibleHelp(wanted.help());
+    }
     day = shown;
     today = now;
-    DateWords words = new DateWords(messages, today);
-    LocalDate at = day.with(TemporalAdjusters.previousOrSame(first));
-    for (Day cell : days.cells) {
-      cell.show(at, words);
-      at = at.plusDays(1);
+    showCells();
+  }
+
+  /** Marks the days that have entries or a note, whichever are in the row. */
+  void setMarks(DayMarks value) {
+    marks = value;
+    if (level != null) {
+      showCells();
     }
-    days.setAccessibleText(words.title(day));
   }
 
+  private void showCells() {
+    cells.show(level.cells(day, today));
+  }
+
+  /** The first and the last day in the row. */
+  List<LocalDate> range() {
+    return List.of(cells.all.getFirst().shown.day(), cells.all.getLast().shown.day());
+  }
+
+  /** The cells, which have the keyboard as one. */
   Node days() {
-    return days;
+    return cells;
   }
 
-  /** Returns what a day is called in a form. */
-  private String name(Form form, DayOfWeek day, int number) {
-    String word =
-        switch (form) {
-          // Without the full stop of some abbreviations: the days stand in a row.
-          case NAME -> messages.text("calendar.day." + day.getValue()).replace(".", "");
-          case INITIAL -> messages.text("day.initial." + day.getValue());
-          case NUMBER -> "";
-        };
-    return word.isEmpty()
-        ? Integer.toString(number)
-        : messages.text(
-            "journal.week.day",
-            Character.toUpperCase(word.charAt(0)) + word.substring(1),
-            Integer.toString(number));
+  /** What the small month is opened beside. */
+  Node monthButton() {
+    return month;
   }
 
   // --- Layout ----------------------------------------------------------------
 
-  /** The names are the same whatever the week and the day that is shown: those of the width. */
+  /** The names are the same whatever the period and the day that is shown: those of the width. */
   @Override
   protected void layoutChildren() {
-    measure(days.cells.getFirst().name.getFont());
-    double others = snappedLeftInset() + snappedRightInset() + 3 * getSpacing();
-    for (Node child : getChildren()) {
-      if (child != days && child != toToday) {
-        others += Math.ceil(child.prefWidth(-1));
-      }
-    }
-    double room = getWidth() - others - days.snappedLeftInset() - days.snappedRightInset();
-    Shown shown = longest(room);
-    if (!toToday.getText().equals(shown.today())) {
-      toToday.setText(shown.today());
-    }
-    for (Day cell : days.cells) {
-      cell.use(shown.form());
+    if (level != null) {
+      fit();
     }
     super.layoutChildren();
   }
 
+  private void fit() {
+    measure(cells.all.getFirst().name.getFont());
+    List<Node> there = getManagedChildren();
+    double others = snappedLeftInset() + snappedRightInset() + (there.size() - 1) * getSpacing();
+    for (Node child : there) {
+      if (child != cells && child != toToday) {
+        others += Math.ceil(child.prefWidth(-1));
+      }
+    }
+    double room = getWidth() - others - cells.snappedLeftInset() - cells.snappedRightInset();
+    Shown shown = longest(room);
+    if (!toToday.getText().equals(shown.today())) {
+      toToday.setText(shown.today());
+    }
+    for (CellNode cell : cells.all) {
+      cell.use(shown.form());
+    }
+  }
+
   /** Returns the longest names that have room, with the longest word beside them. */
   private Shown longest(double room) {
-    double insets = days.cells.getFirst().insets();
-    for (Form form : Form.values()) {
+    double insets = cells.all.getFirst().insets();
+    for (int form = 0; form < widest.size(); form++) {
       for (String word : todayWords) {
-        if (insets + widest.get(form) <= Math.floor((room - widthOfToday(word)) / 7)) {
+        double each = Math.floor((room - widthOfToday(word)) / cells.all.size());
+        if (insets + widest.get(form) <= each) {
           return new Shown(form, word);
         }
       }
     }
-    return new Shown(Form.NUMBER, todayWords.getLast());
+    return new Shown(widest.size() - 1, todayWords.getLast());
   }
 
   private double widthOfToday(String word) {
@@ -196,25 +228,16 @@ final class WeekRow extends HBox {
         : Math.ceil(now - width(toToday.getText(), font) + width(word, font));
   }
 
-  /** Finds the widest day of any week; the day that is shown and today are bold. */
+  /** Finds the widest name of any period; the day that is shown and today are bold. */
   private void measure(Font font) {
     Font bold = Font.font(font.getFamily(), FontWeight.BOLD, font.getSize());
     if (bold.equals(measured)) {
       return;
     }
     measured = bold;
-    int number =
-        IntStream.rangeClosed(1, 31)
-            .boxed()
-            .max(Comparator.comparingDouble(one -> width(Integer.toString(one), bold)))
-            .orElseThrow();
-    for (Form form : Form.values()) {
-      widest.put(
-          form,
-          Arrays.stream(DayOfWeek.values())
-              .mapToDouble(one -> Math.ceil(width(name(form, one, number), bold)) + 1)
-              .max()
-              .orElseThrow());
+    widest.clear();
+    for (int form = 0; form < level.forms(); form++) {
+      widest.add(Math.ceil(level.widest(form, text -> width(text, bold))) + 1);
     }
   }
 
@@ -224,32 +247,39 @@ final class WeekRow extends HBox {
     return words.getLayoutBounds().getWidth();
   }
 
-  /** One day. */
-  private final class Day extends StackPane {
+  /** One cell. */
+  private final class CellNode extends StackPane {
     private final Label name = new Label();
-    private LocalDate date = LocalDate.EPOCH;
-    private Form form = Form.NAME;
+    private final DaySigns signs = new DaySigns();
+    private RowLevel.Cell shown;
+    private int form;
 
-    Day() {
+    CellNode() {
       getStyleClass().add("week-day");
       setAccessibleRole(AccessibleRole.BUTTON);
       name.getStyleClass().add("week-day-name");
       name.setMinWidth(0);
       getChildren().add(name);
+      getChildren().addAll(signs.nodes());
       setOnMouseClicked(_ -> choose());
     }
 
-    void show(LocalDate value, DateWords words) {
-      date = value;
+    void show(RowLevel.Cell value) {
+      shown = value;
       use(form);
-      setAccessibleText(words.title(value));
-      pseudoClassStateChanged(SELECTED, value.equals(day));
-      pseudoClassStateChanged(TODAY, value.equals(today));
+      setAccessibleText(spoken());
+      signs.show(marks, value.day());
+      pseudoClassStateChanged(SELECTED, value.current());
+      pseudoClassStateChanged(TODAY, value.now());
     }
 
-    void use(Form value) {
-      form = value;
-      String text = name(form, date.getDayOfWeek(), date.getDayOfMonth());
+    String spoken() {
+      return marks.spoken(messages, shown.spoken(), shown.day());
+    }
+
+    void use(int value) {
+      form = Math.min(value, shown.names().size() - 1);
+      String text = shown.names().get(form);
       if (!name.getText().equals(text)) {
         name.setText(text);
       }
@@ -260,8 +290,8 @@ final class WeekRow extends HBox {
     }
 
     private void choose() {
-      days.requestFocus();
-      choose.accept(date);
+      cells.requestFocus();
+      choose.accept(shown.day());
     }
 
     @Override
@@ -272,22 +302,38 @@ final class WeekRow extends HBox {
         super.executeAccessibleAction(action, parameters);
       }
     }
+
+    @Override
+    protected void layoutChildren() {
+      super.layoutChildren();
+      signs.place(getWidth(), getHeight(), GAP);
+    }
   }
 
-  /** The days, each as wide as the others. */
-  private final class Days extends Region {
-    private final List<Day> cells = new ArrayList<>();
+  /** The cells, each as wide as the others. */
+  private final class Cells extends Region {
+    private final List<CellNode> all = new ArrayList<>();
 
-    Days() {
+    Cells() {
       getStyleClass().add("week-days");
       setFocusTraversable(true);
       setAccessibleRole(AccessibleRole.DATE_PICKER);
-      setAccessibleHelp(messages.text("journal.week.help"));
-      for (int i = 0; i < 7; i++) {
-        cells.add(new Day());
-      }
-      getChildren().addAll(cells);
       setOnKeyPressed(this::pressed);
+    }
+
+    void show(List<RowLevel.Cell> wanted) {
+      if (all.size() != wanted.size()) {
+        all.clear();
+        wanted.forEach(_ -> all.add(new CellNode()));
+        getChildren().setAll(all);
+      }
+      for (int i = 0; i < all.size(); i++) {
+        CellNode cell = all.get(i);
+        cell.show(wanted.get(i));
+        if (wanted.get(i).current()) {
+          setAccessibleText(cell.spoken());
+        }
+      }
     }
 
     private void pressed(KeyEvent event) {
@@ -299,10 +345,10 @@ final class WeekRow extends HBox {
       }
       LocalDate wanted =
           switch (event.getCode()) {
-            case LEFT -> day.minusDays(1);
-            case RIGHT -> day.plusDays(1);
-            case PAGE_UP -> day.minusWeeks(1);
-            case PAGE_DOWN -> day.plusWeeks(1);
+            case LEFT -> level.step(day, -1);
+            case RIGHT -> level.step(day, 1);
+            case PAGE_UP -> level.page(day, -1);
+            case PAGE_DOWN -> level.page(day, 1);
             case HOME -> today;
             default -> null;
           };
@@ -319,9 +365,10 @@ final class WeekRow extends HBox {
       double width = getWidth() - left - snappedRightInset();
       double top = snappedTopInset();
       double height = getHeight() - top - snappedBottomInset();
-      for (int i = 0; i < cells.size(); i++) {
-        double x = Math.round(left + i * width / 7);
-        cells.get(i).resizeRelocate(x, top, Math.round(left + (i + 1) * width / 7) - x, height);
+      for (int i = 0; i < all.size(); i++) {
+        double x = Math.round(left + i * width / all.size());
+        double end = Math.round(left + (i + 1) * width / all.size());
+        all.get(i).resizeRelocate(x, top, end - x, height);
       }
     }
 
@@ -332,7 +379,8 @@ final class WeekRow extends HBox {
 
     @Override
     protected double computePrefHeight(double width) {
-      return snappedTopInset() + cells.getFirst().prefHeight(-1) + snappedBottomInset();
+      double cell = all.isEmpty() ? 0 : all.getFirst().prefHeight(-1);
+      return snappedTopInset() + cell + snappedBottomInset();
     }
 
     @Override

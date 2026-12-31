@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -36,8 +37,8 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import orgami.app.calendar.DayMarker;
 import orgami.app.calendar.HoursView;
-import orgami.app.calendar.MarkedDays;
 import orgami.app.calendar.Period;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
@@ -47,6 +48,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.controls.FilterLine;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
+import orgami.app.controls.MonthPopover;
 import orgami.app.controls.QueryBox;
 import orgami.app.controls.SideColumn;
 import orgami.app.controls.SidebarView;
@@ -134,7 +136,6 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.links.Backlinks;
 import orgami.engine.links.FileMove;
 import orgami.engine.links.Resolution;
-import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
@@ -354,7 +355,8 @@ public final class Workbench {
   private final MiniMonth month;
   private final SidebarView sidebar;
   private final SidebarActions sidebarActions;
-  private final Background.Slot monthSlot;
+  private final DayMarker monthMarker;
+  private final DayPicker dayPicker;
   private final Background.Slot pageSlot;
   private final Background.Slot looking;
   private final PaletteNames paletteNames;
@@ -380,6 +382,9 @@ public final class Workbench {
 
   /** Whether the page of the tab Wiki is in sight, whose steps are those between its pages. */
   private final BooleanProperty inWiki = new SimpleBooleanProperty();
+
+  /** Whether the page of the tab Journal is in sight. */
+  private final BooleanProperty inJournal = new SimpleBooleanProperty();
 
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
@@ -529,9 +534,6 @@ public final class Workbench {
    * @param notes say which file the note is
    */
   private record Opened(LocalDate day, NotePreferences notes) {}
-
-  /** The days of the month that have entries, and those that have a note. */
-  private record DaysOfMonth(Set<LocalDate> marked, Set<LocalDate> noted) {}
 
   /**
    * What the dots of the month follow.
@@ -722,7 +724,10 @@ public final class Workbench {
             },
             failure -> logFailure(Part.SIDEBAR, failure));
     sidebarActions.setNotes(wikiPage.lines(), wikiPage::showNotes);
-    this.monthSlot = background.slot();
+    this.monthMarker =
+        new DayMarker(background, month::setMarks, failure -> logFailure(Part.MONTH, failure));
+    this.dayPicker =
+        new DayPicker(window, background, messages, () -> markedBy(DayMarker.ALL), this::goToDay);
     this.pageSlot = background.slot();
     this.looking = background.slot();
 
@@ -783,6 +788,7 @@ public final class Workbench {
         ready);
     commands.on(CommandId.SHOW_LAST_LIST, () -> goAndFocus(lastList), ready, noFolder);
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
+    implementDayPicker(commands);
     implementCalendar(commands);
     implementDayNote(commands);
     implementTabs(commands);
@@ -1408,6 +1414,11 @@ public final class Workbench {
                 editPage(OptionalInt.empty());
               }
             });
+      }
+
+      @Override
+      public boolean countsClosed() {
+        return window.closedEntriesProperty().get();
       }
     };
   }
@@ -2144,6 +2155,41 @@ public final class Workbench {
       month.goTo(day);
       go(place instanceof DayNote ? new DayNote(day) : new Day(day));
     }
+  }
+
+  private void implementDayPicker(Commands commands) {
+    commands.on(
+        CommandId.GO_TO_DATE,
+        () ->
+            dayPicker.open(
+                dayInSight(),
+                inJournal.get() ? Optional.of(journalPage.monthButton()) : Optional.empty(),
+                true),
+        ready,
+        messages.text("palette.reason.no-folder"));
+    commands.on(
+        CommandId.SHOW_SMALL_MONTH,
+        () -> dayPicker.open(dayInSight(), Optional.of(journalPage.monthButton()), false),
+        inJournal,
+        messages.text("palette.reason.no-journal"));
+    for (CommandId id : List.of(CommandId.GO_TO_DATE, CommandId.SHOW_SMALL_MONTH)) {
+      commands.refuseWhile(
+          id, window.sheets().openProperty(), messages.text("palette.reason.sheet"));
+    }
+  }
+
+  /** The day that the page is about, or else the one that the calendar is on. */
+  private LocalDate dayInSight() {
+    return switch (place) {
+      case Day(LocalDate day) -> day;
+      case DayNote(LocalDate day) -> day;
+      default -> panePlace().flatMap(page -> page.date(this)).orElseGet(calendar::date);
+    };
+  }
+
+  /** The small month over the window, once its days are marked. */
+  Optional<MonthPopover> smallMonth() {
+    return dayPicker.shown();
   }
 
   private void step(int periods) {
@@ -3340,31 +3386,19 @@ public final class Workbench {
 
   /** Marks the days of the month of the sidebar that have what the calendar shows, or a note. */
   private void markMonth() {
-    SessionState marked = state;
-    Marks wanted = new Marks(filter, window.closedEntriesProperty().get());
-    marks = wanted;
+    marks = new Marks(filter, window.closedEntriesProperty().get());
     List<LocalDate> range = month.range();
-    List<MonthMark> shown = marked.preferences().ui().sidebar().monthMarks();
-    monthSlot.submit(
-        () ->
-            new DaysOfMonth(
-                shown.contains(MonthMark.ENTRIES)
-                    ? MarkedDays.between(
-                        range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed())
-                    : Set.of(),
-                shown.contains(MonthMark.NOTES)
-                    ? new NoteWriter(marked.preferences(), () -> "none")
-                        .days(
-                            marked.content().index(),
-                            marked.content().roots(),
-                            range.getFirst(),
-                            range.getLast())
-                    : Set.of()),
-        days -> {
-          month.setMarked(days.marked(), !wanted.filter().isEmpty(), wanted.closed());
-          month.setNoted(days.noted());
-        },
-        failure -> logFailure(Part.MONTH, failure));
+    monthMarker.mark(
+        range.getFirst(),
+        range.getLast(),
+        markedBy(state.preferences().ui().sidebar().monthMarks()));
+    dayPicker.mark();
+  }
+
+  /** What the marks of the small days follow now. */
+  private DayMarker.Source markedBy(Collection<MonthMark> wanted) {
+    return new DayMarker.Source(
+        state, filter, window.closedEntriesProperty().get(), Set.copyOf(wanted));
   }
 
   /** The message of an exception may contain a text of a file. */
@@ -3909,6 +3943,7 @@ public final class Workbench {
                     || shownHost().isPresent()
                         && panePlace().flatMap(pane -> pane.date(this)).isPresent()));
     inWiki.set(isReady && shown == wikiPage);
+    inJournal.set(isReady && shown == journalPage);
     inCalendar.set(hasDays && onCalendar);
     hasHours.set(inCalendar.get() && calendar.hours().isPresent());
     showZoom();

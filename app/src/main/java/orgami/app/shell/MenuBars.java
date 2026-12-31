@@ -124,7 +124,12 @@ final class MenuBars {
                     CommandId.TOGGLE_SYSTEM_EVENTS),
                 List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
                 List.of(CommandId.SHOW_REMINDERS),
-                List.of(CommandId.GO_TODAY, CommandId.GO_BACK, CommandId.GO_FORWARD),
+                List.of(
+                    CommandId.GO_TODAY,
+                    CommandId.GO_TO_DATE,
+                    CommandId.SHOW_SMALL_MONTH,
+                    CommandId.GO_BACK,
+                    CommandId.GO_FORWARD),
                 List.of(
                     CommandId.OPEN_DAILY_NOTE,
                     CommandId.ADD_TO_DAILY_NOTE,
