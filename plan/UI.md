@@ -67,7 +67,7 @@ itself work.
   (DEC-025); otherwise a toolbar under the system title bar.
 - The system menu bar is used on macOS, with the standard application, Edit, View and
   Window menus. With `ui.menu.in_window`, and always on Windows and Linux, the menus are in
-  the window (OFF-03, DEC-049): a row in the style of the window (`ui.menu.form = "bar"`),
+  the window (OFF-03, DEC-051): a row in the style of the window (`ui.menu.form = "bar"`),
   or one button with three lines that opens all of them (`"button"`). The row is the title
   bar of an extended window, above the bar of the layout; in the strip of such a window it is under that bar.
   The button is the last of the bar in every layout, beside that of the panel at the right,
@@ -158,7 +158,7 @@ Focus                          Planner                        Strip
   first; every sheet fits at 300 px. Full screen and the entries beside the calendar are
   refused too. Leaving the strip gives back the wide frame, not the full screen.
 
-### The journal layout (DEC-045, M12)
+### The journal layout (DEC-045, M12; the Journal as a daily journal: DEC-049, M14)
 
 `ui.layout = "journal"`, the default. One window, no side pane: a top bar with three tabs,
 the page of the tab, one line at the bottom. The sidebar and the inspector are drawers
@@ -262,6 +262,131 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   With tabs, the list of a day and the note of a day are this one page. Where the week
   has no room, Today is shortened, then the seven days together: name and number, initial
   and number, number; the head of the day shortens the weekday and the month the same way.
+
+**Journal, as the journal of a day** (DEC-049, M14). The page above is kept and turned
+round: the note of the day is the heart of the page and stays in sight; the lines of the
+day are a column that says, in parts, everything that concerns the day. Where this text
+and the one above disagree, this one holds.
+
+```
+| Day Week Month Year All | <  Mon 1  Tue 2  [Wed 3]  Thu 4  Fri 5  Sat 6  Sun 7  > (month) Today |
++----------------------------+-------------------------------------------------------+
+|  3  Wednesday              |  Week 5 · February · 2027            (bar) (pen) (…)  |  the head
+|     February 2027          |  Candlemas · Birthday of Léa (34)                     |  the dates
+|  3 of 7 done · 2 h 40      |  Mood good · Sleep 7 h                                |  properties
+|  SCHEDULE          (hours) |  -----------------------------------------------      |
+|  09:00 (v) Review of plans |  Frost on the panes this morning. See                 |
+|  10:30 (o) Visit of site   |  [[Plan of the room]].                                |  the note,
+|  -- 11:26 - - - - - - - -  |  10:45  Call from Léa: she confirms…                  |  written
+|  14:00 ( ) Call Léa        |  [ ] Ask who lends a small digger                     |  in place
+|  TO DO                     |  ( ) TODO Compare the quotes                          |
+|  [ ] Send the statement    |  + Add an entry…                                      |
+|  [ ] Quote, painter (flag) |  -----------------------------------------------      |
+|  LATE (2)      To today    |  LINKED TO THIS DAY                                   |
+|  [ ] Remind the notary 3 d.|   (page) House by the lake > Visit                    |
+|  DEADLINES AHEAD           |   (date) Tools: "… ordered on 3 February"             |
+|  [ ] Statement  (flag) 2 d.|  ON THIS DAY                                          |
+|  UNDER WAY                 |   2026  "First snow on the yard…"                     |
+|  (o) Write the report      |                                                       |
+|  EARLIER NOTES (1)  Carry  |                                                       |
+|  DONE                      |                                                       |
+|  (v) 09:40 Review of plans |                                                       |
++----------------------------+-------------------------------------------------------+
+```
+
+- **The row under the top bar.** At its left the level: Day, Week, Month, Year, All (the
+  current one in the accent, as the choice of the Agenda). Then Previous, the cells of the
+  level, Next, the small month and Today. For Day the cells are the seven days of the
+  week; a day that has a note has the turned corner of the small month, a day that has
+  entries its dot, today its mark. The button of the small month opens the month in a
+  popover, with the same marks, to go to any day; Go to Date… asks for a day in words or
+  figures. A line of the column dragged onto a cell is given that day (the write of
+  Schedule). Back and Forward (Previous and Next Place) walk the days that were shown.
+- **The column of the day**, at the left, a third. The number of the day, the weekday,
+  the month and year; under them the count of the tasks of the day that are done and in
+  all, and the time clocked that day. Then the **parts**, in the order of
+  `ui.journal.parts`; a part with nothing is not shown; a part has its name, its count
+  when folded, a triangle that folds it (kept for the window), and at most one action.
+  - **Schedule**: what has a time, and the events, with the line of now on today. Its
+    action shows it as **hours**: the time grid of one day (M6), where a line of the other
+    parts is dropped to get a time and stretched to get a length (the writes of M10-T04).
+  - **To do**: what has its date on this day and no time: scheduled, due, a plain date,
+    and, with `notes.daily.tasks = "show"`, the open tasks of the note of this day.
+  - **Late** (today only): what was scheduled before today and is still open, with the
+    number of days, and what is past its deadline. Its action, To Today, schedules its
+    scheduled entries for today in one step.
+  - **Deadlines ahead** (today only): deadlines in their warning period, with the days
+    left.
+  - **Under way** (today only): entries whose range of days holds today, with their part
+    (2/5); the entry whose clock runs, with its time; open entries scheduled in the past
+    whose deadline is still to come (`ui.journal.scheduled_before_deadline`); and the
+    entries that the query `ui.journal.under_way` finds (none by default: a user whose
+    keywords have a state for work in progress names it there).
+  - **Earlier notes** (today only): the open tasks without a date left in the notes of
+    earlier days. Its action, Carry Over, moves them to the note of today (a refile; one
+    step for Undo); a line has the same action for itself.
+  - **Habits**: the habits of the day with their graph (M10-T17).
+  - **Done**: what was closed that day, what was clocked that day with its length, the
+    changes of state and the notes taken that day (`ui.journal.done`). On a past day it
+    is open; on today it is folded until something is in it.
+  - A user's own parts: `[[ui.journal.section]]` gives a name and a query; it is listed
+    on today, or on every day if it says so.
+- **A line** has its mark (the box or the ring of the page), its title, under it in
+  italics its place (`ui.journal.line_detail`), and at its right the sign of why it is
+  there: a flag and the days for a deadline, the days for what is late, the part of a
+  range, a clock that runs. Space or a click on the mark marks it done. A click on the
+  title, or Right, **opens it in its place**: the first lines of its text, its boxes to
+  check, its dates in words, and one row of actions (State, Schedule with Today, Tomorrow,
+  Next Week, a date and No Date, Clock In or Out, Add a Link to the Note, Open, and the
+  menu of an entry). Left closes it; one line is open at most. Enter, a double click or
+  Open show its whole page in the place of the note, written where it is read as before;
+  a line "Note of the day" above it, or Escape, comes back to the note.
+- **The head of the note**, at the right. First line: the week, the month and the year
+  of the day, each a link to its page in the Journal; at the right the writing bar, the
+  pencil and the menu of the note (Open in the Wiki, Show the Org Text, Carry Over, Show
+  in the Folder). Second line, the **dates of the day**, shown only when there are some:
+  the holidays of `[[agenda.holiday]]` and the diary lines of the day (an anniversary with
+  its years). Third line, the **properties of the day**: each name of
+  `notes.daily.properties` with its value, or a dash; a click opens the editor of its type
+  (§6 of `CONFIG.md`), and the value is written as a property of the note.
+- **The note**, written where it is read (DEC-048). A day without a note shows its
+  template, pale, and the caret: looking creates nothing; the first character typed, a
+  first entry added or a first property set creates the file from the template, as the day
+  page of the other layouts does. A heading of the note that has a state has the mark of
+  a line of the column, to mark it done. Typing `[[` offers the notes, the headings and
+  the days (today, tomorrow, a weekday, a date); what is chosen is written as a link.
+  While the caret is in the text, the **writing bar** is at the right of the head: Task,
+  Box, Heading, List, Link, Date, Time; each is a command of the editor. The last row of
+  the note is **Add an entry…**: a field whose text is added to the note of the day shown
+  by the pattern `notes.daily.entry` (the command Add to the Note of the Day…); a keyword
+  typed first makes it a task.
+- **Under the note**: **Linked to this day** lists the entries and files that link to the
+  note of the day, the entries elsewhere whose text names the day by an inactive date
+  (`[2027-02-03 Wed]`), and what mentions the note by its name (`ui.journal.linked`);
+  each row says its page and the line that names the day, and goes there. **On this day**
+  lists the notes of the same day of earlier years, with their year and their first
+  words (`ui.journal.on_this_day`). Both are left out when empty.
+- **A link to a day.** A link by name whose name is a date, or the name that the file of
+  a day has, leads to the Journal on that day, in both modes of the daily notes, whether
+  the note exists or not; it never offers to create a note of the Wiki. A click on a date
+  of a page (active or inactive) goes to the Journal on that day.
+- **Week, Month, Year.** The same page for a period: the cells of the row are the weeks
+  of the month, the months of the year, the years; the column lists the days of the week
+  (or the weeks, or the months) with, for each, the mark of a note, the tasks done and the
+  time clocked, then the totals of the period and a table of the properties of its days
+  with the sum or the mean of the numbers; at the right the note of the period, written
+  in place (with `mode = "off"` for that period, a line says so and leads to its setting),
+  and under it its days in a row.
+- **All**: the days in a row. Every day that has a note, one under another, the newest
+  first (`ui.journal.stream_order`), each with its date in words, its count and the note
+  as a page to read: boxes are checked and links followed there; a click in a text, Enter
+  or the pencil goes to that day with the caret at that place. Days are read from the
+  files as they come in sight. The search page has one more kind, Journal: the notes of
+  days and periods only.
+- **Narrow window**: under 40 times the size of the text the column goes above the note,
+  its parts folded but Schedule and To do.
+- The other layouts keep their day page as it is. The band of the month and the panel of
+  the Agenda list a day by the same parts, in their own size.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the
@@ -1258,3 +1383,89 @@ place, a whole word comes before the beginning of a word. Enter opens the first 
 Escape empties the field, then closes the window. A table of what people type, in both
 languages, is held by `QueryWordsTest`. Known and left: "bandeau" finds the layout of that
 name before the banner of the reminders, since titles come first.
+
+## 15. Versions (DEC-050, M15)
+
+What git gives is shown in the words of the notes: version, change, restore. The words
+commit, branch, merge and diff are not in the interface, except on the page Git of the
+Preferences and under "Details" of a failure.
+
+### The bar of time
+
+Show History puts a thin bar above the text of the note, in the page of the journal
+layout and above the editor of the other layouts:
+
+```
++--------------------------------------------------------------+
+| <  o--o--o----o--o==(O)   12 Dec, 14:32 · this Mac   >  Now  |
+|    2 tasks done, 1 paragraph added        Restore...   ...   |
++--------------------------------------------------------------+
+| Project meeting                                              |
+|                                                              |
+| [x] Send the minutes                         TODO -> DONE    |
+| [ ] Book the room                    Deadline 12 -> 15 Dec   |
+|                                                              |
+| Text that this version added is tinted and underlined;       |
+| text that it removed stands where it was, struck through.    |
++--------------------------------------------------------------+
+```
+
+- A mark for each version, grouped by day; a named version has a larger mark and its
+  words. A version is a commit, a backup of orgami that is in no commit, or the file as
+  it is now.
+- Left and right go from version to version, Home and End to the ends, Escape and Now
+  back to today. A click on a mark goes there.
+- The second line says what changed in words and counts, and holds Restore… and a menu:
+  Show Changes, Compared with (the version before | now), Fold What Did Not Change, Mark
+  This Version…, Go to Named Version, Show Age of the Text.
+- In the past the note is read only and the bar says "As it was on …, read only".
+  Unsaved text of today is kept and comes back.
+
+### What changed, in the note
+
+- Added text: the tint of an addition and an underline. Removed text: where it stood,
+  struck through, as lines of display. A bar in the margin beside every changed line.
+- A changed entry says it at the end of its heading: "TODO → DONE", "Scheduled 12 → 15
+  Dec", "+tag", "−tag", "Priority A → B", "Moved from …", "New". A removed entry is one
+  struck line that opens.
+- Next Change and Previous Change. No mark is a colour alone.
+- In the present, Show Changes Since… marks the margin and the labels only.
+
+### Restoring
+
+- Restore This Version…: a sheet says in counts what will change; one step for Undo.
+- Restore This Entry, on a heading in the past: the entry takes the place of today's, or
+  comes back where it stood.
+- Take Back This Passage, on removed text: it goes into today's text at its place, as
+  typed text.
+- Deleted Notes… lists the notes that were deleted, shows each as it last was, and
+  restores it under its name.
+
+### An entry, a day, the folder
+
+- Show History of the Entry: made, state, dates, tags, moved, text, each with its date
+  and its machine; a line opens the note at that version.
+- Show Age of the Text: a short date in the margin at the first line of each stretch of
+  the same age.
+- The page Changes: a period, the notes that changed with their summary; after an
+  exchange, one notice ("3 notes changed on another machine") and a mark on those notes
+  until they are opened.
+- The search kind Past finds words in earlier versions.
+- In the Journal, under the note of a day: Changed that day (when
+  `ui.journal.linked` lists `"changes"`).
+
+### Exchanges
+
+- The status bar, item `sync`: up to date · n to send · n to receive · exchanging · no
+  network (since when) · needs your choice · on this machine only · git not ready.
+- Needs your choice opens a sheet: for each note, the entries that both machines changed,
+  mine and the other's side by side with their changes marked, and Mine, Theirs, Both;
+  what merged by itself is one line of counts. Nothing is written before Merge; Later
+  leaves everything as it is.
+- Check the Connection: lines that hold or say what to do, in plain words.
+- A question of ssh (a passphrase, a host seen for the first time) is asked in a sheet
+  of orgami; nothing typed there is kept.
+
+States to design explicitly: a note without versions; a folder without a repository; a
+version that cannot be read as text; the list of versions still loading; no network; an
+old git; a restore refused; the past shown while the file changes on disk.

@@ -490,7 +490,7 @@ query = "sched:any or dead:any"
 before = ["1d", "1h"]               # lead times for timed entries
 all_day_at = "09:00"                # time of day for date-only entries
 
-[git]                               # manual "Sync" command (DEC-036)
+[git]                               # "Sync" (DEC-036); automatic versions and more keys: §17 (DEC-050)
 enabled = false
 repository = "~/org"
 commit_message = "update"
@@ -1263,7 +1263,118 @@ remember_recent = false   # keeps the last headings in state.toml
   records, clock lines, comments, keyword lines, export blocks and diary lines. Neither is
   compared with the oracle (loading `ox-icalendar` changes other dumps).
 
-## 16. The menus in the window (OFF-03, DEC-049)
+## 16. Keys added by M14 (DEC-049)
+
+The journal of a day (`UI.md` §3, `M14.md`). Each key has its field on the page Journal of
+the Preferences window. None stands for an Org variable but `agenda.inactive_timestamps`.
+
+```toml
+[ui.journal]
+parts = ["schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done"]
+                                    # in this order, each once, at least one; the name of a
+                                    # [[ui.journal.section]] is a part too (M13 had the first two)
+under_way = ""                      # a query (§7): its entries are under Under way, on today
+scheduled_before_deadline = "under-way"   # "under-way" | "late": open, scheduled in the past, deadline to come
+done = ["closed", "clock", "state", "note"]   # what Done lists; [] leaves the part out
+linked = ["links", "dates", "mentions"]       # what Linked to this day lists; [] leaves it out
+on_this_day = true                  # the notes of the same day of earlier years
+stream_order = "newest-first"       # "newest-first" | "oldest-first": the days in a row
+
+  [[ui.journal.section]]            # none built in (DEC-026)
+  name = "Waiting"                  # shown as the name of the part
+  query = "todo:WAITING"            # a query (§7)
+  on = "today"                      # "today" | "every-day"
+
+[notes.daily]
+carry_over = "offer"                # "offer" | "off": the open tasks left in the notes of earlier days
+carry_over_days = 30                # 1 to 3660: how far back they are looked for
+properties = []                     # names of [[property]] (§6) shown at the head of a day
+
+[agenda]
+inactive_timestamps = false         # org-agenda-include-inactive-timestamps
+```
+
+- `parts`: Late, Deadlines ahead, Under way and Earlier notes are listed on today only, as
+  Org lists what is late on today. An entry stands in one part: the first of the list that
+  takes it. A part with nothing is not shown. Whatever the list says, the lists of days of
+  the other layouts and the calendars are unchanged.
+- `under_way` is empty by default: Org has no state for work in progress. A user whose
+  keywords have one writes it here (`todo:STARTED`). Ranges of several days and the entry
+  whose clock runs are under way without it.
+- `scheduled_before_deadline = "under-way"` concerns the Journal only: in the lists of
+  days such an entry stays a late scheduled entry, as in Org.
+- `done`: `closed`, `clock` and `state` are the items of Org's log mode
+  (`agenda.log_mode` still says what the lists and the calendars show); `note` adds the
+  notes of a logbook taken that day.
+- `linked`: `links` are the links to the note of the day, `dates` the entries elsewhere
+  whose text has an inactive date of the day, `mentions` what names the note without a
+  link (`links.mentions` must allow it).
+- A section of the user needs a name and a query that parses; a name that is one of the
+  built-in words, or used twice, is an error. A section that `parts` does not name is
+  listed after the others.
+- `carry_over` never moves anything by itself: `"offer"` shows the part Earlier notes and
+  its action. The move is a refile to the place where `notes.daily.entry_under` puts an
+  added entry.
+- `properties` names typed properties; a name that §6 does not declare is an error. The
+  value of a day is in the drawer of its file, or of its heading in a date tree.
+- New placeholders of `notes.daily.template`, `notes.daily.entry` and the templates of
+  the periods: `{EEEE}` (the name of the weekday), `{MMMM}` (the name of the month),
+  `{d}` (the day without a zero) and `{ww}` with `{xxxx}` (the ISO week). The names are
+  written in the language of the dates of the interface when the text is made, and are
+  not changed afterwards. They are not allowed in `file_name`.
+- `agenda.inactive_timestamps`, as in Org, also lists on a day the entries that have an
+  inactive date of that day. The part Linked to this day does not depend on it.
+
+## 17. Keys added by M15 (DEC-050)
+
+Versions (`UI.md` §15, `M15.md`). Each key has its field on the pages Git and History of
+the category Sync and export of the Preferences window. None stands for an Org variable.
+
+```toml
+[git]
+enabled = false                     # as before; everything below counts once it is set
+executable = ""                     # "" = the git of the search path; else a whole path
+environment = "shell"               # "shell" | "inherit": where PATH and the agent of ssh come from
+commit = "auto"                     # "auto" | "manual": versions made by themselves
+commit_idle_minutes = 5             # 1-120: the quiet time before a version is made
+sync = "auto"                       # "auto" | "manual": received and sent by themselves
+fetch_minutes = 15                  # 0 (at start and after a commit only) | 5-1440
+quit_seconds = 8                    # 0-60: how long quitting waits for the send
+commit_message = "{summary}"        # was "update"; {summary} is counts, never a title
+
+[history]
+backups = true                      # the backups of the vault among the versions of a note
+compare = "previous"                # "previous" | "now": what a version is compared with
+entry_versions = 500                # 50-5000: how far the history of an entry looks at once
+search_results = 200                # 20-2000: where a search in the past stops
+
+[ui.journal]
+linked = ["links", "dates", "mentions"]   # "changes" adds Changed that day (M15-T19)
+```
+
+- `environment = "shell"`: once per run orgami starts the login shell of the user without
+  a terminal and keeps from its environment `PATH`, `SSH_AUTH_SOCK`, `SSH_AGENT_PID`,
+  `GIT_SSH`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `SSH_ASKPASS`, `GIT_CONFIG_GLOBAL`,
+  `XDG_CONFIG_HOME` and `GNUPGHOME`, nothing else. A shell that fails leaves the
+  environment as it was, and Check the Connection says so. On Windows the two values are
+  the same.
+- `commit = "auto"`: the files of the workspace that changed, by orgami or by another
+  program, are committed when they have been quiet for `commit_idle_minutes`, and at
+  quit. Only files of the workspace are added, as Sync does. With `"manual"` only the
+  commands Sync and Mark This Version commit.
+- `sync = "auto"`: a receive at start, every `fetch_minutes` and when the window gets the
+  focus after that long; a send after each commit. `git.pull = false` and
+  `git.push = false` (§15.7) still leave their step out. After a failure of the network
+  the next try waits longer, up to fifteen minutes.
+- `commit_message`: `{summary}` is made of counts of operations and files, in English;
+  the placeholders of §15.7 stay. A subject that the template did not make is a named
+  version (M15-T20).
+- With `safety.dry_run` nothing is committed, received or sent, and every restoring is
+  rehearsed.
+- The history is read whenever `git.enabled` is set and the folder is in a repository;
+  without a repository the bar of a note lists the backups of the vault alone.
+
+## 18. The menus in the window (OFF-03, DEC-051)
 
 ```toml
 [ui.menu]

@@ -321,6 +321,18 @@ having been copied (M4-T12, rule of the test package's `README.md`).
 - **Synchronisation.** While a synchronisation runs, `Writer` refuses every write, the
   calendar export included. Git starts once the last write has ended; writes are let through
   again after the files have been read again (M7-T06).
+- **Versions (DEC-050, M15).** git is another writer in one case only: a merge, under the
+  hold above. A commit made by orgami (`add`, `commit`) changes no working file and holds
+  no write: git reads each file as one whole, old or new (§6). A merge is rehearsed first
+  without touching a file; when it is not clean nothing is touched, and the resolved
+  files become a merge commit by git's own plumbing on an index of orgami's, to which the
+  branch moves by a fast-forward: a working file never holds a conflict mark, and a stop
+  at any step leaves the folder as it was. The resolved text of an Org file is made of
+  slices of the three versions and passes the gate's checks of content before it becomes
+  an object. Reading a history takes no lock and changes neither a file nor the index.
+  orgami gives git only the commands of a closed list (`M15.md`, `GitCommandsTest`): none
+  throws work away or rewrites history. The text of a version is file text: in memory
+  only, never logged, never in a file of orgami's.
 
 ## 8. Backups, journal, undo, recovery
 
@@ -376,6 +388,12 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   shown with the place of the backup. Listing and comparing write nothing.
   The name of a backup has the fingerprint of its content; a backup that no longer holds
   it is refused, never restored.
+- **Restoring from a version of git** (DEC-050, M15-T07) follows the same rules as
+  restoring a backup: `restore-version` (the whole file), `restore-entry` (one entry: a
+  splice) and `restore-file` (a deleted note, made again as a new file is made) pass the
+  gate and the policy, make their backup and their record, and can be undone; each is made
+  against the file as it was compared, refused during a synchronisation and rehearsed
+  under a dry run. orgami never asks git to change a working file for a restore.
 - The write that a backup was made for is named from the journal, by file, content and
   time; the time is needed, as two writes may start from the same content. A backup without
   a record is listed without a name.
