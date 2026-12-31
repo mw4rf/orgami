@@ -105,6 +105,9 @@ public final class JournalPage extends Region implements PaneHost {
 
     /** Whether an entry marks the day it was closed too, as in the calendar. */
     boolean countsClosed();
+
+    /** Goes where something under the note leads, once the text that is edited may be left. */
+    void open(UnderNote.Target target);
   }
 
   /**
@@ -136,6 +139,9 @@ public final class JournalPage extends Region implements PaneHost {
   private final DayColumn column;
   private final Region line = new Region();
   private final PagePane pane;
+
+  /** What is linked to the day, and the same day of earlier years. */
+  private final UnderNotePane under;
 
   /** Above the page of an entry: goes back to the note. */
   private final StackPane backRow = new StackPane();
@@ -269,6 +275,8 @@ public final class JournalPage extends Region implements PaneHost {
             });
     pane = new PagePane(background, messages, paneOwner);
     note = new DayNoteText(messages, pane, owner::createNote);
+    under = new UnderNotePane(background, messages, paneOwner::backlinks, owner::open);
+    pane.setBelowAll(under);
     pane.setHome(new PageView.Where(messages.text("topbar.tab.show-journal"), this::showNote));
     line.getStyleClass().add("journal-line");
     unit.setVisible(false);
@@ -427,6 +435,28 @@ public final class JournalPage extends Region implements PaneHost {
       load();
     }
     editor.ifPresentOrElse(node -> pane.showEditor(node, state), this::showText);
+    showUnder();
+  }
+
+  /** The page of an entry has what links to the entry under it. */
+  private void showUnder() {
+    if (opened) {
+      under.hide();
+    } else {
+      under.show(asked.day(), asked.state());
+    }
+    pane.setLinksListed(opened);
+  }
+
+  @Override
+  public void showLinks() {
+    pane.showLinks();
+    under.showLinks();
+  }
+
+  /** What is under the note of the day. */
+  public UnderNotePane under() {
+    return under;
   }
 
   @Override
@@ -581,6 +611,7 @@ public final class JournalPage extends Region implements PaneHost {
     showParts();
     if (opened) {
       pane.show(new PageSubject.OfEntry(selected.orElseThrow().entry()), asked.state());
+      showUnder();
       return;
     }
     note.show(
@@ -589,6 +620,7 @@ public final class JournalPage extends Region implements PaneHost {
         asked.state(),
         messages.text("journal.note.or-line"),
         messages.text("journal.no-line"));
+    showUnder();
   }
 
   /** Draws the line of now where the clock says, as the end of a minute does. */
@@ -788,7 +820,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public boolean hasFailed() {
-    return failed || unmarked || pane.hasFailed();
+    return failed || unmarked || pane.hasFailed() || under.hasFailed();
   }
 
   // --- Layout ----------------------------------------------------------------

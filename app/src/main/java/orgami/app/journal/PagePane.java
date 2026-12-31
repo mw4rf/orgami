@@ -131,6 +131,12 @@ public final class PagePane extends Region {
   /** Something below the links; null if there is none. */
   private Node below;
 
+  /** Whether that is there without a page too, as under the offer to create one. */
+  private boolean belowAll;
+
+  /** Whether the pane lists what links to its page. */
+  private boolean linksListed = true;
+
   public PagePane(Background background, Messages messages, Owner owner) {
     this.messages = messages;
     this.owner = owner;
@@ -200,6 +206,22 @@ public final class PagePane extends Region {
     below = node;
     links.getChildren().add(node);
     node.visibleProperty().addListener((_, _, _) -> showParts());
+  }
+
+  /** Does the same for something that is also below what is in the place of the page. */
+  void setBelowAll(Node node) {
+    belowAll = true;
+    setBelow(node);
+  }
+
+  /** Sets whether what links to the page is listed; something else may say it. */
+  void setLinksListed(boolean value) {
+    if (value != linksListed) {
+      linksListed = value;
+      if (!value || !busy) {
+        showLinks();
+      }
+    }
   }
 
   /** Sets what a page of a file is called, where its title is said already. */
@@ -454,6 +476,7 @@ public final class PagePane extends Region {
     asked = Optional.empty();
     page.setContent(null);
     shown.set(Optional.empty());
+    linked.setVvalue(0);
     showLinks(LinkedFrom.NONE);
     tellOfLinks();
   }
@@ -474,9 +497,10 @@ public final class PagePane extends Region {
     rows.setVisible(any);
     rows.setManaged(any);
     linked.setVisible(
-        isPage
-            && page.contentProperty().get() != null
-            && (any || below != null && below.isVisible()));
+        isPage && page.contentProperty().get() != null && any
+            || below != null
+                && below.isVisible()
+                && (belowAll && !there || isPage && page.contentProperty().get() != null));
     List<Node> all = new ArrayList<>(List.of(page, linked));
     if (!there) {
       all.add(instead);
@@ -493,6 +517,11 @@ public final class PagePane extends Region {
   public void showLinks() {
     if (linksElsewhere != null) {
       linksElsewhere.run();
+      return;
+    }
+    if (!linksListed) {
+      listing.cancel();
+      showLinks(LinkedFrom.NONE);
       return;
     }
     if (state == null || shown.get().isEmpty()) {

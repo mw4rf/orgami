@@ -318,7 +318,8 @@ day. Escape goes back to the grid, and Escape there closes the day.
 
 ## In the Journal
 
-Tab goes from the week to the lines of the day, then to the page and to what links to it.
+Tab goes from the week to the lines of the day, then to the page and to the rows under it. Enter or Space
+opens a row.
 
 Show the Small Month opens a month beside the week, to go to any day. Go to Date… asks for a day, on
 every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the

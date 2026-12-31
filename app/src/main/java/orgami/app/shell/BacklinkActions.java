@@ -19,6 +19,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.links.Backlinks;
 import orgami.engine.preferences.LinkPreferences;
+import orgami.engine.preferences.NotePreferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -72,6 +73,9 @@ final class BacklinkActions {
 
   /** The folders whose notes the links could name then. */
   private List<Path> soughtNotes = List.of();
+
+  /** What said then which days the links can name. */
+  private NotePreferences soughtDays = NotePreferences.DEFAULTS;
 
   /** The state that the links are of. */
   private WorkspaceContent content;
@@ -140,7 +144,8 @@ final class BacklinkActions {
     boolean others = !wanted.equals(preferences);
     preferences = wanted;
     List<Path> notes = links.noteFolders(now);
-    if (now.index() == sought && notes.equals(soughtNotes)) {
+    NotePreferences days = links.notes();
+    if (now.index() == sought && notes.equals(soughtNotes) && days.equals(soughtDays)) {
       if (others) {
         list();
       }
@@ -148,6 +153,7 @@ final class BacklinkActions {
     }
     sought = now.index();
     soughtNotes = notes;
+    soughtDays = days;
     links.find(
         finding,
         now,
