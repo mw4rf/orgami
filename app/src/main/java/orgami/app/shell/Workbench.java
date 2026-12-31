@@ -408,6 +408,7 @@ public final class Workbench {
   private final WikiPage wikiPage;
   private final PageActions pageActions;
   private final JournalLines journalLines;
+  private final EarlierActions earlier;
 
   /**
    * The pages of the journal layout that have a pane. A page is added here, with a {@link
@@ -991,13 +992,26 @@ public final class Workbench {
             new RowDrags(
                 List.of(new TimeBlocks(calendar, changes, actions, messages), drags.ofEntries())));
 
+    this.earlier =
+        new EarlierActions(
+            window,
+            session,
+            background,
+            messages,
+            actions,
+            structure,
+            notebook,
+            ready,
+            this::leavePane);
+    journalPage.setEarlier(earlier::listed);
     this.journalLines =
         new JournalLines(
             journalPage,
             background,
             messages,
             commands,
-            new JournalLines.Actions(actions, pageActions, notebook, clocks, overdue, changes),
+            new JournalLines.Actions(
+                actions, pageActions, notebook, clocks, overdue, earlier, changes),
             () -> state,
             new JournalLines.Surroundings(
                 this::leavePane, inJournal, ready, selected.getReadOnlyProperty()));
@@ -1574,6 +1588,17 @@ public final class Workbench {
   /** The page of the tab Journal. */
   JournalPage journalView() {
     return journalPage;
+  }
+
+  /**
+   * Runs Carry Over Open Tasks for the day that the Journal shows, as the menu of its note does. It
+   * is for the note of today: on another day this does nothing.
+   */
+  public void carryOverToShownDay() {
+    if (place instanceof Journal(LocalDate day) && day.equals(state.today())
+        || place instanceof Editing(Journal(LocalDate edited)) && edited.equals(state.today())) {
+      window.commands().get(CommandId.CARRY_OVER_OPEN_TASKS).run();
+    }
   }
 
   /** What can be done with the lines of that page. */

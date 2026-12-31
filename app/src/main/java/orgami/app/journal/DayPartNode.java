@@ -3,6 +3,9 @@ package orgami.app.journal;
 import java.util.List;
 import java.util.Optional;
 import javafx.css.PseudoClass;
+import javafx.geometry.HPos;
+import javafx.geometry.Orientation;
+import javafx.geometry.VPos;
 import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -11,7 +14,9 @@ import javafx.scene.control.Label;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.Disclosure;
@@ -105,9 +110,89 @@ final class DayPartNode extends VBox {
     head.pseudoClassStateChanged(CURRENT, value);
   }
 
-  /** Puts the action of the part at the right of its head, or takes it away. */
+  /**
+   * Puts the action of the part at the right of its head, or under the name if both have no room
+   * side by side; or takes it away.
+   */
   void setAction(Optional<Node> action) {
     head.action.getChildren().setAll(action.stream().toList());
+  }
+
+  /**
+   * The fold, the name and the action of a head. The name stays on one line as long as the column
+   * has the room for it: the action goes under it before.
+   */
+  private static final class HeadLine extends Pane {
+    private static final double GAP = 4;
+
+    private final Region fold;
+    private final Region name;
+    private final StackPane action;
+
+    HeadLine(Region fold, Region name, StackPane action) {
+      this.fold = fold;
+      this.name = name;
+      this.action = action;
+      setMinWidth(0);
+      getChildren().addAll(fold, name, action);
+    }
+
+    private double before() {
+      return snapSizeX(fold.prefWidth(-1)) + GAP;
+    }
+
+    private boolean isUnder(double width) {
+      return !action.getChildren().isEmpty()
+          && before() + snapSizeX(name.prefWidth(-1)) + GAP + snapSizeX(action.prefWidth(-1))
+              > width;
+    }
+
+    private double nameWidth(double width) {
+      double beside = isUnder(width) ? 0 : GAP + snapSizeX(action.prefWidth(-1));
+      return Math.max(0, width - before() - beside);
+    }
+
+    private double lineHeight(double width) {
+      double height = Math.max(fold.prefHeight(-1), name.prefHeight(nameWidth(width)));
+      return snapSizeY(isUnder(width) ? height : Math.max(height, action.prefHeight(-1)));
+    }
+
+    @Override
+    public Orientation getContentBias() {
+      return Orientation.HORIZONTAL;
+    }
+
+    @Override
+    protected double computePrefWidth(double height) {
+      return before() + snapSizeX(name.prefWidth(-1)) + GAP + snapSizeX(action.prefWidth(-1));
+    }
+
+    @Override
+    protected double computePrefHeight(double width) {
+      double given = width < 0 ? prefWidth(-1) : width;
+      double under = isUnder(given) ? GAP + snapSizeY(action.prefHeight(-1)) : 0;
+      return lineHeight(given) + under;
+    }
+
+    @Override
+    protected double computeMinHeight(double width) {
+      return computePrefHeight(width);
+    }
+
+    @Override
+    protected void layoutChildren() {
+      double width = getWidth();
+      double line = lineHeight(width);
+      layoutInArea(fold, 0, 0, before() - GAP, line, 0, HPos.LEFT, VPos.CENTER);
+      layoutInArea(name, before(), 0, nameWidth(width), line, 0, HPos.LEFT, VPos.CENTER);
+      double wide = snapSizeX(action.prefWidth(-1));
+      if (isUnder(width)) {
+        double high = snapSizeY(action.prefHeight(-1));
+        layoutInArea(action, before(), line + GAP, wide, high, 0, HPos.LEFT, VPos.TOP);
+      } else {
+        layoutInArea(action, width - wide, 0, wide, line, 0, HPos.RIGHT, VPos.CENTER);
+      }
+    }
   }
 
   private final class Head extends HBox {
@@ -139,7 +224,9 @@ final class DayPartNode extends VBox {
         getChildren().add(names);
         return;
       }
-      getChildren().addAll(disclosure, names, action);
+      HeadLine line = new HeadLine(disclosure, names, action);
+      HBox.setHgrow(line, Priority.ALWAYS);
+      getChildren().add(line);
       setOnMouseClicked(event -> {
         if (event.getButton() == MouseButton.PRIMARY) {
           event.consume();

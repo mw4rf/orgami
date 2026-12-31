@@ -47,6 +47,7 @@ public enum CommandId {
   REMOVE_SCHEDULED(""),
   REMOVE_DEADLINE(""),
   MOVE_OVERDUE_TO_TODAY(""),
+  CARRY_OVER_OPEN_TASKS(""),
   ADD_NOTE(""),
   CAPTURE_HERE("Cmd-Shift-N"),
   CLOCK_IN(""),

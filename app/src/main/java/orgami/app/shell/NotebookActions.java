@@ -187,7 +187,8 @@ final class NotebookActions {
     return session.stateProperty().get();
   }
 
-  private NoteWriter writer(SessionState state) {
+  /** Says what a new note is made of; on any thread. */
+  NoteWriter writer(SessionState state) {
     return new NoteWriter(
         state.preferences(),
         new NewIdentifiers(identifiers, state.preferences().ids(), state.content().index()),

@@ -71,6 +71,15 @@ A line dragged onto a day of the week is scheduled on that day, and keeps its ti
 head of **Late**, **To Today** schedules for today all that the part has with a scheduled date, as one change to
 undo; it says first how many entries that is. What is there for its deadline is left as it is.
 
+**Earlier notes**, on today only, has the open tasks without a date that you left in the notes of the last 30
+days, each with the day of its note. Nothing moves by itself. **Carry Over**, at the head of the part, moves
+them all to the note of today, with what is under them, after a sheet that says how many they are and from how
+many days. **To the Note of Today**, on an open line, moves that one at once. A task that you mark done or
+schedule there stays in its note and leaves the part. **Carry Over Open Tasks…** in the Entry menu does the
+same from any page. Each move is one change to undo; a note that was created for it stays. If one task cannot be
+moved, none is, and orgami says which file is in the way. `notes.daily.carry_over_days` says how far back orgami
+looks, and `notes.daily.carry_over = "off"` turns both off.
+
 A double click on a line, or Enter, opens the page of its entry in the
 place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
 In a narrow window the page is under the lines, and only Schedule and To do are open.
