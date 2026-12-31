@@ -228,12 +228,6 @@ public final class PreferencesWindow {
     stage.requestFocus();
   }
 
-  /** Shows the window at the page of the notes of weeks, months and years. */
-  public void showPeriodicNotes() {
-    show();
-    navigation.show(Catalog.page("notes/periodic"));
-  }
-
   /**
    * Leaves the field that is written in, then hides the window once the file has answered: a text
    * that is typed is written if the file is valid with it, and else dropped, as are the values that
@@ -360,6 +354,15 @@ public final class PreferencesWindow {
               .distinct()
               .toList());
     }
+  }
+
+  /** Shows a setting by its key, with the keyboard in it. The window must be open. */
+  public void show(PreferencePath key) {
+    if (isSearching()) {
+      navigation.clearSearch();
+      showPage();
+    }
+    settings.stream().filter(setting -> setting.isAt(key)).findFirst().ifPresent(this::open);
   }
 
   /** What one section changes may be in others: a new keyword has settings, a name is in a list. */

@@ -1,12 +1,10 @@
 package orgami.app.shell;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -463,9 +461,9 @@ class JournalPeriodsTest {
     writeDays();
     open(DAYS);
     run(command(kind));
-    assertTrue(says(messages.text("notes.off." + kind.word())));
+    assertTrue(says(messages.text("journal.period.off." + kind.word())));
     assertTrue(journal().totals().summary().tasks() > 0);
-    HeadlessFx.click(scene, () -> button("journal.period.settings"));
+    HeadlessFx.click(scene, () -> button("journal.off.open"));
     HeadlessFx.waitUntil("preferences", () -> preferences().isPresent());
     Stage preferences = preferences().orElseThrow();
     HeadlessFx.awaitLayout(preferences.getScene());
@@ -523,27 +521,51 @@ class JournalPeriodsTest {
     open(DAYS + ON);
     Path file = files.root().resolve("periods/" + name + ".org");
     run(command(kind));
-    assertTrue(says(messages.text("journal.period.none." + kind.word())));
+    assertTrue(fx(() -> page().pane().isDraft()));
+    assertTrue(says(name));
     assertFalse(Files.exists(file), "to look writes nothing");
-    HeadlessFx.click(scene, () -> button("journal.note.create"));
+    HeadlessFx.run(page().pane()::focusPage);
+    write("A");
+    write(" quiet time.");
     awaitWriting();
-    byte[] made = Files.readAllBytes(file);
     assertEquals(JournalLevel.of(kind), fx(() -> page().level()));
+    HeadlessFx.waitUntil("written", () -> Files.exists(file));
+    HeadlessFx.waitUntil("saved", () -> files.read(file).contains("A quiet time."));
     assertEquals(Optional.of(file), fx(() -> workbench.notes().file()));
     assertTrue(fx(() -> page().pane().isEditor()));
-    write("A quiet time.");
     HeadlessFx.type(KeyCode.ESCAPE);
-    HeadlessFx.waitUntil("written", () -> files.read(file).contains("A quiet time."));
+    HeadlessFx.waitUntil("page", () -> !page().pane().isEditor());
     awaitPage();
+    assertFalse(fx(() -> page().pane().isDraft()));
     assertTrue(says("A quiet time."));
-    assertTrue(files.read(file).startsWith(new String(made, StandardCharsets.UTF_8)));
+    String text = files.read(file);
 
     Files.delete(file);
     session.refresh();
-    HeadlessFx.waitUntil("gone", () -> says(messages.text("journal.period.none." + kind.word())));
+    HeadlessFx.waitUntil("gone", () -> page().pane().isDraft());
     runElsewhere(open);
     HeadlessFx.waitUntil("made again", () -> workbench.notes().file().equals(Optional.of(file)));
-    assertArrayEquals(made, Files.readAllBytes(file));
+    String made = files.read(file);
+    assertFalse(made.isEmpty());
+    assertEquals(made + "A quiet time.", text.stripTrailing());
+  }
+
+  /** The heading alone is the pale page, and the entry is made at its place in the tree. */
+  @Test
+  void theNoteOfAWeekInADateTreeIsCreatedByTyping() {
+    Path tree = files.write("tree.org", "* 2025\nLast year.\n");
+    open(DAYS + "[notes.weekly]\nmode = \"datetree\"\ndatetree_file = \"tree.org\"\n");
+    run(CommandId.SHOW_JOURNAL_WEEK);
+    assertTrue(fx(() -> page().pane().isDraft()));
+    assertTrue(says("2026-W49"));
+    assertFalse(says("Last year."));
+    assertEquals("* 2025\nLast year.\n", files.read(tree));
+    HeadlessFx.run(page().pane()::focusPage);
+    write("Snow.");
+    awaitWriting();
+    HeadlessFx.waitUntil("saved", () -> files.read(tree).contains("Snow."));
+    assertEquals(
+        "* 2025\nLast year.\n* 2026\n** 2026-W49\nSnow.", files.read(tree).stripTrailing());
   }
 
   /** Without waiting for the page of the Journal, which the command leaves. */
@@ -806,12 +828,19 @@ class JournalPeriodsTest {
 
   @ParameterizedTest
   @CsvSource({"1000, ENGLISH", "760, ENGLISH", "1000, FRENCH", "760, FRENCH"})
-  void imagesOfAModeThatIsOff(int width, Language language) {
+  void imagesWithoutANote(int width, Language language) {
     messages = Messages.load(language);
     open(DAYS, width, WindowState.DEFAULT);
     run(CommandId.SHOW_JOURNAL_WEEK);
     Snapshots.save(
         "journal-period-week-off-" + width + "-" + language.name().toLowerCase(Locale.ROOT), scene);
-    assertTrue(says(messages.text("notes.off.weekly")));
+    assertTrue(says(messages.text("journal.period.off.weekly")));
+    HeadlessFx.run(window.stage()::hide);
+    open(DAYS + ON, width, WindowState.DEFAULT);
+    run(CommandId.SHOW_JOURNAL_MONTH);
+    Snapshots.save(
+        "journal-period-month-draft-" + width + "-" + language.name().toLowerCase(Locale.ROOT),
+        scene);
+    assertTrue(fx(() -> page().pane().isDraft()));
   }
 }

@@ -451,7 +451,7 @@ come first.
 | `notes.daily.template` | list of lines, `["#+title: {yyyy}-{MM}-{dd}"]` | Their first lines |
 | `notes.daily.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
 | `notes.daily.also_named` | list of texts, `[]` | Other names that a file which is there may have. A new file never gets one |
-| `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to Today’s Note… makes. `{text}` is what you type; its level is that of its place |
+| `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to the Note of the Day… and the field under the note make. `{text}` is what you type; its level is that of its place. A keyword of the file that you type first, as in `TODO Call back`, is the keyword of the heading |
 | `notes.daily.entry_under` | `"file"` or `"first-heading"`, `"file"` | Where it goes: at the end of the file, or last under the first heading |
 | `notes.daily.tasks` | `"off"`, `"schedule"` or `"show"`, `"off"` | The day of an open task without a date in the note of a day: none, as in Emacs; the day of the note, for which it is scheduled when a command gives it its keyword; the day of the note, on which orgami lists it without writing anything |
 | `notes.daily.preview_lines` | whole number from 1 to 20, `4` | How many lines of the note of a day are shown with the agenda of that day |

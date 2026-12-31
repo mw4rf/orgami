@@ -58,4 +58,12 @@ public record LineFrame(
 
   /** What folds the lines below a title. */
   public record Triangle(int level) implements Sign {}
+
+  /**
+   * The state of a title that has one, after the triangle if it has one.
+   *
+   * @param round whether it is a ring and not a box
+   * @param triangle the level of the title if something is below it, else 0
+   */
+  public record Task(boolean done, boolean round, int triangle) implements Sign {}
 }

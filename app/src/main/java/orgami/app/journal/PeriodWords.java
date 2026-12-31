@@ -10,11 +10,11 @@ import orgami.app.model.DateWords;
 import orgami.engine.journal.JournalPeriod;
 
 /** What the weeks, the months and the years of the journal are called. Immutable. */
-final class PeriodWords {
+public final class PeriodWords {
   private final Messages messages;
   private final DateWords dates;
 
-  PeriodWords(Messages messages, LocalDate today) {
+  public PeriodWords(Messages messages, LocalDate today) {
     this.messages = messages;
     this.dates = new DateWords(messages, today);
   }
@@ -54,7 +54,7 @@ final class PeriodWords {
   }
 
   /** Returns all of it, for a screen reader or where nothing else says which year it is. */
-  String full(JournalPeriod period) {
+  public String full(JournalPeriod period) {
     return switch (period.kind()) {
       case WEEK ->
           Stream.of(name(period), dates.ranges(period.first(), period.last()).getFirst())

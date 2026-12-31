@@ -7,9 +7,9 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import orgami.app.controls.TaskMark;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.EntryRow;
-import orgami.app.theme.Icon;
 
 /**
  * The mark of an entry among the lines of a day: the state of a task, round beside a time and
@@ -34,15 +34,13 @@ final class DayMark extends StackPane {
     boolean task = row.keyword().isPresent();
     done = task && row.done();
     canBeUnderWay = task && !done && round;
-    getStyleClass()
-        .addAll("day-mark", !task ? "day-mark-none" : round ? "day-mark-round" : "day-mark-box");
-    if (!task) {
+    if (task) {
+      TaskMark.draw(this, round, done);
+    } else {
+      getStyleClass().addAll("day-mark", "day-mark-none");
       Region dot = new Region();
       dot.getStyleClass().add("day-mark-dot");
       getChildren().add(dot);
-    } else if (done) {
-      getStyleClass().add("day-mark-done");
-      getChildren().add(Icon.CHECK.node());
     }
   }
 

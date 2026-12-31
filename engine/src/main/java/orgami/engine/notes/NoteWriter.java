@@ -317,6 +317,23 @@ public final class NoteWriter {
   }
 
   /**
+   * Returns the file of a note that is missing as it would be with it, to show what the note will
+   * have. Nothing is written.
+   *
+   * @param missing what {@link #daily} or {@link #periodic} gave with this index
+   */
+  public OrgFile with(DailyNote.Missing missing, WorkspaceIndex index) {
+    OrgFile before =
+        index
+            .file(missing.file())
+            .map(file -> file.outline().file())
+            .orElseGet(() -> read(missing.file(), ""));
+    return missing.operation().plan(situation(before)) instanceof Outcome.Planned(EditPlan plan)
+        ? read(missing.file(), plan.apply(before.document().source()).text().text())
+        : before;
+  }
+
+  /**
    * Returns the days that have a note, those of which {@link #daily} says where it is.
    *
    * @param last the last day that is looked at, with the first one
@@ -455,7 +472,8 @@ public final class NoteWriter {
    * Returns what adds a line to the note of a day, as a heading made by {@code notes.daily.entry}.
    * It is for the file of the note, which must be there or have a date tree.
    *
-   * <p>If {@code notes.daily.entry} begins with a keyword, the entry is a task. With {@code
+   * <p>If the text begins with a keyword and has more, the entry is a task in that state; else, if
+   * {@code notes.daily.entry} begins with one, it is a task in this state. With {@code
    * notes.daily.tasks = "schedule"} an open one is scheduled for the day of the note, as {@code
    * org-schedule} does (oracle {@code capture-then-schedule-*}).
    *
@@ -466,16 +484,20 @@ public final class NoteWriter {
     NotePreferences.Daily daily = preferences.notes().daily();
     String pattern = daily.entry().replaceFirst("^\\*+ +", "");
     int end = pattern.indexOf(' ');
-    // Only the pattern gives a keyword, not what the user types.
-    Optional<String> keyword =
+    Optional<String> ofPattern =
         Optional.of(pattern.substring(0, Math.max(0, end))).filter(keywords::contains);
+    String[] typed = text.strip().split("[ \t]+", 2);
+    Optional<String> ofText =
+        Optional.of(typed[0]).filter(word -> typed.length > 1 && keywords.contains(word));
+    String words = ofText.isPresent() ? typed[1] : text.strip();
+    Optional<String> keyword = ofText.or(() -> ofPattern);
     boolean scheduled =
         daily.tasks() == NotePreferences.DayTasks.SCHEDULE
             && keyword.filter(word -> !keywords.isDone(word)).isPresent();
     String title =
         Placeholders.fill(
-            keyword.isPresent() ? pattern.substring(end + 1) : pattern,
-            word -> word.equals("text") ? text.strip() : ofTemplate(word, day));
+            ofPattern.isPresent() ? pattern.substring(end + 1) : pattern,
+            word -> word.equals("text") ? words : ofTemplate(word, day));
     List<Property> properties =
         preferences.ids().ensure() == IdPreferences.Ensure.NEVER
             ? List.of()

@@ -91,6 +91,22 @@ public final class Passage {
     return entry == NO_ENTRY ? Optional.empty() : Optional.of(outline.entries().get(entry));
   }
 
+  /** The entries whose headlines are in the text, in order. */
+  List<EntryInfo> entries() {
+    List<EntryInfo> all = outline.entries();
+    return switch (extent) {
+      case SECTION, BEFORE_FIRST_HEADLINE -> List.of();
+      case WHOLE_FILE -> all;
+      case SUBTREE -> {
+        int end = entry + 1;
+        while (end < all.size() && all.get(end).entry().level() > all.get(entry).entry().level()) {
+          end++;
+        }
+        yield all.subList(entry + 1, end);
+      }
+    };
+  }
+
   private SourceText source() {
     return file().document().source();
   }

@@ -361,7 +361,7 @@ class UnderNoteTest {
     open();
     go(LocalDate.of(2027, 2, 10));
     awaitNames("The pond");
-    assertTrue(fx(() -> page().pane().instead().isPresent()), "the offer is there too");
+    assertTrue(fx(() -> page().pane().isDraft()), "the pale page is there too");
     assertFalse(files.root().resolve("days").toFile().exists(), "looking makes nothing");
   }
 

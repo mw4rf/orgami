@@ -1,5 +1,7 @@
 package orgami.app.journal;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Orientation;
@@ -18,9 +20,13 @@ final class PageHead extends Region {
   private final WritingBar bar;
   private PageRowNode node;
 
+  /** What a text that is not in the files yet will have above what is typed. */
+  private final List<PageRowNode> drafted = new ArrayList<>();
+
   PageHead(PageView view, WritingBar bar) {
     this.view = view;
     this.bar = bar;
+    getStyleClass().add("page-head");
     setCursor(Cursor.DEFAULT);
     for (ObservableValue<?> cause :
         new ObservableValue<?>[] {
@@ -28,6 +34,7 @@ final class PageHead extends Region {
           view.whereProperty(),
           view.whenProperty(),
           view.lineForTitleProperty(),
+          view.draftProperty(),
           view.editOfferedProperty()
         }) {
       cause.subscribe(this::make);
@@ -38,10 +45,18 @@ final class PageHead extends Region {
   private void make() {
     PageContent content = view.contentProperty().get();
     node = content == null ? null : new PageRowNode(view, content.title());
+    boolean draft = view.draftProperty().get();
+    pseudoClassStateChanged(PageView.DRAFT, draft);
+    drafted.clear();
     if (node == null) {
       getChildren().setAll(bar);
     } else {
+      if (draft) {
+        content.rows().forEach(row -> drafted.add(new PageRowNode(view, row)));
+        drafted.forEach(row -> row.setMouseTransparent(true));
+      }
       getChildren().setAll(node, bar);
+      getChildren().addAll(1, drafted);
     }
     requestLayout();
     if (getParent() != null) {
@@ -61,6 +76,14 @@ final class PageHead extends Region {
     }
   }
 
+  private List<PageRowNode> rows() {
+    List<PageRowNode> rows = new ArrayList<>(drafted);
+    if (node != null) {
+      rows.addFirst(node);
+    }
+    return rows;
+  }
+
   @Override
   public Orientation getContentBias() {
     return Orientation.HORIZONTAL;
@@ -71,14 +94,21 @@ final class PageHead extends Region {
     if (node == null) {
       return 0;
     }
-    node.applyCss();
-    return node.prefHeight(width);
+    double height = 0;
+    for (PageRowNode row : rows()) {
+      row.applyCss();
+      height += row.prefHeight(width);
+    }
+    return height;
   }
 
   @Override
   protected void layoutChildren() {
-    if (node != null) {
-      node.resizeRelocate(0, 0, getWidth(), getHeight());
+    double y = 0;
+    for (PageRowNode row : rows()) {
+      double high = drafted.isEmpty() ? getHeight() : row.prefHeight(getWidth());
+      row.resizeRelocate(0, y, getWidth(), high);
+      y += high;
     }
     bar.place(getWidth());
   }

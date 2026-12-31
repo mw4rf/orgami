@@ -305,36 +305,50 @@ final class PeriodLevel {
     changed.run();
   }
 
-  /** Shows the note of the period, or why there is none, in the place of the note of a day. */
-  void showNote() {
+  /** What a draft is of. */
+  private record Draft(NotePeriod kind, LocalDate day) {}
+
+  /**
+   * Shows the note of the period in the place of the note of a day, pale as long as there is none,
+   * or why there cannot be one.
+   *
+   * @param editor what it is written in, if it is written
+   */
+  void showNote(Optional<Node> editor) {
     JournalPeriod period = asked.period();
-    String kind = period.kind().word();
+    NotePeriod kind = period.kind();
+    SessionState state = asked.state();
     LocalDate day = period.dayOfNote();
-    switch (owner.note(period.kind(), day, asked.state())) {
-      case Note.There(PageSubject subject) -> pane.show(subject, asked.state());
-      case Note.Missing() -> {
-        Button create = new Button(messages.text("journal.note.create"));
-        create.getStyleClass().add("primary-button");
-        create.setAccessibleHelp(new PeriodWords(messages, asked.state().today()).full(period));
-        create.setOnAction(_ -> owner.createNote(period.kind(), day));
-        offer(period, messages.text("journal.period.none." + kind), "", create);
+    Note note = owner.note(kind, day, state);
+    if (editor.isPresent()) {
+      if (note instanceof Note.There(PageSubject subject)) {
+        pane.showEditor(subject, editor.get(), state);
+      } else {
+        pane.showEditor(editor.get(), state);
       }
-      case Note.Refused(String reason) -> offer(period, reason, "");
+      return;
+    }
+    switch (note) {
+      case Note.There(PageSubject subject) -> pane.show(subject, state);
+      case Note.Missing() ->
+          pane.showDraft(new Draft(kind, day), () -> owner.draft(kind, day, state), state);
+      case Note.Refused(String reason) -> say(period, reason, "");
       case Note.None() -> {
-        Button settings = new Button(messages.text("journal.period.settings"));
-        settings.getStyleClass().add("primary-button");
-        settings.setOnAction(_ -> owner.showSettings());
-        offer(
+        Button setting = new Button(messages.text("journal.off.open"));
+        setting.getStyleClass().add("primary-button");
+        setting.setAccessibleHelp(messages.text("journal.off.help"));
+        setting.setOnAction(_ -> owner.showSetting(kind));
+        say(
             period,
-            messages.text("notes.off." + kind),
+            messages.text("journal.period.off." + kind.word()),
             messages.text("journal.period.off"),
-            settings);
+            setting);
       }
     }
   }
 
   /** The words that are there already stay, with the focus of their button. */
-  private void offer(JournalPeriod period, String text, String more, Node... actions) {
+  private void say(JournalPeriod period, String text, String more, Node... actions) {
     String key = period.kind() + " " + period.first() + "\n" + text;
     if (pane.instead().filter(node -> key.equals(node.getUserData())).isPresent()) {
       return;

@@ -1351,6 +1351,8 @@ inactive_timestamps = false         # org-agenda-include-inactive-timestamps
 
 As built (M14-T01):
 
+- A keyword of the file typed first in an entry, with text after it, is the keyword of
+  the entry and takes the place of that of the pattern `notes.daily.entry` (M14-T10).
 - `notes.daily.entry` does not take `{id}`. The names of `{EEEE}` and `{MMMM}` are written
   as within a sentence (in French without a capital).
 - In `done` and `linked` an unknown or repeated word is a warning and is left out, as in

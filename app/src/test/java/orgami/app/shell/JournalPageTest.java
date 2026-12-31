@@ -1017,12 +1017,14 @@ class JournalPageTest {
     type(KeyCode.RIGHT);
     awaitPage();
     assertEquals("", text(".status-file"));
-    Node button = fx(() -> page().pane().lookup(".button"));
+    HeadlessFx.waitUntil("draft", () -> page().pane().isDraft());
     Path created = files.root().resolve("days/2026-12-03.org");
     assertFalse(created.toFile().exists());
-    HeadlessFx.click(button);
+    HeadlessFx.run(page().pane()::focusPage);
+    write("Rain");
     awaitEditor();
-    assertTrue(created.toFile().exists());
+    HeadlessFx.waitUntil("created", () -> created.toFile().exists());
+    awaitText(created, "Rain");
     assertEquals("2026-12-03.org", text(".status-file"));
   }
 

@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.BiFunction;
+import java.util.function.Supplier;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Insets;
@@ -15,6 +16,9 @@ import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.command.Commands;
@@ -131,6 +135,15 @@ public final class PagePane extends Region {
   /** Something below the links; null if there is none. */
   private Node below;
 
+  /** Something between the text and the links; null if there is none. */
+  private Region after;
+
+  /** What the draft that is in sight or on its way is of; null without one. */
+  private Object draft;
+
+  /** Whether the page goes to its end once it is read. */
+  private boolean toEnd;
+
   /** Whether that is there without a page too, as under the offer to create one. */
   private boolean belowAll;
 
@@ -165,6 +178,16 @@ public final class PagePane extends Region {
             page.requestFocus();
           }
         });
+    page.addEventHandler(KeyEvent.KEY_PRESSED, this::pressed);
+    page.addEventHandler(KeyEvent.KEY_TYPED, this::typed);
+    addEventHandler(
+        MouseEvent.MOUSE_CLICKED,
+        event -> {
+          // The room under a draft is for its text too.
+          if (isDraft() && event.getTarget() == this && event.getButton() == MouseButton.PRIMARY) {
+            owner.request(new PageRequest.Write());
+          }
+        });
     getChildren().addAll(page, linked);
     showParts();
   }
@@ -185,6 +208,7 @@ public final class PagePane extends Region {
   public void prepareWriter() {
     if (writer != null) {
       writer.setPage(head);
+      writer.setMarksTasks(page.marksTasksProperty().get());
     }
   }
 
@@ -206,6 +230,21 @@ public final class PagePane extends Region {
     below = node;
     links.getChildren().add(node);
     node.visibleProperty().addListener((_, _, _) -> showParts());
+  }
+
+  /**
+   * Puts something under the last line of the text, read or written, which is there while it is
+   * visible. It gets the margins of the page as its padding.
+   */
+  void setAfter(Region node) {
+    after = node;
+    node.visibleProperty().addListener((_, _, _) -> showParts());
+    showParts();
+  }
+
+  /** Has the headings that have a state show the mark of a task, which marks them done, or not. */
+  void setMarksTasks(boolean value) {
+    page.marksTasksProperty().set(value);
   }
 
   /** Does the same for something that is also below what is in the place of the page. */
@@ -267,11 +306,123 @@ public final class PagePane extends Region {
       }
       return;
     }
+    draft = null;
     if (!asked.equals(Optional.of(subject))) {
       toReveal = OptionalInt.empty();
     }
     asked = Optional.of(subject);
     read(subject, now);
+  }
+
+  /**
+   * Shows a text that is not in the files yet as a page: pale, with a caret. Looking at it writes
+   * nothing. A click, Enter or a character that is typed asks the owner to {@link
+   * PageRequest.Write}.
+   *
+   * @param of the same for each state of the same draft
+   * @param content makes the page, in the background; nothing if the text is there meanwhile
+   */
+  void showDraft(Object of, Supplier<Optional<PageContent>> content, SessionState now) {
+    boolean same = of.equals(draft) && isAsOf(now);
+    if (instead != null) {
+      left = Optional.empty();
+      instead = null;
+      editor = false;
+      showParts();
+    }
+    if (same) {
+      return;
+    }
+    toReveal = OptionalInt.empty();
+    asked = Optional.empty();
+    draft = of;
+    state = now;
+    busy = true;
+    listing.cancel();
+    shown.set(Optional.empty());
+    showLinks(LinkedFrom.NONE);
+    tellOfLinks();
+    reading.submit(
+        content::get,
+        found -> {
+          busy = false;
+          failed = false;
+          if (found.isEmpty()) {
+            clear();
+            return;
+          }
+          page.whereProperty().set(home.stream().toList());
+          page.boxesDisabledProperty().set(true);
+          page.editOfferedProperty().set(true);
+          page.textWidthProperty().set(now.preferences().ui().page().textWidth());
+          page.draftProperty().set(true);
+          page.setContent(found.get());
+          showParts();
+          takeKeyboard();
+        },
+        failure -> {
+          busy = false;
+          failed = true;
+          // The message of an exception may hold a text of a file.
+          LOG.error("A draft could not be made: {0}", LogValue.type(failure));
+          clear();
+        });
+  }
+
+  /** Whether what is in sight, or written in its place, is not in the files yet. */
+  public boolean isDraft() {
+    return draft != null;
+  }
+
+  /**
+   * Does as {@link #showEditor(Node, SessionState)} for a text of which it is known where it is: a
+   * draft that has been written is a page from then on.
+   */
+  void showEditor(PageSubject subject, Node node, SessionState now) {
+    if (isDraft()) {
+      draft = null;
+      // The editor has the lines of the draft now; the title stays until the page is read.
+      page.draftProperty().set(false);
+      asked = Optional.of(subject);
+      state = null;
+    }
+    showEditor(node, now);
+  }
+
+  /** A key that only begins a character is for the editor: the page cannot compose it. */
+  private void pressed(KeyEvent event) {
+    if (isDraft() && event.getCode().name().startsWith("DEAD_")) {
+      owner.request(new PageRequest.Write());
+    }
+  }
+
+  private void typed(KeyEvent event) {
+    String text = event.getCharacter();
+    // As in the editor: Control and Alt together write a character on some keyboards.
+    boolean command = event.isMetaDown() || event.isControlDown() && !event.isAltDown();
+    boolean printable = !text.isEmpty() && text.charAt(0) >= ' ' && text.charAt(0) != 0x7f;
+    if (!isDraft() || writer == null || command || !printable) {
+      return;
+    }
+    event.consume();
+    owner.request(new PageRequest.Write());
+    // A space alone is no text: it only opens the page.
+    if (isEditor() && !text.isBlank()) {
+      writer.type(event);
+    }
+  }
+
+  private void takeKeyboard() {
+    if (awaited && instead == null) {
+      awaited = false;
+      page.requestFocus();
+    }
+  }
+
+  /** Scrolls the page to its end, at once or as soon as it is read. */
+  void showEnd() {
+    toEnd = busy;
+    page.showEnd();
   }
 
   private void read(PageSubject subject, SessionState now) {
@@ -309,6 +460,7 @@ public final class PagePane extends Region {
     page.boxesDisabledProperty().set(!read.writable());
     page.editOfferedProperty().set(read.writable());
     page.textWidthProperty().set(state.preferences().ui().page().textWidth());
+    page.draftProperty().set(false);
     page.foldAtStart(read.page());
     page.setContent(read.page());
     shown.set(Optional.of(read.subject()));
@@ -322,10 +474,11 @@ public final class PagePane extends Region {
       standAgain(!other);
     }
     goToWanted();
-    if (awaited && instead == null) {
-      awaited = false;
-      page.requestFocus();
+    if (toEnd) {
+      toEnd = false;
+      page.showEnd();
     }
+    takeKeyboard();
   }
 
   /**
@@ -370,6 +523,7 @@ public final class PagePane extends Region {
   }
 
   private void clear() {
+    page.draftProperty().set(false);
     toReveal = OptionalInt.empty();
     page.setContent(null);
     shown.set(Optional.empty());
@@ -469,6 +623,8 @@ public final class PagePane extends Region {
 
   private void forget() {
     awaited = false;
+    draft = null;
+    toEnd = false;
     toReveal = OptionalInt.empty();
     reading.cancel();
     listing.cancel();
@@ -502,7 +658,13 @@ public final class PagePane extends Region {
                 && below.isVisible()
                 && (belowAll && !there || isPage && page.contentProperty().get() != null));
     List<Node> all = new ArrayList<>(List.of(page, linked));
-    if (!there) {
+    if (after != null) {
+      // The order in which the keyboard goes through them.
+      all.add(1, after);
+      if (!there) {
+        all.add(1, instead);
+      }
+    } else if (!there) {
       all.add(instead);
     }
     if (!getChildren().equals(all)) {
@@ -628,6 +790,15 @@ public final class PagePane extends Region {
     (button == null ? instead : button).requestFocus();
   }
 
+  /** Gives the keyboard to the text, read or written. */
+  void focusText() {
+    if (isEditor() && writer != null) {
+      writer.requestFocus();
+    } else {
+      focusPage();
+    }
+  }
+
   // --- Layout ----------------------------------------------------------------
 
   @Override
@@ -636,18 +807,23 @@ public final class PagePane extends Region {
     double top = snappedTopInset();
     double width = Math.max(0, getWidth() - left - snappedRightInset());
     double height = Math.max(0, getHeight() - top - snappedBottomInset());
-    if (instead != null && !linked.isVisible()) {
+    double added = isAfter() ? Math.ceil(after.prefHeight(width)) : 0;
+    if (instead != null && !linked.isVisible() && added == 0) {
       instead.resizeRelocate(left, top, width, height);
       return;
     }
     Node text = instead == null ? page : instead;
     double wanted = Math.ceil(text.prefHeight(width));
     align(width);
+    height = Math.max(0, height - added);
     double below = linked.isVisible() ? Math.ceil(beside.prefHeight(width)) : 0;
     double room = Math.min(below, Math.max(Math.floor(height * LINKS_SHARE), height - wanted));
     double high = Math.min(wanted, height - room);
     text.resizeRelocate(left, top, width, high);
-    linked.resizeRelocate(left, top + high, width, room);
+    if (added > 0) {
+      after.resizeRelocate(left, top + high, width, added);
+    }
+    linked.resizeRelocate(left, top + high + added, width, room);
     if (instead == null) {
       goToWanted();
     }
@@ -658,6 +834,13 @@ public final class PagePane extends Region {
     if (beside.getPadding().getLeft() != side) {
       beside.setPadding(new Insets(0, side, 0, side));
     }
+    if (after != null && after.getPadding().getLeft() != side) {
+      after.setPadding(new Insets(0, side, 0, side));
+    }
+  }
+
+  private boolean isAfter() {
+    return after != null && after.isVisible();
   }
 
   @Override
