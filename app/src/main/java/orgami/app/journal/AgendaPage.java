@@ -170,7 +170,9 @@ public final class AgendaPage implements PaneHost {
     Optional<EntryInfo> entry = selectedEntries().stream().findFirst();
     if (entry.isPresent()) {
       when.setText(
-          Stream.of(name, calendar.selectedTime())
+          Stream.of(
+                  Character.toUpperCase(name.charAt(0)) + name.substring(1),
+                  calendar.selectedTime())
               .filter(part -> !part.isEmpty())
               .collect(Collectors.joining(", ")));
       pane.show(new PageSubject.OfEntry(entry.get()), state);
