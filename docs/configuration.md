@@ -673,7 +673,7 @@ Without a rule there are none.
 | `ui.journal.done` | list among `"closed"`, `"clock"`, `"state"` and `"note"`, `["closed", "clock", "state", "note"]` | What the part `"done"` lists of a day: what was closed, what was clocked, the changes of state, the notes of a logbook. `[]`: no such part |
 | `ui.journal.linked` | list among `"links"`, `"dates"` and `"mentions"`, `["links", "dates", "mentions"]` | What is listed under the note as linked to the day: the links to the note, the inactive dates of the day, what names the note without a link. `[]`: no such list |
 | `ui.journal.on_this_day` | true or false, `true` | List the notes of the same day of earlier years under the note |
-| `ui.journal.stream_order` | `"newest-first"` or `"oldest-first"`, `"newest-first"` | The order of the days when their notes are read in a row |
+| `ui.journal.stream_order` | `"newest-first"` or `"oldest-first"`, `"newest-first"` | The order of the days when their notes are read in a row, and of the notes that the search of the Journal finds |
 | `ui.journal.section[].name` | text, required | A part of your own in the day. It is not the word of a part of orgami, and no two have the same |
 | `ui.journal.section[].query` | a query, required | The entries that it lists |
 | `ui.journal.section[].on` | `"today"` or `"every-day"`, `"today"` | The days that have this part |

@@ -22,12 +22,15 @@ import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollBar;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.robot.Robot;
 import javafx.scene.text.Text;
 import javafx.stage.StageStyle;
@@ -454,6 +457,173 @@ class JournalHoursTest {
           return node.localToScene(node.getLayoutBounds());
         });
     assertTrue(fx(() -> grid().localToScene(grid().getLayoutBounds())).contains(bar));
+  }
+
+  private static Bounds inScene(Node node) {
+    return fx(() -> node.localToScene(node.getLayoutBounds()));
+  }
+
+  /** The hour whose line is at the top of the grid, which has the name of the hour over it. */
+  private double firstHour() {
+    double top = inScene(fx(() -> grid().lookup(".grid-viewport"))).getMinY();
+    double hour = at(grid(), 1).getY() - at(grid(), 0).getY();
+    return Math.ceil((top - at(grid(), 0).getY()) / hour);
+  }
+
+  /** At the whole hour before what comes first, now or an entry: no entry is cut by the top. */
+  @ParameterizedTest
+  @CsvSource({"09:15-10:00, 9", "09:00-09:45, 9", "11:10-12:00, 11", "12:20-13:00, 11"})
+  void todayOpensAtTheHourOfTheFirstEntryOrOfNow(String time, int hour) {
+    files.write(
+        "a.org",
+        "* TODO Mend the gate\nSCHEDULED: <2027-02-03 Wed "
+            + time
+            + ">\n* TODO Hand in the plans\nDEADLINE: <2027-02-03 Wed>\n"
+            + "* TODO Call the carpenter\nSCHEDULED: <2027-02-03 Wed 16:00-17:00>\n");
+    open("");
+    assertEquals(hour, firstHour());
+    double top = inScene(fx(() -> grid().lookup(".grid-viewport"))).getMinY();
+    assertTrue(inScene(chip(grid(), "Mend the gate")).getMinY() >= top, "the entry is whole");
+  }
+
+  private ScrollPane lines() {
+    return fx(() -> (ScrollPane) page().lookup(".day-column-scroll"));
+  }
+
+  private void assertHeadInSight(String when) {
+    Bounds head =
+        inScene(
+            fx(() ->
+                page().lookupAll(".day-part-head").stream()
+                    .filter(node -> node.getAccessibleText().contains("Schedule"))
+                    .findFirst()
+                    .orElseThrow()));
+    Bounds lines = inScene(lines());
+    assertTrue(
+        head.getMinY() >= lines.getMinY() - 1 && head.getMaxY() <= lines.getMaxY() + 1,
+        when + ": " + head + " in " + lines);
+  }
+
+  private void resize(double width, double height) {
+    HeadlessFx.run(() -> {
+      window.stage().setWidth(width);
+      window.stage().setHeight(height);
+    });
+    awaitPage();
+  }
+
+  /** The hours come with the head of their part; then the user scrolls as he likes. */
+  @Test
+  void theHoursComeWithTheHeadOfTheirPart() {
+    parts = "parts = [\"to-do\", \"schedule\", \"under-way\", \"done\"]\n";
+    StringBuilder many = new StringBuilder(YARD);
+    for (int day = 3; day <= 4; day++) {
+      for (int i = 0; i < 12; i++) {
+        many.append("* TODO Row ").append(i).append("\nSCHEDULED: <2027-02-0");
+        many.append(day).append(day == 3 ? " Wed>\n" : " Thu>\n");
+      }
+    }
+    many.append("* TODO Lock the door\nSCHEDULED: <2027-02-04 Thu 19:00-19:30>\n");
+    files.write("a.org", many.toString());
+    open(1000, "", WindowState.DEFAULT);
+    resize(1000, 700);
+    // With another line selected, far from there.
+    HeadlessFx.click(scene, () -> line("Row 1"));
+    awaitPage();
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    awaitPage();
+    assertHeadInSight("shown");
+
+    HeadlessFx.click(scene, () -> chip(grid(), "Mend the gate"));
+    awaitPage();
+    HeadlessFx.run(() -> page().focusLines());
+    HeadlessFx.run(() -> lines().setVvalue(0));
+    HeadlessFx.awaitLayout(scene);
+    files.write("b.org", "* TODO Oil the hinges\nSCHEDULED: <2027-02-03 Wed>\n");
+    session.refresh();
+    HeadlessFx.waitUntil(
+        "refreshed",
+        () ->
+            fx(() ->
+                page().lookupAll(".journal-row-title").stream()
+                    .anyMatch(node -> ((Text) node).getText().equals("Oil the hinges"))));
+    awaitPage();
+    assertEquals(0, fx(() -> lines().getVvalue()), "a refresh does not scroll");
+
+    HeadlessFx.run(() -> page().days().requestFocus());
+    type(KeyCode.RIGHT);
+    awaitPage();
+    assertEquals(JournalDays.TODAY.plusDays(1), fx(() -> page().day().orElseThrow().day()));
+    assertTrue(showsHours());
+    assertHeadInSight("another day");
+  }
+
+  private void wheel(double delta) {
+    Point2D at = centre(grid());
+    HeadlessFx.run(() ->
+        Event.fireEvent(
+            grid().lookup(".grid-viewport"),
+            new ScrollEvent(
+                ScrollEvent.SCROLL,
+                at.getX(),
+                at.getY(),
+                at.getX(),
+                at.getY(),
+                false,
+                false,
+                false,
+                false,
+                false,
+                false,
+                0,
+                delta,
+                0,
+                delta,
+                ScrollEvent.HorizontalTextScrollUnits.NONE,
+                0,
+                ScrollEvent.VerticalTextScrollUnits.NONE,
+                0,
+                0,
+                new PickResult(grid(), at.getX(), at.getY()))));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  private double hoursAt() {
+    return fx(() ->
+        grid().lookupAll(".scroll-bar").stream()
+            .map(ScrollBar.class::cast)
+            .mapToDouble(bar -> bar.getValue() / bar.getMax())
+            .findFirst()
+            .orElseThrow());
+  }
+
+  /** The wheel is for the hours as long as they can go on, then for the lines around them. */
+  @Test
+  void theWheelScrollsTheHoursThenTheLines() {
+    JournalDays.write(files);
+    open("");
+    resize(1000, 700);
+    double lines = fx(() -> lines().getVvalue());
+    double before = hoursAt();
+    wheel(-40);
+    assertTrue(hoursAt() > before, "down");
+    for (int i = 0; i < 60 && hoursAt() < 1; i++) {
+      assertEquals(lines, fx(() -> lines().getVvalue()), "the lines wait");
+      wheel(-120);
+    }
+    assertEquals(1, hoursAt());
+    assertEquals(lines, fx(() -> lines().getVvalue()), "what reaches the end is still theirs");
+    wheel(-60);
+    assertTrue(fx(() -> lines().getVvalue()) > lines, "the lines go on");
+
+    double low = fx(() -> lines().getVvalue());
+    for (int i = 0; i < 60 && hoursAt() > 0; i++) {
+      wheel(120);
+      assertEquals(low, fx(() -> lines().getVvalue()), "the lines wait");
+    }
+    assertEquals(0, hoursAt());
+    wheel(60);
+    assertTrue(fx(() -> lines().getVvalue()) < low, "the lines go back");
   }
 
   /** The hours are not there until the other day is made: the keyboard waits in the lines. */

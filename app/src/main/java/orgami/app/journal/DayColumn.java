@@ -164,6 +164,15 @@ final class DayColumn extends VBox {
   /** Schedule as hours, in the place of its lines while that is wanted. */
   private final DayHours hours;
 
+  /** Whether the hours have just come, and are to be in sight with the head of their part. */
+  private boolean hoursCame;
+
+  /** Whether they came with another day, and not to the day that was there. */
+  private boolean dayCame;
+
+  /** Whether they were there before the lines were made again, for the same day. */
+  private boolean hoursStay;
+
   /** Whether the next minute is waited for. */
   private boolean waiting;
 
@@ -205,7 +214,15 @@ final class DayColumn extends VBox {
             list.requestFocus();
           }
         });
-    scroll.viewportBoundsProperty().subscribe(view -> hours.setRoom(view.getHeight()));
+    scroll
+        .viewportBoundsProperty()
+        .subscribe(view -> {
+          hours.setRoom(view.getHeight());
+          if (hoursCame && view.getHeight() > 0) {
+            // They came before the lines had a height.
+            Platform.runLater(this::revealNewHours);
+          }
+        });
     VBox.setVgrow(scroll, Priority.ALWAYS);
     getChildren().addAll(top, rule(), scroll);
     placeHead();
@@ -292,6 +309,10 @@ final class DayColumn extends VBox {
     Node owner = getScene() == null ? null : getScene().getFocusOwner();
     keeper = owner != list && isInLines(owner) ? owner : null;
     showsFocus = keeper != null && keeper.isFocusVisible();
+    boolean had = day != null && hours.getParent() != null;
+    hoursStay = had && hours.isShown() && selected >= 0;
+    dayCame = day == null || dayCame && hoursCame;
+    hoursCame = hours.isShown() && (!had || hoursCame);
     day = value;
     selected = -1;
     SignWords words = new SignWords(messages, preferences, today);
@@ -466,7 +487,12 @@ final class DayColumn extends VBox {
    * @param open whether it is open
    */
   void select(OptionalInt wanted, boolean open) {
+    boolean came = day != null && hoursCame;
     mark(wanted, open);
+    hoursStay = false;
+    if (came) {
+      revealNewHours();
+    }
     giveBack();
   }
 
@@ -490,8 +516,9 @@ final class DayColumn extends VBox {
       place = inSight().indexOf(nodes.get(selected));
       DayLineNode node = nodes.get(selected);
       if (isInHours(node)) {
-        if (!hours.grid().isFocused()) {
-          reveal(hours);
+        // Where the user has scrolled to since they came is not left for them.
+        if (!hours.grid().isFocused() && !hoursStay) {
+          revealHours();
         }
         return;
       }
@@ -552,6 +579,33 @@ final class DayColumn extends VBox {
 
   private DayPartNode partOf(DayLineNode line) {
     return parts.stream().filter(part -> part.lines().contains(line)).findFirst().orElseThrow();
+  }
+
+  /** Has the hours in sight with the head of their part, once they are there and have a height. */
+  private void revealNewHours() {
+    if (hoursCame && scroll.getViewportBounds().getHeight() > 0) {
+      hoursCame = false;
+      if (hours.isShown()) {
+        revealHours();
+        if (dayCame && selected >= 0 && isLine(selected)) {
+          // Whoever goes to a line of another day wants to see it.
+          reveal(nodes.get(selected));
+        }
+      }
+    }
+  }
+
+  /** The head is what is in sight if there is no room for both. */
+  private void revealHours() {
+    parts.stream()
+        .filter(part -> isHours(part.part()))
+        .findFirst()
+        .ifPresent(part -> {
+          if (part.isOpen()) {
+            reveal(hours);
+          }
+          reveal(part.head());
+        });
   }
 
   /** Has a line, a head or something in them in sight. */

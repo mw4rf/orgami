@@ -42,10 +42,13 @@ import orgami.app.journal.PageRow.Title;
  */
 final class PageSkin extends SkinBase<PageView> {
   /** Under the last row. */
-  private static final double END = 24;
+  static final double END = 24;
 
   /** Where the text of a row starts: the left padding of {@code .page-row}. */
-  private static final double TEXT_LEFT = 28;
+  static final double TEXT_LEFT = 28;
+
+  /** The distance from a line of a paragraph to the next one, in units of the size of the text. */
+  private static final double LINE_HEIGHT = 1.55;
 
   /** What an arrow scrolls by when no part is near. */
   private static final double SCROLL = 48;
@@ -204,6 +207,16 @@ final class PageSkin extends SkinBase<PageView> {
 
   double sideOf(double width) {
     return Math.floor((width - column(width)) / 2);
+  }
+
+  /** The height of the title, with what is over and under it, and of some lines of text. */
+  double heightWithLines(int lines, double width) {
+    if (rows.isEmpty()) {
+      return 0;
+    }
+    unit.applyCss();
+    contentHeight(column(width));
+    return height(rows.getFirst()) + lines * LINE_HEIGHT * unit.getFont().getSize();
   }
 
   /** What is free under the last row: a draft has its caret there. */

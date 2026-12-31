@@ -289,6 +289,13 @@ public final class DateWords {
     return List.of(capital(messages.text("date.month", name, year(first))), capital(name));
   }
 
+  /** Returns the shortest form of a month that has its year, in two figures. */
+  public String shortestMonthWithYear(YearMonth month) {
+    LocalDate first = month.atDay(1);
+    return capital(
+        messages.text("date.month.shortest", shortMonth(first), twoDigits(first.getYear() % 100)));
+  }
+
   /** Returns the name of a day of the week alone, as a title. */
   public String dayName(LocalDate day) {
     return capital(messages.text("day." + day.getDayOfWeek().getValue()));

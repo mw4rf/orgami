@@ -348,7 +348,7 @@ public final class FoundPage {
     slot.cancel();
     query.stop();
     asked = null;
-    found = new FoundRows("", List.of(), List.of(), found.links());
+    found = FoundRows.none("", found.links());
     kind.set(SearchKind.valueOf(preferences.kind().name()));
     moved = false;
     opens = false;
@@ -383,7 +383,7 @@ public final class FoundPage {
     if (text.isBlank()) {
       asked = null;
       said = new FoundWords(messages, state);
-      found = new FoundRows("", List.of(), List.of(), found.links());
+      found = FoundRows.none("", found.links());
       busy = false;
       wrong = false;
       savable.set(false);

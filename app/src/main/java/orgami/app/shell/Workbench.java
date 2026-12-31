@@ -636,6 +636,7 @@ public final class Workbench {
                 suggestions.begunDays(),
                 suggestions.headings()));
     PeriodNotes periodNotes = new PeriodNotes(messages, this::openPeriodNote);
+    periodNotes.setInJournal(() -> window.hasTabs().get());
     this.dayNote =
         new DayNotePane(background, messages, notebook::openDay, notebook::addToDay, periodNotes);
     RowIntent.Handler handler = this::handle;
@@ -2433,6 +2434,8 @@ public final class Workbench {
       arrangeSearch();
       sidebarActions.namesChanged();
       backlinks.namesChanged();
+      dayNote.namesChanged();
+      calendarNote.namesChanged();
     }
     if (!wantsColumn() && column.node().isFocusWithin()) {
       // Before it is hidden, as when the user hides it: the keyboard would be nowhere.

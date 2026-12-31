@@ -147,6 +147,11 @@ public final class PageView extends Control {
     return getSkin() instanceof PageSkin skin ? skin.sideOf(width) : 0;
   }
 
+  /** The height of the title and of some lines of text under it; 0 without a page. */
+  double heightWithLines(int lines, double width) {
+    return getSkin() instanceof PageSkin skin ? skin.heightWithLines(lines, width) : 0;
+  }
+
   /** Whether the boxes are shown and cannot be checked, as in a preview or a read-only file. */
   public BooleanProperty boxesDisabledProperty() {
     return boxesDisabled;

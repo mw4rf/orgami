@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
@@ -582,6 +583,47 @@ class JournalAllTest {
     assertEquals(JournalLevel.ALL, fx(() -> page().level()));
   }
 
+  private List<String> namesOfMonths() {
+    return fx(() ->
+        page().lookupAll(".week-day-name").stream()
+            .map(node -> ((Labeled) node).getText())
+            .toList());
+  }
+
+  /** Two months of the same name are told apart where the years have no room. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "ENGLISH | Feb ’25,Feb ’26,Oct ’26,Nov ’26,Dec ’26,Jan,Feb | February 2026",
+        "FRENCH | Févr. 25,Févr. 26,Oct. 26,Nov. 26,Déc. 26,Janv.,Févr. | Février 2026",
+      })
+  void aMonthOfAnotherYearSaysItsYear(Language language, String names, String whole) {
+    messages = Messages.load(language);
+    for (String day :
+        List.of(
+            "2025-02-03",
+            "2026-02-03",
+            "2026-10-17",
+            "2026-11-08",
+            "2026-12-24",
+            "2027-01-12",
+            "2027-02-03")) {
+      note(day, "A line.");
+    }
+    openAll(FILES);
+    assertEquals(List.of(names.split(",")), namesOfMonths());
+    assertEquals(whole, months().get(1));
+    // The year of the month in sight is the one that goes without saying.
+    scrollTo(LocalDate.of(2026, 10, 17));
+    assertEquals(names.split(",")[1].replaceAll(" .*", ""), namesOfMonths().get(1));
+    assertTrue(namesOfMonths().getLast().contains("27"), namesOfMonths().toString());
+    HeadlessFx.run(() -> window.stage().setWidth(1400));
+    awaitPage();
+    assertEquals(whole, months().get(1));
+    assertTrue(namesOfMonths().get(1).endsWith(" 2026"), namesOfMonths().toString());
+  }
+
   @Test
   void theLevelIsChosenInTheRowAndSurvivesARestart() {
     writeNotes(true);
@@ -746,6 +788,44 @@ class JournalAllTest {
     awaitPage();
     assertEquals(JournalLevel.DAY, fx(() -> page().level()));
     assertEquals(TODAY.minusDays(1), fx(() -> page().day().orElseThrow().day()));
+  }
+
+  /** The days in the order in which they are read, then the periods, each note before its parts. */
+  @ParameterizedTest
+  @CsvSource({"'', false", "newest-first, false", "oldest-first, true"})
+  void theNotesThatAreFoundAreInTheOrderOfTheDays(String order, boolean oldest) {
+    note("2027-01-29", "The heron came.");
+    note("2027-02-03", "No heron.\n* Pond\nThe heron again.");
+    note("2026-12-24", "A heron on the ice.");
+    files.write("weeks/2026-W52.org", "#+title: Week 52\nThe week of the heron.\n");
+    files.write("weeks/2027-W05.org", "#+title: Week 5\nThe heron.\n");
+    files.write("months/2027-01.org", "#+title: January\nThe heron.\n");
+    open(
+        (order.isEmpty() ? "" : "[ui.journal]\nstream_order = \"" + order + "\"\n")
+            + FILES
+            + "[notes.weekly]\nmode = \"file\"\ndirectory = \"weeks\"\n"
+            + "file_name = \"{xxxx}-W{ww}.org\"\n"
+            + "[notes.monthly]\nmode = \"file\"\ndirectory = \"months\"\n",
+        1000,
+        WindowState.DEFAULT);
+    List<String> files = search("heron").stream().filter(name -> name.endsWith(".org")).toList();
+    assertEquals(
+        oldest
+            ? List.of(
+                "2026-12-24.org",
+                "2027-01-29.org",
+                "2027-02-03.org",
+                "2026-W52.org",
+                "2027-W05.org",
+                "2027-01.org")
+            : List.of(
+                "2027-02-03.org",
+                "2027-01-29.org",
+                "2026-12-24.org",
+                "2027-W05.org",
+                "2026-W52.org",
+                "2027-01.org"),
+        files);
   }
 
   /** Also where the weeks start on a day whose week has the note of the one before. */
