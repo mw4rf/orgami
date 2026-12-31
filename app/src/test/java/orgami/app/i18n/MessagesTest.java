@@ -38,6 +38,7 @@ import orgami.app.write.DateChanges;
 import orgami.engine.editing.lists.ListRefusal;
 import orgami.engine.editing.structure.Obstacle;
 import orgami.engine.editing.tables.TableRefusal;
+import orgami.engine.git.ConnectionCheck;
 import orgami.engine.links.Resolution;
 import orgami.engine.operations.Refusal;
 import orgami.engine.preferences.InterfacePreferences;
@@ -229,6 +230,10 @@ class MessagesTest {
     for (SyncStep step : SyncStep.values()) {
       assertCounts("sync.count." + name(step));
     }
+    assertExist("connection.item.", names(ConnectionCheck.Item.values()));
+    assertExist("connection.failure.", names(ConnectionCheck.Failure.values()));
+    assertExist("connection.help.", names(ConnectionCheck.Failure.values()));
+    assertExist("connection.state.", "holds", "fails", "not-reached");
     for (ReminderPreferences.Unit unit : ReminderPreferences.Unit.values()) {
       assertCounts("reminders.before." + name(unit));
     }

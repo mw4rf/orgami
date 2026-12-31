@@ -28,6 +28,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Export Report… | none | `export-report` |
 | Sync | none | `sync` |
 | Show Sync Log | none | `show-sync-log` |
+| Check the Connection | none | `check-connection` |
+| Create a Repository Here… | none | `create-repository` |
 | Export Calendar | none | `export-calendar` |
 | Preferences… | `Cmd-,` | `preferences` |
 | Close Window | `Cmd-W` | `close-window` |
@@ -176,8 +178,9 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Copy Diagnostics | none | `copy-diagnostics` |
 | About orgami | none | `about` |
 
-Some commands are there only while the preferences ask for them: Sync and Show Sync Log with
-`git.enabled = true`, Export Calendar with `ical.enabled = true`, Show System Events
+Some commands are there only while the preferences ask for them: Sync, Show Sync Log and
+Check the Connection with `git.enabled = true`, Create a Repository Here once that check has found the
+folder in no repository, Export Calendar with `ical.enabled = true`, Show System Events
 with `calendar.system_events = true`, Show Reminders with a reminder rule, the
 two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in
 the menu of the application; elsewhere it is **File > Exit**. The Edit menu also has Cut, Copy, Paste and Select All, with their usual

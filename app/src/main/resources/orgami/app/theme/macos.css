@@ -8,7 +8,8 @@
 .source-text,
 .page-run-code,
 .page-fixed,
-.sync-message {
+.sync-message,
+.connection-details {
     -fx-font-family: "Menlo";
 }
 

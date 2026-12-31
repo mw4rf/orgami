@@ -45,6 +45,7 @@ import orgami.app.session.WorkspaceContent.Places;
 import orgami.app.write.Outcome;
 import orgami.app.write.Writer;
 import orgami.engine.diagnostics.WorkspaceDiagnostics;
+import orgami.engine.git.GitEnvironment;
 import orgami.engine.ical.CalendarExport;
 import orgami.engine.ical.CalendarFile;
 import orgami.engine.index.FileIndex;
@@ -72,6 +73,8 @@ import orgami.engine.reminders.ReminderId;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.sync.CommitMessage;
+import orgami.engine.sync.NewRepository;
+import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncRequest;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.WorkspaceAgenda;
@@ -115,6 +118,10 @@ public final class Session implements AutoCloseable {
 
   /** How long a change of the preferences must last: an editor may write a file in two steps. */
   private static final Duration SETTLED = Duration.ofMillis(300);
+
+  /** Where git is found under some preferences. */
+  private record Git(
+      GitEnvironment.Source source, Optional<Path> executable, GitEnvironment environment) {}
 
   /** A workspace that is open, with what was made of its files. For the thread of the session. */
   private final class Opened {
@@ -253,7 +260,12 @@ public final class Session implements AutoCloseable {
 
   // For the thread of the session.
   private CompletionStage<?> toolkit = CompletableFuture.completedStage(null);
+  private final Connection connection = new Connection(this::post);
   private SessionState latest;
+
+  /** Where git is found; null before it was needed. */
+  private Git git;
+
   private Opened opened;
 
   /** Whether the preferences turned the wake-ups off when folders were opened last. */
@@ -356,6 +368,11 @@ public final class Session implements AutoCloseable {
     return synchronisation.stateProperty();
   }
 
+  /** Where the check of the connection is. To be read on the JavaFX Application Thread. */
+  public ReadOnlyObjectProperty<ConnectionState> connectionProperty() {
+    return connection.stateProperty();
+  }
+
   /** The reminders that are due. To be read on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<ReminderState> remindersProperty() {
     return due.getReadOnlyProperty();
@@ -413,7 +430,8 @@ public final class Session implements AutoCloseable {
 
   /**
    * Synchronises the repository of the preferences with its remote, if they turn that on and none
-   * runs. It is the only thing that ever starts git (DEC-036).
+   * runs. Besides it, only {@link #checkConnection} and {@link #createRepository} start git
+   * (DEC-036).
    */
   public void synchronise() {
     post(() -> {
@@ -433,19 +451,112 @@ public final class Session implements AutoCloseable {
       if (!repository.isAbsolute()) {
         synchronisation.refuse(SyncRecord.Reason.RELATIVE_PATH);
       } else {
-        synchronisation.start(
-            new SyncRequest(
-                repository,
-                wanted.pull(),
-                wanted.push(),
-                new CommitMessage(
-                    wanted.commitMessage(),
-                    () -> LocalDateTime.now(environment.writing().clock()),
-                    environment.hostName()),
-                opened.workspace.settings(),
-                opened.preferences.safety().dryRun()));
+        synchronisation.start(request(wanted, repository));
       }
     });
+  }
+
+  private SyncRequest request(GitPreferences wanted, Path repository) {
+    return new SyncRequest(
+        repository,
+        wanted.pull(),
+        wanted.push(),
+        new CommitMessage(
+            wanted.commitMessage(),
+            () -> LocalDateTime.now(environment.writing().clock()),
+            environment.hostName()),
+        opened.workspace.settings(),
+        opened.preferences.safety().dryRun());
+  }
+
+  /**
+   * Looks at what an exchange with the remote of the preferences needs, if they turn git on and no
+   * other check runs. It only reads. {@link #connectionProperty} has what it finds.
+   */
+  public void checkConnection() {
+    post(() -> {
+      GitPreferences wanted = latest.preferences().git();
+      if (!wanted.enabled() || latest.hasInvalidPreferences()) {
+        return;
+      }
+      GitEnvironment asked = gitEnvironment(wanted);
+      connection.check(
+          new Connection.Subject(
+              wanted,
+              environment.expanded(wanted.repository()),
+              opened == null || !opened.writes || opened.preferences.safety().dryRun()
+                  ? List.of()
+                  : opened.workspace.settings().roots(),
+              environment.git().runner(asked),
+              asked));
+    });
+  }
+
+  /**
+   * Makes a repository, with one commit of the files of the workspace, in the folder of the
+   * preferences; only if it is one of the workspace and in no repository. Only the user asks for
+   * it.
+   *
+   * @param done called on the JavaFX Application Thread with the end; with nothing if the
+   *     preferences do not allow a start, or if orgami made an error
+   */
+  public void createRepository(Consumer<Optional<NewRepository.Outcome>> done) {
+    Consumer<Optional<NewRepository.Outcome>> end =
+        outcome -> Platform.runLater(() -> done.accept(outcome));
+    boolean asked =
+        post(() -> {
+          if (opened == null
+              || opened.shown == null
+              || !opened.writes
+              || latest.hasInvalidPreferences()
+              || !opened.preferences.git().enabled()) {
+            end.accept(Optional.empty());
+            return;
+          }
+          GitPreferences wanted = opened.preferences.git();
+          Path folder = environment.expanded(wanted.repository());
+          if (!folder.isAbsolute()
+              || !Connection.isOneOf(folder, opened.workspace.settings().roots())) {
+            end.accept(
+                Optional.of(
+                    new NewRepository.Outcome.Failed(false, SyncFailure.OUTSIDE_WORKSPACE)));
+            return;
+          }
+          NewRepository maker = new NewRepository(environment.git().runner(gitEnvironment(wanted)));
+          SyncRequest request = request(wanted, folder);
+          boolean started =
+              synchronisation.instead(
+                  listener -> maker.make(request, listener),
+                  outcome -> {
+                    end.accept(outcome);
+                    // What the last check found is no longer so.
+                    checkConnection();
+                  });
+          if (!started) {
+            end.accept(
+                Optional.of(new NewRepository.Outcome.Failed(false, SyncFailure.ALREADY_RUNNING)));
+          }
+        });
+    if (!asked) {
+      end.accept(Optional.empty());
+    }
+  }
+
+  /** The same one as long as the preferences are, so that the shell is asked once. */
+  private GitEnvironment gitEnvironment(GitPreferences wanted) {
+    GitEnvironment.Source source =
+        switch (wanted.environment()) {
+          case SHELL -> GitEnvironment.Source.SHELL;
+          case INHERIT -> GitEnvironment.Source.INHERIT;
+        };
+    Optional<Path> executable =
+        wanted.executable().isEmpty()
+            ? Optional.empty()
+            : Optional.of(environment.expanded(wanted.executable()));
+    if (git == null || git.source() != source || !git.executable().equals(executable)) {
+      git = new Git(source, executable, new GitEnvironment(source, executable));
+    }
+    return git.environment();
   }
 
   /**
@@ -674,6 +785,7 @@ public final class Session implements AutoCloseable {
   public void close() {
     post(() -> {
       reminders.close();
+      connection.close();
       leave();
       CompletableFuture.allOf(released, synchronisation.close().toCompletableFuture())
           .whenComplete((_, _) -> {

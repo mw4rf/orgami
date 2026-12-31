@@ -25,6 +25,11 @@ public record SyncState(Optional<SyncStep> running, List<SyncRecord> records) {
     return new SyncState(Optional.of(step), records);
   }
 
+  /** After something else of git, which leaves no record here. */
+  SyncState idle() {
+    return new SyncState(Optional.empty(), records);
+  }
+
   SyncState after(SyncRecord record) {
     return new SyncState(
         Optional.empty(),
