@@ -860,6 +860,7 @@ public final class PastView {
     boolean any = !loader.versions().isEmpty();
     VersionWords words = words();
     String now = any ? messages.text("history.now.shown") : "";
+    bar.showName(wanted.flatMap(words::name).orElse(""));
     bar.showWhen(
         wanted.map(words::shortly).orElse(now),
         wanted.map(words::origin).orElse(now),

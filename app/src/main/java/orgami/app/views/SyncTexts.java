@@ -133,6 +133,11 @@ public final class SyncTexts {
 
   /** Returns how it ended, with the reason if it failed. */
   public String outcome(SyncRecord record) {
+    if (record.kind() == SyncRecord.Kind.MARKED) {
+      return record.isGood()
+          ? messages.text("mark.outcome.done")
+          : messages.text("mark.outcome.failed", reason(record));
+    }
     if (record.isGood() && record.kind() == SyncRecord.Kind.ASKED_WITHOUT_REMOTE) {
       return messages.text(
           record.end() instanceof SyncRecord.Ran(SyncResult result)

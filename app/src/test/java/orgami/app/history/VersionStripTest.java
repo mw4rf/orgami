@@ -9,7 +9,9 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
+import javafx.geometry.Insets;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -112,6 +114,50 @@ class VersionStripTest {
               .equals(
                   ((VersionStrip.Mark) other).getBackground().getFills().getFirst().getInsets()));
     });
+  }
+
+  private static Version named(Version version, String words) {
+    return new Version(
+        version.id(), version.instant(), version.origin(), Optional.of(words), Optional.empty());
+  }
+
+  /** Size and shape, so that it is told without its colour. */
+  @Test
+  void aVersionWithANameHasALargerMarkOfAnotherShapeAndItsWords() {
+    List<Version> all = new ArrayList<>(versions(4, Duration.ofHours(1)));
+    all.set(1, named(all.get(1), "Before the move"));
+    String longer = "All that was said of the herons in the long winter by the lake";
+    all.set(2, named(all.get(2), longer));
+    on(() -> strip.show(all, WORDS));
+
+    assertEquals(List.of("Before the move", longer), HeadlessFx.call(() -> strip.words()));
+    assertTrue(HeadlessFx.call(mark(1)::getAccessibleText).startsWith("Before the move · "));
+    VersionStrip.Mark plain = mark(0);
+    VersionStrip.Mark marked = mark(1);
+    VersionStrip.Mark next = mark(2);
+    HeadlessFx.run(() -> {
+      assertEquals(null, plain.getShape());
+      assertTrue(marked.getShape() != null);
+      assertTrue(height(marked) > height(plain));
+      // The words are between the mark and the next one, however long they are.
+      for (Node node : strip.lookupAll(".version-words")) {
+        assertTrue(node.getLayoutBounds().getWidth() <= 120);
+      }
+      assertTrue(plain.getLayoutX() - marked.getLayoutX() > 60);
+      assertTrue(marked.getLayoutX() - next.getLayoutX() <= 16 + 126);
+    });
+    // The one that is chosen keeps its shape, and is larger still.
+    double before = HeadlessFx.call(() -> height(marked));
+    on(() -> strip.select(1));
+    VersionStrip.Mark shown = mark(1);
+    assertTrue(HeadlessFx.call(() -> shown.getShape() != null && height(shown) > before));
+    on(() -> strip.select(0));
+    assertEquals(null, HeadlessFx.call(() -> strip.chosen().getShape()));
+  }
+
+  private static double height(VersionStrip.Mark mark) {
+    Insets insets = mark.getBackground().getFills().getFirst().getInsets();
+    return mark.getHeight() - insets.getTop() - insets.getBottom();
   }
 
   @Test

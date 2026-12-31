@@ -23,6 +23,7 @@ import orgami.engine.sync.SyncListener;
 import orgami.engine.sync.SyncLook;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.engine.sync.VersionName;
 import orgami.engine.sync.VersionRhythm;
 import orgami.engine.sync.VersionRhythm.Due;
 import orgami.store.Log;
@@ -248,6 +249,48 @@ final class Versions {
                       : SyncFailure.INTERRUPTED));
       case Place.Off _, Place.NotYet _ -> done.accept(GitSync.refused(SyncFailure.INTERRUPTED));
     }
+  }
+
+  /**
+   * Makes a version under words of the user. Nothing of the remote is asked for.
+   *
+   * @param done receives the end on this thread
+   */
+  void mark(VersionName name, Consumer<Marking> done) {
+    if (closed) {
+      return;
+    }
+    if (synchronisation.isBusy()) {
+      waiting.add(() -> mark(name, done));
+      return;
+    }
+    switch (place()) {
+      case Place.Off _, Place.NotYet _ -> done.accept(new Marking.NoGit());
+      case Place.Refused(SyncRecord.Reason reason) -> done.accept(new Marking.NotStarted(reason));
+      case Place.Open _ when known.conflict().isPresent() ->
+          done.accept(new Marking.ConflictWaits());
+      case Place.Open open ->
+          run(
+              open,
+              SyncRecord.Kind.MARKED,
+              Optional.of(SyncStep.STATUS),
+              turn -> {
+                turn.mark(name);
+                return SyncRecord.Kind.MARKED;
+              },
+              result -> done.accept(marking(result)));
+    }
+  }
+
+  private static Marking marking(Optional<SyncResult> result) {
+    if (result.isEmpty()) {
+      return new Marking.NotStarted(SyncRecord.Reason.DEFECT);
+    }
+    return result
+        .get()
+        .failure()
+        .<Marking>map(failed -> new Marking.Failed(failed.reason()))
+        .orElseGet(Marking.Marked::new);
   }
 
   /**

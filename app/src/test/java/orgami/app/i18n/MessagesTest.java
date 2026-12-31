@@ -227,6 +227,8 @@ class MessagesTest {
     assertExist("sync.not-started.", names(SyncRecord.Reason.values()));
     assertExist("sync.not-started.help.", names(SyncRecord.Reason.values()));
     assertExist("sync.step.", names(SyncStep.values()));
+    assertExist("mark.refused.", "empty", "looks-made");
+    assertCounts("mark.refused.too-long");
     for (SyncStep step : SyncStep.values()) {
       assertCounts("sync.count." + name(step));
     }

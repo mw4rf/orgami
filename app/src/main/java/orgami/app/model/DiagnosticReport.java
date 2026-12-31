@@ -82,7 +82,13 @@ public final class DiagnosticReport {
                   + result.failure().map(DiagnosticReport::describe).orElse("")
                   + result.lock().map(lock -> ", index.lock " + LogValue.code(lock)).orElse("");
         };
-    return (record.kind() == SyncRecord.Kind.BY_ITSELF ? "by itself, " : "")
+    String why =
+        switch (record.kind()) {
+          case ASKED, ASKED_WITHOUT_REMOTE -> "";
+          case MARKED -> "marked, ";
+          case BY_ITSELF -> "by itself, ";
+        };
+    return why
         + end
         + Stream.of(SyncStep.values())
             .filter(record.durations()::containsKey)

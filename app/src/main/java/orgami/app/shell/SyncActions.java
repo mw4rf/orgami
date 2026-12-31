@@ -137,7 +137,11 @@ final class SyncActions {
   }
 
   private static boolean isAskedInVain(SyncRecord record) {
-    return record.kind() != SyncRecord.Kind.BY_ITSELF && !record.isGood();
+    return switch (record.kind()) {
+      case ASKED, ASKED_WITHOUT_REMOTE -> !record.isGood();
+      // The first says it in its sheet, with the words that were typed.
+      case MARKED, BY_ITSELF -> false;
+    };
   }
 
   /** The user has read it, or asks for something else. */

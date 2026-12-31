@@ -45,6 +45,7 @@ final class MenuBars {
             List.of(
                 CommandId.SYNC,
                 CommandId.SHOW_SYNC_LOG,
+                CommandId.MARK_VERSION,
                 CommandId.RESOLVE_CONFLICT,
                 CommandId.CHECK_CONNECTION,
                 CommandId.CREATE_REPOSITORY,
@@ -159,6 +160,7 @@ final class MenuBars {
             List.of(CommandId.SHOW_DIAGNOSTICS, CommandId.SHOW_LAST_CHANGE, CommandId.SHOW_BACKUPS),
             List.of(
                 CommandId.SHOW_HISTORY,
+                CommandId.GO_TO_NAMED_VERSION,
                 CommandId.SHOW_CHANGES,
                 CommandId.SHOW_CHANGES_SINCE,
                 CommandId.NEXT_CHANGE,

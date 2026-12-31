@@ -80,7 +80,12 @@ class DiagnosticReportTest {
                             SyncStep.STATUS, Duration.ofMillis(10)),
                         new SyncRecord.Ran(failed)),
                     new SyncRecord(
-                        TIME, Map.of(), new SyncRecord.NotStarted(SyncRecord.Reason.DRY_RUN))),
+                        TIME, Map.of(), new SyncRecord.NotStarted(SyncRecord.Reason.DRY_RUN)),
+                    new SyncRecord(
+                        TIME,
+                        Map.of(),
+                        new SyncRecord.NotStarted(SyncRecord.Reason.DEFECT),
+                        SyncRecord.Kind.MARKED)),
                 List.of("a line", "another")));
 
     assertEquals(
@@ -112,6 +117,7 @@ class DiagnosticReportTest {
         [synchronisations]
         2026-12-02T10:00:00Z: FAILED at fetch: GIT_FAILED, exit code 128, index.lock REMOVED; status 10 ms; fetch 20 ms
         2026-12-02T10:00:00Z: not started DRY_RUN
+        2026-12-02T10:00:00Z: marked, not started DEFECT
 
         [log]
         a line

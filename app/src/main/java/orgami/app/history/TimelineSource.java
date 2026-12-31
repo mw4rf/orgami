@@ -62,7 +62,11 @@ public final class TimelineSource implements VersionSource {
           repository.isPresent() ? isMine(access.git().apply(directory)) : _ -> false;
       Timeline timeline =
           Timeline.of(
-              note, repository, access.vault(), new Timeline.Settings(isMine, preferences, clock));
+              note,
+              repository,
+              access.vault(),
+              new Timeline.Settings(
+                  isMine, Optional.of(access.names()::isNamed), preferences, clock));
       return new TimelineSource(repository, timeline, limit);
     } catch (GitException e) {
       repository.ifPresent(Repository::close);

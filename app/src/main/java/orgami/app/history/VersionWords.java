@@ -16,6 +16,8 @@ import orgami.orgcore.timestamp.ClockTime;
 
 /** Says versions in the language of the interface, as seen from a day. Immutable. */
 final class VersionWords {
+  private static final String SEPARATOR = " · ";
+
   private final Messages messages;
   private final ZoneId zone;
   private final DateWords dates;
@@ -74,19 +76,23 @@ final class VersionWords {
     };
   }
 
-  /** When it was made and where it comes from, for the line beside the versions. */
+  /**
+   * When it was made and where it comes from, for the line beside the versions. Its name has a
+   * place of its own.
+   */
   String shortly(Version version) {
-    return about(version, when(version));
+    return when(version) + SEPARATOR + origin(version);
   }
 
-  /** The same with the full date and time, for a tooltip and a screen reader. */
+  /** The same with its name and the full date and time, for a tooltip and a screen reader. */
   String whole(Version version) {
-    return about(version, exactly(version));
+    return Stream.concat(version.name().stream(), Stream.of(exactly(version), origin(version)))
+        .collect(Collectors.joining(SEPARATOR));
   }
 
-  private String about(Version version, String when) {
-    return Stream.concat(version.name().stream(), Stream.of(when, origin(version)))
-        .collect(Collectors.joining(" · "));
+  /** The words that somebody gave to it, as a quotation; empty if nobody did. */
+  Optional<String> name(Version version) {
+    return version.name().map(words -> messages.text("history.named", words));
   }
 
   /** That the note is as it was then, and cannot be changed. */
