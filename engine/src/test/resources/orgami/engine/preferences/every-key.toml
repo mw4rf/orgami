@@ -274,10 +274,29 @@ font_scale = 2
 menu_bar_item = false
 notifications = false
 global_capture_shortcut = "Cmd-Shift-N"
+start_page = "calendar"
+tabs = ["wiki", "journal"]
+header_views = ["week", "month"]
+status_items = ["file", "zoom"]
+focus_width = 900
+notices_seconds = 20
 
 [ui.sidebar]
 groups = ["notes", "views", "recent"]
 notes = "flat"
+show_counts = false
+recent_count = 20
+categories_order = "count"
+side = "right"
+month_marks = ["notes"]
+
+[ui.inspector]
+sections = ["tags", "state", "log"]
+show_source = true
+
+[ui.outline]
+show_text = true
+body_lines = 5
 
 [ui.strip]
 side = "left"

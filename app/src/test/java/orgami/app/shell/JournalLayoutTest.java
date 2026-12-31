@@ -422,7 +422,9 @@ class JournalLayoutTest {
     TestWorkspace.await(
         session, state -> state.preferences().ui().theme() == InterfacePreferences.Theme.DARK);
     assertEquals(Layout.PLANNER, session.stateProperty().get().preferences().ui().layout());
-    assertEquals(Arrangement.of(Layout.PLANNER, 1), fx(() -> window.arrangementProperty().get()));
+    assertEquals(
+        Arrangement.of(InterfacePreferences.DEFAULTS.with(Layout.PLANNER)),
+        fx(() -> window.arrangementProperty().get()));
   }
 
   // --- The search, the drawer ---------------------------------------------------------

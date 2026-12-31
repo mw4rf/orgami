@@ -44,6 +44,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.util.Duration;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
@@ -68,6 +69,7 @@ import orgami.app.session.SessionProblem;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.StatusItem;
 import orgami.engine.preferences.StripPreferences;
 
 /**
@@ -385,7 +387,7 @@ public final class MainWindow {
 
   /** Moves what the window has to where the layout wants it; the page is not made again. */
   private void arrange(InterfacePreferences preferences) {
-    Arrangement now = Arrangement.of(preferences.layout(), preferences.fontScale());
+    Arrangement now = Arrangement.of(preferences);
     boolean tabbed = now.head() == Arrangement.Head.TABS;
     if (tabbed != root.getStyleClass().contains(TABBED)) {
       if (tabbed) {
@@ -395,9 +397,13 @@ public final class MainWindow {
       }
       bar.accept(tabbed ? tabs : header);
     }
-    header.arrange(now);
+    header.arrange(now, preferences.headerViews());
+    pageHead.offer(preferences.headerViews());
+    tabs.showTabs(preferences.tabs().stream().map(Tab::of).toList());
     showPageHead(now);
+    status.setItems(preferences.statusItems());
     status.setPaged(tabbed);
+    banners.setReadingTime(Duration.seconds(preferences.noticesSeconds()));
     panes.setSidebarOnRight(now.sidebarEdge() == Arrangement.Edge.RIGHT);
     boolean narrow = now.frame() == Arrangement.Frame.STRIP;
     root.pseudoClassStateChanged(NARROW, narrow);
@@ -710,7 +716,12 @@ public final class MainWindow {
 
   /** Adds the state of something else than the files to the line under the panes. */
   void addStatus(Node state) {
-    status.add(state);
+    status.add(state, Optional.empty());
+  }
+
+  /** Adds the state of what the user may leave out of the line under the panes. */
+  void addStatus(Node state, StatusItem item) {
+    status.add(state, Optional.of(item));
   }
 
   public void showStatus(WindowStatus value) {

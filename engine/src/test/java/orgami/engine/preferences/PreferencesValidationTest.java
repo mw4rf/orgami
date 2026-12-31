@@ -81,6 +81,18 @@ emacs.lock_files = "x"              | 1:20: emacs.lock_files: expected "warn", "
 ui.sidebar.notes = "x"              | 1:20: ui.sidebar.notes: expected "tree" or "flat", found the text "x"
 ui.sidebar.groups = ["tags", "Tags"] | 1:30: ui.sidebar.groups[1]: expected "views", "pinned", "recent", "files", "notes", "categories" or "tags", found the text "Tags"
 ui.sidebar.groups = ["tags", "views", "tags"] | 1:39: ui.sidebar.groups[2]: the group "tags" is named twice
+ui.sidebar.categories_order = "x"   | 1:31: ui.sidebar.categories_order: expected "name" or "count", found the text "x"
+ui.sidebar.side = "x"               | 1:19: ui.sidebar.side: expected "layout", "left" or "right", found the text "x"
+ui.sidebar.recent_count = 51        | 1:27: ui.sidebar.recent_count: expected a whole number from 0 to 50, found 51
+ui.sidebar.show_counts = 1          | 1:26: ui.sidebar.show_counts: expected true or false, found 1
+ui.start_page = "x"                 | 1:17: ui.start_page: expected "layout", "last", "journal", "calendar" or "first-view", found the text "x"
+ui.tabs = []                        | 1:11: ui.tabs: expected at least one item
+ui.header_views = "day"             | 1:19: ui.header_views: expected an array, found the text "day"
+ui.focus_width = 399                | 1:18: ui.focus_width: expected a whole number from 400 to 2000, found 399
+ui.notices_seconds = 121            | 1:22: ui.notices_seconds: expected a whole number from 0 to 120, found 121
+ui.inspector.show_source = "x"      | 1:28: ui.inspector.show_source: expected true or false, found the text "x"
+ui.outline.show_text = "x"          | 1:24: ui.outline.show_text: expected true or false, found the text "x"
+ui.outline.body_lines = 0           | 1:25: ui.outline.body_lines: expected a whole number from 1 to 20, found 0
 ui.language = "x"                   | 1:15: ui.language: expected "system", "fr" or "en", found the text "x"
 ui.layout = "x"                     | 1:13: ui.layout: expected "journal", "panes", "focus", "planner" or "strip", found the text "x"
 ui.strip.side = "x"                 | 1:17: ui.strip.side: expected "right" or "left", found the text "x"
@@ -255,6 +267,11 @@ notes.daily.x = 1                   | 1:1: notes.daily.x: unknown key, ignored
 [[capture.template]]/name = "T"/target = { ask = true, x = 1 } | 3:24: capture.template[0].target.x: unknown key, ignored
 [[notes.kind]]/name = "V"/x = 1     | 3:1: notes.kind[0].x: unknown key, ignored
 refile.targets = [{ scope = "workspace", max_level = 1, x = 1 }] | 1:57: refile.targets[0].x: unknown key, ignored
+ui.tabs = ["wiki", "x", "wiki"]     | 1:20: ui.tabs[1]: expected "journal", "agenda" or "wiki", found the text "x", ignored; 1:25: ui.tabs[2]: "wiki" is in the list already, ignored
+ui.header_views = ["Day"]           | 1:20: ui.header_views[0]: expected "day", "week", "month", "year", "list" or "day-note", found the text "Day", ignored
+ui.status_items = ["safety"]        | 1:20: ui.status_items[0]: expected "file", "counts", "clock", "sync", "text-state" or "zoom", found the text "safety", ignored
+ui.sidebar.month_marks = [1]        | 1:27: ui.sidebar.month_marks[0]: expected "entries" or "notes", found 1, ignored
+ui.inspector.sections = ["title"]   | 1:26: ui.inspector.sections[0]: expected "state", "priority", "tags", "dates", "properties", "clock", "links", "log", "place" or "source", found the text "title", ignored
 todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has this keyword
 [todo.keyword]/TODO.key = "t"/DONE.key = "t" | 3:12: todo.keyword.DONE.key: already the selection key of "TODO"
 [[view]]/name = "V"/[[view.block]]/query = "q"/columns = ["K"] | 5:12: view[0].block[0].columns[0]: no such property is declared
@@ -282,6 +299,26 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
     assertEquals(
         List.of(),
         reader.read("[[notes.kind]]\nname = \"A\"\ndirectory = '" + directory + "'").problems());
+  }
+
+  /** What is known in a list of words applies without the rest, in the order of the file. */
+  @Test
+  void theOtherWordsOfAListApply() {
+    var ui =
+        reader
+            .read(
+                "[ui]\ntabs = [\"wiki\", \"x\", \"journal\", \"wiki\"]\n"
+                    + "header_views = []\nstatus_items = [\"x\"]\n")
+            .preferences()
+            .ui();
+    assertEquals(
+        List.of(InterfacePreferences.Tab.WIKI, InterfacePreferences.Tab.JOURNAL), ui.tabs());
+    assertEquals(List.of(), ui.headerViews());
+    assertEquals(List.of(), ui.statusItems());
+    // There is a tab at least.
+    assertEquals(
+        InterfacePreferences.DEFAULTS.tabs(),
+        reader.read("ui.tabs = [\"x\"]").preferences().ui().tabs());
   }
 
   /** What a kind does not say is as for the other notes, whose template is not refused here. */

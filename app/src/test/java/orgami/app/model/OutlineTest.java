@@ -60,7 +60,7 @@ class OutlineTest {
         SampleAgenda.outline(preferences, text),
         new ViewRows(preferences, messages, SampleAgenda.TODAY),
         messages,
-        bodies);
+        bodies ? 3 : 0);
   }
 
   private Outline outline(String text) {
@@ -302,8 +302,7 @@ class OutlineTest {
     for (int run = 0; run < 400; run++) {
       FileOutline file = SampleAgenda.outline(preferences, generated(random));
       Outline outline =
-          Outline.of(
-              file, new ViewRows(preferences, messages, SampleAgenda.TODAY), messages, false);
+          Outline.of(file, new ViewRows(preferences, messages, SampleAgenda.TODAY), messages, 0);
       String query = queries.get(random.nextInt(queries.size()));
       Set<EntryInfo> found = Collections.newSetFromMap(new IdentityHashMap<>());
       SampleAgenda.evaluate(SampleAgenda.view(query, NamedGroup.NONE), file)

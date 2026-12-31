@@ -10,14 +10,18 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import orgami.engine.preferences.SidebarPreferences;
 
 /**
  * The files that the user has pinned, in their order, and those opened last, the latest first. A
  * value; orgami keeps it in its own directory, never in an Org file. No file is twice in a list.
  */
 public record KeptPlaces(List<Place> pinned, List<Place> recent) {
-  /** How many files opened last are kept. */
+  /** How many files opened last are kept, unless more are wanted. */
   public static final int REMEMBERED = 10;
+
+  /** How many are kept at the very most. */
+  private static final int MOST = SidebarPreferences.MOST_RECENT;
 
   public static final KeptPlaces NONE = new KeptPlaces(List.of(), List.of());
 
@@ -63,7 +67,7 @@ public record KeptPlaces(List<Place> pinned, List<Place> recent) {
 
   public KeptPlaces {
     pinned = once(pinned.stream());
-    recent = once(recent.stream()).stream().limit(REMEMBERED).toList();
+    recent = once(recent.stream()).stream().limit(MOST).toList();
   }
 
   private static List<Place> once(Stream<Place> places) {
@@ -113,7 +117,19 @@ public record KeptPlaces(List<Place> pinned, List<Place> recent) {
 
   /** Puts a file that is opened before the others. */
   public KeptPlaces opened(Place place) {
-    return new KeptPlaces(pinned, Stream.concat(Stream.of(place), recent.stream()).toList());
+    return opened(place, REMEMBERED);
+  }
+
+  /**
+   * Puts a file that is opened before the others.
+   *
+   * @param shown how many of them the user has in sight; to have fewer in sight forgets none
+   */
+  public KeptPlaces opened(Place place, int shown) {
+    int kept = Math.max(recent.size(), Math.max(shown, REMEMBERED));
+    return new KeptPlaces(
+        pinned,
+        once(Stream.concat(Stream.of(place), recent.stream())).stream().limit(kept).toList());
   }
 
   // --- Files that change their place -----------------------------------------

@@ -53,6 +53,9 @@ final class AppearancePages {
   }
 
   private static Page layout() {
+    List<String> tabs = Field.words(InterfacePreferences.Tab.values());
+    List<String> views = Field.words(InterfacePreferences.HeaderView.values());
+    List<String> items = Field.words(InterfacePreferences.StatusItem.values());
     return Page.of(
         Category.APPEARANCE,
         "appearance/layout",
@@ -61,6 +64,12 @@ final class AppearancePages {
             Field.choice("ui.layout", "layout", InterfacePreferences.Layout.values(), UI.layout()),
             Field.choice(
                 "ui.density", "density", InterfacePreferences.Density.values(), UI.density())),
+        Block.of(
+            "parts",
+            Field.of("ui.tabs", new Field.Order("window-tabs", tabs), tabs),
+            Field.of("ui.header_views", new Field.Checks("header-views", views), views),
+            Field.of("ui.status_items", new Field.Checks("status-items", items), items),
+            Field.whole("ui.focus_width", UI.focusWidth())),
         Block.of(
             "strip",
             Field.choice(
@@ -91,6 +100,7 @@ final class AppearancePages {
 
   private static Page sidebar() {
     List<String> groups = Field.words(SidebarPreferences.Group.values());
+    List<String> marks = Field.words(SidebarPreferences.MonthMark.values());
     return Page.of(
         Category.APPEARANCE,
         "appearance/sidebar",
@@ -101,6 +111,21 @@ final class AppearancePages {
                 "ui.sidebar.notes",
                 "notes-layout",
                 SidebarPreferences.NotesLayout.values(),
-                UI.sidebar().notes())));
+                UI.sidebar().notes()),
+            Field.flag("ui.sidebar.show_counts", UI.sidebar().showCounts()),
+            Field.whole("ui.sidebar.recent_count", UI.sidebar().recentCount()),
+            Field.choice(
+                "ui.sidebar.categories_order",
+                "categories-order",
+                SidebarPreferences.CategoriesOrder.values(),
+                UI.sidebar().categoriesOrder()),
+            Field.of("ui.sidebar.month_marks", new Field.Checks("month-marks", marks), marks)),
+        Block.of(
+            "place",
+            Field.choice(
+                "ui.sidebar.side",
+                "sidebar-side",
+                SidebarPreferences.Side.values(),
+                UI.sidebar().side())));
   }
 }

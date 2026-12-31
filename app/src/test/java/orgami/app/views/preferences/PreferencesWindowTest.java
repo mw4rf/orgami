@@ -364,11 +364,12 @@ class PreferencesWindowTest {
       case FoldersEditor folders -> write(folders.text(), asText(value));
       case ChoiceEditor choice -> choose(choice, value);
       case ChecksEditor checks -> {
+        String set = value instanceof Boolean ? "" : setOf(path);
         for (CheckBox box : checks.boxes()) {
           boolean wanted =
               value instanceof Boolean flag
                   ? flag
-                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, word.toString()));
+                  : ((List<?>) value).stream().anyMatch(word -> isBoxOf(box, set, word.toString()));
           HeadlessFx.run(() -> {
             if (box.isSelected() != wanted) {
               box.fire();
@@ -421,9 +422,18 @@ class PreferencesWindowTest {
     }
   }
 
-  private static boolean isBoxOf(CheckBox box, String word) {
+  /** Returns the name of the texts of the boxes of a field. */
+  private static String setOf(PreferencePath path) {
+    return Catalog.settings(new Host(Place.MENU_BAR, OperatingSystem.MACOS)).stream()
+        .filter(setting -> setting.key().equals(path.toString()))
+        .map(setting -> ((Field.Checks) setting.field().orElseThrow().kind()).set())
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static boolean isBoxOf(CheckBox box, String set, String word) {
     return box.getText()
-        .equals(Messages.load(Language.ENGLISH).text("preferences.choice.log-mode." + word));
+        .equals(Messages.load(Language.ENGLISH).text("preferences.choice." + set + "." + word));
   }
 
   private static String asText(Object value) {

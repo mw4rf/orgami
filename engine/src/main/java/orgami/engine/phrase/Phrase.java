@@ -136,6 +136,8 @@ public record Phrase(Kind kind, List<Object> arguments) {
     PROPERTY_TWICE("the property {0} is declared twice"),
     PROGRAM_EXTENSION("{0} is the extension of programs or scripts, which orgami never opens"),
     GROUP_TWICE("the group {0} is named twice"),
+    WORD_TWICE("{0} is in the list already, ignored"),
+    EXPECTED_FOUND_IGNORED("expected {0}, found {1}, ignored"),
     NOTE_KIND_TWICE("the kind of notes {0} is declared twice"),
     NO_PLACE_FOR_FILE_ID(
         "with notes.file_id = true, the template needs a line above its first heading"),

@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.SidebarItem.Area;
@@ -43,6 +44,7 @@ import orgami.engine.notes.NoteTree;
 import orgami.engine.notes.Notes;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SidebarPreferences;
 import orgami.engine.preferences.SidebarPreferences.Group;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
@@ -157,7 +159,13 @@ public record SidebarModel(List<SidebarItem> sections) {
         case PINNED ->
             add(all, section, items(places.pinned(), SidebarItem.Pinned::new, state), messages);
         case RECENT ->
-            add(all, section, items(places.recent(), SidebarItem.Recent::new, state), messages);
+            add(
+                all,
+                section,
+                items(places.recent(), SidebarItem.Recent::new, state).stream()
+                    .limit(state.preferences().ui().sidebar().recentCount())
+                    .toList(),
+                messages);
         default -> sections.stream().filter(one -> one.key() == section).forEach(all::add);
       }
     }
@@ -185,8 +193,10 @@ public record SidebarModel(List<SidebarItem> sections) {
    * Returns the notes of this sidebar as the Wiki lists them: those that are pinned, those opened
    * last, then all of them as they are here. Other files that are pinned or were opened are left
    * out, and a note has its title everywhere.
+   *
+   * @param recentCount how many of those opened last there are at most
    */
-  public SidebarModel notes(KeptPlaces places, Messages messages) {
+  public SidebarModel notes(KeptPlaces places, int recentCount, Messages messages) {
     Map<Path, String> titles = new HashMap<>();
     Deque<SidebarItem> left = new ArrayDeque<>();
     sections.stream().filter(one -> one.key() == Section.NOTES).forEach(left::add);
@@ -200,7 +210,13 @@ public record SidebarModel(List<SidebarItem> sections) {
     }
     List<SidebarItem> all = new ArrayList<>();
     add(all, Section.PINNED, titled(places.pinned(), SidebarItem.Pinned::new, titles), messages);
-    add(all, Section.RECENT, titled(places.recent(), SidebarItem.Recent::new, titles), messages);
+    add(
+        all,
+        Section.RECENT,
+        titled(places.recent(), SidebarItem.Recent::new, titles).stream()
+            .limit(recentCount)
+            .toList(),
+        messages);
     all.addAll(notes);
     return new SidebarModel(all);
   }
@@ -294,6 +310,14 @@ public record SidebarModel(List<SidebarItem> sections) {
       Comparator.comparing(SidebarModel::plain, String.CASE_INSENSITIVE_ORDER)
           .thenComparing(Comparator.naturalOrder());
 
+  /** Returns the order of categories or tags; those with as many entries are by name. */
+  static Comparator<String> order(SidebarPreferences preferences, ToIntFunction<String> count) {
+    return switch (preferences.categoriesOrder()) {
+      case NAME -> BY_NAME;
+      case COUNT -> Comparator.comparingInt(count).reversed().thenComparing(BY_NAME);
+    };
+  }
+
   private static String plain(String name) {
     return Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
   }
@@ -302,27 +326,30 @@ public record SidebarModel(List<SidebarItem> sections) {
       SessionState state, FilesOnDisk disk, SidebarOrders orders, Messages messages) {
     private List<SidebarItem> views() {
       Preferences preferences = state.preferences();
+      boolean counted = preferences.ui().sidebar().showCounts();
       return Views.of(preferences).stream()
           .map(view ->
               new SidebarItem(
                   new View(view.name()),
                   ViewNames.of(view, preferences, messages),
-                  messages.whole(count(view, state)),
+                  counted ? messages.whole(count(view, state)) : "",
                   view.key()))
           .toList();
     }
 
+    /** The number at the end of a line, if the user wants them. */
+    private String number(int count) {
+      return state.preferences().ui().sidebar().showCounts() ? messages.whole(count) : "";
+    }
+
     /** The counts are those of the queries that the filters make. */
     private List<SidebarItem> categories() {
-      List<SidebarItem> items = new ArrayList<>();
-      state
-          .content()
-          .listed()
-          .counts(Facet.CATEGORY)
-          .forEach((name, count) ->
-              items.add(new SidebarItem(new Category(name), name, messages.whole(count))));
-      items.sort(Comparator.comparing(SidebarItem::label, BY_NAME));
-      return items;
+      Map<String, Integer> counts = new HashMap<>();
+      state.content().listed().counts(Facet.CATEGORY).forEach(counts::put);
+      return counts.keySet().stream()
+          .sorted(order(state.preferences().ui().sidebar(), counts::get))
+          .map(name -> new SidebarItem(new Category(name), name, number(counts.get(name))))
+          .toList();
     }
 
     /** The tags that entries have, under the groups that they belong to. */
@@ -361,7 +388,7 @@ public record SidebarModel(List<SidebarItem> sections) {
                       new SidebarItem(
                           new NotesOf(length),
                           messages.text("sidebar.notes." + length.name().toLowerCase(Locale.ROOT)),
-                          messages.whole(notes.size()),
+                          number(notes.size()),
                           false,
                           notes(notes))));
           if (tree.tops().size() == 1) {
@@ -385,11 +412,7 @@ public record SidebarModel(List<SidebarItem> sections) {
 
     private SidebarItem folder(NoteTree.Folder folder, String name, boolean openAtFirst) {
       return new SidebarItem(
-          new NoteFolder(folder.path()),
-          name,
-          messages.whole(folder.count()),
-          openAtFirst,
-          inside(folder));
+          new NoteFolder(folder.path()), name, number(folder.count()), openAtFirst, inside(folder));
     }
 
     private List<SidebarItem> inside(NoteTree.Folder folder) {
