@@ -90,29 +90,83 @@ final class DayJournalBuilder {
   private final Map<EntryInfo, DaySign.Running> running = new LinkedHashMap<>();
 
   DayJournalBuilder(Request request) {
+    this(request, items(request, request.day(), request.day()));
+  }
+
+  /**
+   * @param items those that {@link #items} gives for the day, also as a part of what it gives for
+   *     more days
+   */
+  DayJournalBuilder(Request request, List<AgendaItem> items) {
     this.request = request;
     this.journal = request.preferences().ui().journal();
     this.day = request.day();
     this.isToday = day.equals(request.today());
+    this.items = items;
+  }
+
+  /** Returns what the agenda lists on some days, with the records that a day may need. */
+  static List<AgendaItem> items(Request request, LocalDate first, LocalDate last) {
+    JournalPreferences journal = request.preferences().ui().journal();
     Set<LogRecordKind> log = EnumSet.of(LogRecordKind.CLOSED);
-    if (!isListed(NamedPart.DONE)) {
+    if (!journal.parts().contains(NamedPart.DONE)) {
       log.addAll(request.preferences().agenda().logMode());
     } else if (journal.done().contains(Done.STATE)) {
       log.add(LogRecordKind.STATE);
     }
-    this.items =
-        request.agenda().withLog(log).items(request.files(), day, day, request.today()).stream()
-            .filter(item -> request.filter().test(item.entry()))
-            .toList();
+    return request
+        .agenda()
+        .withLog(log)
+        .items(request.files(), first, last, request.today())
+        .stream()
+        .filter(item -> request.filter().test(item.entry()))
+        .toList();
   }
 
   DayJournal build() {
-    evaluate();
+    Answer answer = ask();
+    take(answer, answer.agenda());
     findRunning();
-    Set<EntryInfo> taken = entries(ofAgenda.getOrDefault(NamedPart.HABITS, List.of()));
     List<ClockLine> clocked = clocked();
+    List<DayPart> parts = parts(journal.parts(), clocked);
+    return new DayJournal(
+        day,
+        parts,
+        names(),
+        summary(parts, clocked.stream().mapToLong(line -> line.stretch().minutes()).sum()),
+        journal.parts(),
+        problems);
+  }
+
+  /** The head of a day: what {@link #build} gives as its names and its summary. */
+  record Head(List<DayName> names, Summary summary) {}
+
+  /**
+   * Makes the head of a day that is not today, without the lines of Done, which count for nothing
+   * in it.
+   *
+   * @param answer that of a builder for a day that is not today either: the queries of such days
+   *     are the same, and none of them depends on the day
+   * @param agenda the rows of the answer that are of this day or of no day
+   * @param minutes those clocked on the day
+   */
+  Head head(Answer answer, List<ViewResult.Row> agenda, long minutes) {
+    if (isToday) {
+      throw new IllegalStateException("today has clocks that run and queries of its own");
+    }
+    take(answer, agenda);
+    List<Part> counted = journal.parts().stream().filter(part -> part != NamedPart.DONE).toList();
+    return new Head(names(), summary(parts(counted, List.of()), minutes));
+  }
+
+  private List<DayName> names() {
+    return Stream.concat(holidays(), names.stream()).toList();
+  }
+
+  private List<DayPart> parts(List<Part> wanted, List<ClockLine> clocked) {
+    Set<EntryInfo> taken = entries(ofAgenda.getOrDefault(NamedPart.HABITS, List.of()));
     List<DayPart> parts = new ArrayList<>();
-    for (Part part : journal.parts()) {
+    for (Part part : wanted) {
       List<DayLine> lines = lines(part, clocked);
       if (part != NamedPart.DONE) {
         if (part != NamedPart.HABITS) {
@@ -132,13 +186,7 @@ final class DayJournalBuilder {
                     .toList()));
       }
     }
-    return new DayJournal(
-        day,
-        parts,
-        Stream.concat(holidays(), names.stream()).toList(),
-        summary(parts, clocked),
-        journal.parts(),
-        problems);
+    return parts;
   }
 
   private boolean isListed(Part part) {
@@ -162,8 +210,21 @@ final class DayJournalBuilder {
 
   // --- What the views find ----------------------------------------------------
 
+  /**
+   * What the views find.
+   *
+   * @param agenda the rows of the items of this builder
+   * @param found the rows of the queries that are asked on the day
+   */
+  record Answer(
+      List<ViewResult.Row> agenda,
+      Map<Part, List<ViewResult.Row>> found,
+      List<DayProblem> problems) {}
+
   /** Asks for the agenda and the queries in one view, which goes through the tags once. */
-  private void evaluate() {
+  Answer ask() {
+    Map<Part, List<ViewResult.Row>> found = new HashMap<>();
+    List<DayProblem> problems = new ArrayList<>();
     List<Part> asked = new ArrayList<>();
     List<ViewPreferences.Block> blocks = new ArrayList<>();
     blocks.add(block("", Optional.of(NamedSpan.DAY)));
@@ -190,7 +251,6 @@ final class DayJournalBuilder {
                 new ViewPreferences("", Optional.empty(), blocks),
                 request.files(),
                 request.today());
-    rows(result.blocks().getFirst()).forEach(this::add);
     for (int i = 0; i < asked.size(); i++) {
       Part part = asked.get(i);
       result.blocks().get(i + 1).problems().stream()
@@ -210,6 +270,13 @@ final class DayJournalBuilder {
           NamedPart.UNDER_WAY,
           (_, rows) -> rows.stream().filter(row -> !isDone(row.entry())).toList());
     }
+    return new Answer(rows(result.blocks().getFirst()).toList(), found, problems);
+  }
+
+  private void take(Answer answer, List<ViewResult.Row> agenda) {
+    agenda.forEach(this::add);
+    found.putAll(answer.found());
+    problems.addAll(answer.problems());
   }
 
   private static ViewPreferences.Block block(String query, Optional<NamedSpan> span) {
@@ -444,6 +511,11 @@ final class DayJournalBuilder {
   }
 
   private boolean isShown(EntryInfo entry) {
+    return isShown(request, entry);
+  }
+
+  /** Whether an entry counts for the clocks. */
+  static boolean isShown(Request request, EntryInfo entry) {
     return !entry.hidden() && request.filter().test(entry);
   }
 
@@ -600,7 +672,7 @@ final class DayJournalBuilder {
         .map(name -> new DayName(name, Optional.empty()));
   }
 
-  private Summary summary(List<DayPart> parts, List<ClockLine> clocked) {
+  private Summary summary(List<DayPart> parts, long clockedMinutes) {
     Set<EntryInfo> tasks = Collections.newSetFromMap(new IdentityHashMap<>());
     for (DayPart part : parts) {
       if (part.part() == NamedPart.SCHEDULE
@@ -621,7 +693,7 @@ final class DayJournalBuilder {
     return new Summary(
         (int) tasks.stream().filter(DayJournalBuilder::isDone).count(),
         tasks.size(),
-        clocked.stream().mapToLong(line -> line.stretch().minutes()).sum());
+        clockedMinutes);
   }
 
   /** Whether an item makes its entry one of the tasks of the day, in whichever part it is. */
