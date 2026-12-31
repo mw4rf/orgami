@@ -454,6 +454,22 @@ and the one above disagree, this one holds.
   or the pencil goes to that day with the caret at that place. Days are read from the
   files as they come in sight. The search page has one more kind, Journal: the notes of
   days and periods only.
+  As built (M14-T17): All (`journal.DayStream`) has every day with a note, and today
+  without one, strictly in the order of the dates, newest or oldest first
+  (`ui.journal.stream_order`); each has its date, its count (`DaySummary`) and its note
+  to be read. Boxes and links work in place; a text is written on the page of its day (a
+  click on a date goes to the day; Enter on a date, and the pencil, write at the end of
+  the note). One flat virtual list of lines: with 2,000 notes 98 nodes are alive at
+  most, and a frame of scrolling takes under 2 ms at p95. The row has the months with
+  notes (`journal.MonthCells`), Previous and Next go by such a month, Today scrolls to
+  today. Tab walks what is in sight, then leaves; Control-Tab leaves at once. The level
+  is kept for the window (`[journal] level` in `state.toml`, written once chosen). Back
+  and Forward keep the level with the date: in All, scrolling moves the current place,
+  and going to a day is a step. The search kind Journal (`SearchKind.JOURNAL`, the
+  command Search the Journal, `search-journal`) covers the notes of days and periods
+  wherever they are, date trees and areas out of the agenda included; a result of a day
+  opens the level Day on it, one of a period the note of the period. Images in the
+  text are not drawn in the days, as in no page that is read.
 - **Narrow window**: under 40 times the size of the text the column goes above the note,
   its parts folded but Schedule and To do.
 - The other layouts keep their day page as it is. The band of the month and the panel of
