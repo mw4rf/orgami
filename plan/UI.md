@@ -445,6 +445,15 @@ and the one above disagree, this one holds.
   `add-to-daily-note`: in the Journal it puts the keyboard in the field for the day
   shown, elsewhere it opens the sheet for today. Under the field come the lists of
   M14-T12, on a day without a note too.
+  As built (M14-T20, the finishing touches): the note keeps its title and eight lines,
+  or all of it, before the lists under it; these yield down to their head and first
+  row, and take at most 34 %. A hairline above the field says that text is hidden. The
+  hours open at the whole hour before the first entry, or before now if that is earlier
+  today; when they come, the head of Schedule is in sight; the wheel scrolls them, then
+  the column. In All, a month of another year than the month in sight says its year.
+  Under the search kind Journal the days are in `ui.journal.stream_order`, then the
+  weeks, months and years. In the Journal layout the period links of the calendar are
+  named for where they lead.
   As built (M14-T11): the list is under the caret and the text keeps the keyboard; Up,
   Down, Enter, Tab and Escape are the list's while it is open; there is none in a block,
   in code, in a comment, in a property drawer or in a link that is complete. A day in
