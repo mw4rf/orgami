@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.testing.SampleAgenda;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.DatePreferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
@@ -183,5 +184,14 @@ class DateWordsTest {
   })
   void thePastDaysAreCountedUpToTheNumberAskedFor(int most, LocalDate day, String expected) {
     assertEquals(expected, asked(Language.ENGLISH, "past_days_counted = " + most).relative(day));
+  }
+
+  /** The names that a template of a note writes: as within a sentence, in each language. */
+  @Test
+  void theNamesForTheTemplatesOfNotes() {
+    assertEquals(DateNames.ENGLISH, DateWords.names(Messages.load(Language.ENGLISH)));
+    DateNames names = DateWords.names(Messages.load(Language.FRENCH));
+    assertEquals("mercredi", names.days().get(2));
+    assertEquals("décembre", names.months().getLast());
   }
 }

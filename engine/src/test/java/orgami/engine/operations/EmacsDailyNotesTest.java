@@ -21,6 +21,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.notes.DailyNote;
 import orgami.engine.notes.NewNote;
 import orgami.engine.notes.NoteWriter;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.PreferencesResult;
@@ -54,7 +55,7 @@ class EmacsDailyNotesTest {
   }
 
   private static NoteWriter writer(Preferences preferences) {
-    return new NoteWriter(preferences, () -> ID, NOW);
+    return new NoteWriter(preferences, () -> ID, NOW, DateNames.ENGLISH);
   }
 
   private static DailyNote daily(Preferences preferences, WorkspaceIndex index) {
@@ -152,7 +153,9 @@ class EmacsDailyNotesTest {
     // The day of the note counts, not that of the computer.
     LocalDateTime later = LocalDateTime.of(2024, 3, 20, 9, 5);
     String text = one.files().get("target.org");
-    var operation = new NoteWriter(preferences, () -> ID, later).entry("Water the ferns", day);
+    var operation =
+        new NoteWriter(preferences, () -> ID, later, DateNames.ENGLISH)
+            .entry("Water the ferns", day);
     var result = Harness.run(operation, Harness.file(preferences, text), -1, preferences, later);
     assertEquals(
         one.expectedFiles("org-defaults").get("target.org"),

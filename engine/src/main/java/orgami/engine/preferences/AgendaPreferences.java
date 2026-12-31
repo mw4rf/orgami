@@ -27,6 +27,8 @@ import orgami.orgcore.diary.DateOrder;
  * @param timeInHeadline as {@code org-agenda-search-headline-for-time}: whether a time in the title
  *     counts for a date without one. A line of the diary has its time in its text, which then does
  *     not count either
+ * @param inactiveTimestamps as {@code org-agenda-include-inactive-timestamps}: whether a day has
+ *     the entries with an inactive timestamp of that day
  * @param dayStartHour first hour shown, 0 to 23
  * @param dayEndHour last hour shown, after {@code dayStartHour}, at most 24
  * @param defaultEventMinutes displayed length of a time without range
@@ -54,6 +56,7 @@ public record AgendaPreferences(
     WarningIfScheduled warningIfScheduled,
     boolean untimedLast,
     boolean timeInHeadline,
+    boolean inactiveTimestamps,
     DayOfWeek weekStart,
     Span defaultSpan,
     int dayStartHour,
@@ -83,6 +86,7 @@ public record AgendaPreferences(
           NamedWarning.FULL,
           true,
           true,
+          false,
           DayOfWeek.MONDAY,
           NamedSpan.WEEK,
           7,
@@ -140,6 +144,7 @@ public record AgendaPreferences(
         warningIfScheduled,
         untimedLast,
         timeInHeadline,
+        inactiveTimestamps,
         weekStart,
         defaultSpan,
         dayStartHour,

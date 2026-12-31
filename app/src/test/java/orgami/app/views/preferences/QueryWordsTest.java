@@ -102,6 +102,8 @@ class QueryWordsTest {
           alerte = agenda.deadline_warning_days
           confidentialité = notifications.show_title
           note du jour = notes.daily.mode
+          humeur = notes.daily.properties
+          lecture continue = ui.journal.stream_order
           journal = notes.daily.mode
           rétroliens = ui.page.links_here
           pièces jointes = attach.directory
@@ -308,6 +310,9 @@ class QueryWordsTest {
           hamburger = ui.menu.form
           menu button = ui.menu.form
           daily note = notes.daily.mode
+          roll over = notes.daily.carry_over
+          mood = notes.daily.properties
+          anniversary = ui.journal.on_this_day
           journal = notes.daily.mode
           backlinks = ui.page.links_here
           links = ids.link_with_id

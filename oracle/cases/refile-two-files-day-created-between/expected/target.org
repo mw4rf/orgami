@@ -1,0 +1,22 @@
+#+title: Journal
+* 2024
+** 2024-02 February
+*** 2024-02-28 Wednesday
+**** One
+Text.
+*** 2024-02-29 Thursday
+
+**** TODO Walk                                                            :a:
+:PROPERTIES:
+:ID: x
+:END:
+Text.
+   Indented.
+***** TODO Child
+**** TODO [#A] Run
+- [ ] box
+
+** 2024-03 March
+*** 2024-03-01 Friday
+**** Later
+* Other

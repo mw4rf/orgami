@@ -1,6 +1,7 @@
 package orgami.app.journal;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -44,7 +45,9 @@ final class FoundPreview extends HBox {
   private final VBox links = new VBox();
   private Function<WorkspaceContent, Optional<Backlinks>> backlinks = _ -> Optional.empty();
   private BiConsumer<Path, Optional<EntryInfo>> onGo = (_, _) -> {};
+  private Consumer<Path> onFile = _ -> {};
   private BiConsumer<FoundRow, PageRequest.Follow> onFollow = (_, _) -> {};
+  private Consumer<LocalDate> onDay = _ -> {};
   private Consumer<FoundRow> onOpen = _ -> {};
   private BiConsumer<FoundRow, OptionalInt> onEdit = (_, _) -> {};
 
@@ -76,6 +79,7 @@ final class FoundPreview extends HBox {
       }
       switch (request) {
         case PageRequest.Follow follow -> onFollow.accept(row, follow);
+        case PageRequest.GoToDay(LocalDate day) -> onDay.accept(day);
         case PageRequest.Edit(int offset) -> onEdit.accept(row, OptionalInt.of(offset));
         case PageRequest.Write _ -> onEdit.accept(row, OptionalInt.empty());
         case PageRequest.Toggle _, PageRequest.Fold _ -> {}
@@ -98,8 +102,18 @@ final class FoundPreview extends HBox {
     onGo = action;
   }
 
+  /** Sets what goes to the file of the result. */
+  void setOnFile(Consumer<Path> action) {
+    onFile = action;
+  }
+
   void setOnFollow(BiConsumer<FoundRow, PageRequest.Follow> action) {
     onFollow = action;
+  }
+
+  /** Sets what goes to the day of a date of the text. */
+  void setOnDay(Consumer<LocalDate> action) {
+    onDay = action;
   }
 
   /** Sets what goes to the result itself, or to its file. */
@@ -153,8 +167,7 @@ final class FoundPreview extends HBox {
               .set(
                   List.of(
                       new Where(
-                          words.file(wanted),
-                          () -> onGo.accept(wanted.file().file().path(), Optional.empty())),
+                          words.file(wanted), () -> onFile.accept(wanted.file().file().path())),
                       new Where(name, () -> onOpen.accept(wanted))));
           page.textWidthProperty().set(of.preferences().ui().page().textWidth());
           page.editOfferedProperty().set(read.writable());

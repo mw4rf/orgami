@@ -38,6 +38,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
@@ -747,6 +748,29 @@ class FoundPageTest {
     Banner told = fx(() -> window.banners().banners().getFirst());
     assertEquals(List.of(), told.actions());
     assertEquals(messages.text("editor.link.no-note", "Hedge row"), told.title());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"Hedge day", "2027-02-03 Wed"})
+  void aLinkToADayAndADateOfThePreviewGoToTheJournal(String text) {
+    withPond();
+    files.write(
+        "ask.org", "* Quince tree\nAsk [[2027-02-03][Hedge day]], noted [2027-02-03 Wed].\n");
+    open(1000, 700);
+    write("quince");
+    awaitPreview();
+    HeadlessFx.click(
+        scene,
+        () ->
+            page().node().lookupAll(".found-preview .page-run").stream()
+                .filter(node -> node instanceof Text run && run.getText().contains(text))
+                .findFirst()
+                .orElseThrow());
+    awaitJournal();
+    assertEquals(
+        Optional.of(LocalDate.of(2027, 2, 3)),
+        fx(() -> workbench.journalView().lines().map(lines -> lines.day())));
+    assertEquals(List.of(), fx(() -> window.banners().banners()));
   }
 
   private static boolean isIn(Node node, Node one) {

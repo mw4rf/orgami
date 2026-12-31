@@ -42,7 +42,7 @@ import orgami.app.journal.DayLines.Line;
 import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EventRow;
-import orgami.engine.preferences.JournalPreferences.Part;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
 
 /**
  * The column of a day in the Journal: its number, what has a time with the line of now, and what is
@@ -176,11 +176,12 @@ final class DayColumn extends VBox {
     selected = -1;
     nodes.clear();
     List<Node> all = new ArrayList<>();
-    for (Part part : value.parts()) {
+    for (NamedPart part : value.parts()) {
       List<? extends Line> ofPart =
           switch (part) {
             case SCHEDULE -> value.timed();
             case TO_DO -> value.others();
+            default -> List.of();
           };
       if (ofPart.isEmpty()) {
         continue;
@@ -188,7 +189,7 @@ final class DayColumn extends VBox {
       if (!all.isEmpty()) {
         all.add(rule());
       }
-      if (part == Part.SCHEDULE) {
+      if (part == NamedPart.SCHEDULE) {
         firstTimed = all.size();
       } else {
         Label title = new Label(messages.text("journal.to-do"));
@@ -206,7 +207,7 @@ final class DayColumn extends VBox {
       Label nothing =
           new Label(
               messages.text(
-                  value.parts().size() > 1
+                  value.parts().size() != 1
                       ? "journal.nothing"
                       : "journal.nothing." + value.parts().getFirst().word()));
       nothing.getStyleClass().add("day-column-nothing");

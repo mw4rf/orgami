@@ -250,7 +250,17 @@ is edited (`title-comment`): the interface should warn.
   "same value" is the joined one (`KEY+` lines), and for `CATEGORY` the inherited one.
 - Refused by orgami: special properties (`TODO`, `TAGS`, `ITEM`, `PRIORITY`, the planning
   ones…) and the key `END`, with a reason that names the operation to use; a value that does
-  not match its declared type; file-level properties when the file starts with a headline.
+  not match its declared type; file-level properties when the file starts with a headline,
+  where Emacs acts on the first entry (`property-file-level-headline-first`).
+- The drawer of the file goes to the top of the file, above `#+title:` and the other keyword
+  lines; only a comment on the first lines stays above it, and the drawer is directly below
+  that comment, before any blank line (`property-file-level*`). A file without any text gets
+  the drawer alone (`property-file-level-empty-file`). The rules on order, format, change and
+  removal are those of an entry; an identifier and the properties share the drawer
+  (`property-file-level-after-id`, `-delete-one`). A missing final newline is added, and a
+  removal does not take it away again (M14-T06).
+- A property of a day that has no heading yet in a date tree is one change,
+  `create-day-with-property`: the bytes of F11 then F09 (`property-datetree-day*`).
 - Setting a property that has duplicates rewrites the first line while Org reads the last:
   known limit.
 
@@ -732,3 +742,26 @@ Sorting entries, aligning tags across a file, re-indenting, converting timestamp
 normalisation. Each would rewrite text the user did not act on. Completing IDs across a
 file exists only as an explicit command or under `ids.ensure = "file"`, always as its own
 transaction.
+
+## Links to a day (M14-T04)
+
+Not a write of its own: what Insert Link and the completion write for a day. When the note
+of the day exists, the link that Link to Note writes; else, with a file for each day, a
+`file:` link to the file it will have, which `org-open-at-point` visits; else an inactive
+date, on which `org-open-at-point` shows the agenda of that day (seen with the reference
+Emacs in batch). `[[2027-02-03]]`: Emacs looks for a heading or a target and offers to
+create one; orgami makes the same search first, then looks for a note of that name, then
+goes to the day. On a range Emacs shows all its days; orgami goes to the first.
+
+## Carry Over (M14-T05)
+
+Not a write of its own: the bytes of `org-refile` made once for each task, in order (the
+cases `refile-file-day`, `refile-two-files-*`, `refile-two-days-day-created`, with the
+day of the date tree created first where it is missing). The place is always the last
+one where `notes.daily.entry_under` puts an entry, whatever `refile.position`
+(`org-reverse-note-order`) says. `log.refile` is followed. org-journal carries items
+over by itself when the entry of a new day is made, from the most recent earlier entry
+and by a match of the agenda; orgami does it when asked, over the notes of
+`notes.daily.carry_over_days` days, for every open keyword and never for a task that has
+SCHEDULED or DEADLINE (said of org-journal from its documentation, not verified against
+its source).

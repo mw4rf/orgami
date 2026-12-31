@@ -1,0 +1,12 @@
+#+title: 2024-02-27
+
+* 08:10 Notes
+Text.
+* TODO Walk :a:
+:PROPERTIES:
+:ID: x
+:END:
+Text.
+   Indented.
+** TODO Child
+* DONE End

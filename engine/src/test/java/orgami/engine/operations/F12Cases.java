@@ -127,6 +127,9 @@ final class F12Cases implements FeatureCases {
     if (variant != Variant.MIXED && variant != Variant.MIXED_CARRIAGE_RETURNS) {
       return true;
     }
+    if (createsTheDay(one)) {
+      return false; // As in F11: Org leaves an empty line under a new day that something follows.
+    }
     boolean left = file.equals(OperationCase.INPUT) && !file.equals(destination(one));
     if (failsAtTheEnd(one)) {
       return false; // The entry added at the end is a sibling to pass.
@@ -153,10 +156,17 @@ final class F12Cases implements FeatureCases {
       // The neighbour is a sibling to pass, or comes before the end. Where nothing is left, the
       // expected text would start with an empty line.
       case AFTER ->
-          !failsAtTheEnd(one) && !(here && goesToTheEnd(one)) && (here || !leavesNothing(one));
+          !failsAtTheEnd(one)
+              && !(here && (goesToTheEnd(one) || createsTheDay(one)))
+              && (here || !leavesNothing(one));
       // The text of an entry that moves goes with it.
       case INSIDE -> one.unchanged();
     };
+  }
+
+  /** Whether the day that the entries go to is created first, by the operation of F11. */
+  private static boolean createsTheDay(OperationCase one) {
+    return one.steps().getFirst().command().equals("orgami-oracle-datetree-find-today");
   }
 
   /** The file that the entry goes to. */

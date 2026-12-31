@@ -20,6 +20,7 @@ import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.parser.SyntaxSettings;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.OrgTimestamp;
 import orgami.orgcore.tree.Block;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Drawer;
@@ -559,6 +560,12 @@ final class OrgText implements LineStyler {
                 properties(part),
                 point(part, link.span().start()),
                 point(part, link.span().end())));
+  }
+
+  /** Returns the timestamp that a place is in or at the end of. */
+  Optional<OrgTimestamp> timestampAt(TextPoint point) {
+    Part part = parts.get(partAt(point.line()));
+    return LinkFinder.timestampAt(tree(part), offset(part, point));
   }
 
   /** Returns the links that end on a line and are shown as images. */

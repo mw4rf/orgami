@@ -144,3 +144,30 @@
 .date-popover .month-days:focus-visible .month-day:cursor:current {
     -fx-border-color: -og-text;
 }
+
+.date-popover .month-day:today > .day-dot, .date-popover .month-day:today > .day-corner {
+    -fx-fill: -og-accent-text;
+}
+
+.date-popover .month-day:current > .day-dot, .date-popover .month-day:current > .day-corner {
+    -fx-fill: -og-text-on-accent;
+}
+
+/* A month alone, or under one field. It is as wide as its text is large. */
+.month-popover .mini-month {
+    -fx-min-width: 17em;
+    -fx-pref-width: 17em;
+}
+
+.month-popover .date-reading {
+    -fx-max-width: 17em;
+}
+
+/* Today is not on the accent here, and the keyboard is on the day that is. */
+.month-popover .month-days:focus-visible .month-day:cursor:today {
+    -fx-border-color: -og-focus;
+}
+
+.month-popover .month-days:focus-visible .month-day:cursor:current {
+    -fx-border-color: -og-focus-on-accent;
+}

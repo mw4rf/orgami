@@ -103,6 +103,22 @@ public final class DayNotes {
     return ofName(file);
   }
 
+  /** Returns the day whose heading in a date tree an entry is; nothing for any other entry. */
+  public Optional<LocalDate> dayAt(EntryInfo entry) {
+    OrgFile file = entry.file();
+    return dayTitled(file.path(), entry.title())
+        .filter(day -> {
+          OptionalInt found = CreateDay.find(file, day);
+          return found.isPresent()
+              && file.document().allEntries().get(found.getAsInt()) == entry.entry();
+        });
+  }
+
+  /** Returns the day that a title in a date tree has; nothing for a title of another file. */
+  public Optional<LocalDate> dayTitled(Path file, String title) {
+    return trees.contains(file) ? dateIn(title.strip() + " ") : Optional.empty();
+  }
+
   private Optional<LocalDate> ofName(Path file) {
     if (names.isEmpty()) {
       return Optional.empty();
@@ -167,15 +183,15 @@ public final class DayNotes {
    * @param heading in a date tree, the entry above it that looks like the heading of the day: only
    *     {@link #isOnItsDay} tells whether it is
    */
-  record Task(EntryInfo entry, LocalDate day, Optional<EntryInfo> heading) {
-    Task {
+  public record Task(EntryInfo entry, LocalDate day, Optional<EntryInfo> heading) {
+    public Task {
       Objects.requireNonNull(entry);
       Objects.requireNonNull(day);
       Objects.requireNonNull(heading);
     }
 
     /** Looks through the file: to be asked for the days that are wanted only. */
-    boolean isOnItsDay() {
+    public boolean isOnItsDay() {
       if (heading.isEmpty()) {
         return true;
       }
@@ -192,7 +208,7 @@ public final class DayNotes {
   }
 
   /** Returns the tasks of a file, in the order of the text. */
-  List<Task> tasks(FileOutline file) {
+  public List<Task> tasks(FileOutline file) {
     boolean tree = trees.contains(file.file().path());
     Optional<LocalDate> day = tree ? Optional.empty() : ofName(file.file().path());
     if (!tree && day.isEmpty()) {

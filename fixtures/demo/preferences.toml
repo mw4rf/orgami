@@ -310,6 +310,14 @@ font_scale = 1.0
 menu_bar_item = true
 global_capture_shortcut = ""
 
+[ui.journal]
+under_way = "todo:ONGOING"
+
+  [[ui.journal.section]]
+  name = "Waiting"
+  query = "todo:AWAITING"
+  on = "today"
+
 [editor]
 keymap = "macos"
 

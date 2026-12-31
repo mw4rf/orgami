@@ -1,0 +1,6 @@
+:PROPERTIES:
+:ID:       11111111-1111-4111-8111-000000000001
+:Effort:   1:00
+:END:
+#+title: Notes
+Text

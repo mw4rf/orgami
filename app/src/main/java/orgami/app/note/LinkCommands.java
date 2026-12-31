@@ -1,5 +1,6 @@
 package orgami.app.note;
 
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -37,6 +38,9 @@ public interface LinkCommands {
    * @param tell gets the reason if that is not possible
    */
   void follow(Passage passage, String typed, LinkText link, Consumer<String> tell);
+
+  /** Goes to the page of a day, whether it has a note or not. */
+  void goTo(LocalDate day);
 
   /**
    * Asks what to link to, and writes the link.

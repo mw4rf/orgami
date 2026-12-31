@@ -219,6 +219,7 @@ class PreferencesReaderTest {
                 AgendaPreferences.NamedWarning.FROM_SCHEDULED,
                 false,
                 false,
+                true,
                 DayOfWeek.SUNDAY,
                 new AgendaPreferences.Days(10),
                 0,
@@ -343,7 +344,10 @@ class PreferencesReaderTest {
                     "** {text}",
                     NotePreferences.EntryUnder.FIRST_HEADING,
                     NotePreferences.DayTasks.SHOW,
-                    9),
+                    9,
+                    NotePreferences.CarryOver.OFF,
+                    7,
+                    List.of("Depth", "Area")),
                 new NotePreferences.Periodic(
                     NotePreferences.PeriodMode.FILE,
                     "w",
@@ -505,8 +509,18 @@ class PreferencesReaderTest {
                     true,
                     45),
                 new JournalPreferences(
-                    List.of(JournalPreferences.Part.TO_DO, JournalPreferences.Part.SCHEDULE),
-                    JournalPreferences.LineDetail.CATEGORY),
+                    List.of(
+                        JournalPreferences.NamedPart.TO_DO,
+                        JournalPreferences.NamedPart.SCHEDULE,
+                        new JournalPreferences.Section(
+                            "Phone", "tag:phone", JournalPreferences.On.EVERY_DAY)),
+                    JournalPreferences.LineDetail.CATEGORY,
+                    Optional.of("todo:GROW"),
+                    JournalPreferences.ScheduledBeforeDeadline.LATE,
+                    List.of(JournalPreferences.Done.CLOSED, JournalPreferences.Done.NOTE),
+                    List.of(JournalPreferences.Linked.DATES),
+                    false,
+                    JournalPreferences.StreamOrder.OLDEST_FIRST),
                 new MenuPreferences(true, MenuPreferences.Form.BUTTON)),
             new EditorPreferences(
                 EditorPreferences.Keymap.VIM,
@@ -781,5 +795,48 @@ class PreferencesReaderTest {
     String text = assertInstanceOf(PreferencesEdit.Done.class, edit).text();
     assertTrue(reader.isSet(text, roots));
     assertEquals(List.of(root), reader.read(text).preferences().workspace().roots());
+  }
+
+  private static JournalPreferences journal(String text) {
+    PreferencesResult read = new PreferencesReader().read(text);
+    assertEquals(List.of(), read.problems());
+    return read.preferences().ui().journal();
+  }
+
+  /** Every part of the user is in the day, where it is named or else after the others. */
+  @Test
+  void thePartsOfADayHoldThoseOfTheUser() {
+    String two =
+        """
+        [[ui.journal.section]]
+        name = "Waiting"
+        query = "todo:DONE"
+        [[ui.journal.section]]
+        name = "Phone"
+        query = "tag:phone"
+        on = "every-day"
+        """;
+    var waiting =
+        new JournalPreferences.Section("Waiting", "todo:DONE", JournalPreferences.On.TODAY);
+    var phone =
+        new JournalPreferences.Section("Phone", "tag:phone", JournalPreferences.On.EVERY_DAY);
+    assertEquals(
+        List.of(
+            JournalPreferences.NamedPart.LATE, phone, JournalPreferences.NamedPart.TO_DO, waiting),
+        journal("ui.journal.parts = [\"late\", \"Phone\", \"to-do\"]\n" + two).parts());
+    JournalPreferences all = journal(two);
+    assertEquals(List.of(waiting, phone), all.sections());
+    assertEquals(
+        List.of(waiting, phone), all.parts().subList(all.parts().size() - 2, all.parts().size()));
+    assertEquals(
+        JournalPreferences.DEFAULTS.parts(), all.parts().subList(0, all.parts().size() - 2));
+  }
+
+  @Test
+  void anEmptyListLeavesAPartOfTheJournalOut() {
+    JournalPreferences none = journal("ui.journal = { done = [], linked = [], under_way = \"\" }");
+    assertEquals(List.of(), none.done());
+    assertEquals(List.of(), none.linked());
+    assertEquals(Optional.empty(), none.underWay());
   }
 }

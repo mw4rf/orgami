@@ -2,6 +2,7 @@ package orgami.engine.links;
 
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -43,6 +44,7 @@ public final class LinkResolver {
   private final List<Path> roots;
   private final Path home;
   private final Predicate<Path> isNote;
+  private final LinkedDays days;
 
   /**
    * Makes a resolver for a workspace whose files are no notes.
@@ -59,6 +61,16 @@ public final class LinkResolver {
    *     the index only
    */
   public LinkResolver(LinkIndex index, List<Path> roots, Path home, Predicate<Path> isNote) {
+    this(index, roots, home, isNote, LinkedDays.NONE);
+  }
+
+  /**
+   * @param days the days that links can lead to: see {@link #day}. A name that is one of them, and
+   *     that of a note too, is that of the note only if this is not the note of a day.
+   */
+  public LinkResolver(
+      LinkIndex index, List<Path> roots, Path home, Predicate<Path> isNote, LinkedDays days) {
+    this.days = Objects.requireNonNull(days);
     this.index = Objects.requireNonNull(index);
     this.roots = roots.stream().map(Path::normalize).toList();
     this.home = Objects.requireNonNull(home);
@@ -88,7 +100,7 @@ public final class LinkResolver {
    */
   public LinkResolver with(OrgFile file) {
     return new LinkResolver(
-        index.update(index.workspace().with(FileIndex.of(file))), roots, home, isNote);
+        index.update(index.workspace().with(FileIndex.of(file))), roots, home, isNote, days);
   }
 
   /**
@@ -104,6 +116,72 @@ public final class LinkResolver {
       case Written.Plain(SourceText text, Link plain) -> follow(from, text, plain);
       case Written.Computed _ -> Unresolved.of(Reason.COMPUTED_ABBREVIATION);
       case Written.Nothing _ -> Unresolved.of(Reason.UNSUPPORTED_SEARCH);
+    };
+  }
+
+  /**
+   * Returns the day that a link leads to, whether this day has a note or not. {@link #resolve} says
+   * where the same link leads in the files, which is nowhere without a note. A link leads to a day
+   *
+   * <ul>
+   *   <li>by the name of the day, unless its own file or a note that is not that of a day has it;
+   *   <li>by the file of the note, however it names the file, but not to a place in this file;
+   *   <li>by the heading of the day in the date tree of the notes.
+   * </ul>
+   *
+   * @param from the file that has the link
+   * @param source the text that the link was parsed from
+   */
+  public Optional<LocalDate> day(Path from, SourceText source, Link link) {
+    if (!(written(from, source, link) instanceof Written.Plain(SourceText text, Link plain))) {
+      return Optional.empty();
+    }
+    String path = plain.pathText(text);
+    Optional<LocalDate> named =
+        plain.kind() == Link.Kind.FUZZY ? days.named(path) : Optional.empty();
+    return switch (follow(from, text, plain)) {
+      case ToFile(Path file) -> days.ofFile(file).map(day -> named.orElse(day));
+      case ToEntry(EntryInfo entry) -> days.ofHeading(entry);
+      case ToPlace _, External _ -> Optional.empty();
+      case Unresolved(Reason reason, Optional<Path> missing) ->
+          switch (reason) {
+            case NO_SUCH_TARGET -> named;
+            case NOT_A_WORKSPACE_FILE, OUTSIDE_WORKSPACE, SEVERAL_FILES_ALIKE ->
+                missing.flatMap(days::ofFile).or(() -> missingHeading(from, text, plain));
+            case NO_SUCH_HEADING -> missingHeading(from, text, plain);
+            case NO_SUCH_ID,
+                DUPLICATE_ID,
+                NO_SUCH_CUSTOM_ID,
+                COMPUTED_ABBREVIATION,
+                UNSUPPORTED_SEARCH ->
+                Optional.empty();
+          };
+    };
+  }
+
+  /** Does the same for a link of a file of the index. */
+  public Optional<LocalDate> day(FoundLink found) {
+    return index
+        .workspace()
+        .file(found.file())
+        .flatMap(file -> day(found.file(), source(file), found.link()));
+  }
+
+  /** The day of a heading that a date tree does not have yet. */
+  private Optional<LocalDate> missingHeading(Path from, SourceText source, Link link) {
+    String path = link.pathText(source);
+    return switch (link.kind()) {
+      case HEADING -> days.ofTitle(from, path);
+      case FILE ->
+          file(from, path)
+              .map(this::meant)
+              .flatMap(file ->
+                  link.search()
+                      .map(search -> partText(link, search, source))
+                      .filter(search -> search.startsWith("*"))
+                      .map(search -> search.substring(1))
+                      .flatMap(title -> days.ofTitle(file, title)));
+      default -> Optional.empty();
     };
   }
 
@@ -169,7 +247,7 @@ public final class LinkResolver {
   }
 
   private NoteName noteName(Path from, String text) {
-    List<Path> notes = index.named(text).stream().filter(isNote).toList();
+    List<Path> notes = notes(text);
     Path folder = from.getParent();
     List<Path> near = notes.stream().filter(note -> note.getParent().equals(folder)).toList();
     return new NoteName(
@@ -179,6 +257,21 @@ public final class LinkResolver {
             : Stream.concat(near.stream(), notes.stream().filter(note -> !near.contains(note)))
                 .toList(),
         near.size() == 1 || notes.size() < 2);
+  }
+
+  /** The notes of a name in the order of their paths; those of days only if there is no other. */
+  private List<Path> notes(String name) {
+    List<Path> notes = index.named(name).stream().filter(isNote).toList();
+    if (days.named(name).isEmpty()) {
+      return notes;
+    }
+    // The whole name of a file, which would lead to the day else.
+    List<Path> all =
+        notes.isEmpty()
+            ? index.named(LinkedDays.withoutExtension(name)).stream().filter(isNote).toList()
+            : notes;
+    List<Path> others = all.stream().filter(note -> days.ofFile(note).isEmpty()).toList();
+    return others.isEmpty() ? all : others;
   }
 
   /**
@@ -225,6 +318,11 @@ public final class LinkResolver {
     }
     List<Path> alike = index.alike(literal);
     return alike.size() == 1 ? alike.getFirst() : literal;
+  }
+
+  /** The folders of the workspace. */
+  List<Path> roots() {
+    return roots;
   }
 
   /** What {@code ~} stands for. */

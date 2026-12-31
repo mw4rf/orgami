@@ -118,6 +118,8 @@ public final class ApplyCommand {
       out.println("  " + kind.word());
       out.println("      " + kind.usage());
     }
+    out.println("  " + EarlierTasks.WORD);
+    out.println("      " + EarlierTasks.USAGE);
   }
 
   private int run() {
@@ -138,7 +140,8 @@ public final class ApplyCommand {
     OperationTable.Command command = OperationTable.BY_NAME.get(name);
     Optional<FileChange.Kind> ofFile = FileChange.Kind.of(name);
     Optional<VersionChange.Kind> ofVersion = VersionChange.Kind.of(name);
-    if (command == null && ofFile.isEmpty() && ofVersion.isEmpty()) {
+    boolean earlierTasks = name.equals(EarlierTasks.WORD);
+    if (command == null && ofFile.isEmpty() && ofVersion.isEmpty() && !earlierTasks) {
       throw Stopped.wrong("unknown operation");
     }
     LocalDateTime now =
@@ -167,6 +170,9 @@ public final class ApplyCommand {
       return versionChange(ofVersion.get(), files, preferences, data, despiteLock, diff)
           ? DONE
           : REFUSED;
+    }
+    if (earlierTasks) {
+      return earlierTasks(files, preferences, now, data, despiteLock, diff) ? DONE : REFUSED;
     }
     List<Change> changes = changes(command, files, preferences, now);
     arguments.requireNone();
@@ -262,6 +268,34 @@ public final class ApplyCommand {
       report.file(kind.word(), request.file());
       report.result(result, change);
       return result instanceof WriteResult.Written || result instanceof WriteResult.NoChange;
+    } finally {
+      coordinator.shutDown().join();
+    }
+  }
+
+  private boolean earlierTasks(
+      OrgDirectory files,
+      Preferences preferences,
+      LocalDateTime now,
+      Optional<Path> data,
+      boolean despiteLock,
+      boolean diff) {
+    ApplyReport report = new ApplyReport(out, files.root(), diff);
+    if (files.unread() > 0) {
+      report.line("files or directories that could not be read: " + files.unread());
+    }
+    Optional<EarlierTasks> tasks =
+        EarlierTasks.read(arguments, files, preferences, now, despiteLock, report);
+    if (tasks.isEmpty()) {
+      return true;
+    }
+    if (data.isEmpty()) {
+      return tasks.get().preview(new DryRun(files.workspace(), policy(preferences)));
+    }
+    WriteCoordinator coordinator = coordinator(files, data.get(), preferences);
+    try {
+      report.startUp(coordinator.started().join());
+      return tasks.get().write(coordinator);
     } finally {
       coordinator.shutDown().join();
     }
@@ -370,7 +404,7 @@ public final class ApplyCommand {
     }
   }
 
-  private static boolean pair(
+  static boolean pair(
       PairResult result, List<Change> changes, List<Watched> watched, ApplyReport report) {
     switch (result) {
       case PairResult.Done(var first, var second) -> {

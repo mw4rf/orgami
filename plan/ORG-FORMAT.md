@@ -167,7 +167,9 @@ contents
 - Drawer names are made of word characters (letters, digits, `'`, `$`, `%`), `-` and `_`;
   `@` and `.` are not allowed (oracle `syntax/drawers.org`).
 - The file's own property drawer, before the first headline, may follow blank lines and one
-  comment.
+  comment. The commands of Org write it at the top of the file, above the keyword lines and
+  directly below a comment there, and do not find one that follows a blank line (oracle
+  `property-file-level*`): orgami reads such a drawer and refuses to change it.
 - Org's parser also accepts blank lines between the planning line and the property drawer;
   orgami requires the drawer directly after (known difference, M1-T06).
 

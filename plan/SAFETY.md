@@ -362,7 +362,9 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   stricter than the region alone, which M4-T12 may relax to). The undo of a creation is
   refused: the application deletes no Org file. An undo that would bring back mixed line
   endings into a file that has become homogeneous is refused by G5. Redo is the undo of the
-  undo.
+  undo. A step of several writes that first creates a note (Carry Over to a day that
+  has no note; a property given to a day that has none) leaves the creation out of what
+  Undo takes back: the note stays, as its template made it (M14-T05, M14-T06).
 - **Recovery at startup**: for each `begin` without `commit`, compare the file with the
   recorded fingerprints. Equal to "before": the write did not happen; record `abort`. Equal to
   the intended "after": record `commit`. Anything else: an external change intervened; report

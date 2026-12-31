@@ -66,6 +66,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.Holiday;
 import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.PreferencePath;
+import orgami.engine.preferences.PreferenceWord;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesChange;
 import orgami.engine.preferences.PreferencesDocument;
@@ -869,6 +870,93 @@ class PreferencesWindowTest {
     assertEquals(names, written().views().stream().map(view -> view.name()).toList());
   }
 
+  /** {@code ui.journal.parts} names the parts of the user, and may name none that is not there. */
+  @Test
+  void thePartsOfTheDayFollowThoseOfTheUser() {
+    files.preferences(
+        """
+        [ui.journal]
+        parts = ["late", "Phone", "to-do"]
+        [[ui.journal.section]]
+        name = "Phone"
+        query = "tag:phone"
+        """);
+    show();
+    page("notes/journal");
+    PreferencePath sections = PreferencePath.of("ui", "journal", "section");
+    ItemList list = HeadlessFx.call(() -> window.list(sections));
+    assertEquals(List.of("late", "Phone", "to-do"), partsShown());
+    OrderEditor parts = parts();
+    assertTrue(HeadlessFx.call(() -> parts.box("Phone").isDisabled()));
+
+    enter(sections.item(0).key("name"), "Calls");
+    assertEquals(List.of("late", "Calls", "to-do"), partsOfFile());
+    assertEquals(List.of("late", "Calls", "to-do"), partsShown());
+
+    click(list.addButton());
+    assertEquals(List.of("late", "Calls", "to-do", "New part"), partsShown());
+    assertEquals(partsShown(), partsOfFile());
+    HeadlessFx.run(parts.upButton("New part")::fire);
+    settle();
+    assertEquals(List.of("late", "Calls", "New part", "to-do"), partsOfFile());
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("preferences-journal-own-parts", scene);
+
+    // The last one is selected.
+    click(list.removeButton());
+    assertEquals(List.of("late", "Calls", "to-do"), partsOfFile());
+    click(list.removeButton());
+    assertEquals(List.of("late", "to-do"), partsOfFile());
+    assertEquals(List.of("late", "to-do"), partsShown());
+
+    click(list.addButton());
+    TextEditor name =
+        HeadlessFx.call(
+            () -> (TextEditor) window.editor(sections.item(0).key("name")).orElseThrow());
+    write(name, "late");
+    assertEquals(List.of("late", "to-do", "New part"), partsOfFile());
+    assertTrue(message(sections.item(0).key("name")).contains("is the name of a part of orgami"));
+  }
+
+  private OrderEditor parts() {
+    return HeadlessFx.call(() -> (OrderEditor) editorNow("ui.journal.parts"));
+  }
+
+  private List<String> partsShown() {
+    OrderEditor parts = parts();
+    return HeadlessFx.call(
+        () -> parts.words().stream().filter(word -> parts.box(word).isSelected()).toList());
+  }
+
+  private List<String> partsOfFile() {
+    return written().ui().journal().parts().stream().map(PreferenceWord::word).toList();
+  }
+
+  /** {@code notes.daily.properties} may name none that is not declared. */
+  @Test
+  void thePropertiesOfTheDayFollowTheTypedOnes() {
+    files.preferences(
+        """
+        [notes.daily]
+        properties = ["mood", "Sleep"]
+        [[property]]
+        key = "Mood"
+        [[property]]
+        key = "Sleep"
+        """);
+    show();
+    page("tasks/properties");
+    PreferencePath properties = PreferencePath.of("property");
+    enter(properties.item(0).key("key"), "Humour");
+    assertEquals(List.of("Humour", "Sleep"), written().notes().daily().properties());
+    ItemList list = HeadlessFx.call(() -> window.list(properties));
+    HeadlessFx.run(() -> list.select(0));
+    click(list.removeButton());
+    click(list.removeButton());
+    assertEquals(List.of(), written().properties());
+    assertEquals(List.of(), written().notes().daily().properties());
+  }
+
   @Test
   void whatTheFileNeedsCannotBeRemoved() {
     files.withDemo();
@@ -1360,7 +1448,8 @@ class PreferencesWindowTest {
       String name = "preferences-" + page.id().replace('/', '-') + suffix;
       assertNoTextIsCut(page);
       Snapshots.save(name, scene);
-      if (Set.of("agenda/views", "capture/templates", "tasks/states").contains(page.id())) {
+      if (Set.of("agenda/views", "capture/templates", "notes/journal", "tasks/states")
+          .contains(page.id())) {
         HeadlessFx.run(() -> ((ScrollPane) scene.lookup(".page-scroll")).setVvalue(1));
         HeadlessFx.awaitLayout(scene);
         Snapshots.save(name + "-end", scene);

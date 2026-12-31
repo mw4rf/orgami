@@ -73,9 +73,14 @@ notes.daily.mode = "x"              | 1:20: notes.daily.mode: expected "file-per
 notes.new_note_template = ["{title}", "{Title}"] | 1:39: notes.new_note_template[1]: expected a text whose only words in braces are {title}, {yyyy}, {MM}, {dd}, {HH}, {mm}, {now}, {id} ({{ and }} are braces), found the text "{Title}"
 notes.daily.file_name = "{title}.org" | 1:25: notes.daily.file_name: expected a text whose only words in braces are {yyyy}, {MM}, {dd} ({{ and }} are braces), found the text "{title}.org"
 notes.daily.file_name = " "         | 1:25: notes.daily.file_name: expected a text whose only words in braces are {yyyy}, {MM}, {dd} ({{ and }} are braces), found the text " "
-notes.daily.template = ["{ww}"]     | 1:25: notes.daily.template[0]: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {HH}, {mm}, {now}, {id} ({{ and }} are braces), found the text "{ww}"
+notes.daily.template = ["{EEE}"]    | 1:25: notes.daily.template[0]: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {xxxx}, {ww}, {d}, {EEEE}, {MMMM}, {HH}, {mm}, {now}, {id} ({{ and }} are braces), found the text "{EEE}"
+notes.daily.file_name = "{EEEE}.org" | 1:25: notes.daily.file_name: expected a text whose only words in braces are {yyyy}, {MM}, {dd} ({{ and }} are braces), found the text "{EEEE}.org"
+notes.daily.file_name = "{d}.org"   | 1:25: notes.daily.file_name: expected a text whose only words in braces are {yyyy}, {MM}, {dd} ({{ and }} are braces), found the text "{d}.org"
+notes.weekly.file_name = "{MMMM}.org" | 1:26: notes.weekly.file_name: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {xxxx}, {ww} ({{ and }} are braces), with {xxxx} wherever {ww} is, found the text "{MMMM}.org"
+notes.daily.carry_over = true       | 1:26: notes.daily.carry_over: expected "offer" or "off", found true
+notes.daily.properties = ["Mood"]   | 1:27: notes.daily.properties[0]: no such property is declared
 notes.weekly.file_name = "{ww}.org" | 1:26: notes.weekly.file_name: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {xxxx}, {ww} ({{ and }} are braces), with {xxxx} wherever {ww} is, found the text "{ww}.org"
-notes.daily.entry = "{text}"        | 1:21: notes.daily.entry: expected a text whose only words in braces are {text}, {yyyy}, {MM}, {dd}, {HH}, {mm}, {now} ({{ and }} are braces), with a star at its start and {text} in it, found the text "{text}"
+notes.daily.entry = "{text}"        | 1:21: notes.daily.entry: expected a text whose only words in braces are {text}, {yyyy}, {MM}, {dd}, {xxxx}, {ww}, {d}, {EEEE}, {MMMM}, {HH}, {mm}, {now} ({{ and }} are braces), with a star at its start and {text} in it, found the text "{text}"
 refile.targets = [{ scope = "x", max_level = 1 }] | 1:29: refile.targets[0].scope: expected "workspace", found the text "x"
 emacs.lock_files = "x"              | 1:20: emacs.lock_files: expected "warn", "refuse" or "ignore", found the text "x"
 ui.sidebar.notes = "x"              | 1:20: ui.sidebar.notes: expected "tree" or "flat", found the text "x"
@@ -99,7 +104,16 @@ ui.strip.side = "x"                 | 1:17: ui.strip.side: expected "right" or "
 ui.strip.on_top = "x"               | 1:19: ui.strip.on_top: expected true or false, found the text "x"
 ui.page.sections = "x" | 1:20: ui.page.sections: expected "open" or "startup", found the text "x"
 ui.page.facts = ["tag"] | 1:18: ui.page.facts[0]: expected "state", "priority", "tags" or "dates", found the text "tag"
-ui.journal.parts = ["x"] | 1:21: ui.journal.parts[0]: expected "schedule" or "to-do", found the text "x"
+ui.journal.parts = ["x"] | 1:21: ui.journal.parts[0]: expected "schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits" or "done", found the text "x"
+ui.journal.parts = ["late", "phone"]/[[ui.journal.section]]/name = "Phone"/query = "tag:a" | 1:29: ui.journal.parts[1]: expected "schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done" or "Phone", found the text "phone"
+ui.journal.under_way = "sched:never" | 1:24: ui.journal.under_way: expected a query as in the search field, such as todo:active, found the text "sched:never"
+ui.journal.scheduled_before_deadline = "x" | 1:40: ui.journal.scheduled_before_deadline: expected "under-way" or "late", found the text "x"
+ui.journal.done = "clock" | 1:19: ui.journal.done: expected an array, found the text "clock"
+ui.journal.on_this_day = "x" | 1:26: ui.journal.on_this_day: expected true or false, found the text "x"
+ui.journal.stream_order = "x" | 1:27: ui.journal.stream_order: expected "newest-first" or "oldest-first", found the text "x"
+[[ui.journal.section]]/name = "A"/query = "(" | 3:9: ui.journal.section[0].query: expected a query as in the search field, such as todo:active, found the text "("
+[[ui.journal.section]]/name = "A"/query = "tag:a"/on = "x" | 4:6: ui.journal.section[0].on: expected "today" or "every-day", found the text "x"
+agenda.inactive_timestamps = 1      | 1:30: agenda.inactive_timestamps: expected true or false, found 1
 ui.journal.parts = ["to-do", "to-do"] | 1:30: ui.journal.parts[1]: the part "to-do" is named twice
 ui.journal.parts = [] | 1:20: ui.journal.parts: expected at least one item
 ui.menu.in_window = "x" | 1:21: ui.menu.in_window: expected true or false, found the text "x"
@@ -292,6 +306,8 @@ agenda.untimed_last = 1              | 1:23: agenda.untimed_last: expected true 
 agenda.time_in_headline = "x"        | 1:27: agenda.time_in_headline: expected true or false, found the text "x"
 agenda.under_way_minutes = 0         | 1:28: agenda.under_way_minutes: expected a whole number from 1 to 1440, found 0
 agenda.category_color.garden = ""    | 1:32: agenda.category_color.garden: expected a text that is not empty, found the text ""
+notes.daily.carry_over_days = 0      | 1:31: notes.daily.carry_over_days: expected a whole number from 1 to 3660, found 0
+notes.daily.carry_over_days = 3661   | 1:31: notes.daily.carry_over_days: expected a whole number from 1 to 3660, found 3661
 notes.daily.preview_lines = 21       | 1:29: notes.daily.preview_lines: expected a whole number from 1 to 20, found 21
 agenda.default_event_minutes = 0    | 1:32: agenda.default_event_minutes: expected a whole number from 1 to 1440, found 0
 archive.location = "old.org"        | 1:20: archive.location: expected a file and a heading separated by ::, found the text "old.org"
@@ -362,6 +378,8 @@ todo.sequence = []                  | 1:17: todo.sequence: expected at least one
 [[capture.template]]/target = { ask = true } | 1:1: capture.template[0].name: missing, expected a text that is not empty
 [[capture.template]]/name = "T"     | 1:1: capture.template[0].target: missing, expected a table with one of file, datetree, selected and ask
 [[notes.kind]]                      | 1:1: notes.kind[0].name: missing, expected a text that is not empty
+[[ui.journal.section]]/query = "tag:a" | 1:1: ui.journal.section[0].name: missing, expected a text that is not empty
+[[ui.journal.section]]/name = "A"   | 1:1: ui.journal.section[0].query: missing, expected a query as in the search field, such as todo:active
 [[reminder]]                        | 1:1: reminder[0].query: missing, expected a text that is not empty
 refile.targets = [{ max_level = 1 }] | 1:19: refile.targets[0].scope: missing, expected "workspace"
 refile.targets = [{ scope = "workspace" }] | 1:19: refile.targets[0].max_level: missing, expected a whole number, at least 1
@@ -385,6 +403,8 @@ priorities.highest = "C"            | 1:22: priorities.highest: C does not come 
 priorities.default = "D"            | 1:22: priorities.default: D is not between A and C
 [[property]]/key = "K"/[[property]]/key = "k" | 4:7: property[1].key: the property "k" is declared twice
 [[notes.kind]]/name = "A"/[[notes.kind]]/name = " A " | 4:8: notes.kind[1].name: the kind of notes "A" is declared twice
+[[ui.journal.section]]/name = "late"/query = "tag:a" | 2:8: ui.journal.section[0].name: "late" is the name of a part of orgami
+[[ui.journal.section]]/name = "A"/query = "tag:a"/[[ui.journal.section]]/name = "A"/query = "tag:b" | 5:8: ui.journal.section[1].name: two parts have the name "A"
 [[notes.kind]]/name = "A"/template = ["* {title}"] | 3:12: notes.kind[0].template: with notes.file_id = true, the template needs a line above its first heading
 [[notes.kind]]/name = "A"/template = [] | 3:12: notes.kind[0].template: with notes.file_id = true, the template needs a line above its first heading
 [[property]]/key = "K"/values = ["a"] | 3:10: property[0].values: only a property of type "enum" has a list of values
@@ -424,6 +444,9 @@ ui.tabs = ["wiki", "x", "wiki"]     | 1:20: ui.tabs[1]: expected "journal", "age
 calendar.weekend_days = ["sunday", "sun", "sunday"] | 1:36: calendar.weekend_days[1]: expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday", found the text "sun", ignored; 1:43: calendar.weekend_days[2]: "sunday" is in the list already, ignored
 ui.header_views = ["Day"]           | 1:20: ui.header_views[0]: expected "day", "week", "month", "year", "list" or "day-note", found the text "Day", ignored
 ui.status_items = ["safety"]        | 1:20: ui.status_items[0]: expected "file", "counts", "clock", "sync", "text-state" or "zoom", found the text "safety", ignored
+ui.journal.done = ["clock", "x", "clock"] | 1:29: ui.journal.done[1]: expected "closed", "clock", "state" or "note", found the text "x", ignored; 1:34: ui.journal.done[2]: "clock" is in the list already, ignored
+ui.journal.linked = ["x"]           | 1:22: ui.journal.linked[0]: expected "links", "dates" or "mentions", found the text "x", ignored
+[[property]]/key = "Mood"/[notes.daily]/properties = ["mood", "Mood"] | 4:23: notes.daily.properties[1]: "Mood" is in the list already, ignored
 ui.sidebar.month_marks = [1]        | 1:27: ui.sidebar.month_marks[0]: expected "entries" or "notes", found 1, ignored
 ui.inspector.sections = ["title"]   | 1:26: ui.inspector.sections[0]: expected "state", "priority", "tags", "dates", "properties", "clock", "links", "log", "place" or "source", found the text "title", ignored
 todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has this keyword

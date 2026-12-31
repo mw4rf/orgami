@@ -1,6 +1,7 @@
 package orgami.engine.report;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -44,8 +45,7 @@ public record Total(Type type, int entries, int values, BigDecimal sum, List<Ent
    */
   public static Total of(String property, Type type, Collection<EntryInfo> entries) {
     Collection<EntryInfo> once = new LinkedHashSet<>(entries);
-    BigDecimal sum = BigDecimal.ZERO;
-    int values = 0;
+    List<TypedValue> values = new ArrayList<>();
     List<EntryInfo> invalid = new ArrayList<>();
     for (EntryInfo entry : once) {
       Optional<String> text =
@@ -53,18 +53,31 @@ public record Total(Type type, int entries, int values, BigDecimal sum, List<Ent
       if (text.isEmpty()) {
         continue;
       }
-      Optional<BigDecimal> number =
-          PropertyDefinition.of(type, entry.file().settings().durations())
-              .parse(text.get())
-              .flatMap(Quantity::of);
-      if (number.isPresent()) {
-        sum = sum.add(number.get());
-        values++;
-      } else {
-        invalid.add(entry);
-      }
+      PropertyDefinition.of(type, entry.file().settings().durations())
+          .parse(text.get())
+          .ifPresentOrElse(values::add, () -> invalid.add(entry));
     }
-    return new Total(type, once.size(), values, sum, invalid);
+    Total valid = ofValues(type, once.size(), values);
+    return new Total(type, valid.entries(), valid.values(), valid.sum(), invalid);
+  }
+
+  /**
+   * Adds up the values of what is no entry, such as the days of a journal.
+   *
+   * @param holders how many there are, those without a value included
+   * @param values those that match the type; a holder whose text does not is one without value
+   *     here, for the caller to count
+   * @throws IllegalArgumentException if a value is of a type that does not add up
+   */
+  public static Total ofValues(Type type, int holders, Collection<TypedValue> values) {
+    BigDecimal sum =
+        values.stream()
+            .map(value ->
+                Quantity.of(value)
+                    .orElseThrow(
+                        () -> new IllegalArgumentException("a value that does not add up")))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    return new Total(type, holders, values.size(), sum, List.of());
   }
 
   /**
@@ -90,6 +103,24 @@ public record Total(Type type, int entries, int values, BigDecimal sum, List<Ent
   /** Returns how many entries have no value, or an empty one. */
   public int missing() {
     return entries - values - invalid.size();
+  }
+
+  /**
+   * Returns the mean of the valid values: a duration to the nearest minute, as durations are
+   * written, and a number with two decimals at most. Nothing without any value.
+   */
+  public Optional<TypedValue> mean() {
+    if (values == 0) {
+      return Optional.empty();
+    }
+    BigDecimal count = BigDecimal.valueOf(values);
+    return Optional.of(
+        type == Type.DURATION
+            ? new TypedValue.Duration(
+                sum.divide(count.multiply(MINUTE), 0, RoundingMode.HALF_UP)
+                    .multiply(MINUTE)
+                    .longValueExact())
+            : new TypedValue.Decimal(sum.divide(count, 2, RoundingMode.HALF_UP)));
   }
 
   /** Returns the sum as a value of the property is written: {@code 7.5}, {@code 26:30}. */

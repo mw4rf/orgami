@@ -24,10 +24,9 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.Circle;
-import javafx.scene.shape.Polygon;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
+import orgami.app.model.DayMarks;
 import orgami.app.theme.Icon;
 
 /**
@@ -37,7 +36,6 @@ import orgami.app.theme.Icon;
  */
 public final class MiniMonth extends VBox {
   private static final int WEEKS = 6;
-  private static final double CORNER = 5;
   private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
   private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
   private static final PseudoClass CURSOR = PseudoClass.getPseudoClass("cursor");
@@ -55,10 +53,7 @@ public final class MiniMonth extends VBox {
   private Set<DayOfWeek> shaded = Set.of();
   private LocalDate current;
   private LocalDate cursor;
-  private Set<LocalDate> marked = Set.of();
-  private Set<LocalDate> noted = Set.of();
-  private boolean filtered;
-  private boolean closed;
+  private DayMarks marks = DayMarks.NONE;
 
   public MiniMonth(Messages messages, LocalDate today) {
     this.messages = messages;
@@ -140,31 +135,18 @@ public final class MiniMonth extends VBox {
 
   /** Puts a dot under these days. Those of another month do no harm. */
   public void setMarked(Set<LocalDate> value) {
-    setMarked(value, false, false);
+    setMarks(new DayMarks(value, false, false, Set.of()));
   }
 
-  /**
-   * The same, for some of the entries only.
-   *
-   * @param isFiltered whether only the entries of a filter count
-   * @param withClosed whether an entry counts on the day it was closed too
-   */
-  public void setMarked(Set<LocalDate> value, boolean isFiltered, boolean withClosed) {
-    marked = Set.copyOf(value);
-    filtered = isFiltered;
-    closed = withClosed;
-    show();
-  }
-
-  /** Marks the days that have a note. Those of another month do no harm. */
-  public void setNoted(Set<LocalDate> value) {
-    noted = Set.copyOf(value);
+  /** Marks the days that have entries or a note. Those of another month do no harm. */
+  public void setMarks(DayMarks value) {
+    marks = value;
     show();
   }
 
   /** The days that are marked as having a note. */
   public Set<LocalDate> noted() {
-    return noted;
+    return marks.notes();
   }
 
   /** Returns the first and the last day in sight, some of them in the months around. */
@@ -192,26 +174,10 @@ public final class MiniMonth extends VBox {
     }
     LocalDate day = first();
     for (Day cell : days.cells) {
-      cell.show(day, name(words.full(day), day));
+      cell.show(day, marks.spoken(messages, words.full(day), day));
       day = day.plusDays(1);
     }
-    days.setAccessibleText(name(words.title(cursor), cursor));
-  }
-
-  private String name(String day, LocalDate date) {
-    String name = withEntries(day, date);
-    return noted.contains(date) ? messages.text("month.day-with-note", name) : name;
-  }
-
-  private String withEntries(String day, LocalDate date) {
-    if (!marked.contains(date)) {
-      return day;
-    }
-    return filtered
-        ? messages.text(
-            closed ? "month.day-with-entries.filtered-closed" : "month.day-with-entries.filtered",
-            day)
-        : messages.text(closed ? "month.day-with-entries.closed" : "month.day-with-entries", day);
+    days.setAccessibleText(marks.spoken(messages, words.title(cursor), cursor));
   }
 
   /** The first of what the Tab key reaches. */
@@ -219,14 +185,16 @@ public final class MiniMonth extends VBox {
     return previous;
   }
 
+  /** The last one: the days. */
+  Node lastStop() {
+    return days;
+  }
+
   /** One day. */
   private final class Day extends StackPane {
     private final Region shade = new Region();
     private final Label number = new Label();
-    private final Circle dot = new Circle(1.75);
-
-    /** Neither the shape nor the place of the dot: a day may have both. */
-    private final Polygon corner = new Polygon(0, 0, CORNER, 0, CORNER, CORNER);
+    private final DaySigns signs = new DaySigns();
 
     private LocalDate day;
 
@@ -234,14 +202,11 @@ public final class MiniMonth extends VBox {
       getStyleClass().add("month-day");
       setAccessibleRole(AccessibleRole.BUTTON);
       number.getStyleClass().add("day-number");
-      dot.getStyleClass().add("day-dot");
-      dot.setManaged(false);
-      corner.getStyleClass().add("day-corner");
-      corner.setManaged(false);
       shade.getStyleClass().add("weekend-shade");
       shade.setManaged(false);
       shade.setMouseTransparent(true);
-      getChildren().addAll(shade, number, dot, corner);
+      getChildren().addAll(shade, number);
+      getChildren().addAll(signs.nodes());
       setOnMouseClicked(_ -> choose());
     }
 
@@ -267,8 +232,7 @@ public final class MiniMonth extends VBox {
       setAccessibleText(name);
       number.setText(Integer.toString(value.getDayOfMonth()));
       shade.setVisible(shaded.contains(value.getDayOfWeek()));
-      dot.setVisible(marked.contains(value));
-      corner.setVisible(noted.contains(value));
+      signs.show(marks, value);
       pseudoClassStateChanged(TODAY, value.equals(today));
       pseudoClassStateChanged(CURRENT, value.equals(current));
       pseudoClassStateChanged(CURSOR, value.equals(cursor));
@@ -280,8 +244,7 @@ public final class MiniMonth extends VBox {
       super.layoutChildren();
       // From one week to the next without a gap.
       shade.resizeRelocate(0, 0, getWidth(), getHeight());
-      dot.relocate(Math.round(getWidth() / 2) - dot.getRadius(), getHeight() - 5);
-      corner.relocate(getWidth() - CORNER - 3, 3);
+      signs.place(getWidth(), getHeight(), 0);
     }
   }
 

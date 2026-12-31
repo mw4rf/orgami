@@ -51,7 +51,9 @@ final class AgendaPages {
                     "diary-date-style",
                     AgendaPreferences.DiaryDateStyle.values(),
                     AGENDA.diaryDateStyle())
-                .withOrg("calendar-date-style")),
+                .withOrg("calendar-date-style"),
+            Field.flag("agenda.inactive_timestamps", AGENDA.inactiveTimestamps())
+                .withOrg("org-agenda-include-inactive-timestamps")),
         Block.of(
             "both",
             Field.choice(

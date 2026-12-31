@@ -33,6 +33,7 @@ import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.Situation;
 import orgami.engine.operations.Stamps;
+import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.IdPreferences;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
@@ -61,20 +62,28 @@ public final class NoteWriter {
   private final Preferences preferences;
   private final Supplier<String> ids;
   private final LocalDateTime now;
+  private final DateNames names;
 
-  /** For looking only: a time that a template wants would be that of 1970. */
+  /**
+   * For looking only: a time that a template wants would be that of 1970, and the name of a day
+   * would be in English.
+   */
   public NoteWriter(Preferences preferences, Supplier<String> ids) {
-    this(preferences, ids, LocalDate.EPOCH.atStartOfDay());
+    this(preferences, ids, LocalDate.EPOCH.atStartOfDay(), DateNames.ENGLISH);
   }
 
   /**
    * @param ids gives the identifiers of new files, such as {@code NewIdentifiers}
    * @param now for the time in the names and templates
+   * @param names for the names of days and months in the templates, in the language in which the
+   *     dates are shown
    */
-  public NoteWriter(Preferences preferences, Supplier<String> ids, LocalDateTime now) {
+  public NoteWriter(
+      Preferences preferences, Supplier<String> ids, LocalDateTime now, DateNames names) {
     this.preferences = Objects.requireNonNull(preferences);
     this.ids = Objects.requireNonNull(ids);
     this.now = Objects.requireNonNull(now);
+    this.names = Objects.requireNonNull(names);
   }
 
   /**
@@ -414,13 +423,6 @@ public final class NoteWriter {
    */
   public CaptureEntry entry(String text, LocalDate day, TodoKeywords keywords) {
     NotePreferences.Daily daily = preferences.notes().daily();
-    CaptureEntry.Target target =
-        daily.mode() == NotePreferences.DailyMode.DATETREE
-            ? new CaptureEntry.Target.InDateTree(day, List.of())
-            : switch (daily.entryUnder()) {
-              case FILE -> new CaptureEntry.Target.TopLevel();
-              case FIRST_HEADING -> new CaptureEntry.Target.UnderFirstHeading();
-            };
     String pattern = daily.entry().replaceFirst("^\\*+ +", "");
     int end = pattern.indexOf(' ');
     // Only the pattern gives a keyword, not what the user types.
@@ -447,7 +449,7 @@ public final class NoteWriter {
             Optional.empty(),
             properties,
             "");
-    return new CaptureEntry(target, CaptureEntry.Position.LAST, entry);
+    return new CaptureEntry(entryTarget(day), CaptureEntry.Position.LAST, entry);
   }
 
   /** Does the same for a file that has the keywords of the preferences. */
@@ -455,11 +457,25 @@ public final class NoteWriter {
     return entry(text, day, read(Path.of("new.org"), "").settings().keywords());
   }
 
+  /**
+   * Returns under what an entry that is added to the note of a day goes, in the file of the note:
+   * the last one there.
+   */
+  public CaptureEntry.Target entryTarget(LocalDate day) {
+    NotePreferences.Daily daily = preferences.notes().daily();
+    return daily.mode() == NotePreferences.DailyMode.DATETREE
+        ? new CaptureEntry.Target.InDateTree(day, List.of())
+        : switch (daily.entryUnder()) {
+          case FILE -> new CaptureEntry.Target.TopLevel();
+          case FIRST_HEADING -> new CaptureEntry.Target.UnderFirstHeading();
+        };
+  }
+
   private String ofTemplate(String word, LocalDate day) {
     return switch (word) {
       case "id" -> ids.get();
       case "now" -> new Stamps(preferences.format()).inactive(now).format();
-      default -> Placeholders.ofTime(word, day, now);
+      default -> Placeholders.inWords(word, day, now, names);
     };
   }
 
@@ -576,6 +592,10 @@ public final class NoteWriter {
             .collect(Collectors.joining());
     OrgFile without = read(file, text);
     if (preferences.notes().fileId() && FileIndex.of(without).ids().isEmpty()) {
+      if (text.isEmpty()) {
+        // Org would write the drawer alone; an empty template is refused (plan/CONFIG.md §10).
+        return new Text.Refused(Refusal.NO_TEXT_BEFORE_HEADLINES);
+      }
       switch (new EnsureId(PropertyHolder.FILE, ids.get()).plan(situation(without))) {
         case Outcome.Planned(EditPlan plan) ->
             text = plan.apply(without.document().source()).text().text();

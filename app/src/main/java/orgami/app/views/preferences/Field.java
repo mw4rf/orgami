@@ -86,8 +86,18 @@ record Field(
   /** A list of some of a few words. */
   record Checks(String set, List<String> words) implements Kind {}
 
-  /** The same, in an order that counts. */
-  record Order(String set, List<String> words) implements Kind {}
+  /**
+   * The same, in an order that counts.
+   *
+   * @param named gives words that the user has named, which are their own text. They are always in
+   *     the list, after the others if the file does not name them: only their place is chosen
+   */
+  record Order(String set, List<String> words, Function<Context, List<String>> named)
+      implements Kind {
+    Order(String set, List<String> words) {
+      this(set, words, _ -> List.of());
+    }
+  }
 
   /**
    * One of a few values.
@@ -277,7 +287,7 @@ record Field(
               choice.other().map(_ -> messages.text(choiceKey(choice.set(), "other"))).stream());
       case Checks(String set, List<String> words) ->
           words.stream().map(word -> messages.text(choiceKey(set, word)));
-      case Order(String set, List<String> words) ->
+      case Order(String set, List<String> words, _) ->
           words.stream().map(word -> messages.text(choiceKey(set, word)));
       case Alternative one -> choiceNames(one.kind(), messages);
       case Target _ -> TargetEditor.names(messages);
@@ -306,7 +316,7 @@ record Field(
                   fallback.equals(true) ? "preferences.default.on" : "preferences.default.off");
           case Choice choice -> choiceName(choice, fallback, messages);
           case Checks(String set, _) -> names(set, messages);
-          case Order(String set, _) -> names(set, messages);
+          case Order(String set, _, _) -> names(set, messages);
           case Decimal _ -> messages.decimal(fallback.toString().replaceFirst("\\.0$", ""));
           case Whole _, Text _ -> fallback.toString();
           case Words _, Lines _ ->

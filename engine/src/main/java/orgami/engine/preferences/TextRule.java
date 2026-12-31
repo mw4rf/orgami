@@ -101,8 +101,7 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
       placeholders(Placeholders.OF_COMMITS, text -> !text.isBlank());
 
   static final TextRule NOTE_LINE = placeholders(Placeholders.OF_NOTES, text -> true);
-  static final TextRule DAY_LINE = placeholders(Placeholders.OF_DAY_LINES, text -> true);
-  static final TextRule WEEK_LINE = placeholders(Placeholders.OF_WEEK_LINES, text -> true);
+  static final TextRule DAY_LINE = placeholders(Placeholders.OF_LINES, text -> true);
   static final TextRule DAY_FILE = placeholders(Placeholders.OF_DAYS, text -> !text.isBlank());
 
   /** The number of a week alone, or with the year of its Monday, can be that of two weeks. */

@@ -39,6 +39,11 @@ class PreferenceMentionsTest {
           query = "tag:workshop or todo:WAIT"
           [ical]
           include = "tag:work"
+          [ui.journal]
+          under_way = "todo:WAIT"
+          [[ui.journal.section]]
+          name = "Work"
+          query = "tag:work and todo:WAIT"
           """
               .getBytes(StandardCharsets.UTF_8));
 
@@ -52,13 +57,18 @@ class PreferenceMentionsTest {
             "tags.color.work",
             "capture.template[0].tags",
             "view[0].block[1].query",
-            "ical.include"),
+            "ical.include",
+            "ui.journal.section[0].query"),
         PreferenceMentions.ofTag(DOCUMENT, "work"));
     assertEquals(List.of("tags.group[1].parent"), PreferenceMentions.ofTag(DOCUMENT, "place"));
     assertEquals(
         List.of("tags.exclude_from_inheritance"), PreferenceMentions.ofTag(DOCUMENT, "project"));
     assertEquals(
-        List.of("capture.template[0].keyword", "reminder[0].query"),
+        List.of(
+            "capture.template[0].keyword",
+            "reminder[0].query",
+            "ui.journal.under_way",
+            "ui.journal.section[0].query"),
         PreferenceMentions.ofKeyword(DOCUMENT, "WAIT"));
     assertEquals(List.of(), PreferenceMentions.ofTag(DOCUMENT, "Work"));
     assertEquals(List.of(), PreferenceMentions.ofTag(PreferencesDocument.EMPTY, "work"));

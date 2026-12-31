@@ -65,7 +65,7 @@ final class PageRuns {
               ParagraphLines.isBroken(line)
                   ? line.substring(0, line.length() - ParagraphLines.BREAK.length()) + "\n"
                   : line + ParagraphLines.JOIN;
-          return new PageRun(shown, run.styles(), run.start(), run.link());
+          return new PageRun(shown, run.styles(), run.start(), run.link(), run.date());
         })
         .toList();
   }
@@ -79,7 +79,7 @@ final class PageRuns {
     if (before.text().isEmpty()
         || before.text().charAt(before.text().length() - 1) != ParagraphLines.JOIN
         || !before.styles().equals(run.styles())
-        || !before.link().equals(run.link())) {
+        || !before.target().equals(run.target())) {
       return false;
     }
     int end = before.start() + before.text().length();
@@ -145,6 +145,8 @@ final class PageRuns {
         }
       }
       case Target target -> text(target.name(), styles, link);
+      case InlineTimestamp date when link == null && date.value().firstDay().isPresent() ->
+          text(date.span(), with(styles, Style.ANNOTATION), null, date);
       case InlineTimestamp _, StatisticsCookie _, FootnoteReference _, Macro _ ->
           text(object.span(), with(styles, Style.ANNOTATION), link);
       case Entity _ -> text(object.span(), styles, link);
@@ -167,8 +169,12 @@ final class PageRuns {
     }
   }
 
-  /** Adds one piece for each line, with its end. */
   private void text(Span span, Set<Style> styles, Link link) {
+    text(span, styles, link, null);
+  }
+
+  /** Adds one piece for each line, with its end. */
+  private void text(Span span, Set<Style> styles, Link link, InlineTimestamp date) {
     int at = span.start();
     while (at < span.end()) {
       if (at > 0 && source.charAt(at - 1) == '\n') {
@@ -184,7 +190,8 @@ final class PageRuns {
       int last = broken && end > at && source.charAt(end - 1) == '\r' ? end - 1 : end;
       String text = source.text(new Span(at, last)) + (broken ? "\n" : "");
       if (!text.isEmpty()) {
-        runs.add(new PageRun(text, styles, at, Optional.ofNullable(link)));
+        runs.add(
+            new PageRun(text, styles, at, Optional.ofNullable(link), Optional.ofNullable(date)));
       }
       at = broken ? end + 1 : end;
     }

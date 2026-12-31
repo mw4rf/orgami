@@ -42,6 +42,7 @@ class PreferencesImagesTest {
           "appearance/theme",
           "agenda/views",
           "notes/daily",
+          "notes/journal",
           "org-text/logging",
           "sync/git",
           "sync/history");

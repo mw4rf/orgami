@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.controls.AgendaListView;
@@ -177,6 +178,20 @@ class DayNotePageTest {
       }
     });
     assertTrue(note.text().startsWith(made));
+  }
+
+  /** {@code {EEEE}} and {@code {MMMM}} are in the language in which the window shows dates. */
+  @ParameterizedTest
+  @CsvSource({"ENGLISH, Wednesday 2 December", "FRENCH, mercredi 2 décembre"})
+  void theNamesOfTheTemplateAreInOfTheWindow(Messages.Language language, String title) {
+    files.write("journal/x.org", "x\n");
+    open(
+        "* One\n",
+        PLAIN + "[notes.daily]\ntemplate = [\"#+title: {EEEE} {d} {MMMM}\"]\n",
+        language);
+    openPage();
+    note.typeKeys("Rain");
+    awaitText("#+title: " + title + "\nRain");
   }
 
   @Test

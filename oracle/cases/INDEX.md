@@ -464,6 +464,9 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `property-create-before-logbook` | F09 | The drawer goes above an existing logbook. |
 | `property-create-indented-planning` | F09 | A new drawer has the indentation of the planning line. |
 | `property-create-no-final-newline` | F09 | Creating the drawer at the end of a file without final newline adds one. |
+| `property-datetree-day` | F09 | The heading of a day that org-datetree-find-date-create has just made: two properties, another value, a removal. |
+| `property-datetree-day-blank-lines` | F09 | The heading of a new day at the end of a file with blank lines between headings, then a property. |
+| `property-datetree-day-empty-file` | F09 | The date tree of a file without text, then a property of the day. |
 | `property-delete-absent` | F09 | A key that is not there: nothing is written. |
 | `property-delete-absent-empty-drawer` | F09 | Deleting an absent key from an empty drawer removes the drawer. |
 | `property-delete-last` | F09 | Deleting the last property removes the drawer. |
@@ -475,12 +478,25 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `property-delete-plus-lines` | F09 | Deleting A removes the A+ lines and the duplicates too. |
 | `property-empty-value` | F09 | An empty value: no trailing white space. |
 | `property-file-level` | F09 | Before the first headline: the drawer goes to the top of the file, above the keywords. |
+| `property-file-level-after-id` | F09 | Before the first headline: a property goes below the identifier of the file, in the same drawer. |
 | `property-file-level-append` | F09 | Before the first headline: a new key goes last in the drawer below the comments. |
 | `property-file-level-blank-before-drawer` | F09 | Before the first headline: the commands do not find a drawer below a blank line, though Org reads it as the drawer of the file. A second one goes above it. |
 | `property-file-level-blank-line` | F09 | Before the first headline: a blank line at the top of the file stays below the drawer. |
+| `property-file-level-comment-below-keyword` | F09 | Before the first headline: only comments at the very top stay above the drawer, not those below a keyword. |
+| `property-file-level-comment-then-blank` | F09 | Before the first headline: the drawer goes directly below the comment, above the blank line. |
 | `property-file-level-comments` | F09 | Before the first headline: comments at the top of the file stay above the drawer. |
+| `property-file-level-comments-only` | F09 | A file that is a comment without final newline: the drawer goes below. |
+| `property-file-level-crlf` | F09 | Before the first headline: a CRLF file. |
 | `property-file-level-delete-last` | F09 | Before the first headline: deleting the last property removes the drawer. |
+| `property-file-level-delete-one` | F09 | Before the first headline: deleting a property leaves the identifier of the file and the drawer. |
+| `property-file-level-empty-file` | F09 | A file without any text: the drawer is the whole file. |
+| `property-file-level-headline-first` | F09 | A file that starts with a headline has no place for a drawer of its own: at its start the command acts on the first entry. |
+| `property-file-level-newline-only` | F09 | A file that is one empty line: the line stays below the drawer. |
+| `property-file-level-no-final-newline` | F09 | Before the first headline: a last line without newline below the drawer stays as it is. |
 | `property-file-level-replace` | F09 | Before the first headline: the value is replaced in place. |
+| `property-file-level-set-then-delete` | F09 | Before the first headline: a first property and its removal give the text back. |
+| `property-file-level-several` | F09 | Before the first headline: a first property, a second, then another value for the first. |
+| `property-file-level-text-only` | F09 | Before the first headline: a file of text without keywords or headlines gets the drawer at its top. |
 | `property-format` | F09 | format.property_format. |
 | `property-format-aligned-right` | F09 | format.property_format with the key aligned to the right and the value padded: the white space at both ends goes. |
 | `property-format-no-padding` | F09 | format.property_format without padding. |
@@ -821,6 +837,12 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `refile-file-empty` | F12 | An empty target file. |
 | `refile-file-new` | F12 | A target file that does not exist is created with the entry alone. |
 | `refile-file-id-links` | F12 | The ID and the links are moved as they are. |
+| `refile-file-day` | F12 | To the heading of a day in the date tree of another file: the entry is the last one of the day. |
+| `refile-two-files-top-level-last` | F12 | An entry of each of two files, one after the other, to the end of a third one. |
+| `refile-two-files-first-heading` | F12 | An entry of each of two files, one after the other, under the first heading of a third one. |
+| `refile-two-files-day-created` | F12 | The day is created in the date tree of a third file, then an entry of each of two files goes there. |
+| `refile-two-files-day-created-between` | F12 | The day is created before a later one in the date tree of a third file, then an entry of each of two files goes there. |
+| `refile-two-days-day-created` | F12 | The day is created in a date tree, then an entry of each of two earlier days of the tree goes there. |
 | `refile-top-level-first-headline-first` | F12 | The file starts with a headline: org-refile inserts before the second headline of the file, here the entry itself. |
 | `refile-log-time-in-children` | F12 | The record goes to the refiled entry, after the blank line that follows its drawer; with a logbook drawer, before it. |
 | `refile-top-level-first-steals-children` | F12 | The file starts with a headline that has children: the entry is inserted between that headline and its children, which become children of the entry. |

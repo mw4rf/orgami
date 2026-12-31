@@ -38,7 +38,7 @@ public final class Stamps {
   }
 
   /** Returns a date without a time of day: {@code [2024-02-29 Thu]}. */
-  DateStamp inactive(LocalDate date) {
+  public DateStamp inactive(LocalDate date) {
     return stamp(
         false, date, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
   }

@@ -1,6 +1,7 @@
 package orgami.app.views.preferences;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -183,7 +184,8 @@ final class Form implements Section {
         switch (kind) {
           case Field.Flag _ -> ChecksEditor.flag();
           case Field.Checks checks -> ChecksEditor.list(checks, messages);
-          case Field.Order order -> new OrderEditor(order, messages);
+          case Field.Order order ->
+              new OrderEditor(order, () -> order.named().apply(context), messages);
           case Field.Choice choice ->
               new ChoiceEditor(choice, choice.named().apply(context), messages);
           case Field.Lines(boolean folders) when folders ->
@@ -384,7 +386,14 @@ final class Form implements Section {
   /** Puts what the reader says at the fields it is about, or at the one that was changed. */
   private void explain(Row changed, EditOutcome.Refused refused) {
     errors.clear();
-    for (PreferenceProblem problem : refused.problems()) {
+    // What is said of a field here is better than what is said of another place because of it.
+    List<PreferenceProblem> problems =
+        refused.problems().stream()
+            .sorted(
+                Comparator.comparing(
+                    problem -> rows.stream().noneMatch(row -> row.concerns(problem))))
+            .toList();
+    for (PreferenceProblem problem : problems) {
       if (problem.severity() == PreferenceProblem.Severity.ERROR) {
         errors.putIfAbsent(
             rows.stream().filter(row -> row.concerns(problem)).findFirst().orElse(changed),

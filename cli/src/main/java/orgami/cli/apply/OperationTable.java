@@ -24,6 +24,7 @@ import orgami.engine.operations.ClockCancel;
 import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.ClockOut;
 import orgami.engine.operations.CreateDay;
+import orgami.engine.operations.CreateDayWithProperty;
 import orgami.engine.operations.CreateFile;
 import orgami.engine.operations.CreatePeriod;
 import orgami.engine.operations.DateMove;
@@ -268,6 +269,11 @@ final class OperationTable {
               "FILE [--create] --date YYYY-MM-DD; its heading in the date tree of the file",
               OperationTable::createDay),
           one(
+              "create-day-with-property",
+              "FILE [--create] --date YYYY-MM-DD --key KEY --value TEXT; its heading in the date"
+                  + " tree of the file, with a property",
+              OperationTable::createDayWithProperty),
+          one(
               "create-period",
               "FILE [--create] --period (weekly | monthly | yearly) --date YYYY-MM-DD; the heading"
                   + " of this week, month or year in the date tree of the file",
@@ -433,10 +439,12 @@ final class OperationTable {
   }
 
   private static String newIdentifier(Context c) {
+    return newIdentifier(c.preferences());
+  }
+
+  static String newIdentifier(Preferences preferences) {
     String id = UUID.randomUUID().toString();
-    return c.preferences().ids().letterCase() == LetterCase.UPPER
-        ? id.toUpperCase(Locale.ROOT)
-        : id;
+    return preferences.ids().letterCase() == LetterCase.UPPER ? id.toUpperCase(Locale.ROOT) : id;
   }
 
   private static List<Change> insertHeading(Arguments a, Context c) {
@@ -772,6 +780,22 @@ final class OperationTable {
       throw Stopped.wrong("a file is expected, not an entry");
     }
     return List.of(Change.of(place, new CreateDay(a.required("--date", Values::day))));
+  }
+
+  private static List<Change> createDayWithProperty(Arguments a, Context c) {
+    Place place = target(a, c, reference(a));
+    if (place.isEntry()) {
+      throw Stopped.wrong("a file is expected, not an entry");
+    }
+    String key = a.required("--key");
+    if (key.equalsIgnoreCase(ID)) {
+      throw Stopped.wrong("an identifier is given with ensure-id");
+    }
+    return List.of(
+        Change.of(
+            place,
+            new CreateDayWithProperty(
+                a.required("--date", Values::day), key, a.required("--value"))));
   }
 
   private static List<Change> createPeriod(Arguments a, Context c) {

@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +24,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
+import javafx.scene.text.TextBoundsType;
 import javafx.scene.text.TextFlow;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
@@ -233,13 +235,18 @@ class JournalFitTest {
   private record Drawn(Node node, Bounds bounds) {}
 
   private void check(String page) {
+    check(page, scene.getRoot());
+  }
+
+  /** Looks at a part of the window only: what is over the page covers its texts. */
+  private void check(String page, Node part) {
     HeadlessFx.awaitLayout(scene);
     if (!images.isEmpty()) {
       Snapshots.save(images + page, scene);
     }
     HeadlessFx.run(() -> {
       List<Drawn> texts = new ArrayList<>();
-      EntryWindow.all(scene.getRoot())
+      EntryWindow.all(part)
           .filter(EntryWindow::isInSight)
           .forEach(node -> {
             if (node instanceof Labeled label) {
@@ -277,6 +284,33 @@ class JournalFitTest {
         }
       }
     });
+  }
+
+  /** The days of the week have their marks, which leave the names free. */
+  private void checkMarks(String page) {
+    HeadlessFx.run(() -> {
+      Set<Node> signs = new HashSet<>(scene.getRoot().lookupAll(".week-day > .day-dot"));
+      signs.addAll(scene.getRoot().lookupAll(".week-day > .day-corner"));
+      signs.removeIf(sign -> !sign.isVisible());
+      // The entries of the 23rd, 24th and 25th, and the note of the 23rd.
+      assertEquals(4, signs.size(), page);
+      for (Node sign : signs) {
+        Bounds mark = sign.localToScene(sign.getLayoutBounds());
+        Text name = (Text) sign.getParent().lookup(".week-day-name").lookup(".text");
+        Text ink = new Text(name.getText());
+        ink.setFont(name.getFont());
+        ink.setBoundsType(TextBoundsType.VISUAL);
+        Bounds place = name.localToScene(ink.getLayoutBounds());
+        if (place.intersects(mark)) {
+          tell(page, "has its mark over it", name);
+        }
+      }
+    });
+  }
+
+  private void checkSmallMonth(String page) {
+    HeadlessFx.waitUntil("small month", () -> workbench.smallMonth().isPresent());
+    check(page, fx(() -> workbench.smallMonth().orElseThrow()));
   }
 
   private void checkCut(String page, Labeled label) {
@@ -397,6 +431,18 @@ class JournalFitTest {
   void everyPageHasRoomForItsTexts(double width, Language language, double scale, Typeface font) {
     open(width, language, scale, font);
     check("journal");
+    checkMarks("journal");
+    run(CommandId.SHOW_SMALL_MONTH);
+    checkSmallMonth("small-month");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    run(CommandId.GO_TO_DATE);
+    HeadlessFx.run(
+        () -> ((TextField) scene.lookup(".month-popover .text-field")).setText("2026-09-30"));
+    checkSmallMonth("go-to-date");
+    HeadlessFx.run(
+        () -> ((TextField) scene.lookup(".month-popover .text-field")).setText("smarch"));
+    checkSmallMonth("go-to-date-wrong");
+    HeadlessFx.type(KeyCode.ESCAPE);
     HeadlessFx.click(scene, () -> scene.lookup(".journal-row-title"));
     awaitPage();
     check("journal-line");
@@ -479,7 +525,7 @@ class JournalFitTest {
     open(760, Language.ENGLISH, 1, font);
     HeadlessFx.run(() -> scene.getRoot().setStyle("-fx-font-size: " + size + "px"));
     checkIconButtons("top-bar", 2);
-    checkIconButtons("week-row", 2);
+    checkIconButtons("week-row", 3);
     run(CommandId.SHOW_AGENDA);
     checkIconButtons("page-head", 2);
     checkIconButtons("zoom-buttons", 2);

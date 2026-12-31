@@ -56,6 +56,11 @@
     -fx-font-weight: bold;
 }
 
+/* The colours of the marks are in orgami.css, with those of the small month. */
+.week-day:selected > .day-dot, .week-day:selected > .day-corner {
+    -fx-fill: -og-text-on-accent;
+}
+
 .week-days:focus-visible {
     -fx-border-color: -og-focus;
     -fx-border-width: 2px;

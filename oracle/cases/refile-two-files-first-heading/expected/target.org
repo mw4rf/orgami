@@ -1,0 +1,17 @@
+* Day
+:PROPERTIES:
+:CREATED: x
+:END:
+** 07:30 Notes
+Text.
+** TODO Walk                                                              :a:
+:PROPERTIES:
+:ID: x
+:END:
+Text.
+   Indented.
+*** TODO Child
+** TODO [#A] Run
+- [ ] box
+
+* Other

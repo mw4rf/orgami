@@ -95,6 +95,11 @@ final class OrgDirectory {
     return root;
   }
 
+  /** Returns the files as they were read. */
+  WorkspaceIndex index() {
+    return index;
+  }
+
   Workspace workspace() {
     return workspace;
   }

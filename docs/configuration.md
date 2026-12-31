@@ -220,6 +220,7 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | `agenda.time_in_headline` | true or false, `true` | Take the time in the title for a date without a time, in the lists of days, the calendar and the reminders. With `false`, the lines of `%%(…)` dates have no time either |
 | `agenda.under_way_minutes` | whole number from 1 to 1440, `30` | How long after its start an entry without an end is marked as under way in the agenda of the day of the layouts `"journal"` and `"planner"` |
 | `agenda.diary_date_style` | `"american"`, `"european"` or `"iso"`, `"american"` | The order of day, month and year in the dates that Emacs computes, such as `%%(diary-cyclic 14 1 31 2026)`: month first, day first or year first. `org-anniversary` and `org-class` always have the year first |
+| `agenda.inactive_timestamps` | true or false, `false` | List an entry on the days of its inactive dates too, such as `[2026-12-02 Wed]`, in the lists of days and in the calendar |
 | `agenda.skip_scheduled_if_done` | true or false, `false` | Hide the scheduled date of finished tasks |
 | `agenda.skip_deadline_if_done` | true or false, `false` | Hide the deadline of finished tasks |
 | `agenda.skip_timestamp_if_done` | true or false, `false` | Hide the other dates of finished tasks |
@@ -453,6 +454,9 @@ come first.
 | `notes.daily.entry_under` | `"file"` or `"first-heading"`, `"file"` | Where it goes: at the end of the file, or last under the first heading |
 | `notes.daily.tasks` | `"off"`, `"schedule"` or `"show"`, `"off"` | The day of an open task without a date in the note of a day: none, as in Emacs; the day of the note, for which it is scheduled when a command gives it its keyword; the day of the note, on which orgami lists it without writing anything |
 | `notes.daily.preview_lines` | whole number from 1 to 20, `4` | How many lines of the note of a day are shown with the agenda of that day |
+| `notes.daily.carry_over` | `"offer"` or `"off"`, `"offer"` | The open tasks without a date that are left in the notes of earlier days: today lists them and offers to move them to its note, or they are not looked for. Nothing moves by itself |
+| `notes.daily.carry_over_days` | whole number from 1 to 3660, `30` | How many days before today have the notes in which these tasks are looked for |
+| `notes.daily.properties` | list of names, `[]` | The properties that are shown at the head of a day, in this order. Each must be a `[[property]]` |
 | `notes.weekly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a week: a file, a heading in a date tree, or none |
 | `notes.weekly.directory` | folder, `"journal"` | The folder of these files |
 | `notes.weekly.file_name` | text, `"{xxxx}-W{ww}.org"` | The names of these files |
@@ -499,8 +503,11 @@ preferences at once.
 
 The templates of notes for a day, a week, a month or a year know `{yyyy}`, `{MM}`, `{dd}`, `{HH}`, `{mm}`,
 `{now}` (the time, as Org writes it) and `{id}` (a new identifier); their file names know the first three.
-The dates of a week, a month or a year are those of its first day. For a week there are also `{ww}`, its
-number, and `{xxxx}`, the year that the week belongs to: 1 January 2027 is in week 53 of 2026. They follow
+The dates of a week, a month or a year are those of its first day. The templates also know `{EEEE}` (the name
+of the day), `{d}` (its number, without a zero before it) and `{MMMM}` (the name of its month), in the
+language of orgami when the note is made: `#+title: {EEEE} {d} {MMMM} {yyyy}`. `notes.daily.entry` knows them
+too, but not `{id}`. In the templates, and in the file names for a week, there are also `{ww}`, the number of
+the week, and `{xxxx}`, the year that it belongs to: 1 January 2027 is in week 53 of 2026. They follow
 ISO 8601, where a week starts on Monday, whatever `agenda.week_start` says. A file name with `{ww}` must
 have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026-W53` under its year. See
 [Notes and the note of the day](using.md#notes-and-the-note-of-the-day).
@@ -669,8 +676,17 @@ Without a rule there are none.
 | `ui.page.facts` | list among `"state"`, `"priority"`, `"tags"` and `"dates"`, `["state", "priority", "tags", "dates"]` | What a page says of an entry with its title. One that is left out is not shown; their order does not change |
 | `ui.page.keep_line_breaks` | true or false, `false` | End the lines of a paragraph where they end in the file. Without it a paragraph goes on to the edge of the page |
 | `ui.page.text_width` | whole number from 0 to 200, `0` | How wide the text of a page is at most, in the middle, in ems: the size of its letters. `0`: all the width |
-| `ui.journal.parts` | list among `"schedule"` and `"to-do"`, each at most once and at least one, `["schedule", "to-do"]` | What a day of the Journal lists, in this order: what has a time with the events of the calendar, and the other entries. One that is left out is not shown |
+| `ui.journal.parts` | list among `"schedule"`, `"to-do"`, `"late"`, `"deadlines"`, `"under-way"`, `"earlier-notes"`, `"habits"`, `"done"` and the names of your own parts, each at most once and at least one, `["schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done"]` | What a day of the Journal lists, in this order. One that is left out is not shown, but a part of your own is then the last. An entry is in the first part that takes it |
 | `ui.journal.line_detail` | `"place"`, `"category"` or `"none"`, `"place"` | What is under the title of a line that has a time: the heading above the entry, or its category if there is none; always the category; or nothing |
+| `ui.journal.under_way` | a query, `""` | The entries that are under way on today, whatever their dates, such as `"todo:STARTED"`. Without it these are what lasts several days and the entry whose clock runs |
+| `ui.journal.scheduled_before_deadline` | `"under-way"` or `"late"`, `"under-way"` | Where an open entry is whose scheduled date is past and whose deadline is to come. The lists of days show it as late in both cases, as Org does |
+| `ui.journal.done` | list among `"closed"`, `"clock"`, `"state"` and `"note"`, `["closed", "clock", "state", "note"]` | What the part `"done"` lists of a day: what was closed, what was clocked, the changes of state, the notes of a logbook. `[]`: no such part |
+| `ui.journal.linked` | list among `"links"`, `"dates"` and `"mentions"`, `["links", "dates", "mentions"]` | What is listed under the note as linked to the day: the links to the note, the inactive dates of the day, what names the note without a link. `[]`: no such list |
+| `ui.journal.on_this_day` | true or false, `true` | List the notes of the same day of earlier years under the note |
+| `ui.journal.stream_order` | `"newest-first"` or `"oldest-first"`, `"newest-first"` | The order of the days when their notes are read in a row |
+| `ui.journal.section[].name` | text, required | A part of your own in the day. It is not the word of a part of orgami, and no two have the same |
+| `ui.journal.section[].query` | a query, required | The entries that it lists |
+| `ui.journal.section[].on` | `"today"` or `"every-day"`, `"today"` | The days that have this part |
 
 A font that this computer does not have, or that orgami cannot draw, gives a warning, and the built-in one is
 used in its place. The case of its name does not matter. Your own style sheet is read after these fonts and has
@@ -891,6 +907,7 @@ setting by the name of its variable too.
 | `org-agenda-skip-deadline-prewarning-if-scheduled` | `agenda.skip_deadline_warning_if_scheduled`; `pre-scheduled` is `"pre-scheduled"`; where Org then gives an error, for a scheduled date `<%%(…)>`, the deadline is announced as usual |
 | `org-agenda-sort-notime-is-late` | `agenda.untimed_last` |
 | `org-agenda-search-headline-for-time` | `agenda.time_in_headline` |
+| `org-agenda-include-inactive-timestamps` | `agenda.inactive_timestamps` |
 | `calendar-date-style` | `agenda.diary_date_style` |
 | `calendar-holidays` | `agenda.holiday`, one by one: none of the lists of Emacs is built in |
 | `org-agenda-dim-blocked-tasks` | `agenda.dim_blocked`; `invisible` is `"hide"` |
@@ -972,7 +989,7 @@ of days and the calendar. The two others follow `skip_scheduled_if_done` and its
 
 - **Export Calendar** reads none of `scheduled_past_days`, `deadline_past_days`, `future_repeats`,
   `skip_scheduled_if_deadline_is_shown`, `skip_deadline_warning_if_scheduled`, `untimed_last`,
-  `time_in_headline` and `agenda.habit.past_days`, as the export of Org reads none of these variables.
+  `time_in_headline`, `inactive_timestamps` and `agenda.habit.past_days`, as the export of Org reads none of these variables.
 - **The reminders** follow, of these, `scheduled_past_days`, `agenda.habit.past_days` and `time_in_headline`. They
   keep every repeat, and both the scheduled date and the deadline of a task, so that none is missed.
 - In the calendar, a deadline that is only announced hides no scheduled date: the calendar shows no
