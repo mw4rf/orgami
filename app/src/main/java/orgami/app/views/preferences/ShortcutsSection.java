@@ -14,10 +14,9 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCombination;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
@@ -72,6 +71,7 @@ final class ShortcutsSection implements Section {
     private final Label message = new Label();
     private final Button take = new Button(messages.text("preferences.shortcuts.take"));
     private final HBox note = new HBox(message, take);
+    private final VBox node = new VBox();
 
     /** What the user has just asked for in vain; empty when the file has the word. */
     private Optional<String> refusal = Optional.empty();
@@ -87,13 +87,29 @@ final class ShortcutsSection implements Section {
       reset.getStyleClass().add("icon-button");
       reset.setTooltip(new Tooltip(messages.text("preferences.reset")));
       reset.setAccessibleText(messages.text("preferences.reset.field", title));
-      reset.setOnAction(_ -> write(this, List.of(new PreferencesChange.Remove(path()))));
+      reset.setOnAction(_ -> {
+        // The button goes with the value.
+        keys.requestFocus();
+        write(this, List.of(new PreferencesChange.Remove(path())));
+      });
       take.setOnAction(_ -> wanted.ifPresent(text -> take(this, text)));
       take.managedProperty().bind(take.visibleProperty());
       message.getStyleClass().add("preference-message");
       message.setWrapText(true);
       note.getStyleClass().add("preference-note");
       note.managedProperty().bind(note.visibleProperty());
+      Label name = new Label(title);
+      name.setLabelFor(keys);
+      name.setWrapText(true);
+      name.setMinWidth(0);
+      name.setMaxWidth(Double.MAX_VALUE);
+      name.setTooltip(new Tooltip(messages.text("preferences.key", path())));
+      HBox.setHgrow(name, Priority.ALWAYS);
+      keys.setMinWidth(Region.USE_PREF_SIZE);
+      HBox line = new HBox(name, keys, reset);
+      line.getStyleClass().add("shortcut-line");
+      node.getChildren().setAll(line, note);
+      node.getStyleClass().add("shortcut-row");
     }
 
     PreferencePath path() {
@@ -113,6 +129,7 @@ final class ShortcutsSection implements Section {
   private final Context context;
   private final Messages messages;
   private final Map<CommandId, Row> rows = new EnumMap<>(CommandId.class);
+  private final Label hint;
   private final VBox unknown = new VBox();
   private final VBox box = new VBox();
   private Commands registry;
@@ -120,27 +137,18 @@ final class ShortcutsSection implements Section {
   ShortcutsSection(Context context) {
     this.context = context;
     this.messages = context.messages();
-    Label hint = new Label(messages.text(HINT));
+    hint = new Label(messages.text(HINT));
     hint.getStyleClass().add("preference-hint");
     hint.setWrapText(true);
-    GridPane grid = new GridPane();
-    grid.getStyleClass().addAll("preference-grid", "shortcut-grid");
-    ColumnConstraints names = new ColumnConstraints();
-    names.setHgrow(Priority.ALWAYS);
-    ColumnConstraints keys = new ColumnConstraints();
-    grid.getColumnConstraints().setAll(names, keys, new ColumnConstraints());
-    int line = 0;
+    VBox lines = new VBox();
     for (CommandId id : CommandId.values()) {
       Row row = new Row(id);
       rows.put(id, row);
-      Label name = new Label(messages.text(id.messageKey(system)));
-      name.setLabelFor(row.keys);
-      grid.addRow(line++, name, row.keys, row.reset);
-      grid.add(row.note, 0, line++, 3, 1);
+      lines.getChildren().add(row.node);
     }
     unknown.getStyleClass().add("preference-item");
     box.getStyleClass().add("preference-form");
-    box.getChildren().setAll(hint, unknown, grid);
+    box.getChildren().setAll(hint, unknown, lines);
     refresh();
   }
 
@@ -151,6 +159,27 @@ final class ShortcutsSection implements Section {
 
   @Override
   public void close() {}
+
+  @Override
+  public boolean filter(boolean changedOnly) {
+    boolean any = !unknown.getChildren().isEmpty();
+    for (Row row : rows.values()) {
+      boolean shown = !changedOnly || context.store().isSet(row.path()) || row.refusal.isPresent();
+      Section.show(row.node, shown);
+      any |= shown;
+    }
+    Section.show(hint, !changedOnly);
+    Section.show(box, any);
+    return any;
+  }
+
+  @Override
+  public Optional<Spot> spot(Setting setting) {
+    return rows.values().stream()
+        .filter(row -> setting.isAt(row.path()))
+        .findFirst()
+        .map(row -> new Spot(row.node, row.keys));
+  }
 
   @Override
   public void refresh() {

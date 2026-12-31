@@ -5,6 +5,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import orgami.app.i18n.Messages;
 import orgami.engine.preferences.PreferenceWord;
 
 /**
@@ -36,6 +39,9 @@ record Field(
     List<String> org,
     boolean nextStart,
     BiFunction<Field, Host, Field> fit) {
+  /** The longest value that has its place in a tooltip. */
+  private static final int SHORT = 40;
+
   /** How a value is edited. */
   sealed interface Kind {}
 
@@ -251,6 +257,65 @@ record Field(
   /** Returns the key of its explanation, which the bundles may not have. */
   String hintKey() {
     return messageKey() + "." + hint;
+  }
+
+  /** Returns the names of the values that it offers, but for those that the user has named. */
+  Stream<String> choiceNames(Messages messages) {
+    return choiceNames(kind, messages);
+  }
+
+  private static Stream<String> choiceNames(Kind kind, Messages messages) {
+    return switch (kind) {
+      case Choice choice ->
+          Stream.concat(
+              choice.values().stream().map(value -> choiceName(choice, value, messages)),
+              choice.other().map(_ -> messages.text(choiceKey(choice.set(), "other"))).stream());
+      case Checks(String set, List<String> words) ->
+          words.stream().map(word -> messages.text(choiceKey(set, word)));
+      case Order(String set, List<String> words) ->
+          words.stream().map(word -> messages.text(choiceKey(set, word)));
+      case Alternative one -> choiceNames(one.kind(), messages);
+      case Target _ -> TargetEditor.names(messages);
+      default -> Stream.of();
+    };
+  }
+
+  private static String choiceName(Choice choice, Object value, Messages messages) {
+    return messages
+        .find(choiceKey(choice.set(), value))
+        .orElseGet(() -> choice.other().map(o -> o.text().apply(value)).orElse(value.toString()));
+  }
+
+  private static String choiceKey(String set, Object value) {
+    return "preferences.choice." + set + "." + (value.equals("") ? "absent" : value);
+  }
+
+  /**
+   * Returns what the control shows without the key, if there is something to say in a few words.
+   */
+  Optional<String> fallbackName(Messages messages) {
+    String name =
+        switch (kind instanceof Alternative one ? one.kind() : kind) {
+          case Flag _ ->
+              messages.text(
+                  fallback.equals(true) ? "preferences.default.on" : "preferences.default.off");
+          case Choice choice -> choiceName(choice, fallback, messages);
+          case Checks(String set, _) -> names(set, messages);
+          case Order(String set, _) -> names(set, messages);
+          case Decimal _ -> messages.decimal(fallback.toString().replaceFirst("\\.0$", ""));
+          case Whole _, Text _ -> fallback.toString();
+          case Words _, Lines _ ->
+              ((List<?>) fallback).stream().map(Object::toString).collect(Collectors.joining(" "));
+          case Body _, Pairs _, Target _, Weekday _, Alternative _ -> "";
+        };
+    return Optional.of(name).filter(text -> !text.isBlank() && text.length() <= SHORT);
+  }
+
+  private String names(String set, Messages messages) {
+    return ((List<?>) fallback)
+        .stream()
+            .map(word -> messages.text(choiceKey(set, word)))
+            .collect(Collectors.joining(", "));
   }
 
   /** Whether a value stands for a missing key. */

@@ -1,7 +1,9 @@
 package orgami.app.views.preferences;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javafx.beans.value.ObservableValue;
 import orgami.app.command.Command;
@@ -9,6 +11,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemPresence.Place;
+import orgami.engine.preferences.PreferencePath;
 
 /**
  * What every part of the window needs.
@@ -21,6 +24,7 @@ import orgami.app.platform.SystemPresence.Place;
  * @param system the running one
  * @param palettes the names of the palettes that the user has, asked when they are offered
  * @param renameKeyword the command that gives a keyword another name in the files
+ * @param setting finds what the catalogue knows of a place in the file
  * @param leaveForKeyword closes the window, then runs that command, which asks in the main window
  */
 record Context(
@@ -35,6 +39,7 @@ record Context(
     OperatingSystem system,
     Supplier<List<String>> palettes,
     Command renameKeyword,
+    Function<PreferencePath, Optional<Setting>> setting,
     Runnable leaveForKeyword) {
   Host host() {
     return new Host(place.get(), system);
