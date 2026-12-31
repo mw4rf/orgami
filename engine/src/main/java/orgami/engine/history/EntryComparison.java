@@ -190,9 +190,16 @@ final class EntryComparison {
     }
   }
 
+  /** Joins lines without the blank ones after the last: they are the space before what follows. */
   private static String joined(List<String> lines, boolean shifted) {
+    int end = lines.size();
+    while (end > 0 && lines.get(end - 1).isBlank()) {
+      end--;
+    }
     StringBuilder text = new StringBuilder();
-    lines.forEach(line -> text.append(shifted ? line.stripLeading() : line).append('\n'));
+    lines
+        .subList(0, end)
+        .forEach(line -> text.append(shifted ? line.stripLeading() : line).append('\n'));
     return text.toString();
   }
 }
