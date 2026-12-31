@@ -6,6 +6,7 @@ import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SearchPreferences;
 
 /**
  * Asks a query of a link: its texts are sought in the words of the link, and whatever else it says
@@ -16,7 +17,11 @@ public final class LinkMatcher implements BiPredicate<EntryInfo, List<String>> {
 
   /** Makes a query ready; see {@link QueryMatcher}. */
   public LinkMatcher(Query query, Preferences preferences, TagGroups groups, LocalDate today) {
-    this.condition = compile(query, part -> new QueryMatcher(part, preferences, groups, today));
+    this.condition =
+        compile(
+            query,
+            part -> new QueryMatcher(part, preferences, groups, today),
+            preferences.search());
   }
 
   /**
@@ -33,16 +38,22 @@ public final class LinkMatcher implements BiPredicate<EntryInfo, List<String>> {
     Predicate<EntryInfo> of(Query part);
   }
 
-  private static BiPredicate<EntryInfo, List<String>> compile(Query query, Leaf leaf) {
+  private static BiPredicate<EntryInfo, List<String>> compile(
+      Query query, Leaf leaf, SearchPreferences search) {
     return switch (query) {
       case Query.And(List<Query> parts) ->
-          parts.stream().map(part -> compile(part, leaf)).reduce((_, _) -> true, BiPredicate::and);
+          parts.stream()
+              .map(part -> compile(part, leaf, search))
+              .reduce((_, _) -> true, BiPredicate::and);
       case Query.Or(List<Query> parts) ->
-          parts.stream().map(part -> compile(part, leaf)).reduce((_, _) -> false, BiPredicate::or);
-      case Query.Not(Query part) -> compile(part, leaf).negate();
-      case Query.Text(String text) ->
-          (_, words) ->
-              words.stream().anyMatch(word -> TextSearch.contains(word, 0, word.length(), text));
+          parts.stream()
+              .map(part -> compile(part, leaf, search))
+              .reduce((_, _) -> false, BiPredicate::or);
+      case Query.Not(Query part) -> compile(part, leaf, search).negate();
+      case Query.Text(String text) -> {
+        TextSearch wanted = new TextSearch(text, search);
+        yield (_, words) -> words.stream().anyMatch(wanted::isIn);
+      }
       default -> {
         Predicate<EntryInfo> ofEntry = leaf.of(query);
         yield (entry, _) -> ofEntry.test(entry);

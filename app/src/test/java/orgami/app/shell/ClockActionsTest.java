@@ -559,6 +559,69 @@ class ClockActionsTest {
     assertEquals(RUNNING_B, files.read(file));
   }
 
+  private static final String STATES =
+      """
+      [clock]
+      in_state = "DOING"
+      out_state = "WAIT"
+      when_another_runs = "stop"
+      [[todo.sequence]]
+      active = ["TODO", "DOING", "WAIT"]
+      done = ["DONE"]
+      """;
+
+  /** The state goes with the clock, in one change that is undone as one. */
+  @Test
+  void aClockGivesTheStatesOfThePreferences() {
+    open("* TODO A\n", STATES, TestWorkspace.PANES);
+    select("A");
+    run(CommandId.CLOCK_IN);
+    awaitFile(file, "* DOING A\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n");
+    awaitClock("A");
+    hand.set(15, 12);
+    select("A");
+    run(CommandId.CLOCK_OUT);
+    awaitFile(
+        file,
+        "* WAIT A\n:LOGBOOK:\n"
+            + "CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:12] =>  1:07\n:END:\n");
+    awaitState(ClockState.None.class);
+    run(CommandId.UNDO);
+    awaitFile(file, "* DOING A\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n");
+  }
+
+  /** Each state may want its note, whether one file is written or two. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void theStatesOfASwitchAskForTheirNotes(boolean oneFile) {
+    String second = "* TODO B\n";
+    Path other = files.write("b.org", oneFile ? "" : second);
+    open(
+        "* DOING A\nCLOCK: [2024-02-29 Thu 13:00]\n" + (oneFile ? second : ""),
+        STATES
+            + "[todo.keyword.DOING]\nlog_enter = \"note\"\n"
+            + "[todo.keyword.WAIT]\nlog_enter = \"note\"\n",
+        TestWorkspace.PANES);
+    awaitClock("A");
+    String before = files.read(file);
+    select("B");
+    run(CommandId.CLOCK_IN);
+    NoteSheet stopping = awaitSheet(NoteSheet.class);
+    HeadlessFx.run(() -> stopping.text().setText("Why it stops."));
+    HeadlessFx.run(button(messages.text("note.save"))::fire);
+    NoteSheet starting = awaitNoteAfter(stopping);
+    assertEquals(before, files.read(file));
+    HeadlessFx.run(() -> starting.text().setText("Why it starts."));
+    HeadlessFx.run(button(messages.text("note.save"))::fire);
+    awaitClock("B");
+    awaitNoSheet();
+    String first = files.read(file);
+    String started = oneFile ? first.substring(first.indexOf("* DOING B")) : files.read(other);
+    assertTrue(first.startsWith("* WAIT A\n") && first.contains("Why it stops."), first);
+    assertTrue(started.startsWith("* DOING B\n") && started.contains("Why it starts."), started);
+    assertEquals(1, running());
+  }
+
   @Test
   void escapeStartsNothing() {
     open(RUNNING_B);

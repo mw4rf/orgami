@@ -11,6 +11,7 @@ import orgami.engine.index.PropertyValue;
 import orgami.engine.operations.Dependencies;
 import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.preferences.TypedProperty.Type;
 import orgami.engine.properties.PropertyDefinition;
@@ -48,7 +49,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         preferences.durations(),
         new Projects(preferences),
         new Dependencies(preferences.todo()),
-        ComputedDays.of(preferences, today));
+        ComputedDays.of(preferences, today),
+        preferences.search());
   }
 
   /**
@@ -70,7 +72,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
         DurationPreferences.DEFAULTS,
         new Projects(Preferences.DEFAULTS),
         new Dependencies(Preferences.DEFAULTS.todo()),
-        ComputedDays.of(Preferences.DEFAULTS, today));
+        ComputedDays.of(Preferences.DEFAULTS, today),
+        SearchPreferences.DEFAULTS);
   }
 
   private QueryMatcher(
@@ -82,10 +85,19 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       DurationPreferences durations,
       Projects projects,
       Dependencies dependencies,
-      ComputedDays computed) {
+      ComputedDays computed,
+      SearchPreferences search) {
     this.condition =
         new Compiler(
-                properties, groups, today, weekStart, durations, projects, dependencies, computed)
+                properties,
+                groups,
+                today,
+                weekStart,
+                durations,
+                projects,
+                dependencies,
+                computed,
+                search)
             .compile(query);
   }
 
@@ -102,7 +114,8 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       DurationPreferences durations,
       Projects projects,
       Dependencies dependencies,
-      ComputedDays computed) {
+      ComputedDays computed,
+      SearchPreferences search) {
     private Predicate<EntryInfo> compile(Query query) {
       return switch (query) {
         case Query.And(List<Query> parts) -> {
@@ -148,7 +161,10 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
           PathTest test = new PathTest(path);
           yield entry -> test.matches(entry.file().path());
         }
-        case Query.Text(String text) -> entry -> hasText(entry, text);
+        case Query.Text(String text) -> {
+          TextSearch wanted = new TextSearch(text, search);
+          yield entry -> hasText(entry, wanted);
+        }
       };
     }
 
@@ -209,16 +225,14 @@ public final class QueryMatcher implements Predicate<EntryInfo> {
       };
     }
 
-    private static boolean hasText(EntryInfo entry, String wanted) {
+    private static boolean hasText(EntryInfo entry, TextSearch wanted) {
       return isIn(entry, entry.entry().headline().title(), wanted)
           || isIn(entry, entry.entry().section().map(Section::span), wanted);
     }
 
-    private static boolean isIn(EntryInfo entry, Optional<Span> span, String wanted) {
+    private static boolean isIn(EntryInfo entry, Optional<Span> span, TextSearch wanted) {
       SourceText source = entry.file().document().source();
-      return span.filter(
-              part -> TextSearch.contains(source.text(), part.start(), part.end(), wanted))
-          .isPresent();
+      return span.filter(part -> wanted.isIn(source.text(), part.start(), part.end())).isPresent();
     }
   }
 }

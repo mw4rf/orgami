@@ -58,6 +58,43 @@ final class ClockActions {
   /** What the files say when a clock is to start. */
   private record Found(SelectedEntry entry, List<RunningClock> running) {}
 
+  /**
+   * What is known before one clock takes the place of another.
+   *
+   * @param answer what becomes of the one that runs, with its note if it wants one
+   * @param asked which note that is
+   * @param first the note of the entry whose clock starts, if it is in another file
+   */
+  private record Switch(ClockIn.Answer answer, Question asked, NoteInput first) {
+    private Switch(ClockIn.Answer answer) {
+      this(answer, Question.CLOCK_NOTE, new NoteInput.Unasked());
+    }
+
+    private Switch with(NoteInput note) {
+      ClockIn.Answer noted =
+          answer instanceof ClockIn.Answer.Close(ClockOut stop)
+              ? new ClockIn.Answer.Close(new ClockOut(stop.end(), note))
+              : answer;
+      return new Switch(noted, asked, first);
+    }
+
+    private Switch withFirst(NoteInput note) {
+      return new Switch(answer, asked, note);
+    }
+
+    private Optional<NoteInput.Text> typed() {
+      return answer instanceof ClockIn.Answer.Close(ClockOut stop)
+          ? typed(stop.note())
+          : Optional.empty();
+    }
+
+    private static Optional<NoteInput.Text> typed(NoteInput note) {
+      return note instanceof NoteInput.Text text && !text.text().isBlank()
+          ? Optional.of(text)
+          : Optional.empty();
+    }
+  }
+
   /** The name of the operation that starts a clock. */
   private static final String START = "clock-in";
 
@@ -266,39 +303,68 @@ final class ClockActions {
     return DurationStyle.of(session.stateProperty().get().preferences());
   }
 
-  /** Asks for the note that the file of the clock wants, if it does. */
+  /** Asks for the notes that the clock that stops and the one that starts want, if they do. */
   private void askNote(
       SelectedEntry entry, RunningClock running, ClockIn.Answer answer, Runnable over) {
-    OperationRequests requests =
-        new OperationRequests(session.stateProperty().get().preferences(), session.clock());
     inBackground(
         () ->
-            requests.question(
-                answer.operation().orElseThrow(),
-                running.entry().file(),
-                OptionalInt.of(running.index())),
+            requests()
+                .question(
+                    answer.operation().orElseThrow(),
+                    running.entry().file(),
+                    OptionalInt.of(running.index())),
         over,
         question -> {
-          if (question.filter(Question.CLOCK_NOTE::equals).isPresent()
-              && answer instanceof ClockIn.Answer.Close(ClockOut stop)) {
-            actions.askNote(
-                Question.CLOCK_NOTE,
-                new SelectedEntry(running.entry()),
-                note -> {
-                  if (note.isEmpty()) {
-                    over.run();
-                  } else {
-                    replace(entry, running, with(stop, note.get()), false, over);
-                  }
-                });
-          } else {
-            replace(entry, running, answer, false, over);
+          if (question.isEmpty() || !(answer instanceof ClockIn.Answer.Close)) {
+            askFirst(entry, running, new Switch(answer), over);
+            return;
           }
+          actions.askNote(
+              question.get(),
+              new SelectedEntry(running.entry()),
+              note ->
+                  note.ifPresentOrElse(
+                      given ->
+                          askFirst(
+                              entry,
+                              running,
+                              new Switch(answer, question.get(), new NoteInput.Unasked())
+                                  .with(given),
+                              over),
+                      over));
         });
   }
 
-  private static ClockIn.Answer with(ClockOut stop, NoteInput note) {
-    return new ClockIn.Answer.Close(new ClockOut(stop.end(), note));
+  /** Two files are written together: what the second one wants is asked before. */
+  private void askFirst(SelectedEntry entry, RunningClock running, Switch known, Runnable over) {
+    if (running.file().equals(entry.path())) {
+      replace(entry, running, known, false, over);
+      return;
+    }
+    inBackground(
+        () ->
+            requests()
+                .question(
+                    new ClockIn(new ClockIn.Answer.Unasked()),
+                    entry.file(),
+                    OptionalInt.of(entry.index())),
+        over,
+        question -> {
+          if (question.filter(Question.RUNNING_CLOCK::equals).isPresent() || question.isEmpty()) {
+            replace(entry, running, known, false, over);
+            return;
+          }
+          actions.askNote(
+              question.get(),
+              entry,
+              note ->
+                  note.ifPresentOrElse(
+                      given -> replace(entry, running, known.withFirst(given), false, over), over));
+        });
+  }
+
+  private OperationRequests requests() {
+    return new OperationRequests(session.stateProperty().get().preferences(), session.clock());
   }
 
   /**
@@ -307,11 +373,7 @@ final class ClockActions {
    * @param overriding whether to write against the advice of the policy
    */
   private void replace(
-      SelectedEntry entry,
-      RunningClock asked,
-      ClockIn.Answer answer,
-      boolean overriding,
-      Runnable over) {
+      SelectedEntry entry, RunningClock asked, Switch known, boolean overriding, Runnable over) {
     look(
         entry,
         entry,
@@ -324,11 +386,15 @@ final class ClockActions {
           RunningClock running = found.running().getFirst();
           Path file = found.entry().path();
           if (running.file().equals(file)) {
-            Change change = new Change(found.entry(), _ -> new ClockIn(answer), overriding);
+            Change change =
+                new Change(
+                    found.entry(),
+                    answers -> new ClockIn(known.answer(), answers.note()),
+                    overriding);
             actions.submit(
                 change,
                 outcome -> {
-                  if (!keepNote(found.entry(), running, answer, outcome, over)) {
+                  if (!keepNote(found.entry(), running, known, outcome, over)) {
                     over.run();
                   } else {
                     // The sheet says it, with the note.
@@ -343,11 +409,12 @@ final class ClockActions {
               requests -> {
                 OperationRequests.Pair pair =
                     requests.switchingClock(
-                        answer,
+                        known.answer(),
                         running.file(),
                         ClockChanges.reference(other),
                         file,
-                        ClockChanges.reference(found.entry()));
+                        ClockChanges.reference(found.entry()),
+                        known.first());
                 return overriding
                     ? new OperationRequests.Pair(
                         pair.first().overridingPolicy(), pair.second().overridingPolicy())
@@ -355,11 +422,11 @@ final class ClockActions {
               },
               outcome -> {
                 if (!(outcome instanceof PairOutcome.NotMade(Outcome cause, _))
-                    || !keepNote(found.entry(), running, answer, cause, over)) {
+                    || !keepNote(found.entry(), running, known, cause, over)) {
                   writer.concerning(
                       START,
                       List.of(found.entry()),
-                      concern -> tell(outcome, running, answer, concern));
+                      concern -> tell(outcome, running, known.answer(), concern));
                   over.run();
                 }
               });
@@ -372,30 +439,29 @@ final class ClockActions {
    * @return whether it does, and so sees to {@code over}
    */
   private boolean keepNote(
-      SelectedEntry entry,
-      RunningClock running,
-      ClockIn.Answer answer,
-      Outcome outcome,
-      Runnable over) {
-    if (!outcome.isRefusal()
-        || !(answer instanceof ClockIn.Answer.Close(ClockOut stop))
-        || !(stop.note() instanceof NoteInput.Text typed)
-        || typed.text().isBlank()) {
+      SelectedEntry entry, RunningClock running, Switch known, Outcome outcome, Runnable over) {
+    if (!outcome.isRefusal()) {
+      return false;
+    }
+    Optional<NoteInput.Text> stopping = known.typed();
+    Optional<NoteInput.Text> starting = Switch.typed(known.first());
+    if (stopping.isEmpty() && starting.isEmpty()) {
       return false;
     }
     actions.askAgain(
-        Question.CLOCK_NOTE,
-        new SelectedEntry(running.entry()),
-        typed,
+        stopping.isPresent() ? known.asked() : Question.STATE_NOTE,
+        stopping.isPresent() ? new SelectedEntry(running.entry()) : entry,
+        stopping.or(() -> starting).orElseThrow(),
         outcome,
         again -> {
           if (again.isEmpty()) {
             over.run();
           } else {
+            NoteInput note = again.get().note();
             replace(
                 asItIsNow(entry),
                 running,
-                with(stop, again.get().note()),
+                stopping.isPresent() ? known.with(note) : known.withFirst(note),
                 again.get().overriding(),
                 over);
           }
