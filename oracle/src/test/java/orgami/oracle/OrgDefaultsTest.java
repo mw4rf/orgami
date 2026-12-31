@@ -198,7 +198,21 @@ class OrgDefaultsTest {
     org.put("org-agenda-skip-scheduled-if-done", flag(agenda.skipScheduledIfDone()));
     org.put("org-agenda-skip-deadline-if-done", flag(agenda.skipDeadlineIfDone()));
     org.put("org-agenda-skip-timestamp-if-done", flag(agenda.skipTimestampIfDone()));
+    org.put("org-scheduled-past-days", (long) agenda.scheduledPastDays());
+    org.put("org-deadline-past-days", (long) agenda.deadlinePastDays());
+    org.put(
+        "org-agenda-show-future-repeats",
+        flag(agenda.futureRepeats() == AgendaPreferences.FutureRepeats.ALL));
+    org.put(
+        "org-agenda-skip-scheduled-if-deadline-is-shown",
+        flag(agenda.scheduledBesideDeadline() != AgendaPreferences.ScheduledBesideDeadline.SHOWN));
+    org.put(
+        "org-agenda-skip-deadline-prewarning-if-scheduled",
+        flag(agenda.warningIfScheduled() != AgendaPreferences.NamedWarning.FULL));
+    org.put("org-agenda-sort-notime-is-late", flag(agenda.untimedLast()));
+    org.put("org-agenda-search-headline-for-time", flag(agenda.timeInHeadline()));
     HabitPreferences habit = agenda.habit();
+    org.put("org-habit-scheduled-past-days", flag(habit.pastDays().isPresent()));
     org.put("org-habit-preceding-days", (long) habit.precedingDays());
     org.put("org-habit-following-days", (long) habit.followingDays());
     org.put("org-habit-show-habits-only-for-today", flag(habit.onlyForToday()));

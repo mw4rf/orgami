@@ -1,0 +1,39 @@
+# Written by ./og oracle --update. Do not edit.
+source: deadlines.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-10
+days: 8
+setting: org-deadline-past-days 2
+
+day: 2024-02-12
+item: deadline entry=3 line=4 date=2024-02-12 time=09:00 keyword=TODO state=active
+item: deadline entry=1 line=2 date=2024-02-12 keyword=TODO state=active
+item: deadline entry=33 line=34 date=2024-02-12 keyword=DONE state=done
+
+day: 2024-02-14
+item: deadline entry=5 line=6 date=2024-02-14 time=09:00 keyword=TODO state=active
+item: deadline-overdue entry=1 line=2 date=2024-02-12 days=2 keyword=TODO state=active
+item: deadline-overdue entry=3 line=4 date=2024-02-12 days=2 keyword=TODO state=active
+item: deadline entry=35 line=36 date=2024-02-14 keyword=DONE state=done
+item: deadline-warning entry=7 line=8 date=2024-02-16 days=2 keyword=TODO state=active
+item: deadline-warning entry=31 line=32 date=2024-02-16 days=2
+item: deadline-warning entry=17 line=18 date=2024-02-17 days=3 keyword=TODO state=active
+item: deadline-warning entry=9 line=10 date=2024-02-19 days=5 keyword=TODO state=active
+item: deadline-warning entry=11 line=12 date=2024-02-20 days=6 keyword=TODO state=active
+item: deadline-warning entry=13 line=14 date=2024-02-28 days=14 keyword=TODO state=active
+item: deadline-warning entry=27 line=28 date=2024-03-06 days=21 keyword=TODO state=active
+item: deadline-warning entry=23 line=24 date=2024-03-15 days=30 keyword=TODO state=active
+
+day: 2024-02-15
+item: deadline entry=21 line=22 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-16
+item: deadline entry=7 line=8 date=2024-02-16 time=09:00 minutes=180 keyword=TODO state=active
+item: deadline entry=31 line=32 date=2024-02-16
+item: deadline entry=37 line=38 date=2024-02-16 keyword=DONE state=done
+
+day: 2024-02-17
+item: deadline entry=17 line=18 date=2024-02-17 keyword=TODO state=active

@@ -5,10 +5,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import orgami.engine.agenda.DateSource.Beside;
 import orgami.engine.agenda.DateSource.Diary;
 import orgami.engine.agenda.DateSource.Log;
 import orgami.engine.agenda.DateSource.Plain;
@@ -57,6 +59,7 @@ final class DateFinder {
   private final SourceText source;
   private final String text;
   private final LogRecords logRecords;
+  private final boolean timeInHeadline;
 
   private final List<DateSource> deadlines = new ArrayList<>();
   private final List<DateSource> logs = new ArrayList<>();
@@ -65,7 +68,11 @@ final class DateFinder {
   private final List<DateSource> plain = new ArrayList<>();
   private final List<DateSource> diaryLines = new ArrayList<>();
 
-  DateFinder(FileOutline outline) {
+  /**
+   * @param timeInHeadline whether a time in a title counts for a date without one
+   */
+  DateFinder(FileOutline outline, boolean timeInHeadline) {
+    this.timeInHeadline = timeInHeadline;
     this.source = outline.file().document().source();
     this.text = source.text();
     this.logRecords = new LogRecords(outline.file().settings().keywords().words());
@@ -78,6 +85,7 @@ final class DateFinder {
 
   /** Finds the dates of one entry, without its children. */
   DateFinder(EntryInfo entry) {
+    this.timeInHeadline = true;
     this.source = entry.file().document().source();
     this.text = source.text();
     this.logRecords = new LogRecords(entry.file().settings().keywords().words());
@@ -107,6 +115,11 @@ final class DateFinder {
         dated = DatedEntry.of(info);
       }
       return dated;
+    }
+
+    /** Returns what is searched for a time that a timestamp does not have. */
+    private String headline() {
+      return timeInHeadline ? dated().timeText() : "";
     }
 
     private void read() {
@@ -146,8 +159,7 @@ final class DateFinder {
       String content = text.substring(place.start() + 1, place.end() - 1);
       Matcher found = TIME.matcher(content);
       Optional<TimeOfDay> time =
-          TimeText.find(
-              found.find() ? content.substring(found.start(1)) + " " : "", dated().timeText());
+          TimeText.find(found.find() ? content.substring(found.start(1)) + " " : "", headline());
       if (value instanceof DiarySexp) {
         (deadline ? deadlines : scheduled)
             .add(diaryStamp(place, deadline ? Place.DEADLINE : Place.SCHEDULED, time));
@@ -164,7 +176,21 @@ final class DateFinder {
                   Cookies.repetition(date, content),
                   Cookies.delayDays(content),
                   time,
+                  deadline ? beside() : Optional.empty(),
                   deadline ? Optional.empty() : habit()));
+    }
+
+    private Optional<Beside> beside() {
+      return info.entry()
+          .planning()
+          .flatMap(line -> line.agendaPair(PlanningKeyword.SCHEDULED))
+          .flatMap(pair -> pair.timestamp())
+          .map(timestamp -> {
+            Span place = timestamp.span();
+            return DateText.read(text.substring(place.start() + 1, place.end()))
+                .map(date -> new Beside(OptionalLong.of(date.dayWithTime())))
+                .orElseGet(() -> new Beside(OptionalLong.empty()));
+          });
     }
 
     private Diary diaryStamp(Span stamp, Place place, Optional<TimeOfDay> time) {
@@ -287,7 +313,7 @@ final class DateFinder {
       DateText last = DateText.read(range.group(2)).orElseThrow();
       String firstText = "<" + range.group(1) + ">";
       String lastText = "<" + range.group(2) + ">";
-      String headline = dated().timeText();
+      String headline = headline();
       boolean sameDay = first.dayWithTime() == last.dayWithTime();
       ranges.add(
           new Range(
@@ -309,8 +335,7 @@ final class DateFinder {
         if (close >= 0) {
           Span stamp = new Span(place, close + 1);
           plain.add(
-              diaryStamp(
-                  stamp, Place.TIMESTAMP, TimeText.find(source.text(stamp), dated().timeText())));
+              diaryStamp(stamp, Place.TIMESTAMP, TimeText.find(source.text(stamp), headline())));
         }
         return;
       }
@@ -327,7 +352,7 @@ final class DateFinder {
               date.inCalendar() ? Optional.of(LocalDate.ofEpochDay(date.day())) : Optional.empty(),
               date.dayWithTime(),
               Cookies.plainRepetition(date, content),
-              TimeText.find(content, dated().timeText())));
+              TimeText.find(content, headline())));
     }
 
     /** The line after the headline, if it starts with a planning keyword in any letter case. */

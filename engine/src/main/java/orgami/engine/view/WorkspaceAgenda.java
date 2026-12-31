@@ -18,6 +18,8 @@ import orgami.engine.agenda.OccurrenceKind;
 import orgami.engine.agenda.UnevaluatedDate;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.AgendaPreferences.FutureRepeats;
+import orgami.engine.preferences.AgendaPreferences.ScheduledBesideDeadline;
 import orgami.engine.preferences.HabitPreferences;
 import orgami.engine.preferences.LogRecordKind;
 
@@ -80,14 +82,30 @@ public final class WorkspaceAgenda implements AgendaSource {
     HabitPreferences habit = preferences.habit();
     return new WorkspaceAgenda(
         preferences.withHabit(
-            new HabitPreferences(habit.precedingDays(), habit.followingDays(), false, false)),
+            new HabitPreferences(
+                habit.precedingDays(), habit.followingDays(), false, false, habit.pastDays())),
         files);
+  }
+
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public WorkspaceAgenda withEveryRepeat() {
+    return new WorkspaceAgenda(preferences.withFutureRepeats(FutureRepeats.ALL), files);
+  }
+
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public WorkspaceAgenda withScheduledBesideDeadline() {
+    return new WorkspaceAgenda(
+        preferences.withScheduledBesideDeadline(ScheduledBesideDeadline.SHOWN), files);
   }
 
   /** Returns what is kept for an outline, if it is the same one. */
   AgendaFile dates(FileOutline outline) {
     AgendaFile known = files.get(outline.file().path());
-    return known != null && known.outline() == outline ? known : AgendaFile.of(outline);
+    return known != null && known.outline() == outline
+        ? known
+        : AgendaFile.of(outline, preferences);
   }
 
   private static AgendaItem item(Occurrence occurrence) {

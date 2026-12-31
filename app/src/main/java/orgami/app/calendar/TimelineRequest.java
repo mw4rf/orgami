@@ -95,7 +95,8 @@ public record TimelineRequest(
             .add(texts.line(i, (EntryRow) list.items().get(i), reason, true));
       }
     }
-    Comparator<GridItem> order = Comparator.comparing(GridItem::reason, CalendarItems.ORDER);
+    Comparator<GridItem> order =
+        Comparator.comparing(GridItem::reason, CalendarItems.order(preferences));
     days.values().forEach(items -> items.sort(order));
     return new TimelineModel(
         period,

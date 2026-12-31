@@ -40,7 +40,8 @@ public record NotePreferences(
               List.of(),
               "* {HH}:{mm} {text}",
               EntryUnder.FILE,
-              DayTasks.OFF),
+              DayTasks.OFF,
+              4),
           none("{xxxx}-W{ww}"),
           none("{yyyy}-{MM}"),
           none("{yyyy}"));
@@ -215,6 +216,7 @@ public record NotePreferences(
    * @param alsoNamed other names that a file which is there may have, with the same placeholders
    * @param entry the heading that is added to a note, with {@link Placeholders#OF_ENTRIES}
    * @param entryUnder where it goes in a file; in a date tree it goes under its day
+   * @param previewLines how many lines of the note of a day are shown beside the agenda of the day
    */
   public record Daily(
       DailyMode mode,
@@ -225,7 +227,8 @@ public record NotePreferences(
       List<String> alsoNamed,
       String entry,
       EntryUnder entryUnder,
-      DayTasks tasks) {
+      DayTasks tasks,
+      int previewLines) {
     public Daily {
       template = List.copyOf(template);
       alsoNamed = List.copyOf(alsoNamed);

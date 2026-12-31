@@ -1,0 +1,132 @@
+# Written by ./og oracle --update. Do not edit.
+source: planned-twice.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 4
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 6
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 8
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 10
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 12
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 14
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 16
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 18
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 20
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 22
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 24
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 26
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 28
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 30
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 32
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 34
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 36
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 38
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 40
+keyword: DONE
+state: done
+category: twice
+priority: 1000
+
+entry: 42
+keyword: TODO
+state: active
+category: twice
+priority: 1000
+
+entry: 47
+keyword: TODO
+state: active
+category: twice
+priority: 1000

@@ -13,6 +13,7 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Filter;
@@ -245,5 +246,104 @@ class TimelineRequestTest {
 
     assertFalse(log.toLowerCase(Locale.ROOT).contains("secret"));
     assertTrue(log.contains("GridItem[0, "));
+  }
+
+  // --- The choices of the agenda ------------------------------------------------
+
+  /** Writes what is on the days of the week, by the titles of one letter. */
+  private static List<String> week(String agenda, String text) {
+    Preferences with = new PreferencesReader().read("[agenda]\n" + agenda).preferences();
+    FileOutline file = SampleAgenda.outline(with, text);
+    LocalDate today = MONDAY.plusDays(2);
+    List<String> timeline =
+        model(file, with, WEEK, today, Filter.NONE, Language.ENGLISH).days().stream()
+            .filter(day -> !day.items().isEmpty())
+            .map(day -> day.date().getDayOfWeek().name().substring(0, 2) + titles(day.items()))
+            .toList();
+    List<String> month =
+        SampleMonth.model(file, with, YearMonth.from(MONDAY), today, Filter.NONE, Language.ENGLISH)
+            .days()
+            .stream()
+            .filter(day -> WEEK.contains(day.date()) && !day.items().isEmpty())
+            .map(day -> day.date().getDayOfWeek().name().substring(0, 2) + titles(day.items()))
+            .toList();
+    assertEquals(month, timeline);
+    return timeline;
+  }
+
+  private static String titles(List<GridItem> items) {
+    return items.stream()
+        .map(item -> " " + item.entry().orElseThrow().plainTitle().charAt(0))
+        .collect(Collectors.joining());
+  }
+
+  @Test
+  void theRepeatsAfterTodayAreThoseAskedFor() {
+    String text = "* a\n" + stamp(MONDAY, "").replace(">", " +1d>") + "\n";
+    assertEquals(List.of("MO a", "TU a", "WE a", "TH a", "FR a", "SA a", "SU a"), week("", text));
+    assertEquals(
+        List.of("MO a", "TU a", "WE a", "TH a"), week("future_repeats = \"next\"\n", text));
+    assertEquals(List.of("MO a", "TU a", "WE a"), week("future_repeats = false\n", text));
+  }
+
+  @Test
+  void whatHasNoTimeIsWhereThePreferencesWantIt() {
+    String text =
+        "* a\n"
+            + stamp(MONDAY, "10:00")
+            + "\n* b\n"
+            + stamp(MONDAY, "")
+            + "\n* c 09:00\n"
+            + stamp(MONDAY, "")
+            + "\n";
+    assertEquals(List.of("MO c a b"), week("", text));
+    assertEquals(List.of("MO b c a"), week("untimed_last = false\n", text));
+    assertEquals(List.of("MO a b c"), week("time_in_headline = false\n", text));
+  }
+
+  /**
+   * A deadline of the same day takes the place of the scheduled date, but not its warning, which no
+   * calendar shows.
+   */
+  @Test
+  void aScheduledDateGivesWayOnlyToADeadlineThatIsShown() {
+    LocalDate today = MONDAY.plusDays(2);
+    String text =
+        "* TODO a\nSCHEDULED: "
+            + stamp(today, "")
+            + " DEADLINE: "
+            + stamp(today, "")
+            + "\n* TODO b\nSCHEDULED: "
+            + stamp(today, "")
+            + " DEADLINE: "
+            + stamp(today.plusDays(2), "")
+            + "\n* TODO c\nSCHEDULED: "
+            + stamp(MONDAY, "")
+            + " DEADLINE: "
+            + stamp(MONDAY, "")
+            + "\n";
+    String key = "skip_scheduled_if_deadline_is_shown = ";
+    List<String> both = week("", text);
+    List<String> one = week(key + "true\n", text);
+    List<String> past = week(key + "\"not-today\"\n", text);
+
+    assertEquals(2, count(both, "WE", 'a'));
+    assertEquals(1, count(one, "WE", 'a'));
+    assertEquals(2, count(past, "WE", 'a'));
+    assertEquals(2, count(both, "MO", 'c'));
+    assertEquals(1, count(one, "MO", 'c'));
+    assertEquals(1, count(past, "MO", 'c'));
+    for (List<String> days : List.of(both, one, past)) {
+      assertEquals(1, count(days, "WE", 'b'));
+      assertEquals(1, count(days, "FR", 'b'));
+    }
+  }
+
+  private static long count(List<String> days, String day, char title) {
+    return days.stream()
+        .filter(line -> line.startsWith(day))
+        .flatMapToInt(line -> line.substring(2).chars())
+        .filter(letter -> letter == title)
+        .count();
   }
 }

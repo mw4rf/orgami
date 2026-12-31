@@ -1579,6 +1579,7 @@ public final class Session implements AutoCloseable {
                   DayNoteAgenda.of(
                       dates,
                       DayNotes.of(from.preferences.notes(), from.places.roots()),
+                      from.preferences.agenda().untimedLast(),
                       listedFiles));
       from.dayNotes = Optional.of(withTasks);
       agenda = withTasks;

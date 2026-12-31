@@ -73,10 +73,10 @@ class AgendaTest {
     AgendaDump dump = AgendaDump.read("sorting.org.agenda");
     for (AgendaDay day : AgendaDumpTest.agenda(dump).days()) {
       List<Occurrence> sorted = new ArrayList<>(day.occurrences());
-      sorted.sort(Occurrence.EMACS_ORDER);
+      sorted.sort(Occurrence.emacsOrder(true));
       assertEquals(day.occurrences(), sorted);
       Collections.reverse(sorted);
-      sorted.sort(Occurrence.EMACS_ORDER);
+      sorted.sort(Occurrence.emacsOrder(true));
       assertEquals(
           day.occurrences().stream().map(Occurrence::urgency).toList(),
           sorted.stream().map(Occurrence::urgency).toList());
@@ -87,7 +87,8 @@ class AgendaTest {
   @ParameterizedTest
   @MethodSource("orgami.engine.oracle.AgendaDump#all")
   void aPeriodIsTheSumOfItsDays(AgendaDump dump) {
-    List<AgendaFile> files = List.of(AgendaFile.of(FileOutline.of(dump.file())));
+    List<AgendaFile> files =
+        List.of(AgendaFile.of(FileOutline.of(dump.file()), dump.agendaPreferences()));
     AgendaPreferences preferences =
         dump.agendaPreferences().withLogMode(EnumSet.allOf(LogRecordKind.class));
     AgendaPeriod period = new AgendaPeriod(dump.first(), dump.length());
@@ -127,7 +128,10 @@ class AgendaTest {
         text.replace(at, end, random.nextBoolean() ? added : "");
       }
       List<AgendaFile> files =
-          List.of(AgendaFile.of(FileOutline.of(Files.file("x.org", "", text.toString()))));
+          List.of(
+              AgendaFile.of(
+                  FileOutline.of(Files.file("x.org", "", text.toString())),
+                  AgendaPreferences.DEFAULTS));
       Agenda agenda =
           Agenda.of(
               files,
@@ -260,7 +264,10 @@ class AgendaTest {
   private static Agenda agenda(AgendaPeriod period, String... texts) {
     List<AgendaFile> files = new ArrayList<>();
     for (String text : texts) {
-      files.add(AgendaFile.of(FileOutline.of(Files.file(files.size() + ".org", "", text))));
+      files.add(
+          AgendaFile.of(
+              FileOutline.of(Files.file(files.size() + ".org", "", text)),
+              AgendaPreferences.DEFAULTS));
     }
     return Agenda.of(files, period, TODAY, AgendaPreferences.DEFAULTS);
   }
@@ -301,5 +308,24 @@ class AgendaTest {
             "* A\n%%" + expression + " x\n* B\n<%%" + expression + ">\n");
 
     assertTrue(agenda.days().stream().allMatch(day -> day.occurrences().isEmpty()));
+  }
+
+  /** Org gives an error there; a deadline that nobody is told of would be worse. */
+  @Test
+  void aComputedScheduledDateLeavesTheWarningAsItIs() {
+    AgendaPreferences preferences =
+        Files.preferences("agenda.skip_deadline_warning_if_scheduled = \"pre-scheduled\"\n")
+            .agenda();
+    String text = "* TODO A\nSCHEDULED: <%%(diary-float t 3 3)> DEADLINE: <2024-02-20 Tue>\n";
+    AgendaFile file = AgendaFile.of(FileOutline.of(Files.file("a.org", "", text)), preferences);
+    assertEquals(
+        List.of(OccurrenceKind.DEADLINE_WARNING),
+        Agenda.of(List.of(file), new AgendaPeriod(TODAY, 1), TODAY, preferences)
+            .days()
+            .getFirst()
+            .occurrences()
+            .stream()
+            .map(Occurrence::kind)
+            .toList());
   }
 }

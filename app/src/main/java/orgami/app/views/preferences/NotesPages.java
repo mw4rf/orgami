@@ -72,7 +72,8 @@ final class NotesPages {
                 "notes.daily.tasks",
                 "day_tasks",
                 NotePreferences.DayTasks.values(),
-                defaults.tasks())));
+                defaults.tasks()),
+            Field.whole("notes.daily.preview_lines", defaults.previewLines())));
   }
 
   private static Page periodic() {

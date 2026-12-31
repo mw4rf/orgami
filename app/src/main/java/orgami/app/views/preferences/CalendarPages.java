@@ -6,6 +6,7 @@ import static orgami.app.views.preferences.Declaring.span;
 import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.engine.preferences.AgendaPreferences;
@@ -17,12 +18,16 @@ import orgami.engine.preferences.CalendarMonth;
 import orgami.engine.preferences.CalendarPreferences;
 import orgami.engine.preferences.CalendarWeek;
 import orgami.engine.preferences.CalendarYear;
+import orgami.engine.preferences.PreferencePath;
 
 /**
  * Calendar: the table {@code [calendar]}, and the keys of {@code [agenda]} on the days, the hours
  * and the colours of the calendar.
  */
 final class CalendarPages {
+  private static final PreferencePath CATEGORY_COLORS =
+      PreferencePath.of("agenda", "category_color");
+
   private CalendarPages() {}
 
   static List<Page> pages() {
@@ -78,11 +83,18 @@ final class CalendarPages {
                 calendar.week().startsOn())),
         Block.of(
             "colours",
-            Field.choice(
-                "agenda.color_by",
-                "color-by",
-                AgendaPreferences.ColorBy.values(),
-                defaults.colorBy())),
+            Part.fields(
+                Field.choice(
+                    "agenda.color_by",
+                    "color-by",
+                    AgendaPreferences.ColorBy.values(),
+                    defaults.colorBy())),
+            new NameList.Kind(
+                "category",
+                CalendarPages::categories,
+                true,
+                (_, category) -> CATEGORY_COLORS.key(category),
+                List.of(Declaring.color("category.color")))),
         Block.of(
             "entries",
             Field.choice(
@@ -98,6 +110,13 @@ final class CalendarPages {
             "beside",
             Field.flag("calendar.note_line", calendar.noteLine()),
             Field.text("calendar.plan_query", calendar.planQuery())));
+  }
+
+  /** Those that have a colour; the others are known only once a workspace is open. */
+  private static List<String> categories(PreferenceStore store) {
+    return store.value(CATEGORY_COLORS).orElse(null) instanceof Map<?, ?> table
+        ? table.keySet().stream().map(Object::toString).toList()
+        : List.of();
   }
 
   private static Page hours() {

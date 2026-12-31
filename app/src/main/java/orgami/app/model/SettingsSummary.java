@@ -143,7 +143,30 @@ public final class SettingsSummary {
             STANDARD.agenda(),
             flag("skip_scheduled_if_done", given.agenda().skipScheduledIfDone()),
             flag("skip_deadline_if_done", given.agenda().skipDeadlineIfDone()),
-            flag("skip_timestamp_if_done", given.agenda().skipTimestampIfDone())),
+            flag("skip_timestamp_if_done", given.agenda().skipTimestampIfDone()),
+            Fact.of("scheduled_past_days", given.agenda().scheduledPastDays()),
+            Fact.of("deadline_past_days", given.agenda().deadlinePastDays()),
+            given(
+                "future_repeats",
+                given.agenda().futureRepeats(),
+                STANDARD.agenda().futureRepeats()),
+            given(
+                "skip_scheduled_if_deadline_is_shown",
+                given.agenda().scheduledBesideDeadline(),
+                STANDARD.agenda().scheduledBesideDeadline()),
+            given(
+                "skip_deadline_warning_if_scheduled",
+                given.agenda().warningIfScheduled(),
+                STANDARD.agenda().warningIfScheduled()),
+            flag("untimed_last", given.agenda().untimedLast()),
+            flag("time_in_headline", given.agenda().timeInHeadline()),
+            Fact.of("under_way_minutes", given.agenda().underWayMinutes()),
+            code("color_by", given.agenda().colorBy()),
+            Fact.of("category_color", given.agenda().categoryColors().size()),
+            given(
+                "habit.past_days",
+                given.agenda().habit().pastDays(),
+                STANDARD.agenda().habit().pastDays())),
         section("view", given.views(), STANDARD.views(), count("views", given.views())),
         section(
             "lists",

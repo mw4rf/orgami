@@ -1,0 +1,50 @@
+# Written by ./og oracle --update. Do not edit.
+source: habits-listed.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-10
+days: 12
+setting: org-agenda-search-headline-for-time nil
+
+day: 2024-02-14
+item: scheduled entry=126 line=127 date=2024-02-14 time=06:30 keyword=TODO state=active
+item: timestamp entry=109 line=114 date=2024-02-14 time=12:00 keyword=TODO state=active
+item: scheduled entry=124 line=125 date=2024-02-14 time=19:00 keyword=TODO state=active
+item: scheduled-reminder entry=122 line=123 date=2024-02-08 days=6 keyword=TODO state=active
+item: scheduled entry=120 line=121 date=2024-02-14 keyword=TODO state=active
+item: deadline entry=128 line=129 date=2024-02-14 keyword=TODO state=active
+item: deadline-warning entry=104 line=105 date=2024-02-15 days=1 keyword=TODO state=active
+item: scheduled entry=50 line=51 date=2024-02-14 time=07:00 minutes=60 keyword=TODO state=active habit=yes
+item: scheduled-reminder entry=42 line=43 date=2024-02-12 days=2 time=18:00 keyword=TODO state=active habit=yes
+item: scheduled-reminder entry=94 line=95 date=2024-02-10 days=4 keyword=TODO state=active habit=yes
+item: scheduled-reminder entry=15 line=16 date=2024-02-11 days=3 keyword=TODO state=active habit=yes
+item: scheduled-reminder entry=66 line=67 date=2024-02-13 days=1 keyword=TODO state=active habit=yes
+item: scheduled-reminder entry=74 line=75 date=2024-02-13 days=1 habit=yes
+item: scheduled-reminder entry=104 line=105 date=2024-02-13 days=1 keyword=TODO state=active habit=yes
+item: scheduled-reminder entry=109 line=110 date=2024-02-13 days=1 keyword=TODO state=active habit=yes
+item: scheduled entry=6 line=7 date=2024-02-14 keyword=TODO state=active habit=yes
+item: scheduled entry=99 line=100 date=2024-02-14 keyword=TODO state=active habit=yes
+
+day: 2024-02-15
+item: deadline entry=104 line=105 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-16
+item: scheduled entry=120 line=121 date=2024-02-14 keyword=TODO state=active
+item: timestamp entry=109 line=114 date=2024-02-16 keyword=TODO state=active
+
+day: 2024-02-17
+item: deadline entry=104 line=105 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-18
+item: scheduled entry=120 line=121 date=2024-02-14 keyword=TODO state=active
+
+day: 2024-02-19
+item: deadline entry=104 line=105 date=2024-02-15 keyword=TODO state=active
+
+day: 2024-02-20
+item: scheduled entry=120 line=121 date=2024-02-14 keyword=TODO state=active
+
+day: 2024-02-21
+item: deadline entry=104 line=105 date=2024-02-15 keyword=TODO state=active

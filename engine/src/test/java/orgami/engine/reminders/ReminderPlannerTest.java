@@ -752,4 +752,48 @@ class ReminderPlannerTest {
                 + "\n")
         .collect(Collectors.joining());
   }
+
+  // --- The choices of the agenda ------------------------------------------------
+
+  /** What a list leaves out until its day, or shows once, is announced all the same. */
+  @Test
+  void theDatesThatTheListsLeaveOutAreAnnounced() {
+    String text =
+        "* TODO a\nSCHEDULED: <2026-11-04 Wed 10:00 +1w> DEADLINE: <2026-12-09 Wed 10:00>\n"
+            + "* b\n<2026-12-01 Tue 10:00 +1d>\n";
+    String expected = lines(december(ANY, text));
+
+    assertTrue(expected.lines().count() > 60, expected);
+    for (String key :
+        List.of(
+            "future_repeats = false",
+            "future_repeats = \"next\"",
+            "skip_scheduled_if_deadline_is_shown = true",
+            "skip_scheduled_if_deadline_is_shown = \"not-today\"",
+            "skip_deadline_warning_if_scheduled = true",
+            "deadline_past_days = 0",
+            "untimed_last = false")) {
+      assertEquals(expected, lines(december(ANY + "[agenda]\n" + key + "\n", text)), key);
+    }
+  }
+
+  @Test
+  void aTimeOfTheTitleAndALateRepeatFollowTheAgenda() {
+    String none = "[agenda]\ntime_in_headline = false\n";
+    assertEquals(
+        """
+        2026-12-02T09:00 a TIMESTAMP 2026-12-03T00:00 0/1d
+        2026-12-03T09:00 a TIMESTAMP 2026-12-03T00:00 0/none
+        """,
+        lines(december(ANY + none, "* a 14:00\n<2026-12-03 Thu>\n")));
+    assertEquals(
+        """
+        2026-12-02T09:00 a SCHEDULED 2026-12-02T10:00 0/1h
+        2026-12-09T09:00 a SCHEDULED 2026-12-09T10:00 0/1h
+        """,
+        lines(
+            december(
+                rule("date:any", "\"1h\"", "09:00") + "[agenda]\nscheduled_past_days = 7\n",
+                "* TODO a\nSCHEDULED: <2026-12-02 Wed 10:00 +1w>\n")));
+  }
 }

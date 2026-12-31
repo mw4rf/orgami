@@ -535,4 +535,27 @@ class CalendarExportTest {
   private static String resource(String name) {
     return Files.resource("/orgami/engine/ical/" + name);
   }
+
+  // --- The choices of the agenda ------------------------------------------------
+
+  /** As in Org, which reads none of these variables when it exports. */
+  @Test
+  void whatTheListsLeaveOutIsExportedAllTheSame() {
+    String text =
+        "* TODO a\nSCHEDULED: <2026-11-02 Mon +1w> DEADLINE: <2026-11-02 Mon +1w>\n"
+            + "* b 14:00\n<2026-12-04 Fri>\n* TODO c\nSCHEDULED: <2026-11-02 Mon +30h>\n";
+    String usual = export(ALL, text).text();
+    for (String key :
+        List.of(
+            "scheduled_past_days = 0",
+            "deadline_past_days = 0",
+            "future_repeats = false",
+            "future_repeats = \"next\"",
+            "skip_scheduled_if_deadline_is_shown = true",
+            "skip_deadline_warning_if_scheduled = true",
+            "untimed_last = false",
+            "time_in_headline = false")) {
+      assertEquals(usual, export(ALL + "[agenda]\n" + key + "\n", text).text(), key);
+    }
+  }
 }

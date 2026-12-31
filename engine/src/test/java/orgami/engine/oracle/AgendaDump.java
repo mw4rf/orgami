@@ -128,12 +128,19 @@ public record AgendaDump(EntriesDump reading, List<String> days) {
 
   /**
    * Returns the lines that orgami should have, with the texts as {@link #textLine} writes them: all
-   * but those of the expressions that it does not read.
+   * but those of the expressions that it does not read. Emacs leaves the time of a text where it is
+   * when it does not look for one there; the line {@code item:} says whether it has found it.
    */
   public List<String> comparable() {
     return hasOtherExpressions()
         ? List.of()
-        : days.stream().map(line -> line.replaceFirst("^(text: .*?) *(:work:)?$", "$1")).toList();
+        : days.stream()
+            .map(line -> line.replaceFirst("^(text: .*?) *(:work:)?$", "$1"))
+            .map(line ->
+                agendaPreferences().timeInHeadline() || !line.startsWith("text: ")
+                    ? line
+                    : textLine(line.substring("text: ".length())))
+            .toList();
   }
 
   /** Returns whether the file is about the expressions that orgami does not read. */

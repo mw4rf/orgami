@@ -200,6 +200,14 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | Key | Type and default | Effect |
 |---|---|---|
 | `agenda.deadline_warning_days` | whole number, `14` | How many days before it a deadline is announced. `0`: never. `-5`: five days for all, whatever a deadline says itself |
+| `agenda.deadline_past_days` | 0 to 10000, `10000` | How many days after its date a deadline that is not met stays in the agenda of today. `0`: until the evening of its day |
+| `agenda.scheduled_past_days` | 0 to 10000, `10000` | How many days after its scheduled date an open task stays in the agenda of today. As in Org, its repeats further than that from the written date are listed no longer: they leave the lists of days, the calendar and the reminders |
+| `agenda.future_repeats` | true, `"next"` or false, `true` | Which repeats after today are in the lists of days, the calendar and the dots of the small month: all, the next one, none. The date written in the file always is. The reminders keep every repeat |
+| `agenda.skip_scheduled_if_deadline_is_shown` | false, true or `"not-today"`, `false` | Leave out the scheduled date of a task on a day that has its deadline: never, always, or only if the scheduled date is before today. In the lists of days, a deadline that is announced or late counts too; in the calendar only one that it shows. Habits stay, and the reminders keep both dates |
+| `agenda.skip_deadline_warning_if_scheduled` | false, true, `"pre-scheduled"` or 0 to 10000, `false` | When the deadline of a task that has a scheduled date too is announced: as usual, never, from the scheduled date on, or that many days before it at most |
+| `agenda.untimed_last` | true or false, `true` | Put the entries without a time after those with one, in a day of the lists and of the calendar; `false` puts them before. Habits stay last in the lists |
+| `agenda.time_in_headline` | true or false, `true` | Take the time in the title for a date without a time, in the lists of days, the calendar and the reminders. With `false`, the lines of `%%(…)` dates have no time either |
+| `agenda.under_way_minutes` | 1 to 1440, `30` | How long after its start an entry without an end is marked as under way in the agenda of the day of the `"journal"` and `"planner"` layouts |
 | `agenda.diary_date_style` | `"american"`, `"european"` or `"iso"`, `"american"` | The order of day, month and year in the dates that Emacs computes, such as `%%(diary-cyclic 14 1 31 2026)`: month first, day first or year first. `org-anniversary` and `org-class` always have the year first |
 | `agenda.skip_scheduled_if_done` | true or false, `false` | Hide the scheduled date of finished tasks |
 | `agenda.skip_deadline_if_done` | true or false, `false` | Hide the deadline of finished tasks |
@@ -207,7 +215,8 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | `agenda.dim_blocked` | true, false or `"hide"`, `true` | How lists and the calendar show the tasks that have to wait, if one of the two keys `todo.enforce_` is on: pale, like the others, or not at all. Those that wait only for a box are pale with `"hide"` too |
 | `agenda.week_start` | day in English, `"monday"` | The first day of a week, in the small calendar, in the views and in `this-week` |
 | `agenda.default_event_minutes` | 1 to 1440, `60` | The length of an event without an end, in the calendar and its export |
-| `agenda.color_by` | `"category"`, `"keyword"` or `"tag"`, `"category"` | What gives an entry its colour in the calendar |
+| `agenda.color_by` | `"category"`, `"keyword"`, `"tag"`, `"priority"`, `"file"` or `"none"`, `"category"` | What gives an entry its colour in the calendar. By priority: red for the highest, then orange, blue, and teal for all the others |
+| `agenda.category_color.<CATEGORY>` | colour, none | The colour of the entries of a category, if the calendar is coloured by category. The others have one that orgami picks |
 | `agenda.log_mode` | list of `"closed"`, `"clock"`, `"state"`, `[]` | Records that the agenda also shows |
 | `agenda.default_span` | a span below, `"week"` | What the calendar shows at the start, as long as nothing was shown before. Without this key in the file, orgami starts with the first view |
 | `agenda.day_start_hour` | 0 to 23, `7` | The hour at which the calendar opens. The hours before it are shaded |
@@ -216,6 +225,7 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | `agenda.habit.following_days` | 0 to 366, `7` | How many days the graph shows from today on, today included |
 | `agenda.habit.only_for_today` | true or false, `true` | List habits on today only, not on the other days for which they are scheduled |
 | `agenda.habit.show_all_today` | true or false, `false` | List every habit on today, also those that are not due yet |
+| `agenda.habit.past_days` | 0 to 10000, absent | The same as `agenda.scheduled_past_days`, for the habits. Absent: that key counts for them too |
 | `agenda.holiday[].name` | text, required | The name of a day that is shown each year in the calendar and in the lists of days |
 | `agenda.holiday[].date` | month and day, none | The same date each year: `"12-25"` |
 | `agenda.holiday[].float.month` | 1 to 12, required in `float` | A day of the week in this month |
@@ -428,6 +438,7 @@ come first.
 | `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to Today’s Note… makes. `{text}` is what you type; its level is that of its place |
 | `notes.daily.entry_under` | `"file"` or `"first-heading"`, `"file"` | Where it goes: at the end of the file, or last under the first heading |
 | `notes.daily.tasks` | `"off"`, `"schedule"` or `"show"`, `"off"` | The day of an open task without a date in the note of a day: none, as in Emacs; the day of the note, for which it is scheduled when a command gives it its keyword; the day of the note, on which orgami lists it without writing anything |
+| `notes.daily.preview_lines` | 1 to 20, `4` | How many lines of the note of a day are shown with the agenda of that day |
 | `notes.weekly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a week: a file, a heading in a date tree, or none |
 | `notes.weekly.directory` | folder, `"journal"` | The folder of these files |
 | `notes.weekly.file_name` | text, `"{xxxx}-W{ww}.org"` | The names of these files |
@@ -819,6 +830,13 @@ and orgami write the same change in two different ways.
 | `org-global-properties`, `org-use-property-inheritance` | `property`, one by one |
 | `org-deadline-warning-days` | `agenda.deadline_warning_days` |
 | `org-agenda-skip-scheduled-if-done`, `org-agenda-skip-deadline-if-done`, `org-agenda-skip-timestamp-if-done` | `agenda.skip_scheduled_if_done`, `agenda.skip_deadline_if_done`, `agenda.skip_timestamp_if_done` |
+| `org-scheduled-past-days`, `org-deadline-past-days` | `agenda.scheduled_past_days`, `agenda.deadline_past_days` |
+| `org-habit-scheduled-past-days` | `agenda.habit.past_days` |
+| `org-agenda-show-future-repeats` | `agenda.future_repeats`; `next` is `"next"` |
+| `org-agenda-skip-scheduled-if-deadline-is-shown` | `agenda.skip_scheduled_if_deadline_is_shown`; `not-today` is `"not-today"`, and `repeated-after-deadline` has no equivalent |
+| `org-agenda-skip-deadline-prewarning-if-scheduled` | `agenda.skip_deadline_warning_if_scheduled`; `pre-scheduled` is `"pre-scheduled"`; where Org then gives an error, for a scheduled date `<%%(…)>`, the deadline is announced as usual |
+| `org-agenda-sort-notime-is-late` | `agenda.untimed_last` |
+| `org-agenda-search-headline-for-time` | `agenda.time_in_headline` |
 | `calendar-date-style` | `agenda.diary_date_style` |
 | `calendar-holidays` | `agenda.holiday`, one by one: none of the lists of Emacs is built in |
 | `org-agenda-dim-blocked-tasks` | `agenda.dim_blocked`; `invisible` is `"hide"` |

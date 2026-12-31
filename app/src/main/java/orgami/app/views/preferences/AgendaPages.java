@@ -36,12 +36,45 @@ final class AgendaPages {
             "dates",
             Field.whole("agenda.deadline_warning_days", AGENDA.deadlineWarningDays())
                 .withOrg("org-deadline-warning-days"),
+            Field.whole("agenda.deadline_past_days", AGENDA.deadlinePastDays())
+                .withOrg("org-deadline-past-days"),
+            Field.whole("agenda.scheduled_past_days", AGENDA.scheduledPastDays())
+                .withOrg("org-scheduled-past-days"),
+            Field.choice(
+                    "agenda.future_repeats",
+                    "future-repeats",
+                    List.of(true, AgendaPreferences.FutureRepeats.NEXT_WORD, false),
+                    true)
+                .withOrg("org-agenda-show-future-repeats"),
             Field.choice(
                     "agenda.diary_date_style",
                     "diary-date-style",
                     AgendaPreferences.DiaryDateStyle.values(),
                     AGENDA.diaryDateStyle())
                 .withOrg("calendar-date-style")),
+        Block.of(
+            "both",
+            Field.choice(
+                    "agenda.skip_scheduled_if_deadline_is_shown",
+                    "scheduled-beside-deadline",
+                    List.of(
+                        false, true, AgendaPreferences.ScheduledBesideDeadline.HIDDEN_IF_PAST_WORD),
+                    false)
+                .withOrg("org-agenda-skip-scheduled-if-deadline-is-shown"),
+            Field.choice(
+                    "agenda.skip_deadline_warning_if_scheduled",
+                    "warning-if-scheduled",
+                    List.of(false, true, AgendaPreferences.NamedWarning.FROM_SCHEDULED_WORD),
+                    false)
+                .orOther(Object::toString, Declaring::number)
+                .withOrg("org-agenda-skip-deadline-prewarning-if-scheduled")),
+        Block.of(
+            "times",
+            Field.flag("agenda.untimed_last", AGENDA.untimedLast())
+                .withOrg("org-agenda-sort-notime-is-late"),
+            Field.flag("agenda.time_in_headline", AGENDA.timeInHeadline())
+                .withOrg("org-agenda-search-headline-for-time"),
+            Field.whole("agenda.under_way_minutes", AGENDA.underWayMinutes())),
         Block.of(
             "finished",
             Field.flag("agenda.skip_scheduled_if_done", AGENDA.skipScheduledIfDone())
@@ -131,7 +164,9 @@ final class AgendaPages {
             Field.flag("agenda.habit.only_for_today", defaults.onlyForToday())
                 .withOrg("org-habit-show-habits-only-for-today"),
             Field.flag("agenda.habit.show_all_today", defaults.showAllToday())
-                .withOrg("org-habit-show-all-today")));
+                .withOrg("org-habit-show-all-today"),
+            Field.of("agenda.habit.past_days", new Field.Whole(), ABSENT)
+                .withOrg("org-habit-scheduled-past-days")));
   }
 
   private static Page projects() {

@@ -125,13 +125,22 @@ deadline_warning_days = -3
 skip_scheduled_if_done = true
 skip_deadline_if_done = true
 skip_timestamp_if_done = true
+scheduled_past_days = 90
+deadline_past_days = 0
+future_repeats = "next"
+skip_scheduled_if_deadline_is_shown = "not-today"
+skip_deadline_warning_if_scheduled = "pre-scheduled"
+untimed_last = false
+time_in_headline = false
 week_start = "sunday"
 default_span = 10
 day_start_hour = 0
 day_end_hour = 24
 default_event_minutes = 5
+under_way_minutes = 45
 log_mode = ["closed", "state"]
 color_by = "tag"
+category_color = { garden = "green", "at home" = "#2f7f5f" }
 dim_blocked = "hide"
 diary_date_style = "iso"
 
@@ -152,6 +161,7 @@ preceding_days = 30
 following_days = 0
 only_for_today = false
 show_all_today = true
+past_days = 12
 
 [[view]]
 name = "Plants"
@@ -283,6 +293,7 @@ also_named = ["{MM}{dd}.org"]
 entry = "** {text}"
 entry_under = "first-heading"
 tasks = "show"
+preview_lines = 9
 
 [notes.weekly]
 mode = "file"

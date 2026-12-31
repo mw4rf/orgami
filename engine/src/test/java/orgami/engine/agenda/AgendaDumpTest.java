@@ -62,7 +62,7 @@ class AgendaDumpTest {
 
   static Agenda agenda(AgendaDump dump) {
     return Agenda.of(
-        List.of(AgendaFile.of(FileOutline.of(dump.file()))),
+        List.of(AgendaFile.of(FileOutline.of(dump.file()), dump.agendaPreferences())),
         new AgendaPeriod(dump.first(), dump.length()),
         dump.today(),
         dump.agendaPreferences());

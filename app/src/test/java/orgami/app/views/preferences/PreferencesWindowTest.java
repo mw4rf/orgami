@@ -509,16 +509,21 @@ class PreferencesWindowTest {
       page(page);
       fill(new PreferencePath(List.of()), all);
     }
-    page("tasks/tags");
-    for (String table : List.of("key", "color")) {
-      ((Map<?, ?>) byHand.value(PreferencePath.of("tags", table)).orElseThrow())
+    for (List<String> named :
+        List.of(
+            List.of("tasks/tags", "tags", "key"),
+            List.of("tasks/tags", "tags", "color"),
+            List.of("calendar/display", "agenda", "category_color"))) {
+      page(named.getFirst());
+      PreferencePath table = PreferencePath.of(named.get(1), named.get(2));
+      ((Map<?, ?>) byHand.value(table).orElseThrow())
           .forEach((tag, value) -> {
             NameList names = HeadlessFx.call(() -> window.section(NameList.class));
             HeadlessFx.run(() -> {
               names.newName().setText((String) tag);
               names.newName().fireEvent(new ActionEvent());
             });
-            enter(PreferencePath.of("tags", table, (String) tag), value);
+            enter(table.key((String) tag), value);
           });
     }
     page("shortcuts");

@@ -1,0 +1,33 @@
+# Written by ./og oracle --update. Do not edit.
+source: log-records.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-13
+days: 3
+log-mode: closed clock state
+setting: org-agenda-search-headline-for-time nil
+
+day: 2024-02-13
+item: state entry=37 line=38 time=04:00
+item: state entry=1 line=7 time=09:00
+
+day: 2024-02-14
+item: state entry=37 line=38 time=04:00
+item: closed entry=28 line=30 time=06:00
+item: closed entry=28 line=36 time=06:30
+item: state entry=17 line=19 time=07:00
+item: clock entry=17 line=23 time=07:45 minutes=5
+item: closed entry=17 line=25 time=07:55
+item: closed entry=17 line=27 time=07:57
+item: closed entry=39 line=40 time=09:00 minutes=60
+item: closed entry=43 line=44 time=09:20
+item: closed entry=1 line=2 time=11:00
+item: state entry=1 line=4 time=11:00
+item: timestamp entry=1 line=16 date=2024-02-14 time=13:00 keyword=DONE state=done
+item: clock entry=1 line=12 time=14:00 minutes=90
+item: clock entry=1 line=14 time=16:00
+item: clock entry=1 line=13 time=23:00 minutes=-1320
+item: state entry=17 line=18
+item: scheduled entry=43 line=44 date=2024-02-14 keyword=DONE state=done

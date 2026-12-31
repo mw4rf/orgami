@@ -64,6 +64,7 @@ class DayNoteItemsTest extends ShownView<Control> {
         DayNoteAgenda.of(
             WorkspaceAgenda.of(files, PREFERENCES.agenda()),
             DayNotes.of(PREFERENCES.notes(), List.of(ROOT)),
+            true,
             files);
     Messages messages = Messages.load(language);
     EntryColors colors = EntryColors.byCategory();

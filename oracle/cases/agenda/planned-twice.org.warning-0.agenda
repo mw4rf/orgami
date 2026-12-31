@@ -1,0 +1,33 @@
+# Written by ./og oracle --update. Do not edit.
+source: planned-twice.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-14
+days: 1
+setting: org-agenda-skip-deadline-prewarning-if-scheduled 0
+
+day: 2024-02-14
+item: scheduled entry=26 line=27 date=2024-02-14 time=09:00 keyword=TODO state=active
+item: deadline entry=26 line=27 date=2024-02-14 time=17:00 keyword=TODO state=active
+item: scheduled entry=22 line=23 date=2024-02-14 time=25:00 keyword=TODO state=active
+item: scheduled-reminder entry=12 line=13 date=2024-01-25 days=20 keyword=TODO state=active
+item: scheduled-reminder entry=14 line=15 date=2024-01-25 days=20 keyword=TODO state=active
+item: scheduled-reminder entry=34 line=35 date=2024-02-06 days=8 keyword=TODO state=active
+item: scheduled-reminder entry=30 line=31 date=2024-02-12 days=2 keyword=TODO state=active
+item: scheduled-reminder entry=6 line=7 date=2024-02-13 days=1 keyword=TODO state=active
+item: scheduled-reminder entry=16 line=17 date=2024-02-13 days=1 keyword=TODO state=active
+item: scheduled-reminder entry=24 line=25 date=2024-02-13 days=1 keyword=TODO state=active
+item: scheduled-reminder entry=38 line=39 date=2024-02-13 days=1 keyword=TODO state=active
+item: scheduled entry=4 line=5 date=2024-02-14 keyword=TODO state=active
+item: scheduled entry=32 line=33 date=2024-02-14 keyword=TODO state=active
+item: scheduled entry=40 line=41 date=2024-02-14 keyword=DONE state=done
+item: deadline-overdue entry=34 line=35 date=2024-02-06 days=8 keyword=TODO state=active
+item: deadline-overdue entry=30 line=31 date=2024-02-12 days=2 keyword=TODO state=active
+item: deadline-overdue entry=32 line=33 date=2024-02-12 days=2 keyword=TODO state=active
+item: deadline entry=40 line=41 date=2024-02-14 keyword=DONE state=done
+item: deadline entry=42 line=43 date=2024-02-14 keyword=TODO state=active
+item: range entry=24 line=25 part=2/3 keyword=TODO state=active
+item: deadline-warning entry=47 line=48 date=2024-02-16 days=2 keyword=TODO state=active
+item: scheduled entry=42 line=43 date=2024-02-14 keyword=TODO state=active habit=yes
