@@ -2,7 +2,8 @@
 
 orgami is a general-purpose desktop Org system: calendar, tasks and notes on top of a
 directory of Emacs Org-mode files. The files stay plain `.org` files, edited by Emacs and by
-orgami side by side.
+orgami side by side. The window has three tabs at first: the journal of a day, the agenda and a wiki of the
+notes. [Other layouts and colours](docs/using.md#layouts) are a preference.
 
 This is version 1.1.0, for macOS on Apple Silicon. [`CHANGELOG.md`](CHANGELOG.md) says what it does,
 what it does not do yet, and its known limits. The documentation for its users is in

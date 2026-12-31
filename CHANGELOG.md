@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+orgami has a new window: a journal, an agenda and a wiki under three tabs. The former window stays, as the
+layout Three Panes. No command writes anything else in your files than before.
+
+### What is new
+
+- **The Journal layout.** One page at a time under three tabs: the journal of a day with its lines and its note,
+  the agenda, and a wiki of the notes. It is the layout at first (`ui.layout = "journal"`).
+- **Pages.** An entry or a note is shown as a text to read, whose boxes can be checked and whose links can be
+  followed. A pencil opens its Org text in the note editor.
+- **The week by lines.** A line for each day, with the hours from left to right, and under it a panel with the
+  text, the tasks and the linked pages of what is selected.
+- **The month** opens a day in place, with its entries, its note and the linked pages.
+- **Wiki.** The notes with a field to find one, and the page of one with what links to it and what mentions it.
+  Previous and Next go through the notes that were read.
+- **Search page.** The results by day with a preview, and five kinds of results. A tag can be typed as `:garden:`
+  and a period in words, such as `next week`.
+- **Colours.** Five palettes, each light and dark, and those that you write yourself in the folder `themes`
+  (`ui.palette`).
+
+### Changed
+
+- The window opens on the journal of today, in the Journal layout. **View > Layout > Three Panes**, or
+  `ui.layout = "panes"`, brings the former window back, with its colours.
+
 ## 1.1.0
 
 orgami becomes a notebook as well: a page for each day, notes in folders, files that can be renamed and moved
