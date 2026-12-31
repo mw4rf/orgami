@@ -306,8 +306,12 @@ class JournalPageTest {
         .orElseThrow();
   }
 
+  /** False too while the page is read again after a write: for a moment it has no box at all. */
   private boolean isChecked(String text) {
-    return fx(() -> box(text).getAccessibleText().contains(", checked"));
+    return fx(() ->
+        page().pane().lookupAll(".page-box").stream()
+            .map(Node::getAccessibleText)
+            .anyMatch(name -> name.startsWith(text) && name.contains(", checked")));
   }
 
   private boolean hasFocus(Node node) {
