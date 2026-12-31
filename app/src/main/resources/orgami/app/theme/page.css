@@ -252,7 +252,7 @@
 
 /* Characters that are there and take no room. */
 .page-line .page-run.page-hidden {
-    -fx-font-size: 0.01px;
+    -fx-font-size: 0.0001px;
     -fx-fill: transparent;
     -fx-underline: false;
     -fx-strikethrough: false;

@@ -228,12 +228,9 @@ final class RowView extends TextFlow {
     int place = 0;
     for (int i = 0; i < styles.size(); i++) {
       int line = text.firstLine() + i;
-      int start = text.start(line);
-      if (i > 0) {
-        // The line break, with the look of the text and not of what it is beside.
-        add(runs, shown, place, start, plain());
-      }
-      place = addLine(runs, shown, start, start + text.content(line).length(), styles.get(i));
+      // With the line break after it, which has the look of what goes on over it.
+      int end = i < styles.size() - 1 ? text.start(line + 1) : shown.length();
+      place = addLine(runs, shown, place, end, styles.get(i));
     }
     if (styles.size() > 1) {
       merge(runs);
@@ -264,7 +261,7 @@ final class RowView extends TextFlow {
     return frame() == null ? List.of() : List.of(PAGE_RUN);
   }
 
-  /** Adds the runs of one line and returns its end. */
+  /** Adds the runs of one line, with its line break if another follows, and returns its end. */
   private int addLine(List<Run> runs, String shown, int from, int to, LineStyle style) {
     int place = from;
     List<StyledRange> ranges = style.ranges();

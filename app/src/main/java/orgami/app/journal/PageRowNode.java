@@ -70,6 +70,9 @@ final class PageRowNode extends Region {
   /** The runs that the pieces of text of the flow show, in the same order. */
   private final List<PageRun> shown = new ArrayList<>();
 
+  /** What each piece of text of the flow leads to. */
+  private final List<Optional<Link>> links = new ArrayList<>();
+
   private Region leading;
   private Label mark;
   private Region bullet;
@@ -265,9 +268,16 @@ final class PageRowNode extends Region {
   private void text(List<PageRun> runs) {
     getChildren().add(flow);
     flow.getStyleClass().add("page-flow");
+    SourceText source = view.contentProperty().get().source();
     Link last = null;
     for (PageRun run : runs) {
       if (run.text().isEmpty()) {
+        continue;
+      }
+      if (!shown.isEmpty() && PageRuns.goesOn(source, shown.getLast(), run)) {
+        Text before = (Text) flow.getChildren().getLast();
+        before.setText(before.getText() + run.text());
+        shown.add(run);
         continue;
       }
       Text piece;
@@ -275,7 +285,6 @@ final class PageRowNode extends Region {
       if (link == null) {
         piece = new Text(run.text());
       } else {
-        SourceText source = view.contentProperty().get().source();
         Runnable follow = () -> view.request(new PageRequest.Follow(row.entry(), source, link));
         String words =
             runs.stream()
@@ -299,6 +308,7 @@ final class PageRowNode extends Region {
             .add("page-run-" + style.name().toLowerCase(Locale.ROOT).replace('_', '-'));
       }
       flow.getChildren().add(piece);
+      links.add(run.link());
       shown.add(run);
     }
   }
@@ -378,11 +388,11 @@ final class PageRowNode extends Region {
   OptionalInt partOf(Node picked) {
     Optional<Link> link =
         picked instanceof Text && flow.getChildren().contains(picked)
-            ? shown.get(flow.getChildren().indexOf(picked)).link()
+            ? links.get(flow.getChildren().indexOf(picked))
             : Optional.empty();
     if (link.isPresent()) {
       int first = 0;
-      while (shown.get(first).link().filter(link.get()::equals).isEmpty()) {
+      while (!links.get(first).equals(link)) {
         first++;
       }
       picked = flow.getChildren().get(first);
