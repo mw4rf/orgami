@@ -2,6 +2,8 @@ package orgami.engine.preferences;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
 /**
  * Hours of each day in which nothing is told. They may pass midnight, as in {@code 22:00-07:00}.
@@ -27,5 +29,14 @@ public record QuietHours(LocalTime from, LocalTime to) {
     return from.isBefore(to)
         ? !time.isBefore(from) && time.isBefore(to)
         : !time.isBefore(from) || time.isBefore(to);
+  }
+
+  /** Returns when they start or end next, after a moment. */
+  public LocalDateTime nextChange(LocalDateTime moment) {
+    return Stream.of(from, to)
+        .map(time -> moment.with(time))
+        .map(day -> day.isAfter(moment) ? day : day.plusDays(1))
+        .min(Comparator.naturalOrder())
+        .orElseThrow();
   }
 }

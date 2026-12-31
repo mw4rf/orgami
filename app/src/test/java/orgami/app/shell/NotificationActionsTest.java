@@ -45,6 +45,7 @@ import orgami.app.testing.RecordingReminders;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.preferences.NotificationPreferences;
+import orgami.engine.preferences.ReminderPreferences;
 import orgami.store.Log;
 
 /** The reminders as notifications, with a fake in place of those of the system. */
@@ -269,6 +270,49 @@ class NotificationActionsTest {
     system.change();
     settle();
     assertEquals(1, system.notes.size());
+  }
+
+  @Test
+  void whatCameInTheQuietHoursIsToldOnceTheyEnd() {
+    open(RULE + "[notifications]\nquiet_hours = \"10:00-12:30\"\nmost_at_once = 1\n");
+    awaitState(State.ALLOWED);
+    at("2026-12-02T11:00");
+    at("2026-12-02T12:00");
+    assertEquals(2, session.remindersProperty().get().due().size());
+    assertEquals(List.of(), system.notes);
+    at("2026-12-02T12:30");
+    awaitNotes(1);
+    assertEquals(List.of("2 reminders"), system.titles());
+    at("2026-12-02T12:31");
+    assertEquals(1, system.notes.size());
+  }
+
+  @Test
+  void whatIsNotDueAnyMoreAtTheEndOfTheQuietHoursIsNotTold() {
+    open(RULE + "[notifications]\nquiet_hours = \"10:00-12:30\"\n");
+    awaitState(State.ALLOWED);
+    at("2026-12-02T12:00");
+    files.edit(file, "* TODO Water", "* DONE Water");
+    files.refresh(session, file);
+    settle();
+    at("2026-12-02T12:30");
+    awaitNotes(1);
+    assertEquals(List.of("Meeting of the choir"), system.titles());
+  }
+
+  @Test
+  void whatIsPutOffIsToldAgain() {
+    open(RULE);
+    at("2026-12-02T11:00");
+    awaitNotes(1);
+    session.putOffReminders(
+        List.of(session.remindersProperty().get().due().getFirst().reminder().id()),
+        new ReminderPreferences.LeadTime(10, ReminderPreferences.Unit.MINUTE));
+    settle();
+    HeadlessFx.waitUntil("gone", system.there::isEmpty);
+    at("2026-12-02T11:10");
+    awaitNotes(2);
+    assertEquals(List.of("Water the plants", "Water the plants"), system.titles());
   }
 
   @Test

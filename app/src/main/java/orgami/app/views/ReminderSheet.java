@@ -3,7 +3,11 @@ package orgami.app.views;
 import java.time.LocalDate;
 import java.util.List;
 import javafx.beans.binding.Bindings;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.css.PseudoClass;
+import javafx.geometry.Side;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -17,15 +21,18 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import orgami.app.controls.ChoiceButton;
 import orgami.app.controls.ListFocusRing;
 import orgami.app.i18n.Messages;
 import orgami.app.session.ReminderState;
 import orgami.app.session.ReminderState.Due;
 import orgami.app.theme.Icon;
+import orgami.engine.preferences.ReminderPreferences.LeadTime;
 
 /**
  * The reminders that are due, the latest first. Enter or a click goes to the entry; Delete, or the
- * cross of a line, dismisses it; Escape closes the list and changes nothing.
+ * cross of a line, dismisses it; Escape closes the list and changes nothing. If the preferences
+ * have times for it, the bell of a line, or a button for the one that is selected, puts it off.
  */
 public final class ReminderSheet extends VBox {
   private static final PseudoClass MISSED = PseudoClass.getPseudoClass("missed");
@@ -39,6 +46,9 @@ public final class ReminderSheet extends VBox {
     /** Takes reminders off the list. */
     void dismiss(List<Due> due);
 
+    /** Takes a reminder off the list for a while. */
+    void putOff(Due due, LeadTime time);
+
     /** Closes the list. */
     void close();
   }
@@ -49,9 +59,13 @@ public final class ReminderSheet extends VBox {
   private final ListView<Due> list = new ListView<>();
   private final Label none;
   private final VBox problems = new VBox();
+  private final Button again;
   private final Button dismissAll;
   private final Button close;
   private LocalDate today = LocalDate.EPOCH;
+
+  /** After how long a reminder can come back; none if it cannot. */
+  private final ObservableList<LeadTime> times = FXCollections.observableArrayList();
 
   public ReminderSheet(Messages messages, Handler handler) {
     this.messages = messages;
@@ -70,6 +84,11 @@ public final class ReminderSheet extends VBox {
                 .multiply(Bindings.max(1, Bindings.min(ROWS, Bindings.size(list.getItems()))))
                 .add(3));
     none = label(messages.text("reminders.none"), "sheet-text");
+    again = new Button(messages.text("reminders.again"));
+    again.setOnAction(_ -> offer(again, list.getSelectionModel().getSelectedItem()));
+    again.visibleProperty().bind(Bindings.isNotEmpty(times));
+    again.managedProperty().bind(again.visibleProperty());
+    again.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
     dismissAll = new Button(messages.text("reminders.dismiss-all"));
     dismissAll.setOnAction(_ -> {
       handler.dismiss(List.copyOf(list.getItems()));
@@ -78,7 +97,7 @@ public final class ReminderSheet extends VBox {
     close = new Button(messages.text("sheet.close"));
     close.getStyleClass().add("primary-button");
     close.setOnAction(_ -> handler.close());
-    FlowPane actions = new FlowPane(close, dismissAll);
+    FlowPane actions = new FlowPane(close, again, dismissAll);
     actions.getStyleClass().add("sheet-actions");
     getChildren()
         .addAll(
@@ -112,8 +131,30 @@ public final class ReminderSheet extends VBox {
     }
   }
 
-  /** Shows the reminders as they are now. The one that is selected stays so, or its neighbour. */
-  public void show(ReminderState state, LocalDate day) {
+  /** Asks for how long a reminder is to be put off. */
+  private void offer(Node button, Due due) {
+    if (due == null) {
+      return;
+    }
+    ChoiceButton.menu(
+            times.stream()
+                .map(time ->
+                    new ChoiceButton.Choice(
+                        texts.duration(time), false, () -> handler.putOff(due, time)))
+                .toList())
+        .show(button, Side.BOTTOM, 0, 0);
+  }
+
+  /**
+   * Shows the reminders as they are now. The one that is selected stays so, or its neighbour.
+   *
+   * @param snooze after how long one can come back
+   */
+  public void show(ReminderState state, LocalDate day, List<LeadTime> snooze) {
+    if (!times.equals(snooze)) {
+      times.setAll(snooze);
+      list.refresh();
+    }
     if (!day.equals(today) || !list.getItems().equals(state.due())) {
       today = day;
       Due selected = list.getSelectionModel().getSelectedItem();
@@ -179,6 +220,7 @@ public final class ReminderSheet extends VBox {
     private final Label when = line("reminder-when");
     private final Label date = line("reminder-date");
     private final Label rule = line("reminder-rule");
+    private final Button putOff = new Button();
     private final Button dismiss = new Button();
     private final HBox content;
 
@@ -203,6 +245,12 @@ public final class ReminderSheet extends VBox {
           handler.dismiss(List.of(getItem()));
         }
       });
+      putOff.setGraphic(Icon.BELL.node());
+      putOff.getStyleClass().add("icon-button");
+      // The keyboard has the button below the list.
+      putOff.setFocusTraversable(false);
+      putOff.setMinWidth(USE_PREF_SIZE);
+      putOff.setOnAction(_ -> offer(putOff, getItem()));
       content = new HBox(lines, dismiss);
       content.getStyleClass().add("reminder-line");
       setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
@@ -225,6 +273,11 @@ public final class ReminderSheet extends VBox {
     @Override
     protected void updateItem(Due due, boolean empty) {
       super.updateItem(due, empty);
+      if (times.isEmpty()) {
+        content.getChildren().remove(putOff);
+      } else if (!content.getChildren().contains(putOff)) {
+        content.getChildren().add(1, putOff);
+      }
       boolean shown = !empty && due != null;
       content.setVisible(shown);
       pseudoClassStateChanged(MISSED, shown && due.missed());
@@ -236,6 +289,7 @@ public final class ReminderSheet extends VBox {
       when.setText(texts.when(due, today));
       date.setText(texts.date(due, today));
       rule.setText(texts.rule(due));
+      putOff.setAccessibleText(messages.text("reminders.again.of", title.getText()));
       dismiss.setAccessibleText(messages.text("reminders.dismiss", title.getText()));
       setAccessibleText(
           String.join(", ", title.getText(), date.getText(), when.getText(), rule.getText()));

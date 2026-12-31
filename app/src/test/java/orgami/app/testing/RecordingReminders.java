@@ -18,6 +18,9 @@ public final class RecordingReminders implements Environment.LastSeen {
   /** What the next start finds. */
   public volatile Optional<Instant> seen = Optional.empty();
 
+  /** Those that wait, as the next start finds them. */
+  public volatile List<Environment.Waiting> waiting = List.of();
+
   /** How often another instant was saved. */
   public volatile int saves;
 
@@ -59,5 +62,15 @@ public final class RecordingReminders implements Environment.LastSeen {
   public void save(Optional<Instant> instant) {
     saves++;
     seen = instant;
+  }
+
+  @Override
+  public List<Environment.Waiting> waiting() {
+    return waiting;
+  }
+
+  @Override
+  public void saveWaiting(List<Environment.Waiting> all) {
+    waiting = all;
   }
 }

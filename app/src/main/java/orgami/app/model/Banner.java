@@ -133,8 +133,22 @@ public record Banner(
    * A button.
    *
    * @param stays whether the banner is still there after it; else it goes
+   * @param choices what the button offers in a menu, in place of {@code run}; mostly none
    */
-  public record Action(String name, Runnable run, boolean stays) {
+  public record Action(String name, Runnable run, boolean stays, List<Action> choices) {
+    public Action {
+      choices = List.copyOf(choices);
+    }
+
+    public Action(String name, Runnable run, boolean stays) {
+      this(name, run, stays, List.of());
+    }
+
+    /** Returns a button that opens a menu. */
+    public static Action ofChoices(String name, List<Action> choices) {
+      return new Action(name, () -> {}, false, choices);
+    }
+
     public Action(String name, Runnable run) {
       this(name, run, false);
     }
