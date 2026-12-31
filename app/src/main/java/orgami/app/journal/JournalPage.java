@@ -139,6 +139,7 @@ public final class JournalPage extends Region implements PaneHost {
   private final WeekRow week;
   private final DayMarker marker;
   private final DayColumn column;
+  private final PartFolds folds;
   private final Region line = new Region();
   private final PagePane pane;
 
@@ -229,11 +230,12 @@ public final class JournalPage extends Region implements PaneHost {
               unmarked = true;
               LOG.error("The marks of a week could not be found: {0}", LogValue.type(failure));
             });
+    this.folds = new PartFolds(folds);
     column =
         new DayColumn(
             messages,
             clock,
-            folds,
+            this.folds,
             new DayColumn.Requests() {
               @Override
               public void select(int wanted) {
@@ -407,7 +409,8 @@ public final class JournalPage extends Region implements PaneHost {
 
   /**
    * Sets what gives the open tasks left in the notes before a day. It is asked in the background,
-   * and only if the day lists them.
+   * and only if the day lists them. The days that the Agenda lists have the same tasks: this is the
+   * one place to set.
    */
   public void setEarlier(BiFunction<LocalDate, SessionState, List<EarlierTask>> value) {
     earlier = value;
@@ -440,7 +443,12 @@ public final class JournalPage extends Region implements PaneHost {
 
   /** The parts of the day that the user has folded, or unfolded if they are folded at first. */
   public ReadOnlyObjectProperty<Set<String>> foldsProperty() {
-    return column.toggledProperty();
+    return folds.toggledProperty();
+  }
+
+  /** The same for the other lists of a day, which fold together with this one. */
+  PartFolds folds() {
+    return folds;
   }
 
   private void showParts() {
@@ -561,23 +569,20 @@ public final class JournalPage extends Region implements PaneHost {
     }
   }
 
-  private void load() {
-    Asked wanted = asked;
+  /** What a day is made from now, wherever it is listed. */
+  JournalDay.Request request(LocalDate day, Filter filter, SessionState state) {
     // The holidays are among the names of the day.
     List<SystemEvent> known =
-        events.between(wanted.day(), wanted.day()).stream()
-            .filter(event -> !event.holiday())
-            .toList();
-    busy = true;
+        events.between(day, day).stream().filter(event -> !event.holiday()).toList();
     BiFunction<LocalDate, SessionState, List<EarlierTask>> left = earlier;
-    JournalDay.Request request =
-        new JournalDay.Request(
-            wanted.day(),
-            wanted.filter(),
-            wanted.state(),
-            clock.get(),
-            () -> left.apply(wanted.day(), wanted.state()),
-            known);
+    return new JournalDay.Request(
+        day, filter, state, clock.get(), () -> left.apply(day, state), known);
+  }
+
+  private void load() {
+    Asked wanted = asked;
+    busy = true;
+    JournalDay.Request request = request(wanted.day(), wanted.filter(), wanted.state());
     slot.submit(
         () -> JournalDay.of(request, messages),
         found -> show(found, wanted),

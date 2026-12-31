@@ -4,14 +4,11 @@ import javafx.css.PseudoClass;
 import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
-import javafx.scene.control.Label;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import orgami.app.controls.TaskMark;
 import orgami.app.i18n.Messages;
-import orgami.app.journal.DayLines.EntryLine;
-import orgami.app.model.DateMark;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.theme.Icon;
 
@@ -21,9 +18,6 @@ import orgami.app.theme.Icon;
  * inside its ring.
  */
 final class DayMark extends StackPane {
-  private static final PseudoClass SOON = PseudoClass.getPseudoClass("soon");
-  private static final PseudoClass OVERDUE = PseudoClass.getPseudoClass("overdue");
-
   private static final PseudoClass UNDER_WAY = PseudoClass.getPseudoClass("under-way");
 
   private final boolean done;
@@ -31,11 +25,6 @@ final class DayMark extends StackPane {
 
   /** What a click does; null where the mark is a drawing only. */
   private Runnable act;
-
-  /** Makes a mark that is a drawing only. */
-  DayMark(EntryLine line) {
-    this(line.row(), line.start().isPresent());
-  }
 
   /**
    * Makes a mark that is a drawing only.
@@ -79,7 +68,9 @@ final class DayMark extends StackPane {
     });
   }
 
-  /** Says whether the entry has started and is not over: {@link EntryLine#isUnderWay}. */
+  /**
+   * Says whether the entry has started and is not over: {@link JournalDay.EntryLine#isUnderWay}.
+   */
   void underWay(boolean value) {
     if (!canBeUnderWay || value == !getChildren().isEmpty()) {
       return;
@@ -92,16 +83,6 @@ final class DayMark extends StackPane {
     } else {
       getChildren().clear();
     }
-  }
-
-  /** Returns the date of a deadline with its flag, which says too that it is near or late. */
-  static Label deadline(DateMark date) {
-    Label label = new Label(date.text(), Icon.DEADLINE.node());
-    label.getStyleClass().add("journal-row-deadline");
-    label.setMinWidth(USE_PREF_SIZE);
-    label.pseudoClassStateChanged(SOON, date.tone() == DateMark.Tone.SOON);
-    label.pseudoClassStateChanged(OVERDUE, date.tone() == DateMark.Tone.OVERDUE);
-    return label;
   }
 
   @Override

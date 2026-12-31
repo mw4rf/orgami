@@ -674,17 +674,6 @@ public final class Workbench {
     this.calendarNote =
         DayNotePane.inOneLine(
             background, messages, notebook::openDay, notebook::addToDay, periodNotes);
-    this.agendaPage =
-        new AgendaPage(
-            background,
-            messages,
-            calendarNote,
-            calendarAndColumn,
-            calendar,
-            links.workspace(),
-            paneOwner(),
-            agendaOwner());
-    this.calendarPage = agendaPage.node();
     this.dayPage = new DayNotePage(background, messages, periodNotes, handler);
     dayPage.agendaWidthProperty().bindBidirectional(window.dayListWidthProperty());
     this.systemEvents =
@@ -713,12 +702,25 @@ public final class Workbench {
             window.journalPartsProperty().get(),
             paneOwner(),
             journalOwner());
-    notes.editor().setOnMark(this::toggle);
+    notes.editor().setOnMark(this::toggleLine);
     this.journalNote =
         new JournalNote(messages, journalPage, window.commands(), journalNoteOwner());
     journalNote.setOnPeriod(this::openPeriodOf);
     window.journalPartsProperty().bind(journalPage.foldsProperty());
     journalPage.setEvents(systemEvents);
+    this.agendaPage =
+        new AgendaPage(
+            background,
+            messages,
+            calendarNote,
+            calendarAndColumn,
+            calendar,
+            links.workspace(),
+            () -> LocalDateTime.now(session.clock()),
+            journalPage,
+            paneOwner(),
+            agendaOwner());
+    this.calendarPage = agendaPage.node();
     this.wikiPage =
         new WikiPage(
             background, messages, window.commands(), paneOwner(), this::goToPlace, mentions::link);
@@ -1267,7 +1269,7 @@ public final class Workbench {
         Optional<Path> of = shownHost().flatMap(PaneHost::file);
         switch (request) {
           case PageRequest.Toggle(var box) -> of.ifPresent(path -> pageActions.toggle(path, box));
-          case PageRequest.Mark(EntryInfo entry) -> leavePane(() -> toggle(entry));
+          case PageRequest.Mark(EntryInfo entry) -> leavePane(() -> toggleLine(entry));
           case PageRequest.Follow link -> of.ifPresent(path -> pageActions.follow(path, link));
           case PageRequest.GoToDay(LocalDate day) -> openDayPage(day);
           case PageRequest.Edit(int offset) -> editPage(OptionalInt.of(offset));
@@ -1499,7 +1501,7 @@ public final class Workbench {
 
       @Override
       public void toggle(EntryInfo entry) {
-        Workbench.this.toggle(entry);
+        toggleLine(entry);
       }
 
       @Override
@@ -1549,8 +1551,8 @@ public final class Workbench {
     };
   }
 
-  /** Marks the task of a line or of a heading done, or opens it again. */
-  private void toggle(EntryInfo entry) {
+  /** Marks the task of a line of a day done, or opens it again. */
+  private void toggleLine(EntryInfo entry) {
     // The files may have been read again since the line was made.
     EntryInfo now = SelectedEntry.now(entry, state.content());
     // One that has changed its state meanwhile is not changed back.
@@ -1620,6 +1622,12 @@ public final class Workbench {
     notebook.openPeriod(
         period,
         JournalPeriod.of(period, day, state.preferences().agenda().weekStart()).dayOfNote());
+  }
+
+  /** Goes to the Journal on a day from a line of it in the Agenda. */
+  private void goToLine(EntryInfo entry, LocalDate day) {
+    CaptureForm.follow(new SelectedEntry(entry), state.content())
+        .ifPresent(now -> showOnDay(now.info(), day));
   }
 
   /** What a page with a pane shows for the note of a day. */
@@ -1746,7 +1754,7 @@ public final class Workbench {
     showColumn();
     followCalendar();
     if (panel) {
-      agendaPage.showPanel(state, editor);
+      agendaPage.showPanel(filter, state, editor);
     } else {
       agendaPage.hidePanel();
     }
@@ -1806,7 +1814,17 @@ public final class Workbench {
 
       @Override
       public void toggle(EntryInfo entry) {
-        actions.toggle(List.of(entry));
+        toggleLine(entry);
+      }
+
+      @Override
+      public void goTo(EntryInfo entry, LocalDate day) {
+        goToLine(entry, day);
+      }
+
+      @Override
+      public void showEvent(SystemEvent event, Node beside) {
+        systemEvents.show(event, beside);
       }
 
       @Override
@@ -1834,10 +1852,10 @@ public final class Workbench {
             messages,
             links.workspace(),
             () -> LocalDateTime.now(session.clock()),
+            journalPage,
             bandPaneOwner(() -> made[0]),
             bandOwner());
     made[0] = band;
-    band.setEvents(systemEvents);
     bandMonth = calendar.first();
     showBand();
   }
@@ -1882,8 +1900,12 @@ public final class Workbench {
 
       @Override
       public void goTo(EntryInfo entry, LocalDate day) {
-        CaptureForm.follow(new SelectedEntry(entry), state.content())
-            .ifPresent(now -> showOnDay(now.info(), day));
+        goToLine(entry, day);
+      }
+
+      @Override
+      public void toggle(EntryInfo entry) {
+        toggleLine(entry);
       }
 
       @Override
@@ -2590,6 +2612,7 @@ public final class Workbench {
       list.showEvents();
     } else if (shown == calendarPage) {
       calendar.showEvents();
+      agendaPage.showEvents();
       if (band != null) {
         band.showEvents();
       }

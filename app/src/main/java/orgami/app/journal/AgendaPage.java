@@ -2,9 +2,11 @@ package orgami.app.journal;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Supplier;
 import javafx.beans.property.ObjectProperty;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -13,6 +15,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.PanelBelow;
 import orgami.app.i18n.Messages;
@@ -21,6 +24,7 @@ import orgami.app.links.PlaceNames;
 import orgami.app.links.WorkspaceLinks;
 import orgami.app.model.DateMark;
 import orgami.app.model.DateWords;
+import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
@@ -34,9 +38,9 @@ import orgami.store.LogValue;
 /**
  * The calendar with a panel under it, as the tab Agenda has it for the week and for the day
  * (plan/UI.md §3, Agenda). The panel is about the entry that is selected in the calendar, or else
- * about the note of its day: the text as a page, what there is to do in it, and the pages that it
- * has to do with. While the text is edited, the editor has the whole panel. Without the panel it is
- * the page of the calendar as every layout has it.
+ * about its day: the text as a page, what there is to do in it or else the lines of the day, and
+ * the pages that it has to do with. While the text is edited, the editor has the whole panel.
+ * Without the panel it is the page of the calendar as every layout has it.
  *
  * <p>It writes nothing: what the user asks for goes to its owners. Used on the JavaFX Application
  * Thread.
@@ -48,16 +52,13 @@ public final class AgendaPage implements PaneHost {
   private static final double PANEL_SHARE = 0.35;
 
   /** What the panel asks of the window, besides what its pane does. */
-  public interface Owner {
+  public interface Owner extends DayGlance.Owner {
     JournalPage.Note note(LocalDate day, SessionState state);
 
     void createNote(LocalDate day);
 
     /** Checks a box of the page of the pane, or empties it. */
     void check(PageRow.BoxPlace box);
-
-    /** Marks a task done, or opens it again. */
-    void toggle(EntryInfo entry);
 
     /**
      * Goes to the Wiki, on the first note of some pages; to its list if none of them is a note.
@@ -82,6 +83,10 @@ public final class AgendaPage implements PaneHost {
   private final PagePane pane;
   private final DayNoteText note;
   private final TaskList tasks;
+
+  /** The lines of the day, in the place of the tasks while the panel is about a day. */
+  private final DayGlance lines;
+
   private final LinkList pages;
 
   /** Goes to the Wiki on the pages of the list; there only with a page. */
@@ -90,6 +95,7 @@ public final class AgendaPage implements PaneHost {
   private LinkedPages listed = LinkedPages.NONE;
   private final PartsRow panel;
   private SessionState state;
+  private Filter filter = Filter.NONE;
 
   /** The time of the selected entry on its day; empty without one. */
   private String time = "";
@@ -103,6 +109,8 @@ public final class AgendaPage implements PaneHost {
   /**
    * @param above what is over the calendar in the other layouts
    * @param main the calendar, with what is beside it
+   * @param clock says what is under way
+   * @param journal says what a day is made of, and which of its parts are folded
    */
   public AgendaPage(
       Background background,
@@ -111,6 +119,8 @@ public final class AgendaPage implements PaneHost {
       Region main,
       CalendarPage calendar,
       WorkspaceLinks links,
+      Supplier<LocalDateTime> clock,
+      JournalPage journal,
       PagePane.Owner paneOwner,
       Owner owner) {
     this.messages = messages;
@@ -129,6 +139,12 @@ public final class AgendaPage implements PaneHost {
     VBox.setVgrow(pane, Priority.ALWAYS);
     Runnable toPage = pane::focusPage;
     tasks = new TaskList(messages, pane.page().boxesDisabledProperty(), this::check, toPage);
+    Label ofDay = new Label(messages.text("agenda.panel.day"));
+    ofDay.getStyleClass().add("part-title");
+    lines = new DayGlance(background, messages, ofDay, clock, journal, true, owner, toPage);
+    StackPane middle = new StackPane(tasks.node(), lines);
+    tasks.node().setMinSize(0, 0);
+    show(lines, false);
     Label title = new Label(messages.text("agenda.panel.pages"));
     title.getStyleClass().add("part-title");
     toWiki.setGraphic(Icon.OPEN.node());
@@ -149,7 +165,7 @@ public final class AgendaPage implements PaneHost {
           tellTitle();
         });
     showPages(LinkedPages.NONE);
-    panel = new PartsRow(List.of(text, tasks.node(), pages.node()), 0.48, 0.27, 0.25);
+    panel = new PartsRow(List.of(text, middle, pages.node()), 0.48, 0.27, 0.25);
     panel.getStyleClass().add("agenda-panel");
     split = new PanelBelow(main, panel, messages.text("agenda.panel.height"), PANEL_SHARE);
     split.setPanelShown(false);
@@ -174,16 +190,19 @@ public final class AgendaPage implements PaneHost {
   public void hidePanel() {
     linking.cancel();
     listing = false;
+    lines.cancel();
     split.setPanelShown(false);
   }
 
   /**
    * Shows the panel for what is selected in the calendar.
    *
+   * @param narrowed what the lines of a day are limited to
    * @param editor what is in the place of the panel while its text is edited
    */
-  public void showPanel(SessionState now, Optional<Node> editor) {
+  public void showPanel(Filter narrowed, SessionState now, Optional<Node> editor) {
     state = now;
+    filter = narrowed;
     split.setPanelShown(true);
     editor.ifPresent(node -> pane.showEditor(node, now));
     panel.setAlone(editor.isPresent());
@@ -211,6 +230,13 @@ public final class AgendaPage implements PaneHost {
     String name = new DateWords(messages, state.today()).full(day);
     Optional<EntryInfo> entry = selectedEntries().stream().findFirst();
     noteOf = entry.isEmpty() ? Optional.of(day) : Optional.empty();
+    show(lines, noteOf.isPresent());
+    show(tasks.node(), noteOf.isEmpty());
+    if (noteOf.isPresent()) {
+      lines.show(day, filter, state, () -> {});
+    } else {
+      lines.cancel();
+    }
     if (entry.isPresent()) {
       String at = calendar.selectedTime();
       time = at.isEmpty() ? name : messages.text("date.with-time", name, at);
@@ -273,6 +299,13 @@ public final class AgendaPage implements PaneHost {
     switch (task) {
       case PageTask.OfBox box -> owner.check(box.box());
       case PageTask.OfEntry entry -> owner.toggle(entry.entry());
+    }
+  }
+
+  @Override
+  public void showEvents() {
+    if (hasPane() && noteOf.isPresent()) {
+      lines.showEvents();
     }
   }
 
@@ -363,17 +396,23 @@ public final class AgendaPage implements PaneHost {
   public boolean isReady() {
     return calendar.statusProperty().get() == CalendarPage.Status.READY
         && pane.isReady()
+        && lines.isReady()
         && !listing;
   }
 
   @Override
   public boolean hasFailed() {
-    return failed || pane.hasFailed();
+    return failed || lines.hasFailed() || pane.hasFailed();
   }
 
   /** The boxes and the tasks of the panel, to be checked. */
   Node tasks() {
     return tasks.node();
+  }
+
+  /** The day that the panel lists, once it is made; nothing while it is about an entry. */
+  public Optional<JournalDay> lines() {
+    return noteOf.flatMap(_ -> lines.day());
   }
 
   /** The pages of the panel. */
