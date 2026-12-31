@@ -60,6 +60,12 @@ public record AgendaItem(
     TIMESTAMP,
     /** A day of a range of dates. */
     RANGE,
+    /**
+     * An inactive timestamp, or a day of a range that starts with one, with {@code
+     * agenda.inactive_timestamps}: Emacs lists it as an active one, after a bracket. A timestamp
+     * has a {@code date}, a range has none. It is a record more than a plan: nothing announces it.
+     */
+    INACTIVE,
     /** Log mode: the entry was closed. */
     CLOSED,
     /** Log mode: a clock was started. */
@@ -93,6 +99,7 @@ public record AgendaItem(
           DEADLINE_WARNING,
           DEADLINE_OVERDUE,
           RANGE,
+          INACTIVE,
           CLOSED,
           CLOCK,
           STATE,

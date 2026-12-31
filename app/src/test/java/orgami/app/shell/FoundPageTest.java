@@ -943,6 +943,27 @@ class FoundPageTest {
     assertEquals(before, onDisk());
   }
 
+  /** An inactive date gives a day to a result only if the query asks for it, as a closing date. */
+  @Test
+  void theViewOfADateThatIsAskedForKeepsIt() {
+    withPond();
+    files.write("said.org", "* Quince tree\nSaid on [2026-11-30 Mon].\n");
+    open(1000, 700);
+    write("inactive:any and quince");
+    run(CommandId.SEARCH_AGENDA);
+    assertEquals(List.of("Quince tree"), titles());
+    run(CommandId.SAVE_SEARCH);
+    HeadlessFx.run(() -> ((TextField) scene.getFocusOwner()).setText("Said"));
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "saved", () -> files.read(files.preferencesFile()).contains("name = \"Said\""));
+    assertTrue(
+        files
+            .read(files.preferencesFile())
+            .contains("query = \"inactive:any and quince and (date:any or inactive:any)\""),
+        files.read(files.preferencesFile()));
+  }
+
   @ParameterizedTest
   @EnumSource(Language.class)
   void theRowOfTheNameSaysWhatTheViewCannotHave(Language language) {

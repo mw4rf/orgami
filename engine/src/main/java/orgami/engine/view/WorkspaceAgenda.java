@@ -100,6 +100,12 @@ public final class WorkspaceAgenda implements AgendaSource {
         preferences.withScheduledBesideDeadline(ScheduledBesideDeadline.SHOWN), files);
   }
 
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public WorkspaceAgenda withoutInactive() {
+    return new WorkspaceAgenda(preferences.withInactiveTimestamps(false), files);
+  }
+
   /** Returns what is kept for an outline, if it is the same one. */
   AgendaFile dates(FileOutline outline) {
     AgendaFile known = files.get(outline.file().path());
@@ -150,6 +156,7 @@ public final class WorkspaceAgenda implements AgendaSource {
       case DEADLINE_OVERDUE -> AgendaItem.Kind.DEADLINE_OVERDUE;
       case RANGE -> AgendaItem.Kind.RANGE;
       case TIMESTAMP -> AgendaItem.Kind.TIMESTAMP;
+      case INACTIVE -> AgendaItem.Kind.INACTIVE;
       case CLOSED -> AgendaItem.Kind.CLOSED;
       case CLOCK -> AgendaItem.Kind.CLOCK;
       case STATE -> AgendaItem.Kind.STATE;

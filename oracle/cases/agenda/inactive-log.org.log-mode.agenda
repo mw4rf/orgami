@@ -1,0 +1,55 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-log.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-12
+days: 5
+log-mode: closed clock state
+
+day: 2024-02-13
+item: clock entry=30 line=39 time=07:00 minutes=30
+item: range entry=30 line=39 time=07:00 minutes=30 keyword=TODO state=active inactive=yes
+item: state entry=30 line=37 time=08:00
+item: timestamp entry=30 line=34 date=2024-02-13 time=08:00 keyword=TODO state=active inactive=yes
+item: timestamp entry=30 line=37 date=2024-02-13 time=08:00 keyword=TODO state=active inactive=yes
+item: state entry=1 line=7 time=09:00
+item: timestamp entry=1 line=7 date=2024-02-13 time=09:00 keyword=DONE state=done inactive=yes
+item: closed entry=17 line=19 time=12:00
+item: timestamp entry=17 line=19 date=2024-02-13 time=12:00 keyword=DONE state=done inactive=yes
+item: clock entry=20 line=21 time=14:00 minutes=60
+item: range entry=20 line=21 time=14:00 minutes=60 keyword=TODO state=active inactive=yes
+item: clock entry=20 line=23 time=14:20
+item: timestamp entry=20 line=23 date=2024-02-13 time=14:20 keyword=TODO state=active inactive=yes
+item: clock entry=24 line=26 time=14:30
+item: timestamp entry=28 line=29 date=2024-02-13 time=14:40 keyword=TODO state=active
+
+day: 2024-02-14
+item: timestamp entry=30 line=41 date=2024-02-14 time=06:00 keyword=TODO state=active
+item: timestamp entry=1 line=5 date=2024-02-14 time=08:00 keyword=DONE state=done inactive=yes
+item: closed entry=15 line=16 time=09:20
+item: timestamp entry=1 line=8 date=2024-02-14 time=10:00 keyword=DONE state=done inactive=yes
+item: closed entry=1 line=2 time=11:00
+item: state entry=1 line=4 time=11:00
+item: timestamp entry=1 line=4 date=2024-02-14 time=11:00 keyword=DONE state=done inactive=yes
+item: timestamp entry=1 line=10 date=2024-02-14 time=12:00 keyword=DONE state=done inactive=yes
+item: clock entry=1 line=11 time=14:00 minutes=90
+item: range entry=1 line=11 time=14:00 minutes=90 keyword=DONE state=done inactive=yes
+item: clock entry=1 line=13 time=16:00
+item: clock entry=1 line=12 time=23:00 minutes=-1320
+item: range entry=1 line=12 part=1/2 time=23:00 keyword=DONE state=done inactive=yes
+item: timestamp entry=43 line=44 date=2024-02-14 keyword=TODO state=active inactive=yes
+item: timestamp entry=43 line=44 date=2024-02-14 keyword=TODO state=active
+item: scheduled entry=15 line=16 date=2024-02-14 keyword=DONE state=done
+item: timestamp entry=45 line=46 date=2024-02-14 inactive=yes
+item: timestamp entry=45 line=46 date=2024-02-14
+item: timestamp entry=30 line=42 date=2024-02-14 keyword=TODO state=active inactive=yes
+item: timestamp entry=30 line=42 date=2024-02-14 keyword=TODO state=active
+
+day: 2024-02-15
+item: range entry=1 line=12 part=2/2 time=01:00 keyword=DONE state=done inactive=yes
+item: timestamp entry=1 line=6 date=2024-02-15 keyword=DONE state=done inactive=yes
+item: timestamp entry=1 line=10 date=2024-02-15 keyword=DONE state=done inactive=yes
+item: timestamp entry=45 line=46 date=2024-02-15
+item: timestamp entry=30 line=42 date=2024-02-15 keyword=TODO state=active diary=yes

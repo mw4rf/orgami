@@ -99,7 +99,7 @@ public record TodayMenu(
               wanted.contains(MenuBarPreferences.Line.LATE);
           case DEADLINE -> wanted.contains(MenuBarPreferences.Line.DEADLINE);
           case DEADLINE_WARNING -> wanted.contains(MenuBarPreferences.Line.WARNING);
-          case TIMESTAMP, RANGE -> wanted.contains(MenuBarPreferences.Line.TIMESTAMP);
+          case TIMESTAMP, RANGE, INACTIVE -> wanted.contains(MenuBarPreferences.Line.TIMESTAMP);
           case SEXP -> wanted.contains(MenuBarPreferences.Line.DIARY);
           // A task of the note of the day has no date of its own that could be unwanted.
           case NOTE -> true;

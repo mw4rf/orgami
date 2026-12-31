@@ -288,9 +288,56 @@ class QueryMatcherTest {
         "date:2027 | g j",
         "date:next-month | j",
         "date:this-year | a b d g h i",
+        "inactive:any | h",
+        "inactive:none | a b c d e f g i j k",
+        "inactive:2026-12-07 | h",
+        "inactive:2026-12-06 | ''",
+        "inactive:next-week | h",
+        "inactive:..today | ''",
       })
   void aQueryOnDatesSelects(String query, String expected) {
     assertEquals(expected, select(query, "", DATES));
+  }
+
+  /** With all of the text of the index: titles, properties, logbooks, ranges, but no clock. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "inactive:any | a b c d",
+        "inactive:none | e",
+        "inactive:today | b d",
+        "inactive:yesterday | a d",
+        "inactive:this-week | a b d",
+        "inactive:2026-11 | c d",
+        "inactive:>today | d",
+      })
+  void aQueryOnInactiveDatesSelects(String query, String expected) {
+    String text =
+        """
+        * a
+        :PROPERTIES:
+        :CREATED: [2026-12-01 Tue]
+        :END:
+        * b
+        :LOGBOOK:
+        - State "DONE"       from "TODO"       [2026-12-02 Wed 09:00]
+        :END:
+        * c
+        | cell | [2026-11-03 Tue +1w] |
+        * d
+        [2026-11-30 Mon]--[2026-12-03 Thu]
+        * e
+        CLOSED: [2026-12-02 Wed 09:00]
+        :LOGBOOK:
+        CLOCK: [2026-12-02 Wed 08:00]--[2026-12-02 Wed 09:00] =>  1:00
+        :END:
+        <2026-12-02 Wed>
+        #+begin_src text
+        [2026-12-02 Wed]
+        #+end_src
+        """;
+    assertEquals(expected, select(query, "", text));
   }
 
   private static final String COMPUTED =

@@ -429,8 +429,8 @@ agenda buffer, not from its text.
 | `scheduled`, `deadline` | the date itself, or a repeat after today |
 | `scheduled-reminder` | today: scheduled earlier |
 | `deadline-warning`, `deadline-overdue` | today: before, after the deadline |
-| `timestamp` | an active timestamp that is not in the planning line, or its repeat |
-| `range` | a day between two active timestamps joined by `--` |
+| `timestamp` | a timestamp that is not in the planning line, or the repeat of an active one |
+| `range` | a day between two timestamps joined by `--` |
 | `closed`, `clock`, `state` | log mode: `CLOSED: [`, `CLOCK: [`, `- State "DONE" … [` |
 | `sexp` | a `%%(…)` line; the line `text:` after the item is what Emacs shows, without the time of day |
 
@@ -444,6 +444,7 @@ agenda buffer, not from its text.
 | `keyword`, `state` | as in the entries |
 | `diary=yes` | the date comes from a diary sexp; orgami reads those of a closed list and evaluates none (`plan/PLAN.md` §4) |
 | `habit=yes` | Org lists the entry as a habit, with its graph. A habit that Org refuses would stop the whole agenda, so the sources of the agenda have none |
+| `inactive=yes` | the timestamp, or the first one of the range, is inactive: listed because the run asks for `agenda.inactive_timestamps` |
 
 Not dumped: titles, the text of the line, its category, tags and priority (join with the entries on
 `entry`), the time grid, and the other blocks of the agenda (TODO lists, searches).

@@ -1,0 +1,57 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-ranges.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-12
+days: 5
+
+day: 2024-02-13
+item: range entry=3 line=4 part=1/3 time=10:00 inactive=yes
+item: range entry=1 line=2 part=1/3 inactive=yes
+item: range entry=10 line=11 part=1/3
+item: range entry=12 line=13 part=1/3 inactive=yes
+item: range entry=14 line=15 part=1/3
+item: range entry=22 line=23 part=1/2 inactive=yes
+item: range entry=24 line=25 part=1/2 inactive=yes
+item: range entry=30 line=32 part=1/3 inactive=yes
+item: range entry=34 line=35 part=1/3 inactive=yes
+item: range entry=36 line=38 part=1/3 inactive=yes
+
+day: 2024-02-14
+item: range entry=46 line=47 part=1/2 time=09:30 inactive=yes
+item: range entry=5 line=6 time=10:00 minutes=120 inactive=yes
+item: range entry=1 line=2 part=2/3 inactive=yes
+item: range entry=3 line=4 part=2/3 inactive=yes
+item: range entry=9 line=9 part=1/2 inactive=yes
+item: range entry=10 line=11 part=2/3
+item: range entry=12 line=13 part=2/3 inactive=yes
+item: range entry=14 line=15 part=2/3
+item: range entry=16 line=17 part=1/2 inactive=yes
+item: range entry=18 line=19 part=1/2
+item: range entry=20 line=21 part=1/2 inactive=yes
+item: range entry=22 line=23 part=2/2 inactive=yes
+item: range entry=22 line=23 part=1/2 inactive=yes
+item: range entry=24 line=25 part=2/2 inactive=yes
+item: range entry=30 line=32 part=2/3 inactive=yes
+item: range entry=34 line=35 part=2/3 inactive=yes
+item: range entry=36 line=38 part=2/3 inactive=yes
+item: timestamp entry=28 line=29 date=2024-02-14 inactive=yes
+
+day: 2024-02-15
+item: range entry=46 line=47 part=2/2 time=09:30 inactive=yes
+item: range entry=3 line=4 part=3/3 time=16:00 inactive=yes
+item: range entry=1 line=2 part=3/3 inactive=yes
+item: range entry=9 line=9 part=2/2 inactive=yes
+item: range entry=10 line=11 part=3/3
+item: range entry=12 line=13 part=3/3 inactive=yes
+item: range entry=14 line=15 part=3/3
+item: range entry=16 line=17 part=2/2 inactive=yes
+item: range entry=18 line=19 part=2/2
+item: range entry=20 line=21 part=2/2 inactive=yes
+item: range entry=22 line=23 part=2/2 inactive=yes
+item: range entry=30 line=32 part=3/3 inactive=yes
+item: range entry=34 line=35 part=3/3 inactive=yes
+item: range entry=36 line=38 part=3/3 inactive=yes
+item: timestamp entry=28 line=29 date=2024-02-15 inactive=yes

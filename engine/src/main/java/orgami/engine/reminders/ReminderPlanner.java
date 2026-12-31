@@ -79,8 +79,14 @@ public final class ReminderPlanner {
   public ReminderPlanner(Preferences preferences, AgendaSource agenda) {
     this.preferences = preferences;
     // A list may leave out the habits and the repeats of the days to come, and the scheduled date
-    // of an entry that it has for its deadline; they are due all the same.
-    this.agenda = agenda.withHabitsOnEveryDay().withEveryRepeat().withScheduledBesideDeadline();
+    // of an entry that it has for its deadline; they are due all the same. An inactive date never
+    // is.
+    this.agenda =
+        agenda
+            .withHabitsOnEveryDay()
+            .withEveryRepeat()
+            .withScheduledBesideDeadline()
+            .withoutInactive();
     List<ReminderPreferences> written = preferences.reminders();
     for (int i = 0; i < written.size(); i++) {
       switch (QueryParser.parse(written.get(i).query(), preferences.properties())) {
@@ -297,6 +303,7 @@ public final class ReminderPlanner {
           case SCHEDULED_REMINDER,
               DEADLINE_WARNING,
               DEADLINE_OVERDUE,
+              INACTIVE,
               CLOSED,
               CLOCK,
               STATE,

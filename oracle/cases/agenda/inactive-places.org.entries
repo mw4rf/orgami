@@ -1,0 +1,121 @@
+# Written by ./og oracle --update. Do not edit.
+source: inactive-places.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 2
+category: inactive-places
+priority: 1000
+
+entry: 3
+category: inactive-places
+priority: 1000
+
+entry: 5
+category: inactive-places
+priority: 1000
+
+entry: 9
+category: inactive-places
+priority: 1000
+
+entry: 13
+category: inactive-places
+priority: 1000
+
+entry: 17
+category: inactive-places
+priority: 1000
+
+entry: 19
+category: inactive-places
+priority: 1000
+
+entry: 21
+category: inactive-places
+priority: 1000
+
+entry: 23
+category: inactive-places
+priority: 1000
+
+entry: 27
+category: inactive-places
+priority: 1000
+
+entry: 31
+category: inactive-places
+priority: 1000
+
+entry: 35
+category: inactive-places
+priority: 1000
+
+entry: 37
+category: inactive-places
+priority: 1000
+
+entry: 39
+category: inactive-places
+priority: 1000
+
+entry: 41
+category: inactive-places
+priority: 1000
+
+entry: 43
+category: inactive-places
+priority: 1000
+
+entry: 45
+category: inactive-places
+priority: 1000
+
+entry: 47
+category: inactive-places
+priority: 1000
+
+entry: 51
+category: inactive-places
+priority: 1000
+
+entry: 52
+category: inactive-places
+priority: 1000
+
+entry: 54
+category: inactive-places
+priority: 1000
+
+entry: 56
+category: inactive-places
+priority: 1000
+
+entry: 58
+category: inactive-places
+priority: 1000
+
+entry: 60
+category: inactive-places
+priority: 1000
+
+entry: 62
+category: inactive-places
+priority: 1000
+
+entry: 64
+category: inactive-places
+priority: 1000
+commented: yes
+
+entry: 66
+category: inactive-places
+priority: 1000
+tags: :ARCHIVE:
+archived: yes
+
+entry: 68
+category: inactive-places
+priority: 1000

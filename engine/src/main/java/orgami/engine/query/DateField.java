@@ -22,7 +22,13 @@ public enum DateField {
    * Any active timestamp: scheduled, deadline, and those of the title, of the body and of
    * properties.
    */
-  ACTIVE("date");
+  ACTIVE("date"),
+  /**
+   * Any inactive timestamp of the title, of the body and of properties, as {@link InlineTimestamps}
+   * finds them: those that Org writes in a logbook included, those of clock lines and {@code
+   * CLOSED} not.
+   */
+  INACTIVE("inactive");
 
   private final String filter;
 
@@ -48,6 +54,11 @@ public enum DateField {
               .flatMap(stamps -> stamps)
               .filter(OrgTimestamp::active)
               .toList();
+      case INACTIVE ->
+          InlineTimestamps.of(entry).stream()
+              .map(InlineTimestamp::value)
+              .filter(stamp -> !stamp.active())
+              .toList();
     };
   }
 
@@ -60,7 +71,7 @@ public enum DateField {
     return switch (this) {
       case SCHEDULED -> computed(entry, Place.SCHEDULED);
       case DEADLINE -> computed(entry, Place.DEADLINE);
-      case CLOSED -> List.of();
+      case CLOSED, INACTIVE -> List.of();
       case ACTIVE -> ComputedDate.of(entry);
     };
   }

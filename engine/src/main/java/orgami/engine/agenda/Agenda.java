@@ -59,7 +59,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
       List<AgendaFile> files, AgendaPeriod period, LocalDate today, AgendaPreferences preferences) {
     Builder builder = new Builder(period, today, preferences);
     for (AgendaFile file : files) {
-      file.sources().forEach(builder::add);
+      file.sources(preferences.inactiveTimestamps()).forEach(builder::add);
     }
     return new Agenda(builder.days(), builder.unevaluated);
   }
@@ -74,6 +74,9 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
 
     /** The days of the period with a deadline of each entry; filled only if they are asked for. */
     private final Map<EntryInfo, Set<Long>> deadlineDays = new IdentityHashMap<>();
+
+    /** The urgency of the entries with a timestamp that are habits, and nothing for the others. */
+    private final Map<EntryInfo, OptionalLong> habitUrgencies = new IdentityHashMap<>();
 
     private final List<UnevaluatedDate> unevaluated = new ArrayList<>();
 
@@ -368,13 +371,28 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
       put(
           plain,
           day,
-          OccurrenceKind.TIMESTAMP,
+          plain.inactive() ? OccurrenceKind.INACTIVE : OccurrenceKind.TIMESTAMP,
           Optional.of(date),
           plain.time(),
           Optional.empty(),
           Optional.empty(),
           Optional.empty(),
-          plain.entry().priority());
+          timestampUrgency(plain));
+    }
+
+    /**
+     * Org sorts the timestamps of a habit by the urgency of the habit, but lists them as those of
+     * any other entry (oracle {@code agenda/inactive-log.org}).
+     */
+    private long timestampUrgency(DateSource source) {
+      return habitUrgencies
+          .computeIfAbsent(
+              source.entry().info(),
+              info ->
+                  Habit.readable(info)
+                      .map(habit -> OptionalLong.of(habit.urgency(LocalDate.ofEpochDay(today))))
+                      .orElse(OptionalLong.empty()))
+          .orElse(source.entry().priority());
     }
 
     private void addRange(Range range) {
@@ -390,7 +408,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         put(
             range,
             day,
-            OccurrenceKind.RANGE,
+            range.inactive() ? OccurrenceKind.INACTIVE : OccurrenceKind.RANGE,
             Optional.empty(),
             time,
             length == 1
@@ -429,7 +447,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
             }
           }
           case DEADLINE -> putDiary(diary, day, OccurrenceKind.DEADLINE, priority);
-          case TIMESTAMP -> putDiary(diary, day, OccurrenceKind.TIMESTAMP, priority);
+          case TIMESTAMP -> putDiary(diary, day, OccurrenceKind.TIMESTAMP, timestampUrgency(diary));
           case LINE -> {
             for (String text : texts) {
               days.get((int) (day - start))
