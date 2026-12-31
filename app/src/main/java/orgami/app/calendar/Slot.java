@@ -4,7 +4,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.engine.operations.When;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
@@ -30,9 +30,15 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
    * @param to the minute where it is now, before or after
    */
   static Slot drawn(LocalDate day, double from, double to, int step) {
-    long steps = DayPart.DAY_MINUTES / step;
-    long first = Math.min((long) (from / step), steps - 1);
-    long now = Math.clamp(Math.round(to / step), 0, steps);
+    return drawn(day, from, to, step, HourSpan.DAY);
+  }
+
+  /** The same within some hours, whose edges are on a step. */
+  static Slot drawn(LocalDate day, double from, double to, int step, HourSpan hours) {
+    long earliest = hours.from() / step;
+    long steps = hours.to() / step;
+    long first = Math.clamp((long) (from / step), earliest, steps - 1);
+    long now = Math.clamp(Math.round(to / step), earliest, steps);
     LocalDateTime midnight = day.atStartOfDay();
     return new Slot(
         midnight.plusMinutes(Math.min(first, now) * step),
@@ -41,7 +47,12 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
 
   /** Returns the time, without end, at which the step of a minute of a day starts. */
   static Slot at(LocalDate day, double minute, int step) {
-    return new Slot(drawn(day, minute, minute, step).start, Optional.empty());
+    return at(day, minute, step, HourSpan.DAY);
+  }
+
+  /** The same within some hours. */
+  static Slot at(LocalDate day, double minute, int step, HourSpan hours) {
+    return new Slot(drawn(day, minute, minute, step, hours).start, Optional.empty());
   }
 
   Slot plusDays(long days) {
@@ -142,6 +153,56 @@ record Slot(LocalDateTime start, Optional<LocalDateTime> end) {
     return earlier(
         floor(start.plusDays(1).minusMinutes(1), step),
         floor(start.toLocalDate().atStartOfDay().plusMinutes(limit), step));
+  }
+
+  // --- Hours that are shown ------------------------------------------------------
+
+  /**
+   * Returns this slot, which came from another one by a move, inside some hours. It goes beyond an
+   * edge no further than the other did.
+   *
+   * @param day on which the part is that is moved, before or after the midnight in the slot
+   * @param before on the same day
+   */
+  Slot within(HourSpan hours, LocalDate day, Slot before, int step) {
+    if (hours.isWholeDay() || equals(before)) {
+      return this;
+    }
+    long length = length().map(Duration::toMinutes).orElse((long) step);
+    LocalDateTime midnight = day.atStartOfDay();
+    LocalDateTime first = midnight.plusMinutes(hours.from());
+    if (!before.start.toLocalDate().equals(day)) {
+      // Its end is what is seen.
+      first = ceiling(first.plusMinutes(step).minusMinutes(length), step);
+    }
+    LocalDateTime last = floor(midnight.plusMinutes(hours.to()).minusMinutes(length), step);
+    return startingAt(clamp(start, earlier(first, before.start), later(last, before.start)));
+  }
+
+  /**
+   * The same for a slot whose end was moved.
+   *
+   * @param shown the end that was drawn before
+   */
+  Slot endWithin(HourSpan hours, LocalDate day, LocalDateTime shown, int step) {
+    if (hours.isWholeDay() || end.isEmpty() || end.get().equals(shown)) {
+      return this;
+    }
+    LocalDateTime midnight = day.atStartOfDay();
+    LocalDateTime first = earlier(midnight.plusMinutes(hours.from() + step), shown);
+    LocalDateTime last = later(midnight.plusMinutes(hours.to()), shown);
+    return new Slot(start, Optional.of(clamp(end.get(), first, last)));
+  }
+
+  /** The same for a slot whose start was moved. */
+  Slot startWithin(HourSpan hours, Slot before, int step) {
+    if (hours.isWholeDay() || equals(before)) {
+      return this;
+    }
+    LocalDateTime midnight = start.toLocalDate().atStartOfDay();
+    LocalDateTime first = earlier(midnight.plusMinutes(hours.from()), before.start);
+    LocalDateTime last = later(midnight.plusMinutes(hours.to() - step), before.start);
+    return new Slot(clamp(start, first, last), end);
   }
 
   // --- Steps -----------------------------------------------------------------

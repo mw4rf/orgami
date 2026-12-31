@@ -23,6 +23,7 @@ final class YearDay extends Region {
   /** A node of its own, so that the stylesheet can make the colour pale with an opacity. */
   private final Region background = new Region();
 
+  private final Region shade = new Region();
   private final Label number = new Label();
   private LocalDate date;
   private boolean cursor;
@@ -32,14 +33,16 @@ final class YearDay extends Region {
     background.getStyleClass().add("year-day-background");
     number.getStyleClass().add("year-day-number");
     number.setText(Integer.toString(day));
-    for (Region part : List.of(background, number)) {
+    shade.getStyleClass().add("weekend-shade");
+    shade.setVisible(false);
+    for (Region part : List.of(shade, background, number)) {
       part.setManaged(false);
       part.setMouseTransparent(true);
     }
     setManaged(false);
     setAccessibleRole(AccessibleRole.LIST_ITEM);
     setAccessibleRoleDescription(role);
-    getChildren().addAll(background, number);
+    getChildren().addAll(shade, background, number);
   }
 
   LocalDate date() {
@@ -59,6 +62,11 @@ final class YearDay extends Region {
     setAccessibleText(name);
   }
 
+  /** Whether the day is of a weekend that has a shade. */
+  void setShaded(boolean value) {
+    shade.setVisible(value);
+  }
+
   void mark(boolean value) {
     if (cursor != value) {
       cursor = value;
@@ -71,6 +79,7 @@ final class YearDay extends Region {
   protected void layoutChildren() {
     // Inside the frame of today and of the cursor.
     background.resizeRelocate(2, 2, Math.max(0, getWidth() - 4), Math.max(0, getHeight() - 4));
+    shade.resizeRelocate(0, 0, getWidth(), getHeight());
     number.resizeRelocate(0, 0, getWidth(), getHeight());
   }
 

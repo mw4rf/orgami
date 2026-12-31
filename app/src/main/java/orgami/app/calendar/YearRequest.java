@@ -89,7 +89,8 @@ public record YearRequest(
         holidays,
         preferences.agenda().weekStart(),
         today,
-        preferences.calendar().year().steps());
+        preferences.calendar().year().steps(),
+        preferences.calendar().shadedDays());
   }
 
   /** Describes the period only. */

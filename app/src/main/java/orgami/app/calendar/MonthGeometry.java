@@ -1,18 +1,41 @@
 package orgami.app.calendar;
 
+import java.util.Set;
+
 /**
- * Where the days of a month are, in whole pixels: seven columns, a row for each week. A band may be
- * under one of the weeks; those after it are lower by its height.
+ * Where the days of a month are, in whole pixels: seven columns, a row for each week. A column that
+ * is left out has no width. A band may be under one of the weeks; those after it are lower by its
+ * height.
  *
  * @param weeks how many weeks there are, at least one
  * @param bottom that of the last week if there were no band
  * @param opened the week that has the band under it, -1 for none
  * @param band the height of the band, 0 without one
+ * @param without the columns that are left out, from 0 to 6, not all of them
  */
 record MonthGeometry(
-    int weeks, double left, double top, double right, double bottom, int opened, double band) {
+    int weeks,
+    double left,
+    double top,
+    double right,
+    double bottom,
+    int opened,
+    double band,
+    Set<Integer> without) {
+  /** Weeks with all their days. */
+  MonthGeometry(
+      int weeks, double left, double top, double right, double bottom, int opened, double band) {
+    this(weeks, left, top, right, bottom, opened, band, Set.of());
+  }
+
+  /** Returns how many columns have a width. */
+  int columns() {
+    return 7 - without.size();
+  }
+
   double x(int column) {
-    return left + Math.round(column * (right - left) / 7);
+    long before = without.stream().filter(one -> one < column).count();
+    return left + Math.round((column - before) * (right - left) / columns());
   }
 
   /** Returns where a week begins. */

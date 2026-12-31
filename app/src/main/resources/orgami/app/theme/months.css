@@ -78,6 +78,17 @@
     -fx-background-insets: 0, 2px;
 }
 
+/* The numbers of other months are pale already */
+.month-cell:outside > .weekend-shade {
+    -fx-opacity: 0.04;
+}
+
+/* The cursor and an open day have a surface of their own */
+.month-cell:cursor > .weekend-shade, .month-cell:opened > .weekend-shade,
+.year-day:cursor > .weekend-shade, .year-day:today > .weekend-shade, .year-day:hover > .weekend-shade {
+    -fx-opacity: 0;
+}
+
 /* ---- A day that is open -------------------------------------------------------------------- */
 
 /* The chips in it keep the surface that they have by themselves */

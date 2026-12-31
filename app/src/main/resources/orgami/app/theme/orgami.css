@@ -929,6 +929,11 @@
     -fx-text-fill: -og-text-faint;
 }
 
+/* The tint is in calendar.css */
+.month-day:today > .weekend-shade, .month-day:current > .weekend-shade, .month-day:hover > .weekend-shade {
+    -fx-opacity: 0;
+}
+
 .month-day:hover, .month-day:current {
     -fx-background-color: -og-control-pressed;
 }

@@ -85,6 +85,11 @@ public record CalendarPreferences(
     return hidden(month.showWeekends());
   }
 
+  /** The days of the week that have a shade. */
+  public Set<DayOfWeek> shadedDays() {
+    return shadeWeekends ? Set.copyOf(weekendDays) : Set.of();
+  }
+
   /** None if nothing would be left. */
   private Set<DayOfWeek> hidden(boolean shown) {
     return shown || weekendDays.size() == DayOfWeek.values().length

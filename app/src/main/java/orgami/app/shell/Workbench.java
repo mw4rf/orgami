@@ -1459,7 +1459,9 @@ public final class Workbench {
           case COLUMNS -> false;
           case LINES -> true;
         });
-    calendar.grid().dayNamedAboveProperty().set(tabs);
+    // The title over a week names all of it, also if only one of its days is shown.
+    boolean lone = state.preferences().calendar().hiddenInWeek().size() == 6;
+    calendar.grid().dayNamedAboveProperty().set(tabs && !(kind == Period.Kind.WEEK && lone));
     calendar.month().setOnOpenDay(tabs ? this::openBand : null);
     calendar.show(filter, state, window.closedEntriesProperty().get());
     showColumn();
@@ -2962,6 +2964,7 @@ public final class Workbench {
         filing.followed(before.content(), after.content()).ifPresent(this::follow);
       }
       month.setToday(after.today(), after.preferences().agenda().weekStart());
+      month.setShaded(after.preferences().calendar().shadedDays());
       if (opening && !keepsNote()) {
         opened = null;
         calendar.go(calendar.kind(), after.today());

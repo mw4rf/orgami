@@ -52,10 +52,15 @@ final class ModelDigest {
   }
 
   static String of(YearModel model) {
-    // The preferences of the samples have no holiday, and the steps of the colours by default.
+    // The preferences of the samples have no holiday, and the steps of the colours by default,
+    // and no shade.
     return digest(
         Stream.of(
-            model.toString().replace(", holidays={}", "").replace(", steps=[1, 2, 4, 7]", "")));
+            model
+                .toString()
+                .replace(", holidays={}", "")
+                .replace(", steps=[1, 2, 4, 7]", "")
+                .replace(", shaded=[]", "")));
   }
 
   private static String rows(List<ListItem> items) {

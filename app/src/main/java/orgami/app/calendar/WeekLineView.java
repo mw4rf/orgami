@@ -177,6 +177,11 @@ public final class WeekLineView extends Control implements HoursView {
     }
   }
 
+  @Override
+  public void leave() {
+    cursor.set(GridCursor.NONE);
+  }
+
   /** How many times wider than usual the hours are, within the limits. */
   @Override
   public DoubleProperty zoomProperty() {

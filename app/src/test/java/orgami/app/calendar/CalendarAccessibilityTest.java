@@ -1,8 +1,11 @@
 package orgami.app.calendar;
 
+import java.time.LocalDate;
 import java.time.Year;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Control;
@@ -16,7 +19,10 @@ import orgami.app.model.Filter;
 import orgami.app.testing.AccessibilityAudit;
 import orgami.app.testing.AccessibilityBaseline;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
+import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
 
 /** The views of the calendar, as {@code AccessibilityTest} does for the window. */
 @ExtendWith(HeadlessFx.class)
@@ -38,6 +44,69 @@ class CalendarAccessibilityTest {
     // It is alone but for a button, for the difference that the focus makes.
     audit.walk(page, scene, scene::getRoot);
     HeadlessFx.run(() -> scene.getWindow().hide());
+  }
+
+  /** With a shade on the weekend, and with nothing but the working day. */
+  private void lookAtWeekendsAndTheWorkingDay() {
+    // A Saturday with entries.
+    LocalDate day = SampleGrid.DEMO_WEEK.plusDays(5);
+    Preferences preferences =
+        SampleMonth.preferences(
+            """
+            agenda.day_start_hour = 9
+            agenda.day_end_hour = 12
+            calendar.shade_weekends = true
+            calendar.hours.only_working_day = true
+            """);
+    String text =
+        List.of("07:00-08:00", "08:30-10:00", "10:15-11:00", "11:30-13:00", "14:00", "").stream()
+            .map(time -> "* TODO Entry\n" + SampleGrid.stamp(day, time) + "\n")
+            .collect(Collectors.joining("", "", "* Rent\nDEADLINE: " + SampleGrid.stamp(day, "")));
+    FileOutline file = SampleAgenda.outline(preferences, text);
+    TimeGridModel week =
+        SampleGrid.model(
+            file, preferences, SampleGrid.DEMO_WEEK, 7, day, Filter.NONE, Language.ENGLISH);
+    look(
+        "week, only the working day",
+        () -> {
+          TimeGridView view = new TimeGridView(messages, () -> day.atTime(11, 5));
+          view.show(week);
+          view.goTo(day);
+          return view;
+        });
+    look(
+        "week-lines, only the working day",
+        () -> {
+          WeekLineView view = new WeekLineView(messages, () -> day.atTime(11, 5));
+          view.show(week);
+          view.goTo(day);
+          return view;
+        });
+    look(
+        "month, weekends shaded",
+        () -> {
+          MonthGridView view = new MonthGridView(messages);
+          view.show(
+              SampleMonth.model(
+                  file,
+                  preferences,
+                  YearMonth.from(day),
+                  SampleGrid.DEMO_TODAY,
+                  Filter.NONE,
+                  Language.ENGLISH));
+          view.goTo(SampleGrid.DEMO_TODAY);
+          return view;
+        });
+    look(
+        "year, weekends shaded",
+        () -> {
+          YearView view = new YearView(messages);
+          view.show(
+              YearRequestTest.model(
+                  file, preferences, Year.from(day), SampleGrid.DEMO_TODAY, Filter.NONE));
+          view.goTo(SampleGrid.DEMO_TODAY);
+          return view;
+        });
   }
 
   @Test
@@ -103,6 +172,7 @@ class CalendarAccessibilityTest {
           view.goTo(SampleGrid.DEMO_TODAY);
           return view;
         });
+    lookAtWeekendsAndTheWorkingDay();
     AccessibilityBaseline.check("calendar", audit);
   }
 }

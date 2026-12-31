@@ -14,6 +14,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -44,6 +45,7 @@ import orgami.app.calendar.DayArrangement.Place;
 import orgami.app.calendar.DayArrangement.Stop;
 import orgami.app.calendar.WeekLineGeometry.Span;
 import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.app.calendar.layout.LayoutLimits;
 import orgami.app.calendar.layout.Overflow;
 import orgami.app.calendar.layout.Placement;
@@ -134,12 +136,17 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   // Behind everything, over the whole width: the lines of the days. They scroll with the days.
   private final Pane back = new Pane();
   private final Region todayLine = part("today-line");
+  private final List<Region> shades = new ArrayList<>();
   private final List<Region> dayLines = new ArrayList<>();
 
   // At the left, scrolled with the days.
   private final Pane side = new Pane();
   private final List<DayHeading> dayHeadings = new ArrayList<>();
   private final Pane lanes = new Pane();
+
+  // At both sides of the hours, scrolled with the days: what is earlier and later than they are.
+  private final Pane earlierLane = new Pane();
+  private final Pane laterLane = new Pane();
 
   // At the top, scrolled with the hours.
   private final Label laneName = new Label();
@@ -155,7 +162,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   private final Region scaleLine = part("lanes-line");
   private final Region sideLine = part("day-line");
 
-  /** The 24 hours of all the days, moved by what is scrolled. */
+  /** The hours of all the days, moved by what is scrolled. */
   private final Pane hours = new Pane();
 
   private final Region early = part("outside-hours");
@@ -171,6 +178,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   // Each cuts what it holds to what is in sight.
   private final Pane backView = window("line-back", back);
   private final Pane sideView = window("line-side", side);
+  private final Pane laterView = window("line-side", laterLane);
   private final Pane scaleView = window("line-scale", scale);
   private final Pane viewport = window("grid-viewport", hours);
 
@@ -180,6 +188,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
 
   private final ChipPool chips;
   private final ChipPool laneChips;
+  private final ChipPool earlierMarks;
+  private final ChipPool laterMarks;
 
   private final DateGestures gestures;
 
@@ -220,6 +230,12 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
 
   private double hourWidth;
   private double namesWidth;
+
+  /** Where the lane of what has no time ends. */
+  private double laneRight;
+
+  /** The width of the numbers of what is later than the hours, 0 without any. */
+  private double laterWidth;
 
   /** Where the hours begin, and the days. */
   private double left;
@@ -275,6 +291,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     gestures = view.gestures();
     chips = new ChipPool(hours, messages, () -> EntryChip.onLine(messages, false));
     laneChips = new ChipPool(lanes, messages, () -> EntryChip.onLine(messages, false));
+    earlierMarks = new ChipPool(earlierLane, messages, () -> EntryChip.onLine(messages, false));
+    laterMarks = new ChipPool(laterLane, messages, () -> EntryChip.onLine(messages, false));
     laneName.setText(messages.text("calendar.all-day"));
     laneName.getStyleClass().add("lane-name");
     ruler.setOpacity(0);
@@ -284,7 +302,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     }
     back.getChildren().add(todayLine);
     lanes.setManaged(false);
-    side.getChildren().add(lanes);
+    earlierLane.setManaged(false);
+    side.getChildren().addAll(lanes, earlierLane);
     makeHours();
     scrollBar.setOrientation(Orientation.HORIZONTAL);
     dayBar.setOrientation(Orientation.VERTICAL);
@@ -305,8 +324,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     hours.getChildren().add(drawing);
     getChildren()
         .setAll(
-            ruler, backView, sideView, laneName, scaleView, scaleLine, viewport, sideLine,
-            scrollBar, dayBar, notice);
+            ruler, backView, sideView, laneName, scaleView, scaleLine, viewport, laterView,
+            sideLine, scrollBar, dayBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
     registerChangeListener(messages.datesProperty(), _ -> datesChanged());
@@ -391,9 +410,6 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       ticks.add(part("hour-tick"));
     }
     nameHours();
-    // Nothing at midnight, where the line starts anyway.
-    hourLines.getFirst().setVisible(false);
-    ticks.getFirst().setVisible(false);
     hours.getChildren().addAll(hourLines);
     // Behind the entries, whose titles it would cross.
     hours.getChildren().add(nowLine);
@@ -526,7 +542,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
 
   /** Computes where everything is. The minute in the middle of the viewport stays there. */
   private void arrange() {
-    double middle = opened ? (scrolled() + viewWidth / 2) / hourWidth * 60 : 0;
+    double middle =
+        opened ? geometry.hours().from() + (scrolled() + viewWidth / 2) / hourWidth * 60 : 0;
     double before = hourWidth;
     WeekLineView view = getSkinnable();
     leastHourWidth = view.leastHourWidth();
@@ -540,17 +557,32 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     double linesHeight = Math.max(viewHeight, days * leastDayHeight);
     boolean daysScroll = linesHeight > viewHeight;
     namesWidth = Math.round(5.8 * em);
-    left = namesWidth + Math.round(Math.clamp(0.13 * width, 6 * em, 10 * em));
-    viewWidth = Math.max(1, width - left - (daysScroll ? Math.ceil(dayBar.prefWidth(-1)) : 0));
+    laneRight = namesWidth + Math.round(Math.clamp(0.13 * width, 6 * em, 10 * em));
     TimeGridModel.Hours day = model.hours();
-    // The names of the first and the last hour are whole.
-    double fitting =
-        Math.floor((viewWidth - 2 * halfName()) / Math.max(1, day.end() - day.start()));
+    HourSpan span = day.span();
+    boolean isEarlier = hasAny(span::isAfter);
+    boolean isLater = hasAny(span::isBefore);
+    // Only the number and an arrow where the hours need the room.
+    double words = Math.round(7.5 * em);
+    double hoursWithWords =
+        width - laneRight - (isEarlier ? words : 0) - (isLater ? words : 0) - 2 * em;
+    double edge =
+        hoursWithWords >= view.hourWidth(0) * (day.end() - day.start())
+            ? words
+            : Math.round(2.8 * em);
+    double earlierWidth = isEarlier ? edge : 0;
+    laterWidth = isLater ? edge : 0;
+    left = laneRight + earlierWidth;
+    viewWidth =
+        Math.max(1, width - left - laterWidth - (daysScroll ? Math.ceil(dayBar.prefWidth(-1)) : 0));
+    // The names of the first and the last hour are whole: beside the others, or within the edges.
+    double beside = span.isWholeDay() ? 2 * halfName() : 0;
+    double fitting = Math.floor((viewWidth - beside) / Math.max(1, day.end() - day.start()));
     hourWidth = view.hourWidth(fitting);
-    geometry = new WeekLineGeometry(linesHeight, days, hourWidth);
+    geometry = new WeekLineGeometry(linesHeight, days, hourWidth, span);
 
     // About four letters.
-    int minimum = (int) Math.clamp(Math.ceil(2.5 * em / hourWidth * 60), 1, DayPart.DAY_MINUTES);
+    int minimum = (int) Math.clamp(Math.ceil(2.5 * em / hourWidth * 60), 1, span.length());
     int laneLines = Math.max(1, (int) ((geometry.height(0) - GAP) / laneHeight));
     arrangements = model.days().stream().map(shown -> arranged(shown, minimum, laneLines)).toList();
 
@@ -589,6 +621,16 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     }
   }
 
+  /** Whether some entry with a time is at a place, on any day. */
+  private boolean hasAny(Predicate<DayPart<GridItem>> place) {
+    return model.days().stream()
+        .flatMap(day ->
+            day.timed().stream()
+                .flatMap(
+                    item -> DayPart.of(item, day.date(), model.hours().defaultLength()).stream()))
+        .anyMatch(place);
+  }
+
   private void nameHours() {
     for (int hour = 0; hour < 24; hour++) {
       hourNames.get(hour).setText(words.time(new ClockTime(hour, 0), Optional.empty()));
@@ -624,7 +666,9 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     int rows =
         (int) Math.clamp(Math.floor(room / rowHeight()), 1, model.hours().look().maxColumns());
     return DayArrangement.inOneLane(
-        day, new LayoutLimits(model.hours().defaultLength(), minimum, rows), laneLines);
+        day,
+        new LayoutLimits(model.hours().defaultLength(), minimum, rows, geometry.hours()),
+        laneLines);
   }
 
   /** The least height of a bar, with the gap under it: one line of text. */
@@ -656,16 +700,21 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       Region line = part("day-line");
       dayLines.add(line);
       back.getChildren().add(line);
+      Region shade = part("weekend-shade");
+      shades.add(shade);
+      back.getChildren().addFirst(shade);
     }
-    double wide = left + viewWidth;
+    double wide = left + viewWidth + laterWidth;
     todayLine.setVisible(false);
     for (int i = 0; i < dayHeadings.size(); i++) {
       boolean used = i < days;
       dayHeadings.get(i).setVisible(used);
       dayLines.get(i).setVisible(used);
+      shades.get(i).setVisible(used && model.isShaded(model.days().get(i)));
       if (used) {
         GridDay day = model.days().get(i);
         double y = geometry.y(i);
+        shades.get(i).resizeRelocate(0, y, wide, geometry.height(i) - 1);
         dayHeadings.get(i).show(day, model.today());
         dayHeadings.get(i).resizeRelocate(0, y, namesWidth, geometry.height(i));
         // Under its day: the ruler is over the first one.
@@ -682,17 +731,20 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     place(sideView, 0, top, left, viewHeight);
     place(scaleView, left, 0, viewWidth, top);
     place(viewport, left, top, viewWidth, viewHeight);
-    lanes.resizeRelocate(namesWidth, 0, left - namesWidth, geometry.height());
+    laterView.setVisible(laterWidth > 0);
+    place(laterView, left + viewWidth, top, laterWidth, viewHeight);
+    earlierLane.resizeRelocate(laneRight, 0, left - laneRight, geometry.height());
+    lanes.resizeRelocate(namesWidth, 0, laneRight - namesWidth, geometry.height());
     double barHeight = Math.ceil(scrollBar.prefHeight(-1));
     scrollBar.resizeRelocate(left, height - barHeight, viewWidth, barHeight);
     dayBar.resizeRelocate(wide, top, Math.max(0, width - wide), viewHeight);
     scaleLine.resizeRelocate(0, top - 1, width, 1);
-    sideLine.resizeRelocate(left - 1, top, 1, viewHeight);
+    sideLine.resizeRelocate(laneRight - 1, top, 1, viewHeight);
 
     double nameHeight = Math.ceil(laneName.prefHeight(-1));
     double nameTop = nameTop(nameHeight);
     laneName.resizeRelocate(
-        namesWidth + GAP + 1, nameTop, Math.max(0, left - namesWidth - GAP - 1), nameHeight);
+        namesWidth + GAP + 1, nameTop, Math.max(0, laneRight - namesWidth - GAP - 1), nameHeight);
     laneName.setVisible(!model.days().isEmpty());
     double high = geometry.height();
     early.setVisible(model.hours().look().shadeOutside());
@@ -702,12 +754,23 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     late.resizeRelocate(end, 0, geometry.width() - end, high);
     for (int hour = 0; hour < 24; hour++) {
       double x = geometry.x(hour * 60);
+      HourSpan span = geometry.hours();
+      // None where the hours begin and end anyway.
+      boolean inside = hour * 60 > span.from() && hour * 60 < span.to();
+      hourLines.get(hour).setVisible(inside);
+      ticks.get(2 * hour).setVisible(inside);
+      ticks.get(2 * hour + 1).setVisible(hour * 60 >= span.from() && hour * 60 < span.to());
       hourLines.get(hour).resizeRelocate(x, 0, 1, high);
       ticks.get(2 * hour).resizeRelocate(x, top - 7, 1, 6);
       ticks.get(2 * hour + 1).resizeRelocate(geometry.x(hour * 60 + 30), top - 4, 1, 3);
       Label name = hourNames.get(hour);
       double nameWidth = Math.ceil(name.prefWidth(-1));
-      name.resizeRelocate(x - Math.round(nameWidth / 2), nameTop, nameWidth, nameHeight);
+      double nameX = x - Math.round(nameWidth / 2);
+      if (!span.isWholeDay()) {
+        // Those at the edges are whole.
+        nameX = Math.clamp(nameX, 0, Math.max(0, geometry.width() - nameWidth));
+      }
+      name.resizeRelocate(nameX, nameTop, nameWidth, nameHeight);
     }
   }
 
@@ -732,10 +795,17 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
 
   private void placeLanes(boolean styled) {
     laneChips.begin();
-    double chipWidth = left - namesWidth - 2 * GAP;
+    earlierMarks.begin();
+    laterMarks.begin();
+    double chipWidth = laneRight - namesWidth - 2 * GAP;
     for (int i = 0; i < arrangements.size(); i++) {
       for (Stop stop : arrangements.get(i).stops()) {
-        if (stop.place() == Place.HOURS) {
+        if (stop.place() == Place.EARLIER) {
+          placeOutside(earlierMarks, i, stop, left - laneRight);
+        } else if (stop.place() == Place.LATER) {
+          placeOutside(laterMarks, i, stop, laterWidth);
+        }
+        if (stop.place() != Place.ALL_DAY && stop.place() != Place.DEADLINES) {
           continue;
         }
         double y = laneY(i, stop.at());
@@ -744,7 +814,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         } else {
           laneChips.want(
               new Spot(i, stop.first()),
-              new Look(stop.place(), false, false),
+              Look.whole(stop.place()),
               GAP,
               y,
               chipWidth,
@@ -753,6 +823,15 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       }
     }
     laneChips.end(styled);
+    earlierMarks.end(styled);
+    laterMarks.end(styled);
+  }
+
+  /** Puts the number of what is before or after the hours of a day beside them. */
+  private void placeOutside(ChipPool pool, int day, Stop stop, double wide) {
+    double high = laneHeight - 2;
+    double y = geometry.y(day) + Math.round((geometry.height(day) - 1 - high) / 2);
+    pool.more(day, stop.items(), stop.place(), 2, y, Math.max(0, wide - 4), high);
   }
 
   /** The lines of a lane are in the middle of the line of their day. */
@@ -767,7 +846,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     double from = scrolled();
     double to = from + viewWidth;
     double above = daysScrolled();
-    back.resizeRelocate(0, -above, left + viewWidth, geometry.height());
+    back.resizeRelocate(0, -above, left + viewWidth + laterWidth, geometry.height());
+    laterLane.resizeRelocate(0, -above, laterWidth, geometry.height());
     side.resizeRelocate(0, -above, left, geometry.height());
     scale.resizeRelocate(-from, 0, geometry.width(), top);
     hours.resizeRelocate(-from, -above, geometry.width(), geometry.height());
@@ -790,7 +870,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         DayPart<GridItem> part = placed.part();
         chips.want(
             new Spot(i, part.key()),
-            new Look(Place.HOURS, part.continuesBefore(), part.continuesAfter()),
+            Look.of(part, geometry.hours()),
             time(i, part),
             start + 1,
             y + GAP + row.from(),
@@ -825,6 +905,15 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
 
   /** The place of a bar says its time; on today it is said, without its end. */
   private String time(int day, DayPart<GridItem> part) {
+    boolean before = geometry.hours().cutsStart(part);
+    boolean after = geometry.hours().cutsEnd(part);
+    if ((before || after) && part.key().showsTime()) {
+      // Its place does not say when it begins and ends; in a short bar, the end that is not seen.
+      boolean isLong = geometry.x(part.end()) - geometry.x(part.start()) > 8 * em;
+      return isLong || before && after || part.continuesBefore() || part.continuesAfter()
+          ? part.key().shownTime()
+          : before ? time(part.start()) : "–" + time(part.end());
+    }
     return part.key().showsTime()
             && model.days().get(day).date().equals(model.today())
             && !part.continuesBefore()
@@ -840,8 +929,13 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   /** Draws the line of now and the times over the hours. The names that they cover give way. */
   private void placeTimes() {
     LocalDateTime now = getSkinnable().nowProperty().get();
-    boolean shown = model.hours().look().showNow() && dayOf(now.toLocalDate()) >= 0;
     int minute = now.getHour() * 60 + now.getMinute();
+    HourSpan span = geometry.hours();
+    boolean shown =
+        model.hours().look().showNow()
+            && dayOf(now.toLocalDate()) >= 0
+            && minute >= span.from()
+            && minute < span.to();
     nowLine.setVisible(shown);
     nowTime.setVisible(shown);
     if (shown) {
@@ -864,16 +958,24 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       placeTime(heldTime, geometry.x(from + Math.min(length, DayPart.DAY_MINUTES - from) / 2.0));
     }
     int every = (int) Math.ceil(2 * halfName() / hourWidth);
+    double free = Double.NEGATIVE_INFINITY;
     for (int hour = 0; hour < 24; hour++) {
       Label name = hourNames.get(hour);
       name.setVisible(
           hour > 0
               && hour % every == 0
+              && hour * 60 >= span.from()
+              && hour * 60 <= span.to()
+              // One at an edge is not in the middle of its line.
+              && name.getLayoutX() >= free
               && Stream.of(nowTime, heldTime)
                   .noneMatch(time ->
                       time.isVisible()
                           && time.getLayoutX() < name.getLayoutX() + name.getWidth()
                           && time.getLayoutX() + time.getWidth() > name.getLayoutX()));
+      if (name.isVisible()) {
+        free = name.getLayoutX() + name.getWidth();
+      }
     }
   }
 
@@ -899,8 +1001,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         if (ghost.place() != Place.HOURS) {
           if (ghost.slot().start().toLocalDate().equals(date)) {
             EntryChip chip = ghost(laneGhosts, inLanes++, lanes);
-            chip.show(ghost.shown(), ghost.place(), false, false);
-            double chipWidth = left - namesWidth - 2 * GAP;
+            chip.show(ghost.shown(), ghost.place());
+            double chipWidth = laneRight - namesWidth - 2 * GAP;
             double y = Math.min(laneY(i, lineOf(ghost)), geometry.y(i + 1) - laneHeight);
             place(chip, ghost, GAP, y, chipWidth, laneHeight - 2, styled);
           }
@@ -916,8 +1018,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
           chip.show(
               ghost.shown(),
               Place.HOURS,
-              part.get().continuesBefore(),
-              part.get().continuesAfter());
+              EntryChip.Beyond.before(part.get(), geometry.hours()),
+              EntryChip.Beyond.after(part.get(), geometry.hours()));
           // The ruler says the time of what is held.
           chip.showTime(ghost.writing() ? time(i, part.get()) : "");
           double x = geometry.x(part.get().start());
@@ -1058,10 +1160,12 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   }
 
   private void modelChanged() {
-    CalendarHours.OpenAt before = model.hours().look().openAt();
+    TimeGridModel.Hours before = model.hours();
     model = getSkinnable().modelProperty().get();
-    // Who chooses another place to open at sees it at once.
-    opened &= model.hours().look().openAt() == before;
+    // Who chooses another place to open at, or other hours, sees it at once.
+    opened &=
+        model.hours().look().openAt() == before.look().openAt()
+            && model.hours().span().equals(before.span());
     words = new DateWords(messages, model.today());
     // Until the next pulse, keys and clicks find no days rather than those of the last model.
     arrangements = List.of();
@@ -1100,6 +1204,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     GridCursor cursor = cursor();
     chips.mark(cursor, positions, gestures::isAway);
     laneChips.mark(cursor, positions, gestures::isAway);
+    earlierMarks.mark(cursor, positions, gestures::isAway);
+    laterMarks.mark(cursor, positions, gestures::isAway);
     int day = day();
     for (int i = 0; i < dayHeadings.size(); i++) {
       dayHeadings.get(i).mark(i == day && cursor.item().isEmpty());
@@ -1292,16 +1398,16 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       LocalDate day = model.days().get(day()).date();
       gestures.clearNotice();
       int start = reachStart(day);
-      DrawnReach first = new DrawnReach(day, start, start).extended(minutes(event), step());
-      show(first.head() == start ? first.extended(step(), step()) : first);
+      DrawnReach first = new DrawnReach(day, start, start).extended(minutes(event), step(), span());
+      show(first.head() == start ? first.extended(step(), step(), span()) : first);
       return true;
     }
     switch (event.getCode()) {
       case LEFT, RIGHT, PAGE_UP, PAGE_DOWN ->
           show(
               event.isShiftDown()
-                  ? reach.extended(minutes(event), step())
-                  : reach.moved(minutes(event)));
+                  ? reach.extended(minutes(event), step(), span())
+                  : reach.moved(minutes(event), span()));
       case UP, DOWN -> {
         int step = event.getCode() == KeyCode.UP ? -1 : 1;
         int next = Math.clamp(dayOf(reach.day()) + step, 0, arrangements.size() - 1);
@@ -1319,6 +1425,10 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       }
     }
     return true;
+  }
+
+  private HourSpan span() {
+    return model.hours().span();
   }
 
   /** The step of the keys, in minutes. */
@@ -1343,7 +1453,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   private int reachStart(LocalDate day) {
     Optional<Stop> entry = stop().filter(stop -> stop.place() == Place.HOURS);
     double first = geometry.minuteAt(scrolled());
-    int minute = Math.min((int) Math.ceil(first / 60) * 60, DayPart.DAY_MINUTES - 60);
+    int minute = Math.min((int) Math.ceil(first / 60) * 60, span().to() - 60);
     LocalDateTime now = getSkinnable().nowProperty().get();
     int present = now.getHour() * 60 + now.getMinute();
     if (entry.isPresent()) {
@@ -1353,7 +1463,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         && present < geometry.minuteAt(scrolled() + viewWidth)) {
       minute = present;
     }
-    return Math.min(minute - minute % step(), DayPart.DAY_MINUTES - step());
+    return Math.clamp(minute - minute % step(), span().from(), span().to() - step());
   }
 
   /** Shows a range that the keyboard draws, and says it. */
@@ -1496,7 +1606,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
           .moveTo(new GridCursor(Optional.of(day), Optional.of(mark.items().getFirst()), true));
     } else {
       getSkinnable().moveTo(GridCursor.on(day));
-      if (event.getX() >= left && getSkinnable().onCreate().isPresent()) {
+      if (isInHours(event) && getSkinnable().onCreate().isPresent()) {
         blank = new Blank(day, event.getX(), event.getY(), minuteAt(event.getX()));
       }
     }
@@ -1508,7 +1618,12 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   }
 
   private boolean isOnDays(double x, double y) {
-    return x >= 0 && x < left + viewWidth && y >= top && y < top + viewHeight;
+    return x >= 0 && x < left + viewWidth + laterWidth && y >= top && y < top + viewHeight;
+  }
+
+  /** Between the numbers at both sides, which stand for no time. */
+  private boolean isInHours(MouseEvent event) {
+    return event.getX() >= left && event.getX() < left + viewWidth;
   }
 
   private LocalDate dateAt(double y) {
@@ -1531,7 +1646,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     } else if (chip == null
         && event.getClickCount() == 2
         && model.hours().gestures().doubleClickCreates()
-        && isOnDays(event)) {
+        && isOnDays(event)
+        && (event.getX() < laneRight || isInHours(event))) {
       LocalDate day = dateAt(event.getY());
       create(
           event.getX() >= left
@@ -1617,7 +1733,7 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     if (blank != null
         && drawn == null
         && Math.hypot(pointerX - blank.x(), pointerY - blank.y()) >= DRAG_START) {
-      drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), step());
+      drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), step(), span());
       changed(Change.GESTURE);
     }
     followPointer();
@@ -1650,16 +1766,14 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
       return;
     }
     boolean inside = isOnDays(pointerX, pointerY);
-    boolean inHours = inside && pointerX >= left;
+    boolean inHours = inside && pointerX >= laneRight;
     if (inside) {
       LocalDate day = dateAt(pointerY);
       gestures.bring(
           coming,
-          new TimeBlock(
-              day,
-              inHours
-                  ? Slot.at(day, minuteAt(pointerX), model.hours().step(fine)).when().start()
-                  : Optional.empty()));
+          inHours
+              ? model.hours().blockAt(coming, day, minuteAt(pointerX), fine)
+              : new TimeBlock(day, Optional.empty()));
     } else {
       gestures.sendAway();
     }
@@ -1677,7 +1791,8 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     }
     if (drawn != null && !arrangements.isEmpty()) {
       Slot now =
-          Slot.drawn(blank.day(), blank.minute(), minuteAt(pointerX), model.hours().step(fine));
+          Slot.drawn(
+              blank.day(), blank.minute(), minuteAt(pointerX), model.hours().step(fine), span());
       if (!now.equals(drawn)) {
         drawn = now;
         changed(Change.GESTURE);
@@ -1841,7 +1956,11 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   }
 
   private Optional<Node> nodeOf(Spot spot) {
-    return laneChips.nodeOf(spot).or(() -> chips.nodeOf(spot));
+    return laneChips
+        .nodeOf(spot)
+        .or(() -> earlierMarks.nodeOf(spot))
+        .or(() -> chips.nodeOf(spot))
+        .or(() -> laterMarks.nodeOf(spot));
   }
 
   private Node nodeAt(int position) {

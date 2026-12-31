@@ -107,6 +107,7 @@ public final class MonthGridView extends Control {
     Optional<GridCursor> dropped = gestures.show(value, matches, cursor.get().item());
     GridCursor moved =
         arrived
+            .map(value::withColumn)
             .map(GridCursor::on)
             .or(() -> dropped)
             .orElseGet(() -> moved(cursor.get(), value, matches));
@@ -173,14 +174,20 @@ public final class MonthGridView extends Control {
     }
   }
 
-  /** Asks for the month of a day, also if the day is in sight. */
-  void askFor(LocalDate day) {
+  /** Asks for the month of a day, also if the day is in sight; it may be one near it instead. */
+  void askFor(LocalDate wanted) {
+    LocalDate day = model.get().withColumn(wanted);
     if (model.get().isInMonth(day)) {
       moveTo(GridCursor.on(day));
     } else {
       awaited = Optional.of(day);
       onOtherMonth.accept(day);
     }
+  }
+
+  /** Is on no day any more: that of the user is not among those that are shown. */
+  public void leave() {
+    moveTo(GridCursor.NONE);
   }
 
   /** Returns the day from which the keyboard goes on: the one asked for if it is not there yet. */

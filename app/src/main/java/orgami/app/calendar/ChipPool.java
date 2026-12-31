@@ -13,6 +13,9 @@ import java.util.function.Supplier;
 import javafx.scene.Node;
 import javafx.scene.layout.Pane;
 import orgami.app.calendar.DayArrangement.Place;
+import orgami.app.calendar.EntryChip.Beyond;
+import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.app.i18n.Messages;
 
 /**
@@ -24,7 +27,17 @@ final class ChipPool {
   record Spot(int day, GridItem item) {}
 
   /** How a chip is drawn, beside its item. */
-  record Look(Place place, boolean before, boolean after) {}
+  record Look(Place place, Beyond before, Beyond after) {
+    /** That of what is whole. */
+    static Look whole(Place place) {
+      return new Look(place, Beyond.NO, Beyond.NO);
+    }
+
+    /** That of a part of an entry in the hours. */
+    static Look of(DayPart<GridItem> part, HourSpan hours) {
+      return new Look(Place.HOURS, Beyond.before(part, hours), Beyond.after(part, hours));
+    }
+  }
 
   private record Wanted(
       Look look, Optional<String> time, double x, double y, double width, double height) {}
@@ -97,8 +110,25 @@ final class ChipPool {
     }
   }
 
+  /** Puts a number in the place of entries for which there is no room. */
   void more(
       int day, List<GridItem> hidden, double x, double y, double markWidth, double markHeight) {
+    more(day, hidden, Place.HOURS, x, y, markWidth, markHeight);
+  }
+
+  /**
+   * The same for what is not in the hours that are shown.
+   *
+   * @param place {@link Place#EARLIER} or {@link Place#LATER}, or another for want of room
+   */
+  void more(
+      int day,
+      List<GridItem> hidden,
+      Place place,
+      double x,
+      double y,
+      double markWidth,
+      double markHeight) {
     if (marksUsed == marks.size()) {
       MoreMark mark = new MoreMark(messages);
       marks.add(mark);
@@ -106,7 +136,7 @@ final class ChipPool {
     }
     MoreMark mark = marks.get(marksUsed++);
     mark.setVisible(true);
-    mark.show(day, hidden);
+    mark.show(day, hidden, place);
     mark.resizeRelocate(x, y, markWidth, markHeight);
   }
 

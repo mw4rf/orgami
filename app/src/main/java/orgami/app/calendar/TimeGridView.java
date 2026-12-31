@@ -207,6 +207,11 @@ public final class TimeGridView extends Control implements HoursView {
     }
   }
 
+  @Override
+  public void leave() {
+    cursor.set(GridCursor.NONE);
+  }
+
   /**
    * Whether the owner has the name of a lone day over this view. The view then does not repeat it:
    * the place of what has no time stands for the day.
@@ -335,6 +340,12 @@ public final class TimeGridView extends Control implements HoursView {
   /** Whole pixels, so that lines stay sharp. */
   double hourHeight() {
     return Math.max(1, Math.round(hourHeight.getValue().doubleValue() * zoom.get()));
+  }
+
+  /** The same where all the hours may be in sight at once: they are high enough to fill it. */
+  double hourHeight(double fitting) {
+    return Math.max(
+        1, Math.round(Math.max(hourHeight.getValue().doubleValue(), fitting) * zoom.get()));
   }
 
   double laneHeight() {

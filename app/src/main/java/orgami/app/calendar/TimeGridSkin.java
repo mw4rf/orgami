@@ -47,6 +47,7 @@ import orgami.app.calendar.DayArrangement.Lane;
 import orgami.app.calendar.DayArrangement.Place;
 import orgami.app.calendar.DayArrangement.Stop;
 import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.app.calendar.layout.LayoutLimits;
 import orgami.app.calendar.layout.Overflow;
 import orgami.app.calendar.layout.Placement;
@@ -129,6 +130,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   // Behind everything, over the whole height: the columns of the days.
   private final Region todayColumn = part("today-column");
+  private final List<Region> shades = new ArrayList<>();
   private final List<Region> dayLines = new ArrayList<>();
   private final Pane headings = new Pane();
   private final List<DayHeading> dayHeadings = new ArrayList<>();
@@ -141,10 +143,14 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private final Pane lanes = new Pane();
   private final Region lanesLine = part("lanes-line");
 
+  // Under the hours, where some entries are later than those that are shown.
+  private final Pane laterLane = new Pane();
+  private final Region laterLine = part("lanes-line");
+
   private final Pane viewport = new Pane();
   private final Rectangle clip = new Rectangle();
 
-  /** The 24 hours, moved up by what is scrolled. */
+  /** The hours, moved up by what is scrolled. */
   private final Pane hours = new Pane();
 
   private final Region early = part("outside-hours");
@@ -159,6 +165,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private final ChipPool chips;
   private final ChipPool laneChips;
+  private final ChipPool laterMarks;
 
   private final DateGestures gestures;
 
@@ -192,12 +199,19 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private double width;
   private double height;
   private double em;
-  private double hourHeight;
+  private double leastHourHeight;
   private double laneHeight;
+
+  private double hourHeight;
 
   private double headingHeight;
   private double gutter;
   private double top;
+
+  /** The height of the lines above and under the hours for what is outside them. */
+  private double earlierHeight;
+
+  private double laterHeight;
   private double viewHeight;
 
   /** Whether the grid has been scrolled to its first hour. */
@@ -246,6 +260,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     gestures = view.gestures();
     chips = new ChipPool(hours, messages, () -> new EntryChip(messages));
     laneChips = new ChipPool(lanes, messages, () -> new EntryChip(messages));
+    laterMarks = new ChipPool(laterLane, messages, () -> new EntryChip(messages));
+    laterLane.setManaged(false);
     headings.getStyleClass().add("grid-headings");
     lanes.getStyleClass().add("grid-lanes");
     viewport.getStyleClass().add("grid-viewport");
@@ -276,7 +292,17 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     drawing.setVisible(false);
     drawing.setViewOrder(-0.5);
     hours.getChildren().add(drawing);
-    getChildren().setAll(todayColumn, headings, lanes, lanesLine, viewport, scrollBar, notice);
+    getChildren()
+        .setAll(
+            todayColumn,
+            headings,
+            lanes,
+            lanesLine,
+            viewport,
+            laterLane,
+            laterLine,
+            scrollBar,
+            notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
     registerChangeListener(messages.datesProperty(), _ -> datesChanged());
@@ -337,9 +363,6 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       hourNames.add(name);
     }
     nameHours();
-    // Nothing at midnight, where the grid starts anyway.
-    hourLines.getFirst().setVisible(false);
-    hourNames.getFirst().setVisible(false);
     hours.getChildren().addAll(hourLines);
     hours.getChildren().addAll(hourNames);
     // Behind the entries, whose titles it would cross; the dot is beside them.
@@ -416,7 +439,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     if (width != newWidth
         || height != newHeight
         || em != size
-        || hourHeight != getSkinnable().hourHeight()
+        || leastHourHeight != getSkinnable().hourHeight()
         || laneHeight != getSkinnable().laneHeight()) {
       width = newWidth;
       height = newHeight;
@@ -468,10 +491,12 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   /** Computes where everything is. The minute in the middle of the viewport stays there. */
   private void arrange() {
-    double middle = opened ? (scrolled() + viewHeight / 2) / hourHeight * 60 : 0;
+    double middle =
+        opened ? geometry.hours().from() + (scrolled() + viewHeight / 2) / hourHeight * 60 : 0;
     double before = hourHeight;
     count = 0;
-    hourHeight = getSkinnable().hourHeight();
+    leastHourHeight = getSkinnable().hourHeight();
+    hourHeight = leastHourHeight;
     laneHeight = getSkinnable().laneHeight();
 
     double name = 0;
@@ -481,29 +506,26 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     gutter = name + 14;
     double barWidth = scrollBar.prefWidth(-1);
     int days = Math.max(1, model.days().size());
-    geometry = new GridGeometry(gutter, Math.max(gutter + 1, width - barWidth), days, hourHeight);
-
-    CalendarHours look = model.hours().look();
-    int columns = (int) Math.clamp(geometry.width(0) / (3 * em), 1, look.maxColumns());
-    // One line of text and the space around it.
-    double least = Math.ceil(1.36 * em) + 6;
-    int minimum = (int) Math.clamp(Math.ceil(least / hourHeight * 60), 1, DayPart.DAY_MINUTES);
-    LayoutLimits limits = new LayoutLimits(model.hours().defaultLength(), minimum, columns);
-    // The line of "+N" is one of the lines.
-    arrangements =
-        model.days().stream()
-            .map(day ->
-                haveOneLane()
-                    ? DayArrangement.inOneLane(day, limits, look.laneLines())
-                    : DayArrangement.of(day, limits, look.laneLines()))
-            .toList();
+    double right = Math.max(gutter + 1, width - barWidth);
+    HourSpan span = model.hours().span();
+    geometry = new GridGeometry(gutter, right, days, hourHeight, span);
+    arrangements = arranged();
 
     headingHeight = isUnnamed() ? 0 : Math.round(2.6 * em);
     int allDay = lines(Place.ALL_DAY);
     int deadlines = lines(Place.DEADLINES);
     double lanesHeight = laneEnd(allDay) + laneEnd(deadlines);
-    top = headingHeight + lanesHeight + 1;
-    viewHeight = Math.max(0, height - top);
+    earlierHeight = edgeHeight(DayArrangement::earlier);
+    laterHeight = edgeHeight(DayArrangement::later);
+    top = headingHeight + lanesHeight + earlierHeight + 1;
+    viewHeight = Math.max(0, height - top - laterHeight);
+    if (!span.isWholeDay()) {
+      // A few hours fill the height, rather than end above a place that stands for no time.
+      hourHeight =
+          getSkinnable().hourHeight(Math.floor(viewHeight / Math.ceilDiv(span.length(), 60)));
+      geometry = new GridGeometry(gutter, right, days, hourHeight, span);
+      arrangements = arranged();
+    }
     double overflow = Math.max(0, geometry.height() - viewHeight);
     scrollBar.setMax(overflow);
     scrollBar.setVisibleAmount(
@@ -542,6 +564,29 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       // There is room now for what the "+N" stood for.
       getSkinnable().follow(GridCursor.on(cursor.day().get(), cursor.item().get()));
     }
+  }
+
+  /** Computes what has a place on each day, with the hours as high as they are. */
+  private List<DayArrangement> arranged() {
+    CalendarHours look = model.hours().look();
+    int columns = (int) Math.clamp(geometry.width(0) / (3 * em), 1, look.maxColumns());
+    // One line of text and the space around it.
+    double least = Math.ceil(1.36 * em) + 6;
+    HourSpan span = geometry.hours();
+    int minimum = (int) Math.clamp(Math.ceil(least / hourHeight * 60), 1, span.length());
+    LayoutLimits limits = new LayoutLimits(model.hours().defaultLength(), minimum, columns, span);
+    // The line of "+N" is one of the lines.
+    return model.days().stream()
+        .map(day ->
+            haveOneLane()
+                ? DayArrangement.inOneLane(day, limits, look.laneLines())
+                : DayArrangement.of(day, limits, look.laneLines()))
+        .toList();
+  }
+
+  /** Returns the height of a line for the numbers of what is outside the hours, if there is one. */
+  private double edgeHeight(Function<DayArrangement, List<GridItem>> outside) {
+    return arrangements.stream().map(outside).allMatch(List::isEmpty) ? 0 : laneHeight + 4;
   }
 
   /** Whether the deadlines without a time are among the whole days. */
@@ -595,15 +640,20 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       Region line = part("day-line");
       dayLines.add(line);
       // Over the column of today and under the rest.
-      getChildren().add(1, line);
+      getChildren().add(1 + shades.size(), line);
+      Region shade = part("weekend-shade");
+      shades.add(shade);
+      getChildren().addFirst(shade);
     }
     todayColumn.setVisible(false);
     for (int i = 0; i < dayHeadings.size(); i++) {
       boolean used = i < days;
       dayHeadings.get(i).setVisible(used);
       dayLines.get(i).setVisible(used);
+      shades.get(i).setVisible(used && model.isShaded(model.days().get(i)));
       if (used) {
         GridDay day = model.days().get(i);
+        shades.get(i).resizeRelocate(geometry.x(i), 0, geometry.width(i), height);
         dayHeadings.get(i).show(day, model.today());
         dayHeadings.get(i).setUnnamed(isUnnamed());
         dayHeadings
@@ -625,6 +675,10 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     viewport.resizeRelocate(0, top, width, viewHeight);
     clip.setWidth(width);
     clip.setHeight(viewHeight);
+    laterLane.setVisible(laterHeight > 0);
+    laterLine.setVisible(laterHeight > 0);
+    laterLane.resizeRelocate(0, top + viewHeight, width, laterHeight);
+    laterLine.resizeRelocate(0, top + viewHeight, width, 1);
     double barWidth = scrollBar.prefWidth(-1);
     scrollBar.resizeRelocate(width - barWidth, top, barWidth, viewHeight);
 
@@ -636,12 +690,20 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     late.resizeRelocate(gutter, end, right - gutter, geometry.height() - end);
     for (int hour = 0; hour < 24; hour++) {
       double y = geometry.y(hour * 60);
+      // None where the hours begin and end anyway, and no name of midnight.
+      boolean first = hour * 60 == geometry.hours().from();
+      boolean last = hour * 60 == geometry.hours().to();
+      boolean inside = hour * 60 > geometry.hours().from() && hour * 60 < geometry.hours().to();
+      hourLines.get(hour).setVisible(inside);
       hourLines.get(hour).resizeRelocate(gutter - 4, y, right - gutter + 4, 1);
       Label name = hourNames.get(hour);
+      name.setVisible(hour > 0 && (inside || first || last));
       double nameWidth = Math.ceil(name.prefWidth(-1));
       double nameHeight = Math.ceil(name.prefHeight(-1));
-      name.resizeRelocate(
-          gutter - 8 - nameWidth, y - Math.round(nameHeight / 2), nameWidth, nameHeight);
+      // Those at the edges are whole.
+      double nameTop =
+          first ? 0 : last ? geometry.height() - nameHeight : y - Math.round(nameHeight / 2);
+      name.resizeRelocate(gutter - 8 - nameWidth, nameTop, nameWidth, nameHeight);
     }
   }
 
@@ -682,7 +744,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
           GridItem item = lane.shown().get(line);
           laneChips.want(
               new Spot(i, item),
-              new Look(item.isDeadline() ? Place.DEADLINES : place, false, false),
+              Look.whole(item.isDeadline() ? Place.DEADLINES : place),
               x,
               y + 2 + line * laneHeight,
               chipWidth,
@@ -700,7 +762,27 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       }
       y += laneEnd(lines);
     }
+    laterMarks.begin();
+    for (int i = 0; i < arrangements.size(); i++) {
+      placeOutside(laneChips, Place.EARLIER, i, arrangements.get(i).earlier(), y + 2);
+      placeOutside(laterMarks, Place.LATER, i, arrangements.get(i).later(), 3);
+    }
+    laterMarks.end(styled);
     laneChips.end(styled);
+  }
+
+  /** Puts the number of what is before or after the hours of a day at their edge. */
+  private void placeOutside(ChipPool pool, Place place, int day, List<GridItem> items, double y) {
+    if (!items.isEmpty()) {
+      pool.more(
+          day,
+          items,
+          place,
+          geometry.x(day) + CHIP_GAP + 1,
+          y,
+          Math.max(0, geometry.width(day) - 2 * CHIP_GAP - 1),
+          laneHeight - 2);
+    }
   }
 
   private static Lane lane(DayArrangement day, Place place) {
@@ -732,7 +814,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
         DayPart<GridItem> part = placed.part();
         chips.want(
             new Spot(i, part.key()),
-            new Look(Place.HOURS, part.continuesBefore(), part.continuesAfter()),
+            Look.of(part, geometry.hours()),
             left + x,
             y + 1,
             Math.max(1, end - x - 1),
@@ -755,17 +837,17 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
 
   private void placeNow() {
     LocalDateTime now = getSkinnable().nowProperty().get();
-    long day =
-        model.days().isEmpty()
-            ? -1
-            : ChronoUnit.DAYS.between(model.days().getFirst().date(), now.toLocalDate());
-    boolean shown = model.hours().look().showNow() && day >= 0 && day < model.days().size();
+    int day = dayOf(now.toLocalDate());
+    int minute = now.getHour() * 60 + now.getMinute();
+    HourSpan span = geometry.hours();
+    boolean shown =
+        model.hours().look().showNow() && day >= 0 && minute >= span.from() && minute < span.to();
     nowLine.setVisible(shown);
     nowDot.setVisible(shown);
     if (shown) {
-      double y = geometry.y(now.getHour() * 60 + now.getMinute());
-      double x = geometry.x((int) day);
-      nowLine.resizeRelocate(x, y, geometry.width((int) day), 2);
+      double y = geometry.y(minute);
+      double x = geometry.x(day);
+      nowLine.resizeRelocate(x, y, geometry.width(day), 2);
       nowDot.resizeRelocate(x - Math.floor(NOW_DOT / 2), y - 4, NOW_DOT, NOW_DOT);
     }
   }
@@ -782,7 +864,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
         if (ghost.place() != Place.HOURS) {
           if (ghost.slot().start().toLocalDate().equals(date)) {
             EntryChip chip = ghost(laneGhosts, inLanes++, lanes);
-            chip.show(ghost.shown(), ghost.place(), false, false);
+            chip.show(ghost.shown(), ghost.place());
             // Without any lane, it is over the heading of the day.
             double lowest = top - 1 - headingHeight - laneHeight;
             double y = Math.min(lowest, laneTop(ghost.place()) + 2 + lineOf(ghost) * laneHeight);
@@ -800,8 +882,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
           chip.show(
               ghost.shown(),
               Place.HOURS,
-              part.get().continuesBefore(),
-              part.get().continuesAfter());
+              EntryChip.Beyond.before(part.get(), geometry.hours()),
+              EntryChip.Beyond.after(part.get(), geometry.hours()));
           double y = geometry.y(part.get().start());
           double chipHeight =
               Math.max(Math.ceil(1.36 * em) + 5, geometry.y(part.get().end()) - y - 1);
@@ -927,10 +1009,12 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   private void modelChanged() {
-    CalendarHours.OpenAt before = model.hours().look().openAt();
+    TimeGridModel.Hours before = model.hours();
     model = getSkinnable().modelProperty().get();
-    // Who chooses another place to open at sees it at once.
-    opened &= model.hours().look().openAt() == before;
+    // Who chooses another place to open at, or other hours, sees it at once.
+    opened &=
+        model.hours().look().openAt() == before.look().openAt()
+            && model.hours().span().equals(before.span());
     // Until the next pulse, keys and clicks find no days rather than those of the last model.
     arrangements = List.of();
     press = null;
@@ -974,6 +1058,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     GridCursor cursor = cursor();
     chips.mark(cursor, positions, gestures::isAway);
     laneChips.mark(cursor, positions, gestures::isAway);
+    laterMarks.mark(cursor, positions, gestures::isAway);
     int day = day();
     for (int i = 0; i < dayHeadings.size(); i++) {
       dayHeadings.get(i).mark(i == day && cursor.item().isEmpty());
@@ -1140,16 +1225,16 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       LocalDate day = model.days().get(day()).date();
       gestures.clearNotice();
       int start = reachStart(day);
-      DrawnReach first = new DrawnReach(day, start, start).extended(minutes(event), step());
-      show(first.head() == start ? first.extended(step(), step()) : first);
+      DrawnReach first = new DrawnReach(day, start, start).extended(minutes(event), step(), span());
+      show(first.head() == start ? first.extended(step(), step(), span()) : first);
       return true;
     }
     switch (event.getCode()) {
       case UP, DOWN, PAGE_UP, PAGE_DOWN ->
           show(
               event.isShiftDown()
-                  ? reach.extended(minutes(event), step())
-                  : reach.moved(minutes(event)));
+                  ? reach.extended(minutes(event), step(), span())
+                  : reach.moved(minutes(event), span()));
       case LEFT, RIGHT -> {
         int step = event.getCode() == KeyCode.LEFT ? -1 : 1;
         int next = Math.clamp(dayOf(reach.day()) + step, 0, arrangements.size() - 1);
@@ -1167,6 +1252,10 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
       }
     }
     return true;
+  }
+
+  private HourSpan span() {
+    return model.hours().span();
   }
 
   /** The step of the keys, in minutes. */
@@ -1191,7 +1280,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   private int reachStart(LocalDate day) {
     Optional<Stop> entry = stop().filter(stop -> stop.place() == Place.HOURS);
     double first = geometry.minuteAt(scrolled());
-    int minute = Math.min((int) Math.ceil(first / 60) * 60, DayPart.DAY_MINUTES - 60);
+    int minute = Math.min((int) Math.ceil(first / 60) * 60, span().to() - 60);
     LocalDateTime now = getSkinnable().nowProperty().get();
     int present = now.getHour() * 60 + now.getMinute();
     if (entry.isPresent()) {
@@ -1201,7 +1290,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
         && present < geometry.minuteAt(scrolled() + viewHeight)) {
       minute = present;
     }
-    return Math.min(minute - minute % step(), DayPart.DAY_MINUTES - step());
+    return Math.clamp(minute - minute % step(), span().from(), span().to() - step());
   }
 
   /** Shows a range that the keyboard draws, and says it. */
@@ -1353,6 +1442,15 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
   }
 
+  double hourHeight() {
+    return hourHeight;
+  }
+
+  /** Where the numbers begin of what is earlier than the hours, which stand for no time. */
+  private double earlierTop() {
+    return top - 1 - earlierHeight;
+  }
+
   private boolean isInHours(MouseEvent event) {
     return event.getY() >= top && event.getY() < top + viewHeight;
   }
@@ -1373,7 +1471,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
         && event.getClickCount() == 2
         && model.hours().gestures().doubleClickCreates()
         && event.getX() >= gutter
-        && event.getX() < geometry.right()) {
+        && event.getX() < geometry.right()
+        && event.getY() < top + viewHeight
+        && (event.getY() < earlierTop() || isInHours(event))) {
       LocalDate day = model.days().get(geometry.dayAt(event.getX())).date();
       create(
           isInHours(event)
@@ -1453,7 +1553,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     if (blank != null
         && drawn == null
         && Math.hypot(pointerX - blank.x(), pointerY - blank.y()) >= DRAG_START) {
-      drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), step());
+      drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), step(), span());
       changed(Change.GESTURE);
     }
     followPointer();
@@ -1487,16 +1587,14 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
     boolean inside =
         pointerX >= gutter && pointerX < geometry.right() && pointerY >= 0 && pointerY < height;
-    boolean inHours = inside && pointerY >= top;
+    boolean inHours = inside && pointerY >= (earlierHeight > 0 ? earlierTop() : top);
     if (inside) {
       LocalDate day = model.days().get(geometry.dayAt(pointerX)).date();
       gestures.bring(
           coming,
-          new TimeBlock(
-              day,
-              inHours
-                  ? Slot.at(day, minuteAt(pointerY), model.hours().step(fine)).when().start()
-                  : Optional.empty()));
+          inHours
+              ? model.hours().blockAt(coming, day, minuteAt(pointerY), fine)
+              : new TimeBlock(day, Optional.empty()));
     } else {
       gestures.sendAway();
     }
@@ -1514,7 +1612,8 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     }
     if (drawn != null && !arrangements.isEmpty()) {
       Slot now =
-          Slot.drawn(blank.day(), blank.minute(), minuteAt(pointerY), model.hours().step(fine));
+          Slot.drawn(
+              blank.day(), blank.minute(), minuteAt(pointerY), model.hours().step(fine), span());
       if (!now.equals(drawn)) {
         drawn = now;
         changed(Change.GESTURE);
@@ -1670,7 +1769,7 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
   }
 
   private Optional<Node> nodeOf(Spot spot) {
-    return laneChips.nodeOf(spot).or(() -> chips.nodeOf(spot));
+    return laneChips.nodeOf(spot).or(() -> chips.nodeOf(spot)).or(() -> laterMarks.nodeOf(spot));
   }
 
   private Node nodeAt(int position) {

@@ -52,6 +52,7 @@ public final class MiniMonth extends VBox {
   private Consumer<LocalDate> onStep = day -> {};
   private LocalDate today;
   private DayOfWeek weekStart = DayOfWeek.MONDAY;
+  private Set<DayOfWeek> shaded = Set.of();
   private LocalDate current;
   private LocalDate cursor;
   private Set<LocalDate> marked = Set.of();
@@ -114,6 +115,14 @@ public final class MiniMonth extends VBox {
       month.set(YearMonth.from(day));
     }
     show();
+  }
+
+  /** Gives these days of the week a shade. */
+  public void setShaded(Set<DayOfWeek> value) {
+    if (!shaded.equals(value)) {
+      shaded = Set.copyOf(value);
+      show();
+    }
   }
 
   /** Goes to a day, which gets no other mark. */
@@ -210,6 +219,7 @@ public final class MiniMonth extends VBox {
 
   /** One day. */
   private final class Day extends StackPane {
+    private final Region shade = new Region();
     private final Label number = new Label();
     private final Circle dot = new Circle(1.75);
 
@@ -226,7 +236,10 @@ public final class MiniMonth extends VBox {
       dot.setManaged(false);
       corner.getStyleClass().add("day-corner");
       corner.setManaged(false);
-      getChildren().addAll(number, dot, corner);
+      shade.getStyleClass().add("weekend-shade");
+      shade.setManaged(false);
+      shade.setMouseTransparent(true);
+      getChildren().addAll(shade, number, dot, corner);
       setOnMouseClicked(_ -> choose());
     }
 
@@ -249,6 +262,7 @@ public final class MiniMonth extends VBox {
       day = value;
       setAccessibleText(name);
       number.setText(Integer.toString(value.getDayOfMonth()));
+      shade.setVisible(shaded.contains(value.getDayOfWeek()));
       dot.setVisible(marked.contains(value));
       corner.setVisible(noted.contains(value));
       pseudoClassStateChanged(TODAY, value.equals(today));
@@ -260,6 +274,8 @@ public final class MiniMonth extends VBox {
     @Override
     protected void layoutChildren() {
       super.layoutChildren();
+      // From one week to the next without a gap.
+      shade.resizeRelocate(0, 0, getWidth(), getHeight());
       dot.relocate(Math.round(getWidth() / 2) - dot.getRadius(), getHeight() - 5);
       corner.relocate(getWidth() - CORNER - 3, 3);
     }

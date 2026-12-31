@@ -1,18 +1,24 @@
 package orgami.app.calendar;
 
-import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 
 /**
- * Where days and minutes are, in whole pixels. The origin is the midnight that starts the first
- * day, at the left edge of the control. A day has 24 hours, whatever a time zone does.
+ * Where days and minutes are, in whole pixels. The origin is the first hour of the first day, at
+ * the left edge of the control. A day has 24 hours, whatever a time zone does.
  *
  * @param left where the first day starts
  * @param right where the last day ends
  * @param days 1 or more
+ * @param hours those that have a place; what is outside is at their edge
  */
-record GridGeometry(double left, double right, int days, double hourHeight) {
+record GridGeometry(double left, double right, int days, double hourHeight, HourSpan hours) {
+  /** Days with all their hours. */
+  GridGeometry(double left, double right, int days, double hourHeight) {
+    this(left, right, days, hourHeight, HourSpan.DAY);
+  }
+
   double height() {
-    return 24 * hourHeight;
+    return hours.length() / 60 * hourHeight;
   }
 
   /** Returns where a day starts; for the number of days, where the last one ends. */
@@ -25,12 +31,12 @@ record GridGeometry(double left, double right, int days, double hourHeight) {
   }
 
   double y(double minute) {
-    return Math.round(minute * hourHeight / 60);
+    return Math.round((hours.clamp(minute) - hours.from()) * hourHeight / 60);
   }
 
-  /** Returns the minute of the day at a height, inside the day whatever the height. */
+  /** Returns the minute of the day at a height, inside the hours whatever the height. */
   double minuteAt(double y) {
-    return Math.clamp(y / hourHeight * 60, 0, DayPart.DAY_MINUTES);
+    return hours.clamp(hours.from() + y / hourHeight * 60);
   }
 
   /** Returns the day at a place, the nearest one outside the days. */
