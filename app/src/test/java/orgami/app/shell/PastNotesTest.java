@@ -511,7 +511,8 @@ class PastNotesTest {
   }
 
   private void awaitEnd(int index) {
-    HeadlessFx.waitUntil("git ended", () -> !endless.get(index).isAlive());
+    // Well before the search would have ended by itself, after ten seconds.
+    HeadlessFx.waitUntil("git ended", Duration.ofSeconds(4), () -> !endless.get(index).isAlive());
   }
 
   @Test
