@@ -1128,17 +1128,18 @@ class TimeGridViewTest {
     show(model(many(12, "09:00-10:00"), MONDAY, 7));
     click(visible(MoreMark.class).getFirst());
     Scene hidden = menu().getScene();
-    HeadlessFx.run(() -> Theme.apply(hidden, InterfacePreferences.DEFAULTS));
+    HeadlessFx.run(() -> Theme.apply(hidden, TestWorkspace.PANES));
     Snapshots.save("time-grid-hidden", hidden);
   }
 
   private static InterfacePreferences compact() {
-    InterfacePreferences standard = InterfacePreferences.DEFAULTS;
+    InterfacePreferences standard = TestWorkspace.PANES;
     return new InterfacePreferences(
         standard.theme(),
         standard.userStylesheet(),
         standard.language(),
         InterfacePreferences.Density.COMPACT,
+        standard.palette(),
         standard.layout(),
         standard.fontScale(),
         standard.menuBarItem(),

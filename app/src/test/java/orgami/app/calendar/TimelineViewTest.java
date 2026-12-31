@@ -860,12 +860,13 @@ class TimelineViewTest extends ShownView<TimelineView> {
   }
 
   private static InterfacePreferences compact() {
-    InterfacePreferences standard = InterfacePreferences.DEFAULTS;
+    InterfacePreferences standard = TestWorkspace.PANES;
     return new InterfacePreferences(
         standard.theme(),
         standard.userStylesheet(),
         standard.language(),
         InterfacePreferences.Density.COMPACT,
+        standard.palette(),
         standard.layout(),
         standard.fontScale(),
         standard.menuBarItem(),

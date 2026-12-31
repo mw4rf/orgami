@@ -33,7 +33,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
-import orgami.engine.preferences.InterfacePreferences;
+import orgami.app.testing.TestWorkspace;
 
 /** The command palette over the window (plan/UI.md §4). */
 @ExtendWith(HeadlessFx.class)
@@ -47,7 +47,7 @@ class PaletteTest {
             new MainWindow(
                 StageStyle.EXTENDED,
                 () -> false,
-                InterfacePreferences.DEFAULTS,
+                TestWorkspace.PANES,
                 messages,
                 new Commands(messages, Map.of()),
                 WindowState.DEFAULT));

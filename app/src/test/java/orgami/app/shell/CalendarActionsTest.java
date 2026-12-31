@@ -43,7 +43,6 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 
 /** The calendar exported from the window. */
 @ExtendWith(HeadlessFx.class)
@@ -92,7 +91,7 @@ class CalendarActionsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

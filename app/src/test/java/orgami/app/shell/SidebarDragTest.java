@@ -833,7 +833,8 @@ class SidebarDragTest extends FileWindow {
   @ParameterizedTest
   @EnumSource(names = {"TOGGLE_SIDEBAR", "LAYOUT_FOCUS"})
   void aSidebarThatIsNotInSightTakesNothing(CommandId hiding) {
-    openWith(FEW, "");
+    files.layout = Optional.empty();
+    openWith(FEW, "[ui]\nlayout = \"panes\"\n");
     HeadlessFx.run(() -> window.workbench.sidebar().setOpeningDelay(Duration.millis(1)));
     Map<String, String> before = tree();
     Key plan = file(path("work/plan.org"));
@@ -882,7 +883,8 @@ class SidebarDragTest extends FileWindow {
   @Test
   void theLinesOfADrawerThatIsOpenAreDragged() {
     files.write("notes/trees/oak.org", "#+title: Oak\n");
-    open("");
+    files.layout = Optional.empty();
+    open("[ui]\nlayout = \"panes\"\n");
     window.run(CommandId.LAYOUT_FOCUS);
     HeadlessFx.waitUntil("closed", () -> !isSidebarShown());
     window.run(CommandId.TOGGLE_SIDEBAR);

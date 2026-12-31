@@ -88,7 +88,6 @@ import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NewEntry;
 import orgami.engine.operations.SetTitle;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
 import orgami.engine.sync.ProcessStarter;
 import orgami.engine.sync.StepResult;
@@ -158,7 +157,7 @@ class SyncTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

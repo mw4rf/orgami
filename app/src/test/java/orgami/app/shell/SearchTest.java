@@ -38,7 +38,6 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
 
 /** The search field, its results and saved searches (plan/UI.md §4). */
@@ -97,7 +96,7 @@ class SearchTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

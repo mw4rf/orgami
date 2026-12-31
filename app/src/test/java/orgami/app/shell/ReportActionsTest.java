@@ -68,7 +68,6 @@ import orgami.app.testing.EventfulSession;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.report.Report;
 import orgami.engine.report.ReportCsv;
@@ -183,7 +182,7 @@ class ReportActionsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

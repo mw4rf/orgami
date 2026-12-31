@@ -848,17 +848,18 @@ class MonthGridViewTest extends ShownView<MonthGridView> {
     show(model(SampleMonth.entries(500, first), MARCH));
     click(visible(MoreMark.class).get(8));
     Scene list = menu().getScene();
-    HeadlessFx.run(() -> Theme.apply(list, InterfacePreferences.DEFAULTS));
+    HeadlessFx.run(() -> Theme.apply(list, TestWorkspace.PANES));
     Snapshots.save("month-list", list);
   }
 
   private static InterfacePreferences compact() {
-    InterfacePreferences standard = InterfacePreferences.DEFAULTS;
+    InterfacePreferences standard = TestWorkspace.PANES;
     return new InterfacePreferences(
         standard.theme(),
         standard.userStylesheet(),
         standard.language(),
         InterfacePreferences.Density.COMPACT,
+        standard.palette(),
         standard.layout(),
         standard.fontScale(),
         standard.menuBarItem(),

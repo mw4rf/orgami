@@ -69,6 +69,9 @@ class TimeBlocksTest {
     files = new TestWorkspace(directory);
     files.clock = Clock.fixed(Instant.parse("2024-02-29T14:05:00Z"), ZoneOffset.UTC);
     files.today = LocalDate.of(2024, 2, 29);
+    if (!layout().isEmpty()) {
+      files.layout = Optional.empty();
+    }
   }
 
   @AfterEach

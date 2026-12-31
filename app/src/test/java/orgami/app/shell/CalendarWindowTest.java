@@ -96,7 +96,6 @@ import orgami.app.views.CalendarPage;
 import orgami.app.views.CaptureSheet;
 import orgami.app.views.DayNotePane;
 import orgami.engine.preferences.AgendaPreferences;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.sync.GitSync;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.tree.PlanningKeyword;
@@ -158,7 +157,7 @@ class CalendarWindowTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               state);

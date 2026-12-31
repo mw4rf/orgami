@@ -47,7 +47,6 @@ import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.FakeSystemCalendar;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.store.ChangeDetector;
 import orgami.store.Log;
 import orgami.store.LogFile;
@@ -135,7 +134,7 @@ class CalendarFilesTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

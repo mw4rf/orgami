@@ -16,7 +16,6 @@ import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.stage.Stage;
 import orgami.app.theme.Theme;
-import orgami.engine.preferences.InterfacePreferences;
 
 /**
  * Renders the interface to PNG files, in light and in dark appearance, without showing it. The
@@ -69,7 +68,7 @@ public final class Snapshots {
     Stage stage =
         HeadlessFx.call(() -> {
           Scene scene = new Scene(component, width, height);
-          Theme.apply(scene, InterfacePreferences.DEFAULTS);
+          Theme.apply(scene, TestWorkspace.PANES);
           Stage window = new Stage();
           window.setScene(scene);
           return window;

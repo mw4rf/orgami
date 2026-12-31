@@ -73,7 +73,6 @@ import orgami.engine.operations.RemoveDate;
 import orgami.engine.operations.SetDate;
 import orgami.engine.operations.SetWarning;
 import orgami.engine.operations.When;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.Delay;
@@ -140,7 +139,7 @@ class DatesTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

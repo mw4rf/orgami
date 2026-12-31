@@ -46,6 +46,7 @@ public enum Typeface {
         stylesheet().map(Path::toString),
         before.language(),
         before.density(),
+        before.palette(),
         before.layout(),
         before.fontScale(),
         before.menuBarItem(),

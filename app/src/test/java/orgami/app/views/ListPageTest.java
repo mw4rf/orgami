@@ -32,7 +32,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.Views;
@@ -136,7 +135,7 @@ class ListPageTest {
               new MainWindow(
                   StageStyle.EXTENDED,
                   () -> false,
-                  InterfacePreferences.DEFAULTS,
+                  TestWorkspace.PANES,
                   messages,
                   new Commands(messages, Map.of()),
                   WindowState.DEFAULT);

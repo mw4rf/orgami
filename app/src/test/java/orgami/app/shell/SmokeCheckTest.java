@@ -23,7 +23,6 @@ import orgami.app.i18n.Messages;
 import orgami.app.session.Session;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 
 /**
  * The report of a start on a workspace; the task {@code checkMeasure} has it from {@code Main},
@@ -98,7 +97,7 @@ class SmokeCheckTest {
                 new MainWindow(
                     StageStyle.EXTENDED,
                     () -> false,
-                    InterfacePreferences.DEFAULTS,
+                    TestWorkspace.PANES,
                     messages,
                     new Commands(messages, Map.of()),
                     WindowState.DEFAULT);

@@ -60,7 +60,6 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.app.views.CalendarPage;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 
 /** The window in the planner: what is to do beside the day (plan/M11.md, M11-T02). */
@@ -118,6 +117,7 @@ class PlannerWindowTest {
   @BeforeEach
   void prepare() {
     files = new TestWorkspace(directory);
+    files.layout = Optional.empty();
     files.clock = Clock.fixed(Instant.parse("2024-02-29T14:05:00Z"), ZoneOffset.UTC);
     files.today = TODAY;
     file = files.write("house.org", TASKS);
@@ -186,7 +186,7 @@ class PlannerWindowTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               state);

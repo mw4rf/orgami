@@ -31,7 +31,6 @@ import orgami.app.work.Background;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
@@ -116,7 +115,7 @@ class CaptureActionsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

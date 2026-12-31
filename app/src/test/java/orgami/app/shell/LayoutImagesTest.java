@@ -8,6 +8,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -80,6 +82,8 @@ class LayoutImagesTest {
 
   private static final String PREFERENCES =
       """
+      [ui]
+      layout = "panes"
       [notes.daily]
       directory = "days"
       [[todo.sequence]]
@@ -101,6 +105,7 @@ class LayoutImagesTest {
   private void open() {
     files = new TestWorkspace(directory);
     files.today = TODAY;
+    files.layout = Optional.empty();
     files.clock = Clock.fixed(Instant.parse("2026-12-02T09:40:00Z"), ZoneOffset.UTC);
     files.write("house.org", HOUSE);
     files.write("days/2026-12-02.org", NOTE);
@@ -154,7 +159,7 @@ class LayoutImagesTest {
   @Test
   void theSamePagesInEachLayout() {
     open();
-    for (Layout layout : Layout.values()) {
+    for (Layout layout : List.of(Layout.PANES, Layout.FOCUS, Layout.PLANNER, Layout.STRIP)) {
       boolean strip = layout == Layout.STRIP;
       layout(CommandId.valueOf("LAYOUT_" + layout.name()), layout);
       size(strip ? 360 : 1000, strip ? 900 : 700);

@@ -67,7 +67,6 @@ import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.BackupSheet;
 import orgami.app.views.OutlinePage;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.orgcore.edit.LineDiff;
 import orgami.store.WritePolicy;
 
@@ -124,7 +123,7 @@ class SafetyStatesTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

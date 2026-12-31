@@ -100,10 +100,11 @@ class LayoutScenarioTest {
   private void open() {
     files = new TestWorkspace(directory);
     files.today = TODAY;
+    files.layout = Optional.empty();
     files.clock = Clock.fixed(Instant.parse("2026-12-02T09:10:00Z"), ZoneOffset.UTC);
     house = files.write("house.org", HOUSE);
     chosen = PREFERENCES.formatted(TestWorkspace.quoted(files.root())) + EntryWindow.ALL;
-    files.preferences(chosen);
+    files.preferences(chosen.replace("[ui]\n", "[ui]\nlayout = \"panes\"\n"));
     at = EntryWindow.opened(files, messages);
   }
 

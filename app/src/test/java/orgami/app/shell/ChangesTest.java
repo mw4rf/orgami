@@ -94,7 +94,6 @@ import orgami.engine.operations.SetProperty;
 import orgami.engine.operations.SetState;
 import orgami.engine.operations.SetTags;
 import orgami.engine.preferences.EmacsPreferences.LockFiles;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.settings.OrgFile;
@@ -183,7 +182,7 @@ class ChangesTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

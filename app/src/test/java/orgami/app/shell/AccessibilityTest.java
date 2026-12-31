@@ -59,7 +59,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.LoadingPage;
-import orgami.engine.preferences.InterfacePreferences;
 
 /**
  * Goes through the pages and the sheets of the window as somebody who has no mouse, no screen or
@@ -115,7 +114,7 @@ class AccessibilityTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

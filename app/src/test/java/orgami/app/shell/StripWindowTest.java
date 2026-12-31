@@ -131,6 +131,7 @@ class StripWindowTest {
   void prepare() {
     files = new TestWorkspace(directory);
     files.today = TODAY;
+    files.layout = Optional.empty();
     files.clock = Clock.fixed(Instant.parse("2026-12-02T09:30:00Z"), ZoneOffset.UTC);
   }
 
@@ -163,6 +164,7 @@ class StripWindowTest {
     files.preferences(
         font.in(
             "[ui]\n"
+                + (ui.contains("layout = ") ? "" : "layout = \"panes\"\n")
                 + ui
                 + PREFERENCES
                 + "[workspace]\nroots = ["

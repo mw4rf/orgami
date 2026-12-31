@@ -32,7 +32,6 @@ import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.work.Background;
-import orgami.engine.preferences.InterfacePreferences;
 
 /**
  * The run itself; the task {@code checkTraining} runs it in a JVM of its own, from {@code Main}.
@@ -122,7 +121,7 @@ class AotTrainingTest {
                 new MainWindow(
                     StageStyle.EXTENDED,
                     () -> false,
-                    InterfacePreferences.DEFAULTS,
+                    TestWorkspace.PANES,
                     messages,
                     new Commands(messages, Map.of()),
                     WindowState.DEFAULT);

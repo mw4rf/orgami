@@ -50,9 +50,9 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.PulseRecorder;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
 import orgami.app.theme.Theme;
 import orgami.app.theme.Tint;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
 import orgami.engine.preferences.ViewPreferences;
@@ -183,7 +183,7 @@ class AgendaListViewTest {
     HeadlessFx.run(() -> {
       // As in the window, the density is a class of the root above the list.
       scene.setRoot(new StackPane(view));
-      Theme.apply(scene, InterfacePreferences.DEFAULTS);
+      Theme.apply(scene, TestWorkspace.PANES);
     });
     HeadlessFx.awaitLayout(scene);
     assertEquals(comfortable, rowHeight());
@@ -552,7 +552,7 @@ class AgendaListViewTest {
       TextField field = new TextField();
       scene.setRoot(new VBox(field, view));
       VBox.setVgrow(view, Priority.ALWAYS);
-      Theme.apply(scene, InterfacePreferences.DEFAULTS);
+      Theme.apply(scene, TestWorkspace.PANES);
       field.requestFocus();
     });
     HeadlessFx.type(KeyCode.TAB, KeyCode.DOWN, KeyCode.DOWN);

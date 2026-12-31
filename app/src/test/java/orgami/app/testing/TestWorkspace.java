@@ -36,6 +36,8 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.work.Background;
+import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.store.ChangeDetector;
@@ -56,6 +58,9 @@ public final class TestWorkspace implements AutoCloseable {
   /** Those of all workspaces that are not closed, for {@link #describeSessions}. */
   private static final Set<Session> OPEN = ConcurrentHashMap.newKeySet();
 
+  /** What a window is built with that has the three panes, as most tests of the window want it. */
+  public static final InterfacePreferences PANES = InterfacePreferences.DEFAULTS.with(Layout.PANES);
+
   /** What a file held when it was read, a while after it was written. */
   private record Seen(FileTime time, long size, String text) {}
 
@@ -70,6 +75,12 @@ public final class TestWorkspace implements AutoCloseable {
   public boolean globalShortcut = true;
 
   public WakeUps wakeUps = WakeUps.NONE;
+
+  /**
+   * How the window is arranged, whatever the preferences of the test say. A test about the layouts
+   * themselves empties it, and writes the layout in its preferences.
+   */
+  public Optional<Layout> layout = Optional.of(Layout.PANES);
 
   /** Used by the sessions opened next, as what follows. */
   public ChangeDetector.Timing timing = ON_REQUEST;
@@ -261,7 +272,8 @@ public final class TestWorkspace implements AutoCloseable {
                 git,
                 lastSeen,
                 globalShortcut,
-                wakeUps));
+                wakeUps,
+                layout));
     sessions.add(session);
     OPEN.add(session);
     return session;

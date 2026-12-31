@@ -67,7 +67,6 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.ReminderSheet;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.reminders.Reminder;
 import orgami.engine.reminders.ReminderId;
 import orgami.engine.reminders.ReminderPlanner;
@@ -140,7 +139,7 @@ class ReminderActionsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

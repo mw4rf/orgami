@@ -35,7 +35,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.preferences.InterfacePreferences;
 
 /** The filter of the outline of a file: the sparse tree of Org (plan/M10.md, M10-T21). */
 @ExtendWith(HeadlessFx.class)
@@ -86,7 +85,7 @@ class OutlineFilterTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

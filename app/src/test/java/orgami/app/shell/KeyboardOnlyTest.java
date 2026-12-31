@@ -67,6 +67,9 @@ class KeyboardOnlyTest {
     files = new TestWorkspace(directory);
     files.clock = Clock.fixed(Instant.parse("2024-02-29T14:05:00Z"), ZoneOffset.UTC);
     files.today = LocalDate.of(2024, 2, 29);
+    if (!settings().isEmpty()) {
+      files.layout = Optional.empty();
+    }
     window = EntryWindow.of(files, messages, TASKS, TEMPLATE + settings());
     HeadlessFx.run(() -> window.scene.getRoot().requestFocus());
   }

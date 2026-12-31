@@ -44,7 +44,6 @@ import orgami.app.testing.EventfulSession;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleWords;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.store.Guarantee;
 
 /** The diagnostics on the clipboard, which is that of the headless platform. */
@@ -79,7 +78,7 @@ class DiagnosticActionsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> true,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

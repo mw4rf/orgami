@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.controls.TagPill;
 import orgami.app.model.ListItem.TagMark;
 import orgami.app.testing.HeadlessFx;
-import orgami.engine.preferences.InterfacePreferences;
+import orgami.app.testing.TestWorkspace;
 
 @ExtendWith(HeadlessFx.class)
 class TintTest {
@@ -44,7 +44,7 @@ class TintTest {
     HeadlessFx.run(() -> {
       TagPill pill = new TagPill();
       Scene scene = new Scene(new StackPane(pill));
-      Theme.apply(scene, InterfacePreferences.DEFAULTS);
+      Theme.apply(scene, TestWorkspace.PANES);
       for (String hue : Tint.hues()) {
         pill.show(new TagMark("tag", Tint.of(Optional.of(hue), Tint.OPEN)));
         scene.getRoot().applyCss();

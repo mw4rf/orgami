@@ -45,7 +45,6 @@ import orgami.engine.links.FoundLink;
 import orgami.engine.links.LinkIndex;
 import orgami.engine.links.LinkResolver;
 import orgami.engine.links.Resolution;
-import orgami.engine.preferences.InterfacePreferences;
 
 /** Links and notes with the files and the preferences of both samples. No text of them is here. */
 @ExtendWith(HeadlessFx.class)
@@ -95,7 +94,7 @@ class SampleNotesTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

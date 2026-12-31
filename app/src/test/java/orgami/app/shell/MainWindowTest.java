@@ -48,7 +48,7 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.testing.DecodedPng;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
-import orgami.engine.preferences.InterfacePreferences;
+import orgami.app.testing.TestWorkspace;
 
 @ExtendWith(HeadlessFx.class)
 class MainWindowTest {
@@ -63,7 +63,7 @@ class MainWindowTest {
             new MainWindow(
                 StageStyle.EXTENDED,
                 () -> false,
-                InterfacePreferences.DEFAULTS,
+                TestWorkspace.PANES,
                 messages,
                 new Commands(messages, Map.of()),
                 state));
@@ -189,7 +189,7 @@ class MainWindowTest {
             new MainWindow(
                 StageStyle.EXTENDED,
                 () -> false,
-                InterfacePreferences.DEFAULTS,
+                TestWorkspace.PANES,
                 Messages.load(Language.ENGLISH),
                 new Commands(Messages.load(Language.ENGLISH), Map.of()),
                 last));

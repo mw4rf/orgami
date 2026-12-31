@@ -74,7 +74,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CalendarPage;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.store.Log;
 import orgami.store.LogFile;
 
@@ -185,7 +184,7 @@ class SystemEventsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               state);

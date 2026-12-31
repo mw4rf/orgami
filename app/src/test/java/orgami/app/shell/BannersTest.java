@@ -41,7 +41,6 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.write.Concern;
-import orgami.engine.preferences.InterfacePreferences;
 
 /** Which banners the window shows if there are too many, and where the others are. */
 @ExtendWith(HeadlessFx.class)
@@ -84,7 +83,7 @@ class BannersTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

@@ -152,7 +152,7 @@ class ClockActionsTest {
   }
 
   private void open(String text) {
-    open(text, "", InterfacePreferences.DEFAULTS);
+    open(text, "", TestWorkspace.PANES);
   }
 
   private void open(String text, String settings, InterfacePreferences appearance) {
@@ -838,7 +838,7 @@ class ClockActionsTest {
   void aDryRunWritesNeitherFile() {
     Path other = files.write("b.org", "* C\n");
     String text = "* A\nCLOCK: [2024-02-29 Thu 13:00]\n";
-    open(text, "[safety]\ndry_run = true\n", InterfacePreferences.DEFAULTS);
+    open(text, "[safety]\ndry_run = true\n", TestWorkspace.PANES);
     awaitClock("A");
     select("C");
     run(CommandId.CLOCK_IN);

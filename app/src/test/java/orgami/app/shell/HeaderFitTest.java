@@ -30,6 +30,7 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.model.DateWords;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
@@ -47,7 +48,7 @@ class HeaderFitTest {
 
   private void open(Layout layout, Language language, double scale, Typeface font) {
     Messages messages = Messages.load(language);
-    InterfacePreferences usual = InterfacePreferences.DEFAULTS;
+    InterfacePreferences usual = TestWorkspace.PANES;
     HeadlessFx.run(() -> {
       window =
           new MainWindow(
@@ -59,6 +60,7 @@ class HeaderFitTest {
                       usual.userStylesheet(),
                       usual.language(),
                       usual.density(),
+                      usual.palette(),
                       layout,
                       scale,
                       usual.menuBarItem(),

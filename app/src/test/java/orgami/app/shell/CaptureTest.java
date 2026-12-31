@@ -62,7 +62,6 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.views.CaptureSheet;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.When;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.orgcore.edit.LineDiff;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.OrgDate;
@@ -126,6 +125,9 @@ class CaptureTest {
     files = new TestWorkspace(directory);
     files.clock = Clock.fixed(Instant.parse("2024-02-29T14:05:00Z"), ZoneOffset.UTC);
     files.today = LocalDate.of(2024, 2, 29);
+    if (!layout().isEmpty()) {
+      files.layout = Optional.empty();
+    }
     WindowState first = WindowState.DEFAULT;
     state =
         new WindowState(
@@ -187,7 +189,7 @@ class CaptureTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               state);

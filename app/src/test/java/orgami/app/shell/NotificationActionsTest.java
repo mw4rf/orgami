@@ -44,7 +44,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.RecordingReminders;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.TestWorkspace;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.store.Log;
 
 /** The reminders as notifications, with a fake in place of those of the system. */
@@ -109,7 +108,7 @@ class NotificationActionsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

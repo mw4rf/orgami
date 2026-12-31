@@ -43,7 +43,6 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.HostKeys;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferenceProblem;
 
 /** The item in the menu bar and the shortcut of the system, on a system that is not there. */
@@ -107,7 +106,7 @@ class PresenceActionsTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

@@ -87,7 +87,7 @@ class WorkbenchTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              TestWorkspace.PANES,
               messages,
               new Commands(messages, java.util.Map.of()),
               state);

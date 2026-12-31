@@ -88,6 +88,7 @@ class LayoutWindowTest {
   void prepare() {
     files = new TestWorkspace(directory).withDemo().withoutSpan();
     files.preferences(files.read(files.preferencesFile()) + EntryWindow.ALL);
+    files.layout = Optional.empty();
   }
 
   @AfterEach
@@ -125,12 +126,15 @@ class LayoutWindowTest {
 
   private void show(WindowState state, double width) {
     session = files.session(Optional.empty());
+    // As Main does it: what the window starts with is what the session starts with.
+    boolean startsAsJournal =
+        files.read(files.preferencesFile()).contains("\nlayout = \"journal\"\n");
     HeadlessFx.run(() -> {
       window =
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              InterfacePreferences.DEFAULTS,
+              startsAsJournal ? InterfacePreferences.DEFAULTS : TestWorkspace.PANES,
               messages,
               new Commands(messages, Map.of()),
               state);
@@ -146,8 +150,9 @@ class LayoutWindowTest {
     show(state, 1000);
     TestWorkspace.await(session, one -> one.phase() instanceof Ready);
     HeadlessFx.waitUntil("sidebar", () -> !workbench.sidebar().rows().isEmpty());
-    if (session.stateProperty().get().preferences().ui().layout() == Layout.PLANNER) {
-      // It starts with the calendar whatever was shown last.
+    Layout layout = session.stateProperty().get().preferences().ui().layout();
+    if (layout == Layout.PLANNER || layout == Layout.JOURNAL) {
+      // They start with a page of their own whatever was shown last.
       HeadlessFx.run(() ->
           window.paletteItems().stream()
               .filter(item -> item.title().equals(messages.text("palette.view", "All")))
@@ -159,7 +164,11 @@ class LayoutWindowTest {
     awaitList(list());
   }
 
+  /** With the three panes, unless the preferences have another layout. */
   private void open() {
+    if (!files.read(files.preferencesFile()).contains("\nlayout = ")) {
+      settings("layout = \"panes\"\n");
+    }
     open(START);
   }
 
@@ -335,7 +344,7 @@ class LayoutWindowTest {
 
   @ParameterizedTest
   @EnumSource
-  void withoutThePreferenceTheWindowHasThreePanes(Typeface font) {
+  void theWindowHasThreePanes(Typeface font) {
     font(font);
     open();
     widenForViews();
@@ -430,7 +439,7 @@ class LayoutWindowTest {
                     .flatMap(item -> ((Menu) item).getItems().stream())
                     .toList());
     assertEquals(
-        List.of("Three Panes", "Focus", "Planner", "Strip"),
+        List.of("Journal", "Three Panes", "Focus", "Planner", "Strip"),
         fx(() -> items.stream().map(MenuItem::getText).toList()));
     for (int i = 0; i < items.size(); i++) {
       CommandId id = LayoutActions.ALL.get(i);
@@ -442,7 +451,7 @@ class LayoutWindowTest {
 
   @Test
   void theKeyIsAddedToAFileWithoutIt() {
-    open();
+    open(START);
     String before = files.read(files.preferencesFile());
     run(CommandId.LAYOUT_FOCUS);
     TestWorkspace.await(session, state -> state.preferences().ui().layout() == Layout.FOCUS);
@@ -465,7 +474,7 @@ class LayoutWindowTest {
 
   @Test
   void aFileWithErrorsIsNotWritten() {
-    open();
+    open(START);
     files.preferences(files.read(files.preferencesFile()).replace("[ui]\n", "[ui]\nlayout = 1\n"));
     HeadlessFx.run(session::refresh);
     TestWorkspace.await(session, state -> state.hasInvalidPreferences());
@@ -587,7 +596,7 @@ class LayoutWindowTest {
         switch (layout) {
           case PANES -> List.of("Day", "Week", "Month", "Year", "List", "Note");
           case PLANNER -> List.of("Day", "Week", "Month");
-          case FOCUS, STRIP -> List.of();
+          case JOURNAL, FOCUS, STRIP -> List.of();
         },
         viewsOfTheHeader());
     if (font == Typeface.SYSTEM && (layout == Layout.PLANNER || layout == Layout.STRIP)) {
