@@ -1324,3 +1324,16 @@ inactive_timestamps = false         # org-agenda-include-inactive-timestamps
   not changed afterwards. They are not allowed in `file_name`.
 - `agenda.inactive_timestamps`, as in Org, also lists on a day the entries that have an
   inactive date of that day. The part Linked to this day does not depend on it.
+
+As built (M14-T01):
+
+- `notes.daily.entry` does not take `{id}`. The names of `{EEEE}` and `{MMMM}` are written
+  as within a sentence (in French without a capital).
+- In `done` and `linked` an unknown or repeated word is a warning and is left out, as in
+  the other lists of M13; so is a repeated name in `properties`. A part that is unknown or
+  named twice, an empty `parts`, a section without a name or a query, a name that is taken
+  and a query that does not parse are errors, told at their line and column.
+- The Preferences window changes `ui.journal.parts` and `notes.daily.properties` with the
+  section or the typed property that it renames or removes.
+- `org-agenda-include-inactive-timestamps` is a `defvar` in Org, not an option of
+  Customize. Export Calendar and the reminders do not read `inactive_timestamps`.
