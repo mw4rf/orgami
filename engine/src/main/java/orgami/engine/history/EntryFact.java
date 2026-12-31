@@ -132,8 +132,8 @@ public sealed interface EntryFact {
   record Log() implements EntryFact {}
 
   /**
-   * The text of the entry, the entries in it left out. How lines end is no fact, nor is their
-   * indentation if the level of the entry changed.
+   * The text of the entry, the entries in it left out. How lines end is no fact, nor are the blank
+   * lines after the text, nor its indentation if the level of the entry changed.
    *
    * @param passages the number of stretches of lines that changed, 1 or more
    */

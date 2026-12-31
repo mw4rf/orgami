@@ -263,6 +263,31 @@ class NoteChangesTest {
     assertEquals(3, ((Changed) changes.entries().getFirst()).later());
   }
 
+  /** Two entries that differ by the blank line after them: which one moved, nobody can see. */
+  @Test
+  void theBlankLinesAfterAnEntryAreNotItsText() {
+    NoteChanges twins = after("", "* a\n** TODO b\n** TODO b\n\n", 2, new MoveSubtree(-1));
+    assertEquals(List.of(), twins.entries());
+    assertEquals(new Summary(0, 0, 0, 0, 0, 0), twins.summary());
+    assertEquals(1, twins.added().size());
+    assertEquals(1, twins.removed().size());
+
+    String before = "top\n* a\none\n* b\n- Note taken on [2026-01-05 Mon 10:00]\n* c\n";
+    String spaced = "top\n\n* a\none\n \n\n* b\n- Note taken on [2026-01-05 Mon 10:00]\n\n* c\n\n";
+    for (NoteChanges changes : List.of(compare(before, spaced), compare(spaced, before))) {
+      assertEquals(List.of(), changes.entries());
+      assertFalse(changes.isEmpty());
+    }
+    assertEquals(before, compare(before, spaced).earlierText());
+    assertEquals(spaced, compare(spaced, before).earlierText());
+
+    // Inside the text a blank line parts two paragraphs; and new words are told with or without.
+    assertEquals(
+        List.of(new EntryFact.Body(1)), facts(compare("* a\none\ntwo\n", "* a\none\n\ntwo\n")));
+    assertEquals(
+        List.of(new EntryFact.Body(1)), facts(compare("* a\none\n\n", "* a\none\n\ntwo\n")));
+  }
+
   /** The text stays where it is: only the stars are others. */
   @Test
   void aLevelIsNoMove() {
