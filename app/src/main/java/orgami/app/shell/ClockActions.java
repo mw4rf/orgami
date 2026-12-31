@@ -200,7 +200,19 @@ final class ClockActions {
         indicator.stateProperty());
   }
 
-  private boolean canStart(EntryInfo entry) {
+  /** What is known of the clocks, which changes a moment after the files. */
+  ObservableValue<ClockState> stateProperty() {
+    return indicator.stateProperty();
+  }
+
+  /**
+   * Whether the command that stops a clock is the one for an entry, and not the one that starts.
+   */
+  boolean isRunning(EntryInfo entry) {
+    return runs(entry, now());
+  }
+
+  boolean canStart(EntryInfo entry) {
     return switch (indicator.stateProperty().get()) {
       case ClockState.None _ -> true;
       case ClockState.Running(RunningClock clock, _) -> clock.entry() != entry;

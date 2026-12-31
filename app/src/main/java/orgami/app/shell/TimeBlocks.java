@@ -30,6 +30,11 @@ final class TimeBlocks implements RowDrag {
 
   @Override
   public Optional<String> obstacle(EntryRow row) {
+    return obstacle(row, changes, messages);
+  }
+
+  /** Why an entry cannot be dragged to any day, in words for the user. */
+  static Optional<String> obstacle(EntryRow row, CalendarChanges changes, Messages messages) {
     SelectedEntry entry = new SelectedEntry(row.entry());
     return changes
         .obstacle(entry)

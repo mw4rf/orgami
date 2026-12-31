@@ -9,6 +9,7 @@ import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -133,11 +134,13 @@ final class DayPartNode extends VBox {
         }
       });
       // What is done with the action is no click on the head.
-      action.setOnMouseClicked(event -> {
-        if (!action.getChildren().isEmpty()) {
-          event.consume();
-        }
-      });
+      action.addEventHandler(
+          MouseEvent.MOUSE_CLICKED,
+          event -> {
+            if (!action.getChildren().isEmpty()) {
+              event.consume();
+            }
+          });
     }
 
     void show(String text, int number) {

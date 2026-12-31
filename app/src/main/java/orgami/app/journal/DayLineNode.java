@@ -35,6 +35,7 @@ import orgami.engine.preferences.JournalPreferences.NamedPart;
  */
 final class DayLineNode extends VBox {
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
+  private static final PseudoClass OPEN = PseudoClass.getPseudoClass("open");
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
   private static final PseudoClass UNDER_WAY = PseudoClass.getPseudoClass("under-way");
   private static final PseudoClass SOON = PseudoClass.getPseudoClass("soon");
@@ -49,6 +50,9 @@ final class DayLineNode extends VBox {
     void open(DayLineNode line);
 
     void toggle(EntryLine line);
+
+    /** Shows what is under the line, or takes it away. */
+    void unfold(DayLineNode line, boolean open);
 
     void menu(DayLineNode line);
 
@@ -71,6 +75,11 @@ final class DayLineNode extends VBox {
 
   /** What is under the line; null if there is nothing. */
   private Node under;
+
+  private boolean open;
+
+  /** Whether it was open before the click that may be the first one of two. */
+  private boolean wasOpen;
 
   /**
    * @param index the place among all the entries of the day
@@ -101,6 +110,8 @@ final class DayLineNode extends VBox {
             () -> owner.toggle(line));
     VBox texts = texts();
     HBox.setHgrow(texts, Priority.ALWAYS);
+    // The line itself says what a click does.
+    texts.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clickedOnTitle);
     signs.getStyleClass().add("journal-row-signs");
     signs.setMinWidth(USE_PREF_SIZE);
     line.sign().filter(sign -> !sign.under()).map(DayLineNode::label).ifPresent(this::add);
@@ -215,8 +226,49 @@ final class DayLineNode extends VBox {
     }
   }
 
+  /** Has the line open or closed; {@link #setUnder} puts there what it shows then. */
+  void setOpen(boolean value) {
+    if (open != value) {
+      open = value;
+      pseudoClassStateChanged(OPEN, value);
+      notifyAccessibleAttributeChanged(AccessibleAttribute.EXPANDED);
+    }
+  }
+
+  /** What is under the line, if there is something. */
+  Optional<Node> under() {
+    return Optional.ofNullable(under);
+  }
+
+  /** Whether a node is the mark of the line or is under it: neither is the line. */
+  boolean isApart(Node node) {
+    for (Node one = node; one != null && one != this; one = one.getParent()) {
+      if (one == mark || one == under) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The first click of two opens the line or closes it; the second one takes that back. */
+  private void clickedOnTitle(MouseEvent event) {
+    if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) {
+      return;
+    }
+    event.consume();
+    if (event.getClickCount() == 1) {
+      wasOpen = open;
+      owner.unfold(this, !open);
+    } else if (event.getClickCount() == 2) {
+      if (open != wasOpen) {
+        owner.unfold(this, wasOpen);
+      }
+      owner.open(this);
+    }
+  }
+
   private void clicked(MouseEvent event) {
-    if (event.getButton() != MouseButton.PRIMARY) {
+    if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) {
       return;
     }
     if (event.getClickCount() == 2) {
@@ -231,6 +283,7 @@ final class DayLineNode extends VBox {
     return switch (attribute) {
       case INDEX -> owner.indexOf(this);
       case SELECTED -> selected;
+      case EXPANDED -> open;
       default -> super.queryAccessibleAttribute(attribute, parameters);
     };
   }
@@ -239,6 +292,8 @@ final class DayLineNode extends VBox {
   public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
     switch (action) {
       case FIRE, REQUEST_FOCUS -> owner.select(this);
+      case EXPAND -> owner.unfold(this, true);
+      case COLLAPSE -> owner.unfold(this, false);
       default -> super.executeAccessibleAction(action, parameters);
     }
   }

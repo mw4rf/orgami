@@ -40,7 +40,7 @@ At the top is the week. A click chooses a day; the day that is shown is filled, 
 **View > Back** returns to the day that you saw before, whether a link, a row or the week took you away from it, and
 **Forward** goes on again. In the Wiki they go through the notes that you have read.
 
-Under it, at the left, is the day: how many of its tasks are done and the time that was clocked, then its
+Under it, at the left, is the day: how many tasks it has, or how many are done, and the time that was clocked, then its
 parts. **Schedule** has what has a time, in the order of the day; **To do** has the tasks of the day without a
 time; then come what is late, the deadlines ahead, what is under way, the tasks left in earlier notes, the
 habits and what was done. A part with nothing in it is not there. A click on the name of a part folds it, and
@@ -59,7 +59,19 @@ kind are shown at first; **Show all** shows the others. **On this day** has the 
 years. A click on a row, or Enter, opens the day or the note, or shows the entry on its day. An entry without a
 date is shown in its file. `ui.journal.linked` and `ui.journal.on_this_day` choose what is listed.
 
-The note stays there while you select lines. A double click on a line, or Enter, opens the page of its entry in the
+The note stays there while you select lines.
+
+A click on the title of a line, or Right, opens it in its place: the first lines of its text, its dates, its
+boxes and what can be done with it. **State** chooses another state; **Schedule** offers today, tomorrow, next
+week, a date of your choice or no date; **Clock In** starts its clock; **Open** shows its page; **Add a Link to
+the Note** puts a link to the entry at the end of the note of the day, and creates the note if there is none;
+**…** is the menu of the entry. One line is open at a time. A second click, Left or Escape closes it.
+
+A line dragged onto a day of the week is scheduled on that day, and keeps its times and its repetition. At the
+head of **Late**, **To Today** schedules for today all that the part has with a scheduled date, as one change to
+undo; it says first how many entries that is. What is there for its deadline is left as it is.
+
+A double click on a line, or Enter, opens the page of its entry in the
 place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
 In a narrow window the page is under the lines, and only Schedule and To do are open.
 

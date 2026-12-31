@@ -26,6 +26,7 @@ import javafx.scene.text.Text;
 import orgami.app.calendar.DayMarker;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.RowDrag;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.model.EntryMatches;
@@ -171,6 +172,9 @@ public final class JournalPage extends Region implements PaneHost {
   /** Whether the page of the selected entry is in the place of the note. */
   private boolean opened;
 
+  /** Whether the selected line is open in its place, with what is under it. */
+  private boolean unfolded;
+
   /** Whether the lines had the keyboard last, and not the text beside them. */
   private boolean inLines;
 
@@ -234,6 +238,11 @@ public final class JournalPage extends Region implements PaneHost {
               @Override
               public void select(int wanted) {
                 JournalPage.this.select(wanted);
+              }
+
+              @Override
+              public void unfold(int wanted, boolean open) {
+                JournalPage.this.unfold(wanted, open);
               }
 
               @Override
@@ -328,14 +337,14 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   /**
-   * Sets what is under the selected line, over the whole width of the column. It is asked when a
-   * line is selected and when the lines are made again, for that line; see {@link #showUnderLine}.
+   * Sets what is under the line that is open, over the whole width of the column. It is asked when
+   * a line is opened and when the lines are made again, for that line; see {@link #showUnderLine}.
    */
   public void setUnderLine(Function<EntryLine, Optional<Node>> value) {
     column.setUnderLine(value);
   }
 
-  /** Asks again for what is under the selected line. */
+  /** Asks again for what is under the line that is open. */
   public void showUnderLine() {
     column.showUnderLine();
   }
@@ -344,6 +353,47 @@ public final class JournalPage extends Region implements PaneHost {
   void setJournalNote(JournalNote value) {
     note = value;
     setNoteHead(value.head());
+  }
+
+  /** Has a line, or something that is under it, in sight. */
+  public void reveal(Node node) {
+    column.reveal(node);
+  }
+
+  /** Leaves what is under the open line for the line, as the Tab key would. */
+  public void returnToLine() {
+    column.focusLines();
+  }
+
+  /** Closes the line that is open, and keeps it selected. */
+  public void closeLine() {
+    unfolded = false;
+    markSelected();
+  }
+
+  /** Leaves what is under the open line for the next line; false if there is none. */
+  public boolean goToNextLine() {
+    return column.goToNextLine();
+  }
+
+  /**
+   * Sets where the lines of the day can be dragged to, whatever their part. A target implements
+   * {@link RowDrag}; several are one with {@code RowDrags}.
+   *
+   * @param stays why a line is not dragged anywhere, in words for the user, whatever the places say
+   */
+  public void setRowDrag(RowDrag places, Function<EntryLine, Optional<String>> stays) {
+    column.setRowDrag(places, stays);
+  }
+
+  /** The day of the row of the week at a place of the scene. */
+  public Optional<LocalDate> weekDayAt(double sceneX, double sceneY) {
+    return level == null ? week.dayAt(sceneX, sceneY) : Optional.empty();
+  }
+
+  /** Marks the day of the row of the week that something would be dropped on; nothing for none. */
+  public void markWeekDay(Optional<LocalDate> day) {
+    week.setTarget(day);
   }
 
   /**
@@ -426,6 +476,7 @@ public final class JournalPage extends Region implements PaneHost {
     if (otherDay) {
       selected = Optional.empty();
       opened = false;
+      unfolded = false;
       otherwise = null;
       // Those of another day are not left there.
       shown.set(Optional.empty());
@@ -594,6 +645,8 @@ public final class JournalPage extends Region implements PaneHost {
       first.ifPresent(column::unfold);
       there = first.isPresent();
     }
+    // An entry that has left the day takes with it what was under its line.
+    unfolded = unfolded && selected.filter(one -> indexOf(one).isPresent()).isPresent();
     markSelected();
     owner.selected();
     if (otherwise != null) {
@@ -604,7 +657,7 @@ public final class JournalPage extends Region implements PaneHost {
   }
 
   private void markSelected() {
-    column.select(selected.map(this::indexOf).orElse(OptionalInt.empty()));
+    column.select(selected.map(this::indexOf).orElse(OptionalInt.empty()), unfolded);
   }
 
   private List<EntryLine> entries() {
@@ -663,7 +716,29 @@ public final class JournalPage extends Region implements PaneHost {
       markSelected();
       return;
     }
-    leave(() -> selected = value);
+    leave(() -> {
+      unfolded = unfolded && value.equals(selected);
+      selected = value;
+    });
+  }
+
+  /** Selects a line and opens it in its place, or closes it. */
+  private void unfold(int index, boolean open) {
+    Optional<Selected> value = Optional.of(selectedAt(index));
+    if (value.equals(selected) && !pane.isEditor()) {
+      unfolded = open;
+      markSelected();
+      return;
+    }
+    leave(() -> {
+      selected = value;
+      unfolded = open;
+    });
+  }
+
+  /** Whether the selected line is open in its place. */
+  public boolean isLineOpen() {
+    return unfolded;
   }
 
   /** Changes what is selected or open, once the text may be left. */
@@ -694,6 +769,7 @@ public final class JournalPage extends Region implements PaneHost {
   /** The text that is written beside the lines is not left for this. */
   private void dropSelected() {
     selected = Optional.empty();
+    unfolded = false;
     otherwise = null;
     markSelected();
     owner.selected();
@@ -710,6 +786,7 @@ public final class JournalPage extends Region implements PaneHost {
     leave(() -> {
       if (selected.filter(one -> one.entry() == entry).isEmpty()) {
         selected = Optional.of(new Selected(entry, Optional.empty(), 0));
+        unfolded = false;
       }
       opened = true;
       showText();
@@ -751,8 +828,13 @@ public final class JournalPage extends Region implements PaneHost {
     return opened;
   }
 
-  /** Goes back from the page of an entry, else from the selected line. */
+  /** Closes the open line, else goes back from the page of an entry, else from the line. */
   private boolean goBack() {
+    if (unfolded) {
+      unfolded = false;
+      markSelected();
+      return true;
+    }
     if (opened) {
       showNote();
       return true;
@@ -774,6 +856,7 @@ public final class JournalPage extends Region implements PaneHost {
    */
   public void select(EntryInfo entry, Runnable there, Runnable missing) {
     selected = Optional.of(new Selected(entry, Optional.empty(), 0));
+    unfolded = false;
     opened = true;
     onSelected = there;
     otherwise = missing;
@@ -789,6 +872,7 @@ public final class JournalPage extends Region implements PaneHost {
    */
   public void selectNone() {
     selected = Optional.empty();
+    unfolded = false;
     opened = false;
     otherwise = null;
     markSelected();

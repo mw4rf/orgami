@@ -788,11 +788,70 @@ final class NotebookActions {
   /** Asks for the line, with a text that is there already. */
   void askLine(LocalDate day, String text) {
     actions.<Optional<String>>open(
-        line -> line.ifPresent(typed -> askedLine(day, typed)),
+        line -> line.ifPresent(typed -> addTold(day, typed, () -> askAgain(day, typed))),
         answer -> NewNoteSheet.ofLine(messages, text, answer));
   }
 
-  private void askedLine(LocalDate day, String line) {
+  /** What was typed is not lost with a refusal; a dry run shows what it would do instead. */
+  private void askAgain(LocalDate day, String line) {
+    if (!state().preferences().safety().dryRun()) {
+      askLine(day, line);
+    }
+  }
+
+  /**
+   * Adds a link to an entry to the note of a day, which is created first if there is none. The link
+   * is the one that {@link #link} writes, and it is placed as {@link #addToDay} places a line.
+   */
+  void linkInDay(EntryInfo shown, LocalDate day) {
+    actions.whenSettled(
+        shown,
+        entry -> {
+          SessionState now = state();
+          Optional<OfDay> note = ofDay(day, now);
+          if (note.isEmpty()) {
+            return;
+          }
+          Passage passage;
+          switch (note.get()) {
+            case OfDay.There there -> passage = there.passage();
+            case OfDay.Missing(Path file) -> passage = Passage.ofNothing(file, now.preferences());
+            case OfDay.Refused(String reason) -> {
+              refuse(reason);
+              return;
+            }
+          }
+          links.write(
+              passage,
+              () -> false,
+              entry.path(),
+              Optional.of(entry.info()),
+              "",
+              new Place() {
+                @Override
+                public Optional<String> obstacle(String link) {
+                  return Optional.empty();
+                }
+
+                @Override
+                public void insert(String link) {
+                  addTold(day, link, () -> {});
+                }
+
+                @Override
+                public void leave(String why) {
+                  refuseIfTold(why);
+                }
+              });
+        });
+  }
+
+  /**
+   * Adds a line to the note of a day, and says in which file it is.
+   *
+   * @param failed runs if nothing is added, once the user knows why
+   */
+  private void addTold(LocalDate day, String line, Runnable failed) {
     add(
         line,
         day,
@@ -811,12 +870,7 @@ final class NotebookActions {
                         List.of(
                             new Banner.Action(
                                 messages.text("capture.show"), () -> opener.open(file))))),
-        // What was typed is not lost with a refusal; a dry run shows what it would do instead.
-        () -> {
-          if (!state().preferences().safety().dryRun()) {
-            askLine(day, line);
-          }
-        });
+        failed);
   }
 
   /**

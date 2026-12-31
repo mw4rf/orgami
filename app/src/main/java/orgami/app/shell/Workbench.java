@@ -411,6 +411,7 @@ public final class Workbench {
   private final JournalNote journalNote;
   private final WikiPage wikiPage;
   private final PageActions pageActions;
+  private final JournalLines journalLines;
 
   /**
    * The pages of the journal layout that have a pane. A page is added here, with a {@link
@@ -930,7 +931,8 @@ public final class Workbench {
             editing.not(),
             this::listInSight,
             this::follow);
-    new OverdueActions(window, session, messages, actions, editing, this::listInSight);
+    OverdueActions overdue =
+        new OverdueActions(window, session, messages, actions, editing, this::listInSight);
     TagActions tags =
         new TagActions(window, session, background, messages, actions, structure, editing);
     new KeywordActions(window, session, background, messages, actions, structure, editing);
@@ -994,6 +996,17 @@ public final class Workbench {
         .setRowDrag(
             new RowDrags(
                 List.of(new TimeBlocks(calendar, changes, actions, messages), drags.ofEntries())));
+
+    this.journalLines =
+        new JournalLines(
+            journalPage,
+            background,
+            messages,
+            commands,
+            new JournalLines.Actions(actions, pageActions, notebook, clocks, overdue, changes),
+            () -> state,
+            new JournalLines.Surroundings(
+                this::leavePane, inJournal, ready, selected.getReadOnlyProperty()));
 
     commands.on(
         CommandId.SHOW_LAST_CHANGE,
@@ -1539,12 +1552,7 @@ public final class Workbench {
   /** Marks the task of a line or of a heading done, or opens it again. */
   private void toggle(EntryInfo entry) {
     // The files may have been read again since the line was made.
-    EntryInfo now =
-        state
-            .content()
-            .outline(entry.file().path())
-            .map(file -> new SelectedEntry(entry).among(file.entries()).info())
-            .orElse(entry);
+    EntryInfo now = SelectedEntry.now(entry, state.content());
     // One that has changed its state meanwhile is not changed back.
     if (now.keyword().equals(entry.keyword())) {
       actions.toggle(List.of(now));
@@ -1645,6 +1653,11 @@ public final class Workbench {
   /** The page of the tab Journal. */
   JournalPage journalView() {
     return journalPage;
+  }
+
+  /** What can be done with the lines of that page. */
+  JournalLines journalLines() {
+    return journalLines;
   }
 
   // The tab Agenda: the calendar of every layout, which has a panel here for the week and the day,
