@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
@@ -139,10 +140,18 @@ final class PageRowNode extends Region {
     flow.getStyleClass().add("page-name");
     // The ring goes round the words, not round the pencil.
     flow.setAccessibleRole(AccessibleRole.TEXT);
-    String spoken = messages.text("page.title", PageRuns.plain(title.runs()));
+    String line = view.lineForTitleProperty().get();
+    if (!line.isEmpty()) {
+      flow.getStyleClass().add("page-name-line");
+    }
+    List<PageRun> runs =
+        line.isEmpty()
+            ? title.runs()
+            : List.of(new PageRun(line, Set.of(), title.start(), Optional.empty()));
+    String spoken = messages.text("page.title", PageRuns.plain(runs));
     flow.setAccessibleText(spoken);
     parts.add(new PagePart(PagePart.Kind.TITLE, flow, () -> {}));
-    text(title.runs());
+    text(runs);
     if (view.editOfferedProperty().get()) {
       pencil = new StackPane(Icon.PENCIL.node());
       pencil.getStyleClass().add("page-pencil");
@@ -394,7 +403,9 @@ final class PageRowNode extends Region {
 
   /** Returns the offset in the file of the character that is the nearest to a point of the row. */
   int offsetAt(double x, double y) {
-    if (shown.isEmpty() || row instanceof Title title && title.entry().isEmpty()) {
+    if (shown.isEmpty()
+        || row instanceof Title title
+            && (title.entry().isEmpty() || !view.lineForTitleProperty().get().isEmpty())) {
       return row.start();
     }
     Point2D point = flow.parentToLocal(x, y);

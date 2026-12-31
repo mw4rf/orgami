@@ -70,6 +70,7 @@ public final class PageView extends Control {
   private final ObjectProperty<List<Where>> where =
       new SimpleObjectProperty<>(this, "where", List.of());
   private final StringProperty when = new SimpleStringProperty(this, "when", "");
+  private final StringProperty lineForTitle = new SimpleStringProperty(this, "lineForTitle", "");
   private final BooleanProperty boxesDisabled = new SimpleBooleanProperty(this, "boxesDisabled");
   private final BooleanProperty editOffered = new SimpleBooleanProperty(this, "editOffered", true);
   private final Set<String> folded = new HashSet<>();
@@ -104,6 +105,11 @@ public final class PageView extends Control {
   /** A time of the page that is said with its dates, under the title; empty for none. */
   public StringProperty whenProperty() {
     return when;
+  }
+
+  /** A line that is drawn in the place of the title, in the size of the text; empty for none. */
+  StringProperty lineForTitleProperty() {
+    return lineForTitle;
   }
 
   /** Whether the boxes are shown and cannot be checked, as in a preview or a read-only file. */

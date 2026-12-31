@@ -48,6 +48,13 @@
     -fx-font-size: 1.3em;
 }
 
+/* Whose note it is, in the place of a title that would say the date again. */
+.agenda-panel .page-name-line .page-run {
+    -fx-font-size: 1em;
+    -fx-font-weight: normal;
+    -fx-fill: -og-text-secondary;
+}
+
 .agenda-panel .page-pencil {
     -fx-padding: 3px 6px 3px 6px;
 }

@@ -2,12 +2,15 @@ package orgami.app.model;
 
 import static java.util.Comparator.comparingDouble;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
@@ -20,6 +23,10 @@ import orgami.orgcore.timestamp.ClockTime;
 public final class DateWords {
   /** Up to there, a past day is a number of days; before, its date says more. */
   private static final int COUNTED_DAYS = 30;
+
+  /** A date in figures, with a word after it. */
+  private static final Pattern WRITTEN =
+      Pattern.compile("(\\d{4})[-_./]?(\\d{2})[-_./]?(\\d{2})(?:\\s+(\\S+))?");
 
   private final Messages messages;
   private final LocalDate today;
@@ -105,6 +112,33 @@ public final class DateWords {
         number,
         messages.text("month." + day.getMonthValue()),
         year(day));
+  }
+
+  /**
+   * Whether a text is the date of a day and says nothing else: as Org writes it or as a file is
+   * named, with or without the name of the day, or in the words of the interface.
+   */
+  public boolean isOnlyDate(String text, LocalDate day) {
+    String said = text.strip().replaceAll("^[<\\[]|[>\\]]$", "").strip();
+    if (Stream.concat(Stream.of(full(day)), shorterTitles(day).stream())
+        .anyMatch(said::equalsIgnoreCase)) {
+      return true;
+    }
+    Matcher written = WRITTEN.matcher(said);
+    if (!written.matches()
+        || !day.toString()
+            .equals(String.join("-", written.group(1), written.group(2), written.group(3)))) {
+      return false;
+    }
+    String name = written.group(4);
+    DayOfWeek which = day.getDayOfWeek();
+    return name == null
+        || Stream.of(
+                messages.text("day." + which.getValue()),
+                messages.text("calendar.day." + which.getValue()),
+                which.name(),
+                which.name().substring(0, 3))
+            .anyMatch(name::equalsIgnoreCase);
   }
 
   /** Returns the name of a month alone, as a title. */

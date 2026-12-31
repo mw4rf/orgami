@@ -338,7 +338,7 @@ class AgendaPageTest {
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendar().lines())));
     assertEquals("2026-12-02.org", fx(() -> shown(page())));
     assertEquals("2026-12-02.org", text(".status-file"));
-    assertEquals("Note of Wednesday 2 December 2026", text(".agenda-when"));
+    assertEquals(List.of("Note of Wednesday 2 December 2026"), namesOfPage());
     assertEquals(List.of("Ask who lends a small digger"), tasks());
     assertEquals(List.of("The garden"), texts("page-link"));
     assertFalse(fx(() -> EntryWindow.isInSight(workbench.calendarNote())), "the panel says it");
@@ -346,6 +346,43 @@ class AgendaPageTest {
     show(CommandId.SHOW_DAY);
     assertTrue(fx(() -> EntryWindow.isInSight(workbench.calendar().grid())));
     assertEquals("2026-12-02.org", fx(() -> shown(page())));
+  }
+
+  private List<String> namesOfPage() {
+    return fx(() ->
+        inSight()
+            .filter(node -> node.getStyleClass().contains("page-name"))
+            .map(TextFlow.class::cast)
+            .map(flow ->
+                flow.getChildren().stream()
+                    .map(piece -> ((Text) piece).getText())
+                    .collect(Collectors.joining()))
+            .toList());
+  }
+
+  @Test
+  void theDateOfTheNoteIsSaidOnce() {
+    files.write("days/2026-12-03.org", "#+title: The first snow\nAll is white.\n");
+    open();
+    String wednesday = "Note of Wednesday 2 December 2026";
+    assertEquals(List.of(wednesday), namesOfPage());
+    assertEquals("", text(".agenda-when"));
+    assertTrue(fx(() -> EntryWindow.isInSight(page().pane().lookup(".page-pencil"))));
+    Snapshots.save("agenda-note-date-once", scene);
+
+    show(CommandId.SHOW_DAY);
+    show(CommandId.GO_FORWARD);
+    assertEquals("Note of Thursday 3 December 2026", text(".agenda-when"));
+    assertEquals(List.of("The first snow"), namesOfPage());
+    show(CommandId.GO_BACK);
+    assertEquals(List.of(wednesday), namesOfPage());
+    assertEquals("", text(".agenda-when"));
+    show(CommandId.SHOW_WEEK);
+    select("Call the carpenter");
+    assertEquals(List.of("Call the carpenter"), namesOfPage());
+
+    show(CommandId.SHOW_JOURNAL);
+    assertEquals(List.of("2026-12-02"), namesOfPage());
   }
 
   /** A plain timestamp is no date of the planning line: the panel says it. */

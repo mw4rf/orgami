@@ -75,6 +75,9 @@ public final class AgendaPage implements PaneHost {
   /** The time of the selected entry on its day; empty without one. */
   private String time = "";
 
+  /** The day whose note the panel is about; nothing while it is about an entry. */
+  private Optional<LocalDate> noteOf = Optional.empty();
+
   private boolean listing;
   private boolean failed;
 
@@ -115,6 +118,7 @@ public final class AgendaPage implements PaneHost {
         .subscribe(page -> {
           tasks.show(page == null ? List.of() : PageTask.of(page));
           tellTime();
+          tellTitle();
         });
     pages.show(LinkedPages.NONE);
     panel = new PartsRow(List.of(text, tasks.node(), pages.node()), 0.48, 0.27, 0.25);
@@ -178,13 +182,14 @@ public final class AgendaPage implements PaneHost {
     LocalDate day = calendar.date();
     String name = new DateWords(messages, state.today()).full(day);
     Optional<EntryInfo> entry = selectedEntries().stream().findFirst();
-    show(when, entry.isEmpty());
+    noteOf = entry.isEmpty() ? Optional.of(day) : Optional.empty();
     if (entry.isPresent()) {
       String at = calendar.selectedTime();
       time = at.isEmpty() ? name : messages.text("date.with-time", name, at);
       pane.show(new PageSubject.OfEntry(entry.get()), state);
       if (pane.isReady()) {
         tellTime();
+        tellTitle();
       }
       return;
     }
@@ -196,6 +201,26 @@ public final class AgendaPage implements PaneHost {
         state,
         messages.text("agenda.panel.or-entry"),
         messages.text("agenda.panel.no-entry"));
+    if (pane.isReady()) {
+      tellTitle();
+    }
+  }
+
+  /**
+   * Says whose note it is, once: over the page, or in the place of a title that is only the date of
+   * that day.
+   */
+  private void tellTitle() {
+    PageContent page = pane.page().contentProperty().get();
+    boolean onlyDate =
+        page != null
+            && noteOf
+                .filter(day ->
+                    new DateWords(messages, state.today())
+                        .isOnlyDate(PageRuns.plain(page.title().runs()), day))
+                .isPresent();
+    pane.page().lineForTitleProperty().set(onlyDate ? when.getText() : "");
+    show(when, noteOf.isPresent() && !onlyDate && !pane.isEditor());
   }
 
   /** Says the time of the entry in its page, unless a date of the entry says it there already. */

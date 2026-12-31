@@ -44,6 +44,25 @@ class DateWordsTest {
     assertEquals("Août 2027", french.month(YearMonth.of(2027, 8)));
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "2026-12-02, true",
+    "20261202, true",
+    "2026-12-02 Wednesday, true",
+    "<2026-12-02 Wed>, true",
+    "2026-12-02 mercredi, true",
+    "Mercredi 2 décembre 2026, true",
+    "2 déc. 2026, true",
+    "2026-12-03, false",
+    "2026-12-02 Thursday, false",
+    "2026-12-02 Snow, false",
+    "The first snow, false",
+    "'', false",
+  })
+  void aTitleMayBeOnlyTheDateOfItsDay(String title, boolean only) {
+    assertEquals(only, french.isOnlyDate(title, SampleAgenda.TODAY));
+  }
+
   @Test
   void timesHaveTwentyFourHours() {
     assertEquals("9:05", english.time(new ClockTime(9, 5), Optional.empty()));
