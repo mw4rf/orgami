@@ -259,6 +259,11 @@ record Field(
     return messageKey() + "." + hint;
   }
 
+  /** Returns the key of the words by which it is found too, which the bundles may not have. */
+  String wordsKey() {
+    return messageKey() + ".words";
+  }
+
   /** Returns the names of the values that it offers, but for those that the user has named. */
   Stream<String> choiceNames(Messages messages) {
     return choiceNames(kind, messages);

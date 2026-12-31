@@ -128,6 +128,18 @@ class PreferencesImagesTest {
     assertEquals(List.of(), cut);
   }
 
+  /** What people type, and the line that says by which word a setting was found. */
+  @ParameterizedTest
+  @CsvSource({"semaine, week", "son, sound", "mode sombre, dark"})
+  void theResultsOfAWord(String typed, String name) {
+    files.withDemo();
+    show(Language.FRENCH, 980, 680);
+    HeadlessFx.run(() -> window.navigation().field().setText(typed));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("preferences-found-by-" + name, scene);
+    assertEquals(List.of(), cut("search"));
+  }
+
   private List<String> cut(String page) {
     return HeadlessFx.call(() ->
         all(scene.getRoot())
