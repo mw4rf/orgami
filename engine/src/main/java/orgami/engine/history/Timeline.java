@@ -13,6 +13,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import orgami.engine.git.Change;
+import orgami.engine.git.Commit;
 import orgami.engine.git.Content;
 import orgami.engine.git.FileVersion;
 import orgami.engine.git.GitException;
@@ -42,8 +44,12 @@ import orgami.store.StoredBackup;
  *   <li>That identifier is of the bytes that git stores. Where it converts line ends or applies a
  *       filter, those of the file are others: a backup is then listed beside the commit that holds
  *       it. So is a backup that is gone or damaged, whose bytes nobody knows.
- *   <li>Two versions next to each other never have the same bytes. The older one stays, which is
- *       where they came from, unless only the newer one has a name.
+ *   <li>Two versions next to each other never have the same bytes, but for those with a name. The
+ *       older one stays, which is where they came from, unless only the newer one has a name.
+ *   <li>A commit with a name that did not change the file is a version too, the file as it was
+ *       then, if it was there: somebody marked the whole repository. It takes the place of no other
+ *       version and no other one takes its place. A commit without a name that did not change the
+ *       file is none.
  *   <li>A commit that deleted the file is no version.
  *   <li>A file outside a repository has its backups only.
  * </ul>
@@ -65,13 +71,14 @@ public final class Timeline implements AutoCloseable {
    * What the versions are told by.
    *
    * @param isMine whether the author of a commit, by name, is the user of this machine
-   * @param isNamed whether the subject of a commit is the user's own words
+   * @param isNamed whether the subject of a commit is the user's own words; empty if no version is
+   *     named, and the commits that did not change the file are not looked at then
    * @param preferences whether the backups are among the versions
    * @param clock says when "now" is
    */
   public record Settings(
       Predicate<String> isMine,
-      Predicate<String> isNamed,
+      Optional<Predicate<Commit>> isNamed,
       HistoryPreferences preferences,
       InstantSource clock) {
     public Settings {
@@ -83,7 +90,7 @@ public final class Timeline implements AutoCloseable {
 
     /** No version is named. */
     public Settings(Predicate<String> isMine, HistoryPreferences preferences, InstantSource clock) {
-      this(isMine, _ -> false, preferences, clock);
+      this(isMine, Optional.empty(), preferences, clock);
     }
   }
 
@@ -96,10 +103,21 @@ public final class Timeline implements AutoCloseable {
    * A version, and what git calls its bytes.
    *
    * @param blob empty without a repository, and if the bytes cannot be read
+   * @param mark whether it is there for its name alone
    */
-  private record Found(Version version, Optional<String> blob) {
+  private record Found(Version version, Optional<String> blob, boolean mark) {
+    /** Whether this one or the older one says nothing that the other does not. */
+    boolean isOneWith(Found older) {
+      boolean both =
+          version.id() instanceof VersionId.Now
+              || !(mark
+                  || older.mark
+                  || version.name().isPresent() && older.version.name().isPresent());
+      return both && isLike(older);
+    }
+
     /** Whether both are known to have the same bytes. */
-    boolean isLike(Found other) {
+    private boolean isLike(Found other) {
       return isSame(blob, other.blob) || isSame(version.content(), other.version.content());
     }
 
@@ -116,6 +134,18 @@ public final class Timeline implements AutoCloseable {
 
   /** The file as it is, until it is given. */
   private Optional<Found> present = Optional.empty();
+
+  /** All the commits, down to the one of {@link #touch}; empty as long as none is looked for. */
+  private volatile Optional<Listing<Commit>> all = Optional.empty();
+
+  /** The next commit that changed the file, while those with a name before it are looked for. */
+  private Optional<FileVersion> touch = Optional.empty();
+
+  /** Those of {@link #all} that were seen, with a name or not. */
+  private final Set<String> passed = new HashSet<>();
+
+  /** Those of them that are versions, though they were not known to have changed the file. */
+  private final Set<String> marked = new HashSet<>();
 
   /** Those that were read and not yet given. */
   private final Deque<Found> commits = new ArrayDeque<>();
@@ -188,7 +218,7 @@ public final class Timeline implements AutoCloseable {
       }
       Found version = one.get();
       Optional<Found> older = find();
-      while (older.isPresent() && version.isLike(older.get())) {
+      while (older.isPresent() && version.isOneWith(older.get())) {
         version = one(version, older.get());
         older = find();
       }
@@ -237,11 +267,10 @@ public final class Timeline implements AutoCloseable {
                       new Version.Origin.Now(),
                       Optional.empty(),
                       Optional.of(Fingerprint.of(bytes))),
-                  blob(bytes)));
+                  blob(bytes),
+                  false));
     }
-    if (last.isPresent()) {
-      read(last.get());
-    }
+    touch = last;
   }
 
   private static Version version(KeptBackup kept) {
@@ -274,7 +303,7 @@ public final class Timeline implements AutoCloseable {
       backups.remove();
       Optional<String> blob = blob(backup);
       if (blob.isEmpty() || !isCommitted(blob.get())) {
-        return Optional.of(new Found(backup, blob));
+        return Optional.of(new Found(backup, blob, false));
       }
     }
     return Optional.ofNullable(commits.poll());
@@ -307,37 +336,106 @@ public final class Timeline implements AutoCloseable {
   /** Reads one more commit that has the file; false if there is none. */
   private boolean readCommit() throws GitException {
     while (listing.isPresent()) {
-      Optional<FileVersion> next = listing.get().next();
-      if (next.isEmpty()) {
+      requireOpen();
+      if (touch.isEmpty()) {
+        touch = listing.get().next();
+      }
+      if (touch.isEmpty()) {
+        // The file was in none of the commits before.
         return false;
       }
-      if (read(next.get())) {
+      FileVersion next = touch.get();
+      Optional<Commit> named = namedBefore(next.commit().id());
+      if (named.isPresent()) {
+        if (mark(named.get(), next.change())) {
+          return true;
+        }
+      } else {
+        touch = Optional.empty();
+        if (read(next)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The next commit with a name that git has in its order before one that changed the file; empty
+   * once there is none.
+   */
+  private Optional<Commit> namedBefore(String id) throws GitException {
+    if (settings.isNamed().isEmpty()) {
+      return Optional.empty();
+    }
+    if (all.isEmpty()) {
+      Listing<Commit> commits = repository.orElseThrow().commits(_ -> true);
+      all = Optional.of(commits);
+      if (closed) {
+        commits.close();
+      }
+    }
+    while (!passed.contains(id)) {
+      Optional<Commit> commit = all.get().next();
+      if (commit.isEmpty()) {
+        break;
+      }
+      passed.add(commit.get().id());
+      if (!commit.get().id().equals(id) && settings.isNamed().get().test(commit.get())) {
+        return commit;
+      }
+    }
+    return Optional.empty();
+  }
+
+  /**
+   * Reads a commit that is there for its name.
+   *
+   * @param change the one before it in the history of the file, which says how the file was called
+   * @return false if the file was not there
+   */
+  private boolean mark(Commit commit, Change change) throws GitException {
+    List<String> paths = new ArrayList<>(List.of(change.path()));
+    // It may be of another branch, where the file had its former name still.
+    change.formerPath().ifPresent(paths::add);
+    for (String path : paths) {
+      Content content = repository.orElseThrow().content(commit.id(), path);
+      if (!(content instanceof Content.Absent)) {
+        Optional<String> blob =
+            content instanceof Content.Found(byte[] bytes) ? blob(bytes) : Optional.empty();
+        blob.ifPresent(committed::add);
+        marked.add(commit.id());
+        commits.add(new Found(version(commit, path), blob, true));
         return true;
       }
     }
     return false;
   }
 
-  private boolean read(FileVersion one) throws GitException {
-    requireOpen();
+  private boolean read(FileVersion one) {
     if (one.blob().isEmpty()) {
       // Deleted, or another repository has this place.
       return false;
     }
     committed.add(one.blob().get());
-    String author = one.commit().author();
-    commits.add(
-        new Found(
-            new Version(
-                new VersionId.Commit(one.commit().id(), one.path()),
-                one.commit().instant(),
-                settings.isMine().test(author)
-                    ? new Version.Origin.ThisMachine()
-                    : new Version.Origin.OtherAuthor(author),
-                Optional.of(one.commit().subject()).filter(settings.isNamed()),
-                Optional.empty()),
-            one.blob()));
+    if (marked.contains(one.commit().id())) {
+      // Git had it in another order here.
+      return false;
+    }
+    commits.add(new Found(version(one.commit(), one.path()), one.blob(), false));
     return true;
+  }
+
+  private Version version(Commit commit, String path) {
+    String author = commit.author();
+    return new Version(
+        new VersionId.Commit(commit.id(), path),
+        commit.instant(),
+        settings.isMine().test(author)
+            ? new Version.Origin.ThisMachine()
+            : new Version.Origin.OtherAuthor(author),
+        settings.isNamed().filter(named -> named.test(commit)).map(_ -> commit.subject()),
+        Optional.empty());
   }
 
   /**
@@ -392,5 +490,6 @@ public final class Timeline implements AutoCloseable {
   public void close() {
     closed = true;
     listing.ifPresent(Listing::close);
+    all.ifPresent(Listing::close);
   }
 }

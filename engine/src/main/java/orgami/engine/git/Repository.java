@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
@@ -617,6 +618,20 @@ public final class Repository implements AutoCloseable {
 
   private static boolean isBelow(String path, String directory) {
     return directory.isEmpty() || path.equals(directory) || path.startsWith(directory + "/");
+  }
+
+  /**
+   * The commits of the current branch that are wanted, newest first, those that a merge brought
+   * included. They have no files here: {@link #changed} looks for them.
+   *
+   * @param wanted asked for each commit, on the thread that asks for the next one
+   */
+  public Listing<Commit> commits(Predicate<Commit> wanted) throws GitException {
+    return log(
+        List.of(
+            "-z", LogReader.FORMAT, "--encoding=UTF-8", "--no-patch", "--no-color", "HEAD", "--"),
+        false,
+        commit -> wanted.test(commit.commit()) ? List.of(commit.commit()) : List.of());
   }
 
   /**

@@ -490,6 +490,21 @@ class TimelineTest {
 
   /** Writes them one by one: together they may be more than the memory holds. */
   private void writeMany(Path repository, int count, String body) throws Exception {
+    fastImport(
+        repository,
+        input -> {
+          for (int i = 1; i <= count; i++) {
+            input.write(commitOf(i, "* A\n" + body + i + "\n").getBytes(StandardCharsets.UTF_8));
+          }
+        });
+  }
+
+  @FunctionalInterface
+  private interface Commits {
+    void writeTo(OutputStream input) throws IOException;
+  }
+
+  private void fastImport(Path repository, Commits commits) throws Exception {
     Process process =
         repositories.startAny(
             new ProcessBuilder("git", "fast-import", "--quiet")
@@ -497,9 +512,7 @@ class TimelineTest {
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD));
     try (OutputStream input = process.getOutputStream()) {
-      for (int i = 1; i <= count; i++) {
-        input.write(commitOf(i, "* A\n" + body + i + "\n").getBytes(StandardCharsets.UTF_8));
-      }
+      commits.writeTo(input);
     }
     assertEquals(0, process.waitFor());
     repositories.git(repository, "reset", "--quiet", "--hard");
@@ -513,6 +526,135 @@ class TimelineTest {
     stream.append(i > 1 ? "from :" + (i - 1) + "\n" : "");
     stream.append("M 100644 inline ").append(NOTE).append("\ndata ").append(text.length());
     return stream.append('\n').append(text).append('\n').toString();
+  }
+
+  // Commits that are there for their name
+
+  /** The predicate of a test: what begins with a capital letter was written by somebody. */
+  private static boolean isWritten(String subject) {
+    return Character.isUpperCase(subject.charAt(0));
+  }
+
+  private void markAt(Path where, int minutes, String words) throws IOException {
+    repositories.git(
+        where, "commit", "--quiet", "--allow-empty", "--date=" + at(minutes), "--message=" + words);
+  }
+
+  private static List<String> said(List<Version> versions) {
+    return versions.stream()
+        .map(version ->
+            version.name().orElse(version.id() instanceof VersionId.Commit ? "commit" : "other"))
+        .toList();
+  }
+
+  @Test
+  void aNamedCommitThatDidNotTouchTheNoteStandsAtItsPlace() throws Exception {
+    Repositories.write(here, NOTE, "* A\n");
+    markAt(here, 0, "Before the note");
+    commit(here, 10, "made");
+    markAt(here, 20, "First plan");
+    Repositories.write(here, "other.org", "* Other\n");
+    commit(here, 30, "another note, by itself");
+    Repositories.write(here, NOTE, "* A\ntwo\n");
+    commit(here, 40, "changed");
+    markAt(here, 50, "Second plan");
+    markAt(here, 55, "Third plan");
+    Files.writeString(here.resolve(NOTE), "* A\nthree\n");
+
+    Timeline timeline = timeline(here, NOTE, HistoryPreferences.DEFAULTS, TimelineTest::isWritten);
+    List<Version> versions = new ArrayList<>(timeline.next(2));
+    versions.addAll(timeline.next(1));
+    versions.addAll(timeline.next(9));
+    assertEquals(
+        List.of("other", "Third plan", "Second plan", "commit", "First plan", "commit"),
+        said(versions));
+    assertEquals(
+        List.of("* A\nthree\n", "* A\ntwo\n", "* A\ntwo\n", "* A\ntwo\n", "* A\n", "* A\n"),
+        texts(timeline, versions));
+    assertEquals(at(20), versions.get(4).instant());
+    assertEquals(new Version.Origin.ThisMachine(), versions.get(4).origin());
+    assertEquals(3, timeline(here, Optional.of(open(here)), NOTE).next(9).size(), "none is named");
+  }
+
+  @Test
+  void aNamedCommitHasTheNoteUnderTheNameOfThen() throws Exception {
+    Repositories.write(here, "old.org", "* A\nsome text that git knows again\n");
+    commit(here, 0, "made");
+    markAt(here, 10, "Under the old name");
+    repositories.git(here, "mv", "old.org", NOTE);
+    commit(here, 20, "renamed");
+    markAt(here, 30, "Under the new name");
+    repositories.git(here, "rm", "--quiet", NOTE);
+    commit(here, 40, "deleted");
+    markAt(here, 50, "Without the note");
+
+    Timeline timeline = timeline(here, NOTE, HistoryPreferences.DEFAULTS, TimelineTest::isWritten);
+    List<Version> versions = timeline.next(9);
+    assertEquals(
+        List.of("Under the new name", "commit", "Under the old name", "commit"), said(versions));
+    assertEquals(
+        List.of(NOTE, NOTE, "old.org", "old.org"),
+        versions.stream().map(version -> ((VersionId.Commit) version.id()).path()).toList());
+    assertEquals(4, texts(timeline, versions).size());
+  }
+
+  /** A name on the other side of a merge, where the note had another text. */
+  @Test
+  void aNamedCommitOfAnotherBranchHasItsOwnText() throws Exception {
+    Repositories.write(here, NOTE, "* A\n\n* B\n");
+    commit(here, 0, "made");
+    repositories.git(here, "switch", "--quiet", "--create", "side");
+    markAt(here, 10, "On the side");
+    repositories.git(here, "switch", "--quiet", "main");
+    Repositories.write(here, NOTE, "* A\nchanged\n\n* B\n");
+    commit(here, 5, "changed");
+    repositories.git(here, "merge", "--quiet", "--no-ff", "--no-edit", "side");
+
+    Timeline timeline = timeline(here, NOTE, HistoryPreferences.DEFAULTS, "On the side"::equals);
+    List<Version> versions = timeline.next(9);
+    int side = said(versions).indexOf("On the side");
+    assertTrue(side >= 0);
+    assertEquals("* A\n\n* B\n", texts(timeline, versions).get(side));
+    assertEquals(3, versions.size());
+  }
+
+  /** A backup is before the first commit that is older, and still not there twice. */
+  @Test
+  void aBackupKeepsItsPlaceAmongNamedCommits() throws Exception {
+    Desk desk = new Desk(here);
+    desk.create(NOTE, "* A\n");
+    commit(here, -60, "made");
+    markAt(here, -50, "Marked");
+    desk.addLine("add-first", NOTE, "one");
+    desk.addLine("add-second", NOTE, "two");
+    commit(here, 60, "changed");
+
+    Timeline timeline = timeline(here, NOTE, HistoryPreferences.DEFAULTS, TimelineTest::isWritten);
+    assertEquals(List.of("commit", "other", "Marked", "commit"), said(timeline.next(9)));
+  }
+
+  /** Every commit of a repository that is kept by hand has a name; the time is for the report. */
+  @Test
+  void manyNamedCommitsComeInPages() throws Exception {
+    int count = 3000;
+    StringBuilder stream = new StringBuilder(commitOf(1, "* A\n"));
+    for (int i = 2; i <= count; i++) {
+      stream.append("commit refs/heads/main\nmark :").append(i);
+      stream.append("\ncommitter Test <test@example.invalid> ").append(1_600_000_000L + i * 60L);
+      stream.append(" +0000\ndata 6\nBy me\n\nfrom :").append(i - 1).append("\n");
+      stream.append("M 100644 inline other.org\ndata 5\n").append(10_000 + i).append("\n");
+    }
+    Path notes = newRepository("many", "sha1");
+    fastImport(notes, input -> input.write(stream.toString().getBytes(StandardCharsets.UTF_8)));
+
+    Timeline timeline = timeline(notes, NOTE, HistoryPreferences.DEFAULTS, TimelineTest::isWritten);
+    long begin = System.nanoTime();
+    assertEquals(50, timeline.next(50).size());
+    long first = System.nanoTime();
+    assertEquals(count - 50, timeline.next(count).size());
+    System.out.printf(
+        "Timeline: 50 of %d named commits after %d ms, all after %d ms%n",
+        count, (first - begin) / 1_000_000, (System.nanoTime() - begin) / 1_000_000);
   }
 
   // Helpers
@@ -590,7 +732,11 @@ class TimelineTest {
             root.resolve(name),
             repository,
             new BackupReader(workspace(root), Optional.of(application)),
-            new Timeline.Settings("Test"::equals, isNamed, preferences, Instant::now));
+            new Timeline.Settings(
+                "Test"::equals,
+                Optional.of(commit -> isNamed.test(commit.subject())),
+                preferences,
+                Instant::now));
     opened.add(timeline);
     return timeline;
   }

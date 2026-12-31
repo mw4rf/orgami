@@ -161,7 +161,19 @@ public final class Placeholders {
             .collect(Collectors.joining()));
   }
 
-  /** Splits a text at its words in braces: every second part is a word. */
+  /**
+   * Splits a text at its words in braces: every second part is a word, the others are the text
+   * between them.
+   *
+   * @throws IllegalArgumentException if the text has a NUL character
+   */
+  public static List<String> split(String text) {
+    if (text.indexOf('\0') >= 0) {
+      throw new IllegalArgumentException("a NUL character in a text of the preferences");
+    }
+    return List.of(parts(text));
+  }
+
   private static String[] parts(String text) {
     return fill(text, word -> "\0" + word + "\0").split("\0", -1);
   }
