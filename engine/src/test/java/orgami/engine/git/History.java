@@ -12,15 +12,15 @@ import java.util.concurrent.TimeUnit;
 import orgami.engine.sync.Repositories;
 
 /** Writes many commits at once, with the dates that a test chooses, by {@code fast-import}. */
-final class History {
+public final class History {
   /** When the first commit is made, in seconds. */
-  static final long START = 1_600_000_000L;
+  public static final long START = 1_600_000_000L;
 
   private final StringBuilder stream = new StringBuilder();
   private int marks;
 
   /** Adds a commit to the main branch, written and made at the same time. */
-  History commit(long second, String subject, String... changes) {
+  public History commit(long second, String subject, String... changes) {
     return commit(second, second, subject, changes);
   }
 
@@ -29,7 +29,7 @@ final class History {
    * @param made the date of the committer
    * @param changes the name of a file and its text, or null to delete it, and so on
    */
-  History commit(long written, long made, String subject, String... changes) {
+  public History commit(long written, long made, String subject, String... changes) {
     stream.append("commit refs/heads/main\nmark :").append(++marks);
     stream.append("\nauthor Ann <ann@example.invalid> ").append(written).append(" +0200");
     stream.append("\ncommitter Bob <bob@example.invalid> ").append(made).append(" +0000\n");
@@ -52,7 +52,7 @@ final class History {
   }
 
   /** Makes a new repository of it, checked out. */
-  Path writeTo(Repositories repositories, String name) throws IOException, GitException {
+  public Path writeTo(Repositories repositories, String name) throws IOException, GitException {
     Path directory = repositories.directory.resolve(name);
     repositories.git(
         repositories.directory, "init", "--quiet", "--initial-branch=main", directory.toString());
