@@ -5,6 +5,9 @@
 orgami has a new window: a journal, an agenda and a wiki under three tabs. The former window stays, as the
 layout Three Panes. No command writes anything else in your files than before.
 
+There are also about 200 new settings, and a new window to find them. Each of them keeps what orgami did before
+until you change it.
+
 ### What is new
 
 - **The Journal layout.** One page at a time under three tabs: the journal of a day with its lines and its note,
@@ -20,11 +23,43 @@ layout Three Panes. No command writes anything else in your files than before.
   and a period in words, such as `next week`.
 - **Colours.** Five palettes, each light and dark, and those that you write yourself in the folder `themes`
   (`ui.palette`).
+- **Preferences.** A new window: fourteen categories, an explanation under every setting, a search by name, by key
+  or by the Org variable, a button at each setting that brings its default back, and "Changed settings only".
+  Every key of `preferences.toml` has a field there. See [Preferences](docs/using.md#preferences).
+
+New settings, by area. [Configuration](docs/configuration.md) has all of them:
+
+- **Text and dates.** The fonts of the window, the pages, the editor and code, and the space between lines
+  (`ui.fonts`); how dates are shown, and the hours on 12 or 24 (`dates`).
+- **Window.** The first page, the tabs, the buttons of the views, what the line at the bottom says; the side of the
+  sidebar and what its small month marks; the sections of the inspector; the parts of a day in the Journal.
+- **Lists, search and capture.** How a finished task looks, what a row shows, what a click does, the order of a
+  list (`lists`); the group and the kind of a new search (`search`); the first template, state and tags of a new
+  entry, and what happens after it (`capture`).
+- **Org text.** Where a moved or archived entry goes and what an archived one keeps (`refile`, `archive`), more
+  of what Org records (`log`), clocks (`clock`), and durations in days of your own length (`durations`).
+- **Calendar.** The first day of the view of a week, its number of days, the hours that are open, the size of an
+  hour, the numbers of the weeks, how many entries a day of the month has, what a click and a drag do and in
+  steps of how many minutes (`calendar.gestures`). The weekend can be shaded or left out.
+- **Agenda.** How long late tasks stay, repeats to come, entries without a time first or last, what the colours
+  of the calendar stand for (`agenda.color_by`).
+- **Note editor.** Line numbers, the line of the caret, the width of the text, wrapping, the caret, brackets that
+  close themselves, saving after some seconds, clicks that follow links (`editor`); what the pages and the
+  mentions show (`ui.page`, `links`).
+- **Reminders, menu bar, Git and exports.** The sound, the title and the number of notifications
+  (`notifications`); what the menu bar lists (`menu_bar`); Sync without its pull or its push; the dates and the
+  categories of the exported calendar (`ical`); the separator of the CSV files (`report`).
 
 ### Changed
 
 - The window opens on the journal of today, in the Journal layout. **View > Layout > Three Panes**, or
   `ui.layout = "panes"`, brings the former window back, with its colours.
+
+### Corrected
+
+- With the sidebar at the right, dragging its edge made it wider when it should have become narrower, and the
+  other way round.
+- In the small month, a click on a day of the month before or after went to another date than that of the day.
 
 ## 1.1.0
 

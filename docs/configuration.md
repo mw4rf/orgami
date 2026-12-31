@@ -1,16 +1,23 @@
 # Configuration
 
-The preferences are one text file, `preferences.toml`, in the folder of orgami
-([where it is](getting-started.md#where-orgami-keeps-its-own-files)). It is written in
-[TOML](https://toml.io). The window **Preferences…** (`Cmd-,`) edits the same file,
-so you can use either, or both.
+The usual way to change a setting is the window **Preferences…** (`Cmd-,`). Every key of this page has a field
+there, with an explanation of what it changes, and a search finds it by its name, by its key or by the Org
+variable that it stands for: see [Preferences](using.md#preferences).
 
-- You need no file at all: every key has a default, and the defaults are those of Org.
+The window writes one text file, `preferences.toml`, in the folder of orgami
+([where it is](getting-started.md#where-orgami-keeps-its-own-files)). It is in the format
+[TOML](https://toml.io), and you can still edit it by hand. This page is its reference.
+
+- You need no file at all: every key has a default. Where a key stands for a variable of Org, the default is
+  that of Org, but for [a few](#where-orgami-differs-from-org).
 - For one Org file, its own lines win: `#+TODO:`, `#+TAGS:`, `#+STARTUP:`, `#+ARCHIVE:` and so on.
-- The file is read again when it changes. `ui.language` and `[shortcuts]` apply at the next start.
+- The file is read again when it changes, and the window follows. `ui.language`, `ui.start_page` and
+  `[shortcuts]` apply at the next start.
 - A key that orgami does not know is ignored with a warning, and kept.
 - A value that is not allowed is an error. orgami then sets the whole file aside without touching
   it, and Org files are read-only until the error is corrected.
+- In a list of words to choose from, a word that orgami does not know, or that is there twice, is left out with a
+  warning.
 
 ## How to read the tables
 
@@ -84,7 +91,7 @@ Not** adds and removes `ORDERED`.
 | `tags.color.<TAG>` | colour, none | The colour of the tag |
 | `priorities.highest` | capital letter or number, `"A"` | The highest priority |
 | `priorities.lowest` | the same, `"C"` | The lowest one |
-| `priorities.default` | the same, `"B"` | The one of an entry without priority |
+| `priorities.default` | the same, `"B"` | The rank of an entry without a priority: when entries are sorted, and for the filter `prio:` of the [queries](#queries). Nothing is written in the entry |
 
 The three priorities are all letters, or all numbers from 0 to 64, written as texts: `"1"`.
 
@@ -98,8 +105,8 @@ works, and is then the same in both.
 |---|---|---|
 | `log.done` | `"none"`, `"time"` or `"note"`, `"none"` | When a task is finished: nothing, the line `CLOSED:`, or the line and a note |
 | `log.repeat` | the same, `"time"` | When a repeating task is done and its dates move |
-| `log.reschedule` | the same, `"none"` | When a scheduled date changes |
-| `log.redeadline` | the same, `"none"` | When a deadline changes |
+| `log.reschedule` | the same, `"none"` | When a scheduled date is changed or removed |
+| `log.redeadline` | the same, `"none"` | When a deadline is changed or removed |
 | `log.into_drawer` | name, `""` | The drawer for these records, usually `"LOGBOOK"`. Empty: in the text of the entry |
 | `log.clock_into_drawer` | true, false, a whole number or a name, `true` | Where clock times go. `true`: the drawer above, or `LOGBOOK`. `false`: the text of the entry. A number: that drawer once the entry has as many clock lines, its text before |
 | `log.states_order_reversed` | true or false, `true` | The latest record comes first |
@@ -117,7 +124,7 @@ The `#+STARTUP:` line of a file may say otherwise, with the words of Org such as
 |---|---|---|
 | `clock.when_another_runs` | `"ask"`, `"stop"` or `"discard"`, `"ask"` | Starting a clock while another one runs. `"stop"`: the other one stops now, and its time is kept. `"discard"`: its line is removed, and its time is lost |
 | `clock.remove_zero` | true or false, `false` | The line of a clock that ends at 0:00 is removed, with its drawer if nothing else is in it |
-| `clock.rounding_minutes` | whole number from 0 to 60, `0` | Clock times are multiples of so many minutes: the start is before now, the end is the nearest one. `0`: they are not rounded |
+| `clock.rounding_minutes` | whole number from 0 to 60, `0` | Clock times are multiples of so many minutes: a start is the one before, an end the nearest one. `0`: they are not rounded |
 | `clock.out_when_done` | true or false, `true` | A task that is done stops its clock |
 | `checkboxes.hierarchical` | true or false, `true` | A counter such as `[1/3]` counts the boxes directly below it. `false`: those of every level |
 
@@ -130,7 +137,7 @@ level in any case.
 |---|---|---|
 | `format.day_names` | language, `"en"` | The day names in the dates that orgami writes. See the warning below |
 | `format.property_format` | text, `"%-10s %s"` | The layout of a property: `%s` for the name, then for the value |
-| `format.blank_before_new_entry` | `"auto"`, `"always"` or `"never"`, `"auto"` | A blank line before a new entry. `"auto"` does as the entries around it |
+| `format.blank_before_new_entry` | `"auto"`, `"always"` or `"never"`, `"auto"` | A blank line before a new entry, and before a new item of a list in the note editor. `"auto"` does as the entries, or the items, around it |
 | `format.adapt_indentation` | true or false, `false` | Indent dates, properties and records under their title |
 | `format.list_indent_offset` | whole number, `0` | More indentation for nested lists, in the note editor |
 | `format.duration_display` | `"h:mm"`, `"d h:mm"` or `"decimal"`, `"h:mm"` | How a total of time is shown, in lists, reports and beside a running clock: `26:05`, `1d 2:05` or `26.08h`. Nothing that is written in a file has this form |
@@ -200,38 +207,38 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | Key | Type and default | Effect |
 |---|---|---|
 | `agenda.deadline_warning_days` | whole number, `14` | How many days before it a deadline is announced. `0`: never. `-5`: five days for all, whatever a deadline says itself |
-| `agenda.deadline_past_days` | 0 to 10000, `10000` | How many days after its date a deadline that is not met stays in the agenda of today. `0`: until the end of its day |
-| `agenda.scheduled_past_days` | 0 to 10000, `10000` | How many days after its scheduled date an open task stays in the agenda of today. As in Org, its repeats further than that from the written date are listed no longer: they leave the lists of days, the calendar and the reminders |
+| `agenda.deadline_past_days` | whole number from 0 to 10000, `10000` | How many days after its date a deadline that is not met stays in the agenda of today. `0`: until the end of its day |
+| `agenda.scheduled_past_days` | whole number from 0 to 10000, `10000` | How many days after its scheduled date an open task stays in the agenda of today. As in Org, its repeats further than that from the written date are listed no longer: they leave the lists of days, the calendar and the reminders |
 | `agenda.future_repeats` | true, `"next"` or false, `true` | Which repeats after today are in the lists of days, the calendar and the dots of the small month: all, the next one, none. The date written in the file always is. The reminders keep every repeat |
 | `agenda.skip_scheduled_if_deadline_is_shown` | false, true or `"not-today"`, `false` | Leave out the scheduled date of a task on a day that has its deadline: never, always, or only if the scheduled date is before today. In the lists of days, a deadline that is announced or late counts too; in the calendar only one that it shows. Habits stay, and the reminders keep both dates |
 | `agenda.skip_deadline_warning_if_scheduled` | false, true, `"pre-scheduled"` or 0 to 10000, `false` | When the deadline of a task that has a scheduled date too is announced: as usual, never, from the scheduled date on, or that many days before it at most |
 | `agenda.untimed_last` | true or false, `true` | Put the entries without a time after those with one, in a day of the lists and of the calendar; `false` puts them before. Habits stay last in the lists |
 | `agenda.time_in_headline` | true or false, `true` | Take the time in the title for a date without a time, in the lists of days, the calendar and the reminders. With `false`, the lines of `%%(…)` dates have no time either |
-| `agenda.under_way_minutes` | 1 to 1440, `30` | How long after its start an entry without an end is marked as under way in the agenda of the day of the `"journal"` and `"planner"` layouts |
+| `agenda.under_way_minutes` | whole number from 1 to 1440, `30` | How long after its start an entry without an end is marked as under way in the agenda of the day of the layouts `"journal"` and `"planner"` |
 | `agenda.diary_date_style` | `"american"`, `"european"` or `"iso"`, `"american"` | The order of day, month and year in the dates that Emacs computes, such as `%%(diary-cyclic 14 1 31 2026)`: month first, day first or year first. `org-anniversary` and `org-class` always have the year first |
 | `agenda.skip_scheduled_if_done` | true or false, `false` | Hide the scheduled date of finished tasks |
 | `agenda.skip_deadline_if_done` | true or false, `false` | Hide the deadline of finished tasks |
 | `agenda.skip_timestamp_if_done` | true or false, `false` | Hide the other dates of finished tasks |
 | `agenda.dim_blocked` | true, false or `"hide"`, `true` | How lists and the calendar show the tasks that have to wait, if one of the two keys `todo.enforce_` is on: pale, like the others, or not at all. Those that wait only for a box are pale with `"hide"` too |
-| `agenda.week_start` | day in English, `"monday"` | The first day of a week, in the small calendar, in the views and in `this-week` |
-| `agenda.default_event_minutes` | 1 to 1440, `60` | The length of an event without an end, in the calendar and its export |
+| `agenda.week_start` | day in English, `"monday"` | The first day of a week, in the calendar, in the small month, in the views and in `this-week` |
+| `agenda.default_event_minutes` | whole number from 1 to 1440, `60` | The length of an event without an end, in the calendar. It is also written in your file as an end, when a task is dropped on the hours (`calendar.gestures.drop_adds_end`), and in the exported calendar |
 | `agenda.color_by` | `"category"`, `"keyword"`, `"tag"`, `"priority"`, `"file"` or `"none"`, `"category"` | What gives an entry its colour in the calendar. By priority: red for the highest, then orange, blue, and teal for all the others |
 | `agenda.category_color.<CATEGORY>` | colour, none | The colour of the entries of a category, if the calendar is coloured by category. The others have one that orgami picks |
-| `agenda.log_mode` | list of `"closed"`, `"clock"`, `"state"`, `[]` | Records that the agenda also shows |
-| `agenda.default_span` | a span below, `"week"` | What the calendar shows at the start, as long as nothing was shown before. Without this key in the file, orgami starts with the first view |
-| `agenda.day_start_hour` | 0 to 23, `7` | The hour at which the calendar opens. The hours before it are shaded |
-| `agenda.day_end_hour` | 1 to 24, `20` | The hours from here on are shaded |
-| `agenda.habit.preceding_days` | 0 to 366, `21` | How many days before today the graph of a habit shows |
-| `agenda.habit.following_days` | 0 to 366, `7` | How many days the graph shows from today on, today included |
+| `agenda.log_mode` | list among `"closed"`, `"clock"`, `"state"`, `[]` | Records that the lists of days also show. The calendar shows none of them but the tasks that were closed, with **View > Closed Entries in the Calendar** |
+| `agenda.default_span` | a span below, `"week"` | What the calendar shows at the start, as long as nothing was shown before. Without this key in the file, orgami starts with the first view. It does not count once `calendar.default_view` is in the file, nor in the layouts `"journal"` and `"planner"`, which open on today, unless `ui.start_page` is `"calendar"` |
+| `agenda.day_start_hour` | whole number from 0 to 23, `7` | The hour at which the calendar opens. The hours before it are shaded |
+| `agenda.day_end_hour` | whole number from 1 to 24, `20` | The hours from here on are shaded |
+| `agenda.habit.preceding_days` | whole number from 0 to 366, `21` | How many days before today the graph of a habit shows |
+| `agenda.habit.following_days` | whole number from 0 to 366, `7` | How many days the graph shows from today on, today included |
 | `agenda.habit.only_for_today` | true or false, `true` | List habits on today only, not on the other days for which they are scheduled |
 | `agenda.habit.show_all_today` | true or false, `false` | List every habit on today, also those that are not due yet |
-| `agenda.habit.past_days` | 0 to 10000, absent | The same as `agenda.scheduled_past_days`, for the habits. Absent: that key counts for them too |
+| `agenda.habit.past_days` | whole number from 0 to 10000, absent | The same as `agenda.scheduled_past_days`, for the habits. Absent: that key counts for them too |
 | `agenda.holiday[].name` | text, required | The name of a day that is shown each year in the calendar and in the lists of days |
 | `agenda.holiday[].date` | month and day, none | The same date each year: `"12-25"` |
-| `agenda.holiday[].float.month` | 1 to 12, required in `float` | A day of the week in this month |
+| `agenda.holiday[].float.month` | whole number from 1 to 12, required in `float` | A day of the week in this month |
 | `agenda.holiday[].float.weekday` | day in English, required in `float` | Which day of the week |
 | `agenda.holiday[].float.rank` | 1 to 5 or -1 to -5, required in `float` | Which one of the month: `1` is the first, `-1` the last |
-| `agenda.holiday[].easter` | -366 to 366, none | Days after Easter Sunday; before it if negative |
+| `agenda.holiday[].easter` | whole number from -366 to 366, none | Days after Easter Sunday; before it if negative |
 
 A **span** is `"day"`, `"week"`, `"fortnight"`, `"month"`, `"year"`, or a number of days from today. The
 calendar has no view of a fortnight: it takes the shortest view that is long enough, here the month.
@@ -345,7 +352,7 @@ of the journal keep their own look.
 | Key | Type and default | Effect |
 |---|---|---|
 | `search.group_by` | as `group_by` of a [view](#views-view), `"none"` | How the results of a new search are divided |
-| `search.kind` | `"all"`, `"agenda"`, `"tasks"`, `"notes"` or `"links"`, `"all"` | What a new search shows first on the search page of the journal layout |
+| `search.kind` | `"all"`, `"agenda"`, `"tasks"`, `"notes"` or `"links"`, `"all"` | What a new search shows first on the search page of the layout `"journal"` |
 | `search.preview` | true or false, `true` | That page shows the selected result under the list, if there is room |
 | `command_palette.rows` | whole number from 4 to 30, `10` | How many lines the Command Palette shows without scrolling, if the window is high enough |
 | `command_palette.show` | list, `["actions", "views", "files", "entries"]` | What the Command Palette finds, in this order. What is left out is not searched. **Go to View…** and **Go to File…** always find theirs |
@@ -402,7 +409,7 @@ A position is `"first-child"`, `"last-child"`, `"by-date-desc"` or `"ask"`. With
 new entry goes among the open ones, from the latest date to the earliest; entries without a date
 come first.
 
-## Moving, archiving and notes: `refile`, `archive`, `notes`
+## Moving, archiving and notes: `refile`, `archive`, `attach`, `notes`
 
 | Key | Type and default | Effect |
 |---|---|---|
@@ -413,7 +420,7 @@ come first.
 | `refile.recent_count` | whole number from 0 to 20, `6` | How many of the headings chosen last come first in the list |
 | `refile.done_headings` | true or false, `true` | Headings that are done are offered too |
 | `archive.location` | text with `::`, `"%s_archive::"` | A file, `::` and a heading. `%s` is the name of the file of the entry |
-| `archive.context` | list of `"time"`, `"file"`, `"olpath"`, `"olid"`, `"category"`, `"todo"`, `"itags"` and `"ltags"`, `["time", "file", "olpath", "category", "todo", "itags"]` | What an archived entry keeps in properties `ARCHIVE_…`, in this order: when it was archived, its file, the titles above it, the ID of the entry above it, its category, its state, the tags it inherited, its own tags. Empty: nothing |
+| `archive.context` | list among `"time"`, `"file"`, `"olpath"`, `"olid"`, `"category"`, `"todo"`, `"itags"` and `"ltags"`, `["time", "file", "olpath", "category", "todo", "itags"]` | What an archived entry keeps in properties `ARCHIVE_…`, in this order: when it was archived, its file, the titles above it, the ID of the entry above it, its category, its state, the tags it inherited, its own tags. Empty: nothing |
 | `archive.mark_done` | true or false, `false` | An archived entry that is not done gets the first finished state. An entry that repeats is then not archived, nor one whose archive has other states |
 | `archive.inherited_tags` | `"never"`, `"same-file"` or `"always"`, `"same-file"` | When the tags that an entry inherits are written on it: `"same-file"` is when its archive is a heading of its own file |
 | `archive.newest_first` | true or false, `false` | An archived entry comes before the others. With a heading or a date tree in `archive.location`, archiving is then refused |
@@ -438,7 +445,7 @@ come first.
 | `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to Today’s Note… makes. `{text}` is what you type; its level is that of its place |
 | `notes.daily.entry_under` | `"file"` or `"first-heading"`, `"file"` | Where it goes: at the end of the file, or last under the first heading |
 | `notes.daily.tasks` | `"off"`, `"schedule"` or `"show"`, `"off"` | The day of an open task without a date in the note of a day: none, as in Emacs; the day of the note, for which it is scheduled when a command gives it its keyword; the day of the note, on which orgami lists it without writing anything |
-| `notes.daily.preview_lines` | 1 to 20, `4` | How many lines of the note of a day are shown with the agenda of that day |
+| `notes.daily.preview_lines` | whole number from 1 to 20, `4` | How many lines of the note of a day are shown with the agenda of that day |
 | `notes.weekly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a week: a file, a heading in a date tree, or none |
 | `notes.weekly.directory` | folder, `"journal"` | The folder of these files |
 | `notes.weekly.file_name` | text, `"{xxxx}-W{ww}.org"` | The names of these files |
@@ -500,7 +507,7 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `links.mentions_shown` | whole number from 1 to 200, `20` | How many of these places are listed at most |
 | `links.shown` | whole number from 1 to 500, `50` | How many links to a note, or to those of a day, are listed at most |
 
-## Reminders, git and calendar: `reminder`, `notifications`, `menu_bar`, `git`, `ical`, `report`, `calendar`
+## Reminders, git and export: `reminder`, `notifications`, `menu_bar`, `git`, `ical`, `report`
 
 | Key | Type and default | Effect |
 |---|---|---|
@@ -534,25 +541,33 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `ical.horizon_days` | whole number from 1 to 3660, `366` | How many days ahead an event is written for each date, where a calendar has no rule for the repeats. The holidays go as far |
 | `report.csv_separator` | `"comma"`, `"semicolon"` or `"tab"`, `"comma"` | What is between two columns of an exported report |
 | `report.csv_byte_order_mark` | true or false, `false` | Begin an exported report with the mark by which Excel knows accented letters |
+See [Git and calendar export](git-and-export.md) and [Reminders](using.md#reminders). Reminders are shown in
+the window of orgami, while it runs, and as notifications of the system if `ui.notifications` is true.
+Without a rule there are none.
+
+## Calendar: `calendar`
+
+| Key | Type and default | Effect |
+|---|---|---|
 | `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. During a dry run, only those of `calendar.ics` are |
 | `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars, of the system and of files. Empty: of all |
 | `calendar.ics` | list of paths, `[]` | With `system_events`, also the events of these [calendar files](using.md#calendar-files), on every system. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
 | `calendar.hidden_calendars` | list of names, `[]` | Never the events of these calendars |
 | `calendar.all_day_events` | true or false, `true` | Show the events that last whole days |
 | `calendar.events_in_lists` | true or false, `true` | Show the events in the lists of days too, not only in the calendar. So do the days of `agenda.holiday` |
-| `calendar.default_view` | `"day"`, `"days"`, `"week"`, `"month"`, `"year"` or `"list"`, `"week"` | What the calendar shows as long as nothing was shown before. If the key is in the file, a window of the `"panes"` layout without a past opens on the calendar with this view, and `agenda.default_span` does not count. `"days"` is the view of `calendar.days_count` |
-| `calendar.reopen_at` | `"same-day"`, `"today"` or `"last"`, `"same-day"` | The date of the calendar when the window opens again. `"same-day"`: the one that was shown, but today if that was the today of another day. `"today"`: always today. `"last"`: always the one that was shown. The `"journal"` and `"planner"` layouts always open on today |
-| `calendar.days_count` | 2 to 6, `3` | How many days the view of a few days has. Its command has this number in its name |
+| `calendar.default_view` | `"day"`, `"days"`, `"week"`, `"month"`, `"year"` or `"list"`, `"week"` | What the calendar shows as long as nothing was shown before. If the key is in the file, a window without a past opens on the calendar with this view, but in the layouts `"journal"` and `"planner"`, and `agenda.default_span` does not count. `"days"` is the view of `calendar.days_count` |
+| `calendar.reopen_at` | `"same-day"`, `"today"` or `"last"`, `"same-day"` | The date of the calendar when the window opens again. `"same-day"`: the one that was shown, but today if that was the today of another day. `"today"`: always today. `"last"`: always the one that was shown. The layouts `"journal"` and `"planner"` always open on today |
+| `calendar.days_count` | whole number from 2 to 6, `3` | How many days the view of a few days has. Its command has this number in its name |
 | `calendar.plan_query` | query, `"todo:active and sched:none"` | The entries that the column beside the calendar offers first, to be dragged to a date |
 | `calendar.note_line` | true or false, `true` | Show the line of the note of the day, week, month or year in the calendar |
-| `calendar.weekend_days` | list of `"monday"` to `"sunday"`, `["saturday", "sunday"]` | The days of the weekend, which the keys `shade_weekends` and `show_weekends` are about. `[]`: none. The variable `org-agenda-weekend-days` of Org |
+| `calendar.weekend_days` | list of `"monday"` to `"sunday"`, `["saturday", "sunday"]` | The days of the weekend, which the keys `shade_weekends` and `show_weekends` are about. `[]`: none |
 | `calendar.shade_weekends` | true or false, `false` | A light tint on those days, in the views with hours, in the month, in the year and in the small month of the sidebar |
 | `calendar.hours.open_at` | `"day-start"` or `"now"`, `"day-start"` | The hour at which a day or a week opens: `agenda.day_start_hour`, or the time that it is if today is shown |
 | `calendar.hours.shade_outside` | true or false, `true` | Shade the hours before `agenda.day_start_hour` and from `agenda.day_end_hour` on |
 | `calendar.hours.show_now` | true or false, `true` | Draw a line at the time that it is |
-| `calendar.hours.lane_lines` | 1 to 20, `4` | How many lines the entries without a time take at most above the hours, where the days are columns. If there are more, the last line is a number that opens them all |
+| `calendar.hours.lane_lines` | whole number from 1 to 20, `4` | How many lines the entries without a time take at most above the hours, where the days are columns. If there are more, the last line is a number that opens them all |
 | `calendar.hours.deadlines` | `"lane"` or `"with-all-day"`, `"lane"` | Deadlines without a time have a lane of their own, or stand among the other entries without a time |
-| `calendar.hours.max_columns` | 1 to 8, `8` | How many entries of the same time stand side by side. The others are behind a number |
+| `calendar.hours.max_columns` | whole number from 1 to 8, `8` | How many entries of the same time stand side by side. The others are behind a number |
 | `calendar.hours.only_working_day` | true or false, `false` | Show only the hours from `agenda.day_start_hour` to `agenda.day_end_hour`. An entry that goes beyond is cut there, with an arrow. Those wholly outside are a number at the edge, which opens them. Nothing can be drawn or dropped beyond the edges |
 | `calendar.week.style` | `"layout"`, `"columns"` or `"lines"`, `"layout"` | The days as columns or as lines. `"layout"`: as `ui.layout` has them, lines in `"journal"` and columns in the others |
 | `calendar.week.starts_on` | `"week-start"` or `"today"`, `"week-start"` | The first day of the week that the calendar shows: that of `agenda.week_start`, or the day of the week that today is |
@@ -561,14 +576,14 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `calendar.month.weeks` | `"six"` or `"needed"`, `"six"` | Six weeks for every month, or only those that have a day of it |
 | `calendar.month.show_end_time` | true or false, `false` | Show when an entry ends, not only when it starts |
 | `calendar.month.other_months` | `"pale"` or `"hidden"`, `"pale"` | The days before and after the month are pale, or left empty |
-| `calendar.month.click_opens_day` | true or false, `true` | In the `"journal"` layout, a click on a day opens it under its week. Otherwise it only selects the day. Enter always opens it |
+| `calendar.month.click_opens_day` | true or false, `true` | In the layout `"journal"`, a click on a day opens it under its week. Otherwise it only selects the day. Enter always opens it |
 | `calendar.month.show_weekends` | true or false, `true` | `false`: the month has no column for the days of `calendar.weekend_days`. The numbers of the weeks stay. If all seven are, all are shown |
 | `calendar.list.empty_days` | true or false, `false` | List the days without entry too |
-| `calendar.list.days` | 7 to 365, `60` | How many days the list reads at once. It reads on as you scroll |
+| `calendar.list.days` | whole number from 7 to 365, `60` | How many days the list reads at once. It reads on as you scroll |
 | `calendar.year.steps` | four whole numbers, each greater than the one before, `[1, 2, 4, 7]` | From how many entries on a day of the year gets each of its four tints |
 | `calendar.year.click_opens` | `"day"`, `"week"` or `"month"`, `"day"` | What a click on a day of the year opens |
 | `calendar.entries.done_look` | `"dim"`, `"strike"` or `"normal"`, `"dim"` | Finished entries are pale, struck through, or like the others |
-| `calendar.entries.show` | list of `"time"` and `"keyword"`, `["time", "keyword"]` | What an entry shows beside its title |
+| `calendar.entries.show` | list among `"time"` and `"keyword"`, `["time", "keyword"]` | What an entry shows beside its title |
 | `calendar.gestures.drag_step_minutes` | 5, 10, 15, 20, 30 or 60, `15` | The step of the times that the mouse and the keys choose |
 | `calendar.gestures.fine_step_minutes` | 1, 5, 10 or 15, `5` | The same with `Alt` held, for the mouse |
 | `calendar.gestures.drag_entries` | true or false, `true` | Entries can be moved and lengthened with the mouse. The keys always can |
@@ -576,10 +591,6 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `calendar.gestures.double_click_creates` | true or false, `true` | A double-click on an empty place starts an entry. Drawing a time with the mouse always does |
 | `calendar.gestures.new_entry_with_end` | true or false, `false` | An entry started with a double-click among the hours has an end, after `agenda.default_event_minutes` |
 | `calendar.gestures.drop_adds_end` | true or false, `true` | An entry without a time that is dropped on an hour gets an end, after `agenda.default_event_minutes` |
-
-See [Git and calendar export](git-and-export.md) and [Reminders](using.md#reminders). Reminders are shown in
-the window of orgami, while it runs, and as notifications of the system if `ui.notifications` is true.
-Without a rule there are none.
 
 ## Safety and Emacs: `safety`, `emacs`
 
@@ -590,17 +601,17 @@ Without a rule there are none.
 | `safety.backup_keep_count` | whole number, at least 1, `200` | And at least that many are kept for each file |
 | `emacs.lock_files` | `"warn"`, `"refuse"` or `"ignore"`, `"warn"` | What happens when Emacs has unsaved changes to the file: see [Living with Emacs](emacs.md) |
 
-## Interface: `ui`, `editor`, `diagnostics`, `shortcuts`
+## Interface: `ui`
 
 | Key | Type and default | Effect |
 |---|---|---|
 | `ui.theme` | `"system"`, `"light"` or `"dark"`, `"system"` | The appearance |
 | `ui.language` | `"system"`, `"en"` or `"fr"`, `"system"` | The language of the interface, at the next start |
-| `ui.palette` | text, `""` | The colours: `"garnet"` (ink on cream paper, one dark red), `"slate"` (grey and blue), `"azure"` (deep blue on white), `"lime"` (bright lime on a blue that is nearly black), `"violet"` (violet on the blue of the night), or the name of [a palette of yours](#a-palette-of-yours). Each has a light and a dark appearance, between which `ui.theme` chooses. Empty, those of the layout: `garnet` in the layout `journal`, `slate` in the others |
+| `ui.palette` | text, `""` | The colours: `"garnet"` (ink on cream paper, one dark red), `"slate"` (grey and blue), `"azure"` (deep blue on white), `"lime"` (bright lime on a blue that is nearly black), `"violet"` (violet on the blue of the night), or the name of [a palette of yours](#a-palette-of-yours). Each has a light and a dark appearance, between which `ui.theme` chooses. Empty, those of the layout: `garnet` in the layout `"journal"`, `slate` in the others |
 | `ui.layout` | `"journal"`, `"panes"`, `"focus"`, `"planner"` or `"strip"`, `"journal"` | How the window is arranged: one page at a time under three tabs, three panes, one column, the day with the entries to plan beside it, or a narrow window at the edge of the screen. A layout moves things; every command does the same in each. See [Layouts](using.md#layouts) |
 | `ui.density` | `"comfortable"` or `"compact"`, `"comfortable"` | The height of rows |
 | `ui.font_scale` | number above 0, `1.0` | The size of the text |
-| `ui.fonts.interface` | `""`, `"system"`, `"serif"` or the name of a font, `""` | The font of the window. Empty, that of the layout: a font with serifs in the layout `journal`, the font of the system in the others |
+| `ui.fonts.interface` | `""`, `"system"`, `"serif"` or the name of a font, `""` | The font of the window. Empty, that of the layout: a font with serifs in the layout `"journal"`, the font of the system in the others |
 | `ui.fonts.monospace` | name of a font, `""` | The font of code, tables, changes before a write and messages of git. Empty, the built-in one |
 | `ui.fonts.editor` | name of a font, `""` | The font of the note editor. Empty, the built-in one. With a font whose letters do not all have the same width, tables and tags no longer line up |
 | `ui.fonts.editor_scale` | number from 0.5 to 3, `1.0` | The size of the text of the note editor, compared with that of the window |
@@ -611,19 +622,19 @@ Without a rule there are none.
 | `ui.notifications` | true or false, `true` | Show reminders as [notifications of the system](using.md#notifications-of-the-system) too, where it has them. Not during a dry run |
 | `ui.global_capture_shortcut` | shortcut, `""` | A shortcut that opens the capture sheet from any application, such as `"Ctrl-Alt-Cmd-N"`: `Cmd` or `Ctrl` with a key, or a function key. On macOS only: elsewhere it is kept and not used |
 | `ui.start_page` | `"layout"`, `"last"`, `"journal"`, `"calendar"` or `"first-view"`, `"layout"` | What the window shows when it opens: what the layout begins with (the day of today under the tabs and in the planner, what was shown last elsewhere), what was shown last in every layout, the day of today, the calendar around today, or the first view |
-| `ui.tabs` | list among `"journal"`, `"agenda"` and `"wiki"`, at least one; `["journal", "agenda", "wiki"]` | The tabs of the layout `journal`, in this order. The page of a tab that is left out is still reached from the menu, a shortcut and the palette |
-| `ui.header_views` | list among `"day"`, `"week"`, `"month"`, `"year"`, `"list"` and `"day-note"`; `["day", "week", "month", "year", "list", "day-note"]` | The views that have a button above the page, among those that the layout offers there. Empty, there is no button; the menu and the shortcuts have them all |
-| `ui.status_items` | list among `"file"`, `"counts"`, `"clock"`, `"sync"`, `"text-state"` and `"zoom"`; `["file", "counts", "clock", "sync", "text-state", "zoom"]` | What the line under the page has: the file of the page, the numbers of files and entries, the running clock, the state of the synchronisation, whether the text is saved, the buttons of the zoom. A text that could not be saved, the dry run, files that cannot be written and problems of the preferences are always said |
-| `ui.focus_width` | whole number from 400 to 2000, `760` | The width of the page in the layout `focus`, in pixels for a text of the usual size; it grows with `ui.font_scale` |
+| `ui.tabs` | list among `"journal"`, `"agenda"` and `"wiki"`, at least one, `["journal", "agenda", "wiki"]` | The tabs of the layout `"journal"`, in this order. The page of a tab that is left out is still reached from the menu, a shortcut and the palette |
+| `ui.header_views` | list among `"day"`, `"week"`, `"month"`, `"year"`, `"list"` and `"day-note"`, `["day", "week", "month", "year", "list", "day-note"]` | The views that have a button above the page, among those that the layout offers there. Empty, there is no button; the menu and the shortcuts have them all |
+| `ui.status_items` | list among `"file"`, `"counts"`, `"clock"`, `"sync"`, `"text-state"` and `"zoom"`, `["file", "counts", "clock", "sync", "text-state", "zoom"]` | What the line under the page has: the file of the page, the numbers of files and entries, the running clock, the state of the synchronisation, whether the text is saved, the buttons of the zoom. A text that could not be saved, the dry run, files that cannot be written and problems of the preferences are always said |
+| `ui.focus_width` | whole number from 400 to 2000, `760` | The width of the page in the layout `"focus"`, in pixels for a text of the usual size; it grows with `ui.font_scale` |
 | `ui.notices_seconds` | whole number from 0 to 120, `8` | How long an information stays above the page. `0`: until you close it. Refusals, warnings and reminders stay in any case |
-| `ui.sidebar.groups` | list among `"views"`, `"pinned"`, `"recent"`, `"files"`, `"notes"`, `"categories"` and `"tags"`, each at most once; `["views", "pinned", "recent", "files", "notes", "categories", "tags"]` | The groups of the sidebar, in this order. One that is left out is not shown |
+| `ui.sidebar.groups` | list among `"views"`, `"pinned"`, `"recent"`, `"files"`, `"notes"`, `"categories"` and `"tags"`, each at most once, `["views", "pinned", "recent", "files", "notes", "categories", "tags"]` | The groups of the sidebar, in this order. One that is left out is not shown |
 | `ui.sidebar.notes` | `"tree"` or `"flat"`, `"tree"` | The notes of the sidebar in their folders, or all in one list |
 | `ui.sidebar.show_counts` | true or false, `true` | Show the number of entries or notes at the end of a line of the sidebar |
 | `ui.sidebar.recent_count` | whole number from 0 to 50, `10` | How many of the files opened last the sidebar and the Wiki show. A smaller number forgets no file; `0` shows none |
 | `ui.sidebar.categories_order` | `"name"` or `"count"`, `"name"` | The order of the categories and of the tags: by name, or those of the most entries first |
-| `ui.sidebar.side` | `"layout"`, `"left"` or `"right"`, `"layout"` | The side of the sidebar: the right in the layout `journal` and the left in the others, or always the same. In the layout `panes`, the inspector takes the other side |
-| `ui.sidebar.month_marks` | list among `"entries"` and `"notes"`; `["entries", "notes"]` | What marks a day of the small month: its entries, its daily note |
-| `ui.inspector.sections` | list among `"state"`, `"priority"`, `"tags"`, `"dates"`, `"properties"`, `"clock"`, `"links"`, `"log"`, `"place"` and `"source"`; `["state", "priority", "tags", "dates", "properties", "clock", "links", "log", "place", "source"]` | The parts of the inspector under the title of the entry, in this order. A command that needs one that is left out, such as Set State, brings it back for the entry |
+| `ui.sidebar.side` | `"layout"`, `"left"` or `"right"`, `"layout"` | The side of the sidebar: the right in the layout `"journal"` and the left in the others, or always the same. In the layout `"panes"`, the inspector takes the other side |
+| `ui.sidebar.month_marks` | list among `"entries"` and `"notes"`, `["entries", "notes"]` | What marks a day of the small month: its entries, its daily note |
+| `ui.inspector.sections` | list among `"state"`, `"priority"`, `"tags"`, `"dates"`, `"properties"`, `"clock"`, `"links"`, `"log"`, `"place"` and `"source"`, `["state", "priority", "tags", "dates", "properties", "clock", "links", "log", "place", "source"]` | The parts of the inspector under the title of the entry, in this order. A command that needs one that is left out, such as Set State, brings it back for the entry |
 | `ui.inspector.show_source` | true or false, `false` | Open the source of the entry in the inspector without a click |
 | `ui.outline.show_text` | true or false, `false` | Show the first lines of the text under each entry of an outline. The command that shows and hides them applies until orgami is closed |
 | `ui.outline.body_lines` | whole number from 1 to 20, `3` | How many lines of the text there are at most |
@@ -634,39 +645,8 @@ Without a rule there are none.
 | `ui.page.facts` | list among `"state"`, `"priority"`, `"tags"` and `"dates"`, `["state", "priority", "tags", "dates"]` | What a page says of an entry with its title. One that is left out is not shown; their order does not change |
 | `ui.page.keep_line_breaks` | true or false, `false` | End the lines of a paragraph where they end in the file. Without it a paragraph goes on to the edge of the page |
 | `ui.page.text_width` | whole number from 0 to 200, `0` | How wide the text of a page is at most, in the middle, in ems: the size of its letters. `0`: all the width |
-| `ui.journal.parts` | list among `"schedule"` and `"to-do"`, each at most once and at least one; `["schedule", "to-do"]` | What a day of the Journal lists, in this order: what has a time with the events of the calendar, and the other entries. One that is left out is not shown |
+| `ui.journal.parts` | list among `"schedule"` and `"to-do"`, each at most once and at least one, `["schedule", "to-do"]` | What a day of the Journal lists, in this order: what has a time with the events of the calendar, and the other entries. One that is left out is not shown |
 | `ui.journal.line_detail` | `"place"`, `"category"` or `"none"`, `"place"` | What is under the title of a line that has a time: the heading above the entry, or its category if there is none; always the category; or nothing |
-| `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
-| `editor.inline_images` | `"file"`, `"always"` or `"never"`, `"file"` | Whether the note editor shows the images that a text links to when it opens. `"file"`: as the line `#+STARTUP:` of the file says, with `inlineimages` or `noinlineimages`; hidden without one |
-| `editor.wrap` | true or false, `true` | Continue long lines below. Without it the text scrolls sideways |
-| `editor.save_on_focus_loss` | true or false, `true` | Save what is typed when another window takes the keyboard. Without it only Save, and leaving the note, do |
-| `editor.image_width` | whole number from 0 to 4000, `0` | The width of the images that the text gives none, never more than that of the text. `0`: their own |
-| `editor.fold_drawers` | true or false, `true` | Fold the drawers, those of the properties included, when a text is opened |
-| `editor.fold_blocks` | true or false, `false` | Fold the blocks `#+begin_…` when a text is opened |
-| `editor.continue_lists` | true or false, `true` | Enter begins the next item in a list. Without it Enter only begins a line there; in a table it goes to the next row in any case |
-| `editor.tab_indents_lists` | true or false, `true` | Tab and Shift-Tab move an item of a list, with those below it. Without it Tab writes what `editor.tab_writes` says there; in a table it goes to the next cell in any case |
-| `editor.return_follows_link` | true or false, `false` | Enter on a link goes where it leads, but in a table. In the Vim keys, while text is typed |
-| `editor.click_follows_link` | true or false, `false` | A click on a link goes where it leads. Without it, a click with Cmd (Ctrl on Windows and Linux) does |
-| `editor.click_checks_boxes` | true or false, `true` | A click on the box of an item checks it, or empties it |
-| `editor.paste_address_as_link` | true or false, `true` | An address of the web that is pasted over words makes them a link. Without it, it takes their place |
-| `editor.tab_writes` | `"tab"` or `"spaces"`, `"tab"` | What the key Tab writes where it does nothing else: a tab, or spaces up to the next multiple of eight columns |
-| `editor.caret_blink` | true or false, `true` | Let the caret blink. It never does where the system asks for less motion |
-| `editor.caret` | `"bar"` or `"block"`, `"bar"` | The shape of the caret. The Vim keys keep that of their modes |
-| `editor.highlight_code` | true or false, `true` | Colour the code in the blocks `#+begin_src` |
-| `editor.fade_done_headlines` | true or false, `true` | Show the headings of finished tasks fainter |
-| `editor.level_colors` | true or false, `true` | Give each level of headings its colour |
-| `editor.search_case` | `"smart"`, `"ignore"` or `"exact"`, `"smart"` | Whether capital letters count in the searches of the Emacs and Vim keys. `"smart"`: only if what is searched has one |
-| `editor.kills_to_clipboard` | true or false, `true` | What the Emacs and Vim keys cut or copy goes on the clipboard too, and they paste what is there. Without it the two are apart |
-| `editor.text_width` | whole number from 0 to 400, `0` | How many characters wide the text is at most, in the middle of the note editor. `0`: all the width. The file is not changed. Without `editor.wrap` it has no effect |
-| `editor.highlight_current_line` | true or false, `false` | Give the line of the caret another background, while the editor has the keyboard and nothing is selected |
-| `editor.line_numbers` | `"off"`, `"absolute"` or `"relative"`, `"off"` | Number the lines in the margin, as they are numbered in the file, also where only an entry of it is shown. `"relative"`: how far each line is from that of the caret, which shows its own number |
-| `editor.auto_pair` | true or false, `false` | An opening `(`, `[`, `{` or `"` brings the closing one, or goes around what is selected; the closing one that is typed is then passed over, and Backspace between the two deletes both. Nothing is added before a letter, a digit or the same character, nor for `"` after a letter or a digit or to end a quotation. In the Vim keys, while text is typed |
-| `editor.hide_leading_stars` | true or false, `false` | Show only the last star of a heading. The others keep their place in the text |
-| `editor.enter_on_empty_item` | `"newline"` or `"end-list"`, `"newline"` | What Enter does in an item of a list without text. `"end-list"`: it goes out one level, and at the first level it goes and the list ends. Without `editor.continue_lists` it has no effect |
-| `editor.autosave_seconds` | whole number from 0 to 600, `0` | Save a note this many seconds after the last change. `0`: only when the note or the window is left, or with Save |
-| `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
-| `diagnostics.off` | list of kinds, `[]` | The kinds of notices that are not looked for: `"setup-file-ignored"`, `"probable-keyword"`, `"invalid-property"`, `"duplicate-id"`, `"unknown-tag"`, `"planning-in-body"`, `"planning-letter-case"`, `"priority-letter-case"`, `"day-name-mismatch"`, `"diary-expression"`, `"unreadable-habit"`, `"tag-expression"`, `"group-contains-itself"`. The problems of the preferences, and what orgami refused, always show |
-| `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
 
 A font that this computer does not have, or that orgami cannot draw, gives a warning, and the built-in one is
 used in its place. The case of its name does not matter. Your own style sheet is read after these fonts and has
@@ -792,10 +772,52 @@ check that in a palette of yours.
 | `-og-habit-overdue-pale` |  |
 | `-og-base` | What the parts without a colour of their own are derived from, such as scroll bars |
 
+## Note editor: `editor`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `editor.keymap` | `"macos"`, `"emacs"` or `"vim"`, `"macos"` | The keys of the note editor: see [Keyboard](keyboard.md#the-note-editor) |
+| `editor.inline_images` | `"file"`, `"always"` or `"never"`, `"file"` | Whether the note editor shows the images that a text links to when it opens. `"file"`: as the line `#+STARTUP:` of the file says, with `inlineimages` or `noinlineimages`; hidden without one |
+| `editor.wrap` | true or false, `true` | Continue long lines below. Without it the text scrolls sideways |
+| `editor.save_on_focus_loss` | true or false, `true` | Save what is typed when another window takes the keyboard. Without it only Save, and leaving the note, do |
+| `editor.image_width` | whole number from 0 to 4000, `0` | The width of the images that the text gives none, never more than that of the text. `0`: their own |
+| `editor.fold_drawers` | true or false, `true` | Fold the drawers, those of the properties included, when a text is opened |
+| `editor.fold_blocks` | true or false, `false` | Fold the blocks `#+begin_…` when a text is opened |
+| `editor.continue_lists` | true or false, `true` | Enter begins the next item in a list. Without it Enter only begins a line there; in a table it goes to the next row in any case |
+| `editor.tab_indents_lists` | true or false, `true` | Tab and Shift-Tab move an item of a list, with those below it. Without it Tab writes what `editor.tab_writes` says there; in a table it goes to the next cell in any case |
+| `editor.return_follows_link` | true or false, `false` | Enter on a link goes where it leads, but in a table. In the Vim keys, while text is typed |
+| `editor.click_follows_link` | true or false, `false` | A click on a link goes where it leads. Without it, a click with Cmd (Ctrl on Windows and Linux) does |
+| `editor.click_checks_boxes` | true or false, `true` | A click on the box of an item checks it, or empties it |
+| `editor.paste_address_as_link` | true or false, `true` | An address of the web that is pasted over words makes them a link. Without it, it takes their place |
+| `editor.tab_writes` | `"tab"` or `"spaces"`, `"tab"` | What the key Tab writes where it does nothing else: a tab, or spaces up to the next multiple of eight columns |
+| `editor.caret_blink` | true or false, `true` | Let the caret blink. It never does where the system asks for less motion |
+| `editor.caret` | `"bar"` or `"block"`, `"bar"` | The shape of the caret. The Vim keys keep that of their modes |
+| `editor.highlight_code` | true or false, `true` | Colour the code in the blocks `#+begin_src` |
+| `editor.fade_done_headlines` | true or false, `true` | Show the headings of finished tasks fainter |
+| `editor.level_colors` | true or false, `true` | Give each level of headings its colour |
+| `editor.search_case` | `"smart"`, `"ignore"` or `"exact"`, `"smart"` | Whether capital letters count in the searches of the Emacs and Vim keys. `"smart"`: only if what is searched has one |
+| `editor.kills_to_clipboard` | true or false, `true` | What the Emacs and Vim keys cut or copy goes on the clipboard too, and they paste what is there. Without it the two are apart |
+| `editor.text_width` | whole number from 0 to 400, `0` | How many characters wide the text is at most, in the middle of the note editor. `0`: all the width. The file is not changed. Without `editor.wrap` it has no effect |
+| `editor.highlight_current_line` | true or false, `false` | Give the line of the caret another background, while the editor has the keyboard and nothing is selected |
+| `editor.line_numbers` | `"off"`, `"absolute"` or `"relative"`, `"off"` | Number the lines in the margin, as they are numbered in the file, also where only an entry of it is shown. `"relative"`: how far each line is from that of the caret, which shows its own number |
+| `editor.auto_pair` | true or false, `false` | An opening `(`, `[`, `{` or `"` brings the closing one, or goes around what is selected; the closing one that is typed is then passed over, and Backspace between the two deletes both. Nothing is added before a letter, a digit or the same character, nor for `"` after a letter or a digit or to end a quotation. In the Vim keys, while text is typed |
+| `editor.hide_leading_stars` | true or false, `false` | Show only the last star of a heading. The others keep their place in the text |
+| `editor.enter_on_empty_item` | `"newline"` or `"end-list"`, `"newline"` | What Enter does in an item of a list without text. `"end-list"`: it goes out one level, and at the first level it goes and the list ends. Without `editor.continue_lists` it has no effect |
+| `editor.autosave_seconds` | whole number from 0 to 600, `0` | Save a note this many seconds after the last change. `0`: only when the note or the window is left, or with Save |
+
+## Notices and shortcuts: `diagnostics`, `shortcuts`
+
+| Key | Type and default | Effect |
+|---|---|---|
+| `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
+| `diagnostics.off` | list of kinds, `[]` | The kinds of notices that are not looked for: `"setup-file-ignored"`, `"probable-keyword"`, `"invalid-property"`, `"duplicate-id"`, `"unknown-tag"`, `"planning-in-body"`, `"planning-letter-case"`, `"priority-letter-case"`, `"day-name-mismatch"`, `"diary-expression"`, `"unreadable-habit"`, `"tag-expression"`, `"group-contains-itself"`. The problems of the preferences, and what orgami refused, always show |
+| `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
+
 ## The Org variables they stand for
 
-If you have set one of these variables in Emacs, give the same value to the key. Otherwise Emacs
-and orgami write the same change in two different ways.
+If you have set one of these variables in Emacs, give the same value to the key. Otherwise the two may write
+the same change in two different ways, or show the same file differently. The search of the window finds a
+setting by the name of its variable too.
 
 | Org variable | Key |
 |---|---|
@@ -826,12 +848,12 @@ and orgami write the same change in two different ways.
 | `org-checkbox-hierarchical-statistics` | `checkboxes.hierarchical` |
 | `org-property-format` | `format.property_format` |
 | `org-adapt-indentation` | `format.adapt_indentation` |
-| `org-blank-before-new-entry` | `format.blank_before_new_entry`, for headings |
+| `org-blank-before-new-entry` | `format.blank_before_new_entry`, one value for headings and for items of lists |
 | `org-list-indent-offset` | `format.list_indent_offset` |
 | `org-duration-format` | `format.duration_display`: `"h:mm"` is `h:mm`, `"d h:mm"` is `(("d") (special . h:mm))`, `"decimal"` is `(("h") (special . 2))`. For what is shown only |
 | `org-duration-units` | `durations.hours_per_day` for `d`, `durations.days_per_week` for `w` |
 | `org-id-link-to-org-use-id` | `ids.link_with_id` |
-| `org-startup-folded` | `startup.folded` |
+| `org-startup-folded` | `startup.folded`; `ui.page.sections`, which has the pages follow it if it is `"startup"` |
 | `org-global-properties`, `org-use-property-inheritance` | `property`, one by one |
 | `org-deadline-warning-days` | `agenda.deadline_warning_days` |
 | `org-agenda-skip-scheduled-if-done`, `org-agenda-skip-deadline-if-done`, `org-agenda-skip-timestamp-if-done` | `agenda.skip_scheduled_if_done`, `agenda.skip_deadline_if_done`, `agenda.skip_timestamp_if_done` |
@@ -846,6 +868,7 @@ and orgami write the same change in two different ways.
 | `calendar-holidays` | `agenda.holiday`, one by one: none of the lists of Emacs is built in |
 | `org-agenda-dim-blocked-tasks` | `agenda.dim_blocked`; `invisible` is `"hide"` |
 | `org-agenda-start-on-weekday` | `agenda.week_start` |
+| `org-agenda-weekend-days` | `calendar.weekend_days`; for the calendar, whose days it can tint or leave out |
 | `org-agenda-timegrid-use-ampm` | `dates.clock`, for what orgami shows everywhere |
 | `org-read-date-prefer-future` | `dates.prefer_future`; its value `time` has no equivalent |
 | `org-agenda-span` | `agenda.default_span`, for the first start of the calendar only |
@@ -880,6 +903,51 @@ and orgami write the same change in two different ways.
 | `org-fontify-done-headline` | `editor.fade_done_headlines` |
 | `org-hide-leading-stars` | `editor.hide_leading_stars` |
 | `org-link-file-path-type` | `links.file_paths`; `adaptive`, the default of Org, has no value here |
+| `org-roam-directory`, `org-roam-dailies-directory` | `notes.roots`, `notes.daily.directory`: see [Notes that Emacs makes too](emacs.md#notes-that-emacs-makes-too) |
+
+These are variables and modes of Emacs itself, for what the note editor does. Their values are not written in
+your files, but for `indent-tabs-mode`.
+
+| Emacs variable or mode | Key |
+|---|---|
+| `truncate-lines` | `editor.wrap`, the other way round |
+| `line-spacing` | `ui.fonts.editor_line_spacing`, compared with the size of the text |
+| `cursor-type`, `blink-cursor-mode` | `editor.caret`, `editor.caret_blink` |
+| `display-line-numbers`, `hl-line-mode` | `editor.line_numbers`, `editor.highlight_current_line` |
+| `indent-tabs-mode` | `editor.tab_writes` |
+| `electric-pair-mode` | `editor.auto_pair` |
+| `case-fold-search` | `editor.search_case` |
+| `select-enable-clipboard` | `editor.kills_to_clipboard` |
+
+## Where orgami differs from Org
+
+These keys have a default that is not that of Org, or do not do all that the variable does.
+
+| Setting | In Org | In orgami |
+|---|---|---|
+| `links.file_paths` | `adaptive`: relative for a file in the folder of the link or below it, whole for the others | Relative for all, or whole for all. Emacs follows both |
+| `format.duration_display` | `1d 2:05`: hours are turned into days | `26:05`. `"d h:mm"` shows what Org does. Only totals follow the key: a cell of a list keeps `h:mm` |
+| `lists.tags` | The agenda shows inherited tags too | Only those written on the entry. `"all"` shows the others |
+| `lists.default_sort` | Each kind of list has an order of its own, by priority and other things | The entries are in the order of the files, as long as neither the view nor this key says otherwise |
+| `ical.scheduled_prefix`, `ical.deadline_prefix` | `S: ` and `DL: ` | None |
+| `ical.categories` | The tags of the title, then the category | The tags, inherited ones included |
+| `editor.click_follows_link` | A short click follows a link | A click puts the caret there, and `Cmd` with a click follows. If the key is on, there is no delay |
+| `editor.auto_pair` | `electric-pair-mode` has rules of its own, which can be changed | Nothing is added before a letter, a digit or the same character. `[[` is closed too, for links; the marks of Org, such as `*` and `=`, are not |
+
+**The agenda, the export and the reminders.** The keys of `agenda` that stand for a variable are for the lists
+of days and the calendar. The two others follow `skip_scheduled_if_done` and its two neighbours, and
+`diary_date_style`, but not all the rest:
+
+- **Export Calendar** reads none of `scheduled_past_days`, `deadline_past_days`, `future_repeats`,
+  `skip_scheduled_if_deadline_is_shown`, `skip_deadline_warning_if_scheduled`, `untimed_last`,
+  `time_in_headline` and `agenda.habit.past_days`, as the export of Org reads none of these variables.
+- **The reminders** follow, of these, `scheduled_past_days`, `agenda.habit.past_days` and `time_in_headline`. They
+  keep every repeat, and both the scheduled date and the deadline of a task, so that none is missed.
+- In the calendar, a deadline that is only announced hides no scheduled date: the calendar shows no
+  announcements. The lists of days do as Org does.
+
+What the commands write in unusual texts is in
+[Living with Emacs](emacs.md#where-orgami-does-something-else).
 
 ## The Org variables left at their default
 
@@ -895,5 +963,4 @@ command gives another text there and here.
 | `org-id-method` | IDs are UUIDs |
 | `org-odd-levels-only` | Every level is used |
 | `org-datetree-add-timestamp` | The headings of a date tree have no timestamp |
-| `org-scheduled-past-days`, `org-deadline-past-days` | An open task that is late stays in the agenda for 10,000 days |
 | `org-extend-today-until` | A day ends at midnight |
