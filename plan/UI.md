@@ -184,7 +184,10 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   installed of a short list, else the face of the system), larger titles, the palette
   garnet: a cream window, ink that is nearly black, one accent (garnet) for what is
   current, selected or to click; thin lines, no boxes. Dark appearance: the same accent
-  made lighter on a warm near-black.
+  made lighter on a warm near-black. The list of faces is Charter, Iowan Old Style, PT
+  Serif, Georgia, Cambria, Noto Serif, DejaVu Serif, Liberation Serif; a face is measured
+  before it is used, because JavaFX gives some faces a line that is not theirs, and the
+  user's stylesheet keeps the last word.
 
 **Journal** (the home page; the first drawing):
 
@@ -257,7 +260,9 @@ Week                                               Month
   time is a small bar at the start of its line, a deadline has the sign of a deadline.
   Today's line is tinted; the line of now crosses all the lines with its time above. A bar
   is selected by a click or the arrows, moved and resized by the pointer and by the keys
-  of the time grid, with the same steps, the same writes and the same refusals (M6). Zoom
+  of the time grid, with the same steps, the same writes and the same refusals (M6); the
+  keys are turned as the drawing is: Left and Right walk the bars of a day, Up and Down
+  change the day, Alt with Left and Right moves in time, Alt with Up and Down by a day. Zoom
   of the hours with `+`, `-`, `0` and with the buttons at the right of the bottom line.
 - **The panel under the week** (its height is the user's): for the selected entry, its
   title, its time, and its text as a page with the pencil; the boxes and child tasks of
@@ -268,6 +273,9 @@ Week                                               Month
   under its week, with a mark that points to the day: the lines of the day with their
   time, the note of the day with its pencil and its boxes, the pages linked from the day's
   entries and note; a cross, Escape or the day again closes it. One day is open at most.
+  The band takes 45 % of the height of the weeks at most and scrolls; Enter opens the day
+  of the cursor, Enter again goes to its entries, Tab goes into the band, Escape comes
+  back, then closes.
 
 **Wiki**: the notes as pages. Left column: a field that filters by name, then Pinned,
 Recent and the notes in their folders (the model of the sidebar). Right: the page of the
@@ -707,6 +715,8 @@ As built in the second wave (DEC-040, DEC-041):
 |---|---|
 | `TimeGridView` | Day and week grids, drag and resize, overlap layout |
 | `MonthGridView`, `YearView` | Month and year |
+| `WeekLineView` | The week by lines of the journal layout: the model, moves and writes of `TimeGridView` (M12-T03) |
+| `PageView` | An entry or a file as a page to read; asks for a box, a link, the editor, and writes nothing itself (M12-T02) |
 | `MiniMonth` | Sidebar navigation |
 | `AgendaListView` | Virtualised grouped list |
 | `OutlineView` | Virtualised foldable tree |
@@ -889,6 +899,12 @@ is composed these commands do nothing.
   capture sheet and the clocks. The style classes of Org text are the constants of
   `OrgStyles` (`org-*`) and `code-keyword`, `code-string`, `code-comment`, `code-number`.
   `-og-block` is the translucent background of blocks.
+- As built (M12-T01 to T04): the journal layout has `theme/journal.css`, read last and
+  scoped to its window; the page and the week by lines have `theme/page.css` and
+  `theme/weekline.css`; a palette is a file of `theme/palettes/` that gives the tokens
+  their values for both appearances. Two tokens were added: `-og-base`, the colour from
+  which Modena derives its controls, and `-og-focus-on-accent`, the ring of the focus on
+  something filled with the accent.
 
 ## 10. States to design explicitly
 
