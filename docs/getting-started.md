@@ -42,7 +42,8 @@ The dry run is about your Org files. The preferences are still written. Undo, Sy
 and Export Report refuse to run.
 
 When you trust what you see, uncheck the dry run. It takes effect at once. Then read
-[Using the window](using.md) for what each part of it does.
+[Using the window](using.md) for what each part of it does, beginning with its three tabs: Journal, Agenda and
+Wiki.
 
 ## What is never done without being asked
 
@@ -70,7 +71,7 @@ Everything is in one folder:
 | `backups/` | Copies of your files as they were before each change |
 | `journal/` | What was changed, with the text of the changes |
 | `trash/` | The files that you moved to the trash, whole |
-| `state.toml` | The size of the window, and what was shown last |
+| `state.toml` | The size of the window and of its parts, the zoom of the calendar, and what was shown last. It can be deleted: the window is then as at first |
 | `places.toml` | The files that you pinned, and those that you opened last |
 | `logs/` | What the application did, without any text of your files |
 

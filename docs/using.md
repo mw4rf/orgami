@@ -4,6 +4,156 @@ This page goes through the window part by part. All commands are in the menus an
 Palette (`Cmd-K`), which also says why a command is not available. Their shortcuts are in
 [Keyboard](keyboard.md).
 
+## The Journal layout
+
+This is how the window is at first: one page at a time, under a bar with three tabs. Four other arrangements
+are in [Layouts](#layouts).
+
+- **The tabs** are **Journal**, **Agenda** and **Wiki**. The window opens on the Journal of today.
+- **At the right of the bar** are the search (`Cmd-F`), **Capture** for a new entry (`Cmd-N`), and a button
+  that opens [the sidebar](#the-sidebar) from the right, over the page. The sidebar has your views, your
+  files, the categories and the tags. A view or a file that you choose there takes the place of the page.
+- **The line at the bottom** says which file the page shows, and whether its text is saved.
+- **The inspector** opens over the page with `Cmd-Alt-I`.
+
+### Journal
+
+At the top is the week. A click chooses a day; the day that is shown is filled, and today is marked.
+**Previous** and **Next** go by a week, **Go to Today** comes back.
+
+Under it, at the left, are the lines of the day: first what has a time, in the order of the day, then **To
+do**, with the tasks that have no time, those that are late and the deadlines that come near. On today, a
+line marks the time that it is now. Under the title of an entry stands the heading that it is in, or its
+category. A click on the mark of a task marks it done, or opens it again. An entry that is no task has a dot
+instead.
+
+At the right is a page. Select a line and it shows the text of that entry, and under **Links to here** what
+links to it. With no line selected it shows the note of the day, or offers to create it. Looking at a day
+makes nothing. In a narrow window the page is under the lines.
+
+### Reading and editing a page
+
+A page shows your Org text as something to read: headings that fold, paragraphs, lists, boxes and links,
+with the dates in words. Drawers are left out, and tables and code are shown as they are written.
+
+- **A box** is checked by a click, and a **link** followed. A link to a note opens it in the Wiki, and a
+  link to an entry goes to the outline of its file.
+- **The pencil**, a double click, or Enter puts the [note editor](#the-note-editor) in the place of the
+  page, with the Org text itself. **Close** or Escape saves and shows the page again.
+- A page is not a second editor. All that you type, you type in the Org text, and orgami changes no line
+  that you did not touch.
+- The page of a file that cannot be written has no pencil, and its boxes cannot be checked.
+
+### Agenda
+
+The calendar, by day, week or month: choose at the top. The other views are in the View menu, and all that
+[The calendar](#the-calendar) says holds here.
+
+**The week** has a line for each day, and the hours go from left to right. Drag an entry to another hour or
+another day, or drag its end. The buttons in the line at the bottom, or `+`, `-` and `0`, change the size of
+the hours in the week and in the day.
+
+**The panel** under the week and the day shows the text of the entry that is selected, its tasks, and the
+pages that it links to and that link to it. With nothing selected, it is about the note of the day. A task
+can be checked there, and the text edited with the pencil. Drag the upper edge of the panel to change its
+height, which is remembered.
+
+**The month** opens a day in place: click the day, and its entries, its note and the linked pages appear
+under its week. One day is open at a time. The cross, Escape, or the day again closes it. A click on an
+entry of the open day goes to the Journal on that day.
+
+### Wiki
+
+Your notes at the left, and the page of one at the right, with what links to it and what [mentions](#links)
+it. In a narrow window the page is under the notes.
+
+- **Find a note** keeps the notes with that name, or whose file has it. Under it are the notes that you
+  pinned, those that you read last, and all of them in their folders.
+- The Wiki opens on the page that you read last.
+- A link to a note stays in the Wiki. **Previous** and **Next** go back and forth through the notes that you
+  have read.
+- **New Note…** and **Map of the Links** are above the page. The menu of a line has the [commands for
+  files](#files-and-folders).
+
+What is a note is said in [Notes and the note of the day](#notes-and-the-note-of-the-day).
+
+### Search
+
+`Cmd-F` opens a page with a field. It takes words and [filters](configuration.md#queries). Two short ways of
+writing are read as filters too: a tag as Org writes it, `:garden:`, and a period in words, such as `today`,
+`next week` or `last month`, in the language of the interface or in English. Put them between quotes to
+search for the words. A filter that is understood is marked in the field.
+
+The results are in the order of the days, then come those without a date, then the notes. **All**,
+**Agenda**, **Tasks**, **Notes** and **Links** choose which are listed. Beside them is the text of the
+result that is selected, with its links.
+
+- **Enter** opens the result: an entry with a date in the Journal on its day, a note in the Wiki, another
+  entry in the outline of its file.
+- **Escape** empties the field, then goes back to where you were.
+- **Save the View…** keeps the search as a view of the sidebar.
+- Archives and commented entries are not found, and neither are the files and the entries of the areas with
+  `agenda = false`. The Wiki and `Cmd-P` find these files by their name.
+
+## Layouts
+
+A layout says how the window is arranged. The lists, the calendar, the note editor and the sheets are the
+same in each, and so is what the commands do to your files. The tabs and their pages are in the Journal
+layout only.
+
+| Layout | For | What you see |
+|---|---|---|
+| **Journal** | Writing day by day | One page at a time under three tabs: see [The Journal layout](#the-journal-layout). The layout at first |
+| **Three Panes** | Everything at hand | The sidebar, the page and the inspector side by side |
+| **Focus** | Reading and writing | One column in the middle of the window. A calendar with hours or weeks takes the whole width |
+| **Planner** | Planning a day | The calendar, and beside it the open tasks that have no date yet, to be dragged onto it |
+| **Strip** | orgami beside another application | A narrow window at the edge of the screen |
+
+Choose one in **View > Layout**, in the Command Palette (type `layout`), or in **Preferences… > Interface**.
+The window changes at once and stays on the page that it shows, and the next start has the same layout. The
+preference is [`ui.layout`](configuration.md).
+
+**Drawers.** In Journal, Focus, Planner and Strip, the sidebar and the inspector are not beside the page but
+over it, when you ask for them. **View > Show or Hide Sidebar** (`Cmd-Alt-S`) and **Show or Hide Inspector**
+(`Cmd-Alt-I`) open them, and so do the two buttons at the ends of the header. The Journal layout has the
+button of the sidebar only, at the right of its bar. One is open at a time. Escape, a click beside the
+drawer, or the same button closes it, and the keyboard is back where it was. Choosing something in the
+sidebar closes it too. The inspector stays open while you change an entry. In the strip a drawer takes the
+whole width of the window.
+
+**Focus** has no choice of views in the header. The View menu, the shortcuts and the palette have them.
+
+**Planner** starts with today by day, whatever was shown last. When you choose it in a window that is
+open, it goes to the calendar, on the date you are on. The tasks beside the calendar are always there, in
+the days, the week and the month. The menu above them chooses another view. Drag a task onto an hour to
+plan it. The header offers the day, the week and the month; the other views are in the View menu.
+
+**Strip** puts the window against the right edge of the screen, as high as the screen. With
+`ui.strip.side` it is the left edge, and with `ui.strip.on_top` the window stays above the others. Move it
+or change its size: it is found again there. The place and the size of the wide window are kept apart, and
+come back with the other layouts. A narrow window has no room for some things. Three days, the week, the
+month, the year, the entries beside the calendar and the full screen are refused there, and the palette
+says "Not in the Strip layout". The day and the list by day remain.
+
+**When there is little room.** In a narrow page, the list of a day goes under the note of the day instead
+of beside it. In the header, the search field becomes shorter first, then the choice of views goes. The
+title is cut last.
+
+**Widths.** Drag the edge of the list beside the calendar, or of the list beside the note of a day. Its
+width is remembered.
+
+**From a source checkout**, `./og run --layout NAME` starts in a layout whatever the preferences say, with one of
+the names of `ui.layout`. The choice of another one is then refused until the next start.
+
+## Colours
+
+Five sets of colours, called palettes, come with orgami: **Garnet**, **Slate**, **Azure**, **Lime** and
+**Violet**. Choose one under **Colours** in **Preferences… > Interface**. **Of the layout**, the choice at
+first, is Garnet in the Journal layout and Slate in the others. Each palette goes with every layout, and has a
+light and a dark appearance.
+
+You can add one of your own: see [A palette of yours](configuration.md#a-palette-of-yours).
+
 ## Lists, files and the inspector
 
 - **The sidebar** has your views, what you pinned and opened last, your files, your notes, the
@@ -11,7 +161,7 @@ Palette (`Cmd-K`), which also says why a command is not available. Their shortcu
 - **A list** shows entries. Click an entry to see it in the inspector, on the other side.
 - **A file** is shown as an outline that you can fold and [filter](#filter-an-outline).
 - **Search** (`Cmd-F`) takes words and [filters](configuration.md#queries). A search can be saved as a
-  view.
+  view. In the Journal layout it is [a page](#search); in the others the results are a list.
 - **The Command Palette** (`Cmd-K`) also goes to a view, a file or an entry by its name: see
   [Going somewhere by its name](#going-somewhere-by-its-name).
 - **The inspector** changes the state, the priority, the tags, the dates and the properties. It also
@@ -63,51 +213,6 @@ started. `Cmd-K` has them after the commands and the views.
 At most 20 files and 20 entries are listed, with the number of the others: type more letters to find those. As
 in the search, archived entries, commented ones and archive files are left out, and so are the entries of
 the areas with `agenda = false`. The files of these areas are found.
-
-## Layouts
-
-A layout says how the window is arranged. It moves things and takes nothing away: the lists, the
-calendar, the note editor and the sheets are the same in each.
-
-| Layout | For | What you see |
-|---|---|---|
-| **Journal** | Writing day by day | One page at a time under three tabs: the journal, the agenda and the wiki. The layout at first |
-| **Three Panes** | Everything at hand | The sidebar, the page and the inspector side by side |
-| **Focus** | Reading and writing | One column in the middle of the window. A calendar with hours or weeks takes the whole width |
-| **Planner** | Planning a day | The calendar, and beside it the open tasks that have no date yet, to be dragged onto it |
-| **Strip** | orgami beside another application | A narrow window at the edge of the screen |
-
-Choose one in **View > Layout**, in the Command Palette (type `layout`), or in **Preferences… >
-Interface**. The window changes at once and stays on the page that it shows, and the next start has the
-same layout. The preference is [`ui.layout`](configuration.md).
-
-**Drawers.** In Journal, Focus, Planner and Strip, the sidebar and the inspector are not beside the page but over
-it, when you ask for them. The two buttons at the ends of the header open them, and so do
-**View > Show or Hide Sidebar** (`Cmd-Alt-S`) and **Show or Hide Inspector** (`Cmd-Alt-I`). One is open at
-a time. Escape, a click beside the drawer, or the same button closes it, and the keyboard is back where
-it was. Choosing something in the sidebar closes it too. The inspector stays open while you change an
-entry. In the strip a drawer takes the whole width of the window.
-
-**Focus** has no choice of views in the header. The View menu, the shortcuts and the palette have them.
-
-**Planner** starts with today by day, whatever was shown last. When you choose it in a window that is
-open, it goes to the calendar, on the date you are on. The tasks beside the calendar are always there, in
-the days, the week and the month. The menu above them chooses another view. Drag a task onto an hour to
-plan it. The header offers the day, the week and the month; the other views are in the View menu.
-
-**Strip** puts the window against the right edge of the screen, as high as the screen. With
-`ui.strip.side` it is the left edge, and with `ui.strip.on_top` the window stays above the others. Move it
-or change its size: it is found again there. The place and the size of the wide window are kept apart, and
-come back with the other layouts. A narrow window has no room for some things. Three days, the week, the
-month, the year, the entries beside the calendar and the full screen are refused there, and the palette
-says "Not in the Strip layout". The day and the list by day remain.
-
-**When there is little room.** In a narrow page, the list of a day goes under the note of the day instead
-of beside it. In the header, the search field becomes shorter first, then the choice of views goes. The
-title is cut last.
-
-**Widths.** Drag the edge of the list beside the calendar, or of the list beside the note of a day. Its
-width is remembered.
 
 ### Filter an outline
 
@@ -235,7 +340,7 @@ stay as they are, and so does one that is scheduled over several days.
 | Command | Shows |
 |---|---|
 | Show Day, Show Three Days, Show Week | The hours, and above them the deadlines and what has no time |
-| Show Month | Six weeks |
+| Show Month | Six weeks. In the Journal layout, a click opens a day in place |
 | Show Year | Twelve months, darker where there is more. A click opens the day |
 | Show List | A continuous list, day by day |
 
@@ -259,12 +364,13 @@ finished, on the day it was closed.
 A dot in the small month marks each day that has something in the calendar. The dots follow the filter of
 the sidebar and the closed entries. A turned corner marks each day that has a note.
 
-Except in the year, the line above the calendar is the note of the day you are on: its first words, and a
+In the layouts other than Journal, except in the year, the line above the calendar is the note of the day you are on: its first words, and a
 button that opens it or makes it. If you have notes of periods, the line also has a link to the note of the
 week, in the month to that of the month, and in the year to that of the year. The day has all three when
 there is room. Closing a note goes back to the calendar.
 
-The next start shows the last view again.
+The next start shows the last view again. In the Journal layout the window opens on the Journal of today, and
+the tab Agenda has the view that you used last. Planner starts with today by day.
 
 ### Habits
 
@@ -404,9 +510,9 @@ follows the link at the caret.
 
 With `ids.link_with_id = true`, a link uses the ID of the entry, and the entry gets one if it has none.
 Without it, orgami uses the title, as Org does. The inspector lists the places that link to the selected
-entry, or to the file.
+entry, or to the file. A page of the Journal and of the Wiki has them under **Links to here**.
 
-**Mentions.** Below them, it lists the places that name the entry or the file without a link: whole words,
+**Mentions.** Below them, the inspector and the Wiki list the places that name the entry or the file without a link: whole words,
 whatever their letter case, of at least three letters or digits. Words in a formula, in code or in a citation
 are left out, as a link would break them. **Link** makes a link of the words. 20 places are shown, and the
 count stops at 1,000. Where no link can be made, as in the log of an entry or in a file that cannot be
@@ -425,11 +531,12 @@ note its folder, its name and its first lines. **Link to a Note…** puts a link
 can make the note. No existing file is ever replaced.
 
 **View > Show Note of the Day** (`Cmd-6`), or **Note** above the calendar, shows the note of one day with the
-agenda of that day beside it. Write in it at once: if the day has no note, orgami makes it as soon as you
+agenda of that day beside it. In the Journal layout this is the tab [Journal](#journal), where the note is read as a page
+and edited with the pencil. In the others, write in it at once: if the day has no note, orgami makes it as soon as you
 type, or with **Create the Note**. Looking at a day makes nothing.
 
 - **Previous**, **Next** and **Go to Today** go from day to day, and a click in the small month goes to that
-  day. What you typed is saved first. If it cannot be saved, orgami asks and stays.
+  day. In the Journal, Previous and Next go by a week. What you typed is saved first. If it cannot be saved, orgami asks and stays.
 - **Control-Tab** leaves the text for the agenda. What you select there is in the inspector, and
   the commands are then for that entry.
 - Drag the line between the two, or use the arrow keys on it, to change their widths. The agenda has no

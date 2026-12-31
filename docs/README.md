@@ -23,7 +23,7 @@ these pages use the English names. Pictures are to come.
 |---|---|
 | [Getting started](getting-started.md) | The first start, step by step, and how to go back |
 | [Installing on Windows and Linux](installing.md) | What to unpack and what to start |
-| [Using the window](using.md) | Lists, sidebar, files, tags, calendar, note editor, links, notes, reports, reminders |
+| [Using the window](using.md) | Journal, agenda, wiki, search, layouts, colours, sidebar, files, tags, calendar, note editor, links, notes, reports, reminders |
 | [Configuration](configuration.md) | Every key of the preferences, and the Org variables they stand for |
 | [Adapting orgami](adapting.md) | One complete example, from a way of working to the preferences |
 | [Living with Emacs](emacs.md) | Emacs and orgami on the same files, and where the two differ |
