@@ -8,15 +8,12 @@ import java.util.OptionalInt;
 import java.util.function.Supplier;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
-import orgami.app.controls.MessagePane;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
-import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
@@ -119,6 +116,7 @@ public final class JournalPage extends Region implements PaneHost {
   private final DayColumn column;
   private final Region line = new Region();
   private final PagePane pane;
+  private final DayNoteText note;
 
   /** For the size of the text. */
   private final Text unit = new Text(" ");
@@ -191,6 +189,7 @@ public final class JournalPage extends Region implements PaneHost {
               }
             });
     pane = new PagePane(background, messages, paneOwner);
+    note = new DayNoteText(messages, pane, owner::createNote);
     pane.setHome(
         new PageView.Where(
             messages.text("topbar.tab.show-journal"), () -> select(OptionalInt.empty())));
@@ -335,31 +334,12 @@ public final class JournalPage extends Region implements PaneHost {
       pane.show(new PageSubject.OfEntry(selected.get().entry()), asked.state());
       return;
     }
-    switch (owner.note(asked.day(), asked.state())) {
-      case Note.There(PageSubject subject) -> pane.show(subject, asked.state());
-      case Note.Missing() -> {
-        Button create = new Button(messages.text("journal.note.create"));
-        create.getStyleClass().add("primary-button");
-        String day = new DateWords(messages, asked.state().today()).full(asked.day());
-        create.setAccessibleHelp(messages.text("notes.day.create.of", day));
-        LocalDate of = asked.day();
-        create.setOnAction(_ -> owner.createNote(of));
-        offer(messages.text("notes.day.none"), messages.text("journal.note.or-line"), create);
-      }
-      case Note.Refused(String reason) -> offer(reason, "");
-      case Note.None() -> offer(messages.text("journal.no-line"), "");
-    }
-  }
-
-  /** The words that are there already stay, with the focus of their button. */
-  private void offer(String title, String text, Node... actions) {
-    String key = asked.day() + "\n" + title;
-    if (pane.instead().filter(node -> key.equals(node.getUserData())).isPresent()) {
-      return;
-    }
-    MessagePane message = new MessagePane(title, text, actions);
-    message.setUserData(key);
-    pane.showInstead(message);
+    note.show(
+        asked.day(),
+        owner.note(asked.day(), asked.state()),
+        asked.state(),
+        messages.text("journal.note.or-line"),
+        messages.text("journal.no-line"));
   }
 
   /** Draws the line of now where the clock says, as the end of a minute does. */

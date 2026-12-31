@@ -9,13 +9,10 @@ import java.util.OptionalInt;
 import java.util.function.BiFunction;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
-import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
@@ -61,6 +58,12 @@ public final class PagePane extends Region {
     /** Returns what links to what in a state of the files; nothing as long as it is not known. */
     Optional<Backlinks> backlinks(WorkspaceContent content);
   }
+
+  /** Lists the links in the place of the pane; null for a pane that lists them. */
+  private Runnable linksElsewhere;
+
+  /** What a page of a file is called; empty for the title of the file. */
+  private String fileName = "";
 
   /** What has been read of a subject; nothing of one that is not in the files any more. */
   private record Read(PageSubject subject, PageContent page, List<Where> above, boolean writable) {
@@ -155,6 +158,21 @@ public final class PagePane extends Region {
     node.visibleProperty().addListener((_, _, _) -> showParts());
   }
 
+  /** Sets what a page of a file is called, where its title is said already. */
+  void setFileName(String value) {
+    fileName = value;
+  }
+
+  /**
+   * Has the owner list the links, and not the pane.
+   *
+   * @param action is told when the page was read, when there is none any more, and when the links
+   *     of the state are found
+   */
+  void listLinksElsewhere(Runnable action) {
+    linksElsewhere = action;
+  }
+
   // --- What is shown ---------------------------------------------------------
 
   /**
@@ -182,8 +200,9 @@ public final class PagePane extends Region {
     asked = Optional.of(subject);
     state = now;
     busy = true;
+    String name = fileName;
     reading.submit(
-        () -> read(subject, now),
+        () -> read(subject, now, name),
         read -> {
           busy = false;
           failed = false;
@@ -249,10 +268,11 @@ public final class PagePane extends Region {
     page.setContent(null);
     shown.set(Optional.empty());
     showLinks(LinkedFrom.NONE);
+    tellOfLinks();
     showParts();
   }
 
-  private Optional<Read> read(PageSubject subject, SessionState now) {
+  private Optional<Read> read(PageSubject subject, SessionState now, String name) {
     Optional<FileOutline> outline = now.content().outline(subject.file());
     if (outline.isEmpty()) {
       return Optional.empty();
@@ -272,7 +292,7 @@ public final class PagePane extends Region {
                 subject,
                 PageContent.of(
                     file,
-                    PlaceNames.name(path, Optional.empty(), now.content()),
+                    name.isEmpty() ? PlaceNames.name(path, Optional.empty(), now.content()) : name,
                     now.preferences(),
                     messages,
                     now.today()),
@@ -330,6 +350,13 @@ public final class PagePane extends Region {
     page.setContent(null);
     shown.set(Optional.empty());
     showLinks(LinkedFrom.NONE);
+    tellOfLinks();
+  }
+
+  private void tellOfLinks() {
+    if (linksElsewhere != null) {
+      linksElsewhere.run();
+    }
   }
 
   private void showParts() {
@@ -355,6 +382,10 @@ public final class PagePane extends Region {
 
   /** Lists what links to the page. To be called again once the links of a state are found. */
   public void showLinks() {
+    if (linksElsewhere != null) {
+      linksElsewhere.run();
+      return;
+    }
     if (state == null || shown.get().isEmpty()) {
       return;
     }
@@ -380,7 +411,8 @@ public final class PagePane extends Region {
     // Nodes that stay keep the focus.
     if (!Objects.equals(value, from)) {
       from = value;
-      rows.getChildren().setAll(value.rows().stream().map(this::row).toList());
+      rows.getChildren()
+          .setAll(value.rows().stream().map(row -> new LinkRow(owner::open, row)).toList());
       int others = value.total() - value.rows().size();
       if (others > 0) {
         Label more = new Label(messages.count("backlinks.more", others));
@@ -389,34 +421,6 @@ public final class PagePane extends Region {
       }
     }
     showParts();
-  }
-
-  private Hyperlink row(LinkedFrom.Row row) {
-    Region sign = new Region();
-    sign.getStyleClass().add("page-link-sign");
-    Hyperlink link = new Hyperlink(row.name(), sign);
-    link.getStyleClass().add("page-link");
-    link.setMinWidth(0);
-    link.setAccessibleRole(AccessibleRole.HYPERLINK);
-    link.setAccessibleText(
-        row.line().isEmpty()
-            ? row.name() + ", " + row.place()
-            : row.name() + ", " + row.place() + ", " + row.line());
-    link.setTooltip(
-        new Tooltip(row.line().isEmpty() ? row.place() : row.place() + "\n" + row.line()));
-    Runnable follow =
-        () -> {
-          link.setVisited(false);
-          owner.open(row.file(), row.entry());
-        };
-    link.setOnAction(_ -> follow.run());
-    link.setOnKeyPressed(event -> {
-      if (event.getCode() == KeyCode.ENTER) {
-        event.consume();
-        follow.run();
-      }
-    });
-    return link;
   }
 
   // --- What is there ---------------------------------------------------------

@@ -1,0 +1,205 @@
+/*
+ * The page of the tab Agenda: the panel under the week and the day (AgendaPage), the content of a
+ * day of the month that is open (DayBand) and the zoom in the line under the page (ZoomButtons).
+ * After journal-page.css. No colour is written here.
+ */
+
+.panel-divider {
+    -fx-background-insets: 0, 3px 0 3px 0;
+    -fx-background-color: transparent, -og-line-strong;
+    -fx-cursor: v-resize;
+}
+
+.panel-divider:focus-visible {
+    -fx-background-color: transparent, -og-focus;
+    -fx-background-insets: 0, 2px 0 2px 0;
+}
+
+.agenda-panel {
+    -fx-background-color: -og-surface;
+    -fx-padding: 12px 14px 8px 8px;
+}
+
+.parts-line {
+    -fx-background-color: -og-line-strong;
+}
+
+/* Over the page, whose rows have a margin of their own. */
+.agenda-when {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 2px 16px 0 16px;
+}
+
+/* The margin of a page of the whole height is too much beside other parts. */
+.agenda-panel .page-row, .day-band .page-row {
+    -fx-padding: 3px 16px 3px 16px;
+}
+
+.agenda-panel .page-row.page-top, .day-band .page-row.page-top {
+    -fx-padding: 4px 16px 6px 16px;
+}
+
+.agenda-panel .page-top .page-run {
+    -fx-font-size: 1.6em;
+}
+
+.part-title, .day-band .page-top .page-run {
+    -fx-font-size: 1.38em;
+    -fx-font-weight: bold;
+}
+
+.part-title {
+    -fx-text-fill: -og-accent-text;
+    -fx-padding: 0 4px 6px 4px;
+}
+
+.part-subtitle {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 8px 4px 2px 4px;
+}
+
+.part-remark {
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 2px 4px 2px 4px;
+}
+
+.part-list-scroll, .part-list-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.part-list-rows {
+    -fx-spacing: 2px;
+    -fx-padding: 2px;
+}
+
+/* ---- Tasks ------------------------------------------------------------------------------- */
+
+.task-box {
+    -fx-text-fill: -og-text;
+    -fx-label-padding: 0 0 0 8px;
+    -fx-padding: 4px;
+    -fx-alignment: top-left;
+    -fx-cursor: hand;
+}
+
+.task-box > .box {
+    -fx-background-color: -og-text-secondary, -og-surface;
+    -fx-background-insets: 0, 1.3px;
+    -fx-background-radius: 2px, 1px;
+    -fx-padding: 3px;
+}
+
+.task-box:hover > .box {
+    -fx-background-color: -og-accent-text, -og-surface;
+}
+
+.task-box:selected > .box {
+    -fx-background-color: -og-accent, -og-accent;
+}
+
+.task-box:selected > .box > .mark {
+    -fx-background-color: -og-text-on-accent;
+}
+
+.task-box:indeterminate > .box > .mark {
+    -fx-background-color: -og-text-secondary;
+}
+
+.task-box:done {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.task-box:focus-visible > .box {
+    -fx-background-color: -og-focus, -og-surface, -og-text-secondary, -og-surface;
+    -fx-background-insets: -3px, -1px, 0, 1.3px;
+    -fx-background-radius: 4px, 3px, 2px, 1px;
+}
+
+.task-box:focus-visible:selected > .box {
+    -fx-background-color: -og-focus, -og-surface, -og-accent;
+    -fx-background-insets: -3px, -1px, 0;
+    -fx-background-radius: 4px, 3px, 2px;
+}
+
+/* ---- The day ------------------------------------------------------------------------------- */
+
+/* On the colour of an entry that is selected, the lighter texts are too faint in this layout. */
+.tabbed .time-grid .entry-chip:selected > .chip-keyword,
+.tabbed .time-grid .entry-chip:selected > .chip-time {
+    -fx-text-fill: -og-text;
+}
+
+/* ---- A day of the month that is open ------------------------------------------------------- */
+
+.day-band .page-pane, .day-band .page-view {
+    -fx-background-color: transparent;
+}
+
+/* The accent alone is too near to what is behind it here, in the dark. */
+.day-band .primary-button {
+    -fx-background-color: -og-accent-text, -og-accent;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.band-head {
+    -fx-alignment: top-left;
+}
+
+.band-line {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 6px;
+    -fx-text-fill: -og-text;
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 8px;
+    -fx-padding: 4px;
+    -fx-cursor: hand;
+}
+
+.band-line:hover {
+    -fx-background-color: -og-surface;
+}
+
+.band-line:focus-visible {
+    -fx-background-color: -og-focus, -og-surface;
+    -fx-background-insets: 0, 2px;
+    -fx-background-radius: 6px, 4px;
+}
+
+.band-line:done {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.band-event {
+    -fx-font-style: italic;
+}
+
+.band-time {
+    -fx-background-color: -og-accent;
+    -fx-background-radius: 5px;
+    -fx-text-fill: -og-text-on-accent;
+    -fx-font-size: 0.867em;
+    -fx-padding: 1px 6px 2px 6px;
+}
+
+/* ---- The zoom ------------------------------------------------------------------------------ */
+
+.zoom-buttons {
+    -fx-alignment: center;
+    -fx-spacing: 2px;
+}
+
+.zoom-buttons > .icon-button {
+    -fx-padding: 1px 4px 1px 4px;
+}
+
+.zoom-buttons > .zoom-value {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 1px 4px 1px 4px;
+    -fx-min-width: 4.4em;
+}

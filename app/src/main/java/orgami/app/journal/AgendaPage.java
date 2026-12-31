@@ -1,0 +1,281 @@
+package orgami.app.journal;
+
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javafx.beans.property.ObjectProperty;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
+import orgami.app.controls.PanelBelow;
+import orgami.app.i18n.Messages;
+import orgami.app.links.WorkspaceLinks;
+import orgami.app.model.DateWords;
+import orgami.app.model.ListItem.EntryRow;
+import orgami.app.session.SessionState;
+import orgami.app.views.CalendarPage;
+import orgami.app.work.Background;
+import orgami.engine.index.EntryInfo;
+import orgami.store.Log;
+import orgami.store.LogValue;
+
+/**
+ * The calendar with a panel under it, as the tab Agenda has it for the week and for the day
+ * (plan/UI.md §3, Agenda). The panel is about the entry that is selected in the calendar, or else
+ * about the note of its day: the text as a page, what there is to do in it, and the pages that it
+ * has to do with. While the text is edited, the editor has the whole panel. Without the panel it is
+ * the page of the calendar as every layout has it.
+ *
+ * <p>It writes nothing: what the user asks for goes to its owners. Used on the JavaFX Application
+ * Thread.
+ */
+public final class AgendaPage implements PaneHost {
+  private static final Log LOG = Log.of(AgendaPage.class);
+
+  /** The part of the height that the panel has until the user moves its edge. */
+  private static final double PANEL_SHARE = 0.3;
+
+  /** What the panel asks of the window, besides what its pane does. */
+  public interface Owner {
+    JournalPage.Note note(LocalDate day, SessionState state);
+
+    void createNote(LocalDate day);
+
+    /** Checks a box of the page of the pane, or empties it. */
+    void check(PageRow.BoxPlace box);
+
+    /** Marks a task done, or opens it again. */
+    void toggle(EntryInfo entry);
+  }
+
+  private final Messages messages;
+  private final Owner owner;
+  private final PagePane.Owner paneOwner;
+  private final CalendarPage calendar;
+  private final WorkspaceLinks links;
+  private final Background.Slot linking;
+  private final VBox node;
+  private final PanelBelow split;
+  private final Label when = new Label();
+  private final PagePane pane;
+  private final DayNoteText note;
+  private final TaskList tasks;
+  private final LinkList pages;
+  private final PartsRow panel;
+  private SessionState state;
+  private boolean listing;
+  private boolean failed;
+
+  /**
+   * @param above what is over the calendar in the other layouts
+   * @param main the calendar, with what is beside it
+   */
+  public AgendaPage(
+      Background background,
+      Messages messages,
+      Region above,
+      Region main,
+      CalendarPage calendar,
+      WorkspaceLinks links,
+      PagePane.Owner paneOwner,
+      Owner owner) {
+    this.messages = messages;
+    this.owner = owner;
+    this.paneOwner = paneOwner;
+    this.calendar = calendar;
+    this.links = links;
+    this.linking = background.slot();
+    pane = new PagePane(background, messages, paneOwner);
+    pane.listLinksElsewhere(this::listLinks);
+    note = new DayNoteText(messages, pane, owner::createNote);
+    when.getStyleClass().add("agenda-when");
+    when.setMinWidth(0);
+    when.setMinHeight(Region.USE_PREF_SIZE);
+    VBox text = new VBox(when, pane);
+    VBox.setVgrow(pane, Priority.ALWAYS);
+    Runnable toPage = pane::focusPage;
+    tasks = new TaskList(messages, pane.page().boxesDisabledProperty(), this::check, toPage);
+    Label title = new Label(messages.text("agenda.panel.pages"));
+    title.getStyleClass().add("part-title");
+    pages = new LinkList(messages, title, paneOwner::open, toPage);
+    pane.page()
+        .contentProperty()
+        .subscribe(page -> tasks.show(page == null ? List.of() : PageTask.of(page)));
+    pages.show(LinkedPages.NONE);
+    panel = new PartsRow(List.of(text, tasks.node(), pages.node()), 0.48, 0.27, 0.25);
+    panel.getStyleClass().add("agenda-panel");
+    split = new PanelBelow(main, panel, messages.text("agenda.panel.height"), PANEL_SHARE);
+    split.setPanelShown(false);
+    node = new VBox(above, split);
+    node.getStyleClass().add("calendar-with-note");
+    VBox.setVgrow(split, Priority.ALWAYS);
+  }
+
+  /** The height that the user has given to the panel; empty until then. */
+  public ObjectProperty<OptionalDouble> panelHeightProperty() {
+    return split.chosenHeightProperty();
+  }
+
+  /** What the user moves to change the height of the panel. */
+  public Node divider() {
+    return split.divider();
+  }
+
+  // --- What is shown ---------------------------------------------------------
+
+  /** Takes the panel away: the calendar has the whole page. */
+  public void hidePanel() {
+    linking.cancel();
+    listing = false;
+    split.setPanelShown(false);
+  }
+
+  /**
+   * Shows the panel for what is selected in the calendar.
+   *
+   * @param editor what is in the place of the panel while its text is edited
+   */
+  public void showPanel(SessionState now, Optional<Node> editor) {
+    state = now;
+    split.setPanelShown(true);
+    editor.ifPresent(pane::showEditor);
+    panel.setAlone(editor.isPresent());
+    show(when, editor.isEmpty());
+    if (editor.isEmpty()) {
+      showSelected();
+    }
+  }
+
+  private static void show(Node node, boolean there) {
+    node.setVisible(there);
+    node.setManaged(there);
+  }
+
+  /** The user is on another entry or day of the calendar, or on the same one of a new state. */
+  public void follow() {
+    if (hasPane() && !pane.isEditor()) {
+      showSelected();
+    }
+  }
+
+  private void showSelected() {
+    LocalDate day = calendar.date();
+    String name = new DateWords(messages, state.today()).full(day);
+    Optional<EntryInfo> entry = selectedEntries().stream().findFirst();
+    if (entry.isPresent()) {
+      when.setText(
+          Stream.of(name, calendar.selectedTime())
+              .filter(part -> !part.isEmpty())
+              .collect(Collectors.joining(", ")));
+      pane.show(new PageSubject.OfEntry(entry.get()), state);
+      return;
+    }
+    when.setText(messages.text("notes.day.of", name));
+    note.show(
+        day,
+        owner.note(day, state),
+        state,
+        messages.text("agenda.panel.or-entry"),
+        messages.text("agenda.panel.no-entry"));
+  }
+
+  private void check(PageTask task) {
+    switch (task) {
+      case PageTask.OfBox box -> owner.check(box.box());
+      case PageTask.OfEntry entry -> owner.toggle(entry.entry());
+    }
+  }
+
+  private void listLinks() {
+    Optional<PageSubject> of = pane.shownProperty().get();
+    if (of.isEmpty() || state == null) {
+      linking.cancel();
+      listing = false;
+      pages.show(LinkedPages.NONE);
+      return;
+    }
+    SessionState now = state;
+    var backlinks = paneOwner.backlinks(now.content());
+    listing = true;
+    links.ask(
+        linking,
+        now.content(),
+        resolver -> LinkedPages.of(List.of(of.get()), now.content(), resolver, backlinks),
+        found -> {
+          listing = false;
+          failed = false;
+          pages.show(found);
+        },
+        failure -> {
+          listing = false;
+          failed = true;
+          LOG.error("The pages of an entry could not be listed: {0}", LogValue.type(failure));
+        });
+  }
+
+  // --- What the window asks --------------------------------------------------
+
+  @Override
+  public Region node() {
+    return node;
+  }
+
+  @Override
+  public PagePane pane() {
+    return pane;
+  }
+
+  @Override
+  public boolean hasPane() {
+    return split.isPanelShown();
+  }
+
+  /** Without the panel the page is that of no file. */
+  @Override
+  public Optional<Path> file() {
+    return hasPane() ? PaneHost.super.file() : Optional.empty();
+  }
+
+  @Override
+  public List<EntryInfo> selectedEntries() {
+    return calendar.selectedRows().stream().map(EntryRow::entry).toList();
+  }
+
+  @Override
+  public Node selectedNode() {
+    return calendar.selectedNode();
+  }
+
+  @Override
+  public void focusContent() {
+    calendar.requestFocus();
+  }
+
+  @Override
+  public boolean isReady() {
+    return calendar.statusProperty().get() == CalendarPage.Status.READY
+        && pane.isReady()
+        && !listing;
+  }
+
+  @Override
+  public boolean hasFailed() {
+    return failed || pane.hasFailed();
+  }
+
+  /** The boxes and the tasks of the panel, to be checked. */
+  Node tasks() {
+    return tasks.node();
+  }
+
+  /** The pages of the panel. */
+  Node pages() {
+    return pages.node();
+  }
+}

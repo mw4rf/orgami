@@ -16,6 +16,11 @@ public interface PaneHost {
 
   PagePane pane();
 
+  /** Whether the page has its pane now; one that has none is a page like any other. */
+  default boolean hasPane() {
+    return true;
+  }
+
   /** The entries that are selected, for the commands; none if the page is that of a file. */
   List<EntryInfo> selectedEntries();
 
