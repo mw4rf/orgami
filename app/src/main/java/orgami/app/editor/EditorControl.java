@@ -47,6 +47,7 @@ import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.OperatingSystem;
+import orgami.engine.preferences.EditorPreferences.LineNumbers;
 
 /**
  * A text editor for a {@link TextDocument}, without any knowledge of Org: what styles the lines,
@@ -93,6 +94,13 @@ public final class EditorControl extends Region {
   private boolean blockCaret;
   private boolean caretBlinks = true;
   private boolean tabWritesSpaces;
+  private boolean pairs;
+
+  /** Whether the caret goes over a closing character that was typed: see {@link Pairs}. */
+  private boolean steppingOver;
+
+  /** Where the caret goes with the change that is made, if not after it; else null. */
+  private TextPoint caretAfterChange;
 
   /** What the help of the control says of the line of the caret: see {@link #tellFold}. */
   private String foldAtCaret = "";
@@ -142,6 +150,7 @@ public final class EditorControl extends Region {
       announcer.accept(AccessibleAttribute.EDITABLE);
     });
     focusedProperty().subscribe(this::showOrHideCaret);
+    focusedProperty().addListener((_, _, _) -> viewport.invalidate());
 
     addEventHandler(KeyEvent.KEY_PRESSED, this::keyPressed);
     addEventHandler(KeyEvent.KEY_TYPED, this::keyTyped);
@@ -174,6 +183,11 @@ public final class EditorControl extends Region {
     @Override
     public Composition composition() {
       return composition;
+    }
+
+    @Override
+    public boolean focused() {
+      return isFocused();
     }
 
     @Override
@@ -223,9 +237,11 @@ public final class EditorControl extends Region {
     // Whoever changes the text at the caret then says where it goes.
     Selection old = selection.get();
     setSelection(
-        new Selection(
-            document.clamp(change.moved(old.anchor(), true)),
-            document.clamp(change.moved(old.caret(), true))));
+        caretAfterChange != null
+            ? Selection.at(caretAfterChange)
+            : new Selection(
+                document.clamp(change.moved(old.anchor(), true)),
+                document.clamp(change.moved(old.caret(), true))));
     upstream = false;
     announcer.accept(AccessibleAttribute.TEXT);
   }
@@ -342,6 +358,52 @@ public final class EditorControl extends Region {
   /** Has the key Tab write spaces up to the next tab stop, instead of a tab. */
   public void setTabWritesSpaces(boolean spaces) {
     tabWritesSpaces = spaces;
+  }
+
+  /** Has an opening bracket or quotation mark bring the closing one: see {@link Pairs}. */
+  public void setPairs(boolean value) {
+    pairs = value;
+  }
+
+  /**
+   * Whether the caret moves now because a closing character was typed that was there already: it is
+   * typing, and no motion.
+   */
+  public boolean isSteppingOver() {
+    return steppingOver;
+  }
+
+  /**
+   * Lays the text out in the middle, in lines of at most so many characters; 0 for the whole width.
+   * It has no effect while long lines do not go on below.
+   */
+  public void setTextWidth(int characters) {
+    viewport.setColumns(characters);
+  }
+
+  /** Numbers the lines beside the text. The numbers are no part of it. */
+  public void setLineNumbers(LineNumbers shown) {
+    viewport.setNumbers(shown);
+  }
+
+  /** Sets how many lines of the file are before the text, which their numbers count. */
+  public void setLinesBefore(int lines) {
+    viewport.setFirstNumber(lines);
+  }
+
+  /** The line that has a number, from 1: as it is shown, or else in the text. */
+  public int lineNumbered(int number) {
+    return number - 1 - (viewport.numbers() == LineNumbers.OFF ? 0 : viewport.firstNumber());
+  }
+
+  /** The number of a line, from 1: the inverse of {@link #lineNumbered}. */
+  public int numberOf(int line) {
+    return line + 1 - lineNumbered(1);
+  }
+
+  /** Gives the line of the caret another background, while the keyboard writes here. */
+  public void setHighlightsCurrentLine(boolean highlights) {
+    viewport.setCurrentLineHighlighted(highlights);
   }
 
   /** Shows a node under the text, which gets less room; null for none. */
@@ -671,7 +733,51 @@ public final class EditorControl extends Region {
 
   /** Replaces the selection with characters typed; those that follow are undone together. */
   public boolean type(String text) {
-    return edit(text, EditKind.TYPING);
+    return pairs && isEditable() && typePaired(text) || edit(text, EditKind.TYPING);
+  }
+
+  /** Types a bracket or a quotation mark with its other one; false if it is typed alone. */
+  private boolean typePaired(String text) {
+    Selection old = selection.get();
+    TextPoint start = old.start();
+    TextPoint end = old.end();
+    if (!old.isEmpty()) {
+      String closing = Pairs.closing(text);
+      if (closing.isEmpty()) {
+        return false;
+      }
+      document.asOneStep(() -> {
+        document.replace(end, end, closing, old);
+        document.replace(start, start, text, old);
+      });
+      TextPoint from = start.after(text);
+      TextPoint to = start.line() == end.line() ? end.after(text) : end;
+      boolean forward = old.anchor().compareTo(old.caret()) < 0;
+      choose(new Selection(forward ? from : to, forward ? to : from), false);
+      return true;
+    }
+    String line = document.line(start.line());
+    if (Pairs.stepsOver(text, line, start.column())) {
+      steppingOver = true;
+      try {
+        choose(Selection.at(start.after(text)), false);
+      } finally {
+        steppingOver = false;
+      }
+      return true;
+    }
+    if (!Pairs.opens(text, line, start.column())) {
+      return false;
+    }
+    document.seal();
+    caretAfterChange = start.after(text);
+    try {
+      document.replace(start, start, text + Pairs.closing(text), old);
+    } finally {
+      caretAfterChange = null;
+    }
+    place(start.after(text));
+    return true;
   }
 
   /** Writes what the key Tab writes, in place of the selection. */
@@ -728,7 +834,19 @@ public final class EditorControl extends Region {
     if (!old.isEmpty()) {
       return edit("", EditKind.OTHER);
     }
-    Selection range = new Selection(old.caret(), target(motion));
+    TextPoint caret = old.caret();
+    if (pairs
+        && motion == Motion.CHARACTER_BACK
+        && Pairs.isBetween(document.line(caret.line()), caret.column())) {
+      TextPoint before = new TextPoint(caret.line(), caret.column() - 1);
+      TextPoint after = new TextPoint(caret.line(), caret.column() + 1);
+      if (!refuses(before, after, "")) {
+        document.seal();
+        place(document.replace(before, after, "", old));
+        return true;
+      }
+    }
+    Selection range = new Selection(caret, target(motion));
     if (revealBetween(range.start().line(), range.end().line())) {
       viewport.followCaret();
       return true;

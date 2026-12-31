@@ -35,13 +35,19 @@ final class EditorPages {
         Block.of(
             "typing",
             Field.flag("editor.continue_lists", EDITOR.continueLists()),
+            Field.choice(
+                "editor.enter_on_empty_item",
+                "empty-item",
+                EditorPreferences.EmptyItem.values(),
+                EDITOR.enterOnEmptyItem()),
             Field.flag("editor.tab_indents_lists", EDITOR.tabIndentsLists()),
             Field.choice(
                     "editor.tab_writes",
                     "tab-writes",
                     EditorPreferences.TabWrites.values(),
                     EDITOR.tabWrites())
-                .withOrg("indent-tabs-mode")),
+                .withOrg("indent-tabs-mode"),
+            Field.flag("editor.auto_pair", EDITOR.autoPair()).withOrg("electric-pair-mode")),
         Block.of(
             "links",
             Field.flag("editor.return_follows_link", EDITOR.returnFollowsLink())
@@ -50,7 +56,10 @@ final class EditorPages {
                 .withOrg("org-mouse-1-follows-link"),
             Field.flag("editor.paste_address_as_link", EDITOR.pasteAddressAsLink()),
             Field.flag("editor.click_checks_boxes", EDITOR.clickChecksBoxes())),
-        Block.of("saving", Field.flag("editor.save_on_focus_loss", EDITOR.saveOnFocusLoss())));
+        Block.of(
+            "saving",
+            Field.flag("editor.save_on_focus_loss", EDITOR.saveOnFocusLoss()),
+            Field.whole("editor.autosave_seconds", EDITOR.autosaveSeconds())));
   }
 
   private static Page keys() {
@@ -77,7 +86,18 @@ final class EditorPages {
     return Page.of(
         Category.EDITOR,
         "editor/display",
-        Block.of("lines", Field.flag("editor.wrap", EDITOR.wrap()).withOrg("truncate-lines")),
+        Block.of(
+            "lines",
+            Field.flag("editor.wrap", EDITOR.wrap()).withOrg("truncate-lines"),
+            Field.whole("editor.text_width", EDITOR.textWidth()),
+            Field.choice(
+                    "editor.line_numbers",
+                    "line-numbers",
+                    EditorPreferences.LineNumbers.values(),
+                    EDITOR.lineNumbers())
+                .withOrg("display-line-numbers"),
+            Field.flag("editor.highlight_current_line", EDITOR.highlightCurrentLine())
+                .withOrg("hl-line-mode")),
         Block.of(
             "caret",
             Field.choice("editor.caret", "caret", EditorPreferences.Caret.values(), EDITOR.caret())
@@ -86,6 +106,8 @@ final class EditorPages {
         Block.of(
             "colours",
             Field.flag("editor.level_colors", EDITOR.levelColors()),
+            Field.flag("editor.hide_leading_stars", EDITOR.hideLeadingStars())
+                .withOrg("org-hide-leading-stars"),
             Field.flag("editor.fade_done_headlines", EDITOR.fadeDoneHeadlines())
                 .withOrg("org-fontify-done-headline"),
             Field.flag("editor.highlight_code", EDITOR.highlightCode())

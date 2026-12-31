@@ -483,6 +483,10 @@ public final class OrgEditor {
       control.wrappingProperty().set(editor.wrap());
       control.setCaretBlinks(editor.caretBlink());
       control.setTabWritesSpaces(editor.tabWrites() == TabWrites.SPACES);
+      control.setTextWidth(editor.textWidth());
+      control.setLineNumbers(editor.lineNumbers());
+      control.setHighlightsCurrentLine(editor.highlightCurrentLine());
+      control.setPairs(editor.autoPair());
       mode.setPreferences(editor);
       mode.setSettings(this::settings);
     }
@@ -494,6 +498,8 @@ public final class OrgEditor {
       return;
     }
     images.follow(passage, state.content().roots(), preferences);
+    control.setLinesBefore(passage.linesBefore());
+    nameRefusal();
     FileSnapshot file = state.content().files().get(passage.path());
     // The file of a missing note may be there with other ones.
     boolean mayWrite = file == null ? missing != null : file.readOnlyReasons().isEmpty();
@@ -1126,6 +1132,7 @@ public final class OrgEditor {
   public void rebase(Passage now) {
     passage = now;
     images.follow(passage);
+    control.setLinesBefore(passage.linesBefore());
     mode.setSettings(this::settings);
     // What is typed from now on is undone without what the file has.
     control.document().seal();
@@ -1329,7 +1336,8 @@ public final class OrgEditor {
   private void nameRefusal() {
     if (refused != null) {
       int line = control.document().pointOf(refused).line();
-      notice.setHeading(messages.text("note-editor.refused.title", messages.whole(line + 1L)));
+      notice.setHeading(
+          messages.text("note-editor.refused.title", messages.whole(control.numberOf(line))));
     }
   }
 

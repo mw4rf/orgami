@@ -315,6 +315,11 @@ final class RowView extends TextFlow {
     measuredFor = width;
   }
 
+  /** The height of the text, as far as the next line, without the pictures. */
+  double heightOfText() {
+    return textHeight + getLineSpacing();
+  }
+
   // Columns and points
 
   private int displayed(int column) {

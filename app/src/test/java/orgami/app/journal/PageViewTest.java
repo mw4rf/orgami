@@ -521,4 +521,46 @@ class PageViewTest {
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("page-demo", scene);
   }
+
+  /** The left edge and the width of the first paragraph, in the page. */
+  private double[] paragraphPlace() {
+    HeadlessFx.awaitLayout(scene);
+    return call(() -> {
+      Node flow =
+          view.lookupAll(".page-flow").stream()
+              .filter(one ->
+                  one.lookupAll(".page-run").stream()
+                      .anyMatch(run ->
+                          run instanceof Text text && text.getText().startsWith("The light")))
+              .findFirst()
+              .orElseThrow();
+      var bounds = view.sceneToLocal(flow.localToScene(flow.getLayoutBounds()));
+      return new double[] {bounds.getMinX(), bounds.getWidth()};
+    });
+  }
+
+  /** {@code ui.page.text_width}. */
+  @Test
+  void theTextIsInTheMiddleAndNoWiderThanThePreferencesSay() {
+    show(page("* A\n" + "The light comes. ".repeat(30) + "\n", "A", ""), 900, 400);
+    double[] whole = paragraphPlace();
+    assertEquals(28, whole[0], 1);
+    double height = call(() -> view.prefHeight(900));
+
+    run(() -> view.textWidthProperty().set(30));
+    double[] column = paragraphPlace();
+    double em = call(() -> ((Text) view.lookup(".page-unit")).getFont().getSize());
+    assertTrue(column[1] <= 30 * em + 1 && column[1] > 25 * em, "of 30 ems: " + column[1]);
+    assertEquals((900 - 30 * em) / 2, column[0], 2);
+    assertTrue(call(() -> view.prefHeight(900)) > height * 1.3, "the page is longer");
+
+    // There is less room than that: the text has all of it.
+    run(() -> scene.getWindow().setWidth(320));
+    assertEquals(28, paragraphPlace()[0], 1);
+    run(() -> {
+      scene.getWindow().setWidth(900);
+      view.textWidthProperty().set(0);
+    });
+    assertEquals(whole[1], paragraphPlace()[1], 1);
+  }
 }

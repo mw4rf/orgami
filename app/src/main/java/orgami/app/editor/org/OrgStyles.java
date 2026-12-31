@@ -27,6 +27,10 @@ final class OrgStyles {
   // Of a part of a line
 
   static final String STARS = "org-stars";
+
+  /** Those before the last one, if they are not to be seen. */
+  static final String STARS_HIDDEN = "org-stars-hidden";
+
   static final String TODO = "org-todo";
   static final String DONE = "org-done";
   static final String PRIORITY = "org-priority";

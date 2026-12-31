@@ -141,6 +141,7 @@ final class NotesPages {
                     page.sections())
                 .withOrg("org-startup-folded"),
             Field.flag("ui.page.keep_line_breaks", page.keepLineBreaks()),
+            Field.whole("ui.page.text_width", page.textWidth()),
             Field.flag("ui.page.links_here", page.linksHere())),
         Block.of(
             "day",

@@ -3,27 +3,36 @@ package orgami.app.shell;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
+import javafx.collections.FXCollections;
 import javafx.event.EventType;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.InputMethodEvent;
+import javafx.scene.input.InputMethodHighlight;
+import javafx.scene.input.InputMethodTextRun;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.PickResult;
+import javafx.scene.paint.Color;
 import javafx.scene.paint.Paint;
 import javafx.scene.text.Text;
+import javafx.util.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
+import orgami.app.controls.DateTimePopover;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.KeyStroke.Modifier;
 import orgami.app.editor.text.TextPoint;
@@ -40,6 +50,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.HostKeys;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.write.SelectedEntry;
 
 /** What each key of {@code [editor]} changes in the note editor, from the file on. */
 @ExtendWith(HeadlessFx.class)
@@ -466,5 +477,406 @@ class NotePreferencesTest {
     HeadlessFx.run(() -> note.control().select(new TextPoint(1, 0), new TextPoint(1, 3)));
     paste(note.control(), "https://a.org");
     assertEquals("* a\n[[https://a.org][see]] https://a.org here\n", note.text());
+  }
+
+  // --- The width, the numbers and the line of the caret ------------------------
+
+  private Bounds inScene(Node node) {
+    return node.localToScene(node.getLayoutBounds());
+  }
+
+  /** The place of the character at a column, from the left of the editor. */
+  private double x(int line, int column) {
+    double left = NoteWindow.fx(() -> inScene(note.control()).getMinX());
+    return placeOf(line, column).getX() - left;
+  }
+
+  private double editorWidth() {
+    return NoteWindow.fx(() -> note.control().getWidth());
+  }
+
+  @Test
+  void theTextIsInTheMiddleInLinesOfSoManyCharacters() {
+    String line = "0123456789".repeat(30);
+    open("* a\n" + line + "\n| " + "x".repeat(60) + " |\n", "");
+    double left = x(1, 0);
+    assertTrue(left < 12, "at the edge");
+
+    change("text_width = 40");
+    double inside = x(1, 0);
+    double character = (x(1, 30) - inside) / 30;
+    assertTrue(inside > left + 50, "in the middle");
+    assertEquals(editorWidth() - 40 * character, 2 * inside, 30);
+    double first = placeOf(1, 0).getY();
+    assertEquals(first, placeOf(1, 39).getY(), 0.5, "forty in the first row");
+    assertTrue(placeOf(1, 41).getY() > first + 5, "and the next ones below");
+    assertEquals(inside, x(2, 0), 0.5);
+    // A click finds what is drawn.
+    click(1, 25);
+    assertEquals(new TextPoint(1, 25), note.caret());
+
+    // It is about lines that go on below.
+    change("text_width = 40\nwrap = false");
+    assertEquals(left, x(1, 0), 0.5);
+    change("text_width = 400");
+    assertEquals(left, x(1, 0), 0.5, "there is not so much room");
+    change("");
+    assertEquals(left, x(1, 0), 0.5);
+    assertEquals(3, note.text().lines().count(), "the text is the same");
+  }
+
+  /** What is written beside the visible lines, from the top. */
+  private List<String> numbers() {
+    HeadlessFx.awaitLayout(note.scene);
+    return NoteWindow.fx(() ->
+        note.control().lookupAll(".line-number").stream()
+            .filter(Node::isVisible)
+            .map(Text.class::cast)
+            .sorted(Comparator.comparingDouble(Text::getY))
+            .map(Text::getText)
+            .toList());
+  }
+
+  @Test
+  void theLinesHaveTheirNumbers() {
+    open(FOLDS, "");
+    assertEquals(List.of(), numbers());
+    double left = x(0, 0);
+    // What is folded is counted.
+    change("line_numbers = \"absolute\"");
+    assertEquals(List.of("1", "2", "5", "6", "7", "8", "9", "12"), numbers());
+    assertTrue(x(0, 0) > left + 20, "there is room for them");
+    click(3 + 1, 5);
+    assertEquals(new TextPoint(4, 5), note.caret());
+
+    change("line_numbers = \"relative\"");
+    caret(5, 0);
+    assertEquals(List.of("5", "4", "1", "6", "1", "2", "3", "6"), numbers());
+    caret(7, 0);
+    assertEquals(List.of("7", "6", "3", "2", "1", "8", "1", "4"), numbers());
+    // They are no part of the text.
+    HeadlessFx.run(() -> {
+      note.control().selectAll();
+      note.control().copy();
+    });
+    assertEquals(FOLDS, NoteWindow.fx(() -> Clipboard.getSystemClipboard().getString()).toString());
+    assertEquals(FOLDS, note.text());
+    change("");
+    assertEquals(List.of(), numbers());
+    assertEquals(left, x(0, 0), 0.5);
+  }
+
+  @Test
+  void theLinesOfAnEntryHaveTheNumbersOfTheFile() {
+    note =
+        new NoteWindow(
+            files, "* a\none\n* b\ntwo\nthree\n", "[editor]\nline_numbers = \"absolute\"\n");
+    note.edit("b");
+    assertEquals(List.of("4", "5", "6"), numbers());
+    // The file gets a line above meanwhile.
+    files.write("a.org", "* a\none\nmore\n* b\ntwo\nthree\n");
+    note.session.refresh();
+    HeadlessFx.waitUntil("follows", () -> note.editor().passage().orElseThrow().linesBefore() == 4);
+    assertEquals(List.of("5", "6", "7"), numbers());
+    change("line_numbers = \"absolute\"\nkeymap = \"vim\"");
+    caret(0, 0);
+    press(KeyCode.DIGIT6, "6");
+    press(KeyCode.G, "G");
+    assertEquals(1, note.caret().line(), "Vim goes to the number that is shown");
+  }
+
+  /** The background of the line of the caret, or null if it has none. */
+  private Bounds highlighted() {
+    HeadlessFx.awaitLayout(note.scene);
+    return NoteWindow.fx(() -> {
+      Node node = note.control().lookup(".current-line");
+      return node.isVisible() ? inScene(node) : null;
+    });
+  }
+
+  @Test
+  void theLineOfTheCaretHasABackground() {
+    open("* a\n" + LONG + "\nx\n", "");
+    caret(1, 0);
+    assertNull(highlighted());
+    change("highlight_current_line = true");
+    double top = placeOf(1, 0).getY();
+    double bottom = placeOf(1, LONG.length()).getY();
+    Bounds whole = highlighted();
+    assertTrue(whole.contains(whole.getCenterX(), top), "the first row");
+    assertTrue(whole.contains(whole.getCenterX(), bottom), "and the last one");
+    assertFalse(whole.contains(whole.getCenterX(), placeOf(2, 0).getY()));
+    assertTrue(highlighted().getMinY() > whole.getMinY(), "it goes with the caret");
+
+    HeadlessFx.run(() -> note.control().selectAll());
+    assertNull(highlighted(), "what is selected is enough");
+    caret(2, 0);
+    assertNotNull(highlighted());
+    HeadlessFx.run(() -> note.window.searchField().requestFocus());
+    assertNull(highlighted(), "nothing is written there now");
+    change("");
+    caret(2, 0);
+    assertNull(highlighted());
+  }
+
+  @Test
+  void onlyTheLastStarIsSeenIfThePreferencesSaySo() {
+    open("* a\n*** b\n", "");
+    Paint star = colour("***");
+    change("hide_leading_stars = true");
+    assertEquals(Color.TRANSPARENT, colour("**"));
+    assertEquals(star, colour("*"));
+    assertEquals("* a\n*** b\n", note.text());
+    assertTrue(x(1, 2) > x(1, 1), "the caret goes through them");
+    HeadlessFx.run(() -> {
+      note.control().select(new TextPoint(1, 0), new TextPoint(1, 5));
+      note.control().copy();
+    });
+    assertEquals("*** b", NoteWindow.fx(() -> Clipboard.getSystemClipboard().getString()));
+    change("hide_leading_stars = false");
+    assertEquals(star, colour("***"));
+  }
+
+  // --- Typing --------------------------------------------------------------------
+
+  @Test
+  void aBracketIsClosedIfThePreferencesSaySo() {
+    open("* a\n\n", "");
+    caret(1, 0);
+    note.typeKeys("(");
+    assertEquals("* a\n(\n", note.text());
+    change("auto_pair = true");
+    caret(1, 1);
+    note.typeKeys(" (x)");
+    assertEquals("* a\n( (x)\n", note.text());
+    change("auto_pair = true\nkeymap = \"vim\"");
+    note.typeKeys("A [");
+    assertEquals("* a\n( (x) []\n", note.text());
+  }
+
+  @Test
+  void enterOnAnEmptyItemEndsTheListIfThePreferencesSaySo() {
+    String list = "* a\n- one\n  - two\n  - \n";
+    open(list, "");
+    caret(3, 4);
+    enter();
+    assertEquals(list + "\n", note.text(), "a line, as ever");
+    HeadlessFx.run(() -> note.control().undo());
+
+    change("enter_on_empty_item = \"end-list\"");
+    caret(3, 4);
+    enter();
+    assertEquals("* a\n- one\n  - two\n- \n", note.text());
+    enter();
+    assertEquals("* a\n- one\n  - two\n\n", note.text());
+    assertEquals(new TextPoint(3, 0), note.caret());
+    HeadlessFx.run(() -> note.control().undo());
+    assertEquals("* a\n- one\n  - two\n- \n", note.text(), "one step each");
+
+    // It is a part of how Enter goes on with a list.
+    change("enter_on_empty_item = \"end-list\"\ncontinue_lists = false");
+    caret(3, 2);
+    enter();
+    assertEquals("* a\n- one\n  - two\n- \n\n", note.text());
+  }
+
+  // --- Saving while one types ------------------------------------------------------
+
+  /** The wait after the last key, which ends when the test says so. */
+  private static final class Wait implements NoteActions.Delay {
+    private Runnable then;
+    private double seconds;
+    private int starts;
+
+    @Override
+    public void start(Duration time, Runnable action) {
+      seconds = time.toSeconds();
+      then = action;
+      starts++;
+    }
+
+    @Override
+    public void stop() {
+      then = null;
+    }
+
+    void end() {
+      HeadlessFx.run(() -> {
+        Runnable action = then;
+        then = null;
+        action.run();
+      });
+    }
+  }
+
+  private Wait waitFor(String text, String editor) {
+    open(text, editor);
+    Wait wait = new Wait();
+    HeadlessFx.run(() -> note.workbench.notes().setDelay(wait));
+    return wait;
+  }
+
+  @Test
+  void theNoteIsSavedSomeSecondsAfterTheLastKey() {
+    Wait wait = waitFor("* a\nx\n", "");
+    note.replace("x", "y");
+    assertNull(wait.then, "not by itself");
+    change("autosave_seconds = 5");
+    assertNotNull(wait.then, "what is typed already too");
+    assertEquals(5, wait.seconds);
+    int before = wait.starts;
+    note.replace("y", "z");
+    assertTrue(wait.starts > before, "each key puts it off");
+    note.assertFile("* a\nx\n");
+    wait.end();
+    note.awaitFile("* a\nz\n");
+    note.awaitSaved();
+    assertNull(wait.then, "there is nothing more to save");
+    assertEquals(1, note.saves());
+    assertTrue(note.isEditing());
+
+    note.replace("z", "y");
+    note.replace("y", "z");
+    assertNull(wait.then, "the text of the file again");
+    note.replace("z", "y");
+    change("autosave_seconds = 0");
+    assertNull(wait.then);
+  }
+
+  /** The same gate and the same words as when the window is left. */
+  @Test
+  void aTextThatIsRefusedIsNotTriedAgainUntilItChanges() {
+    note = new NoteWindow(files, "* a\nx\n* b\n", "[editor]\nautosave_seconds = 5\n");
+    Wait wait = new Wait();
+    HeadlessFx.run(() -> note.workbench.notes().setDelay(wait));
+    HeadlessFx.run(() ->
+        note.workbench.edit(
+            Passage.section(
+                new SelectedEntry(
+                    note.session
+                        .stateProperty()
+                        .get()
+                        .content()
+                        .outline(note.file)
+                        .orElseThrow()
+                        .entries()
+                        .getFirst()))));
+    HeadlessFx.awaitLayout(note.scene);
+    note.replace("x", "* c");
+    wait.end();
+    HeadlessFx.waitUntil("refusal", () -> note.button("note-editor.refused.show").isPresent());
+    note.assertFile("* a\nx\n* b\n");
+    assertNull(wait.then);
+    HeadlessFx.run(note.workbench.notes()::leaveWindow);
+    assertFalse(NoteWindow.fx(() -> note.workbench.notes().isBusy()), "nor when it is left");
+    note.replace("* c", "y");
+    wait.end();
+    note.awaitFile("* a\ny\n* b\n");
+  }
+
+  @Test
+  void nothingIsSavedWhileAnInputMethodComposesOrAfterTheEditorIsLeft() {
+    Wait wait = waitFor("* a\nx\n", "autosave_seconds = 5");
+    note.replace("x", "y");
+    HeadlessFx.run(() -> compose("e"));
+    wait.end();
+    assertNotNull(wait.then, "it waits again");
+    note.assertFile("* a\nx\n");
+    HeadlessFx.run(() -> compose(""));
+    wait.end();
+    note.awaitFile("* a\ny\n");
+    note.awaitSaved();
+    note.replace("y", "z");
+    note.press("note-editor.close");
+    note.awaitFile("* a\nz\n");
+    HeadlessFx.waitUntil("closed", () -> !note.isEditing());
+    assertNull(wait.then);
+  }
+
+  @Test
+  void nothingIsSavedWhileTheUserIsAskedForADate() {
+    Wait wait = waitFor("* a\nx", "autosave_seconds = 5");
+    note.replace("x", "y");
+    note.run(CommandId.INSERT_TIMESTAMP);
+    assertTrue(isAskedForADate());
+    wait.end();
+    assertNotNull(wait.then);
+    note.assertFile("* a\nx");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    HeadlessFx.waitUntil("answered", () -> !isAskedForADate());
+    wait.end();
+    note.awaitFile("* a\ny\n");
+  }
+
+  private boolean isAskedForADate() {
+    return NoteWindow.fx(() ->
+        note.window.overlay().getChildren().stream().anyMatch(DateTimePopover.class::isInstance));
+  }
+
+  private void compose(String text) {
+    List<InputMethodTextRun> runs =
+        text.isEmpty()
+            ? List.of()
+            : List.of(new InputMethodTextRun(text, InputMethodHighlight.UNSELECTED_RAW));
+    note.control()
+        .fireEvent(
+            new InputMethodEvent(
+                InputMethodEvent.INPUT_METHOD_TEXT_CHANGED,
+                FXCollections.observableArrayList(runs),
+                "",
+                text.length()));
+  }
+
+  // --- Images ------------------------------------------------------------------------
+
+  private static final String SAMPLE =
+      """
+      #+title: The garden
+      * Beds
+      :PROPERTIES:
+      :ID: beds
+      :END:
+      The long bed along the wall has light until noon, and the peas that were sown there in \
+      March are already as high as the fence, so that the beans have to go somewhere else.
+      ** TODO Water the seedlings
+      SCHEDULED: <2026-05-04 Mon>
+      *** North side
+      - [ ] Tomatoes
+      - [X] Peas
+      ** Tools
+      | Tool   | Where |
+      |--------+-------|
+      | Spade  | Shed  |
+      #+begin_src sh
+      ls garden
+      #+end_src
+      """;
+
+  @Test
+  void images() {
+    open(SAMPLE, "text_width = 80");
+    note.run(CommandId.TOGGLE_SIDEBAR);
+    note.run(CommandId.TOGGLE_INSPECTOR);
+    caret(5, 3);
+    Snapshots.save("editor-text-width", note.scene);
+    change("text_width = 80\nline_numbers = \"absolute\"\nhighlight_current_line = true");
+    caret(5, 3);
+    Snapshots.save("editor-text-width-numbers", note.scene);
+    note.run(CommandId.TOGGLE_SIDEBAR);
+    note.run(CommandId.TOGGLE_INSPECTOR);
+    change("line_numbers = \"absolute\"\nhide_leading_stars = true");
+    caret(5, 3);
+    Snapshots.save("editor-line-numbers", note.scene);
+    change("line_numbers = \"relative\"\nhighlight_current_line = true");
+    caret(5, 3);
+    Snapshots.save("editor-line-numbers-relative", note.scene);
+    change(
+        "line_numbers = \"absolute\"\nhighlight_current_line = true\ntext_width = 40\n"
+            + "hide_leading_stars = true");
+    caret(17, 3);
+    Snapshots.save("editor-current-line-code", note.scene);
+    change("line_numbers = \"absolute\"\nhighlight_current_line = true\nwrap = false");
+    caret(5, 160);
+    Snapshots.save("editor-line-numbers-no-wrap", note.scene);
   }
 }

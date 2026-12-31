@@ -479,6 +479,30 @@ class JournalPageTest {
             : List.of());
   }
 
+  /** {@code ui.page.text_width}, for the page and what links to it. */
+  @Test
+  void theTextOfAPageIsAsWideAsThePreferencesSay() {
+    files.write("notes/other.org", "* One\n[[file:../house.org::#visit]]\n");
+    open();
+    select("Visit of the building site");
+    HeadlessFx.waitUntil("links", () -> links().size() == 2);
+    double[] whole = {left(".page-name"), left(".page-links-title")};
+    change("[ui.page]\ntext_width = 24\n");
+    HeadlessFx.waitUntil("narrower", () -> left(".page-name") > whole[0] + 20);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(left(".page-name") - whole[0], left(".page-links-title") - whole[1], 1);
+    Snapshots.save("journal-page-text-width", scene);
+    change("");
+    HeadlessFx.waitUntil("as before", () -> Math.abs(left(".page-name") - whole[0]) < 1);
+  }
+
+  private double left(String type) {
+    return fx(() -> {
+      Node node = page().pane().lookup(type);
+      return node.localToScene(node.getLayoutBounds()).getMinX();
+    });
+  }
+
   /** {@code ui.page.sections}: as the file says, the first time; then as the user leaves them. */
   @Test
   void theSectionsOfAPageAreFoldedAsTheFileSaysIfThePreferencesWantIt() {

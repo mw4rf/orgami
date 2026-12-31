@@ -142,6 +142,15 @@ public final class Passage {
     return Math.clamp((long) offsetInFile - start, 0, text.length());
   }
 
+  /** Returns how many lines of the file are before the text. */
+  public int linesBefore() {
+    int start = ReplaceBody.span(file(), entry, extent).start();
+    String before = source().text().substring(0, start);
+    // The last headline of a file may have no line break: the text begins below it.
+    boolean below = !before.isEmpty() && !before.endsWith("\n") && !before.equals("\uFEFF");
+    return (int) before.chars().filter(c -> c == '\n').count() + (below ? 1 : 0);
+  }
+
   /** What ends the lines that are added. */
   String newLine() {
     return source().lineEndings().style() == LineEndings.Style.CRLF ? "\r\n" : "\n";

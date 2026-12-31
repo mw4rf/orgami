@@ -114,4 +114,97 @@ class KeyPreferencesTest {
     HeadlessFx.awaitLayout(driver.scene);
     assertEquals(true, isBlock(driver));
   }
+
+  /** {@code editor.auto_pair}, in the key maps as far as they type. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = ';',
+      quoteCharacter = '\'',
+      value = {
+        "|; (; (|)",
+        "|; [[; [[|]]",
+        "a |; {; a {|}",
+        "a |; \"; a \"|\"",
+        "|; (a); (a)|",
+        "|; \"a\"; \"a\"|",
+        "|; (<BS>; |",
+        "a(|)b; <BS>; a|b",
+        "(a|); <BS>; (|)",
+        // Not before a word, nor for what ends a quotation.
+        "|word; (; (|word",
+        "|[[x]]; [; [|[[x]]",
+        "5|; \"; 5\"|",
+        "\"Yes.|; \"; \"Yes.\"|",
+        // Org writes these alone as often as not.
+        "|; */=~; */=~|",
+        "a «word| b; (; a («word|) b",
+        "a |word« b; [; a [|word«] b",
+        "a «word| b; ); a )| b",
+        "|; <ime:(>; (|)",
+      })
+  void aBracketBringsItsOtherOne(String before, String keys, String after) {
+    for (Keymap keymap : Keymap.values()) {
+      boolean selects = before.contains("«");
+      if (keymap == Keymap.VIM && selects) {
+        continue;
+      }
+      KeysDriver driver = driver(keymap, "");
+      driver.run(() -> driver.editor.setPairs(true));
+      driver.start(before.equals("|") ? "|" : before);
+      if (keymap == Keymap.VIM) {
+        driver.keys(before.endsWith("|") && before.length() > 1 ? "a" : "i");
+      }
+      driver.keys(keys);
+      assertEquals(after, driver.state(), keymap.word());
+    }
+  }
+
+  /** The pair goes in one step, and what is typed in it in another one. */
+  @Test
+  void aPairIsOneStepToUndo() {
+    KeysDriver driver = driver(Keymap.MACOS, "");
+    driver.run(() -> driver.editor.setPairs(true));
+    driver.start("|");
+    driver.keys("a (b");
+    assertEquals("a (b)", driver.text());
+    driver.run(driver.editor::undo);
+    assertEquals("a ()", driver.text());
+    driver.run(driver.editor::undo);
+    assertEquals("a ", driver.text());
+    driver.run(driver.editor::redo);
+    driver.keys("<Left><BS>");
+    assertEquals("a ", driver.text());
+    driver.run(driver.editor::undo);
+    assertEquals("a ()", driver.text());
+    driver.start("«a|");
+    driver.keys("[");
+    assertEquals("[a]", driver.text());
+    driver.run(driver.editor::undo);
+    assertEquals("«a|", driver.state());
+    // Without the preference a bracket is one character.
+    driver.run(() -> driver.editor.setPairs(false));
+    driver.start("|");
+    driver.keys("(");
+    assertEquals("(|", driver.state());
+    driver.start("(|)");
+    driver.keys(")");
+    assertEquals("()|)", driver.state());
+  }
+
+  @Test
+  void vimRepeatsAPairAsItWasTypedAndHasNoneInItsCommands() {
+    KeysDriver driver = driver(Keymap.VIM, "");
+    driver.run(() -> driver.editor.setPairs(true));
+    driver.start("|");
+    driver.keys("i(a)<Esc>.");
+    assertEquals("(a(a))", driver.text());
+    driver.start("|");
+    driver.keys("3i(a<Esc>");
+    assertEquals("(a)(a)(a)", driver.text());
+    driver.start("|xy");
+    driver.keys("r(");
+    assertEquals("(y", driver.text());
+    driver.keys("f(");
+    assertEquals("(y", driver.text());
+  }
 }

@@ -9,6 +9,7 @@ import java.util.OptionalInt;
 import java.util.function.BiFunction;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
@@ -82,6 +83,10 @@ public final class PagePane extends Region {
   private final Label title = new Label();
   private final VBox rows = new VBox();
   private final VBox links;
+
+  /** Has the links as wide as the text of the page. */
+  private final VBox beside;
+
   private final ScrollPane linked;
 
   /** In the place of the page: the editor, or why there is none; null for the page itself. */
@@ -125,7 +130,9 @@ public final class PagePane extends Region {
     rows.getStyleClass().add("page-links-rows");
     links = new VBox(title, rows);
     links.getStyleClass().add("page-links");
-    linked = new ScrollPane(links);
+    beside = new VBox(links);
+    beside.getStyleClass().add("page-links-beside");
+    linked = new ScrollPane(beside);
     linked.setFitToWidth(true);
     linked.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
     linked.setFocusTraversable(false);
@@ -236,6 +243,7 @@ public final class PagePane extends Region {
     page.whereProperty().set(read.above());
     page.boxesDisabledProperty().set(!read.writable());
     page.editOfferedProperty().set(read.writable());
+    page.textWidthProperty().set(state.preferences().ui().page().textWidth());
     page.foldAtStart(read.page());
     page.setContent(read.page());
     shown.set(Optional.of(read.subject()));
@@ -514,12 +522,20 @@ public final class PagePane extends Region {
       return;
     }
     double wanted = Math.ceil(page.prefHeight(width));
-    double below = linked.isVisible() ? Math.ceil(links.prefHeight(width)) : 0;
+    align(width);
+    double below = linked.isVisible() ? Math.ceil(beside.prefHeight(width)) : 0;
     double room = Math.min(below, Math.max(Math.floor(height * LINKS_SHARE), height - wanted));
     double high = Math.min(wanted, height - room);
     page.resizeRelocate(left, top, width, high);
     linked.resizeRelocate(left, top + high, width, room);
     goToWanted();
+  }
+
+  private void align(double width) {
+    double side = page.sideOf(width);
+    if (beside.getPadding().getLeft() != side) {
+      beside.setPadding(new Insets(0, side, 0, side));
+    }
   }
 
   @Override
@@ -548,8 +564,12 @@ public final class PagePane extends Region {
         instead != null
             ? instead.prefHeight(room)
             : (page.isVisible() ? page.prefHeight(room) : 0)
-                + (linked.isVisible() ? links.prefHeight(room) : 0);
+                + (linked.isVisible() ? linksHeight(room) : 0);
     return snappedTopInset() + Math.ceil(height) + snappedBottomInset();
+  }
+
+  private double linksHeight(double width) {
+    return links.prefHeight(width < 0 ? -1 : width - 2 * page.sideOf(width));
   }
 
   @Override
