@@ -31,15 +31,15 @@ import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
 import orgami.engine.journal.JournalPeriod;
 import orgami.engine.preferences.NotePeriod;
-import orgami.engine.preferences.NotePreferences;
 
 /**
- * What is above the note of a day: its week, its month and its year, which lead to their notes, and
- * the menu of the note; then the names of the day; then what {@link #setProperties} gives.
+ * What is above the note of a day: its week, its month and its year, which lead to their figures
+ * and their notes, and the menu of the note; then the names of the day; then what {@link
+ * #setProperties} gives.
  */
 final class NoteHead extends VBox {
   /** What the periods are made of. */
-  private record Shown(LocalDate day, NotePreferences notes, DayOfWeek weekStart) {}
+  private record Shown(LocalDate day, DayOfWeek weekStart) {}
 
   private final Messages messages;
   private final VBox lines = new VBox();
@@ -148,8 +148,7 @@ final class NoteHead extends VBox {
     boolean any = !(of instanceof JournalPage.Note.None);
     menu.setVisible(any);
     carryOver.setVisible(day.equals(state.today()));
-    Shown wanted =
-        new Shown(day, state.preferences().notes(), state.preferences().agenda().weekStart());
+    Shown wanted = new Shown(day, state.preferences().agenda().weekStart());
     // The links that are there keep the keyboard.
     if (!wanted.equals(shown)) {
       shown = wanted;
@@ -177,18 +176,9 @@ final class NoteHead extends VBox {
   }
 
   private Node period(NotePeriod period, String title) {
-    String word = period.word();
-    if (shown.notes().of(period).mode() == NotePreferences.PeriodMode.OFF) {
-      Label off = new Label(title);
-      off.getStyleClass().add("journal-period-off");
-      String why = messages.text("journal.period.off." + word);
-      off.setTooltip(new Tooltip(why));
-      off.setAccessibleHelp(why);
-      return off;
-    }
     Hyperlink link = new Hyperlink(title);
     link.getStyleClass().add("journal-period");
-    String what = messages.text("journal.period.open." + word);
+    String what = messages.text("journal.period.open." + period.word());
     link.setTooltip(new Tooltip(what));
     link.setAccessibleHelp(what);
     LocalDate day = shown.day();

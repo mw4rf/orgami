@@ -416,6 +416,25 @@ class NoteWriterTest {
         writer(TREE).with(next, index).document().source().text());
   }
 
+  @Test
+  void theFileOfAMissingNoteOfAPeriodAsItWouldBe() {
+    assertEquals(
+        DRAWER + "#+title: 2024-W06\n",
+        writer(WEEKLY)
+            .with(
+                assertInstanceOf(
+                    DailyNote.Missing.class, week(WEEKLY, WorkspaceIndex.EMPTY, "2024-02-09")),
+                WorkspaceIndex.EMPTY)
+            .document()
+            .source()
+            .text());
+    String tree = "[notes.yearly]\nmode = \"datetree\"\n";
+    WorkspaceIndex index = index(OTHER, Map.of("journal.org", "* 2023\n"));
+    DailyNote.Missing year =
+        assertInstanceOf(DailyNote.Missing.class, period(tree, NotePeriod.YEAR, index));
+    assertEquals("* 2023\n* 2024\n", writer(tree).with(year, index).document().source().text());
+  }
+
   private static final String WEEKLY = "notes.weekly.mode = \"file\"\n";
 
   private static DailyNote week(String preferences, WorkspaceIndex index, String day) {

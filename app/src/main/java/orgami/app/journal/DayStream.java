@@ -846,27 +846,15 @@ public final class DayStream extends Region {
       LocalDateTime now,
       BiFunction<LocalDate, SessionState, List<EarlierTask>> earlier) {
     SessionState state = asked.state();
-    WorkspaceContent content = state.content();
-    Preferences preferences = state.preferences();
-    if (content.roots().isEmpty()) {
+    if (state.content().roots().isEmpty()) {
       return Map.of();
     }
+    JournalPeriod period =
+        JournalPeriod.of(
+            NotePeriod.MONTH, month.atDay(1), state.preferences().agenda().weekStart());
     PeriodJournal journal =
         PeriodJournal.of(
-                new PeriodJournal.Request(
-                    JournalPeriod.of(
-                        NotePeriod.MONTH, month.atDay(1), preferences.agenda().weekStart()),
-                    content.listedFiles(),
-                    content.agenda(),
-                    preferences,
-                    content.index(),
-                    content.roots(),
-                    new NoteWriter(preferences, () -> "none"),
-                    state.today(),
-                    JournalDay.minute(now.toLocalTime()),
-                    asked.filter().among(content.listedFiles(), preferences, state.today()),
-                    () -> earlier.apply(state.today(), state)),
-                () -> false)
+                PeriodLevel.request(period, asked.filter(), state, now, earlier), () -> false)
             .orElseThrow();
     return journal.days().stream()
         .filter(PeriodJournal.DayCell::inPeriod)

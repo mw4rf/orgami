@@ -122,10 +122,7 @@ public final class JournalNote {
     head.align(side);
   }
 
-  /**
-   * Sets what a click on the week, the month or the year of the day does, in place of opening the
-   * note of that period.
-   */
+  /** Sets what a click on the week, the month or the year of the day does. */
   public void setOnPeriod(BiConsumer<NotePeriod, LocalDate> action) {
     head.setOnPeriod(action);
   }

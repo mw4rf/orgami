@@ -867,7 +867,7 @@ public final class PagePane extends Region {
     double room = width < 0 ? -1 : Math.max(0, width - insets);
     double height =
         instead != null
-            ? instead.prefHeight(room)
+            ? instead.prefHeight(room) + (isEditor() && linked.isVisible() ? linksHeight(room) : 0)
             : (page.isVisible() ? page.prefHeight(room) : 0)
                 + (linked.isVisible() ? linksHeight(room) : 0);
     return snappedTopInset() + Math.ceil(height) + snappedBottomInset();

@@ -1,6 +1,8 @@
 package orgami.app.model;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.CellText;
@@ -76,6 +78,16 @@ final class PropertyWords {
     return total.type() == TypedProperty.Type.DURATION
         ? DurationWords.of(messages, durations, total.sum())
         : number(total.format());
+  }
+
+  /** Returns the words for the mean of a total, in the form of the total itself. */
+  Optional<String> mean(Total total) {
+    return total
+        .mean()
+        .map(value ->
+            value instanceof TypedValue.Duration(long seconds)
+                ? DurationWords.of(messages, durations, BigDecimal.valueOf(seconds))
+                : text(value));
   }
 
   private String number(String plain) {

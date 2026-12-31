@@ -12,6 +12,10 @@ until you change it.
 
 - **The Journal layout.** One page at a time under three tabs: the journal of a day with its lines and its note,
   the agenda, and a wiki of the notes. It is the layout at first (`ui.layout = "journal"`).
+- **The week, the month and the year in the Journal.** Each has its tasks done, the time clocked, a row for each day,
+  week or month that leads to it, the totals of the properties of its days, and its note, which is written in
+  place, over the notes of its days. They are chosen at the left of the row, or with Show the Journal by Week, by
+  Month and by Year.
 - **Tasks left in earlier notes.** Today lists the open tasks without a date of the notes of the last 30 days, and
   **Carry Over Open Tasks…** moves them to the note of today, all in one change to undo. A line of the list can
   move alone. Nothing moves by itself (`notes.daily.carry_over`).

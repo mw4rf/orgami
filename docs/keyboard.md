@@ -145,6 +145,9 @@ writes and goes on, and Escape gives the change up.
 | Go to Date… | none | `go-to-date` |
 | Show the Small Month | none | `show-small-month` |
 | Show the Journal by Day | none | `show-journal-day` |
+| Show the Journal by Week | none | `show-journal-week` |
+| Show the Journal by Month | none | `show-journal-month` |
+| Show the Journal by Year | none | `show-journal-year` |
 | Show All Days of the Journal | none | `show-journal-all` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
@@ -371,6 +374,17 @@ To give a time to a line without the pointer, select it, run Schedule…, type t
 | Any character | On the pale page of a day without a note: create the note and write in it |
 | Enter, Escape | In **Add an entry…**: add the text to the note; go back to the note |
 | Escape | On the page of a line: back to the note of the day. In the lines of the day: close the line that is open, then the same, then select no line. In the text: save, and go back to reading |
+
+With **Week**, **Month** and **Year** the row above has weeks, months or years, with the same keys as the
+week: Left and Right go to the next one, Page Up and Page Down go by seven, Home goes to that of today. Tab goes
+from the row to what the period has, then to its note, then to the days under it, which have the keys of **All**:
+
+| Key | Effect |
+|---|---|
+| Up, Down, Home, End | In the days, weeks or months of the period: choose a row |
+| Enter, Space | Go to it: from a year to the month, from a month to the week, from a week to the day. Back returns |
+
+In a narrow window the levels are a menu: Space opens it, Up and Down choose, Enter takes one.
 
 With **All**, which Show All Days of the Journal chooses, the days are one under another:
 

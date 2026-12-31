@@ -15,6 +15,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -72,6 +73,7 @@ import orgami.app.journal.PageRow;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.PageView;
 import orgami.app.journal.PaneHost;
+import orgami.app.journal.PeriodWords;
 import orgami.app.journal.SearchKind;
 import orgami.app.journal.UnderNote;
 import orgami.app.journal.WikiPage;
@@ -254,7 +256,7 @@ public final class Workbench {
       if (window.isAmongDays()) {
         window.journalPage.stepMonths(periods);
       } else {
-        window.goToDay(day.plusWeeks(periods));
+        window.goToDay(window.journalPage.level().step(day, periods));
       }
     }
   }
@@ -717,7 +719,7 @@ public final class Workbench {
     notes.editor().setOnMark(this::toggleLine);
     this.journalNote =
         new JournalNote(messages, journalPage, window.commands(), journalNoteOwner());
-    journalNote.setOnPeriod(this::openPeriodOf);
+    journalNote.setOnPeriod(this::showPeriod);
     window.journalPartsProperty().bind(journalPage.foldsProperty());
     JournalLevel.of(window.journalLevelProperty().get()).ifPresent(journalPage::setLevel);
     journalPage.setEvents(systemEvents);
@@ -1212,7 +1214,7 @@ public final class Workbench {
               go(new Journal(to.date()));
               if (inPage && journalPage.hasPane()) {
                 journalPage.pane().focusPage();
-              } else if (inJournalPage && !journalPage.isFocusWithin()) {
+              } else if (inJournalPage && !journalPage.isFocusInSight()) {
                 // It was in what the other level has shown.
                 journalPage.focusContent();
               }
@@ -1443,11 +1445,21 @@ public final class Workbench {
     y.ifPresent(editor::showCaretAt);
   }
 
-  /** Has the note of the day in sight written before there is one: what is typed creates it. */
+  /** Has the note in sight written before there is one: what is typed creates it. */
   private void writeDraft() {
-    if (!(place instanceof Journal(LocalDate day))
-        || !(notebook.ofDay(day, state).orElse(null)
-            instanceof NotebookActions.OfDay.Missing(Path missing))) {
+    if (!(place instanceof Journal(LocalDate day))) {
+      return;
+    }
+    Optional<JournalPeriod> period =
+        journalPage
+            .level()
+            .period()
+            .map(kind -> JournalPeriod.of(kind, day, state.preferences().agenda().weekStart()));
+    if (!(period
+            .flatMap(of -> notebook.ofPeriod(of.kind(), of.dayOfNote(), state))
+            .or(() -> period.isPresent() ? Optional.empty() : notebook.ofDay(day, state))
+            .orElse(null)
+        instanceof NotebookActions.OfDay.Missing(Path missing))) {
       return;
     }
     inPane = true;
@@ -1455,7 +1467,8 @@ public final class Workbench {
     saved = null;
     searchBox.stop();
     journalPage.pane().prepareWriter();
-    openMissingDay(day, missing);
+    period.ifPresentOrElse(
+        of -> openMissingPeriod(of, missing), () -> openMissingDay(day, missing));
     place = new Editing(place);
     showPage();
     notes.editor().requestFocus();
@@ -1554,6 +1567,9 @@ public final class Workbench {
       CommandId id =
           switch (level) {
             case DAY -> CommandId.SHOW_JOURNAL_DAY;
+            case WEEK -> CommandId.SHOW_JOURNAL_WEEK;
+            case MONTH -> CommandId.SHOW_JOURNAL_MONTH;
+            case YEAR -> CommandId.SHOW_JOURNAL_YEAR;
             case ALL -> CommandId.SHOW_JOURNAL_ALL;
           };
       commands.on(id, () -> showLevel(level), ready, messages.text("palette.reason.no-folder"));
@@ -1568,12 +1584,25 @@ public final class Workbench {
       focusContent();
       return;
     }
+    showLevel(
+        level,
+        () ->
+            panePlace()
+                .filter(Workbench::isJournal)
+                .flatMap(pane -> pane.date(this))
+                .orElse(state.today()));
+  }
+
+  /**
+   * Goes to the Journal on the week, the month or the year of a day, with its figures and its note.
+   */
+  public void showPeriod(NotePeriod kind, LocalDate day) {
+    showLevel(JournalLevel.of(kind), () -> day);
+  }
+
+  private void showLevel(JournalLevel level, Supplier<LocalDate> on) {
     leaveNote(() -> {
-      LocalDate day =
-          panePlace()
-              .filter(Workbench::isJournal)
-              .flatMap(pane -> pane.date(this))
-              .orElse(state.today());
+      LocalDate day = on.get();
       journalPage.selectNone();
       setLevel(level);
       go(new Journal(day));
@@ -1607,6 +1636,34 @@ public final class Workbench {
           case PageRequest.Write _ -> editNoteOf(day, OptionalInt.empty());
           case PageRequest.Mark _, PageRequest.Fold _ -> {}
         }
+      }
+    };
+  }
+
+  private JournalPage.Periods periodOwner() {
+    return new JournalPage.Periods() {
+      @Override
+      public JournalPage.Note note(NotePeriod kind, LocalDate day, SessionState now) {
+        return notebook
+            .ofPeriod(kind, day, now)
+            .map(of -> noteOf(of, now))
+            .orElseGet(JournalPage.Note.None::new);
+      }
+
+      @Override
+      public Optional<PageContent> draft(NotePeriod kind, LocalDate day, SessionState now) {
+        return notebook.draft(kind, day, now);
+      }
+
+      @Override
+      public void open(JournalLevel level, LocalDate day) {
+        showLevel(level, () -> day);
+      }
+
+      @Override
+      public void showSetting(NotePeriod kind) {
+        showPreferences();
+        preferences.show(PreferencePath.of("notes", kind.word(), "mode"));
       }
     };
   }
@@ -1661,6 +1718,11 @@ public final class Workbench {
       @Override
       public DayStream.Owner days() {
         return streamOwner();
+      }
+
+      @Override
+      public JournalPage.Periods periods() {
+        return periodOwner();
       }
 
       @Override
@@ -1761,13 +1823,6 @@ public final class Workbench {
     };
   }
 
-  /** Opens the note of the week, the month or the year of a day of the Journal. */
-  private void openPeriodOf(NotePeriod period, LocalDate day) {
-    notebook.openPeriod(
-        period,
-        JournalPeriod.of(period, day, state.preferences().agenda().weekStart()).dayOfNote());
-  }
-
   /** Goes to the Journal on a day from a line of it in the Agenda. */
   private void goToLine(EntryInfo entry, LocalDate day) {
     CaptureForm.follow(new SelectedEntry(entry), state.content())
@@ -1779,7 +1834,11 @@ public final class Workbench {
     if (!notebook.dailyProperty().get()) {
       return new JournalPage.Note.None();
     }
-    return switch (notebook.ofDay(day, now).orElseThrow()) {
+    return noteOf(notebook.ofDay(day, now).orElseThrow(), now);
+  }
+
+  private static JournalPage.Note noteOf(NotebookActions.OfDay of, SessionState now) {
+    return switch (of) {
       case NotebookActions.OfDay.There there ->
           new JournalPage.Note.There(
               there
@@ -2850,7 +2909,8 @@ public final class Workbench {
 
       @Override
       public void addToDay() {
-        if (shown != journalPage) {
+        if (shown != journalPage || journalPage.level().period().isPresent()) {
+          // No day is in sight, or several.
           notebook.addToDay(state.today());
         } else if (!journalNote.startEntry()) {
           notebook.addToDay(dayInSight());
@@ -4630,14 +4690,34 @@ public final class Workbench {
 
   /** Opens an empty text for the note of a day, which is created once something is typed. */
   private void openMissingDay(LocalDate day, Path missing) {
-    notes.openMissing(
+    openMissing(
         missing,
         new DateWords(messages, state.today()).full(day),
+        now -> notebook.ofDay(day, now),
+        done -> notebook.createDay(day, done));
+  }
+
+  /** Does the same for the note of a week, a month or a year. */
+  private void openMissingPeriod(JournalPeriod period, Path missing) {
+    openMissing(
+        missing,
+        new PeriodWords(messages, state.today()).full(period),
+        now -> notebook.ofPeriod(period.kind(), period.dayOfNote(), now),
+        done -> notebook.createPeriod(period.kind(), period.dayOfNote(), done));
+  }
+
+  private void openMissing(
+      Path missing,
+      String name,
+      Function<SessionState, Optional<NotebookActions.OfDay>> find,
+      Consumer<Runnable> create) {
+    notes.openMissing(
+        missing,
+        name,
         new NoteActions.Future() {
           @Override
           public Optional<Passage> in(SessionState now) {
-            return notebook
-                .ofDay(day, now)
+            return find.apply(now)
                 .flatMap(found ->
                     found instanceof NotebookActions.OfDay.There there
                         ? Optional.of(there.passage())
@@ -4646,7 +4726,7 @@ public final class Workbench {
 
           @Override
           public void create(Runnable done) {
-            notebook.createDay(day, done);
+            create.accept(done);
           }
         });
   }

@@ -43,6 +43,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.journal.JournalLevel;
 import orgami.app.journal.JournalPage;
 import orgami.app.note.NewNoteSheet;
 import orgami.app.session.Session;
@@ -676,10 +677,10 @@ class JournalNoteTest {
   @Test
   void theHeadSaysWhereTheDayIs() {
     open("", "");
-    assertEquals(List.of(), periods(".journal-period"));
-    assertEquals(List.of("Week 49", "December", "2026"), periods(".journal-period-off"));
-    Label week = (Label) scene.lookup(".journal-period-off");
-    assertEquals(messages.text("journal.period.off.weekly"), week.getTooltip().getText());
+    // A period has its figures without notes of its own too.
+    assertEquals(List.of("Week 49", "December", "2026"), periods(".journal-period"));
+    Hyperlink week = (Hyperlink) scene.lookup(".journal-period");
+    assertEquals(messages.text("journal.period.open.weekly"), week.getTooltip().getText());
     Label dates = (Label) scene.lookup(".journal-dates");
     assertEquals("Wedding (26)", dates.getText());
     goToDraft(1);
@@ -695,9 +696,13 @@ class JournalNoteTest {
         text.replace(
             "[workspace]", "[notes.weekly]\nmode = \"file\"\ndirectory = \"weeks\"\n[workspace]"));
     open(1000, 760);
-    assertEquals(List.of("Week 49"), periods(".journal-period"));
     HeadlessFx.run(((Hyperlink) scene.lookup(".journal-period"))::fire);
-    HeadlessFx.waitUntil("note of the week", () -> says("The week") || pale().contains("Words."));
+    awaitPage();
+    assertEquals(JournalLevel.WEEK, fx(() -> page().level()));
+    HeadlessFx.waitUntil("note of the week", () -> pale().contains("Words."));
+    run(CommandId.PLACE_BACK);
+    awaitPage();
+    assertEquals(JournalLevel.DAY, fx(() -> page().level()));
   }
 
   @Test

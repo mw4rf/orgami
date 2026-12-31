@@ -455,6 +455,13 @@ class JournalFitTest {
     check("journal-written");
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitPage();
+    // Without a note of the period, whose mode is off.
+    run(CommandId.SHOW_JOURNAL_WEEK);
+    check("journal-of-week");
+    run(CommandId.SHOW_JOURNAL_MONTH);
+    check("journal-of-month");
+    run(CommandId.SHOW_JOURNAL_YEAR);
+    check("journal-of-year");
     run(CommandId.SHOW_JOURNAL_ALL);
     check("journal-all");
     run(CommandId.SHOW_JOURNAL_DAY);
@@ -538,6 +545,23 @@ class JournalFitTest {
     HeadlessFx.type(KeyCode.ENTER);
     awaitPage();
     check("journal-narrow-line", page);
+    for (CommandId level :
+        List.of(
+            CommandId.SHOW_JOURNAL_WEEK,
+            CommandId.SHOW_JOURNAL_MONTH,
+            CommandId.SHOW_JOURNAL_YEAR)) {
+      run(level);
+      check("narrow-" + level.name().toLowerCase(Locale.ROOT).replace('_', '-'), page);
+      assertTrue(
+          fx(() -> {
+            Node scroll = page.lookup(".period-column .day-column-scroll");
+            Node row = page.lookup(".period-row:selected");
+            Bounds place = scroll.sceneToLocal(row.localToScene(row.getLayoutBounds()));
+            return place.getMinY() >= -1
+                && place.getMaxY() <= scroll.getLayoutBounds().getMaxY() + 1;
+          }),
+          "the row of today is in sight: " + level);
+    }
     assertEquals("", String.join("\n", problems));
   }
 

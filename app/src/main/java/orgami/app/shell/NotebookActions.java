@@ -16,6 +16,7 @@ import java.util.concurrent.Callable;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -55,9 +56,11 @@ import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.CreateDay;
+import orgami.engine.operations.CreatePeriod;
 import orgami.engine.operations.Operation;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
+import orgami.engine.settings.OrgFile;
 import orgami.store.Log;
 import orgami.store.LogValue;
 import orgami.store.Refusal;
@@ -639,6 +642,13 @@ final class NotebookActions {
         .map(note -> new Found(note, writer.others(content.index(), content.roots(), day)));
   }
 
+  private static Optional<Found> periodic(
+      NoteWriter writer, WorkspaceContent content, NotePeriod period, LocalDate day) {
+    return writer
+        .periodic(period, content.index(), content.roots(), day)
+        .map(note -> new Found(note, writer.others(period, content.index(), content.roots(), day)));
+  }
+
   /** Whether the preferences want notes for days, and there is a place for them. */
   BooleanProperty dailyProperty() {
     return daily;
@@ -650,12 +660,22 @@ final class NotebookActions {
    * @return nothing if the preferences want no notes for days
    */
   Optional<OfDay> ofDay(LocalDate day, SessionState state) {
+    return of((writer, content) -> daily(writer, content, day), state);
+  }
+
+  /** Says the same of the note of the week, the month or the year of a day. */
+  Optional<OfDay> ofPeriod(NotePeriod period, LocalDate day, SessionState state) {
+    return of((writer, content) -> periodic(writer, content, period, day), state);
+  }
+
+  private Optional<OfDay> of(
+      BiFunction<NoteWriter, WorkspaceContent, Optional<Found>> look, SessionState state) {
     WorkspaceContent content = state.content();
     if (content.roots().isEmpty()) {
       return Optional.empty();
     }
     // Nothing is made of this plan, so its identifier is never seen.
-    return daily(new NoteWriter(state.preferences(), () -> "none"), content, day)
+    return look.apply(new NoteWriter(state.preferences(), () -> "none"), content)
         .map(found ->
             switch (found.note()) {
               case DailyNote.InFile(Path file) ->
@@ -679,6 +699,31 @@ final class NotebookActions {
    * @return nothing if there is a note, or if none can be made
    */
   Optional<PageContent> draft(LocalDate day, SessionState state) {
+    boolean inTree =
+        state.preferences().notes().daily().mode() == NotePreferences.DailyMode.DATETREE;
+    return draft(
+        (writer, content) -> daily(writer, content, day),
+        file -> inTree ? CreateDay.find(file, day) : OptionalInt.empty(),
+        state);
+  }
+
+  /** Makes the same for the note of the week, the month or the year of a day. */
+  Optional<PageContent> draft(NotePeriod period, LocalDate day, SessionState state) {
+    boolean inTree =
+        state.preferences().notes().of(period).mode() == NotePreferences.PeriodMode.DATETREE;
+    return draft(
+        (writer, content) -> periodic(writer, content, period, day),
+        file -> inTree ? CreatePeriod.find(file, period, period.start(day)) : OptionalInt.empty(),
+        state);
+  }
+
+  /**
+   * @param find returns which entry of the file the note is; nothing if it is the file
+   */
+  private Optional<PageContent> draft(
+      BiFunction<NoteWriter, WorkspaceContent, Optional<Found>> look,
+      Function<OrgFile, OptionalInt> find,
+      SessionState state) {
     WorkspaceContent content = state.content();
     if (content.roots().isEmpty()) {
       return Optional.empty();
@@ -689,16 +734,13 @@ final class NotebookActions {
             () -> "none",
             LocalDateTime.now(session.clock()),
             DateWords.names(messages));
-    return daily(writer, content, day)
+    return look.apply(writer, content)
         .map(Found::note)
         .filter(DailyNote.Missing.class::isInstance)
         .map(DailyNote.Missing.class::cast)
         .map(missing -> {
           FileOutline file = FileOutline.of(writer.with(missing, content.index()));
-          OptionalInt entry =
-              state.preferences().notes().daily().mode() == NotePreferences.DailyMode.DATETREE
-                  ? CreateDay.find(file.file(), day)
-                  : OptionalInt.empty();
+          OptionalInt entry = find.apply(file.file());
           return entry.isPresent()
               ? PageContent.of(
                   file,
@@ -722,12 +764,24 @@ final class NotebookActions {
    * @param done runs once, whether there is a note then or not; the user knows why there is none
    */
   void createDay(LocalDate day, Runnable done) {
+    create((writer, content) -> daily(writer, content, day), day, done);
+  }
+
+  /** Does the same for the note of the week, the month or the year of a day. */
+  void createPeriod(NotePeriod period, LocalDate day, Runnable done) {
+    create((writer, content) -> periodic(writer, content, period, day), period.start(day), done);
+  }
+
+  private void create(
+      BiFunction<NoteWriter, WorkspaceContent, Optional<Found>> look,
+      LocalDate day,
+      Runnable done) {
     SessionState now = state();
     // Of its own: another question must not take its answer away.
     background
         .slot()
         .submit(
-            () -> daily(writer(now), now.content(), day),
+            () -> look.apply(writer(now), now.content()),
             found -> {
               switch (found.map(Found::note).orElse(null)) {
                 case DailyNote.Missing(Path file, Operation operation, boolean newFile) ->
@@ -754,11 +808,7 @@ final class NotebookActions {
 
   private void openPeriod(NotePeriod period, LocalDate day, boolean creates) {
     open(
-        (writer, content) ->
-            writer
-                .periodic(period, content.index(), content.roots(), day)
-                .map(note ->
-                    new Found(note, writer.others(period, content.index(), content.roots(), day))),
+        (writer, content) -> periodic(writer, content, period, day),
         period.start(day),
         creates,
         () -> openPeriod(period, day, false));

@@ -135,7 +135,12 @@ final class MenuBars {
                 CommandId.TOGGLE_JOURNAL_HOURS),
             List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
             List.of(CommandId.SHOW_REMINDERS),
-            List.of(CommandId.SHOW_JOURNAL_DAY, CommandId.SHOW_JOURNAL_ALL),
+            List.of(
+                CommandId.SHOW_JOURNAL_DAY,
+                CommandId.SHOW_JOURNAL_WEEK,
+                CommandId.SHOW_JOURNAL_MONTH,
+                CommandId.SHOW_JOURNAL_YEAR,
+                CommandId.SHOW_JOURNAL_ALL),
             List.of(
                 CommandId.GO_TODAY,
                 CommandId.GO_TO_DATE,

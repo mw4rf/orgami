@@ -126,6 +126,9 @@ public enum CommandId {
   TOGGLE_JOURNAL_HOURS(""),
   // The levels of the Journal
   SHOW_JOURNAL_DAY(""),
+  SHOW_JOURNAL_WEEK(""),
+  SHOW_JOURNAL_MONTH(""),
+  SHOW_JOURNAL_YEAR(""),
   SHOW_JOURNAL_ALL(""),
   GO_BACK("Cmd-Alt-Left", "F7"),
   GO_FORWARD("Cmd-Alt-Right", "F8"),

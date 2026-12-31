@@ -1,6 +1,7 @@
 package orgami.app.journal;
 
 import java.nio.file.Path;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,8 +42,11 @@ import orgami.app.theme.Icon;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.journal.DayJournal.EarlierTask;
+import orgami.engine.journal.JournalPeriod;
+import orgami.engine.journal.PeriodJournal;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
+import orgami.engine.preferences.NotePeriod;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -67,6 +71,9 @@ public final class JournalPage extends Region implements PaneHost {
 
   /** The part of the height that the lines have when the page is under them. */
   private static final double STACKED_SHARE = 0.4;
+
+  /** The part of the height that the note of a period has at most over the days. */
+  private static final double NOTE_SHARE = 0.55;
 
   /** What there is of the note of a day. */
   public sealed interface Note {
@@ -115,8 +122,51 @@ public final class JournalPage extends Region implements PaneHost {
       return DayStream.Owner.NONE;
     }
 
+    /** What the weeks, the months and the years ask. */
+    default Periods periods() {
+      return Periods.NONE;
+    }
+
     /** Goes where something under the note leads, once the text that is edited may be left. */
     void open(UnderNote.Target target);
+  }
+
+  /** What a week, a month or a year asks of the window. */
+  public interface Periods {
+    /** Says what there is of the note of the period that a day is in; the week is that of ISO. */
+    Note note(NotePeriod kind, LocalDate day, SessionState state);
+
+    /**
+     * Makes the page that this note would be, off the JavaFX Application Thread; nothing if there
+     * is one meanwhile.
+     */
+    Optional<PageContent> draft(NotePeriod kind, LocalDate day, SessionState state);
+
+    /** Goes to a day at another level, once the text that is edited may be left. */
+    void open(JournalLevel level, LocalDate day);
+
+    /** Leads to the setting that turns the notes of a kind of period on. */
+    void showSetting(NotePeriod kind);
+
+    /** Does nothing: for a page without periods. */
+    Periods NONE =
+        new Periods() {
+          @Override
+          public Note note(NotePeriod kind, LocalDate day, SessionState state) {
+            return new Note.None();
+          }
+
+          @Override
+          public Optional<PageContent> draft(NotePeriod kind, LocalDate day, SessionState state) {
+            return Optional.empty();
+          }
+
+          @Override
+          public void open(JournalLevel level, LocalDate day) {}
+
+          @Override
+          public void showSetting(NotePeriod kind) {}
+        };
   }
 
   /**
@@ -207,6 +257,12 @@ public final class JournalPage extends Region implements PaneHost {
 
   /** The level All: the days one under another. */
   private final DayStream days;
+
+  /** The levels Week, Month and Year. */
+  private final PeriodLevel periods;
+
+  /** Their cells in the row; null before one is shown. */
+  private PeriodCells periodCells;
 
   private JournalLevel chosen = JournalLevel.DAY;
 
@@ -377,7 +433,42 @@ public final class JournalPage extends Region implements PaneHost {
           }
           showMonths();
         });
-    getChildren().addAll(week, column, line, backRow, noteHead, pane, unit);
+    pane.setHeightOfContent();
+    periods =
+        new PeriodLevel(
+            background,
+            messages,
+            clock,
+            pane,
+            owner.days(),
+            new Periods() {
+              @Override
+              public Note note(NotePeriod kind, LocalDate day, SessionState state) {
+                return owner.periods().note(kind, day, state);
+              }
+
+              @Override
+              public Optional<PageContent> draft(
+                  NotePeriod kind, LocalDate day, SessionState state) {
+                return owner.periods().draft(kind, day, state);
+              }
+
+              @Override
+              public void open(JournalLevel to, LocalDate day) {
+                // One comes back to the row that one has left by.
+                history.follow(day);
+                owner.periods().open(to, day);
+              }
+
+              @Override
+              public void showSetting(NotePeriod kind) {
+                owner.periods().showSetting(kind);
+              }
+            },
+            this::showParts);
+    getChildren()
+        .addAll(
+            week, column, periods.column(), line, backRow, noteHead, pane, periods.days(), unit);
     showParts();
   }
 
@@ -448,7 +539,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   /** The day of the row of the week at a place of the scene. */
   public Optional<LocalDate> weekDayAt(double sceneX, double sceneY) {
-    return level == null ? week.dayAt(sceneX, sceneY) : Optional.empty();
+    return chosen == JournalLevel.DAY ? week.dayAt(sceneX, sceneY) : Optional.empty();
   }
 
   /** Marks the day of the row of the week that something would be dropped on; nothing for none. */
@@ -473,6 +564,7 @@ public final class JournalPage extends Region implements PaneHost {
   public void setEarlier(BiFunction<LocalDate, SessionState, List<EarlierTask>> value) {
     earlier = value;
     days.setEarlier(value);
+    periods.setEarlier(value);
     showEvents();
   }
 
@@ -517,6 +609,12 @@ public final class JournalPage extends Region implements PaneHost {
   public void setLevel(JournalLevel wanted) {
     if (wanted != chosen) {
       chosen = wanted;
+      periods.leave();
+      if (wanted.period().isPresent()) {
+        // The pane is for the note of the period.
+        selectNone();
+        under.hide();
+      }
       findSchedule();
       week.showLevel(wanted);
       showLevel(wanted == JournalLevel.ALL ? Optional.of(days) : Optional.empty());
@@ -569,11 +667,45 @@ public final class JournalPage extends Region implements PaneHost {
     }
   }
 
+  /**
+   * The week, the month or the year that is in sight, once it is made; nothing at another level.
+   */
+  public Optional<PeriodJournal> period() {
+    return chosen.period().flatMap(_ -> periods.journalProperty().get());
+  }
+
+  private void showPeriod(LocalDate day, Filter filter, SessionState state, Optional<Node> editor) {
+    NotePeriod kind = chosen.period().orElseThrow();
+    DayOfWeek weekStart = state.preferences().agenda().weekStart();
+    JournalPeriod period = JournalPeriod.of(kind, day, weekStart);
+    if (history
+        .current()
+        .filter(place -> place.level() == chosen && period.contains(place.date()))
+        .isPresent()) {
+      // Another day of the same period is no other place.
+      history.follow(day);
+    } else {
+      visit(chosen, day);
+    }
+    if (periodCells == null || !periodCells.isOf(kind, weekStart)) {
+      periodCells = new PeriodCells(messages, kind, weekStart);
+    }
+    week.show(periodCells, day, state.today());
+    periods.show(period, day, filter, state, owner.countsClosed());
+    // What adds an entry is for the note of a day.
+    note.hide();
+    periods.showNote(editor);
+    pane.setLinksListed(true);
+  }
+
   private void showParts() {
-    boolean isDay = level == null;
+    boolean isDay = level == null && chosen == JournalLevel.DAY;
+    boolean isPeriod = level == null && chosen.period().isPresent();
     column.setVisible(isDay);
-    line.setVisible(isDay);
-    pane.setVisible(isDay);
+    periods.column().setVisible(isPeriod);
+    periods.days().setVisible(isPeriod && periods.hasDays());
+    line.setVisible(isDay || isPeriod);
+    pane.setVisible(isDay || isPeriod);
     backRow.setVisible(isDay && opened);
     noteHead.setVisible(
         isDay && !opened && noteHead.getChildren().stream().anyMatch(Node::isVisible));
@@ -593,6 +725,7 @@ public final class JournalPage extends Region implements PaneHost {
     returning = Optional.empty();
     switch (chosen) {
       case DAY -> showDay(day, filter, state, editor);
+      case WEEK, MONTH, YEAR -> showPeriod(day, filter, state, editor);
       case ALL -> showDays(day, back, filter, state);
     }
   }
@@ -692,7 +825,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public void showEvents() {
-    if (asked != null && chosen != JournalLevel.ALL) {
+    if (asked != null && chosen == JournalLevel.DAY) {
       load();
     }
   }
@@ -1024,7 +1157,7 @@ public final class JournalPage extends Region implements PaneHost {
 
   @Override
   public List<EntryInfo> selectedEntries() {
-    return chosen == JournalLevel.ALL ? List.of() : entry().stream().toList();
+    return chosen == JournalLevel.DAY ? entry().stream().toList() : List.of();
   }
 
   @Override
@@ -1074,7 +1207,20 @@ public final class JournalPage extends Region implements PaneHost {
       days.requestFocus();
       return;
     }
+    if (chosen.period().isPresent()) {
+      periods.column().focusRows();
+      return;
+    }
     focusLines();
+  }
+
+  /** Whether the keyboard is in a part of the page that is in sight at this level. */
+  public boolean isFocusInSight() {
+    Node node = getScene() == null ? null : getScene().getFocusOwner();
+    while (node != null && node != this && node.isVisible()) {
+      node = node.getParent();
+    }
+    return node == this;
   }
 
   /** Whether the lines and the page that were asked for are in sight. */
@@ -1082,6 +1228,9 @@ public final class JournalPage extends Region implements PaneHost {
   public boolean isReady() {
     if (chosen == JournalLevel.ALL) {
       return days.isReady();
+    }
+    if (chosen.period().isPresent()) {
+      return periods.isReady() && pane.isReady();
     }
     return !busy
         && hours.isReady()
@@ -1099,6 +1248,7 @@ public final class JournalPage extends Region implements PaneHost {
         || pane.hasFailed()
         || days.hasFailed()
         || under.hasFailed()
+        || periods.hasFailed()
         || note != null && note.hasFailed();
   }
 
@@ -1209,18 +1359,20 @@ public final class JournalPage extends Region implements PaneHost {
     boolean stacked = width < FOLD * em;
     pseudoClassStateChanged(STACKED, stacked);
     column.setStacked(stacked);
+    periods.column().setStacked(stacked);
+    Region left = chosen.period().isPresent() ? periods.column() : column;
     if (level != null) {
       level.resizeRelocate(0, top, width, height);
     }
     if (stacked) {
       double high = Math.round(height * STACKED_SHARE);
-      column.resizeRelocate(0, top, width, high);
+      left.resizeRelocate(0, top, width, high);
       line.resizeRelocate(0, top + high, width, 1);
       layoutNote(0, top + high + 1, width, Math.max(0, height - high - 1));
     } else {
       double wide =
           Math.round(Math.clamp(width * COLUMN_SHARE, COLUMN_LEAST * em, COLUMN_MOST * em));
-      column.resizeRelocate(0, top, wide, height);
+      left.resizeRelocate(0, top, wide, height);
       line.resizeRelocate(wide, top, 1, height);
       layoutNote(wide + 1, top, width - wide - 1, height);
     }
@@ -1242,7 +1394,18 @@ public final class JournalPage extends Region implements PaneHost {
       noteHead.resizeRelocate(x, at, width, high);
       at += high;
     }
-    pane.resizeRelocate(x, at, width, Math.max(0, y + height - at));
+    double room = Math.max(0, y + height - at);
+    double note = room;
+    if (periods.days().isVisible()) {
+      // The days take what a note leaves, and no less than their share; a message is whole.
+      boolean isMessage = pane.instead().isPresent() && !pane.isEditor();
+      note =
+          Math.min(
+              Math.ceil(pane.prefHeight(width)), isMessage ? room : Math.round(room * NOTE_SHARE));
+      periods.align(width);
+      periods.days().resizeRelocate(x, at + note, width, room - note);
+    }
+    pane.resizeRelocate(x, at, width, note);
   }
 
   @Override
