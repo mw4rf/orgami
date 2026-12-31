@@ -63,6 +63,7 @@ import orgami.app.journal.PagePane;
 import orgami.app.journal.PageRequest;
 import orgami.app.journal.PageRow;
 import orgami.app.journal.PageSubject;
+import orgami.app.journal.PageView;
 import orgami.app.journal.PaneHost;
 import orgami.app.journal.WikiPage;
 import orgami.app.links.LinkedFrom;
@@ -83,6 +84,7 @@ import orgami.app.model.SidebarModel;
 import orgami.app.model.TagFilter;
 import orgami.app.model.ViewNames;
 import orgami.app.model.WorkspaceNames;
+import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
 import orgami.app.platform.FileCalendar;
 import orgami.app.platform.FileRevealer;
@@ -694,6 +696,7 @@ public final class Workbench {
             wikiPage,
             // The page of the tab Journal.
             journalPage);
+    hosts.forEach(host -> host.pane().setWriter(notes.editor()));
     this.searchBox = new QueryBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -1149,6 +1152,13 @@ public final class Workbench {
           case PageRequest.Toggle(var box) -> of.ifPresent(path -> pageActions.toggle(path, box));
           case PageRequest.Follow link -> of.ifPresent(path -> pageActions.follow(path, link));
           case PageRequest.Edit(int offset) -> editPage(OptionalInt.of(offset));
+          case PageRequest.Write _ -> {
+            if (isEditorInPane()) {
+              closeNote();
+            } else {
+              editPage(OptionalInt.empty());
+            }
+          }
           case PageRequest.Fold _ -> {}
         }
       }
@@ -1178,15 +1188,23 @@ public final class Workbench {
   }
 
   /**
-   * Puts the editor in the pane of the page in sight, in the place of what it shows.
+   * Has the page in sight written in its place. Its lines stay where they are, and its sections
+   * folded.
    *
-   * @param at the place in the text of the file where the cursor goes
+   * @param at the place in the text of the file where the cursor goes; without one it goes to the
+   *     end
    */
   private void editPage(OptionalInt at) {
     if (!actions.available().get()) {
       return;
     }
-    switch (shownHost().flatMap(host -> host.pane().asked()).orElse(null)) {
+    if (shownHost().isEmpty()) {
+      return;
+    }
+    PageView read = shownHost().get().pane().page();
+    OptionalDouble y = at.isPresent() ? read.lineAt(at.getAsInt()) : OptionalDouble.empty();
+    Set<Integer> folded = read.foldedInFile();
+    switch (shownHost().get().pane().asked().orElse(null)) {
       case null -> {}
       case PageSubject.OfFile(Path path) ->
           state
@@ -1195,7 +1213,7 @@ public final class Workbench {
               .map(Passage::wholeFile)
               .ifPresent(passage -> {
                 edit(passage, true);
-                at.ifPresent(offset -> notes.editor().moveTo(passage.offsetOf(offset)));
+                startOnPage(passage, 0, at, y, folded);
               });
       case PageSubject.OfEntry(EntryInfo page) ->
           actions.whenSettled(
@@ -1208,10 +1226,29 @@ public final class Workbench {
                         edit(passage, true);
                         // The entry may have moved in its file since the page was read.
                         int moved = start(now.info()) - start(page);
-                        at.ifPresent(
-                            offset -> notes.editor().moveTo(passage.offsetOf(offset + moved)));
+                        startOnPage(passage, moved, at, y, folded);
                       }));
     }
+  }
+
+  /**
+   * @param moved how far the passage is from where it was in its file when the page was read
+   * @param y where the line was on the page
+   * @param folded the titles of the folded sections, by their places in the text of the file then
+   */
+  private void startOnPage(
+      Passage passage, int moved, OptionalInt at, OptionalDouble y, Set<Integer> folded) {
+    OrgEditor editor = notes.editor();
+    editor.foldAt(
+        folded.stream()
+            .map(offset -> offset + moved)
+            // The title of the page itself is not in its text.
+            .filter(offset -> passage.offsetInFile(passage.offsetOf(offset)) == offset)
+            .map(passage::offsetOf)
+            .toList());
+    at.ifPresentOrElse(
+        offset -> editor.moveTo(passage.offsetOf(offset + moved)), editor::moveToEnd);
+    y.ifPresent(editor::showCaretAt);
   }
 
   /** Whether the pane of the page in sight is that of a text. */
@@ -1626,6 +1663,7 @@ public final class Workbench {
           case PageRequest.Toggle(var box) -> path.ifPresent(at -> pageActions.toggle(at, box));
           case PageRequest.Follow link -> path.ifPresent(at -> pageActions.follow(at, link));
           case PageRequest.Edit(int offset) -> editNoteOf(asking.day(), OptionalInt.of(offset));
+          case PageRequest.Write _ -> editNoteOf(asking.day(), OptionalInt.empty());
           case PageRequest.Fold _ -> {}
         }
       }
@@ -2492,6 +2530,11 @@ public final class Workbench {
       wasInEditor = false;
       saved = null;
       searchBox.stop();
+      if (inPane) {
+        panePlace().ifPresent(page -> page.host(this).pane().prepareWriter());
+      } else {
+        notes.editor().setSource();
+      }
       notes.open(passage, state);
       place = new Editing(place);
       showPage();
@@ -3722,6 +3765,7 @@ public final class Workbench {
         if (panePlace().isPresent()) {
           panePlace().get().show(this, Optional.of(notes.node()));
         } else {
+          notes.editor().setSource();
           show("", null, notes.node());
         }
         return;
@@ -3843,6 +3887,7 @@ public final class Workbench {
   }
 
   private void openDayNote(LocalDate day) {
+    notes.editor().setSource();
     notes.follow(state);
     switch (notebook.ofDay(day, state).orElseThrow()) {
       case NotebookActions.OfDay.There there -> {

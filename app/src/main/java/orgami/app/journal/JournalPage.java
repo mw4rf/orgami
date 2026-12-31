@@ -232,7 +232,7 @@ public final class JournalPage extends Region implements PaneHost {
       stale = false;
       load();
     }
-    editor.ifPresentOrElse(pane::showEditor, this::showText);
+    editor.ifPresentOrElse(node -> pane.showEditor(node, state), this::showText);
   }
 
   @Override

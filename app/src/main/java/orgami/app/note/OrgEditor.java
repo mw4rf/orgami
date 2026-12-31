@@ -3,10 +3,13 @@ package orgami.app.note;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -114,8 +117,28 @@ public final class OrgEditor {
   private final DiffView differences;
   private final VBox comparison;
   private final VBox page = new VBox();
+  private final HBox modeOnPage = new HBox();
   private final ReadOnlyBooleanWrapper modified = new ReadOnlyBooleanWrapper(this, "modified");
   private final BooleanProperty writable = new SimpleBooleanProperty(this, "writable");
+
+  /** Whether the text is written on its page: without a header, and as the page is read. */
+  private boolean onPage;
+
+  /**
+   * Where the page that was written stood when it was left.
+   *
+   * @param path its file
+   * @param caret in the text of the file
+   * @param y of the line of the caret in {@link #node}
+   * @param folded the titles of the folded sections, by their places in the text of the file
+   */
+  public record Left(Path path, int caret, double y, Set<Integer> folded) {}
+
+  /** Of the last page that was left. */
+  private Optional<Left> left = Optional.empty();
+
+  /** Whether the title has its own line above the buttons. */
+  private boolean narrow;
 
   /** Whether the header is arranged by its width, as in a pane. */
   private boolean fitting;
@@ -164,6 +187,7 @@ public final class OrgEditor {
     layer.setOnSave(() -> onSave.run());
     CommandKeys.bind(layer, new Keys());
     control.setClickTaker(this::clicked);
+    control.setSignTaker(this::signClicked);
     control.setCommandClickTaker(point -> mode.linkAt(point).map(this::follow).isPresent());
     control.setPasteAs(this::pasted);
 
@@ -230,7 +254,7 @@ public final class OrgEditor {
     VBox.setVgrow(control, Priority.ALWAYS);
     page.getStyleClass().add("note-page");
     page.getStylesheets().add(stylesheet());
-    page.getChildren().addAll(above, header, readOnly, notice, control);
+    page.getChildren().addAll(modeOnPage(messages), above, header, readOnly, notice, control);
     for (ObservableValue<?> cause :
         List.of(
             page.widthProperty(),
@@ -264,16 +288,74 @@ public final class OrgEditor {
   }
 
   /** Has the title above the buttons, in a page that has no room for it beside them. */
-  public void setNarrow(boolean narrow) {
-    if (narrow != above.isVisible()) {
+  public void setNarrow(boolean value) {
+    if (value != narrow) {
+      narrow = value;
       (narrow ? header : above).getChildren().remove(about);
       (narrow ? above : header).getChildren().addFirst(about);
       // Under the title, and not anywhere between it and the buttons.
       header.getChildren().remove(leave);
       header.getChildren().add(header.getChildren().indexOf(space) + (narrow ? 0 : 1), leave);
-      above.setVisible(narrow);
-      above.setManaged(narrow);
+      showHeader();
     }
+  }
+
+  /**
+   * The mode of the keys is told on a page too, at its top right: the page does not move for it.
+   */
+  private Node modeOnPage(Messages messages) {
+    ModeIndicator mode = new ModeIndicator(layer, messages);
+    modeOnPage.getChildren().add(mode);
+    modeOnPage.getStyleClass().add("page-mode");
+    modeOnPage.setManaged(false);
+    modeOnPage.setVisible(false);
+    modeOnPage.setMouseTransparent(true);
+    modeOnPage.setViewOrder(-1);
+    for (ObservableValue<?> cause :
+        List.of(page.widthProperty(), control.layoutYProperty(), mode.textProperty())) {
+      cause.subscribe(() -> {
+        double width = page.getWidth();
+        modeOnPage.resizeRelocate(0, control.getLayoutY(), width, modeOnPage.prefHeight(width));
+      });
+    }
+    return modeOnPage;
+  }
+
+  private void showHeader() {
+    modeOnPage.setVisible(onPage);
+    header.setVisible(!onPage);
+    header.setManaged(!onPage);
+    above.setVisible(narrow && !onPage);
+    above.setManaged(above.isVisible());
+  }
+
+  /**
+   * Has the text written on its page: with the face, the sizes and the margins of the page to read,
+   * as high as it is, and without a header. It stays the same text, with the same keys.
+   *
+   * @param head the top of the page, which is scrolled with the text
+   */
+  public void setPage(Region head) {
+    setFace(true, head);
+  }
+
+  /** Has the text as it is in the file, under the header. */
+  public void setSource() {
+    setFace(false, null);
+  }
+
+  private void setFace(boolean page, Region head) {
+    if (onPage != page) {
+      onPage = page;
+      showHeader();
+      mode.setPage(page);
+    }
+    control.setPage(page, head);
+  }
+
+  /** Whether the text is written on its page. */
+  public boolean isOnPage() {
+    return onPage;
   }
 
   /**
@@ -288,7 +370,7 @@ public final class OrgEditor {
   }
 
   private void fit() {
-    if (!fitting || page.getWidth() <= 0) {
+    if (!fitting || onPage || page.getWidth() <= 0) {
       return;
     }
     page.applyCss();
@@ -417,7 +499,9 @@ public final class OrgEditor {
         });
     control.load(opened.text(), newLine);
     layer.reset();
-    mode.foldAtStart(opened.file().settings().folded());
+    if (!onPage) {
+      mode.foldAtStart(opened.file().settings().folded());
+    }
     compare();
   }
 
@@ -457,6 +541,10 @@ public final class OrgEditor {
 
   /** Forgets the passage. */
   public void forget() {
+    left =
+        onPage && passage != null && control.getWidth() > 0
+            ? Optional.of(new Left(passage.path(), caretInFile(), caretY(), foldedInFile()))
+            : Optional.empty();
     clearNotice();
     passage = null;
     missing = null;
@@ -522,6 +610,8 @@ public final class OrgEditor {
                   case WHOLE_FILE -> "note-editor.extent.file";
                 });
     place.setText(name + " · " + extent);
+    // Its label is not shown on a page.
+    control.setAccessibleText(title.getText());
     control.setAccessibleHelp(
         messages.text("note-editor.name", title.getText(), name)
             + ". "
@@ -913,6 +1003,18 @@ public final class OrgEditor {
     return mode.wouldRead(start, end, link) ? before + link + after : text;
   }
 
+  /** Folds what is below a title whose triangle is clicked, or checks the box of an item. */
+  private void signClicked(int line) {
+    if (mode.isHeadline(line)) {
+      mode.toggleFold(line);
+      return;
+    }
+    Matcher item = BOX.matcher(control.document().line(line));
+    if (item.lookingAt()) {
+      clicked(new TextPoint(line, item.start(1) + 1));
+    }
+  }
+
   /** Checks or unchecks the box that is clicked; the caret stays where it is in the text. */
   private boolean clicked(TextPoint point) {
     Matcher item = BOX.matcher(control.document().line(point.line()));
@@ -1295,6 +1397,67 @@ public final class OrgEditor {
   /** Puts the caret at a place of {@link #text}. */
   public void moveTo(int offset) {
     control.moveTo(control.document().pointAt(offset));
+  }
+
+  /** Puts the caret at the end of what is read on the page. */
+  public void moveToEnd() {
+    TextDocument document = control.document();
+    int line = document.lineOfRow(document.rowCount() - 1);
+    while (line > 0 && document.line(line).isBlank()) {
+      line = document.lineOfRow(document.rowOfLine(line) - 1);
+    }
+    boolean folded = document.foldOf(line).isPresent();
+    control.moveTo(
+        folded || mode.isOfPage(line)
+            ? document.endOf(line)
+            : document.endOf(document.lineOfRow(document.rowCount() - 1)));
+  }
+
+  /** The place of the caret in the text of the file. */
+  public int caretInFile() {
+    return inFile(control.selection().caret());
+  }
+
+  private int inFile(TextPoint point) {
+    int offset = control.document().offsetOf(point);
+    return passage == null ? offset : passage.offsetInFile(offset);
+  }
+
+  /** Where the line of the caret is in {@link #node}, in sight or not. */
+  public double caretY() {
+    return control.getLayoutY() + control.caretY();
+  }
+
+  /** Where the page that was written last stood when it was left. */
+  public Optional<Left> left() {
+    return left;
+  }
+
+  /** Has the line of the caret at a height of the text, as far as the text can be scrolled. */
+  public void showCaretAt(double y) {
+    control.showCaretAt(y);
+  }
+
+  /** The titles whose sections are folded, by their places in the text of the file. */
+  public Set<Integer> foldedInFile() {
+    return mode.foldedHeadlines().stream()
+        .map(line -> inFile(new TextPoint(line, 0)))
+        .collect(Collectors.toSet());
+  }
+
+  /** Folds the sections whose titles are at places of {@link #text}. */
+  public void foldAt(Collection<Integer> offsets) {
+    mode.foldAgain(
+        offsets.stream()
+            .map(offset -> control.document().pointAt(offset).line())
+            .filter(mode::isHeadline)
+            .sorted(Comparator.reverseOrder())
+            .toList());
+  }
+
+  /** Whether the user is told why the text was not saved, and that is still so. */
+  public boolean isRefused() {
+    return refused != null && passage != null && passage.problem(text(), preferences).isPresent();
   }
 
   /** Gives the keyboard to the choices that are offered. */

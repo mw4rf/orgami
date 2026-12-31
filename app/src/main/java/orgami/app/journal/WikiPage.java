@@ -187,7 +187,7 @@ public final class WikiPage extends Region implements PaneHost {
     }
     followHistory();
     if (editor.isPresent()) {
-      pane.showEditor(editor.get());
+      pane.showEditor(editor.get(), state);
     } else if (note.isPresent()) {
       pane.show(new PageSubject.OfFile(note.get()), state);
       if (staying) {

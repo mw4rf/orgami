@@ -136,6 +136,11 @@ public final class Passage {
     return text;
   }
 
+  /** Returns where a place of the text is in the file. */
+  public int offsetInFile(int offset) {
+    return ReplaceBody.span(outline.file(), entry, extent).start() + offset;
+  }
+
   /** Returns where a place of the file is in the text, or the nearest one. */
   public int offsetOf(int offsetInFile) {
     int start = ReplaceBody.span(file(), entry, extent).start();

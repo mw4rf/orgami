@@ -182,7 +182,7 @@ public final class AgendaPage implements PaneHost {
   public void showPanel(SessionState now, Optional<Node> editor) {
     state = now;
     split.setPanelShown(true);
-    editor.ifPresent(pane::showEditor);
+    editor.ifPresent(node -> pane.showEditor(node, now));
     panel.setAlone(editor.isPresent());
     if (editor.isEmpty()) {
       showSelected();

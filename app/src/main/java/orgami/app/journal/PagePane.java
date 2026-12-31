@@ -21,6 +21,7 @@ import orgami.app.journal.PageView.Where;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
 import orgami.app.model.EntryMatches;
+import orgami.app.note.OrgEditor;
 import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
@@ -84,6 +85,15 @@ public final class PagePane extends Region {
   private final VBox links;
   private final ScrollPane linked;
 
+  /** What writes the page in its place; null for a pane whose page is only read. */
+  private OrgEditor writer;
+
+  /** The top of the page above the text that is written. */
+  private PageHead head;
+
+  /** Where the page is to stand again, now that it is not written any more. */
+  private Optional<OrgEditor.Left> left = Optional.empty();
+
   /** In the place of the page: the editor, or why there is none; null for the page itself. */
   private Node instead;
 
@@ -140,6 +150,23 @@ public final class PagePane extends Region {
         });
     getChildren().addAll(page, linked);
     showParts();
+  }
+
+  /**
+   * Has the page written in its place: a click in its text asks for the editor there, and the
+   * editor looks like the page.
+   */
+  public void setWriter(OrgEditor value) {
+    writer = value;
+    head = new PageHead(page);
+    page.editedOnClickProperty().set(true);
+  }
+
+  /** Gives the editor the look and the top of the page, before it opens its text. */
+  public void prepareWriter() {
+    if (writer != null) {
+      writer.setPage(head);
+    }
   }
 
   /** Sets the first step of where the page is: the tab that has it. */
@@ -199,17 +226,25 @@ public final class PagePane extends Region {
             && state.preferences().equals(now.preferences())
             && state.today().equals(now.today());
     if (instead != null) {
+      left = isEditor() && writer != null ? writer.left() : Optional.empty();
       instead = null;
       editor = false;
       showParts();
     }
     if (same) {
+      if (!busy) {
+        standAgain(true);
+      }
       return;
     }
     if (!asked.equals(Optional.of(subject))) {
       toReveal = OptionalInt.empty();
     }
     asked = Optional.of(subject);
+    read(subject, now);
+  }
+
+  private void read(PageSubject subject, SessionState now) {
     state = now;
     busy = true;
     String name = fileName;
@@ -218,7 +253,14 @@ public final class PagePane extends Region {
         read -> {
           busy = false;
           failed = false;
-          read.ifPresentOrElse(this::show, this::clear);
+          if (read.isPresent()) {
+            show(read.get());
+          } else if (isEditor()) {
+            // The text that is written keeps the top of its page; it is read again afterwards.
+            state = null;
+          } else {
+            clear();
+          }
         },
         failure -> {
           busy = false;
@@ -244,6 +286,9 @@ public final class PagePane extends Region {
     }
     showParts();
     showLinks();
+    if (instead == null) {
+      standAgain(!other);
+    }
     goToWanted();
     if (awaited && instead == null) {
       awaited = false;
@@ -259,6 +304,23 @@ public final class PagePane extends Region {
     toReveal = OptionalInt.of(offset);
     goToWanted();
     requestLayout();
+  }
+
+  /**
+   * Has the lines where they stood while they were written, and the same sections folded.
+   *
+   * @param samePage whether the page is still the one that was written
+   */
+  private void standAgain(boolean samePage) {
+    Optional<OrgEditor.Left> place = left;
+    left = Optional.empty();
+    place
+        .filter(_ -> samePage)
+        .filter(one -> shown.get().filter(now -> now.file().equals(one.path())).isPresent())
+        .ifPresent(one -> {
+          page.setFoldedInFile(one.folded());
+          page.showLineAt(one.caret(), one.y());
+        });
   }
 
   /** The page needs to be read and to have been laid out; the layout asks for it again. */
@@ -340,9 +402,16 @@ public final class PagePane extends Region {
     put(node, false);
   }
 
-  /** Puts the note editor in the place of the page; {@link #show} brings the page back. */
-  public void showEditor(Node node) {
+  /**
+   * Puts the note editor in the place of the page; {@link #show} brings the page back. The page is
+   * read meanwhile, as its top and the links to it stay in sight.
+   */
+  public void showEditor(Node node, SessionState now) {
+    prepareWriter();
     put(node, true);
+    if (asked.isPresent() && (state == null || state.content() != now.content())) {
+      read(asked.get(), now);
+    }
   }
 
   private void put(Node node, boolean isEditor) {
@@ -373,13 +442,17 @@ public final class PagePane extends Region {
 
   private void showParts() {
     boolean there = instead == null;
+    boolean isPage = there || isEditor() && writer != null;
     page.setVisible(there && page.contentProperty().get() != null);
     boolean any = !from.rows().isEmpty();
     title.setVisible(any);
     title.setManaged(any);
     rows.setVisible(any);
     rows.setManaged(any);
-    linked.setVisible(there && page.isVisible() && (any || below != null && below.isVisible()));
+    linked.setVisible(
+        isPage
+            && page.contentProperty().get() != null
+            && (any || below != null && below.isVisible()));
     List<Node> all = new ArrayList<>(List.of(page, linked));
     if (!there) {
       all.add(instead);
@@ -503,17 +576,20 @@ public final class PagePane extends Region {
     double top = snappedTopInset();
     double width = Math.max(0, getWidth() - left - snappedRightInset());
     double height = Math.max(0, getHeight() - top - snappedBottomInset());
-    if (instead != null) {
+    if (instead != null && !linked.isVisible()) {
       instead.resizeRelocate(left, top, width, height);
       return;
     }
-    double wanted = Math.ceil(page.prefHeight(width));
+    Node text = instead == null ? page : instead;
+    double wanted = Math.ceil(text.prefHeight(width));
     double below = linked.isVisible() ? Math.ceil(links.prefHeight(width)) : 0;
     double room = Math.min(below, Math.max(Math.floor(height * LINKS_SHARE), height - wanted));
     double high = Math.min(wanted, height - room);
-    page.resizeRelocate(left, top, width, high);
+    text.resizeRelocate(left, top, width, high);
     linked.resizeRelocate(left, top + high, width, room);
-    goToWanted();
+    if (instead == null) {
+      goToWanted();
+    }
   }
 
   @Override

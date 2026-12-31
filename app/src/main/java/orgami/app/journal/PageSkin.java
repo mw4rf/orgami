@@ -6,6 +6,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
 import javafx.event.EventHandler;
@@ -513,13 +514,77 @@ final class PageSkin extends SkinBase<PageView> {
       return;
     }
     OptionalInt which = node.partOf(picked);
-    if (which.isPresent() && node.parts().get(which.getAsInt()).kind() != Kind.TITLE) {
+    Point2D point = node.sceneToLocal(event.getSceneX(), event.getSceneY());
+    Optional<Kind> kind = which.stream().mapToObj(one -> node.parts().get(one).kind()).findFirst();
+    boolean inText =
+        node.row() instanceof Title
+            ? false
+            : kind.isEmpty() || kind.get() == Kind.HEADING && !node.isBeforeText(point.getX());
+    if (inText
+        && view.editedOnClickProperty().get()
+        && view.editOfferedProperty().get()
+        && event.getClickCount() == 1
+        && !(event.isShiftDown()
+            || event.isControlDown()
+            || event.isAltDown()
+            || event.isMetaDown())) {
+      node.edit(node.offsetAt(point.getX(), point.getY()));
+    } else if (which.isPresent() && node.parts().get(which.getAsInt()).kind() != Kind.TITLE) {
       node.parts().get(which.getAsInt()).act().run();
     } else if (event.getClickCount() == 2) {
-      Point2D point = node.sceneToLocal(event.getSceneX(), event.getSceneY());
       node.edit(node.offsetAt(point.getX(), point.getY()));
     }
     event.consume();
+  }
+
+  /** The row that a place of the text is in: the last one that starts before it. */
+  private int rowAt(int offset) {
+    int found = 0;
+    for (int i = 1; i < rows.size() && rows.get(i).start() <= offset; i++) {
+      found = i;
+    }
+    return found;
+  }
+
+  OptionalDouble lineAt(int offset) {
+    if (rows.isEmpty() || viewport.getHeight() <= 0) {
+      return OptionalDouble.empty();
+    }
+    view.layout();
+    PageRowNode node = nodes.get(rows.get(rowAt(offset)));
+    if (node == null || node.row() instanceof Title) {
+      return OptionalDouble.empty();
+    }
+    double y = node.getLayoutY() + node.lineAt(offset);
+    return y >= 0 && y < viewport.getHeight() ? OptionalDouble.of(y) : OptionalDouble.empty();
+  }
+
+  void showLineAt(int offset, double y) {
+    if (rows.isEmpty() || viewport.getWidth() <= 0) {
+      return;
+    }
+    int at = rowAt(offset);
+    if (at == 0) {
+      return;
+    }
+    measure(rows.get(at), viewport.getWidth());
+    PageRowNode node = nodes.get(rows.get(at));
+    node.resize(viewport.getWidth(), heights.get(rows.get(at)));
+    anchor = at;
+    this.offset = node.lineAt(offset) - y;
+    relayout();
+    // The keyboard goes on from there, without a move of the page.
+    int[] near = next(at, -1, 1);
+    if (near == null || !isInSight(near[0], near[1])) {
+      near = next(at, 0, -1);
+    }
+    if (near == null || !isInSight(near[0], near[1])) {
+      near = firstInSight(1);
+    }
+    if (near != null) {
+      row = near[0];
+      part = near[1];
+    }
   }
 
   private void scrolled(ScrollEvent event) {
