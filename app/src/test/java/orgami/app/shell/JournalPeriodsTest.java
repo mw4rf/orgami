@@ -507,7 +507,7 @@ class JournalPeriodsTest {
     HeadlessFx.awaitLayout(scene);
   }
 
-  /** The bytes are those of the command that makes and opens the note by itself. */
+  /** The bytes are those of the command that makes the note in the other layouts. */
   @ParameterizedTest
   @CsvSource({
     "WEEK, 2026-W49, OPEN_WEEKLY_NOTE",
@@ -540,9 +540,12 @@ class JournalPeriodsTest {
     assertTrue(says("A quiet time."));
     String text = files.read(file);
 
+    // In a layout without tabs the command makes the note.
     Files.delete(file);
     session.refresh();
     HeadlessFx.waitUntil("gone", () -> page().pane().isDraft());
+    runElsewhere(CommandId.LAYOUT_PANES);
+    HeadlessFx.waitUntil("panes", () -> !window.hasTabs().get());
     runElsewhere(open);
     HeadlessFx.waitUntil("made again", () -> workbench.notes().file().equals(Optional.of(file)));
     String made = files.read(file);
@@ -568,11 +571,75 @@ class JournalPeriodsTest {
         "* 2025\nLast year.\n* 2026\n** 2026-W49\nSnow.", files.read(tree).stripTrailing());
   }
 
-  /** Without waiting for the page of the Journal, which the command leaves. */
+  /** Without waiting for the page of the Journal, which is not there. */
   private void runElsewhere(CommandId id) {
     HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
     HeadlessFx.run(window.commands().get(id)::run);
     HeadlessFx.awaitLayout(scene);
+  }
+
+  /** It is a step of the history, and nothing is made before something is written. */
+  @ParameterizedTest
+  @CsvSource({
+    "WEEK, Week 49, 2026-W49, OPEN_WEEKLY_NOTE",
+    "MONTH, December, 2026-12, OPEN_MONTHLY_NOTE",
+    "YEAR, 2026, 2026, OPEN_YEARLY_NOTE"
+  })
+  void theCommandOfTheNoteGoesToItsLevel(
+      JournalLevel level, String title, String name, CommandId open) throws Exception {
+    writeDays();
+    Files.createDirectories(files.root().resolve("periods"));
+    open(DAYS + ON);
+    HeadlessFx.run(() -> workbench.showPeriod(NotePeriod.MONTH, LocalDate.of(2026, 10, 14)));
+    assertAt(JournalLevel.MONTH, "October");
+    run(open);
+    assertAt(level, title);
+    assertTrue(fx(() -> page().pane().isDraft()));
+    assertFalse(fx(() -> workbench.notes().isOpen()));
+    Path file = files.root().resolve("periods/" + name + ".org");
+    assertFalse(Files.exists(file));
+    run(CommandId.PLACE_BACK);
+    assertAt(JournalLevel.MONTH, "October");
+    run(open);
+    write("Snow.");
+    awaitWriting();
+    HeadlessFx.waitUntil("saved", () -> Files.exists(file) && files.read(file).contains("Snow."));
+    assertAt(level, title);
+  }
+
+  /** The links with the note of a day in the Agenda lead there as well. */
+  @Test
+  void theLinkOfTheCalendarGoesToTheLevel() {
+    writeDays();
+    writePeriods();
+    open(DAYS + ON);
+    runElsewhere(CommandId.SHOW_YEAR);
+    HeadlessFx.waitUntil(
+        "link",
+        () ->
+            workbench.calendarNote().links().stream()
+                .anyMatch(link -> link.getText().equals("2026")));
+    HeadlessFx.run(() ->
+        workbench.calendarNote().links().stream()
+            .filter(link -> link.getText().equals("2026"))
+            .findFirst()
+            .orElseThrow()
+            .fire());
+    assertAt(JournalLevel.YEAR, "2026");
+    assertTrue(says("The year of the house."));
+    assertFalse(fx(() -> workbench.notes().isOpen()));
+  }
+
+  /** On a Sunday of such weeks the week has the note of the next ISO week. */
+  @Test
+  void theNoteOfTheIsoWeekOfTodayIsOpenedWhereWeeksStartOnSunday() {
+    files.today = LocalDate.of(2026, 12, 6);
+    files.clock = new SettableClock("2026-12-06T11:26:00", ZoneOffset.UTC);
+    writePeriods();
+    open(DAYS + ON + "[agenda]\nweek_start = \"sunday\"\n");
+    run(CommandId.OPEN_WEEKLY_NOTE);
+    assertAt(JournalLevel.WEEK, "Week 49");
+    assertTrue(says("The week of the lanterns"));
   }
 
   @Test
@@ -822,6 +889,9 @@ class JournalPeriodsTest {
       run(command(kind));
       String name = "journal-period-" + kind.name().toLowerCase(Locale.ROOT) + "-full" + end;
       Snapshots.save(name, scene);
+      String today =
+          fx(() -> ((Labeled) days().lookup(".stream-day:today .stream-day-date")).getText());
+      assertTrue(today.startsWith(messages.text("date.today")), today);
     }
     assertEquals(4, fx(() -> days().datesProperty().get().size()));
   }

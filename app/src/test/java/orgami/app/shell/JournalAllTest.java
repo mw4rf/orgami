@@ -748,7 +748,38 @@ class JournalAllTest {
     assertEquals(TODAY.minusDays(1), fx(() -> page().day().orElseThrow().day()));
   }
 
-  /** In the folders of the notes the page is that of the Wiki, elsewhere the text by itself. */
+  /** Also where the weeks start on a day whose week has the note of the one before. */
+  @ParameterizedTest
+  @ValueSource(strings = {"monday", "thursday", "sunday"})
+  void aPeriodThatIsFoundIsShownAtItsLevelAndBackReturns(String weekStart) {
+    writeNotes(true);
+    files.write(
+        "weeks/2027-W03.org",
+        "#+title: Week 3\nThe first words.\n\n"
+            + "A long week.\n\n".repeat(80)
+            + "* The quince\nIn blossom.\n");
+    open(
+        FILES
+            + "[notes.weekly]\nmode = \"file\"\ndirectory = \"weeks\"\n"
+            + "file_name = \"{xxxx}-W{ww}.org\"\n[agenda]\nweek_start = \""
+            + weekStart
+            + "\"\n",
+        1000,
+        WindowState.DEFAULT);
+    assertEquals(List.of("The quince"), search("quince"));
+    openFirst();
+    awaitPage();
+    assertEquals(JournalLevel.WEEK, fx(() -> page().level()));
+    assertEquals(Optional.of(files.root().resolve("weeks/2027-W03.org")), fx(() -> page().file()));
+    assertFalse(fx(() -> workbench.notes().isOpen()), "it is read, not written");
+    HeadlessFx.waitUntil("at its place", () -> says(page().pane(), "The quince"));
+    run(CommandId.PLACE_BACK);
+    awaitPage();
+    assertEquals(JournalLevel.DAY, fx(() -> page().level()));
+    assertEquals(TODAY, fx(() -> page().day().orElseThrow().day()));
+  }
+
+  /** At the level of the period, wherever its notes are. */
   @ParameterizedTest
   @ValueSource(strings = {"weeks", "notes/weeks"})
   void thePencilOfAPeriodThatIsFoundWritesInItsNote(String folder) {
@@ -768,6 +799,8 @@ class JournalAllTest {
     HeadlessFx.waitUntil("editor", () -> workbench.notes().isOpen());
     HeadlessFx.awaitLayout(scene);
     assertEquals(Optional.of(week), fx(() -> workbench.notes().file()));
+    assertEquals(JournalLevel.WEEK, fx(() -> page().level()));
+    assertTrue(fx(() -> page().pane().isEditor()));
     assertTrue(caretText().isBlank());
   }
 
@@ -785,6 +818,7 @@ class JournalAllTest {
     clickPencil("The week of the");
     HeadlessFx.waitUntil("editor", () -> workbench.notes().isOpen());
     HeadlessFx.awaitLayout(scene);
+    assertEquals(JournalLevel.WEEK, fx(() -> page().level()));
     assertTrue(caretText().isBlank());
     assertFalse(fx(() -> workbench.notes().editor().text()).contains("* 2027\n"));
   }

@@ -87,6 +87,9 @@ final class NotebookActions {
     /** Shows the page of a day, which creates nothing by itself. */
     void openPage(LocalDate day);
 
+    /** Shows the note of the week, the month or the year of a day where the layout has it. */
+    void openPeriod(NotePeriod period, LocalDate day);
+
     /** Asks for an entry for the note of the day that is in sight, or of today. */
     void addToDay();
   }
@@ -181,7 +184,7 @@ final class NotebookActions {
     periods.forEach((period, wanted) ->
         commands.on(
             command(period),
-            () -> openPeriod(period, state().today()),
+            () -> opener.openPeriod(period, state().today()),
             actions.available().and(ready).and(wanted),
             messages.text("notes.off." + period.word())));
     commands.presentWhile(CommandId.LINK_TO_NOTE, notes);
