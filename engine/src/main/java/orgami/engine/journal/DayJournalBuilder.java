@@ -1,0 +1,644 @@
+package orgami.engine.journal;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.stream.Stream;
+import orgami.engine.agenda.TimeOfDay;
+import orgami.engine.clock.ClockedTime;
+import orgami.engine.clock.RunningClock;
+import orgami.engine.clock.RunningClocks;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.journal.DayJournal.DayName;
+import orgami.engine.journal.DayJournal.EarlierTask;
+import orgami.engine.journal.DayJournal.Request;
+import orgami.engine.journal.DayJournal.Summary;
+import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.Holiday;
+import orgami.engine.preferences.JournalPreferences;
+import orgami.engine.preferences.JournalPreferences.Done;
+import orgami.engine.preferences.JournalPreferences.NamedPart;
+import orgami.engine.preferences.JournalPreferences.On;
+import orgami.engine.preferences.JournalPreferences.Part;
+import orgami.engine.preferences.JournalPreferences.ScheduledBeforeDeadline;
+import orgami.engine.preferences.JournalPreferences.Section;
+import orgami.engine.preferences.LogRecordKind;
+import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.preferences.ViewPreferences.NamedGroup;
+import orgami.engine.query.ParsedQuery;
+import orgami.engine.query.Query;
+import orgami.engine.query.QueryParser;
+import orgami.engine.view.AgendaItem;
+import orgami.engine.view.AgendaSource;
+import orgami.engine.view.BlockedTasks;
+import orgami.engine.view.BlockedTasks.Look;
+import orgami.engine.view.ViewEvaluator;
+import orgami.engine.view.ViewProblem;
+import orgami.engine.view.ViewResult;
+import orgami.orgcore.logbook.LogNote;
+import orgami.orgcore.logbook.LogRecord;
+import orgami.orgcore.logbook.Logbook;
+import orgami.orgcore.logbook.StateChange;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.DateStamp;
+import orgami.orgcore.tree.Drawer;
+import orgami.orgcore.tree.Element;
+import orgami.orgcore.tree.PlainList;
+import orgami.orgcore.tree.PlanningKeyword;
+
+/** Makes one {@link DayJournal}, whose documentation has the rules. For one use. */
+final class DayJournalBuilder {
+  private static final int DAY = 24 * 60;
+
+  /** The record of a refile, which is a note for {@link LogRecord} and none for the user. */
+  private static final String REFILED = "Refiled on";
+
+  /** What Org writes before the date of a note, which tells it from an item of the user. */
+  private static final Set<String> NOTES = Set.of("Note taken on", "CLOSING NOTE");
+
+  private final Request request;
+  private final JournalPreferences journal;
+  private final LocalDate day;
+  private final boolean isToday;
+
+  /** What the agenda lists, with the records of the log that may be asked for. */
+  private final List<AgendaItem> items;
+
+  private final Map<Part, List<DayLine>> ofAgenda = new HashMap<>();
+  private final Map<Part, List<ViewResult.Row>> found = new HashMap<>();
+  private final List<DayName> names = new ArrayList<>();
+  private final List<DayProblem> problems = new ArrayList<>();
+
+  /** The entries whose clock runs now, in the order of the files. */
+  private final Map<EntryInfo, DaySign.Running> running = new LinkedHashMap<>();
+
+  DayJournalBuilder(Request request) {
+    this.request = request;
+    this.journal = request.preferences().ui().journal();
+    this.day = request.day();
+    this.isToday = day.equals(request.today());
+    Set<LogRecordKind> log = EnumSet.of(LogRecordKind.CLOSED);
+    if (!isListed(NamedPart.DONE)) {
+      log.addAll(request.preferences().agenda().logMode());
+    } else if (journal.done().contains(Done.STATE)) {
+      log.add(LogRecordKind.STATE);
+    }
+    this.items =
+        request.agenda().withLog(log).items(request.files(), day, day, request.today()).stream()
+            .filter(item -> request.filter().test(item.entry()))
+            .toList();
+  }
+
+  DayJournal build() {
+    evaluate();
+    findRunning();
+    Set<EntryInfo> taken = entries(ofAgenda.getOrDefault(NamedPart.HABITS, List.of()));
+    List<ClockLine> clocked = clocked();
+    List<DayPart> parts = new ArrayList<>();
+    for (Part part : journal.parts()) {
+      List<DayLine> lines = lines(part, clocked);
+      if (part != NamedPart.DONE) {
+        if (part != NamedPart.HABITS) {
+          lines =
+              lines.stream()
+                  .filter(line -> isRecord(line) || !taken.contains(line.entry()))
+                  .toList();
+        }
+        lines.stream().filter(line -> !isRecord(line)).map(DayLine::entry).forEach(taken::add);
+      }
+      if (!lines.isEmpty()) {
+        parts.add(
+            new DayPart(
+                part,
+                lines.stream()
+                    .map(line -> line.withRunning(Optional.ofNullable(running.get(line.entry()))))
+                    .toList()));
+      }
+    }
+    return new DayJournal(
+        day,
+        parts,
+        Stream.concat(holidays(), names.stream()).toList(),
+        summary(parts, clocked),
+        journal.parts(),
+        problems);
+  }
+
+  private boolean isListed(Part part) {
+    return journal.parts().contains(part);
+  }
+
+  private List<DayLine> lines(Part part, List<ClockLine> clocked) {
+    return switch (part) {
+      case Section _ ->
+          found.getOrDefault(part, List.of()).stream().map(DayJournalBuilder::ofQuery).toList();
+      case NamedPart.DONE -> done(clocked);
+      case NamedPart.UNDER_WAY -> underWay();
+      case NamedPart.EARLIER_NOTES -> isToday ? earlier() : List.of();
+      case NamedPart.SCHEDULE ->
+          ofAgenda.getOrDefault(part, List.of()).stream()
+              .sorted(Comparator.comparingInt(line -> line.start().orElseThrow()))
+              .toList();
+      default -> ofAgenda.getOrDefault(part, List.of());
+    };
+  }
+
+  // --- What the views find ----------------------------------------------------
+
+  /** Asks for the agenda and the queries in one view, which goes through the tags once. */
+  private void evaluate() {
+    List<Part> asked = new ArrayList<>();
+    List<ViewPreferences.Block> blocks = new ArrayList<>();
+    blocks.add(block("", Optional.of(NamedSpan.DAY)));
+    Optional<Query> underWay = Optional.empty();
+    for (Part part : journal.parts()) {
+      if (part instanceof Section section && (isToday || section.on() == On.EVERY_DAY)) {
+        asked.add(part);
+        blocks.add(block(section.query(), Optional.empty()));
+      } else if (part == NamedPart.UNDER_WAY && isToday && journal.underWay().isPresent()) {
+        asked.add(part);
+        blocks.add(block(journal.underWay().get(), Optional.empty()));
+        if (QueryParser.parse(journal.underWay().get(), request.preferences().properties())
+            instanceof ParsedQuery.Valid(Query query)) {
+          underWay = Optional.of(query);
+        }
+      }
+    }
+    List<AgendaItem> listed =
+        items.stream().filter(item -> !isRecord(item) || isRecordListed(item)).toList();
+    AgendaSource source = (_, _, _, _) -> listed;
+    ViewResult result =
+        new ViewEvaluator(request.preferences(), source)
+            .evaluate(
+                new ViewPreferences("", Optional.empty(), blocks),
+                request.files(),
+                request.today());
+    rows(result.blocks().getFirst()).forEach(this::add);
+    for (int i = 0; i < asked.size(); i++) {
+      Part part = asked.get(i);
+      result.blocks().get(i + 1).problems().stream()
+          // The order of the lists is told in the lists.
+          .filter(problem -> !(problem instanceof ViewProblem.UnknownSort))
+          .map(problem -> new DayProblem(part, problem))
+          .forEach(problems::add);
+      found.put(
+          part,
+          rows(result.blocks().get(i + 1))
+              .filter(row -> request.filter().test(row.entry()))
+              .toList());
+    }
+    // What is done is not under way, unless the query speaks of states.
+    if (underWay.filter(DayJournalBuilder::speaksOfStates).isEmpty()) {
+      found.computeIfPresent(
+          NamedPart.UNDER_WAY,
+          (_, rows) -> rows.stream().filter(row -> !isDone(row.entry())).toList());
+    }
+  }
+
+  private static ViewPreferences.Block block(String query, Optional<NamedSpan> span) {
+    return new ViewPreferences.Block(
+        "", query, span.map(days -> days), NamedGroup.NONE, List.of(), List.of(), Optional.empty());
+  }
+
+  private static Stream<ViewResult.Row> rows(ViewResult.Block block) {
+    return block.groups().stream().flatMap(group -> group.rows().stream());
+  }
+
+  private static boolean speaksOfStates(Query query) {
+    return switch (query) {
+      case Query.And(List<Query> parts) ->
+          parts.stream().anyMatch(DayJournalBuilder::speaksOfStates);
+      case Query.Or(List<Query> parts) ->
+          parts.stream().anyMatch(DayJournalBuilder::speaksOfStates);
+      case Query.Not(Query part) -> speaksOfStates(part);
+      case Query.State _, Query.Keyword _ -> true;
+      default -> false;
+    };
+  }
+
+  private static DayLine ofQuery(ViewResult.Row row) {
+    return untimed(row.entry(), Optional.empty(), new DaySign.None(), row.blocked());
+  }
+
+  private static DayLine untimed(
+      EntryInfo entry, Optional<AgendaItem> item, DaySign sign, boolean blocked) {
+    return new DayLine(entry, item, sign, OptionalInt.empty(), OptionalInt.empty(), blocked);
+  }
+
+  // --- The agenda -------------------------------------------------------------
+
+  private void add(ViewResult.Row row) {
+    AgendaItem item = row.item().orElseThrow();
+    if (item.kind() == AgendaItem.Kind.SEXP && item.time().isEmpty()) {
+      names.add(
+          new DayName(
+              item.text().filter(text -> !text.isBlank()).orElseGet(item.entry()::title),
+              Optional.of(item)));
+      return;
+    }
+    Optional<Integer> deadline = daysToDeadline(item);
+    place(item, deadline.isPresent())
+        .ifPresent(part ->
+            ofAgenda
+                .computeIfAbsent(part, _ -> new ArrayList<>())
+                .add(
+                    line(
+                        item,
+                        part == NamedPart.UNDER_WAY && deadline.isPresent()
+                            ? new DaySign.DaysLeft(deadline.get())
+                            : sign(item),
+                        row.blocked())));
+  }
+
+  /**
+   * Returns the first part of the list that takes an item, else the one that has it in the list of
+   * the day.
+   *
+   * @param goesOn whether the entry is between its scheduled date and its deadline
+   */
+  private Optional<Part> place(AgendaItem item, boolean goesOn) {
+    Part usual = item.time().isPresent() ? NamedPart.SCHEDULE : NamedPart.TO_DO;
+    Set<Part> own =
+        item.habit().isPresent()
+            ? Set.of(NamedPart.HABITS)
+            // Another kind has the place that the list of the day gives it.
+            : switch (item.kind()) {
+              case SCHEDULED_REMINDER -> Set.of(goesOn ? NamedPart.UNDER_WAY : NamedPart.LATE);
+              case DEADLINE_WARNING -> Set.of(goesOn ? NamedPart.UNDER_WAY : NamedPart.DEADLINES);
+              case DEADLINE_OVERDUE -> Set.of(NamedPart.LATE);
+              case RANGE ->
+                  item.part().isEmpty()
+                      ? Set.of(usual)
+                      : item.time().isPresent()
+                          ? Set.of(NamedPart.SCHEDULE, NamedPart.UNDER_WAY)
+                          : Set.of(NamedPart.UNDER_WAY);
+              default -> Set.of(usual);
+            };
+    return journal.parts().stream()
+        .filter(own::contains)
+        .findFirst()
+        .or(() -> Optional.of(usual).filter(this::isListed));
+  }
+
+  /**
+   * Returns the days until the deadline of an entry that was scheduled before today and is due
+   * after today, for its reminder or its warning; nothing for any other item, and if the
+   * preferences want such an entry in the parts of its dates.
+   */
+  private Optional<Integer> daysToDeadline(AgendaItem item) {
+    boolean may =
+        isToday
+            && item.habit().isEmpty()
+            && (item.kind() == AgendaItem.Kind.SCHEDULED_REMINDER
+                || item.kind() == AgendaItem.Kind.DEADLINE_WARNING)
+            && journal.scheduledBeforeDeadline() == ScheduledBeforeDeadline.UNDER_WAY
+            && isListed(NamedPart.UNDER_WAY);
+    if (!may || planned(item.entry(), PlanningKeyword.SCHEDULED).filter(day::isAfter).isEmpty()) {
+      return Optional.empty();
+    }
+    return planned(item.entry(), PlanningKeyword.DEADLINE)
+        .filter(day::isBefore)
+        .map(date -> (int) (date.toEpochDay() - day.toEpochDay()));
+  }
+
+  /** Returns a date of the planning line as the agenda reads it. */
+  private static Optional<LocalDate> planned(EntryInfo entry, PlanningKeyword keyword) {
+    return entry
+        .entry()
+        .planning()
+        .flatMap(line -> line.agendaPair(keyword))
+        .flatMap(pair -> pair.timestamp())
+        .flatMap(node ->
+            node.value() instanceof DateStamp stamp
+                ? stamp.date().toLocalDate()
+                : Optional.empty());
+  }
+
+  private static DayLine line(AgendaItem item, DaySign sign, boolean blocked) {
+    Optional<TimeOfDay> time = item.time();
+    if (time.isEmpty()) {
+      return untimed(item.entry(), Optional.of(item), sign, blocked);
+    }
+    // An hour of 24 or more is on the next day, on which the agenda has it already.
+    int start = time.get().start().toMinutes() % DAY;
+    return new DayLine(
+        item.entry(),
+        Optional.of(item),
+        sign,
+        OptionalInt.of(start),
+        time.get().minutes().stream().mapToInt(length -> start + length).findFirst(),
+        blocked);
+  }
+
+  private static DaySign sign(AgendaItem item) {
+    if (item.habit().isPresent()) {
+      return new DaySign.None();
+    }
+    return switch (item.kind()) {
+      case SCHEDULED_REMINDER -> new DaySign.DaysLate(item.distance());
+      case DEADLINE_WARNING -> new DaySign.DaysLeft(item.distance());
+      case DEADLINE_OVERDUE -> new DaySign.DaysPast(item.distance());
+      case RANGE -> item.part().<DaySign>map(DaySign.PartOfRange::new).orElseGet(DaySign.None::new);
+      case CLOSED -> new DaySign.Closed();
+      case STATE -> stateChange(item);
+      default -> new DaySign.None();
+    };
+  }
+
+  /** What was done takes an entry from no part, wherever it is listed. */
+  private static boolean isRecord(DayLine line) {
+    return line.item().filter(DayJournalBuilder::isRecord).isPresent();
+  }
+
+  private static boolean isRecord(AgendaItem item) {
+    return switch (item.kind()) {
+      case CLOSED, CLOCK, STATE -> true;
+      default -> false;
+    };
+  }
+
+  /** Whether a record is in the list of the day: only where no part says what was done. */
+  private boolean isRecordListed(AgendaItem item) {
+    Set<LogRecordKind> shown = request.preferences().agenda().logMode();
+    return !isListed(NamedPart.DONE)
+        && switch (item.kind()) {
+          case CLOSED -> shown.contains(LogRecordKind.CLOSED);
+          case CLOCK -> shown.contains(LogRecordKind.CLOCK);
+          case STATE -> shown.contains(LogRecordKind.STATE);
+          default -> false;
+        };
+  }
+
+  // --- Under way, earlier notes -------------------------------------------------
+
+  private void findRunning() {
+    LocalDateTime now = request.today().atStartOfDay().plusMinutes(request.now());
+    for (FileOutline file : request.files()) {
+      for (RunningClock clock : RunningClocks.of(file)) {
+        if (isShown(clock.entry())) {
+          long minutes = Math.max(0, Duration.between(clock.start(), now).toMinutes());
+          running.putIfAbsent(clock.entry(), new DaySign.Running(clock.start(), minutes));
+        }
+      }
+    }
+  }
+
+  /** Returns one line for each entry, for the first of its reasons. */
+  private List<DayLine> underWay() {
+    Map<EntryInfo, DayLine> lines = new LinkedHashMap<>();
+    if (isToday) {
+      running.forEach(
+          (entry, clock) -> add(lines, untimed(entry, Optional.empty(), clock, isDimmed(entry))));
+    }
+    List<DayLine> dated = ofAgenda.getOrDefault(NamedPart.UNDER_WAY, List.of());
+    dated.stream().filter(DayJournalBuilder::isRange).forEach(line -> add(lines, line));
+    dated.forEach(line -> add(lines, line));
+    found.getOrDefault(NamedPart.UNDER_WAY, List.of()).forEach(row -> add(lines, ofQuery(row)));
+    return List.copyOf(lines.values());
+  }
+
+  private static void add(Map<EntryInfo, DayLine> lines, DayLine line) {
+    lines.putIfAbsent(line.entry(), line);
+  }
+
+  private static boolean isRange(DayLine line) {
+    return line.sign() instanceof DaySign.PartOfRange;
+  }
+
+  private List<DayLine> earlier() {
+    BlockedTasks blocked = new BlockedTasks(request.preferences());
+    List<DayLine> lines = new ArrayList<>();
+    for (EarlierTask task : request.earlier().get()) {
+      Look look = blocked.look(task.entry());
+      if (isShown(task.entry()) && look != Look.HIDDEN) {
+        lines.add(
+            untimed(
+                task.entry(),
+                Optional.empty(),
+                new DaySign.LeftInNote(task.day()),
+                look == Look.DIMMED));
+      }
+    }
+    return lines;
+  }
+
+  private boolean isDimmed(EntryInfo entry) {
+    return new BlockedTasks(request.preferences()).look(entry) != Look.PLAIN;
+  }
+
+  private boolean isShown(EntryInfo entry) {
+    return !entry.hidden() && request.filter().test(entry);
+  }
+
+  // --- Done -------------------------------------------------------------------
+
+  private record ClockLine(EntryInfo entry, ClockedTime.Stretch stretch) {}
+
+  private List<ClockLine> clocked() {
+    ClockedTime.Period period = ClockedTime.Period.ofDays(day, day);
+    List<ClockLine> lines = new ArrayList<>();
+    for (FileOutline file : request.files()) {
+      for (EntryInfo entry : file.entries()) {
+        if (!isShown(entry)) {
+          continue;
+        }
+        for (ClockedTime.Stretch stretch : ClockedTime.stretches(entry, period)) {
+          lines.add(new ClockLine(entry, stretch));
+        }
+      }
+    }
+    return lines;
+  }
+
+  /** Returns the records of the day by their time; those that have none are the last. */
+  private List<DayLine> done(List<ClockLine> clocked) {
+    Map<Done, List<DayLine>> kinds = new EnumMap<>(Done.class);
+    for (Done kind : journal.done()) {
+      kinds.put(
+          kind,
+          switch (kind) {
+            case CLOSED -> records(AgendaItem.Kind.CLOSED).toList();
+            case CLOCK -> clocked.stream().map(this::line).toList();
+            case STATE -> stateChanges();
+            case NOTE -> notes();
+          });
+    }
+    return kinds.values().stream()
+        .flatMap(List::stream)
+        .sorted(Comparator.comparingInt(line -> line.start().orElse(DAY)))
+        .toList();
+  }
+
+  private Stream<DayLine> records(AgendaItem.Kind kind) {
+    return items.stream()
+        .filter(item -> item.kind() == kind)
+        .map(item -> line(item, sign(item), false));
+  }
+
+  private DayLine line(ClockLine clock) {
+    LocalDateTime from = clock.stretch().start();
+    int start = from.toLocalDate().isBefore(day) ? 0 : from.getHour() * 60 + from.getMinute();
+    return new DayLine(
+        clock.entry(),
+        Optional.empty(),
+        new DaySign.Clocked(from, clock.stretch().minutes()),
+        OptionalInt.of(start),
+        OptionalInt.of(start + (int) clock.stretch().minutes()),
+        false);
+  }
+
+  /** Leaves out the change to the state in which an entry that is listed as closed was closed. */
+  private List<DayLine> stateChanges() {
+    Set<EntryInfo> closed =
+        journal.done().contains(Done.CLOSED)
+            ? entries(records(AgendaItem.Kind.CLOSED).toList())
+            : Set.of();
+    return records(AgendaItem.Kind.STATE)
+        .filter(line ->
+            !(closed.contains(line.entry())
+                && isDone(line.entry())
+                && line.sign() instanceof DaySign.StateChanged(_, Optional<String> to)
+                && to.equals(line.entry().keyword())))
+        .toList();
+  }
+
+  /** The text of the item is from the bullet of the record to the end of its date. */
+  private static DaySign stateChange(AgendaItem item) {
+    SourceText source = item.entry().file().document().source();
+    Span record = new Span(item.span().start() + 1, item.span().end());
+    return LogRecord.parse(source, record).orElse(null) instanceof StateChange change
+        ? new DaySign.StateChanged(change.from().map(source::text), change.to().map(source::text))
+        : new DaySign.StateChanged(Optional.empty(), Optional.empty());
+  }
+
+  /** Reads the entries only in which the date of the day is written. */
+  private List<DayLine> notes() {
+    String date = "[" + day;
+    List<DayLine> lines = new ArrayList<>();
+    for (FileOutline file : request.files()) {
+      String text = file.file().document().source().text();
+      List<EntryInfo> entries = file.entries();
+      int entry = -1;
+      int read = -1;
+      for (int at = text.indexOf(date); at >= 0; at = text.indexOf(date, at + 1)) {
+        while (entry + 1 < entries.size() && entries.get(entry + 1).entry().span().start() <= at) {
+          entry++;
+        }
+        if (entry > read) {
+          read = entry;
+          if (isShown(entries.get(entry))) {
+            addNotes(entries.get(entry), lines);
+          }
+        }
+      }
+    }
+    return lines;
+  }
+
+  private void addNotes(EntryInfo entry, List<DayLine> lines) {
+    SourceText source = entry.file().document().source();
+    List<Element> elements =
+        entry.entry().section().map(section -> section.elements()).orElse(List.of());
+    for (Element element : elements) {
+      switch (element) {
+        case Drawer drawer ->
+            Logbook.records(source, drawer).stream()
+                .filter(record -> !label(record, source).equals(REFILED))
+                .forEach(record -> addNote(entry, record, lines));
+        case PlainList list ->
+            list.items().stream()
+                .flatMap(item -> Logbook.record(source, item).stream())
+                .filter(record -> NOTES.contains(label(record, source)))
+                .forEach(record -> addNote(entry, record, lines));
+        default -> {}
+      }
+    }
+  }
+
+  private static String label(LogRecord record, SourceText source) {
+    return record instanceof LogNote note ? note.label().map(source::text).orElse("") : "";
+  }
+
+  private void addNote(EntryInfo entry, LogRecord record, List<DayLine> lines) {
+    if (record instanceof LogNote note
+        && note.at().value() instanceof DateStamp stamp
+        && stamp.date().toLocalDate().filter(day::equals).isPresent()) {
+      lines.add(
+          new DayLine(
+              entry,
+              Optional.empty(),
+              new DaySign.NoteTaken(note),
+              stamp.start().stream().mapToInt(time -> time.toMinutes() % DAY).findFirst(),
+              OptionalInt.empty(),
+              false));
+    }
+  }
+
+  // --- The head ---------------------------------------------------------------
+
+  private Stream<DayName> holidays() {
+    return request.preferences().agenda().holidays().stream()
+        .filter(holiday -> !holiday.between(day, day).isEmpty())
+        .map(Holiday::name)
+        .map(name -> new DayName(name, Optional.empty()));
+  }
+
+  private Summary summary(List<DayPart> parts, List<ClockLine> clocked) {
+    Set<EntryInfo> tasks = Collections.newSetFromMap(new IdentityHashMap<>());
+    for (DayPart part : parts) {
+      if (part.part() == NamedPart.SCHEDULE
+          || part.part() == NamedPart.TO_DO
+          || part.part() == NamedPart.LATE) {
+        part.lines().stream()
+            .filter(line -> line.item().filter(DayJournalBuilder::isOfDay).isPresent())
+            .map(DayLine::entry)
+            .filter(entry -> entry.state().isPresent())
+            .forEach(tasks::add);
+      }
+    }
+    items.stream()
+        .filter(item -> item.kind() == AgendaItem.Kind.CLOSED)
+        .map(AgendaItem::entry)
+        .filter(DayJournalBuilder::isDone)
+        .forEach(tasks::add);
+    return new Summary(
+        (int) tasks.stream().filter(DayJournalBuilder::isDone).count(),
+        tasks.size(),
+        clocked.stream().mapToLong(line -> line.stretch().minutes()).sum());
+  }
+
+  /** Whether an item makes its entry one of the tasks of the day, in whichever part it is. */
+  private static boolean isOfDay(AgendaItem item) {
+    return item.habit().isEmpty()
+        && !isRecord(item)
+        && item.kind() != AgendaItem.Kind.DEADLINE_WARNING
+        && item.kind() != AgendaItem.Kind.DIARY;
+  }
+
+  private static boolean isDone(EntryInfo entry) {
+    return entry.state().filter(EntryInfo.State.DONE::equals).isPresent();
+  }
+
+  private static Set<EntryInfo> entries(Collection<DayLine> lines) {
+    Set<EntryInfo> entries = new HashSet<>();
+    lines.forEach(line -> entries.add(line.entry()));
+    return entries;
+  }
+}
