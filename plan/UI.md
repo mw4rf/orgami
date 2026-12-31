@@ -347,8 +347,9 @@ and the one above disagree, this one holds.
   of the day, each a link to its page in the Journal; at the right the writing bar, the
   pencil and the menu of the note (Open in the Wiki, Show the Org Text, Carry Over, Show
   in the Folder). Second line, the **dates of the day**, shown only when there are some:
-  the holidays of `[[agenda.holiday]]` and the diary lines of the day (an anniversary with
-  its years). Third line, the **properties of the day**: each name of
+  the holidays of `[[agenda.holiday]]` and the diary lines of the day that have no time
+  (an anniversary with its years); a diary line with a time is a line of Schedule. Third
+  line, the **properties of the day**: each name of
   `notes.daily.properties` with its value, or a dash; a click opens the editor of its type
   (§6 of `CONFIG.md`), and the value is written as a property of the note.
 - **The note**, written where it is read (DEC-048). A day without a note shows its

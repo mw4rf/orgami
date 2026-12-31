@@ -1298,9 +1298,19 @@ inactive_timestamps = false         # org-agenda-include-inactive-timestamps
   Org lists what is late on today. An entry stands in one part: the first of the list that
   takes it. A part with nothing is not shown. Whatever the list says, the lists of days of
   the other layouts and the calendars are unchanged.
+  As built (M14-T02): a built-in part that `parts` does not name gives its lines back to
+  Schedule (with a time) or To do, as the list of the day has them: removing `"late"`
+  moves the late tasks to To do, it does not hide them. If neither is named they are not
+  shown. Habits take their entries from the other parts wherever they stand; Done lists
+  an entry whether or not another part has it, and takes none. Within its part an entry
+  has a line for each of its dates of the day, as in the agenda. A query of a section or
+  of `under_way` that cannot be evaluated (a view word without its settings) is told on
+  the page, and its part is absent. With `"done"` in `parts`, `agenda.log_mode` adds
+  nothing to the Journal.
 - `under_way` is empty by default: Org has no state for work in progress. A user whose
   keywords have one writes it here (`todo:STARTED`). Ranges of several days and the entry
-  whose clock runs are under way without it.
+  whose clock runs are under way without it. Done entries that the query finds are left
+  out unless the query names a state.
 - `scheduled_before_deadline = "under-way"` concerns the Journal only: in the lists of
   days such an entry stays a late scheduled entry, as in Org.
 - `done`: `closed`, `clock` and `state` are the items of Org's log mode
