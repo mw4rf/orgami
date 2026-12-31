@@ -234,13 +234,14 @@ final class PeriodColumn extends VBox {
     table.getStyleClass().add("period-table");
     ColumnConstraints names = new ColumnConstraints();
     names.setHgrow(Priority.ALWAYS);
-    names.setMinWidth(0);
     ColumnConstraints figures = new ColumnConstraints();
     figures.setHalignment(HPos.RIGHT);
     figures.setMinWidth(USE_PREF_SIZE);
     table.getColumnConstraints().addAll(names, figures, figures);
     boolean sums = properties.stream().anyMatch(one -> one.total().isPresent());
-    table.add(label(messages.text("journal.period.properties"), "day-column-title"), 0, 0);
+    Label title = label(messages.text("journal.period.properties"), "day-column-title");
+    title.setMinWidth(USE_PREF_SIZE);
+    table.add(title, 0, 0);
     String total = messages.text("journal.period.total");
     String mean = messages.text("journal.period.mean");
     if (sums) {

@@ -913,7 +913,7 @@
 }
 
 .period-table {
-    -fx-hgap: 14px;
+    -fx-hgap: 10px;
     -fx-vgap: 4px;
     -fx-padding: 0 12px 0 12px;
 }
