@@ -29,6 +29,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -761,6 +762,89 @@ class DatesTest {
     assertTrue(fx(() -> window.sheets().openProperty().get()));
     assertSame(sheet.text(), fx(() -> scene.getFocusOwner()));
     assertEquals("Rain.", fx(() -> sheet.text().getText()));
+  }
+
+  // --- The days of one click --------------------------------------------------
+
+  private static final String SHORTCUTS =
+      "dates.shortcuts = [\"next-month\", \"today\", \"tomorrow\", \"weekend\", \"next-week\"]\n";
+
+  private List<String> shortcuts() {
+    return fx(() ->
+        popover().orElseThrow().lookupAll(".date-shortcuts .button").stream()
+            .map(node -> ((Button) node).getText())
+            .toList());
+  }
+
+  /** The same change as with the day of the month: the popover stays, and the times too. */
+  @ParameterizedTest
+  @CsvSource({
+    "today, monday, 2024-02-29 Thu",
+    "tomorrow, monday, 2024-03-01 Fri",
+    "weekend, monday, 2024-03-02 Sat",
+    "next-week, monday, 2024-03-04 Mon",
+    "next-week, sunday, 2024-03-03 Sun",
+    "next-month, monday, 2024-03-01 Fri",
+  })
+  void aShortcutTakesItsDay(String word, String weekStart, String day) {
+    open(
+        "* TODO A\nSCHEDULED: <2024-05-01 Wed 09:30>\n",
+        SHORTCUTS + "agenda.week_start = \"" + weekStart + "\"\n");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(
+        List.of("Start of next month", "Today", "Tomorrow", "Weekend", "Next week"), shortcuts());
+    fill(TYPED, "nonsense");
+    Button button = button("popover.date.shortcut." + word);
+    HeadlessFx.run(button::requestFocus);
+    HeadlessFx.type(KeyCode.ENTER);
+    assertTrue(popover().isPresent());
+    assertEquals("", fx(find(TextField.class, TYPED)::getText));
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitFile("* TODO A\nSCHEDULED: <" + day + " 09:30>\n");
+  }
+
+  /** The next popover follows the file of the preferences. */
+  @Test
+  void theShortcutsAreThoseOfThePreferences() {
+    open(SIMPLE, "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(List.of(), shortcuts());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    files.preferences("dates.shortcuts = [\"tomorrow\"]\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    TestWorkspace.await(session, state -> !state.preferences().dates().shortcuts().isEmpty());
+    HeadlessFx.awaitLayout(scene);
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(List.of("Tomorrow"), shortcuts());
+  }
+
+  @Test
+  void theShortcutsWrapInANarrowWindow() {
+    messages = Messages.load(Language.FRENCH);
+    open(SIMPLE, SHORTCUTS);
+    select("A");
+    HeadlessFx.run(() -> {
+      window.stage().setMinWidth(0);
+      window.stage().setWidth(400);
+    });
+    HeadlessFx.awaitLayout(scene);
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    double width = fx(scene::getWidth);
+    assertTrue(width < 600, "narrow");
+    for (Node node : fx(() -> popover().orElseThrow().lookupAll(".date-shortcuts .button"))) {
+      Button button = (Button) node;
+      Bounds place = fx(() -> button.localToScene(button.getBoundsInLocal()));
+      assertTrue(place.getMinX() >= 0 && place.getMaxX() <= width, button::getText);
+      assertTrue(
+          fx(() -> button.getWidth() >= button.prefWidth(-1) - 1), "cut: " + button.getText());
+    }
   }
 
   // --- In the capture sheet ---------------------------------------------------------

@@ -82,9 +82,7 @@ class OrgDefaultsTest {
   private static final Map<String, String> OTHERWISE =
       Map.of(
           "org-clock-ask-before-exiting",
-              "a clock is a line of its file, which goes on without orgami; clock.at_quit asks",
-          "org-icalendar-include-body",
-              "Org exports the text of the entries; in orgami it leaves only if the user asks");
+          "a clock is a line of its file, which goes on without orgami; clock.at_quit asks");
 
   @Test
   void builtInDefaultsAreThoseOfOrg() throws IOException {
@@ -170,7 +168,6 @@ class OrgDefaultsTest {
         "org-clock-in-switch-to-state", clock.inState().<Object>map(state -> state).orElse(nil));
     org.put(
         "org-clock-out-switch-to-state", clock.outState().<Object>map(state -> state).orElse(nil));
-    org.put("org-icalendar-alarm-time", (long) preferences.ical().alarmMinutes());
     org.put("org-checkbox-hierarchical-statistics", flag(preferences.checkboxes().hierarchical()));
 
     FormatPreferences format = preferences.format();

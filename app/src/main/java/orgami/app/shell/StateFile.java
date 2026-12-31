@@ -93,6 +93,8 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath CALENDAR_SEEN = PreferencePath.of("last", "seen");
   private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
 
+  private static final PreferencePath REFILED = PreferencePath.of("refile", "recent");
+
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
 
   private final ApplicationFile file;
@@ -150,7 +152,7 @@ final class StateFile implements AutoCloseable {
             number(document, INSPECTOR_WIDTH).orElse(panes.inspectorWidth())),
         Set.copyOf(texts(document, GROUPS)),
         calendar(document).or(() -> shownFile).or(() -> text(document, VIEW).map(ShownView::new)),
-        texts(document, CAPTURED).stream().flatMap(text -> capturePlace(text).stream()).toList(),
+        places(document, CAPTURED),
         flag(document, CLOSED).orElse(defaults.closedEntries()),
         flag(document, EVENTS).orElse(defaults.systemEvents()),
         new SidebarOrders(
@@ -167,7 +169,12 @@ final class StateFile implements AutoCloseable {
         new CalendarSizes(
             size(document, PANEL_HEIGHT),
             size(document, HOURS_ZOOM).orElse(defaults.calendar().hours()),
-            size(document, LINES_ZOOM).orElse(defaults.calendar().lines())));
+            size(document, LINES_ZOOM).orElse(defaults.calendar().lines())),
+        places(document, REFILED));
+  }
+
+  private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
+    return texts(document, path).stream().flatMap(text -> capturePlace(text).stream()).toList();
   }
 
   /** The size that the user has given to a part, which keeps to its limits by itself. */
@@ -440,10 +447,15 @@ final class StateFile implements AutoCloseable {
     if (state.tags().any() || after.value(TAGS_MATCH).isPresent()) {
       after = set(after, TAGS_MATCH, state.tags().any() ? ANY : "all");
     }
-    if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
-      after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());
-    }
-    return after;
+    after = withPlaces(after, CAPTURED, state.captured());
+    return withPlaces(after, REFILED, state.refiled());
+  }
+
+  private static StateDocument withPlaces(
+      StateDocument document, PreferencePath path, List<CapturePlace> places) {
+    return places.isEmpty() && document.value(path).isEmpty()
+        ? document
+        : set(document, path, places.stream().map(StateFile::text).toList());
   }
 
   private static StateDocument calendar(

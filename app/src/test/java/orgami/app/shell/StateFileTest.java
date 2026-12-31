@@ -104,6 +104,35 @@ class StateFileTest {
   }
 
   @Test
+  void theHeadingsOfTheLastMovesAreWrittenOnceThereAreAny() throws IOException {
+    save(STATE);
+    assertFalse(Files.readString(file()).contains("[refile]"));
+    WindowState moved =
+        new WindowState(
+            STATE.width(),
+            STATE.height(),
+            STATE.position(),
+            STATE.fullScreen(),
+            STATE.panes(),
+            STATE.sidebarGroups(),
+            STATE.shown(),
+            STATE.captured(),
+            STATE.closedEntries(),
+            STATE.systemEvents(),
+            STATE.sidebarOrders(),
+            STATE.entriesColumn(),
+            STATE.tags(),
+            STATE.strip(),
+            STATE.columns(),
+            STATE.calendar(),
+            List.of(new CapturePlace(Path.of("/x/a.org").toAbsolutePath(), List.of("A", "B"))));
+    save(moved);
+    assertEquals(moved, open(NEVER).read());
+    save(STATE);
+    assertEquals(List.of(), open(NEVER).read().refiled());
+  }
+
+  @Test
   void theStripIsRememberedApart() throws IOException {
     save(STATE);
     assertFalse(Files.readString(file()).contains("[strip]"), "this window never was one");

@@ -55,6 +55,7 @@ import orgami.app.controls.RefileSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
+import orgami.app.model.CapturePlace;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
@@ -924,6 +925,69 @@ class StructureActionsTest {
     assertEquals(List.of("a.org › C", "a.org › A", "a.org › B", "a.org › Fly"), fx(sheet::shown));
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitOver();
+  }
+
+  private static final String REMEMBER = "refile.recent_count = 2\nrefile.remember_recent = true\n";
+
+  private void refile(String title, String to) {
+    at.select(title);
+    at.run(CommandId.REFILE);
+    refileTo("a.org " + to);
+    awaitOver();
+    HeadlessFx.waitUntil("moved", () -> files.read(at.file).contains("** " + title));
+  }
+
+  private List<List<String>> kept() {
+    return fx(() -> at.window.state().refiled().stream().map(CapturePlace::titles).toList());
+  }
+
+  private List<String> offered() {
+    at.select("Fly");
+    at.run(CommandId.REFILE);
+    List<String> shown = fx(awaitSheet(RefileSheet.class)::shown);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitOver();
+    return shown;
+  }
+
+  /** The state of the window has them, and never more than the list shows first. */
+  @Test
+  void theLastHeadingsComeFirstAfterARestartIfThePreferencesWantIt() {
+    open("* Alder\n* Birch\n* Cedar\n* Walk\n* Run\n* Swim\n* Fly\n", REMEMBER);
+    refile("Walk", "cedar");
+    refile("Run", "birch");
+    refile("Swim", "alder");
+    assertEquals(List.of(List.of("Alder"), List.of("Birch")), kept());
+    WindowState state = fx(() -> at.window.state());
+
+    restart(state);
+    assertEquals(List.of("a.org › Alder", "a.org › Birch", "a.org › Cedar"), offered());
+
+    // One that is gone gives its place up without a word.
+    at.close();
+    files.edit(at.file, "* Alder\n", "* Other\n");
+    restart(state);
+    assertEquals(List.of("a.org › Birch", "a.org › Other", "a.org › Cedar"), offered());
+    assertEquals(List.of(List.of("Birch")), kept());
+
+    // The file of the preferences changes: what was kept is not kept any longer.
+    files.preferences(
+        files.read(files.preferencesFile()).replace("refile.remember_recent = true", ""));
+    at.session.refresh();
+    HeadlessFx.waitUntil("forgotten", () -> kept().isEmpty());
+  }
+
+  private void restart(WindowState state) {
+    at.close();
+    at = new NoteWindow(files, at.file, Messages.load(Language.ENGLISH), state);
+  }
+
+  @Test
+  void theStateKeepsNoHeadingUnlessThePreferencesWantIt() {
+    open("* Alder\n* Birch\n* Walk\n* Fly\n");
+    refile("Walk", "birch");
+    assertEquals(List.of(), kept());
+    assertEquals(List.of("a.org › Birch", "a.org › Alder"), offered());
   }
 
   // --- To the first place ----------------------------------------------------

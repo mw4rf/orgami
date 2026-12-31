@@ -12,6 +12,7 @@ import orgami.app.model.CapturePlace;
 import orgami.app.model.SidebarOrders;
 import orgami.app.model.TagFilter;
 import orgami.engine.preferences.CalendarPreferences.ReopenAt;
+import orgami.engine.preferences.RefilePreferences;
 
 /**
  * What a window remembers. A value; {@link StateFile} keeps it between two starts.
@@ -30,6 +31,8 @@ import orgami.engine.preferences.CalendarPreferences.ReopenAt;
  *     those of the wide window
  * @param columns the widths of the columns inside the pages, if the user has given them any
  * @param calendar what the user has made larger or smaller in the calendar
+ * @param refiled the headings that entries were moved under last, the latest first, if the
+ *     preferences want them kept
  */
 public record WindowState(
     double width,
@@ -47,7 +50,8 @@ public record WindowState(
     TagFilter tags,
     Optional<StripFrame> strip,
     ColumnWidths columns,
-    CalendarSizes calendar) {
+    CalendarSizes calendar,
+    List<CapturePlace> refiled) {
   public static final double MIN_WIDTH = 640;
   public static final double MIN_HEIGHT = 400;
   private static final double GRIP = 80;
@@ -137,6 +141,44 @@ public record WindowState(
         CalendarSizes.NONE);
   }
 
+  /** Makes the state of a window that keeps no heading from one start to the next. */
+  public WindowState(
+      double width,
+      double height,
+      Optional<Position> position,
+      boolean fullScreen,
+      PaneLayout panes,
+      Set<String> sidebarGroups,
+      Optional<Shown> shown,
+      List<CapturePlace> captured,
+      boolean closedEntries,
+      boolean systemEvents,
+      SidebarOrders sidebarOrders,
+      boolean entriesColumn,
+      TagFilter tags,
+      Optional<StripFrame> strip,
+      ColumnWidths columns,
+      CalendarSizes calendar) {
+    this(
+        width,
+        height,
+        position,
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown,
+        captured,
+        closedEntries,
+        systemEvents,
+        sidebarOrders,
+        entriesColumn,
+        tags,
+        strip,
+        columns,
+        calendar,
+        List.of());
+  }
+
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
 
@@ -204,7 +246,8 @@ public record WindowState(
         tags,
         strip,
         columns,
-        calendar);
+        calendar,
+        refiled);
   }
 
   /** Whether enough of the header is on a screen to move the window with it. */
@@ -222,5 +265,6 @@ public record WindowState(
     height = Math.max(height, MIN_HEIGHT);
     sidebarGroups = Set.copyOf(sidebarGroups);
     captured = captured.stream().distinct().limit(CapturePlace.REMEMBERED).toList();
+    refiled = refiled.stream().distinct().limit(RefilePreferences.MOST_RECENT).toList();
   }
 }

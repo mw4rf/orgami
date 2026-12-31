@@ -10,7 +10,6 @@
 (require 'calendar)
 (require 'org-clock)
 (require 'org-duration)
-(require 'ox-icalendar)
 (require 'orgami-oracle-toml)
 
 (defconst orgami-oracle-settings
@@ -49,8 +48,6 @@
     (org-clock-in-switch-to-state orgami-oracle--drawer "clock.in_state")
     (org-clock-out-switch-to-state orgami-oracle--drawer "clock.out_state")
     (org-clock-ask-before-exiting)
-    (org-icalendar-alarm-time orgami-oracle--integer "ical.alarm_minutes")
-    (org-icalendar-include-body)
     (org-property-format orgami-oracle--string "format.property_format")
     (org-adapt-indentation orgami-oracle--boolean "format.adapt_indentation")
     (org-blank-before-new-entry orgami-oracle--blank-before "format.blank_before_new_entry")

@@ -2,6 +2,8 @@ package orgami.app.model;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.CapturePreferences;
 
 /**
@@ -17,6 +19,16 @@ public record CapturePlace(Path file, List<String> titles) {
 
   public CapturePlace {
     titles = List.copyOf(titles);
+  }
+
+  /** Whether a file has the heading, by its titles as they are written. */
+  public boolean isIn(Optional<FileOutline> outline) {
+    return outline.stream()
+        .flatMap(known -> known.entries().stream())
+        .anyMatch(entry ->
+            entry.outlinePath().size() + 1 == titles.size()
+                && entry.title().equals(titles.getLast())
+                && entry.outlinePath().equals(titles.subList(0, titles.size() - 1)));
   }
 
   /** Describes nothing of the content (plan/TESTING.md §7). */

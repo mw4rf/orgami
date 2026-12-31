@@ -1,5 +1,8 @@
 package orgami.engine.preferences;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 /**
@@ -106,6 +109,21 @@ public record DatePreferences(
     @Override
     public String word() {
       return word;
+    }
+
+    /**
+     * Returns the day that it stands for.
+     *
+     * @param weekStart the first day of a week
+     */
+    public LocalDate day(LocalDate today, DayOfWeek weekStart) {
+      return switch (this) {
+        case TODAY -> today;
+        case TOMORROW -> today.plusDays(1);
+        case WEEKEND -> today.with(TemporalAdjusters.next(DayOfWeek.SATURDAY));
+        case NEXT_WEEK -> today.with(TemporalAdjusters.next(weekStart));
+        case NEXT_MONTH -> today.with(TemporalAdjusters.firstDayOfNextMonth());
+      };
     }
   }
 }
