@@ -52,6 +52,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.notes.DayNoteAgenda;
 import orgami.engine.notes.DayNotes;
 import orgami.engine.phrase.Phrase;
+import orgami.engine.preferences.CapturePreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferenceProblem;
@@ -985,7 +986,7 @@ public final class Session implements AutoCloseable {
         none.commandPalette(),
         none.edit(),
         preferences.projects(),
-        none.capture(),
+        forFiles(preferences.capture()),
         preferences.refile(),
         preferences.archive(),
         none.attach(),
@@ -1004,6 +1005,28 @@ public final class Session implements AutoCloseable {
         none.editor(),
         preferences.diagnostics(),
         none.shortcuts());
+  }
+
+  /**
+   * Returns the preferences of capture with those that say what a new entry is and where it goes. A
+   * capture that was rehearsed with others must not be written (plan/SAFETY.md §1), so a key is
+   * left out here only if it never reaches a file.
+   */
+  private static CapturePreferences forFiles(CapturePreferences capture) {
+    CapturePreferences none = CapturePreferences.DEFAULTS;
+    return new CapturePreferences(
+        capture.position(),
+        capture.askedPosition(),
+        capture.defaultTemplate(),
+        capture.defaultKeyword(),
+        capture.defaultTags(),
+        // These two choose the file of an entry whose place the user has not said.
+        capture.suggest(),
+        capture.recentCount(),
+        none.after(),
+        none.keepDraft(),
+        none.showPreview(),
+        capture.templates());
   }
 
   private boolean has(Kind kind) {
