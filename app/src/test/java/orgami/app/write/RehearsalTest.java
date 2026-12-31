@@ -110,6 +110,53 @@ class RehearsalTest {
     assertRefused(old);
   }
 
+  private static final String TEMPLATE =
+      "[[capture.template]]\nname = \"Other\"\ntarget = { ask = true }\n";
+
+  /** Each key that says what a new entry is or where it goes, changed alone. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "position = \"last-child\"",
+        "asked_position = \"last-child\"",
+        "default_template = \"Other\"",
+        "default_keyword = \"TODO\"",
+        "default_tags = [\"new\"]",
+        "suggest = \"first-file\"",
+        "recent_count = 0",
+      })
+  void aKeyThatChangesWhatACaptureWritesEndsIt(String key) {
+    change(TEMPLATE, state -> !state.preferences().capture().templates().isEmpty());
+    var before = HeadlessFx.call(() -> session.stateProperty().get().preferences().capture());
+    Capture.Ready old = rehearse();
+    change(
+        "[capture]\n" + key + "\n" + TEMPLATE,
+        state -> !state.preferences().capture().equals(before));
+    assertRefused(old);
+  }
+
+  /** The keys that only change what is seen or asked. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[capture]\nafter = \"nothing\"\n",
+        "[capture]\nkeep_draft = false\n",
+        "[capture]\nshow_preview = false\n",
+        "[lists]\nkeyword_click = \"next\"\ndefault_sort = [\"priority\"]\nsoon_days = 3\n",
+        "[edit]\nundo_levels = 20\nconfirm_delete = \"never\"\n",
+        "[search]\nkind = \"tasks\"\n",
+        "[command_palette]\nrows = 5\n",
+        "[ui]\nstart_page = \"journal\"\nfocus_width = 900\n",
+        "[ui.inspector]\nshow_source = true\n[ui.outline]\nshow_text = true\n",
+      })
+  void aKeyThatChangesNothingInAFileDoesNotEndIt(String settings) {
+    var before = HeadlessFx.call(() -> session.stateProperty().get().preferences());
+    Capture.Ready old = rehearse();
+    change(settings, state -> !state.preferences().equals(before));
+    assertInstanceOf(Outcome.Finished.class, write(old));
+    assertEquals(BEFORE + "* New\n", files.read(file));
+  }
+
   /** The folder and the preferences are the same as before, but were left in between. */
   @Test
   void aFolderThatIsOpenedAgainEndsIt() {

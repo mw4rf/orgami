@@ -123,6 +123,12 @@ public final class EventfulSession implements AutoCloseable {
           [[view.block]]
           title = "zqx block"
           query = "tag:zqxtag"
+        [search]
+        group_by = "property:Zqxproperty"
+        [capture]
+        default_template = "zqx template"
+        default_keyword = "ZQXTODO"
+        default_tags = ["zqxtag"]
         [[capture.template]]
         name = "zqx template"
         target = { file = "zqxfolder/zqxother.org", outline = ["zqx elsewhere"] }
