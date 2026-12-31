@@ -76,14 +76,6 @@ dependencies {
     testImplementation(spike.output)
 }
 
-// What draws the icon files of the packages for Linux and Windows (packaging.gradle.kts), from the
-// drawing of the tray in the main source set. Not packaged either; the tests see it.
-val icons = sourceSets.create("icons")
-dependencies {
-    add(icons.implementationConfigurationName, sourceSets.main.get().output)
-    testImplementation(icons.output)
-}
-
 val spikeModules = "javafx.controls,jfx.incubator.richtext"
 
 /** JavaFX supports only the module path and warns when it is loaded from the class path. */
@@ -171,6 +163,11 @@ tasks.test {
         .withPropertyName("everyKey")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)
 
+    // The icons of the packages, which must be those of the windows (AppIconTest).
+    inputs.dir("packaging/icons")
+        .withPropertyName("packageIcons")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+
     // The commands as the user reads about them (DocumentedCommandsTest).
     inputs.file("../docs/keyboard.md")
         .withPropertyName("keyboardPage")
@@ -203,6 +200,11 @@ application {
     mainModule = "orgami.app"
     mainClass = "orgami.app.shell.Main"
     applicationDefaultJvmArgs = listOf(nativeAccess)
+}
+
+// Without a bundle macOS would show the icon of Java in the Dock.
+if (hostPlatform.startsWith("mac")) {
+    tasks.named<JavaExec>("run") { jvmArgs("-Xdock:icon=${file("packaging/icons/orgami.icns")}") }
 }
 
 /**

@@ -60,6 +60,7 @@ import orgami.app.model.CapturePlace;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.SidebarOrders;
 import orgami.app.model.TagFilter;
+import orgami.app.platform.AppIcon;
 import orgami.app.platform.MenuKey;
 import orgami.app.platform.OperatingSystem;
 import orgami.app.platform.SystemMenu;
@@ -279,6 +280,7 @@ public final class MainWindow {
 
     stage.initStyle(style);
     stage.setTitle(messages.text("app.name"));
+    AppIcon.install(stage, OperatingSystem.current());
     stage.setMinHeight(WindowState.MIN_HEIGHT);
     stage.setScene(scene);
     if (arrangement.get().frame() == Arrangement.Frame.WIDE) {

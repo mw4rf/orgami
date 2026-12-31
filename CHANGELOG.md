@@ -20,6 +20,8 @@ layout Three Panes. No command writes anything else in your files than before.
   and a period in words, such as `next week`.
 - **Colours.** Five palettes, each light and dark, and those that you write yourself in the folder `themes`
   (`ui.palette`).
+- **An icon.** A bird of folded paper: in the Finder and the Dock on macOS, and on Windows and Linux in the menu of
+  the system, on the windows and in the tray.
 
 ### Changed
 

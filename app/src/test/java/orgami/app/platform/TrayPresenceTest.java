@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
@@ -201,26 +200,5 @@ class TrayPresenceTest {
     run(toolkitThread);
     String text = shown.orElseThrow().toString();
     assertFalse(text.contains("The day") || text.contains("An entry"));
-  }
-
-  @ParameterizedTest
-  @CsvSource({"16, 16", "22, 22", "24, 24", "32, 32", "48, 48", "20, 24"})
-  void theIconIsAPageWithADay(int width, int height) {
-    int[] pixels = TrayPresence.icon(width, height);
-
-    assertEquals(width * height, pixels.length);
-    assertEquals(0, pixels[0], "a corner is clear");
-    assertEquals(3, Arrays.stream(pixels).distinct().count());
-    int white = pixels[(height / 2) * width + width / 4];
-    int day = pixels[(height * 7 / 10) * width + width * 13 / 20];
-    assertEquals(0xffffffff, white);
-    assertEquals(0xff, day >>> 24);
-    assertTrue(day != white);
-  }
-
-  @ParameterizedTest
-  @ValueSource(ints = {1, 2, 3, 5, 8})
-  void aSmallTrayHasAnIconToo(int size) {
-    assertEquals(size * size, TrayPresence.icon(size, size).length);
   }
 }
