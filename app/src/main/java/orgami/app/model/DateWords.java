@@ -152,6 +152,23 @@ public final class DateWords {
             "date.month", messages.text("month." + month.getMonthValue()), year(month.atDay(1))));
   }
 
+  /** Returns shorter forms of it, the longest first; the last one has no year. */
+  public List<String> shorterMonths(YearMonth month) {
+    LocalDate first = month.atDay(1);
+    String name = shortMonth(first);
+    return List.of(capital(messages.text("date.month", name, year(first))), capital(name));
+  }
+
+  /** Returns the name of a day of the week alone, as a title. */
+  public String dayName(LocalDate day) {
+    return capital(messages.text("day." + day.getDayOfWeek().getValue()));
+  }
+
+  /** Returns its short name, without the full stop of some abbreviations. */
+  public String shortDayName(LocalDate day) {
+    return capital(messages.text("calendar.day." + day.getDayOfWeek().getValue()).replace(".", ""));
+  }
+
   /** Returns a time, or a range of times. */
   public String time(ClockTime start, Optional<ClockTime> end) {
     return end.map(last -> messages.text("time.range", time(start), time(last)))

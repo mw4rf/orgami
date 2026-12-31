@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,6 +43,9 @@ class DateWordsTest {
     assertEquals("Tuesday 23 February 2027", english.title(LocalDate.of(2027, 2, 23)));
     assertEquals("Vendredi 1er janvier 2027", french.title(LocalDate.of(2027, 1, 1)));
     assertEquals("Août 2027", french.month(YearMonth.of(2027, 8)));
+    assertEquals(List.of("Févr. 2027", "Févr."), french.shorterMonths(YearMonth.of(2027, 2)));
+    assertEquals("Mercredi", french.dayName(LocalDate.of(2027, 2, 3)));
+    assertEquals("Mer", french.shortDayName(LocalDate.of(2027, 2, 3)));
   }
 
   @ParameterizedTest

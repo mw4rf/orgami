@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javafx.event.Event;
 import javafx.scene.Node;
@@ -54,6 +55,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
 import orgami.app.views.DayView;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
@@ -434,6 +436,46 @@ class JournalPageTest {
     assertTrue(
         fx(() -> page().lookupAll(".week-day").iterator().next().getAccessibleText())
             .startsWith("Sunday 29 November"));
+  }
+
+  /** No mix of long and short names, and what is said does not depend on the width. */
+  @ParameterizedTest
+  @EnumSource
+  void theDaysOfTheWeekGiveWayTogether(Typeface font) {
+    messages = Messages.load(Language.FRENCH);
+    preferences(font.in("[ui]\nfont_scale = 1.3\n"), "");
+    open(1000, 700);
+    List<String> spoken = days(Node::getAccessibleText);
+    assertTrue(spoken.getFirst().startsWith("Lundi 30 novembre 2026"), spoken.getFirst());
+    int before = Integer.MAX_VALUE;
+    for (double width = 1000; width >= 640; width -= 40) {
+      double wanted = width;
+      HeadlessFx.run(() -> window.stage().setWidth(wanted));
+      HeadlessFx.waitUntil("width", () -> scene.getWidth() == wanted);
+      HeadlessFx.awaitLayout(scene);
+      List<String> shown = days(day -> ((Label) day.lookup(".week-day-name")).getText());
+      List<Integer> letters =
+          shown.stream().map(name -> name.replaceAll("[ 0-9]", "").length()).distinct().toList();
+      assertEquals(1, letters.size(), shown + " at " + width);
+      assertTrue(letters.getFirst() <= before, shown + " at " + width);
+      before = letters.getFirst();
+      assertEquals("", cutDays(), "at " + width);
+      assertEquals(spoken, days(Node::getAccessibleText));
+    }
+    assertTrue(before < 3, "the least width has no room for the names");
+  }
+
+  private List<String> days(Function<Node, String> what) {
+    return fx(() -> page().lookupAll(".week-day").stream().map(what).toList());
+  }
+
+  private String cutDays() {
+    return fx(() ->
+        page().lookupAll(".week-day-name").stream()
+            .map(Label.class::cast)
+            .filter(label -> label.getWidth() < label.prefWidth(-1) - 0.5)
+            .map(Label::getText)
+            .collect(Collectors.joining(", ")));
   }
 
   @Test
@@ -818,22 +860,26 @@ class JournalPageTest {
 
   @ParameterizedTest
   @CsvSource({
-    "1000, ENGLISH, 1.0",
-    "760, ENGLISH, 1.0",
-    "640, FRENCH, 1.0",
-    "760, ENGLISH, 1.3",
-    "1000, FRENCH, 1.0"
+    "1000, ENGLISH, 1.0, SYSTEM",
+    "760, ENGLISH, 1.0, SYSTEM",
+    "640, FRENCH, 1.0, SYSTEM",
+    "760, ENGLISH, 1.3, SYSTEM",
+    "1000, FRENCH, 1.0, SYSTEM",
+    "640, FRENCH, 1.0, WIDE",
+    "760, ENGLISH, 1.0, WIDE",
+    "760, ENGLISH, 1.3, WIDE"
   })
-  void images(double width, Language language, double scale) {
+  void images(double width, Language language, double scale, Typeface font) {
     messages = Messages.load(language);
-    preferences("ui.font_scale = " + scale + "\n", "");
+    preferences(font.in("[ui]\nfont_scale = " + scale + "\n"), "");
     open(width, 760);
     String name =
         "journal-"
             + (int) width
             + "-"
             + language.name().toLowerCase(Locale.ROOT)
-            + (scale == 1 ? "" : "-large");
+            + (scale == 1 ? "" : "-large")
+            + (font == Typeface.WIDE ? "-wide-font" : "");
     Snapshots.save(name + "-note", scene);
     select("Visit of the building site");
     HeadlessFx.waitUntil("links", () -> !page().pane().links().isEmpty());
@@ -851,14 +897,6 @@ class JournalPageTest {
     type(KeyCode.RIGHT);
     awaitPage();
     Snapshots.save(name + "-no-note", scene);
-    assertEquals(
-        "",
-        fx(() ->
-            page().lookupAll(".week-day-name").stream()
-                .map(Label.class::cast)
-                .filter(label -> label.getWidth() < label.prefWidth(-1) - 0.5)
-                .map(Label::getText)
-                .collect(Collectors.joining(", "))),
-        "no day is cut");
+    assertEquals("", cutDays(), "no day is cut");
   }
 }

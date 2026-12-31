@@ -34,6 +34,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import orgami.app.controls.ShorterLabel;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
 import orgami.app.journal.DayLines.EventLine;
@@ -74,8 +75,8 @@ final class DayColumn extends VBox {
   private final Supplier<LocalDateTime> clock;
   private final Requests requests;
   private final Label number = new Label();
-  private final Label weekday = new Label();
-  private final Label month = new Label();
+  private final ShorterLabel weekday = new ShorterLabel("day-column-weekday");
+  private final ShorterLabel month = new ShorterLabel("day-column-month");
   private final Lines list;
   private final ScrollPane scroll;
   private final List<EntryNode> nodes = new ArrayList<>();
@@ -98,8 +99,6 @@ final class DayColumn extends VBox {
     getStyleClass().add("day-column");
     number.getStyleClass().add("day-column-number");
     number.setMinWidth(USE_PREF_SIZE);
-    weekday.getStyleClass().add("day-column-weekday");
-    month.getStyleClass().add("day-column-month");
     VBox names = new VBox(weekday, month);
     names.getStyleClass().add("day-column-names");
     names.setMinWidth(0);
@@ -144,11 +143,13 @@ final class DayColumn extends VBox {
   void showDay(LocalDate day, LocalDate now, List<String> filters) {
     number.setText(Integer.toString(day.getDayOfMonth()));
     DateWords words = new DateWords(messages, now);
-    String name = messages.text("day." + day.getDayOfWeek().getValue());
-    weekday.setText(Character.toUpperCase(name.charAt(0)) + name.substring(1));
-    month.setText(
-        Stream.concat(Stream.of(words.month(YearMonth.from(day))), filters.stream())
-            .collect(Collectors.joining(" · ")));
+    weekday.setForms(List.of(words.dayName(day), words.shortDayName(day)));
+    YearMonth of = YearMonth.from(day);
+    month.setForms(
+        Stream.concat(Stream.of(words.month(of)), words.shorterMonths(of).stream())
+            .map(one ->
+                Stream.concat(Stream.of(one), filters.stream()).collect(Collectors.joining(" · ")))
+            .toList());
     list.setAccessibleText(messages.text("journal.lines", words.title(day)));
   }
 
