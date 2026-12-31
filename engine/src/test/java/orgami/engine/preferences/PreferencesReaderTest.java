@@ -497,7 +497,8 @@ class PreferencesReaderTest {
                     45),
                 new JournalPreferences(
                     List.of(JournalPreferences.Part.TO_DO, JournalPreferences.Part.SCHEDULE),
-                    JournalPreferences.LineDetail.CATEGORY)),
+                    JournalPreferences.LineDetail.CATEGORY),
+                new MenuPreferences(true, MenuPreferences.Form.BUTTON)),
             new EditorPreferences(
                 EditorPreferences.Keymap.VIM,
                 EditorPreferences.InlineImages.ALWAYS,
@@ -616,6 +617,7 @@ class PreferencesReaderTest {
     assertEquals(InterfacePreferences.Layout.JOURNAL, ui.layout());
     assertEquals("", ui.palette());
     assertEquals(new StripPreferences(StripPreferences.Side.RIGHT, false), ui.strip());
+    assertEquals(new MenuPreferences(false, MenuPreferences.Form.BAR), ui.menu());
   }
 
   @ParameterizedTest
@@ -638,6 +640,7 @@ class PreferencesReaderTest {
         "ui.outline",
         "ui.page",
         "ui.journal",
+        "ui.menu",
         "calendar.hours",
         "calendar.week",
         "calendar.month",

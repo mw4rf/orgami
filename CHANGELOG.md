@@ -32,6 +32,9 @@ until you change it.
   (`ui.palette`).
 - **An icon.** A bird of folded paper: in the Finder and the Dock on macOS, and on Windows and Linux in the menu of
   the system, on the windows and in the tray.
+- **The menus in the window.** On macOS they can be in the window as on Windows and Linux, instead of the top of the
+  screen (`ui.menu.in_window`, off at first). On every system, those of the window are a bar in the style of orgami,
+  or a single button at the right that opens all of them (`ui.menu.form`). See [The menus](docs/using.md#the-menus).
 - **Preferences.** A new window: fourteen categories, an explanation under every setting, a search by name, by key
   or by the Org variable, a button at each setting that brings its default back, and "Changed settings only".
   Every key of `preferences.toml` has a field there. See [Preferences](docs/using.md#preferences).
@@ -68,6 +71,7 @@ New settings, by area. [Configuration](docs/configuration.md) has all of them:
 
 - The window opens on the journal of today, in the Journal layout. **View > Layout > Three Panes**, or
   `ui.layout = "panes"`, brings the former window back, with its colours and its note editor.
+- On Windows and Linux, the row of the menus has the colours and the letters of the window.
 - A link by name that led nowhere can now lead to a note, in every layout, and counts among the links to it.
 - A change of your own style sheet (`ui.user_stylesheet`) shows at once, without a restart.
 - **View > Zoom In**, **Zoom Out** and **Reset Zoom** change the size of the hours of the calendar, in every

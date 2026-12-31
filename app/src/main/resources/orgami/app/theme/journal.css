@@ -5,7 +5,7 @@
 
 /* ---- The bar of the tabs --------------------------------------------------------------- */
 
-.tabbed .title-bar, .tabbed .menu-bar, .tabbed .header-tools:own-row, .tabbed .status-bar,
+.tabbed .title-bar, .tabbed .menu-row, .tabbed .bar-row, .tabbed .header-tools:own-row, .tabbed .status-bar,
 .tabbed .sidebar-pane, .tabbed .inspector-pane {
     -fx-background-color: -og-surface;
 }
@@ -13,8 +13,6 @@
 .top-bar {
     -fx-background-color: -og-surface;
     -fx-padding: 0 20px 0 20px;
-    -fx-border-color: transparent transparent -og-line-strong transparent;
-    -fx-border-width: 0 0 1px 0;
 }
 
 .top-bar-part {
@@ -85,6 +83,31 @@
 }
 
 .top-bar .icon-button > .icon {
+    -fx-scale-x: 1.2;
+    -fx-scale-y: 1.2;
+}
+
+.top-bar .top-bar-sidebar:from-right > .icon {
+    -fx-scale-x: -1.2;
+}
+
+.tabbed .bar-row {
+    -fx-border-color: transparent transparent -og-line-strong transparent;
+}
+
+.tabbed .bar-row:with-menus {
+    -fx-padding: 0 20px 0 0;
+}
+
+.bar-row:with-menus > .top-bar {
+    -fx-padding: 0 8px 0 20px;
+}
+
+.tabbed .main-menu-button {
+    -og-icon: -og-text;
+}
+
+.tabbed .main-menu-button > .label > .icon {
     -fx-scale-x: 1.2;
     -fx-scale-y: 1.2;
 }

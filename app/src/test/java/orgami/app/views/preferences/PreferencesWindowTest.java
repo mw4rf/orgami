@@ -257,6 +257,32 @@ class PreferencesWindowTest {
     assertEquals(disabled, HeadlessFx.call(box::isDisabled));
   }
 
+  /** Only macOS has a menu bar to take the menus from. */
+  @ParameterizedTest
+  @CsvSource({
+    "MACOS, hint, hint-macos, false",
+    "LINUX, hint-none, hint, true",
+    "WINDOWS, hint-none, hint, true"
+  })
+  void saysWhereTheMenusCanBe(OperatingSystem on, String place, String form, boolean disabled) {
+    system = on;
+    show();
+    page("appearance/layout");
+    Messages messages = Messages.load(Language.ENGLISH);
+    String inWindow = "preferences.field.ui.menu.in_window";
+
+    assertTrue(isSaid(".preference-hint", messages.text(inWindow + "." + place)));
+    assertTrue(isSaid(".preference-hint", messages.text("preferences.field.ui.menu.form." + form)));
+    CheckBox box =
+        HeadlessFx.call(() ->
+            scene.getRoot().lookupAll(".check-box").stream()
+                .map(CheckBox.class::cast)
+                .filter(check -> messages.text(inWindow).equals(check.getAccessibleText()))
+                .findFirst()
+                .orElseThrow());
+    assertEquals(disabled, HeadlessFx.call(box::isDisabled));
+  }
+
   /** Each system has its own text for the item, and the shortcut only where it can work. */
   @ParameterizedTest
   @CsvSource({

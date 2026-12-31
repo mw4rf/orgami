@@ -1262,3 +1262,15 @@ remember_recent = false   # keeps the last headings in state.toml
   text, where `org-icalendar-include-body` is `t`; the text is written as typed, without
   records, clock lines, comments, keyword lines, export blocks and diary lines. Neither is
   compared with the oracle (loading `ox-icalendar` changes other dumps).
+
+## 16. The menus in the window (OFF-03, DEC-049)
+
+```toml
+[ui.menu]
+in_window = false         # macOS: the menus in the window, not in the menu bar of the system
+form = "bar"              # "bar" | "button": how they are in the window
+```
+
+- Both apply at once. `in_window` has no effect on Windows and Linux, where the menus are
+  always in the window: its field is disabled there with the reason.
+- `form` has no effect on macOS while `in_window` is false; its explanation says so.

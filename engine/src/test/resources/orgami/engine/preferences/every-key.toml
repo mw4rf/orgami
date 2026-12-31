@@ -502,6 +502,10 @@ text_width = 45
 parts = ["to-do", "schedule"]
 line_detail = "category"
 
+[ui.menu]
+in_window = true
+form = "button"
+
 [editor]
 keymap = "vim"
 inline_images = "always"

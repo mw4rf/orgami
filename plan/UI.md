@@ -66,7 +66,12 @@ itself work.
 - The header is a unified title bar when the pinned JavaFX provides it as a final API
   (DEC-025); otherwise a toolbar under the system title bar.
 - The system menu bar is used on macOS, with the standard application, Edit, View and
-  Window menus.
+  Window menus. With `ui.menu.in_window`, and always on Windows and Linux, the menus are in
+  the window (OFF-03, DEC-049): a row in the style of the window (`ui.menu.form = "bar"`),
+  or one button with three lines that opens all of them (`"button"`). The row is the title
+  bar of an extended window, above the bar of the layout; in the strip it is under that bar.
+  The button is the last of the bar in every layout, beside that of the panel at the right,
+  and does not take the keyboard from what has it. F10 (Ctrl-F10 on macOS) goes to either.
 
 As built (M8-T06, M8-T07): the sidebar has a group Notes after Files, by title; none without
 a notes folder. The inspector lists what links to the entry, or to the file when no entry is
@@ -161,7 +166,7 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
 
 ```
 +------------------------------------------------------------------------------+
-| (mark) orgami           Journal   Agenda   Wiki          (search) | + Capture | (menu) |
+| (mark) orgami           Journal   Agenda   Wiki          (search) | + Capture | (panel) |
 +------------------------------------------------------------------------------+
 |                         the page of the tab                                  |
 +------------------------------------------------------------------------------+
@@ -171,8 +176,9 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
 
 - **Top bar**: the mark and the name; Journal, Agenda, Wiki in the middle, the current one
   in the accent with a line under it; at the right the search (opens the search page),
-  Capture (the capture sheet) and the menu, which opens the sidebar as a drawer from the
-  right: views, pinned, recent, files, notes, categories, tags, as in the other layouts.
+  Capture (the capture sheet) and the button of the panel, which opens the sidebar as a
+  drawer from the right (its icon is a window with a panel at that side; the three lines are
+  for the menus only, OFF-03): views, pinned, recent, files, notes, categories, tags, as in the other layouts.
   Each is a command (Show Journal, Show Agenda, Show Wiki, in the View menu and the
   palette). A tab is current when its page is shown; a page that belongs to none (a view,
   the outline of a file, the notices) leaves none current. Agenda goes to the calendar

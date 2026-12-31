@@ -30,13 +30,11 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.MenuBar;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HeaderBar;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
@@ -93,16 +91,12 @@ public final class MainWindow {
   private final BorderPane root = new BorderPane();
   private final BorderPane middle = new BorderPane();
   private final ThreePanes panes;
-  private final MenuBar menus;
   private final WindowHeader header;
   private final TopBar tabs;
   private final PageHead pageHead;
 
   /** What is above the panes. */
-  private final VBox top = new VBox();
-
-  /** Puts one of the two bars above everything else, in the title bar if the window has it. */
-  private final Consumer<Node> bar;
+  private final WindowTop top;
 
   private final StatusBar status;
   private final BannerBar banners;
@@ -227,16 +221,15 @@ public final class MainWindow {
       size.addListener((_, _, _) -> Platform.runLater(() -> moving = false));
     }
     MenuKey.install(scene, OperatingSystem.current());
-    menus = MenuBars.of(commands, messages, systemMenu, scene);
-    scene.widthProperty().addListener((_, _, _) -> fitMenus());
-    if (style == StageStyle.EXTENDED) {
-      HeaderBar titleBar = header.inTitleBar();
-      bar = titleBar::setCenter;
-      top.getChildren().addAll(menus, titleBar, header.searchRow());
-    } else {
-      top.getChildren().addAll(menus, header, header.searchRow());
-      bar = node -> top.getChildren().set(1, node);
-    }
+    top =
+        new WindowTop(
+            MenuBars.of(commands, messages, systemMenu, scene),
+            header,
+            messages,
+            systemMenu,
+            scene,
+            style == StageStyle.EXTENDED,
+            OperatingSystem.current());
     root.setTop(top);
     VBox.setVgrow(panes, Priority.ALWAYS);
     banners = new BannerBar(messages);
@@ -422,11 +415,12 @@ public final class MainWindow {
       } else {
         root.getStyleClass().remove(TABBED);
       }
-      bar.accept(tabbed ? tabs : header);
     }
+    top.arrange(tabbed ? tabs : header, now.frame(), preferences.menu());
     header.arrange(now, preferences.headerViews());
     pageHead.offer(preferences.headerViews());
     tabs.showTabs(preferences.tabs().stream().map(Tab::of).toList());
+    tabs.setSidebarOnRight(now.sidebarEdge() == Arrangement.Edge.RIGHT);
     showPageHead(now);
     status.setItems(preferences.statusItems());
     status.setPaged(tabbed);
@@ -440,7 +434,6 @@ public final class MainWindow {
     showWidth(width, now);
     frame(now.frame(), preferences.strip());
     arrangement.set(now);
-    fitMenus();
   }
 
   private void showPageHead(Arrangement now) {
@@ -451,12 +444,6 @@ public final class MainWindow {
       } else {
         top.getChildren().remove(pageHead);
       }
-    }
-  }
-
-  private void fitMenus() {
-    if (arrangement.get() != null && arrangement.get().frame() == Arrangement.Frame.STRIP) {
-      MenuBars.fit(menus, scene.getWidth());
     }
   }
 

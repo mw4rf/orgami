@@ -6,6 +6,14 @@ public interface SystemMenu {
   /** Whether the system's application menu already has a working Quit item. */
   boolean providesQuit();
 
+  /**
+   * Whether the system has a menu bar for the menus of the application; elsewhere they are in the
+   * window. The system that has one is the one that has an application menu in it.
+   */
+  default boolean hasMenuBar() {
+    return providesQuit();
+  }
+
   /** Returns the implementation for the running system. */
   static SystemMenu current() {
     return of(OperatingSystem.current());
