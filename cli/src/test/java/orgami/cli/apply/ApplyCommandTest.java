@@ -356,6 +356,53 @@ class ApplyCommandTest {
   }
 
   @Test
+  void aVersionIsRestoredWholeOrByEntryOrAsANewFile() throws IOException {
+    files.write("a.org", SMALL);
+    String version = SMALL.replace("Text <", "Quorvex <").replace("* Last\n", "* Last");
+    Files.writeString(files.place.resolve("v.txt"), version);
+    String[] whole = {"restore-version", "a.org", "--version-file", "v.txt"};
+    String[] entry = {"restore-entry", "a.org", "--version-file", "v.txt", "--entry", "3"};
+    String[] gone = {"restore-file", "gone.org", "--version-file", "v.txt"};
+    for (String[] words : List.of(whole, entry)) {
+      files.assertDryRun(0, words);
+      assertFalse(files.out.contains("Quorvex"), files.out);
+      assertTrue(files.out.contains("would be written"), files.out);
+      files.assertDryRun(0, ApplyFiles.with(words, "--diff"));
+      assertTrue(files.out.contains("+Quorvex"), files.out);
+    }
+    // No new file is without its last newline.
+    files.assertDryRun(1, gone);
+    files.assertDryRun(1, "restore-file", "A.org", "--version-file", "v.txt");
+    files.assertDryRun(2, "restore-version", "gone.org", "--version-file", "v.txt");
+    files.assertDryRun(2, "restore-version", "a.org");
+    files.assertDryRun(2, "restore-version", "a.org", "--version-file", "none.txt");
+    files.assertDryRun(2, "restore-entry", "a.org", "--version-file", "v.txt", "--entry", "4");
+
+    assertEquals(0, files.runAndWrite(entry), () -> files.out + files.err);
+    assertEquals(SMALL.replace("Text <", "Quorvex <"), files.read("a.org"));
+    assertEquals(0, files.runAndWrite(entry));
+    assertTrue(files.out.contains("no change"), files.out);
+    assertEquals(0, files.runAndWrite(whole), () -> files.out + files.err);
+    assertEquals(version, files.read("a.org"));
+
+    Files.writeString(files.place.resolve("v.txt"), SMALL);
+    assertEquals(0, files.runAndWrite(gone), () -> files.out + files.err);
+    assertEquals(SMALL, files.read("gone.org"));
+    files.assertDryRun(1, gone);
+    assertTrue(files.out.contains("FILE_EXISTS"), files.out);
+  }
+
+  /** The operation sees one file; the command knows the others. */
+  @Test
+  void anEntryThatMovedToAnotherFileDoesNotComeBackBesideItself() throws IOException {
+    files.write("a.org", "* Rest\n");
+    files.write("b.org", SMALL);
+    Files.writeString(files.place.resolve("v.txt"), SMALL);
+    files.assertDryRun(1, "restore-entry", "a.org", "--version-file", "v.txt", "--entry", "3");
+    assertTrue(files.err.contains("ID_ALREADY_USED"), files.err);
+  }
+
+  @Test
   void textsAreWrittenAsTheyAreGiven() throws IOException {
     assertEquals(0, files.runAndWrite("create-file", "new.org", "--body", "* One\nText\n"));
     assertEquals("* One\nText\n", files.read("new.org"));
@@ -572,6 +619,9 @@ class ApplyCommandTest {
     assertEquals(0, files.runAsWritten(List.of("--help")));
     for (String name : OperationTable.BY_NAME.keySet()) {
       assertTrue(files.out.contains(name), name);
+    }
+    for (VersionChange.Kind kind : VersionChange.Kind.values()) {
+      assertTrue(files.out.contains(kind.word()), kind.word());
     }
   }
 }

@@ -216,9 +216,24 @@ final class Evaluator {
         throw new Ended(located(e));
       }
     }
-    boolean archive = request.target() instanceof WriteTarget.NewFile(boolean yes) && yes;
-    refuse(loader.reasonsNotToCreate(file, real), archive);
+    WriteTarget.NewFile target = (WriteTarget.NewFile) request.target();
+    if (target.distinct()) {
+      requireNoNameAlike(real);
+    }
+    refuse(loader.reasonsNotToCreate(file, real), target.archive());
     return new Base(file, real, Optional.empty(), readBack(file, new byte[0]));
+  }
+
+  private void requireNoNameAlike(Path real) throws Ended {
+    try {
+      for (Path taken : ops.list(real.getParent())) {
+        if (FileNames.alike(taken, real)) {
+          throw new Ended(Refusal.Plain.FILE_EXISTS);
+        }
+      }
+    } catch (FileOpsException e) {
+      throw new Ended(located(e));
+    }
   }
 
   private static Refusal located(FileOpsException e) {

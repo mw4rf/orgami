@@ -51,6 +51,7 @@ import orgami.engine.operations.RenameKeyword;
 import orgami.engine.operations.RenameTag;
 import orgami.engine.operations.Repetition;
 import orgami.engine.operations.ReplaceBody;
+import orgami.engine.operations.RestoreEntry;
 import orgami.engine.operations.SetDate;
 import orgami.engine.operations.SetPriority;
 import orgami.engine.operations.SetProperty;
@@ -69,6 +70,7 @@ import orgami.engine.preferences.IdPreferences.LetterCase;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.PriorityRange;
+import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.StructureDigest.Property;
 import orgami.store.EntryRef;
 
@@ -255,6 +257,11 @@ final class OperationTable {
               "ENTRY [--count N]",
               (a, c) ->
                   onEntry(a, c, new DeleteSubtree(a.option("--count", Values::count).orElse(1)))),
+          one(
+              "restore-entry",
+              "FILE --version-file FILE --entry LINE; the entry whose headline is this line of the"
+                  + " version, with those it contains, takes the place of the one of FILE",
+              OperationTable::restoreEntry),
           one("create-file", "FILE (--body TEXT | --body-file FILE)", OperationTable::createFile),
           one(
               "create-day",
@@ -745,6 +752,18 @@ final class OperationTable {
             : subtree ? ReplaceBody.Extent.SUBTREE : ReplaceBody.Extent.SECTION;
     String before = ReplaceBody.body(place.existing(), Math.max(0, place.entry()), extent);
     return List.of(Change.of(place, new ReplaceBody(extent, before, a.requiredText("--body"))));
+  }
+
+  private static List<Change> restoreEntry(Arguments a, Context c) {
+    Place place = c.files().file(reference(a));
+    Document version = c.files().version(place.path(), a.requiredBytes("--version-file"));
+    int line = a.required("--entry", Values::count) - 1;
+    int entry =
+        OrgDirectory.entryAt(version, line)
+            .orElseThrow(() -> Stopped.wrong("this line of the version is not a headline"));
+    RestoreEntry restore = new RestoreEntry(version, entry, place.existing().document());
+    restore.identifiers().forEach(id -> c.files().requireUnused(id, Optional.empty()));
+    return List.of(Change.of(place, restore));
   }
 
   private static List<Change> createDay(Arguments a, Context c) {

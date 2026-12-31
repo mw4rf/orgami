@@ -31,6 +31,12 @@ public sealed interface WriteTarget {
    * A file that does not exist yet, in a directory that does. The operation is given an empty text.
    *
    * @param archive as for {@link WholeFile}
+   * @param distinct whether the name counts as taken also by one that differs from it only by the
+   *     letter case or by how an accent is written
    */
-  record NewFile(boolean archive) implements WriteTarget {}
+  record NewFile(boolean archive, boolean distinct) implements WriteTarget {
+    public NewFile(boolean archive) {
+      this(archive, false);
+    }
+  }
 }

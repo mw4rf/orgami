@@ -13,6 +13,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -88,15 +89,25 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NewEntry;
+import orgami.engine.operations.RestoreEntry;
 import orgami.engine.operations.SetTitle;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
 import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.engine.write.OperationRequests;
 import orgami.engine.write.OperationRequests.Pair;
+import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.parser.SyntaxSettings;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.tree.Document;
+import orgami.store.Fingerprint;
 import orgami.store.GitIndexLock;
+import orgami.store.VersionRequests;
 import orgami.store.WritePolicy;
+import orgami.store.WriteRequest;
 
 /** Synchronisations asked for in the window, with the real git on temporary repositories. */
 @ExtendWith(HeadlessFx.class)
@@ -592,6 +603,17 @@ class SyncTest {
     // It writes nothing, and the sheet of the capture stays usable.
     Capture.Ready ready = rehearsal.ready().orElseThrow();
     assertHeld(ask(done -> writer.write(ready, done)));
+    byte[] version = "* Before\n".getBytes(StandardCharsets.UTF_8);
+    Fingerprint compared = Fingerprint.of(files.read(file).getBytes(StandardCharsets.UTF_8));
+    Document then = OrgParser.parse(SourceText.of("* Before\n"), SyntaxSettings.DEFAULTS);
+    for (WriteRequest request :
+        List.of(
+            VersionRequests.wholeFile(file, version, compared),
+            VersionRequests.deletedFile(file.resolveSibling("deleted.org"), version),
+            new OperationRequests(Preferences.DEFAULTS, Clock.systemUTC())
+                .onFile(new RestoreEntry(then, 0, then), file))) {
+      assertHeld(ask(done -> writer.restore(request.file(), request, done)));
+    }
     PairOutcome pair =
         ask(done ->
             writer.submitPair(

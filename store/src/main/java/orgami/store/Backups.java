@@ -82,7 +82,7 @@ final class Backups {
    * @param seen what the file must hold; empty for whatever it holds
    */
   Outcome restore(Operation.Base base, Path real, StoredBackup wanted, Optional<Fingerprint> seen) {
-    if (seen.isPresent() && !base.text().fingerprint().equals(seen)) {
+    if (hasChanged(base, seen)) {
       return new Outcome.Refused(RestoreRefusals.CHANGED_SINCE);
     }
     byte[] content;
@@ -100,8 +100,22 @@ final class Backups {
     } catch (FileOpsException e) {
       return new Outcome.Refused(RestoreRefusals.BACKUP_UNREADABLE);
     }
+    return replacement(base, content, RestoreRefusals.BACKUP_UNREADABLE);
+  }
+
+  /** Whether the file is not the one that it was when it was compared. */
+  static boolean hasChanged(Operation.Base base, Optional<Fingerprint> seen) {
+    return seen.isPresent() && !base.text().fingerprint().equals(seen);
+  }
+
+  /**
+   * Plans the change that gives a whole file another content, wherever that comes from.
+   *
+   * @param unreadable the key of the refusal if the content is no text
+   */
+  static Outcome replacement(Operation.Base base, byte[] content, String unreadable) {
     if (!(Utf8.decode(content) instanceof Utf8.Decoded.Valid(SourceText source))) {
-      return new Outcome.Refused(RestoreRefusals.BACKUP_UNREADABLE);
+      return new Outcome.Refused(unreadable);
     }
     SourceText now = base.text().source();
     if (source.equals(now)) {

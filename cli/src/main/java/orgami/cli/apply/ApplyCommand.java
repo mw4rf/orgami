@@ -114,6 +114,10 @@ public final class ApplyCommand {
       out.println("  " + kind.word());
       out.println("      " + kind.usage());
     }
+    for (VersionChange.Kind kind : VersionChange.Kind.values()) {
+      out.println("  " + kind.word());
+      out.println("      " + kind.usage());
+    }
   }
 
   private int run() {
@@ -133,7 +137,8 @@ public final class ApplyCommand {
     }
     OperationTable.Command command = OperationTable.BY_NAME.get(name);
     Optional<FileChange.Kind> ofFile = FileChange.Kind.of(name);
-    if (command == null && ofFile.isEmpty()) {
+    Optional<VersionChange.Kind> ofVersion = VersionChange.Kind.of(name);
+    if (command == null && ofFile.isEmpty() && ofVersion.isEmpty()) {
       throw Stopped.wrong("unknown operation");
     }
     LocalDateTime now =
@@ -155,6 +160,11 @@ public final class ApplyCommand {
     OrgDirectory files = new OrgDirectory(root, preferences);
     if (ofFile.isPresent()) {
       return fileChange(ofFile.get(), files, preferences, now, data, despiteLock, diff)
+          ? DONE
+          : REFUSED;
+    }
+    if (ofVersion.isPresent()) {
+      return versionChange(ofVersion.get(), files, preferences, data, despiteLock, diff)
           ? DONE
           : REFUSED;
     }
@@ -223,6 +233,35 @@ public final class ApplyCommand {
     try {
       report.startUp(coordinator.started().join());
       return report.files(command, coordinator.submit(command).join());
+    } finally {
+      coordinator.shutDown().join();
+    }
+  }
+
+  private boolean versionChange(
+      VersionChange.Kind kind,
+      OrgDirectory files,
+      Preferences preferences,
+      Optional<Path> data,
+      boolean despiteLock,
+      boolean diff) {
+    VersionChange change = VersionChange.read(kind, arguments, files);
+    arguments.requireNone();
+    WriteRequest request = despiteLock ? change.request().overridingPolicy() : change.request();
+    ApplyReport report = new ApplyReport(out, files.root(), diff);
+    if (data.isEmpty()) {
+      report.line("dry run: nothing is written");
+      report.file(kind.word(), request.file());
+      Preview preview = new DryRun(files.workspace(), policy(preferences)).of(request);
+      return report.preview(preview, change, despiteLock) || preview instanceof Preview.NoChange;
+    }
+    WriteCoordinator coordinator = coordinator(files, data.get(), preferences);
+    try {
+      report.startUp(coordinator.started().join());
+      WriteResult result = coordinator.submit(request).join();
+      report.file(kind.word(), request.file());
+      report.result(result, change);
+      return result instanceof WriteResult.Written || result instanceof WriteResult.NoChange;
     } finally {
       coordinator.shutDown().join();
     }
