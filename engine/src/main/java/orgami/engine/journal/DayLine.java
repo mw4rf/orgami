@@ -16,6 +16,8 @@ import orgami.engine.view.ViewResult;
  *     {@code done}; 0 for a clock started on an earlier day. Nothing if there is no time
  * @param end the minute at which it ends, which may be on the next day; nothing if it is not known
  * @param blocked whether it is to look pale, as in the views
+ * @param running the clock of the entry that runs now, whichever the part, the sign and the day;
+ *     the first one of its text if there are several
  */
 public record DayLine(
     EntryInfo entry,
@@ -23,7 +25,23 @@ public record DayLine(
     DaySign sign,
     OptionalInt start,
     OptionalInt end,
-    boolean blocked) {
+    boolean blocked,
+    Optional<DaySign.Running> running) {
+  /** Makes a line of an entry of which no clock is known to run. */
+  DayLine(
+      EntryInfo entry,
+      Optional<AgendaItem> item,
+      DaySign sign,
+      OptionalInt start,
+      OptionalInt end,
+      boolean blocked) {
+    this(entry, item, sign, start, end, blocked, Optional.empty());
+  }
+
+  DayLine withRunning(Optional<DaySign.Running> clock) {
+    return new DayLine(entry, item, sign, start, end, blocked, clock);
+  }
+
   /** Returns the row that a view has for this line, for what shows the rows of views. */
   public ViewResult.Row row() {
     return new ViewResult.Row(entry, item, List.of(), blocked);
@@ -32,6 +50,14 @@ public record DayLine(
   /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */
   @Override
   public String toString() {
-    return "DayLine[item=" + item + ", sign=" + sign + ", start=" + start + "]";
+    return "DayLine[item="
+        + item
+        + ", sign="
+        + sign
+        + ", start="
+        + start
+        + ", running="
+        + running
+        + "]";
   }
 }

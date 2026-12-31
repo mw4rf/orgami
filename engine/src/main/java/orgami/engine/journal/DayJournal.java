@@ -42,19 +42,28 @@ import orgami.engine.view.AgendaSource;
  * without taking their entry from another part, and are left out where Done is in the list, since
  * {@code ui.journal.done} then says what is wanted.
  *
- * <p>The holidays and the diary lines of the day are {@link #dates} and in no part. Archived and
- * commented entries are nowhere, nor in the {@link #summary}, as in every view.
+ * <p>The holidays and the diary lines without a time are {@link #dates} and in no part; a diary
+ * line with a time is a line of Schedule. Archived and commented entries are nowhere, nor in the
+ * {@link #summary}, as in every view.
  *
  * @param parts those that have a line, in the order of the preferences
- * @param dates the holidays, then the diary lines
+ * @param dates the holidays, then the diary lines without a time
  * @param listed every part of the preferences, in order
+ * @param problems the queries that were asked on this day and could not be evaluated. The section
+ *     of such a query is not in {@link #parts}
  */
 public record DayJournal(
-    LocalDate day, List<DayPart> parts, List<DayName> dates, Summary summary, List<Part> listed) {
+    LocalDate day,
+    List<DayPart> parts,
+    List<DayName> dates,
+    Summary summary,
+    List<Part> listed,
+    List<DayProblem> problems) {
   public DayJournal {
     parts = List.copyOf(parts);
     dates = List.copyOf(dates);
     listed = List.copyOf(listed);
+    problems = List.copyOf(problems);
   }
 
   /**

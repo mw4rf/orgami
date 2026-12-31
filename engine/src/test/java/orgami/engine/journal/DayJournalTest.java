@@ -32,6 +32,7 @@ import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.AgendaSource;
+import orgami.engine.view.ViewProblem;
 import orgami.engine.view.WorkspaceAgenda;
 
 /** Today is Wednesday 3 February 2027, at 11:26. */
@@ -99,6 +100,7 @@ class DayJournalTest {
         "* E/:LOGBOOK:/- Refiled on [2027-02-03 Wed 07:05]/:END: | - | - | -",
         // The diary: read, it names the day; else it is in the list of every day.
         "* E/%%(diary-date 2 3 2027) Storm | - | - | -",
+        "* E/%%(diary-date 2 3 2027) 14:00-15:30 Class | - | schedule None 840-930 | -",
         "* E/<%%(my-days)> | to-do None | to-do None | to-do None",
         // Hidden entries are nowhere.
         "* TODO E :ARCHIVE:/SCHEDULED: <2027-02-03 Wed> | - | - | -",
@@ -383,6 +385,87 @@ class DayJournalTest {
     assertEquals("under-way 2/4, under-way 2/4", shown(workspace.on(TODAY.minusDays(1))));
   }
 
+  /** Whichever part has the line, on every day; the entry is under way only if none has it. */
+  @Test
+  void aLineSaysThatTheClockOfItsEntryRuns() {
+    Workspace workspace =
+        new Workspace(
+            KEYWORDS,
+            """
+            * TODO Late
+            SCHEDULED: <2027-02-01 Mon>
+            CLOCK: [2027-02-03 Wed 11:00]
+            CLOCK: [2027-02-03 Wed 09:00]--[2027-02-03 Wed 09:30] =>  0:30
+            * TODO Planned
+            SCHEDULED: <2027-02-04 Thu 09:00>
+            CLOCK: [2027-02-03 Wed 10:26]
+            * TODO Quiet
+            SCHEDULED: <2027-02-01 Mon>
+            """);
+
+    DayJournal journal = workspace.on(TODAY);
+
+    assertEquals("late: Late, Quiet\nunder-way: Planned\ndone: Late Clocked\n", titles(journal));
+    assertEquals(
+        List.of("26", "-", "60", "26"),
+        journal.parts().stream()
+            .flatMap(part -> part.lines().stream())
+            .map(DayJournalTest::runs)
+            .toList());
+    DayJournal tomorrow = workspace.on(TODAY.plusDays(1));
+    assertEquals("schedule: Planned\n", titles(tomorrow));
+    assertEquals("60", runs(tomorrow.parts().getFirst().lines().getFirst()));
+  }
+
+  private static String runs(DayLine line) {
+    return line.running().map(clock -> Long.toString(clock.minutes())).orElse("-");
+  }
+
+  /** A query about stuck projects needs to know what keeps a project going. */
+  @Test
+  void aQueryThatCannotBeEvaluatedIsTold() {
+    String unknown =
+        """
+        [projects]
+        next_keywords = []
+        """;
+    String asked =
+        """
+        [lists]
+        default_sort = ["nothing-known"]
+        [ui.journal]
+        under_way = "stuck"
+        [[ui.journal.section]]
+        name = "Stuck"
+        query = "stuck"
+        [[ui.journal.section]]
+        name = "Every day"
+        query = "stuck"
+        on = "every-day"
+        [[ui.journal.section]]
+        name = "None"
+        query = "tag:none"
+        """;
+    String entry = "* TODO A\n<2027-02-02 Tue>--<2027-02-04 Thu>\n";
+    Workspace workspace = new Workspace(unknown + asked, entry);
+
+    DayJournal journal = workspace.on(TODAY);
+
+    assertEquals("under-way: A\n", titles(journal));
+    assertEquals(
+        List.of("under-way", "Stuck", "Every day"),
+        journal.problems().stream().map(problem -> problem.part().word()).toList());
+    assertTrue(
+        journal.problems().stream()
+            .allMatch(problem -> problem.reason() instanceof ViewProblem.NoNextAction));
+    assertEquals(
+        List.of("Every day"),
+        workspace.on(TODAY.plusDays(1)).problems().stream()
+            .map(problem -> problem.part().word())
+            .toList());
+    assertEquals(List.of(), new Workspace("", entry).on(TODAY).problems());
+  }
+
   // --- Sections, earlier notes, filter --------------------------------------------
 
   @Test
@@ -492,9 +575,12 @@ class DayJournalTest {
     DayJournal journal = workspace.on(TODAY);
 
     assertEquals(
-        List.of("Candlemas", "14:00 Lesson", "Birthday of Ada (34)"),
+        List.of("Candlemas", "Birthday of Ada (34)"),
         journal.dates().stream().map(DayJournal.DayName::text).toList());
-    assertEquals(List.of(), journal.parts());
+    assertEquals("schedule: Class\n", titles(journal));
+    assertEquals(
+        Optional.of("14:00 Lesson"),
+        journal.parts().getFirst().lines().getFirst().item().flatMap(AgendaItem::text));
     assertEquals(
         List.of("Other"),
         workspace.on(TODAY.plusDays(1)).dates().stream().map(DayJournal.DayName::text).toList());

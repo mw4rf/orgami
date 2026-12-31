@@ -40,8 +40,8 @@ import orgami.engine.view.ViewResult;
 /**
  * With the two parts that the Journal had first, a day of the engine has the lines of {@link
  * DayLines}, in the same order and with the same words. Two differences are wanted: the lines of
- * the diary name the day and are no lines any more, and an entry that has a line with a time has no
- * other one without.
+ * the diary without a time name the day and are no lines any more, and an entry that has a line
+ * with a time has no other one without.
  */
 @ExtendWith(HeadlessFx.class)
 class SameLinesTest {
@@ -106,6 +106,8 @@ class SameLinesTest {
       SCHEDULED: <2026-03-11 Wed>
       * Anniversary
       %%(diary-anniversary 3 11 2000) Wedding (%d)
+      * Class
+      %%(diary-date 3 t 2026) 14:00-15:00 Lesson
       * TODO Both
       SCHEDULED: <2026-03-11 Wed>
       <2026-03-11 Wed 16:00>
@@ -157,16 +159,13 @@ class SameLinesTest {
                     }
                   })
               .join());
-      // Every kind was compared, but the lines of the diary and the log that is not asked for.
+      // Every kind was compared, but the log that is not asked for.
       assertEquals(
           EnumSet.complementOf(
               agenda.startsWith("log_mode")
-                  ? EnumSet.of(AgendaItem.Kind.SEXP)
+                  ? EnumSet.noneOf(AgendaItem.Kind.class)
                   : EnumSet.of(
-                      AgendaItem.Kind.SEXP,
-                      AgendaItem.Kind.CLOSED,
-                      AgendaItem.Kind.CLOCK,
-                      AgendaItem.Kind.STATE)),
+                      AgendaItem.Kind.CLOSED, AgendaItem.Kind.CLOCK, AgendaItem.Kind.STATE)),
           kinds);
     }
   }

@@ -49,6 +49,7 @@ import orgami.engine.view.AgendaSource;
 import orgami.engine.view.BlockedTasks;
 import orgami.engine.view.BlockedTasks.Look;
 import orgami.engine.view.ViewEvaluator;
+import orgami.engine.view.ViewProblem;
 import orgami.engine.view.ViewResult;
 import orgami.orgcore.logbook.LogNote;
 import orgami.orgcore.logbook.LogRecord;
@@ -83,6 +84,10 @@ final class DayJournalBuilder {
   private final Map<Part, List<DayLine>> ofAgenda = new HashMap<>();
   private final Map<Part, List<ViewResult.Row>> found = new HashMap<>();
   private final List<DayName> names = new ArrayList<>();
+  private final List<DayProblem> problems = new ArrayList<>();
+
+  /** The entries whose clock runs now, in the order of the files. */
+  private final Map<EntryInfo, DaySign.Running> running = new LinkedHashMap<>();
 
   DayJournalBuilder(Request request) {
     this.request = request;
@@ -103,6 +108,7 @@ final class DayJournalBuilder {
 
   DayJournal build() {
     evaluate();
+    findRunning();
     Set<EntryInfo> taken = entries(ofAgenda.getOrDefault(NamedPart.HABITS, List.of()));
     List<ClockLine> clocked = clocked();
     List<DayPart> parts = new ArrayList<>();
@@ -118,7 +124,12 @@ final class DayJournalBuilder {
         lines.stream().filter(line -> !isRecord(line)).map(DayLine::entry).forEach(taken::add);
       }
       if (!lines.isEmpty()) {
-        parts.add(new DayPart(part, lines));
+        parts.add(
+            new DayPart(
+                part,
+                lines.stream()
+                    .map(line -> line.withRunning(Optional.ofNullable(running.get(line.entry()))))
+                    .toList()));
       }
     }
     return new DayJournal(
@@ -126,7 +137,8 @@ final class DayJournalBuilder {
         parts,
         Stream.concat(holidays(), names.stream()).toList(),
         summary(parts, clocked),
-        journal.parts());
+        journal.parts(),
+        problems);
   }
 
   private boolean isListed(Part part) {
@@ -180,8 +192,14 @@ final class DayJournalBuilder {
                 request.today());
     rows(result.blocks().getFirst()).forEach(this::add);
     for (int i = 0; i < asked.size(); i++) {
+      Part part = asked.get(i);
+      result.blocks().get(i + 1).problems().stream()
+          // The order of the lists is told in the lists.
+          .filter(problem -> !(problem instanceof ViewProblem.UnknownSort))
+          .map(problem -> new DayProblem(part, problem))
+          .forEach(problems::add);
       found.put(
-          asked.get(i),
+          part,
           rows(result.blocks().get(i + 1))
               .filter(row -> request.filter().test(row.entry()))
               .toList());
@@ -228,7 +246,7 @@ final class DayJournalBuilder {
 
   private void add(ViewResult.Row row) {
     AgendaItem item = row.item().orElseThrow();
-    if (item.kind() == AgendaItem.Kind.SEXP) {
+    if (item.kind() == AgendaItem.Kind.SEXP && item.time().isEmpty()) {
       names.add(
           new DayName(
               item.text().filter(text -> !text.isBlank()).orElseGet(item.entry()::title),
@@ -370,25 +388,24 @@ final class DayJournalBuilder {
 
   // --- Under way, earlier notes -------------------------------------------------
 
+  private void findRunning() {
+    LocalDateTime now = request.today().atStartOfDay().plusMinutes(request.now());
+    for (FileOutline file : request.files()) {
+      for (RunningClock clock : RunningClocks.of(file)) {
+        if (isShown(clock.entry())) {
+          long minutes = Math.max(0, Duration.between(clock.start(), now).toMinutes());
+          running.putIfAbsent(clock.entry(), new DaySign.Running(clock.start(), minutes));
+        }
+      }
+    }
+  }
+
   /** Returns one line for each entry, for the first of its reasons. */
   private List<DayLine> underWay() {
     Map<EntryInfo, DayLine> lines = new LinkedHashMap<>();
     if (isToday) {
-      LocalDateTime now = day.atStartOfDay().plusMinutes(request.now());
-      for (FileOutline file : request.files()) {
-        for (RunningClock clock : RunningClocks.of(file)) {
-          if (isShown(clock.entry())) {
-            long minutes = Math.max(0, Duration.between(clock.start(), now).toMinutes());
-            add(
-                lines,
-                untimed(
-                    clock.entry(),
-                    Optional.empty(),
-                    new DaySign.Running(clock.start(), minutes),
-                    isDimmed(clock.entry())));
-          }
-        }
-      }
+      running.forEach(
+          (entry, clock) -> add(lines, untimed(entry, Optional.empty(), clock, isDimmed(entry))));
     }
     List<DayLine> dated = ofAgenda.getOrDefault(NamedPart.UNDER_WAY, List.of());
     dated.stream().filter(DayJournalBuilder::isRange).forEach(line -> add(lines, line));
