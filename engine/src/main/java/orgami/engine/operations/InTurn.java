@@ -223,8 +223,8 @@ public record InTurn(String kind, List<Step> steps) implements Operation {
     return step.operation().reach() == Reach.ENTRY;
   }
 
-  /** Returns where a change leaves each entry; {@link #NONE} if it takes it away. */
-  private static int[] places(EditPlan plan, int entryCount) {
+  /** Returns where a change leaves each entry; -1 if it takes it away. */
+  static int[] places(EditPlan plan, int entryCount) {
     int[] places = new int[entryCount];
     Arrays.fill(places, NONE);
     List<StructuralDelta.Slot> slots = plan.expectedDelta().slots(entryCount);

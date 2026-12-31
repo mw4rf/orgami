@@ -1,0 +1,12 @@
+* 2024
+** 2024-02 February
+*** 2024-02-27 Tuesday
+**** End
+*** 2024-02-28 Wednesday
+**** Notes
+*** 2024-02-29 Thursday
+**** TODO Walk :a:
+Text.
+***** TODO Child
+**** TODO [#A] Run
+- [ ] box

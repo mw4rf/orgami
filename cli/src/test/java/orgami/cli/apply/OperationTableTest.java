@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import orgami.engine.operations.InTurn;
 import orgami.engine.operations.Operation;
+import orgami.engine.operations.RefileToNote;
 import orgami.engine.operations.Unchanged;
 import orgami.engine.operations.WithIdentifiers;
 
@@ -29,6 +30,7 @@ class OperationTableTest {
   private static final Set<String> CARRIERS =
       Set.of(
           internalName(InTurn.class),
+          internalName(RefileToNote.class),
           internalName(Unchanged.class),
           internalName(WithIdentifiers.class));
 

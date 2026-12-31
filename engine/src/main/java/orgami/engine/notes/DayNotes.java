@@ -183,15 +183,15 @@ public final class DayNotes {
    * @param heading in a date tree, the entry above it that looks like the heading of the day: only
    *     {@link #isOnItsDay} tells whether it is
    */
-  record Task(EntryInfo entry, LocalDate day, Optional<EntryInfo> heading) {
-    Task {
+  public record Task(EntryInfo entry, LocalDate day, Optional<EntryInfo> heading) {
+    public Task {
       Objects.requireNonNull(entry);
       Objects.requireNonNull(day);
       Objects.requireNonNull(heading);
     }
 
     /** Looks through the file: to be asked for the days that are wanted only. */
-    boolean isOnItsDay() {
+    public boolean isOnItsDay() {
       if (heading.isEmpty()) {
         return true;
       }
@@ -208,7 +208,7 @@ public final class DayNotes {
   }
 
   /** Returns the tasks of a file, in the order of the text. */
-  List<Task> tasks(FileOutline file) {
+  public List<Task> tasks(FileOutline file) {
     boolean tree = trees.contains(file.file().path());
     Optional<LocalDate> day = tree ? Optional.empty() : ofName(file.file().path());
     if (!tree && day.isEmpty()) {

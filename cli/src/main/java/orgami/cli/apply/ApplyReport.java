@@ -164,6 +164,13 @@ final class ApplyReport {
     field("outcome", text);
   }
 
+  /** Whether a dry run found that the change would be written; prints nothing. */
+  static boolean isPossible(Preview preview, boolean despiteLock) {
+    return preview
+            instanceof Preview.Change(_, GateVerdict.Passed _, Optional<WritePolicy.Answer> policy)
+        && (despiteLock || !(policy.orElseThrow() instanceof WritePolicy.Answer.Refuse));
+  }
+
   /** Prints what a dry run found. Returns whether the change would be written. */
   boolean preview(Preview preview, Watched watched, boolean despiteLock) {
     switch (preview) {

@@ -1149,7 +1149,7 @@ public final class Writer {
    * are several, each is tried first without writing: nothing is written if one is refused. One
    * that is refused later ends it; what was written before stays, and is one step.
    *
-   * @param parts at least one
+   * @param parts at least one that does not only make a file for the others ({@link Part#stays})
    * @param overriding whether the user has decided against the advice of the policy
    * @param done called once, after the state of the session that has the changes
    */
@@ -1183,7 +1183,7 @@ public final class Writer {
       for (Part part : parts) {
         try {
           List<WriteRequest> ofPart = all.requests(part);
-          if (requests.isEmpty()) {
+          if (all.operation.isEmpty() && !part.stays()) {
             all.operation = ofPart.getLast().name();
           }
           requests.addAll(ofPart);
@@ -1384,6 +1384,7 @@ public final class Writer {
           .thenAccept(result ->
               host.post(() -> {
                 token(result)
+                    .filter(_ -> !part.stays())
                     .ifPresent(
                         token -> parts.units.add(new Unit(token, Optional.empty(), creates)));
                 switch (result) {

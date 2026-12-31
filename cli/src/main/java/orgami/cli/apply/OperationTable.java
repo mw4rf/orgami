@@ -426,10 +426,12 @@ final class OperationTable {
   }
 
   private static String newIdentifier(Context c) {
+    return newIdentifier(c.preferences());
+  }
+
+  static String newIdentifier(Preferences preferences) {
     String id = UUID.randomUUID().toString();
-    return c.preferences().ids().letterCase() == LetterCase.UPPER
-        ? id.toUpperCase(Locale.ROOT)
-        : id;
+    return preferences.ids().letterCase() == LetterCase.UPPER ? id.toUpperCase(Locale.ROOT) : id;
   }
 
   private static List<Change> insertHeading(Arguments a, Context c) {

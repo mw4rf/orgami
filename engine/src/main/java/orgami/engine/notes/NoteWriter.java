@@ -423,13 +423,6 @@ public final class NoteWriter {
    */
   public CaptureEntry entry(String text, LocalDate day, TodoKeywords keywords) {
     NotePreferences.Daily daily = preferences.notes().daily();
-    CaptureEntry.Target target =
-        daily.mode() == NotePreferences.DailyMode.DATETREE
-            ? new CaptureEntry.Target.InDateTree(day, List.of())
-            : switch (daily.entryUnder()) {
-              case FILE -> new CaptureEntry.Target.TopLevel();
-              case FIRST_HEADING -> new CaptureEntry.Target.UnderFirstHeading();
-            };
     String pattern = daily.entry().replaceFirst("^\\*+ +", "");
     int end = pattern.indexOf(' ');
     // Only the pattern gives a keyword, not what the user types.
@@ -456,12 +449,26 @@ public final class NoteWriter {
             Optional.empty(),
             properties,
             "");
-    return new CaptureEntry(target, CaptureEntry.Position.LAST, entry);
+    return new CaptureEntry(entryTarget(day), CaptureEntry.Position.LAST, entry);
   }
 
   /** Does the same for a file that has the keywords of the preferences. */
   public CaptureEntry entry(String text, LocalDate day) {
     return entry(text, day, read(Path.of("new.org"), "").settings().keywords());
+  }
+
+  /**
+   * Returns under what an entry that is added to the note of a day goes, in the file of the note:
+   * the last one there.
+   */
+  public CaptureEntry.Target entryTarget(LocalDate day) {
+    NotePreferences.Daily daily = preferences.notes().daily();
+    return daily.mode() == NotePreferences.DailyMode.DATETREE
+        ? new CaptureEntry.Target.InDateTree(day, List.of())
+        : switch (daily.entryUnder()) {
+          case FILE -> new CaptureEntry.Target.TopLevel();
+          case FIRST_HEADING -> new CaptureEntry.Target.UnderFirstHeading();
+        };
   }
 
   private String ofTemplate(String word, LocalDate day) {
