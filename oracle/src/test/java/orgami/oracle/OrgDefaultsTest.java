@@ -223,6 +223,7 @@ class OrgDefaultsTest {
         flag(agenda.warningIfScheduled() != AgendaPreferences.NamedWarning.FULL));
     org.put("org-agenda-sort-notime-is-late", flag(agenda.untimedLast()));
     org.put("org-agenda-search-headline-for-time", flag(agenda.timeInHeadline()));
+    org.put("org-agenda-include-inactive-timestamps", flag(agenda.inactiveTimestamps()));
     HabitPreferences habit = agenda.habit();
     org.put("org-habit-scheduled-past-days", flag(habit.pastDays().isPresent()));
     org.put("org-habit-preceding-days", (long) habit.precedingDays());

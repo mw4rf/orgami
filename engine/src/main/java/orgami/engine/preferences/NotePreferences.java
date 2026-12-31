@@ -41,7 +41,10 @@ public record NotePreferences(
               "* {HH}:{mm} {text}",
               EntryUnder.FILE,
               DayTasks.OFF,
-              4),
+              4,
+              CarryOver.OFFER,
+              30,
+              List.of()),
           none("{xxxx}-W{ww}"),
           none("{yyyy}-{MM}"),
           none("{yyyy}"));
@@ -150,7 +153,7 @@ public record NotePreferences(
    *
    * @param directory where the files of {@link PeriodMode#FILE} are
    * @param fileName their name; the placeholders are those of the first day of the period
-   * @param template the first lines of a new one
+   * @param template the first lines of a new one, with {@link Placeholders#OF_LINES}
    * @param datetreeFile the file of {@link PeriodMode#DATETREE}
    * @param alsoNamed other names that a file which is there may have
    */
@@ -206,17 +209,40 @@ public record NotePreferences(
     }
   }
 
+  /** Whether the open tasks that are left in the notes of earlier days are looked for. */
+  public enum CarryOver implements PreferenceWord {
+    /** The journal lists them on today and can move them there. Nothing moves by itself. */
+    OFFER("offer"),
+    OFF("off");
+
+    private final String word;
+
+    CarryOver(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
   /**
    * Section {@code notes.daily}.
    *
    * @param directory where the files of {@link DailyMode#FILE_PER_DAY} are
    * @param fileName their name, with {@link Placeholders#OF_DAYS}
-   * @param template the first lines of a new one, with the same placeholders
+   * @param template the first lines of a new one, with {@link Placeholders#OF_LINES}
    * @param datetreeFile the file of {@link DailyMode#DATETREE}
    * @param alsoNamed other names that a file which is there may have, with the same placeholders
    * @param entry the heading that is added to a note, with {@link Placeholders#OF_ENTRIES}
    * @param entryUnder where it goes in a file; in a date tree it goes under its day
    * @param previewLines how many lines of the note of a day are shown beside the agenda of the day
+   * @param carryOverDays how many days before today have the notes that {@link #carryOver} means,
+   *     at least 1
+   * @param properties the keys of the {@linkplain Preferences#properties typed properties} that are
+   *     shown at the head of a day, in this order, as {@code notes.daily.properties} writes them:
+   *     the letter case may be another one than that of the declaration. Each is there once
    */
   public record Daily(
       DailyMode mode,
@@ -228,10 +254,14 @@ public record NotePreferences(
       String entry,
       EntryUnder entryUnder,
       DayTasks tasks,
-      int previewLines) {
+      int previewLines,
+      CarryOver carryOver,
+      int carryOverDays,
+      List<String> properties) {
     public Daily {
       template = List.copyOf(template);
       alsoNamed = List.copyOf(alsoNamed);
+      properties = List.copyOf(properties);
     }
   }
 }

@@ -79,4 +79,35 @@ class PlaceholdersTest {
       assertFalse(names.matcher(other).matches(), other);
     }
   }
+
+  /** The names are given: those of French are here as the interface would give them. */
+  @Test
+  void theNamesOfDaysAndMonthsAreInTheLanguageThatIsGiven() {
+    DateNames french =
+        new DateNames(
+            List.of("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
+            List.of(
+                "janvier",
+                "f\u00E9vrier",
+                "mars",
+                "avril",
+                "mai",
+                "juin",
+                "juillet",
+                "ao\u00FBt",
+                "septembre",
+                "octobre",
+                "novembre",
+                "d\u00E9cembre"));
+    LocalDateTime now = LocalDateTime.of(2024, 2, 9, 6, 5, 4);
+    assertEquals("Thursday 1 August 2024 06:05, W31", inWords(now, DateNames.ENGLISH));
+    assertEquals("jeudi 1 ao\u00FBt 2024 06:05, W31", inWords(now, french));
+    assertThrows(IllegalArgumentException.class, () -> new DateNames(List.of(), List.of()));
+  }
+
+  private static String inWords(LocalDateTime now, DateNames names) {
+    return Placeholders.fill(
+        "{EEEE} {d} {MMMM} {yyyy} {HH}:{mm}, W{ww}",
+        word -> Placeholders.inWords(word, LocalDate.of(2024, 8, 1), now, names));
+  }
 }

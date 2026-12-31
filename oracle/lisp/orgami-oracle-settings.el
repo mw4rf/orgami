@@ -82,6 +82,7 @@
     (org-agenda-skip-deadline-prewarning-if-scheduled)
     (org-agenda-sort-notime-is-late)
     (org-agenda-search-headline-for-time)
+    (org-agenda-include-inactive-timestamps)
     (org-agenda-start-on-weekday)
     (org-agenda-weekend-days)
     (org-agenda-span)
@@ -140,6 +141,10 @@ PREFIX is the path of TABLE.  Used for the settings a case asks for by name."
              (t (error "Setting %s is not translated; see `orgami-oracle-settings'" path)))))
    table))
 
+(defconst orgami-oracle-variables-not-customized '(org-agenda-include-inactive-timestamps)
+  "Variables that Org makes with `defvar' and not with `defcustom'.
+Nothing declares their default: it is the value that they have before any run changes it.")
+
 (defun orgami-oracle-default-lines ()
   "Return Org's default for each variable, one line `VARIABLE VALUE' each, as a string."
   (mapconcat
@@ -150,6 +155,8 @@ PREFIX is the path of TABLE.  Used for the settings a case asks for by name."
             (print-escape-control-characters t)
             print-length print-level)
        (cond (standard (format "%s %S\n" variable (eval (car standard) t)))
+             ((memq variable orgami-oracle-variables-not-customized)
+              (format "%s %S\n" variable (symbol-value variable)))
              ((boundp variable) (error "%s has no declared default" variable))
              (t (format "# %s is not a variable of Org\n" variable)))))
    orgami-oracle-settings

@@ -133,6 +133,7 @@ class CatalogTest {
                 "org-agenda-files",
                 "org-agenda-log-mode-items",
                 "org-agenda-search-headline-for-time",
+                "org-agenda-include-inactive-timestamps",
                 "org-agenda-show-future-repeats",
                 "org-agenda-skip-deadline-if-done",
                 "org-agenda-skip-deadline-prewarning-if-scheduled",

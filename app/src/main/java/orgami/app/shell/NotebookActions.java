@@ -22,6 +22,7 @@ import orgami.app.command.CommandId;
 import orgami.app.controls.ConfirmSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
+import orgami.app.model.DateWords;
 import orgami.app.model.FileNames;
 import orgami.app.note.LinkCommands.Place;
 import orgami.app.note.LinkSheet;
@@ -189,7 +190,8 @@ final class NotebookActions {
     return new NoteWriter(
         state.preferences(),
         new NewIdentifiers(identifiers, state.preferences().ids(), state.content().index()),
-        LocalDateTime.now(session.clock()));
+        LocalDateTime.now(session.clock()),
+        DateWords.names(messages));
   }
 
   /** Looks for something in the background; only the last question has an answer. */

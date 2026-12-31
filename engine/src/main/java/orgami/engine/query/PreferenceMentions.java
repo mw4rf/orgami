@@ -80,6 +80,9 @@ public final class PreferenceMentions {
         view -> each(view.key("block"), block -> look(block.key("query"), asks)));
     each(PreferencePath.of("reminder"), reminder -> look(reminder.key("query"), asks));
     look(PreferencePath.of("ical", "include"), asks);
+    PreferencePath journal = PreferencePath.of("ui", "journal");
+    look(journal.key("under_way"), asks);
+    each(journal.key("section"), section -> look(section.key("query"), asks));
   }
 
   private static boolean anyPart(Query query, Predicate<Query> names) {
