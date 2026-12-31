@@ -62,6 +62,7 @@ final class PageLines {
   private final Document document;
   private final SourceText source;
   private final LinePainter painter;
+  private final boolean keepsLineBreaks;
 
   /** The lines that go on in the text of the one before; null until it is asked. */
   private BitSet joined;
@@ -72,7 +73,15 @@ final class PageLines {
   /** The lines that a further row of a long paragraph starts with. */
   private final BitSet cuts = new BitSet();
 
-  PageLines(Document document, Predicate<String> isDone, EditorPreferences preferences) {
+  /**
+   * @param keepsLineBreaks whether the lines of a paragraph end where they do in the file
+   */
+  PageLines(
+      Document document,
+      Predicate<String> isDone,
+      EditorPreferences preferences,
+      boolean keepsLineBreaks) {
+    this.keepsLineBreaks = keepsLineBreaks;
     this.document = document;
     this.source = document.source();
     this.painter = new LinePainter(document, isDone, preferences, true);
@@ -89,48 +98,44 @@ final class PageLines {
   private void readJoins() {
     if (joined == null) {
       joined = new BitSet();
-      join(document, 0, false);
+      join(document, 0, keepsLineBreaks);
     }
   }
 
   /**
    * @param indent how many lists, quotations and notes the node is in
-   * @param verse whether the lines of the text are kept as they are in the file
+   * @param kept whether the lines of the text end where they do in the file
    */
-  private void join(Node node, int indent, boolean verse) {
+  private void join(Node node, int indent, boolean kept) {
     switch (node) {
-      case Paragraph paragraph -> {
-        if (!verse) {
-          join(paragraph.span());
-        }
-      }
+      case Paragraph paragraph -> join(paragraph.span(), kept);
       case HeadlineLine _, Drawer _, PropertyDrawer _, Table _ -> {}
       case Block block -> {
-        boolean inVerse =
+        boolean verse =
             block.name().map(source::text).filter("verse"::equalsIgnoreCase).isPresent();
-        block.elements().forEach(element -> join(element, indent + 1, inVerse));
+        block.elements().forEach(element -> join(element, indent + 1, keepsLineBreaks || verse));
       }
-      case PlainList list -> list.items().forEach(item -> join(item, indent + 1, verse));
+      case PlainList list -> list.items().forEach(item -> join(item, indent + 1, kept));
       case ListItem item -> {
         if (indent <= ParagraphLines.MAX_INDENT) {
-          item.elements().forEach(element -> join(element, indent, verse));
+          item.elements().forEach(element -> join(element, indent, kept));
         }
       }
       case FootnoteDefinition note ->
-          note.children().forEach(child -> join(child, indent + 1, verse));
-      case Container container -> container.children().forEach(child -> join(child, indent, verse));
+          note.children().forEach(child -> join(child, indent + 1, kept));
+      case Container container -> container.children().forEach(child -> join(child, indent, kept));
       default -> {}
     }
   }
 
-  private void join(Span paragraph) {
+  private void join(Span paragraph, boolean kept) {
     Span text = ParagraphLines.stripped(source, paragraph);
     int first = lineOf(text.start());
     int last = lastLine(text);
     if (first == last) {
       return;
     }
-    for (int line = first + 1; line <= last; line++) {
+    for (int line = first + 1; line <= last && !kept; line++) {
       int end = source.lineStart(line) - 1;
       int content = end > 0 && source.charAt(end - 1) == '\r' ? end - 1 : end;
       Span before = new Span(Math.min(source.lineStart(line - 1), content), content);

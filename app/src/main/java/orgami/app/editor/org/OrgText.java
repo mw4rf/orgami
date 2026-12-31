@@ -54,6 +54,9 @@ final class OrgText implements LineStyler {
   /** Whether the lines are those of a page. */
   private boolean page;
 
+  /** Whether the lines of a paragraph of a page end where they do in the text. */
+  private boolean keepsLineBreaks;
+
   /** In order; they tile the lines of the document. */
   private List<Part> parts = new ArrayList<>();
 
@@ -367,6 +370,14 @@ final class OrgText implements LineStyler {
     }
   }
 
+  /** Has the lines of a paragraph of a page end where they do in the text, or flow. */
+  void setKeepsLineBreaks(boolean value) {
+    if (keepsLineBreaks != value) {
+      keepsLineBreaks = value;
+      parts.forEach(part -> part.page = null);
+    }
+  }
+
   @Override
   public LineStyle style(TextDocument of, int line, Touch touch) {
     if (!page) {
@@ -395,7 +406,7 @@ final class OrgText implements LineStyler {
 
   private PageLines pageOf(Part part) {
     if (part.page == null) {
-      part.page = new PageLines(tree(part), keywords::isDone, preferences);
+      part.page = new PageLines(tree(part), keywords::isDone, preferences, keepsLineBreaks);
     }
     return part.page;
   }

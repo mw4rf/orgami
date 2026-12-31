@@ -137,6 +137,12 @@ public final class OrgMode {
     editor.restyle();
   }
 
+  /** Has the lines of a paragraph of a page end where they do in the text, or flow as one. */
+  public void setKeepsLineBreaks(boolean value) {
+    text.setKeepsLineBreaks(value);
+    editor.restyle();
+  }
+
   /** Whether a line is one of the text to read: no headline, and nothing that a page leaves out. */
   public boolean isOfPage(int line) {
     LineStyle style = text.style(editor.document(), line, LineStyler.Touch.NONE);

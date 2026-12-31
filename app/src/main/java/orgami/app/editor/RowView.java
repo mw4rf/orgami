@@ -493,6 +493,10 @@ final class RowView extends TextFlow {
       }
       resize(own, pictureNodes.isEmpty() ? height : height + PICTURE_GAP);
       layout();
+      if (goesOnBelow() && pictureNodes.isEmpty()) {
+        // To the pixel or not: else each line would be a little lower than on the page to read.
+        resize(own, visualLine(visualLineCount() - 1).bounds().getMaxY() + getLineSpacing());
+      }
       placeSigns();
     } finally {
       busy = false;
@@ -510,8 +514,12 @@ final class RowView extends TextFlow {
    * after the other lines, is that of the page.
    */
   private double spacingBelow() {
-    LineFrame frame = frame();
-    return frame != null && (isLast() || frame.ground()) ? 0 : getLineSpacing();
+    return frame() == null || goesOnBelow() ? getLineSpacing() : 0;
+  }
+
+  /** Whether the next row of the page has another line of the same paragraph. */
+  private boolean goesOnBelow() {
+    return frame() != null && !isLast() && !frame().ground();
   }
 
   // Places and points

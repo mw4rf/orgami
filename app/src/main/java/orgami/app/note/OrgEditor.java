@@ -576,6 +576,7 @@ public final class OrgEditor {
       control.setLineNumbers(editor.lineNumbers());
       control.setHighlightsCurrentLine(editor.highlightCurrentLine());
       control.setPairs(editor.autoPair());
+      mode.setKeepsLineBreaks(preferences.ui().page().keepLineBreaks());
       mode.setPreferences(editor);
       mode.setSettings(this::settings);
     }
