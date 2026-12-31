@@ -216,7 +216,7 @@ public final class HistoryCommand {
                           .summary())
                   : "not compared: not a text";
         }
-        out.println(line(versions.get(i)) + "  " + changes);
+        out.println(line(versions.get(i), timeline.content(versions.get(i))) + "  " + changes);
         text = before;
       }
       out.println("versions: " + shown + (shown < versions.size() ? ", and older ones" : ""));
@@ -241,7 +241,7 @@ public final class HistoryCommand {
         : Optional.empty();
   }
 
-  private static String line(Version version) {
+  private static String line(Version version, Optional<Fingerprint> content) {
     String kind;
     String commit = "-".repeat(DIGITS);
     switch (version.id()) {
@@ -253,8 +253,7 @@ public final class HistoryCommand {
       }
     }
     String hash =
-        version
-            .content()
+        content
             .map(Fingerprint::sha256)
             .map(digits -> digits.substring(0, DIGITS))
             .orElse("-".repeat(DIGITS));

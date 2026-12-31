@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -31,6 +32,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.sync.Repositories;
 
 /** Reads temporary repositories with the real git. */
@@ -352,6 +355,79 @@ class RepositoryTest {
     assertEquals(List.of(true, false, true), versions.stream().map(FileVersion::exists).toList());
     assertInstanceOf(
         Content.Absent.class, repository.content(versions.get(1).commit().id(), "a.org"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"sha1", "sha256"})
+  void aVersionHasTheBlobThatItsCommitHas(String format) throws Exception {
+    Path story = repositories.directory.resolve("story");
+    git(
+        repositories.directory,
+        "init",
+        "--quiet",
+        "--initial-branch=main",
+        "--object-format=" + format,
+        story.toString());
+    commit(story, "template.org", lines(20), "template");
+    // Git takes it for a copy.
+    commit(story, "a.org", lines(20), "made");
+    git(story, "checkout", "--quiet", "-b", "side");
+    commit(story, "a.org", lines(20).replace("line 2\n", "side\n"), "side");
+    git(story, "checkout", "--quiet", "main");
+    commit(story, "a.org", lines(20).replace("line 18\n", "main\n"), "main");
+    git(
+        story,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "merge",
+        "--quiet",
+        "--no-edit",
+        "-m",
+        "both",
+        "side");
+    git(story, "mv", "a.org", "b.org");
+    commit(story, "b.org", lines(21), "moved and changed");
+    git(story, "rm", "--quiet", "b.org");
+    commit(story, "other.org", "other\n", "gone");
+    commit(story, "b.org", lines(22), "again");
+    // Another repository in the place of the file.
+    git(story, "rm", "--quiet", "--cached", "b.org");
+    String head = git(story, "rev-parse", "HEAD");
+    git(story, "update-index", "--add", "--cacheinfo", "160000," + head + ",b.org");
+    git(
+        story,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        "another repository");
+    Repository repository = open(story);
+
+    List<FileVersion> versions = repository.versions(Path.of("b.org")).rest();
+
+    assertEquals(
+        List.of("another repository", "again", "gone", "moved and changed", "both"),
+        subjects(versions).subList(0, 5));
+    assertEquals(Set.of("main", "side", "made"), Set.copyOf(subjects(versions).subList(5, 8)));
+    assertEquals(8, versions.size());
+    assertEquals(Change.Kind.RENAMED, versions.get(3).change().kind());
+    for (FileVersion version : versions) {
+      String subject = version.commit().subject();
+      if (List.of("another repository", "gone").contains(subject)) {
+        assertEquals(Optional.empty(), version.blob(), subject);
+        continue;
+      }
+      String place = version.commit().id() + ":" + version.path();
+      assertEquals(Optional.of(git(story, "rev-parse", place)), version.blob(), subject);
+      byte[] bytes =
+          git(story, "cat-file", "blob", place).concat("\n").getBytes(StandardCharsets.UTF_8);
+      assertEquals(Optional.of(repository.blobId(bytes)), version.blob(), subject);
+    }
   }
 
   @Test
@@ -723,8 +799,10 @@ class RepositoryTest {
   void aSearchStopsAtItsTimeAndSaysSo() throws Exception {
     assumeFalse(WINDOWS, "needs a shell");
     String id = "a".repeat(40);
+    String file = ":100644 100644 " + id + " " + id + " M";
     String script =
-        "printf ':" + id + "\\0\\0000\\0Ann\\0subject\\0\\nM\\0a.org\\0'; exec sleep 60";
+        ("printf '@" + id + "\\0\\0000\\0Ann\\0subject\\0\\n" + file + "\\0a.org\\0'; ")
+            + "exec sleep 60";
     Repository repository =
         open(
             here,

@@ -13,26 +13,53 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads commits and their files from {@code git log -z --name-status} with {@link #FORMAT}, as they
- * come. Every text ends with a NUL character, which none can hold, and the number of texts is known
- * before each is read: nothing in a subject or a name can be taken for something else.
+ * Reads commits and their files from {@code git log -z --raw --no-abbrev} with {@link #FORMAT}, as
+ * they come. Every text ends with a NUL character, which none can hold, and the number of texts is
+ * known before each is read: nothing in a subject or a name can be taken for something else.
  */
 final class LogReader {
-  /** The colon cannot begin the letters of a change, nor an identifier. */
-  static final String FORMAT = "--format=:%H%x00%P%x00%at%x00%an%x00%s";
+  /** What a commit begins with. A file begins with a colon. */
+  private static final String COMMIT = "@";
+
+  static final String FORMAT = "--format=" + COMMIT + "%H%x00%P%x00%at%x00%an%x00%s";
 
   /** No name and no subject is as long; what is longer is not an answer of git. */
   private static final int MAX_FIELD = 4 * 1024 * 1024;
 
-  private static final Pattern STATUS = Pattern.compile("[AMTDRC][0-9]*|[AMTDRC]{2,}");
+  /**
+   * The modes, the blobs and the letters of a file: of each former state, and of the new one after
+   * them. A merge has a former state, a letter and a colon for each parent.
+   */
+  private static final Pattern FILE =
+      Pattern.compile(
+          "(?<parents>:+)(?<modes>([0-7]{6} )+)(?<ids>(([0-9a-f]{40}|[0-9a-f]{64}) )+)"
+              + "(?<letters>[AMTDRC][0-9]*|[AMTDRC]{2,})");
+
+  /** The mode of what is another repository: its identifier is that of a commit. */
+  private static final String REPOSITORY = "160000";
 
   /** How long git is silent before a commit counts as whole, in steps. */
   private static final int QUIET_STEPS = 10;
 
   private static final Duration QUIET_STEP = Duration.ofMillis(2);
+
+  /**
+   * A file that a commit changed.
+   *
+   * @param blob as {@link FileVersion} has it
+   */
+  record ChangedFile(Change change, Optional<String> blob) {}
+
+  /** A commit and the files that it changed, with their blobs. */
+  record CommitFiles(Commit commit, List<ChangedFile> files) {
+    CommitChanges changes() {
+      return new CommitChanges(commit, files.stream().map(ChangedFile::change).toList());
+    }
+  }
 
   private final InputStream input;
   private final boolean eager;
@@ -60,21 +87,21 @@ final class LogReader {
    * @throws EOFException if the output ends within a commit
    * @throws GitException if it has another form
    */
-  Optional<CommitChanges> next() throws IOException, GitException {
+  Optional<CommitFiles> next() throws IOException, GitException {
     copy = false;
     Optional<String> first = word();
     if (first.isEmpty()) {
       return Optional.empty();
     }
-    if (first.get().startsWith(":")) {
-      current = Optional.of(commit(first.get().substring(1)));
+    if (first.get().startsWith(COMMIT)) {
+      current = Optional.of(commit(first.get().substring(COMMIT.length())));
     } else {
       ahead = first;
     }
     if (current.isEmpty()) {
       throw unreadable();
     }
-    return Optional.of(new CommitChanges(current.get(), changes()));
+    return Optional.of(new CommitFiles(current.get(), files()));
   }
 
   /**
@@ -98,20 +125,20 @@ final class LogReader {
         subject);
   }
 
-  private List<Change> changes() throws IOException, GitException {
-    List<Change> changes = new ArrayList<>();
-    while (!(eager && !changes.isEmpty() && isQuiet())) {
+  private List<ChangedFile> files() throws IOException, GitException {
+    List<ChangedFile> files = new ArrayList<>();
+    while (!(eager && !files.isEmpty() && isQuiet())) {
       Optional<String> word = word();
       if (word.isEmpty()) {
         break;
       }
-      if (word.get().startsWith(":")) {
+      if (word.get().startsWith(COMMIT)) {
         ahead = word;
         break;
       }
-      changes.add(change(word.get()));
+      files.add(file(word.get()));
     }
-    return changes;
+    return files;
   }
 
   private boolean isQuiet() throws IOException {
@@ -130,8 +157,8 @@ final class LogReader {
   }
 
   /**
-   * The start of a commit, or the letters of a change. An empty line, or an empty field, separates
-   * the message from the files.
+   * The start of a commit, or that of a file. An empty line, or an empty field, separates the
+   * message from the files.
    */
   private Optional<String> word() throws IOException, GitException {
     Optional<String> word = ahead;
@@ -149,10 +176,23 @@ final class LogReader {
     return word;
   }
 
-  private Change change(String status) throws IOException, GitException {
-    if (!STATUS.matcher(status).matches()) {
+  private ChangedFile file(String start) throws IOException, GitException {
+    Matcher file = FILE.matcher(start);
+    if (!file.matches()) {
       throw unreadable();
     }
+    int parents = file.group("parents").length();
+    String[] modes = file.group("modes").split(" ");
+    String[] ids = file.group("ids").split(" ");
+    if (modes.length != parents + 1 || ids.length != parents + 1) {
+      throw unreadable();
+    }
+    Change change = change(file.group("letters"));
+    boolean isBlob = change.kind() != Change.Kind.DELETED && !modes[parents].equals(REPOSITORY);
+    return new ChangedFile(change, isBlob ? Optional.of(ids[parents]) : Optional.empty());
+  }
+
+  private Change change(String status) throws IOException, GitException {
     String path = more();
     if (status.length() > 1 && Character.isLetter(status.charAt(1))) {
       // Of a merge: a letter for each parent, and the path in the merge alone.
@@ -174,15 +214,15 @@ final class LogReader {
     };
   }
 
-  /** Reads the files alone, as {@code git diff -z --name-status} gives them. */
+  /** Reads the files alone, as {@code git diff -z --raw --no-abbrev} gives them. */
   static List<Change> changes(byte[] output) throws GitException {
     LogReader reader = new LogReader(new ByteArrayInputStream(output), false);
     try {
-      List<Change> changes = reader.changes();
+      List<ChangedFile> files = reader.files();
       if (reader.ahead.isPresent()) {
         throw unreadable();
       }
-      return changes;
+      return files.stream().map(ChangedFile::change).toList();
     } catch (IOException e) {
       throw unreadable();
     }

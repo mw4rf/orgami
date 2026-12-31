@@ -17,8 +17,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +29,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.git.Content;
+import orgami.engine.git.FileVersion;
 import orgami.engine.git.GitException;
 import orgami.engine.git.GitProcess;
 import orgami.engine.git.Repository;
@@ -46,6 +51,7 @@ import orgami.store.BackupReader;
 import orgami.store.Fingerprint;
 import orgami.store.Operation;
 import orgami.store.Retention;
+import orgami.store.StoredBackup;
 import orgami.store.SyntaxResolver;
 import orgami.store.Workspace;
 import orgami.store.WorkspaceSettings;
@@ -62,6 +68,10 @@ class TimelineTest {
   @TempDir private Path temporary;
 
   private final List<AutoCloseable> opened = new ArrayList<>();
+
+  /** The words of the commands that the timelines ran. */
+  private final Set<String> asked = ConcurrentHashMap.newKeySet();
+
   private Repositories repositories;
   private Path here;
   private Path application;
@@ -129,7 +139,11 @@ class TimelineTest {
     assertEquals(at(120), versions.get(1).instant());
     for (int i = 0; i < versions.size(); i++) {
       byte[] bytes = texts(timeline, versions).get(i).getBytes(StandardCharsets.UTF_8);
-      assertEquals(Optional.of(Fingerprint.of(bytes)), versions.get(i).content());
+      assertEquals(Optional.of(Fingerprint.of(bytes)), timeline.content(versions.get(i)));
+      // Only what is known without git is in the list.
+      assertEquals(
+          !(versions.get(i).id() instanceof VersionId.Commit),
+          versions.get(i).content().isPresent());
     }
     assertEquals(List.of(), timeline.next(1));
     assertFalse(timeline.backupsUnreadable());
@@ -161,6 +175,64 @@ class TimelineTest {
     assertEquals(
         List.of("Now", "Commit", "Commit", "Commit"),
         kinds(timeline(notes, NOTE, without, _ -> false).next(100)));
+  }
+
+  @Test
+  void noContentOfACommitIsReadForTheList() throws Exception {
+    Desk desk = new Desk(here);
+    desk.create(NOTE, "* A\n");
+    commit(here, -300, "first");
+    desk.addLine("add", NOTE, "one");
+    commit(here, -240, "second");
+    desk.addLine("add", NOTE, "two");
+    desk.addLine("add", NOTE, "three");
+    Timeline timeline = timeline(NOTE);
+
+    List<Version> versions = timeline.next(100);
+    assertEquals(List.of("Now", "Backup", "Commit", "Commit"), kinds(versions));
+    assertFalse(asked.contains("cat-file"));
+    // The test of the test.
+    timeline.content(versions.getLast());
+    assertTrue(asked.contains("cat-file"));
+  }
+
+  @Test
+  void whereGitConvertsLineEndsABackupIsBesideItsCommit() throws Exception {
+    Files.writeString(here.resolve(".gitattributes"), "*.org text eol=crlf\n");
+    Desk desk = new Desk(here);
+    desk.create(NOTE, "* A\r\n");
+    commit(here, -60, "made");
+    Files.writeString(here.resolve(NOTE), "* A\r\nx\r\n");
+    commit(here, -30, "changed");
+    Files.writeString(here.resolve(NOTE), "* A\r\n");
+    desk.addLine("add", NOTE, "one\r");
+
+    Timeline timeline = timeline(NOTE);
+    List<Version> versions = timeline.next(9);
+    assertEquals(List.of("Now", "Backup", "Commit", "Commit"), kinds(versions));
+    assertEquals(List.of("* A\r\n", "* A\nx\n", "* A\n"), texts(timeline, versions.subList(1, 4)));
+  }
+
+  @Test
+  void aBackupThatCannotBeReadIsListedAllTheSame() throws Exception {
+    Desk desk = new Desk(here);
+    desk.create(NOTE, "* A\n");
+    commit(here, 0, "made");
+    desk.addLine("add", NOTE, "one");
+    commit(here, 60, "changed");
+    assertEquals(List.of("Commit", "Commit"), kinds(timeline(NOTE).next(9)));
+
+    StoredBackup backup =
+        new BackupReader(workspace(here), Optional.of(application))
+            .backups(here.resolve(NOTE))
+            .orElseThrow()
+            .getFirst()
+            .backup();
+    Files.delete(backup.location());
+    // A backup that is not in the list of the vault any more is no version either.
+    assertEquals(List.of("Commit", "Commit"), kinds(timeline(NOTE).next(9)));
+    Files.writeString(backup.location(), "damaged");
+    assertTrue(kinds(timeline(NOTE).next(9)).contains("Backup"));
   }
 
   @Test
@@ -280,7 +352,7 @@ class TimelineTest {
     Timeline timeline = timeline(NOTE);
     Version version = timeline.next(9).getFirst();
     assertEquals(new TextContent.NotText(2), timeline.text(version.id()));
-    assertEquals(Optional.of(Fingerprint.of(bytes)), version.content());
+    assertEquals(Optional.of(Fingerprint.of(bytes)), timeline.content(version));
   }
 
   @Test
@@ -334,7 +406,7 @@ class TimelineTest {
   @Test
   void aThousandVersionsComeInPages() throws Exception {
     Path notes = newRepository("many", "sha1");
-    writeMany(notes, 1000);
+    writeMany(notes, 1000, "a line of the note\n".repeat(200));
     Desk desk = new Desk(notes);
     desk.addLine("add", NOTE, "one");
     desk.addLine("add", NOTE, "two");
@@ -364,17 +436,60 @@ class TimelineTest {
     }
   }
 
-  private void writeMany(Path repository, int count) throws Exception {
-    StringBuilder stream = new StringBuilder();
-    for (int i = 1; i <= count; i++) {
-      String text = "* A\n" + "a line of the note\n".repeat(200) + i + "\n";
-      stream.append("commit refs/heads/main\nmark :").append(i);
-      stream.append("\ncommitter Test <test@example.invalid> ").append(1_600_000_000L + i * 60L);
-      stream.append(" +0000\ndata 1\nx\n");
-      stream.append(i > 1 ? "from :" + (i - 1) + "\n" : "");
-      stream.append("M 100644 inline ").append(NOTE).append("\ndata ").append(text.length());
-      stream.append('\n').append(text).append('\n');
+  @Test
+  void theFirstPageOfALargeNoteReadsNoneOfItsVersions() throws Exception {
+    int count = 1000;
+    Path notes = newRepository("large", "sha1");
+    StringBuilder body = new StringBuilder();
+    for (int line = 0; body.length() < 1_000_000; line++) {
+      body.append("line ").append(line).append(" of a long note\n");
     }
+    writeMany(notes, count, body.toString());
+    Desk desk = new Desk(notes);
+    desk.addLine("add", NOTE, "one");
+    desk.addLine("add", NOTE, "two");
+    Duration before = Duration.ofDays(1);
+    Duration after = before;
+    for (int round = 0; round < 3; round++) {
+      Timeline timeline = timeline(notes, NOTE, HistoryPreferences.DEFAULTS, _ -> false);
+      long start = System.nanoTime();
+      List<Version> page = timeline.next(100);
+      after = shortest(after, start);
+      assertEquals(List.of("Now", "Backup", "Commit"), kinds(page).subList(0, 3));
+
+      // As it was: each content is read and hashed before the backup is known to be in none.
+      Repository repository = open(notes);
+      start = System.nanoTime();
+      Set<Fingerprint> contents = new HashSet<>();
+      for (FileVersion version : repository.versions(notes.resolve(NOTE)).rest()) {
+        contents.add(
+            Fingerprint.of(
+                assertInstanceOf(
+                        Content.Found.class,
+                        repository.content(version.commit().id(), version.path()))
+                    .bytes()));
+      }
+      before = shortest(before, start);
+      assertEquals(count, contents.size());
+      assertTrue(contents.stream().allMatch(content -> content.size() > 1_000_000));
+    }
+    System.out.println(
+        "timeline of 1000 commits of 1 MB, first page: contents read "
+            + before.toMillis()
+            + " ms, blobs compared "
+            + after.toMillis()
+            + " ms");
+    // Far above the budget of 300 ms, which is for a quiet machine.
+    assertTrue(after.compareTo(Duration.ofSeconds(3)) < 0, after::toString);
+  }
+
+  private static Duration shortest(Duration best, long start) {
+    Duration taken = Duration.ofNanos(System.nanoTime() - start);
+    return taken.compareTo(best) < 0 ? taken : best;
+  }
+
+  /** Writes them one by one: together they may be more than the memory holds. */
+  private void writeMany(Path repository, int count, String body) throws Exception {
     Process process =
         repositories.startAny(
             new ProcessBuilder("git", "fast-import", "--quiet")
@@ -382,10 +497,22 @@ class TimelineTest {
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                 .redirectError(ProcessBuilder.Redirect.DISCARD));
     try (OutputStream input = process.getOutputStream()) {
-      input.write(stream.toString().getBytes(StandardCharsets.UTF_8));
+      for (int i = 1; i <= count; i++) {
+        input.write(commitOf(i, "* A\n" + body + i + "\n").getBytes(StandardCharsets.UTF_8));
+      }
     }
     assertEquals(0, process.waitFor());
     repositories.git(repository, "reset", "--quiet", "--hard");
+  }
+
+  private static String commitOf(int i, String text) {
+    StringBuilder stream = new StringBuilder();
+    stream.append("commit refs/heads/main\nmark :").append(i);
+    stream.append("\ncommitter Test <test@example.invalid> ").append(1_600_000_000L + i * 60L);
+    stream.append(" +0000\ndata 1\nx\n");
+    stream.append(i > 1 ? "from :" + (i - 1) + "\n" : "");
+    stream.append("M 100644 inline ").append(NOTE).append("\ndata ").append(text.length());
+    return stream.append('\n').append(text).append('\n').toString();
   }
 
   // Helpers
@@ -424,7 +551,15 @@ class TimelineTest {
     Repository repository =
         assertInstanceOf(
                 Repository.Search.Found.class,
-                Repository.find(path -> new GitProcess(repositories::startAny, path), where))
+                Repository.find(
+                    path ->
+                        new GitProcess(
+                            description -> {
+                              asked.addAll(description.command());
+                              return repositories.startAny(description);
+                            },
+                            path),
+                    where))
             .repository();
     opened.add(repository);
     return repository;
