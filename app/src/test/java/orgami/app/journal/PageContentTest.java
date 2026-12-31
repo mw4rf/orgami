@@ -91,6 +91,33 @@ class PageContentTest {
   }
 
   @Test
+  void theFirstLinesArePlainWords() {
+    PageContent page =
+        SamplePage.whole(
+            """
+            #+title: Note
+            *Frost* on [[file:pond.org][the
+            pond]] and [[Garden]], =late=.
+
+            | a | [[id:one][b]] |
+            |---+---|
+            - [X] Way to the /yard/
+            * TODO Later
+            See file:gate.org
+            """);
+    assertEquals(
+        List.of(
+            "Frost on the",
+            "pond and Garden, late.",
+            "a │ b",
+            "Way to the yard",
+            "Later",
+            "See file:gate.org"),
+        page.firstLines(9));
+    assertEquals(List.of("Frost on the", "pond and Garden, late."), page.firstLines(2));
+  }
+
+  @Test
   void whatIsNoTextIsLeftOut() {
     String all = String.join("\n", SamplePage.words(SamplePage.garden()));
     assertFalse(all.contains("hidden"), all);

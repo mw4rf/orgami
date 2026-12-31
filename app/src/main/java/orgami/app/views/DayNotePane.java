@@ -2,9 +2,7 @@ package orgami.app.views;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.scene.Node;
@@ -18,6 +16,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
+import orgami.app.journal.PageContent;
 import orgami.app.model.DateWords;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
@@ -25,13 +24,10 @@ import orgami.app.theme.Icon;
 import orgami.app.views.PeriodNotes.PeriodNote;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
-import orgami.engine.index.FileOutline;
 import orgami.engine.notes.DailyNote;
 import orgami.engine.notes.NoteWriter;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
-import orgami.orgcore.text.SourceText;
-import orgami.orgcore.text.Span;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -220,7 +216,7 @@ public final class DayNotePane extends HBox {
     slot.submit(
         () ->
             new Found(
-                daily ? lines(asked, state) : Optional.empty(),
+                daily ? lines(asked, state, messages) : Optional.empty(),
                 periods.of(wanted.periods(), wanted.within(), state).toList()),
         all -> {
           show(all.periods());
@@ -231,7 +227,7 @@ public final class DayNotePane extends HBox {
                   .map(lines ->
                       lines.isEmpty()
                           ? messages.text(inOneLine ? "notes.day.empty.short" : "notes.day.empty")
-                          : String.join(inOneLine ? "  " : "\n", lines))
+                          : String.join(inOneLine ? " " : "\n", lines))
                   .orElseGet(
                       () -> messages.text(inOneLine ? "notes.day.none.short" : "notes.day.none")));
           open.setText(messages.text(found.isPresent() ? "notes.day.open" : "notes.day.create"));
@@ -335,47 +331,30 @@ public final class DayNotePane extends HBox {
     return text.getText();
   }
 
-  /** Returns the first lines of a note, or nothing if there is no note. */
-  private static Optional<List<String>> lines(LocalDate day, SessionState state) {
+  /** Returns the first lines of a note as words, or nothing if there is no note. */
+  private static Optional<List<String>> lines(
+      LocalDate day, SessionState state, Messages messages) {
     // Nothing is made of this plan, so its identifier is never seen.
     DailyNote note =
         new NoteWriter(state.preferences(), () -> "none")
             .daily(state.content().index(), state.content().roots(), day)
             .orElseThrow();
     return switch (note) {
-      case DailyNote.InFile(Path file) -> state.content().outline(file).map(DayNotePane::lines);
+      case DailyNote.InFile(Path path) ->
+          state
+              .content()
+              .outline(path)
+              .map(file ->
+                  PageContent.of(file, "", state.preferences(), messages, state.today())
+                      .firstLines(LINES));
       case DailyNote.AtHeading(EntryInfo entry) ->
-          Optional.of(lines(entry.file().document().source(), afterHeadline(entry)));
+          state
+              .content()
+              .outline(entry.file().path())
+              .map(file ->
+                  PageContent.of(file, entry, state.preferences(), messages, state.today())
+                      .firstLines(LINES));
       case DailyNote.Missing _, DailyNote.Refused _ -> Optional.empty();
     };
-  }
-
-  private static List<String> lines(FileOutline file) {
-    SourceText source = file.file().document().source();
-    return lines(source, new Span(0, source.length()));
-  }
-
-  private static Span afterHeadline(EntryInfo entry) {
-    return new Span(entry.entry().headline().span().end(), entry.entry().span().end());
-  }
-
-  /** Leaves out keywords and drawers, which say nothing of the day. */
-  private static List<String> lines(SourceText source, Span span) {
-    List<String> found = new ArrayList<>();
-    boolean drawer = false;
-    for (String line : (Iterable<String>) source.text(span).lines()::iterator) {
-      String text = line.strip();
-      if (drawer) {
-        drawer = !text.toUpperCase(Locale.ROOT).equals(":END:");
-      } else if (text.matches(":[\\w-]+:")) {
-        drawer = true;
-      } else if (!text.isEmpty() && !text.startsWith("#+")) {
-        found.add(text);
-        if (found.size() == LINES) {
-          break;
-        }
-      }
-    }
-    return found;
   }
 }

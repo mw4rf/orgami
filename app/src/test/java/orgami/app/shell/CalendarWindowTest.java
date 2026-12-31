@@ -2012,7 +2012,7 @@ class CalendarWindowTest {
     run(command(kind));
     HeadlessFx.waitUntil(
         "calendar", () -> calendar().statusProperty().get() == CalendarPage.Status.READY);
-    awaitNote("Note of Thursday 29 February 2024 | Saw a heron.  Rain.  Wind. | Open");
+    awaitNote("Note of Thursday 29 February 2024 | Saw a heron. Rain. Wind. | Open");
     Button button = workbench.calendarNote().open();
     assertEquals("Open the note of Thursday 29 February 2024", fx(button::getAccessibleText));
     assertEquals(
@@ -2065,6 +2065,24 @@ class CalendarWindowTest {
     HeadlessFx.waitUntil("keyboard", () -> isFocused(view));
     assertEquals(day, calendar().date());
     assertEquals(kind, calendar().kind());
+  }
+
+  @Test
+  void theNoteOfTheCalendarIsInPlainWords() {
+    files.write(
+        "journal/2024-02-29.org",
+        """
+        #+title: x
+        More *news* of [[file:../notes/garden.org][the garden]] and [[Pond]].
+
+        * TODO Morning
+        SCHEDULED: <2024-02-29 Thu>
+        - [ ] Ask who lends a /small/ digger
+        """);
+    openWeek("* Walk\n<2024-02-29 Thu>\n", "");
+    awaitNote(
+        "Note of Thursday 29 February 2024"
+            + " | More news of the garden and Pond. Morning Ask who lends a small digger | Open");
   }
 
   @Test

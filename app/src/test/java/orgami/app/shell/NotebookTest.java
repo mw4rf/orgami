@@ -496,7 +496,7 @@ class NotebookTest {
     files.refresh(note.session, file);
     note.run(CommandId.GO_TODAY);
     HeadlessFx.waitUntil(
-        "text", () -> note.workbench.dayNote().text().equals("Saw a heron.\n* Later"));
+        "text", () -> note.workbench.dayNote().text().equals("Saw a heron.\nLater"));
     // Other pages have no day.
     note.run(CommandId.SHOW_DIAGNOSTICS);
     assertFalse(NoteWindow.fx(() -> note.workbench.dayNote().isVisible()));

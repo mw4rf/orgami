@@ -6,10 +6,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
@@ -28,6 +30,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.ItemPlace;
 import orgami.engine.preferences.Preferences;
+import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
 import orgami.orgcore.tree.BlankLines;
@@ -63,6 +66,9 @@ public final class PageContent {
   static final int PART_LINES = 40;
   static final int PART_LENGTH = 6_000;
   static final int MAX_INDENT = 24;
+
+  /** A line between the rows of a table, as it is drawn. */
+  private static final Pattern TABLE_RULE = Pattern.compile("[─┼]+");
 
   private final SourceText source;
   private final String key;
@@ -148,6 +154,44 @@ public final class PageContent {
   /** What is under the title, in the order of the text. */
   public List<PageRow> rows() {
     return rows;
+  }
+
+  /**
+   * Returns the first lines under the title as plain words, those of the file, for a preview: a
+   * link is its description or else its target, and there is no mark of the syntax. Empty lines are
+   * left out.
+   *
+   * @param count how many lines at most
+   */
+  public List<String> firstLines(int count) {
+    List<String> lines = new ArrayList<>();
+    for (PageRow row : rows) {
+      Map<Integer, StringBuilder> words = new LinkedHashMap<>();
+      Link last = null;
+      for (PageRun run : row.runs()) {
+        Link link = run.link().orElse(null);
+        String text = run.text();
+        if (link != null && link.description().isEmpty()) {
+          // A page has the brackets of some of them.
+          text = link == last ? "" : source.text(link.target()).replaceAll("\\s+", " ");
+        }
+        last = link;
+        words
+            .computeIfAbsent(source.positionAt(run.start()).line(), _ -> new StringBuilder())
+            .append(text);
+      }
+      for (StringBuilder line : words.values()) {
+        String text = line.toString().strip();
+        if (text.isEmpty() || TABLE_RULE.matcher(text).matches()) {
+          continue;
+        }
+        if (lines.size() == count) {
+          return lines;
+        }
+        lines.add(text);
+      }
+    }
+    return lines;
   }
 
   /** Whether it is another state of the same page: that of the same entry, or of the same file. */
