@@ -236,7 +236,9 @@ the page of the tab, one line at the bottom. The sidebar and the inspector are d
   page, or a row of Links to here, goes to the entry in its outline, to be read. In a file
   that cannot be written the boxes are disabled and the pencil is not offered. When the
   window is narrower than 40 times the size of the text, the page goes under the lines.
-  With tabs, the list of a day and the note of a day are this one page.
+  With tabs, the list of a day and the note of a day are this one page. Where the week
+  has no room, Today is shortened, then the seven days together: name and number, initial
+  and number, number; the head of the day shortens the weekday and the month the same way.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the
