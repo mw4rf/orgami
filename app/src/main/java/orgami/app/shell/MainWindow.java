@@ -154,6 +154,7 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "journalParts", Set.of());
   private final ObjectProperty<Received> received =
       new SimpleObjectProperty<>(this, "received", Received.NONE);
+  private final BooleanProperty textAge = new SimpleBooleanProperty(this, "textAge");
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -210,6 +211,7 @@ public final class MainWindow {
     refiled.set(state.refiled());
     journalParts.set(state.journal().parts());
     received.set(state.received());
+    textAge.set(state.textAge());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -356,7 +358,8 @@ public final class MainWindow {
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
             refiled.get(),
             new JournalChoices(journalParts.get()),
-            received.get());
+            received.get(),
+            textAge.get());
     return normal;
   }
 
@@ -377,6 +380,7 @@ public final class MainWindow {
             refiled,
             journalParts,
             received,
+            textAge,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -608,6 +612,11 @@ public final class MainWindow {
     status.setOnDiagnostics(action);
   }
 
+  /** Whether the user has the age of the lines beside the text of a note. */
+  BooleanProperty textAgeProperty() {
+    return textAge;
+  }
+
   /** Whether the calendar shows the entries closed on its days. */
   BooleanProperty closedEntriesProperty() {
     return closedEntries;
@@ -722,6 +731,11 @@ public final class MainWindow {
 
   public void showInspector(Node inspector) {
     panes.setInspector(inspector);
+  }
+
+  /** Whether the inspector is in sight, beside the page or over it. The caller has to hold it. */
+  BooleanBinding inspectorVisible() {
+    return panes.inspectorVisible();
   }
 
   /** Sets what {@link #toProblem} returns. */

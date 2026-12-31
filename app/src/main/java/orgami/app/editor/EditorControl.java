@@ -4,6 +4,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NavigableMap;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.TreeMap;
@@ -13,6 +14,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
@@ -193,6 +195,8 @@ public final class EditorControl extends Region {
   private Function<Optional<Point2D>, List<MenuItem>> menuItems = _ -> List.of();
   private OuterSteps outer = OuterSteps.NONE;
 
+  private Supplier<List<MenuItem>> lastMenuItems = List::of;
+
   /** Shown under the text, or null. */
   private Region footer;
 
@@ -228,6 +232,11 @@ public final class EditorControl extends Region {
     addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
     setOnInputMethodTextChanged(this::composed);
     setInputMethodRequests(new Requests());
+  }
+
+  /** The ages in sight, for the tests. */
+  List<AgeLines.AgeNode> agesShown() {
+    return viewport.agesShown();
   }
 
   /** What the viewport draws. */
@@ -321,6 +330,7 @@ public final class EditorControl extends Region {
   public void load(String text, String newLine) {
     forgetComposition();
     viewport.setMarks(LineMarks.NONE);
+    viewport.setAges(null);
     document.load(text, newLine);
     choose(Selection.START, false);
     viewport.scrollToTop();
@@ -446,6 +456,45 @@ public final class EditorControl extends Region {
 
   public LineMarks marks() {
     return viewport.marks();
+  }
+
+  /**
+   * Remembers the lines as they are now: the ages that {@link #setAges} shows next are those of
+   * these lines, whatever is typed until then.
+   */
+  public void awaitAges() {
+    viewport.awaitAges();
+  }
+
+  /**
+   * Shows beside the text how old its lines are. They follow the lines while the text is written: a
+   * line that is no more as it was has the age of what is typed at once, and nothing is asked for.
+   * Another text has none.
+   *
+   * @param ages of the lines that {@link #awaitAges} has seen, which must have been called since
+   *     the last ones
+   */
+  public void setAges(LineAges ages) {
+    viewport.setAges(Objects.requireNonNull(ages));
+  }
+
+  /** Shows no ages any more, and waits for none. */
+  public void clearAges() {
+    viewport.setAges(null);
+  }
+
+  /** How old a line is said to be; empty while that is not shown. */
+  public Optional<LineAges.Age> ageOf(int line) {
+    return viewport.ageOf(line);
+  }
+
+  /**
+   * Sets what the context menu has besides what every text has, after it.
+   *
+   * @param items is asked whenever the menu opens
+   */
+  public void setLastMenuItems(Supplier<List<MenuItem>> items) {
+    lastMenuItems = Objects.requireNonNull(items);
   }
 
   /**
@@ -1299,6 +1348,11 @@ public final class EditorControl extends Region {
                 isEditable() && Clipboard.getSystemClipboard().hasString()),
             new SeparatorMenuItem(),
             item("menu.edit.select-all", Command.SELECT_ALL, true));
+    List<MenuItem> more = lastMenuItems.get();
+    if (!more.isEmpty()) {
+      menu.getItems().add(new SeparatorMenuItem());
+      menu.getItems().addAll(more);
+    }
     List<MenuItem> first =
         menuItems.apply(
             event.isKeyboardTrigger()

@@ -12,10 +12,12 @@ import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -23,8 +25,10 @@ import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.util.Duration;
 import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
 import orgami.app.controls.DateTimePopover;
 import orgami.app.editor.EditorControl;
+import orgami.app.history.AgeMargin;
 import orgami.app.history.ChangeMarks;
 import orgami.app.history.PastView;
 import orgami.app.history.RestoreGestures;
@@ -38,6 +42,7 @@ import orgami.app.note.DiscardSheet;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
 import orgami.app.note.TextCommand;
+import orgami.app.session.HistoryAccess;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.session.SyncState;
@@ -161,6 +166,8 @@ final class NoteActions {
   /** What brings something back from a version. */
   private final RestoreGestures restoring;
 
+  private final AgeMargin ages;
+
   private final Runnable close;
   private SessionState state;
 
@@ -246,6 +253,7 @@ final class NoteActions {
   /**
    * @param versions finds the versions of a note
    * @param changes what the marks of its changes need of the window
+   * @param access what the versions are read with
    * @param edit opens a note in the editor, then does something if it is there
    * @param close shows again what was shown before the editor
    */
@@ -261,6 +269,7 @@ final class NoteActions {
       Path home,
       VersionSource.Finder versions,
       ChangeMarks.Host changes,
+      Supplier<Optional<HistoryAccess>> access,
       BiConsumer<Path, Runnable> edit,
       Runnable close) {
     this.window = window;
@@ -313,7 +322,27 @@ final class NoteActions {
         new RestoreGestures(
             past, marks, editor, messages, actions.banners(), background, clock, new RestoreHost());
     editor.control().setOuterSteps(new Restorations());
+    this.ages =
+        new AgeMargin(
+            editor,
+            past,
+            window.textAgeProperty(),
+            background,
+            messages,
+            clock,
+            new AgeMargin.Host() {
+              @Override
+              public SessionState state() {
+                return NoteActions.this.state;
+              }
+
+              @Override
+              public Optional<HistoryAccess> access() {
+                return access.get();
+              }
+            });
     keepThePast();
+    implementAges();
     implementTextCommands();
     implementRestoring();
     editor
@@ -341,6 +370,7 @@ final class NoteActions {
             // Nothing goes on reading for a window that is not there.
             past.forget();
             marks.forget();
+            ages.forget();
           }
         });
     quiet.setOnFinished(_ -> saveByItself());
@@ -359,6 +389,7 @@ final class NoteActions {
         // There may be a new version, or the names of others.
         past.refresh();
         marks.refresh();
+        ages.lookAgain();
       }
     });
     // The answer of a sheet comes after its end, and may be to give up the text.
@@ -371,6 +402,8 @@ final class NoteActions {
         .addListener((_, _, focused) -> {
           if (!focused) {
             loseFocus();
+          } else {
+            cameToTheFront();
           }
         });
   }
@@ -542,6 +575,18 @@ final class NoteActions {
       }
       return can;
     }
+  }
+
+  /** Another program may have made a commit meanwhile, which changes no file. */
+  void cameToTheFront() {
+    ages.lookAgain();
+  }
+
+  private void implementAges() {
+    Commands commands = window.commands();
+    BooleanProperty shown = window.textAgeProperty();
+    commands.on(CommandId.TOGGLE_TEXT_AGE, () -> shown.set(!shown.get()), ages.obstacleProperty());
+    commands.checkedWhile(CommandId.TOGGLE_TEXT_AGE, shown);
   }
 
   /** The commands of the menu that change the text, while it has the keyboard. */
@@ -788,6 +833,7 @@ final class NoteActions {
     startWith(new Known());
     editor.open(passage, state);
     past.followPlace();
+    ages.lookAgain();
     tellText();
   }
 
@@ -804,6 +850,7 @@ final class NoteActions {
         name,
         () -> create(editor::requestFocus),
         state);
+    ages.lookAgain();
     tellText();
   }
 
@@ -835,6 +882,7 @@ final class NoteActions {
     waitsForSync = false;
     submitted = Optional.empty();
     editor.forget();
+    ages.forget();
     tellText();
   }
 
@@ -850,6 +898,7 @@ final class NoteActions {
     followFile(now);
     past.follow(file());
     restoring.follow();
+    ages.follow();
   }
 
   private void followFile(SessionState now) {

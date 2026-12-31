@@ -13,6 +13,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -163,6 +164,14 @@ public final class InspectorPane extends StackPane {
 
   private Consumer<SelectedEntry> onOpenSource = _ -> {};
 
+  /** What stands over all that the inspector has to show; see {@link #cover}. */
+  private Optional<Node> cover = Optional.empty();
+
+  private Runnable onUncovered = () -> {};
+
+  /** What the inspector has to show of what is selected. */
+  private List<Node> content = List.of();
+
   /** What links to the file that is shown while no entry is selected. */
   private Optional<Node> fileLinks = Optional.empty();
 
@@ -207,6 +216,44 @@ public final class InspectorPane extends StackPane {
     onOpenSource = action;
   }
 
+  /**
+   * Sets what the button under the log does, which shows what git knows of the entry; without it
+   * there is no button.
+   */
+  public void setOnShowHistory(Runnable action, ObservableBooleanValue disabled) {
+    form.history.setOnAction(_ -> action.run());
+    form.history.disableProperty().bind(disabled);
+    form.history.setVisible(true);
+    form.history.setManaged(true);
+  }
+
+  /**
+   * Shows something in the place of the form, which goes on following what is selected out of
+   * sight. A field that is opened from elsewhere takes the place back.
+   *
+   * @param onUncovered runs once it is gone, whoever took it away
+   */
+  public void cover(Node node, Runnable onUncovered) {
+    form.commit();
+    cover = Optional.of(node);
+    this.onUncovered = onUncovered;
+    fill(List.copyOf(content));
+  }
+
+  /** Takes away what {@link #cover} shows, if it does. */
+  public void uncover() {
+    if (cover.isPresent()) {
+      cover = Optional.empty();
+      fill(List.copyOf(content));
+      onUncovered.run();
+    }
+  }
+
+  private void fill(List<? extends Node> nodes) {
+    content = List.copyOf(nodes);
+    getChildren().setAll(cover.<List<Node>>map(List::of).orElse(content));
+  }
+
   /** The entry of the form, as it was read last. */
   public Optional<InspectorModel> model() {
     return model;
@@ -214,7 +261,7 @@ public final class InspectorPane extends StackPane {
 
   /** Returns the field of a planned date, if the form is in sight and has the dates. */
   public Optional<Node> dateField(PlanningKeyword which) {
-    if (!isInSight()) {
+    if (!isInSight() || cover.isPresent()) {
       return Optional.empty();
     }
     return model.isEmpty()
@@ -235,6 +282,7 @@ public final class InspectorPane extends StackPane {
 
   /** Puts the keyboard in a field, once the form shows what is selected as it is. */
   public void open(Field field) {
+    uncover();
     opening = Optional.of(field);
     if (model.isPresent() && isSelected(List.of(model.get().entry()))) {
       whenSettled(_ -> openWaiting());
@@ -367,7 +415,7 @@ public final class InspectorPane extends StackPane {
                       dates));
         }
         several.get().show(read, session.today(), preferences().sections());
-        getChildren().setAll(several.get());
+        fill(List.of(several.get()));
         openWaiting();
       }
       case One(InspectorModel read, boolean same) -> {
@@ -380,8 +428,8 @@ public final class InspectorPane extends StackPane {
         }
         model = Optional.of(read);
         form.show(read, !busy);
-        if (getChildren().size() != 1 || getChildren().getFirst() != form) {
-          getChildren().setAll(form);
+        if (!content.equals(List.of(form))) {
+          fill(List.of(form));
         }
         if (opening.isPresent()) {
           run(_ -> openWaiting());
@@ -394,11 +442,8 @@ public final class InspectorPane extends StackPane {
   private void showNothing() {
     leave();
     MessagePane message = new MessagePane(messages.text("empty.inspector.title"), "");
-    getChildren().setAll(message);
-    fileLinks.ifPresent(links -> {
-      message.visibleProperty().bind(links.visibleProperty().not());
-      getChildren().add(linksPage);
-    });
+    fileLinks.ifPresent(links -> message.visibleProperty().bind(links.visibleProperty().not()));
+    fill(fileLinks.isPresent() ? List.of(message, linksPage) : List.of(message));
   }
 
   /**
@@ -506,6 +551,7 @@ public final class InspectorPane extends StackPane {
     private final StackPane backlinks = new StackPane();
     private final VBox log = new VBox();
     private final Button addNote = new Button(messages.text("inspector.log.add"));
+    private final Button history = new Button(messages.text("history.entry.show"));
     private final TextField identifier = new SpokenField();
     private final Node identifierRow = row(messages.text("inspector.id"), identifier);
     private final Label category = value();
@@ -540,6 +586,9 @@ public final class InspectorPane extends StackPane {
       add.getStyleClass().add("quiet-button");
       addNote.getStyleClass().add("quiet-button");
       addNote.setOnAction(_ -> submit(Change::note));
+      history.getStyleClass().add("quiet-button");
+      history.setVisible(false);
+      history.setManaged(false);
       identifier.setEditable(false);
       identifier.getStyleClass().add("plain-field");
       identifier.setAccessibleText(messages.text("inspector.id"));
@@ -564,7 +613,7 @@ public final class InspectorPane extends StackPane {
       parts.put(Section.PROPERTIES, List.of(heading("inspector.properties"), properties, addArea));
       parts.put(Section.CLOCK, List.of(clocks));
       parts.put(Section.LINKS, List.of(backlinks));
-      parts.put(Section.LOG, List.of(heading("inspector.log"), log, addNote));
+      parts.put(Section.LOG, List.of(heading("inspector.log"), log, addNote, history));
       parts.put(
           Section.PLACE,
           List.of(

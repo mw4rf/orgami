@@ -114,6 +114,8 @@ class CommandsTest {
           CommandId.RESTORE_VERSION,
           CommandId.RESTORE_ENTRY,
           CommandId.TAKE_BACK_PASSAGE,
+          CommandId.SHOW_ENTRY_HISTORY,
+          CommandId.TOGGLE_TEXT_AGE,
           CommandId.TOGGLE_CLOSED_ENTRIES,
           CommandId.TOGGLE_ENTRIES_COLUMN,
           CommandId.TOGGLE_IMAGES,

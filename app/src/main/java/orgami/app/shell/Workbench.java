@@ -379,6 +379,7 @@ public final class Workbench {
   private final Background.Slot looking;
   private final PaletteNames paletteNames;
   private final RecentEntries recentEntries = new RecentEntries();
+  private final EntryHistoryActions entryHistory;
   private final BooleanProperty ready = new SimpleBooleanProperty();
   private final BooleanProperty listed = new SimpleBooleanProperty();
   private final BooleanProperty outlined = new SimpleBooleanProperty();
@@ -611,6 +612,7 @@ public final class Workbench {
             session.home(),
             this::versions,
             new MarkHost(),
+            session::history,
             this::editWhole,
             this::closeNote);
     this.links = new LinkActions(window, session, background, messages, actions, this::follow);
@@ -987,6 +989,20 @@ public final class Workbench {
             editing.not(),
             this::listInSight,
             this::follow);
+    this.entryHistory =
+        new EntryHistoryActions(
+            window,
+            session,
+            background,
+            messages,
+            actions,
+            notes,
+            links,
+            () -> state,
+            ready,
+            selected.getReadOnlyProperty(),
+            editing,
+            this::focusContent);
     new OverdueActions(window, session, messages, actions, editing, this::listInSight);
     TagActions tags =
         new TagActions(window, session, background, messages, actions, structure, editing);
@@ -2818,7 +2834,7 @@ public final class Workbench {
   }
 
   /** Opens a note for its versions, on its page if the window has one for it. */
-  private void editWhole(Path path, Runnable then) {
+  void editWhole(Path path, Runnable then) {
     leaveNote(() -> {
       Optional<Passage> whole = state.content().outline(path).map(Passage::wholeFile);
       if (whole.isEmpty()) {
@@ -3166,6 +3182,11 @@ public final class Workbench {
     return changes;
   }
 
+  /** What happened to an entry, in the inspector. */
+  EntryHistoryActions entryHistory() {
+    return entryHistory;
+  }
+
   /** What makes the sidebar. */
   SidebarActions sidebarActions() {
     return sidebarActions;
@@ -3421,6 +3442,7 @@ public final class Workbench {
     }
     showPage();
     actions.inspect(selectedEntries(), after);
+    entryHistory.follow();
     captures.follow(after);
     backlinks.follow(after.content(), after.preferences().links());
     if (before != null

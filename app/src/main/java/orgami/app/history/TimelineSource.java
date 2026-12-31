@@ -1,11 +1,9 @@
 package orgami.app.history;
 
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.InstantSource;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import orgami.app.session.HistoryAccess;
@@ -41,10 +39,7 @@ public final class TimelineSource implements VersionSource {
   public static VersionSource of(
       Path note, HistoryAccess access, HistoryPreferences preferences, InstantSource clock)
       throws GitException {
-    Path directory = Objects.requireNonNull(access.vault().realPath(note).getParent());
-    while (!Files.isDirectory(directory) && directory.getParent() != null) {
-      directory = directory.getParent();
-    }
+    Path directory = NoteRepository.folder(note, access);
     Optional<Limit> limit = Optional.empty();
     Optional<Repository> repository = Optional.empty();
     switch (Repository.find(access.git(), directory)) {
@@ -71,7 +66,7 @@ public final class TimelineSource implements VersionSource {
   }
 
   /** Whether a name is the one that git gives to the commits that are made here. */
-  private static Predicate<String> isMine(GitProcess git) throws GitException {
+  static Predicate<String> isMine(GitProcess git) throws GitException {
     GitProcess.Answer answer = git.run(FOR_THE_NAME, List.of("config", "--get", "user.name"));
     String mine = answer.output().strip();
     return answer.exitCode() == 0 && !mine.isEmpty() ? mine::equals : _ -> false;

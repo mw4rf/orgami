@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.editor.EditorControl;
@@ -514,6 +516,40 @@ class PageChangesTest {
       Snapshots.save("changes-since" + end, scene);
       HeadlessFx.run(window.stage()::hide);
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1000, 760})
+  void theAgesAreBesideTheMarksOnThePage(int width) {
+    open(width);
+    HeadlessFx.run(() -> workbench.editWhole(house, () -> {}));
+    settle();
+    run(CommandId.TOGGLE_TEXT_AGE);
+    HeadlessFx.waitUntil("ages", () -> today().ageOf(0).isPresent());
+    settle();
+    Snapshots.save("page-text-age-" + width, scene);
+    run(CommandId.SHOW_CHANGES_SINCE);
+    HeadlessFx.run(() -> marks().since(new ChangeMarks.Since.Yesterday()));
+    HeadlessFx.waitUntil("marks", () -> marks().stepsProperty().get());
+    settle();
+    Snapshots.save("page-text-age-changes-" + width, scene);
+
+    List<Bounds> ages = placesOf(".line-age");
+    List<Bounds> bars = placesOf(".change-mark");
+    assertFalse(ages.isEmpty() || bars.isEmpty());
+    Bounds text = fx(() -> today().localToScene(today().getBoundsInLocal()));
+    for (Bounds age : ages) {
+      assertTrue(age.getMinX() >= text.getMinX(), age + " in " + text);
+      assertTrue(bars.stream().noneMatch(age::intersects), "a mark over an age: " + age);
+    }
+  }
+
+  private List<Bounds> placesOf(String style) {
+    return fx(() ->
+        today().lookupAll(style).stream()
+            .filter(NoteWindow::isInSight)
+            .map(node -> node.localToScene(node.getBoundsInLocal()))
+            .toList());
   }
 
   @Test

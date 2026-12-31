@@ -570,6 +570,11 @@ final class EntryActions {
         }
       }
     }
+    Command history = window.commands().get(CommandId.SHOW_ENTRY_HISTORY);
+    MenuItem showHistory = new MenuItem(history.title());
+    showHistory.setDisable(history.disabled().get());
+    showHistory.setOnAction(_ -> history.run());
+    menu.getItems().addAll(new SeparatorMenuItem(), showHistory);
     menu.show(place, Side.BOTTOM, 0, 0);
   }
 

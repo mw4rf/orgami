@@ -96,7 +96,8 @@ final class MenuBars {
             StructureActions.FILING,
             StructureActions.PLACE,
             List.of(CommandId.RESTORE_ENTRY),
-            StructureActions.REMOVAL),
+            StructureActions.REMOVAL,
+            List.of(CommandId.SHOW_ENTRY_HISTORY)),
         menus.menu(
             "menu.format",
             List.of(
@@ -163,7 +164,8 @@ final class MenuBars {
                 CommandId.SHOW_CHANGES,
                 CommandId.SHOW_CHANGES_SINCE,
                 CommandId.NEXT_CHANGE,
-                CommandId.PREVIOUS_CHANGE),
+                CommandId.PREVIOUS_CHANGE,
+                CommandId.TOGGLE_TEXT_AGE),
             List.of(CommandId.RESTORE_VERSION, CommandId.TAKE_BACK_PASSAGE),
             List.of(CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),
             TagFilterActions.ALL,

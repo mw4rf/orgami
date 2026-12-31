@@ -110,6 +110,34 @@ class EditorLatencyTest {
         measure(driver, end, lines.get(line)));
   }
 
+  /** The same with the age of every line, each other than those beside it. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void typesInAnOrgFileWithTheAgesOfItsLines(boolean oneEntry) {
+    List<String> lines = SampleText.orgLines(5_000, oneEntry);
+    EditorDriver driver = EditorDriver.show(String.join("\n", lines));
+    driver.run(() -> OrgMode.install(driver.editor, OrgSample.SETTINGS));
+    int line = 3_999;
+    while (lines.get(line).length() < 300) {
+      line++;
+    }
+    TextPoint end = new TextPoint(line, lines.get(line).length());
+    List<LineAges.Age> ages =
+        IntStream.range(0, lines.size())
+            .mapToObj(i -> new LineAges.Age("" + i, i % 50 + " weeks ago", "Week " + i))
+            .toList();
+    driver.run(() -> {
+      driver.editor.awaitAges();
+      driver.editor.setAges(
+          new LineAges(ages, new LineAges.Age("", "not committed yet", "Not committed yet")));
+      driver.editor.moveTo(end);
+    });
+    report(
+        (oneEntry ? "Org, one entry of 5,000 lines" : "Org, 5,000 lines of entries")
+            + ", with ages",
+        measure(driver, end, lines.get(line)));
+  }
+
   /**
    * The same on a page that is written, whose paragraphs are cut by hand at 70 characters: the key
    * goes in the middle of one, the third line of ten.

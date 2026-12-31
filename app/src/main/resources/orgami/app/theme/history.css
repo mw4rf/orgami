@@ -280,3 +280,20 @@
 .restore-counts > .sheet-text {
     -fx-text-fill: -og-text;
 }
+
+/* What happened to an entry, in the place of the form of the inspector. */
+
+.entry-history-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+    -fx-padding: 8px 8px 0 16px;
+}
+
+.entry-history-head > .inspector-section {
+    -fx-padding: 0;
+}
+
+.entry-history-lines {
+    -fx-spacing: 8px;
+    -fx-padding: 8px 16px 24px 16px;
+}

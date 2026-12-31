@@ -36,6 +36,13 @@
 .org-editor .line-number { -fx-fill: -og-text-faint; }
 .org-editor .line-number:current { -fx-fill: -og-text; }
 
+/* How old the lines are, beside the numbers or the page. Not in the face of a fixed width. */
+.org-editor .line-age {
+    -fx-fill: -og-text-secondary;
+    -fx-font-family: "System";
+    -fx-font-size: 0.846em;
+}
+
 /* Over the character, which stays readable. */
 .org-editor .caret:block { -fx-opacity: 0.45; }
 
