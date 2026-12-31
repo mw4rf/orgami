@@ -1037,6 +1037,10 @@ public final class EditorControl extends Region {
   // Keys
 
   private void keyPressed(KeyEvent event) {
+    if (event.getTarget() != this) {
+      // For a button in the head of a page.
+      return;
+    }
     if (isComposing() && event.getCode() == KeyCode.ESCAPE) {
       // The input method takes it as a rule. If it did not, the key is still for what it composes.
       forgetComposition();
@@ -1053,6 +1057,9 @@ public final class EditorControl extends Region {
   }
 
   private void keyTyped(KeyEvent event) {
+    if (event.getTarget() != this) {
+      return;
+    }
     String text = event.getCharacter();
     // Control and Alt together write a character on some keyboards; Alt alone does on macOS.
     boolean command = event.isMetaDown() || (event.isControlDown() && !event.isAltDown());

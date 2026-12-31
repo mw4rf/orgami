@@ -600,6 +600,12 @@ public final class Workbench {
     this.notebook =
         new NotebookActions(
             window, session, background, messages, actions, links, ready, noteOpener());
+    // What is offered after two brackets. Another kind of place is another source here.
+    LinkSuggestions suggestions = new LinkSuggestions(() -> session.stateProperty().get(), links);
+    notes
+        .editor()
+        .setCompletion(
+            window.overlay(), background, List.of(suggestions.notes(), suggestions.headings()));
     PeriodNotes periodNotes = new PeriodNotes(messages, notebook::openPeriod);
     this.dayNote =
         new DayNotePane(background, messages, notebook::openDay, notebook::addToDay, periodNotes);
@@ -704,7 +710,7 @@ public final class Workbench {
             wikiPage,
             // The page of the tab Journal.
             journalPage);
-    hosts.forEach(host -> host.pane().setWriter(notes.editor()));
+    hosts.forEach(host -> host.pane().setWriter(notes.editor(), window.commands()));
     this.searchBox = new QueryBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());

@@ -89,10 +89,13 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 
 | Command | Shortcut | Name in `[shortcuts]` |
 |---|---|---|
+| Turn into List Item or Text | none | `toggle-item` |
 | Check or Uncheck Item | `Cmd-Shift-U` | `toggle-checkbox` |
 | Turn into Heading or Text | `Cmd-Shift-H` | `toggle-heading` |
+| Turn into Task | none | `make-task` |
 | Next State of Heading | `Cmd-Shift-K` | `cycle-state` |
 | Insert Date… | `Cmd-;` | `insert-timestamp` |
+| Insert Time | none | `insert-time` |
 | Insert Drawer… | none | `insert-drawer` |
 | Insert Property Drawer | none | `insert-properties` |
 | Insert Link… | `Cmd-L` | `insert-link` |
@@ -286,6 +289,10 @@ lines in the file, Up, Down, Home and End go by the lines that you see. `Ctrl-A`
 with the keys `"emacs"`, go by those of the file. With the keys `"vim"`, Escape goes back
 to the normal mode: leave the text with the pencil.
 
+At the top right of the page are buttons for a task, a box, a heading, a list item, a link, a date and the
+time. A click leaves the caret where it is. From the text, `Ctrl-Tab` goes to them, Tab and Shift-Tab from one
+to the next; Enter or Space does what the button says and goes back to the text, and Escape only goes back.
+
 ## In the Agenda of the Journal layout
 
 The calendar keeps its keys, also `+`, `-` and `0` for the size of the hours. In the week, whose hours go from left to right, Up and Down change the day,
@@ -381,6 +388,21 @@ Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that y
 - Tab folds a drawer or a block on its first line. Elsewhere it writes a tab.
 - With the keys `"vim"`, Enter and `Alt-Enter` do this in the insert mode only. In the normal mode, Tab
   goes from cell to cell and folds, and writes nothing.
+
+### While a link is typed, in all three
+
+After `[[` a list is open under the caret: your notes, and after `[[*` the headings of all files. What you type
+next chooses among them.
+
+| Keys | Effect |
+|---|---|
+| Up, Down | The line above or below |
+| Enter, Tab | Write the link |
+| Escape | Close the list. What you have typed stays |
+
+The list closes by itself when nothing has what you type, after `]]`, and when the caret leaves the link. There
+is none in a block, in code, in a comment or in properties. With the keys `"vim"` it is there in the insert mode
+only, and the next Escape goes back to the normal mode.
 
 ### `"macos"`, the default
 

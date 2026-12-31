@@ -92,9 +92,15 @@ final class MenuBars {
                 StructureActions.REMOVAL),
             menus.menu(
                 "menu.format",
-                List.of(CommandId.TOGGLE_CHECKBOX, CommandId.TOGGLE_HEADING, CommandId.CYCLE_STATE),
+                List.of(
+                    CommandId.TOGGLE_ITEM,
+                    CommandId.TOGGLE_CHECKBOX,
+                    CommandId.TOGGLE_HEADING,
+                    CommandId.MAKE_TASK,
+                    CommandId.CYCLE_STATE),
                 List.of(
                     CommandId.INSERT_TIMESTAMP,
+                    CommandId.INSERT_TIME,
                     CommandId.INSERT_DRAWER,
                     CommandId.INSERT_PROPERTIES),
                 List.of(CommandId.INSERT_LINK, CommandId.FOLLOW_LINK, CommandId.TOGGLE_IMAGES),

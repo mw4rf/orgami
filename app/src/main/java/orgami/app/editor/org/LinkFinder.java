@@ -14,6 +14,7 @@ import orgami.orgcore.tree.ListItem;
 import orgami.orgcore.tree.Node;
 import orgami.orgcore.tree.NodeProperty;
 import orgami.orgcore.tree.Paragraph;
+import orgami.orgcore.tree.PropertyDrawer;
 import orgami.orgcore.tree.TableRow;
 import orgami.orgcore.tree.Trees;
 
@@ -74,5 +75,11 @@ final class LinkFinder {
   /** Whether a place is in a row of a table. */
   static boolean isInTable(Document document, int offset) {
     return Trees.path(document, offset).stream().anyMatch(TableRow.class::isInstance);
+  }
+
+  /** Whether a place is in a comment or in a drawer of properties: no text for a reader. */
+  static boolean isAside(Document document, int offset) {
+    return Trees.path(document, offset).stream()
+        .anyMatch(node -> node instanceof Comment || node instanceof PropertyDrawer);
   }
 }

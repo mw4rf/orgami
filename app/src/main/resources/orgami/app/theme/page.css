@@ -272,3 +272,7 @@
     -fx-border-width: 2px;
     -fx-border-radius: 6px;
 }
+
+/* The buttons of a page that is written, in the margin above it. */
+.writing-bar { -fx-alignment: center-right; -fx-spacing: 2px; -fx-padding: 0 28px 0 28px; }
+.writing-bar > .icon-button { -fx-padding: 4px; }

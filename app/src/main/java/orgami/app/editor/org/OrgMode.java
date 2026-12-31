@@ -194,6 +194,14 @@ public final class OrgMode {
   }
 
   /**
+   * Whether a link is for the reader in the place of a part of the text: where {@link #wouldRead}
+   * says so, but not in a comment nor in a drawer of properties.
+   */
+  public boolean takesLink(TextPoint start, TextPoint end) {
+    return text.takesLink(start, end);
+  }
+
+  /**
    * Returns a key map in which Tab opens and folds on a headline and on the first line of a drawer
    * or a block, and does what it did elsewhere. For an editor without a key layer: whoever gives it
    * other keys passes them through this first.

@@ -15,10 +15,12 @@ import orgami.app.journal.PagePart.Kind;
  */
 final class PageHead extends Region {
   private final PageView view;
+  private final WritingBar bar;
   private PageRowNode node;
 
-  PageHead(PageView view) {
+  PageHead(PageView view, WritingBar bar) {
     this.view = view;
+    this.bar = bar;
     setCursor(Cursor.DEFAULT);
     for (ObservableValue<?> cause :
         new ObservableValue<?>[] {
@@ -37,9 +39,9 @@ final class PageHead extends Region {
     PageContent content = view.contentProperty().get();
     node = content == null ? null : new PageRowNode(view, content.title());
     if (node == null) {
-      getChildren().clear();
+      getChildren().setAll(bar);
     } else {
-      getChildren().setAll(node);
+      getChildren().setAll(node, bar);
     }
     requestLayout();
     if (getParent() != null) {
@@ -78,5 +80,6 @@ final class PageHead extends Region {
     if (node != null) {
       node.resizeRelocate(0, 0, getWidth(), getHeight());
     }
+    bar.place(getWidth());
   }
 }

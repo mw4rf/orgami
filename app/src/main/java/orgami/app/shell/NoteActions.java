@@ -293,11 +293,14 @@ final class NoteActions {
   private void implementTextCommands() {
     Map<CommandId, Runnable> commands = new EnumMap<>(CommandId.class);
     commands.put(CommandId.CYCLE_STATE, editor::cycleState);
+    commands.put(CommandId.MAKE_TASK, editor::makeTask);
     commands.put(CommandId.INSERT_TIMESTAMP, () -> editor.insertTimestamp(true));
+    commands.put(CommandId.INSERT_TIME, editor::insertTime);
     commands.put(CommandId.INSERT_DRAWER, editor::insertDrawer);
     Map.of(
             CommandId.TOGGLE_CHECKBOX, TextCommand.TOGGLE_CHECKBOX,
             CommandId.TOGGLE_HEADING, TextCommand.TOGGLE_HEADING,
+            CommandId.TOGGLE_ITEM, TextCommand.TOGGLE_ITEM,
             CommandId.INSERT_PROPERTIES, TextCommand.INSERT_PROPERTY_DRAWER,
             CommandId.INSERT_ROW, TextCommand.INSERT_ROW,
             CommandId.DELETE_ROW, TextCommand.DELETE_ROW,
