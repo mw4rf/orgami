@@ -7,8 +7,13 @@ import java.time.Clock;
 import java.util.List;
 import orgami.cli.apply.ApplyCommand;
 import orgami.cli.corpus.CorpusCommand;
+import orgami.cli.history.HistoryCommand;
+import orgami.engine.git.ProcessStarter;
 
-/** The command-line tool: {@code corpus <dir>} and {@code apply <dir> <operation> …}. */
+/**
+ * The command-line tool: {@code corpus <dir>}, {@code apply <dir> <operation> …} and {@code history
+ * <dir> <FILE>}.
+ */
 public final class Main {
   private Main() {}
 
@@ -34,10 +39,18 @@ public final class Main {
                   Clock.systemDefaultZone()),
               out,
               err);
+      case "history" ->
+          HistoryCommand.run(
+              rest,
+              new HistoryCommand.Surroundings(
+                  Path.of("").toAbsolutePath(), ProcessStarter.SYSTEM, Clock.systemUTC()),
+              out,
+              err);
       default -> {
-        err.println("orgami: the commands are corpus and apply");
+        err.println("orgami: the commands are corpus, apply and history");
         err.println(CorpusCommand.USAGE);
         err.println(ApplyCommand.USAGE);
+        err.println(HistoryCommand.USAGE);
         yield 2;
       }
     };

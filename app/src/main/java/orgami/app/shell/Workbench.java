@@ -928,6 +928,7 @@ public final class Workbench {
     new CalendarActions(window, session, messages, ready);
     this.reports = new ReportActions(window, session, messages, list, listed);
     new SyncActions(window, session, messages, ready);
+    new ConnectionActions(window, session, messages, ready, this::checkConnection);
     new ReminderActions(window, session, messages, ready, this::goTo);
     this.clocks =
         new ClockActions(
@@ -4004,6 +4005,11 @@ public final class Workbench {
           });
     }
     preferences.show();
+  }
+
+  private void checkConnection() {
+    showPreferences();
+    preferences.checkConnection();
   }
 
   /** Goes where a line of the sidebar leads; a sidebar that is over the page gives way to it. */

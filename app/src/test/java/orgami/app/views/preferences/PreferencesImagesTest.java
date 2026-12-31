@@ -39,7 +39,13 @@ import orgami.app.testing.Typeface;
 class PreferencesImagesTest {
   private static final List<String> SAVED =
       List.of(
-          "appearance/theme", "agenda/views", "notes/daily", "notes/journal", "org-text/logging");
+          "appearance/theme",
+          "agenda/views",
+          "notes/daily",
+          "notes/journal",
+          "org-text/logging",
+          "sync/git",
+          "sync/history");
 
   @TempDir private Path directory;
   private TestWorkspace files;
@@ -83,6 +89,8 @@ class PreferencesImagesTest {
   @CsvSource({
     "wide, ENGLISH, 980, 680, 1.0, panes, SYSTEM",
     "wide, FRENCH, 980, 680, 1.0, panes, SYSTEM",
+    "tall, ENGLISH, 980, 1000, 1.0, panes, SYSTEM",
+    "tall, FRENCH, 980, 1000, 1.0, panes, SYSTEM",
     "narrow, ENGLISH, 720, 460, 1.0, panes, SYSTEM",
     "narrow, FRENCH, 720, 460, 1.0, panes, SYSTEM",
     "large, ENGLISH, 720, 460, 1.3, panes, SYSTEM",

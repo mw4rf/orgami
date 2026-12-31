@@ -97,6 +97,7 @@ class PreferencesReaderTest {
     assertEquals(defaults.attach(), shown.attach());
     assertEquals(defaults.notes(), shown.notes());
     assertEquals(defaults.git(), shown.git());
+    assertEquals(defaults.history(), shown.history());
     assertEquals(defaults.ical(), shown.ical());
     assertEquals(defaults.safety(), shown.safety());
     assertEquals(defaults.emacs(), shown.emacs());
@@ -403,9 +404,17 @@ class PreferencesReaderTest {
             new GitPreferences(
                 true,
                 "~/garden",
+                "~/tools/git",
+                GitPreferences.Environment.INHERIT,
+                GitPreferences.Rhythm.MANUAL,
+                12,
+                GitPreferences.Rhythm.MANUAL,
+                0,
+                3,
                 false,
                 false,
-                "watered {count} on {yyyy}-{MM}-{dd} {HH}:{mm} at {host}"),
+                "{summary}: watered {count} on {yyyy}-{MM}-{dd} {HH}:{mm} at {host}"),
+            new HistoryPreferences(false, HistoryPreferences.Compare.NOW, 60, 25),
             new IcalPreferences(
                 true,
                 "~/garden.ics",
@@ -626,6 +635,43 @@ class PreferencesReaderTest {
     assertEquals(new StripPreferences(side, false), result.preferences().ui().strip());
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        "/usr/bin/git",
+        "~/bin/git",
+        "/a folder/git",
+        "C:/Program Files/Git/cmd/git.exe",
+        "c:\\\\git\\\\git.exe"
+      })
+  void theProgramOfGitIsAWholePathOrNothing(String path) {
+    PreferencesResult result = reader.read("git.executable = \"" + path + "\"\n");
+
+    assertEquals(List.of(), result.problems());
+    assertEquals(path.replace("\\\\", "\\"), result.preferences().git().executable());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"bin/git", "./git", "../git", "/usr/bin/", "/", "C:/", "/a\\u0000b"})
+  void anotherTextIsNoProgramOfGit(String path) {
+    PreferencesResult result = reader.read("\ngit.executable = \"" + path + "\"\n");
+
+    assertEquals(1, result.errors().size());
+    assertEquals("git.executable", result.errors().getFirst().path());
+    assertEquals(2, result.errors().getFirst().line());
+    assertEquals(18, result.errors().getFirst().column());
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, 5, 1440})
+  void theRemoteIsLookedAtAtTheLimitsToo(int minutes) {
+    PreferencesResult result = reader.read("git.fetch_minutes = " + minutes);
+
+    assertEquals(List.of(), result.problems());
+    assertEquals(minutes, result.preferences().git().fetchMinutes());
+  }
+
   @Test
   void theWindowIsTheJournalUnlessTheFileSaysOtherwise() {
     InterfacePreferences ui = reader.read("[ui]\ntheme = \"dark\"\n").preferences().ui();
@@ -649,6 +695,7 @@ class PreferencesReaderTest {
         "notifications",
         "menu_bar",
         "report",
+        "history",
         "durations",
         "checkboxes",
         "ui.fonts",

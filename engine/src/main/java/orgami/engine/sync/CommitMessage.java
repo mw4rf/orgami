@@ -1,8 +1,13 @@
 package orgami.engine.sync;
 
+import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import orgami.engine.preferences.Placeholders;
+import orgami.store.JournaledWrite;
 
 /**
  * The message of a commit, made when the commit is.
@@ -10,8 +15,14 @@ import orgami.engine.preferences.Placeholders;
  * @param text that of {@code git.commit_message}, with its words in braces; nothing else is added
  * @param now gives the time of this machine
  * @param host gives the name of this machine; asked only if the text wants it
+ * @param writes gives those of orgami since the commit before, in their order, or nothing if they
+ *     are not known; asked only if the text wants the summary
  */
-public record CommitMessage(String text, Supplier<LocalDateTime> now, Supplier<String> host) {
+public record CommitMessage(
+    String text,
+    Supplier<LocalDateTime> now,
+    Supplier<String> host,
+    Supplier<Optional<List<JournaledWrite>>> writes) {
   /**
    * @throws IllegalArgumentException if the text is blank or has a NUL character
    */
@@ -21,17 +32,27 @@ public record CommitMessage(String text, Supplier<LocalDateTime> now, Supplier<S
     }
   }
 
+  /** A message whose summary does not say what was done, because nobody knows. */
+  public CommitMessage(String text, Supplier<LocalDateTime> now, Supplier<String> host) {
+    this(text, now, host, Optional::empty);
+  }
+
   /**
-   * @param files how many files the commit has
+   * @param files those that the commit has, links resolved
    */
-  String of(int files) {
+  String of(Collection<Path> files) {
     LocalDateTime at = now.get();
     return Placeholders.fill(
         text,
         word ->
             switch (word) {
-              case "count" -> Integer.toString(files);
+              case "count" -> Integer.toString(files.size());
               case "host" -> host.get();
+              case "summary" ->
+                  writes
+                      .get()
+                      .map(them -> CommitSummary.of(them, files))
+                      .orElse(CommitSummary.UNKNOWN);
               default -> Placeholders.ofTime(word, at.toLocalDate(), at);
             });
   }

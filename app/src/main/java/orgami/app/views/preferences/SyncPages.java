@@ -4,18 +4,23 @@ import static orgami.app.views.preferences.Declaring.NONE;
 
 import java.util.List;
 import orgami.engine.preferences.FormatPreferences;
+import orgami.engine.preferences.GitPreferences;
+import orgami.engine.preferences.HistoryPreferences;
 import orgami.engine.preferences.IcalPreferences;
 import orgami.engine.preferences.ReportPreferences;
 
 /**
- * Sync and export: the tables {@code [git]}, {@code [ical]}, {@code [report]} and {@code
- * [durations]}.
+ * Sync and export: the tables {@code [git]}, {@code [history]}, {@code [ical]}, {@code [report]}
+ * and {@code [durations]}.
  */
 final class SyncPages {
   private SyncPages() {}
 
+  /** The page of git, with the check of the connection. */
+  static final Page GIT = git();
+
   static List<Page> pages() {
-    return List.of(git(), calendarExport(), reports());
+    return List.of(GIT, history(), calendarExport(), reports());
   }
 
   private static Page git() {
@@ -28,10 +33,53 @@ final class SyncPages {
             Field.flag("git.enabled", defaults.enabled()),
             Field.text("git.repository", defaults.repository())),
         Block.of(
+            "versions",
+            rhythm("git.commit", defaults.commit()),
+            Field.whole("git.commit_idle_minutes", defaults.commitIdleMinutes()),
+            Field.text("git.commit_message", defaults.commitMessage())),
+        Block.of(
+            "exchange",
+            rhythm("git.sync", defaults.sync()),
+            Field.whole("git.fetch_minutes", defaults.fetchMinutes()),
+            Field.whole("git.quit_seconds", defaults.quitSeconds())),
+        Block.of(
             "steps",
             Field.flag("git.pull", defaults.pull()),
-            Field.flag("git.push", defaults.push()),
-            Field.text("git.commit_message", defaults.commitMessage())));
+            Field.flag("git.push", defaults.push())),
+        Block.of(
+            "program",
+            Part.fields(
+                Field.text("git.executable", defaults.executable()),
+                Field.choice(
+                    "git.environment",
+                    "git-environment",
+                    GitPreferences.Environment.values(),
+                    defaults.environment())),
+            Part.other(
+                context -> new ConnectionSection(context.connection(), context.messages()))));
+  }
+
+  private static Field rhythm(String id, GitPreferences.Rhythm fallback) {
+    return Field.choice(id, "git-rhythm", GitPreferences.Rhythm.values(), fallback);
+  }
+
+  private static Page history() {
+    var defaults = NONE.history();
+    return Page.of(
+        Category.SYNC,
+        "sync/history",
+        Block.of(
+            "note",
+            Field.flag("history.backups", defaults.backups()),
+            Field.choice(
+                "history.compare",
+                "history-compare",
+                HistoryPreferences.Compare.values(),
+                defaults.compare())),
+        Block.of(
+            "limits",
+            Field.whole("history.entry_versions", defaults.entryVersions()),
+            Field.whole("history.search_results", defaults.searchResults())));
   }
 
   private static Page calendarExport() {

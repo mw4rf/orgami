@@ -361,9 +361,22 @@ view = "Plants"
 [git]
 enabled = true
 repository = "~/garden"
+executable = "~/tools/git"
+environment = "inherit"
+commit = "manual"
+commit_idle_minutes = 12
+sync = "manual"
+fetch_minutes = 0
+quit_seconds = 3
 pull = false
 push = false
-commit_message = "watered {count} on {yyyy}-{MM}-{dd} {HH}:{mm} at {host}"
+commit_message = "{summary}: watered {count} on {yyyy}-{MM}-{dd} {HH}:{mm} at {host}"
+
+[history]
+backups = false
+compare = "now"
+entry_versions = 60
+search_results = 25
 
 [ical]
 enabled = true

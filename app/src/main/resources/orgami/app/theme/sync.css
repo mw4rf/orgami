@@ -86,3 +86,13 @@
     -fx-font-size: 0.846em;
     -fx-text-fill: -og-text-secondary;
 }
+
+/* ---- A repository made here ---------------------------------------------------------------- */
+
+.new-repository {
+    -fx-pref-width: 480px;
+}
+
+.new-repository-texts {
+    -fx-spacing: 8px;
+}

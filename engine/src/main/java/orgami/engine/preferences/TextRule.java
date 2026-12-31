@@ -66,6 +66,13 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
           Kind.LOCAL_PATH,
           text -> !text.isBlank() && !text.matches("(?is)\\s*[a-z][a-z0-9+.-]*://.*"));
 
+  /**
+   * The whole path of a program, on any system as the file may be shared, or nothing. Only that it
+   * is no name and no folder is seen here, not whether the program is there.
+   */
+  static final TextRule EXECUTABLE =
+      matching(Kind.ABSOLUTE_PATH, "|(~?/|[A-Za-z]:[/\\\\])([^\\x00]*[^\\x00/\\\\])");
+
   static final TextRule EXTENSION = new TextRule(Kind.EXTENSION, AttachPreferences::isExtension);
 
   static final TextRule LEAD_TIME = matching(Kind.LEAD_TIME, "[1-9][0-9]{0,3}(min|h|d|w)");

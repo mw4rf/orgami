@@ -61,8 +61,12 @@ final class ApplyReport {
 
   /** Starts the part of one file. */
   void file(Change change) {
-    line(change.operation().name());
-    field("file", shown(change.place().path()));
+    file(change.operation().name(), change.place().path());
+  }
+
+  void file(String operation, Path path) {
+    line(operation);
+    field("file", shown(path));
   }
 
   /** Prints the files whose links need the new path of another one. */
@@ -172,7 +176,7 @@ final class ApplyReport {
   }
 
   /** Prints what a dry run found. Returns whether the change would be written. */
-  boolean preview(Preview preview, Watched watched, boolean despiteLock) {
+  boolean preview(Preview preview, Watch watched, boolean despiteLock) {
     switch (preview) {
       case Preview.NoChange _ -> outcome("no change");
       case Preview.Refused(List<Refusal> reasons) -> refused(reasons, watched);
@@ -199,7 +203,7 @@ final class ApplyReport {
   }
 
   /** Prints how a write ended. */
-  void result(WriteResult result, Watched watched) {
+  void result(WriteResult result, Watch watched) {
     switch (result) {
       case WriteResult.Written written -> {
         outcome("written");
@@ -228,7 +232,7 @@ final class ApplyReport {
     refused(reasons, Optional.empty());
   }
 
-  private void refused(List<Refusal> reasons, Watched watched) {
+  private void refused(List<Refusal> reasons, Watch watched) {
     refused(reasons, watched.last());
   }
 
@@ -310,7 +314,7 @@ final class ApplyReport {
   /**
    * @param written the file as it was read again; without it, the hash is that of the planned text
    */
-  private void change(Watched watched, Optional<FileSnapshot> written) {
+  private void change(Watch watched, Optional<FileSnapshot> written) {
     Watched.Answer answer = watched.last().orElseThrow();
     if (!(answer.outcome() instanceof Outcome.Planned(EditPlan plan))) {
       throw new IllegalStateException("a change without a plan");

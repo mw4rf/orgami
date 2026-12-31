@@ -3,6 +3,7 @@ package orgami.engine.sync;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.regex.Pattern;
+import orgami.engine.git.GitProcess;
 
 /**
  * What a failed git means, where its exit code does not tell: git has no other codes than 1 and 128
@@ -36,18 +37,9 @@ final class GitMessages {
               SyncFailure.LOCAL_CHANGES_IN_THE_WAY,
               List.of(
                   "would be overwritten by",
-                  "cannot pull with rebase:",
-                  "Please commit or stash them")),
-          new Meaning(
-              SyncFailure.DIVERGED,
-              List.of(
-                  "Need to specify how to reconcile divergent branches",
-                  "Not possible to fast-forward")),
-          new Meaning(
-              SyncFailure.NO_UPSTREAM,
-              List.of(
-                  "no such ref was fetched",
-                  "There is no tracking information for the current branch")),
+                  "would lose untracked files",
+                  "Please commit your changes or stash them")),
+          new Meaning(SyncFailure.NO_UPSTREAM, List.of("no upstream configured for branch")),
           new Meaning(
               SyncFailure.IDENTITY_MISSING,
               List.of(

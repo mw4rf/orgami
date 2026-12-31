@@ -278,6 +278,7 @@ class DatesTest {
             known.notifications(),
             known.menuBar(),
             known.git(),
+            known.history(),
             known.ical(),
             known.report(),
             known.calendar(),

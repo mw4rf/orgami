@@ -330,6 +330,24 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   at any step leaves the folder as it was. The resolved text of an Org file is made of
   slices of the three versions and passes the gate's checks of content before it becomes
   an object. Reading a history takes no lock and changes neither a file nor the index.
+- **The files of a merge (M15-T11).** In the directory of git orgami has two files of its
+  own, `orgami-merge-index` and `orgami-merge-target`, written by git alone and deleted
+  by `store.GitMergeIndex` alone, with their locks: no other file of that directory is
+  deleted (the lock of the index on Windows apart, §10). The second is there from before
+  a merge moves the files until they are all in place: found at a later time, it tells
+  that a merge was cut short, and no file that the merge left in part is committed.
+- **The questions of ssh (M15-T03).** A run of git that may ask gets a socket of its own
+  in `<data>/ask/` (a folder for the user alone, the socket too) and a random word of 256
+  bits in its environment; `store.QuestionFiles` is the only writer there and never
+  writes an Org file. A question without the word is refused and counted. The words of
+  the question and the answer are in no log and no file; the answer is given once and
+  cleared. A user who has an `SSH_ASKPASS` or a `GIT_ASKPASS` keeps it: orgami offers
+  nothing. Known: JavaFX may keep copies of what is typed in a field; the time taken to
+  answer counts in the limit of the run of git, which then ends as a run without answer.
+- **A repository made here (M15-T23).** Only where no repository is found, looked for
+  again just before `git init`; then one commit of the files of the workspace, named one
+  by one (never all that is there). orgami sets no configuration and no remote. Checking
+  the connection runs reading commands only and changes neither a file nor the index.
   orgami gives git only the commands of a closed list (`M15.md`, `GitCommandsTest`): none
   throws work away or rewrites history. The text of a version is file text: in memory
   only, never logged, never in a file of orgami's.
@@ -399,9 +417,19 @@ having been copied (M4-T12, rule of the test package's `README.md`).
 - **Restoring from a version of git** (DEC-050, M15-T07) follows the same rules as
   restoring a backup: `restore-version` (the whole file), `restore-entry` (one entry: a
   splice) and `restore-file` (a deleted note, made again as a new file is made) pass the
-  gate and the policy, make their backup and their record, and can be undone; each is made
-  against the file as it was compared, refused during a synchronisation and rehearsed
-  under a dry run. orgami never asks git to change a working file for a restore.
+  gate and the policy and make their record; each is made against the file as it was
+  compared, refused during a synchronisation and rehearsed under a dry run. orgami never
+  asks git to change a working file for a restore. `restore-version` and `restore-entry`
+  make their backup and can be undone. `restore-file` is a creation: like any new note it
+  has no backup to make and no undo (the note is put in the trash to take it back); its
+  folder must still be there, and its name must be free, also of a name that differs only
+  by its letter case or by how an accent is written. A file holds the version byte for
+  byte or is not written: no final newline is added, so a deleted note whose last line
+  has no end, or that is empty, is refused with its reason. Archive files stay read-only
+  for these three (DEC-029). In the journal a remade note is named
+  `restore-deleted-file`, since `restore-file` there is what takes a file out of the
+  trash. `restore-entry` sees one file: the caller checks that an `ID` that comes back is
+  nowhere else in the workspace.
 - The write that a backup was made for is named from the journal, by file, content and
   time; the time is needed, as two writes may start from the same content. A backup without
   a record is listed without a name.

@@ -104,7 +104,7 @@ final class FuzzedFiles {
     return new Input(preferences, random.nextInt(4) == 0 ? text : damaged(random, text));
   }
 
-  private static String damaged(Random random, String text) {
+  static String damaged(Random random, String text) {
     // The terminators stay with their lines.
     List<String> lines = new ArrayList<>(Arrays.asList(text.split("(?<=\n)")));
     String ending = text.contains("\r\n") ? "\r\n" : "\n";

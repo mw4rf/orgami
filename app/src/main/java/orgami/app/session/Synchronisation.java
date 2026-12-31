@@ -5,11 +5,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -92,6 +95,46 @@ final class Synchronisation {
             });
   }
 
+  /**
+   * Has something else of git done as a synchronisation is: alone, on a thread of its own and with
+   * the writes held.
+   *
+   * @param done receives the result once the files are read again; nothing if the work failed
+   * @return false if a synchronisation runs; nothing is done then
+   */
+  <T> boolean instead(Function<SyncListener, T> work, Consumer<Optional<T>> done) {
+    if (isRunning()) {
+      return false;
+    }
+    publish(latest.at(SyncStep.COMMIT));
+    CompletableFuture<Void> end = new CompletableFuture<>();
+    over = end;
+    thread =
+        Thread.ofPlatform()
+            .daemon()
+            .name("orgami-sync")
+            .start(() -> {
+              Optional<T> result = Optional.empty();
+              try {
+                result = Optional.of(work.apply(new Steps()));
+              } catch (RuntimeException | Error e) {
+                // Its message may have names of files.
+                LOG.error("The work of git failed: {0}", LogValue.type(e));
+              } finally {
+                Optional<T> given = result;
+                host.post(() ->
+                    host.resume()
+                        .whenComplete((_, _) ->
+                            host.post(() -> {
+                              publish(latest.idle());
+                              done.accept(given);
+                            })));
+                end.complete(null);
+              }
+            });
+    return true;
+  }
+
   /** Records one that cannot be started. */
   void refuse(SyncRecord.Reason reason) {
     if (!isRunning()) {
@@ -163,7 +206,8 @@ final class Synchronisation {
 
     private void end() {
       if (current != null) {
-        durations.put(current, Duration.ofNanos(System.nanoTime() - since));
+        // A step comes again when somebody else has pushed in between.
+        durations.merge(current, Duration.ofNanos(System.nanoTime() - since), Duration::plus);
         current = null;
       }
     }

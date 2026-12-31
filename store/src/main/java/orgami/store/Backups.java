@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,8 @@ import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Utf8;
 import orgami.orgcore.tree.Document;
 import orgami.store.JournalRecord.Begin;
+import orgami.store.JournalRecord.PairMember;
+import orgami.store.JournalRecord.Relocation;
 import orgami.store.Operation.Outcome;
 import orgami.store.WriteCoordinator.RestoreRefusals;
 
@@ -31,36 +34,104 @@ final class Backups {
   }
 
   /**
+   * A backup and the writes around it.
+   *
+   * @param madeFor the write that came after it; empty if the journal has it no longer
+   * @param madeBy the write that gave the file this content; empty if none on record did
+   */
+  private record Place(Backup backup, Optional<Begin> madeFor, Optional<Begin> madeBy) {
+    StoredBackup stored() {
+      return new StoredBackup(
+          backup.location(), backup.time(), backup.fingerprint(), madeFor.map(Begin::operation));
+    }
+  }
+
+  /**
    * Lists the backups of a file, the newest first.
    *
    * @param real the file with symbolic links resolved
    */
   List<StoredBackup> list(Path real) throws FileOpsException {
+    return places(real).stream().map(Place::stored).toList();
+  }
+
+  /**
+   * Lists what a file has held, the newest first, with the write that gave it each content. The
+   * empty content that a creation starts with is not there: the file did not hold it.
+   *
+   * @param real the file with symbolic links resolved
+   */
+  List<KeptBackup> kept(Path real) throws FileOpsException {
+    return places(real).stream()
+        .filter(place -> place.madeFor().filter(Begin::creation).isEmpty())
+        .map(place -> new KeptBackup(place.stored(), place.madeBy().map(Backups::withoutText)))
+        .toList();
+  }
+
+  private List<Place> places(Path real) throws FileOpsException {
     List<Backup> backups = vault.list(real);
-    List<Begin> writes =
+    if (backups.isEmpty()) {
+      return List.of();
+    }
+    List<Journal.Transaction> writes =
         journal.read().transactions().stream()
-            .map(Journal.Transaction::begin)
-            .filter(begin ->
-                begin.file().equals(real)
-                    || begin.relocation().filter(where -> where.to().equals(real)).isPresent())
+            .filter(one -> {
+              Begin begin = one.begin();
+              return begin.file().equals(real)
+                  || begin.relocation().filter(where -> where.to().equals(real)).isPresent();
+            })
             .toList();
-    List<StoredBackup> found = new ArrayList<>();
+    List<Place> found = new ArrayList<>();
     // Both in order: each write made its backup and then its record, before the next one began.
     int later = writes.size();
     for (Backup backup : backups.reversed()) {
       int write = later - 1;
-      while (write >= 0 && !isMadeFor(backup, writes.get(write))) {
+      while (write >= 0 && !isMadeFor(backup, writes.get(write).begin())) {
         write--;
       }
-      Optional<String> operation = Optional.empty();
+      Optional<Begin> madeFor = Optional.empty();
+      List<Journal.Transaction> before;
       if (write >= 0) {
-        operation = Optional.of(writes.get(write).operation());
+        madeFor = Optional.of(writes.get(write).begin());
         later = write;
+        before = writes.subList(0, write);
+      } else {
+        before =
+            writes.subList(0, later).stream()
+                .filter(one -> !one.begin().time().isAfter(backup.time()))
+                .toList();
       }
-      found.add(
-          new StoredBackup(backup.location(), backup.time(), backup.fingerprint(), operation));
+      found.add(new Place(backup, madeFor, maker(backup, before)));
     }
     return List.copyOf(found);
+  }
+
+  /**
+   * The write that gave a file the content of a backup: the last one before it, if it left this
+   * content. Another program has changed the file since if it did not. A file that only got another
+   * place has its content from before.
+   */
+  private static Optional<Begin> maker(Backup backup, List<Journal.Transaction> before) {
+    Optional<Begin> maker = Optional.empty();
+    for (Journal.Transaction one : before.reversed()) {
+      if (!isMade(one)) {
+        continue;
+      }
+      Begin begin = one.begin();
+      if (!begin.after().equals(backup.fingerprint())) {
+        break;
+      }
+      maker = Optional.of(begin);
+      if (begin.relocation().isEmpty()) {
+        break;
+      }
+    }
+    return maker;
+  }
+
+  /** Whether the file was replaced, or may have been without a confirmation. */
+  private static boolean isMade(Journal.Transaction one) {
+    return one.committed() || one.completion().isEmpty() && one.unconfirmed();
   }
 
   /**
@@ -79,7 +150,7 @@ final class Backups {
    * @param seen what the file must hold; empty for whatever it holds
    */
   Outcome restore(Operation.Base base, Path real, StoredBackup wanted, Optional<Fingerprint> seen) {
-    if (seen.isPresent() && !base.text().fingerprint().equals(seen)) {
+    if (hasChanged(base, seen)) {
       return new Outcome.Refused(RestoreRefusals.CHANGED_SINCE);
     }
     byte[] content;
@@ -97,8 +168,22 @@ final class Backups {
     } catch (FileOpsException e) {
       return new Outcome.Refused(RestoreRefusals.BACKUP_UNREADABLE);
     }
+    return replacement(base, content, RestoreRefusals.BACKUP_UNREADABLE);
+  }
+
+  /** Whether the file is not the one that it was when it was compared. */
+  static boolean hasChanged(Operation.Base base, Optional<Fingerprint> seen) {
+    return seen.isPresent() && !base.text().fingerprint().equals(seen);
+  }
+
+  /**
+   * Plans the change that gives a whole file another content, wherever that comes from.
+   *
+   * @param unreadable the key of the refusal if the content is no text
+   */
+  static Outcome replacement(Operation.Base base, byte[] content, String unreadable) {
     if (!(Utf8.decode(content) instanceof Utf8.Decoded.Valid(SourceText source))) {
-      return new Outcome.Refused(RestoreRefusals.BACKUP_UNREADABLE);
+      return new Outcome.Refused(unreadable);
     }
     SourceText now = base.text().source();
     if (source.equals(now)) {
@@ -151,6 +236,28 @@ final class Backups {
             begin.after(),
             begin.creation(),
             contentAfter(begin).flatMap(after -> diff(begin, after))));
+  }
+
+  /**
+   * Lists the writes that began at an instant or after it, in their order. One that was not
+   * confirmed is among them, since its file may have been replaced.
+   */
+  List<JournaledWrite> writesSince(Instant since) throws FileOpsException {
+    return journal.readBackTo(since).transactions().stream()
+        .filter(Backups::isMade)
+        .map(Journal.Transaction::begin)
+        .filter(begin -> !begin.time().isBefore(since))
+        .map(Backups::withoutText)
+        .toList();
+  }
+
+  private static JournaledWrite withoutText(Begin begin) {
+    return new JournaledWrite(
+        begin.operation(),
+        begin.file(),
+        begin.relocation().map(Relocation::to).filter(to -> !to.equals(begin.file())),
+        begin.time(),
+        begin.pair().map(PairMember::pair));
   }
 
   /** Nobody keeps the content after a write as such: the file may have it, or the next backup. */

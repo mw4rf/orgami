@@ -185,6 +185,11 @@ final class Journal {
     return journal;
   }
 
+  /** The journal for {@link #read()} and {@link #readBackTo} only: nothing is created. */
+  static Journal toRead(SafetyDirectory directory, InstantSource clock) {
+    return new Journal(directory, clock, SEGMENT_LIMIT);
+  }
+
   /** The transactions without completion, in the order they started. */
   List<Begin> unfinished() {
     return List.copyOf(unfinished.values());
@@ -205,12 +210,32 @@ final class Journal {
 
   /** Reads the whole journal again. */
   History read() throws FileOpsException {
+    return read(segments());
+  }
+
+  /**
+   * Reads the newest segments, back to the first one that begins before an instant: they have every
+   * transaction that started from then on, with its completion, and may have older ones.
+   */
+  History readBackTo(Instant since) throws FileOpsException {
+    List<Path> segments = segments();
+    int first = segments.size();
+    boolean older = false;
+    while (first > 0 && !older) {
+      first--;
+      List<JournalRecord> records = JournalFormat.decode(ops.read(segments.get(first))).records();
+      older = !records.isEmpty() && records.getFirst().time().isBefore(since);
+    }
+    return read(segments.subList(first, segments.size()));
+  }
+
+  private History read(List<Path> segments) throws FileOpsException {
     SequencedMap<UUID, Begin> begins = new LinkedHashMap<>();
     Map<UUID, JournalRecord> completions = new LinkedHashMap<>();
     List<Damage> unreadable = new ArrayList<>();
     Set<UUID> unconfirmed = new HashSet<>();
     Set<UUID> settledPairs = new HashSet<>();
-    for (Path path : segments()) {
+    for (Path path : segments) {
       byte[] bytes = ops.read(path);
       JournalFormat.Segment content = JournalFormat.decode(bytes);
       for (JournalRecord entry : content.records()) {

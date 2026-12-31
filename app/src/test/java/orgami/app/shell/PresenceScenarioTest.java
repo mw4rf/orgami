@@ -137,7 +137,6 @@ class PresenceScenarioTest {
         files
             .read(files.preferencesFile())
             .replaceFirst("\\[ical]\nenabled = false", "[ical]\nenabled = true"));
-    repositories.git(files.root(), "config", "pull.rebase", "false");
     repositories.git(files.root(), "add", ".");
     repositories.git(files.root(), "commit", "--quiet", "-m", "sample");
     repositories.git(files.root(), "push", "--quiet");
@@ -339,7 +338,13 @@ class PresenceScenarioTest {
     awaitFile(shared, SHARED_THERE);
     String name = WrittenPath.of(files.root().relativize(file));
     assertTrue((repositories.pushed(name) + "\n").equals(clocked), "pushed");
-    assertEquals(List.of(name), repositories.lastCommit().stream().filter(name::equals).toList());
+    // The merge of both follows the commit that was made here.
+    List<String> committed =
+        repositories
+            .git(repositories.remote, "show", "--pretty=format:", "--name-only", "main^1")
+            .lines()
+            .toList();
+    assertTrue(committed.contains(name));
 
     // Both sides change the same line.
     repositories.git(repositories.there, "pull", "--quiet");
@@ -353,22 +358,20 @@ class PresenceScenarioTest {
     awaitFile(file, reopened);
     repositories.git(files.root(), "commit", "--quiet", "-a", "-m", "by hand");
     SyncResult conflict = synchronise();
-    assertEquals(SyncFailure.CONFLICT, conflict.failure().orElseThrow().reason());
+    assertEquals(SyncFailure.NEEDS_CHOICE, conflict.failure().orElseThrow().reason());
     assertEquals(1, conflict.conflictedFiles().size());
     assertTrue(conflict.conflictedFiles().contains(file));
     assertTrue(
         node(SyncIndicator.class)
             .text()
-            .startsWith("Not synchronised: both sides changed the same lines"));
+            .startsWith("Not synchronised: both sides changed the same notes"));
     assertTrue(
         fx(() ->
             at.window.banners().banners().stream()
                 .anyMatch(banner ->
                     banner.tone() == Banner.Tone.REFUSAL
-                        && banner.text().contains("orgami never resolves a conflict"))));
-    // The user settles it with Git: here, by keeping what was there.
-    repositories.git(files.root(), "merge", "--abort");
-    at.session.refresh();
+                        && banner.text().contains("Your files are as they were"))));
+    // Nothing was touched.
     awaitFile(file, reopened);
 
     // The calendar, for other programs.

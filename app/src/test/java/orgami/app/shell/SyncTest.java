@@ -7,16 +7,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.lang.System.Logger.Level;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -45,6 +48,8 @@ import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,6 +63,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.NoteSheet;
 import orgami.app.controls.SyncIndicator;
+import orgami.app.history.GitQuestionSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
@@ -83,20 +89,34 @@ import orgami.app.write.Part;
 import orgami.app.write.PartsOutcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.StructureChanges;
+import orgami.engine.git.GitEnvironment;
+import orgami.engine.git.ProcessStarter;
+import orgami.engine.git.Questions;
+import orgami.engine.git.Questions.Kind;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NewEntry;
+import orgami.engine.operations.RestoreEntry;
 import orgami.engine.operations.SetTitle;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.sync.GitSync;
-import orgami.engine.sync.ProcessStarter;
 import orgami.engine.sync.StepResult;
 import orgami.engine.sync.SyncFailure;
 import orgami.engine.sync.SyncResult;
 import orgami.engine.sync.SyncStep;
+import orgami.engine.write.OperationRequests;
 import orgami.engine.write.OperationRequests.Pair;
+import orgami.orgcore.parser.OrgParser;
+import orgami.orgcore.parser.SyntaxSettings;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.tree.Document;
+import orgami.store.Fingerprint;
 import orgami.store.GitIndexLock;
+import orgami.store.Log;
+import orgami.store.VersionRequests;
 import orgami.store.WritePolicy;
+import orgami.store.WriteRequest;
 
 /** Synchronisations asked for in the window, with the real git on temporary repositories. */
 @ExtendWith(HeadlessFx.class)
@@ -323,6 +343,130 @@ class SyncTest {
     assertTrue(texts.contains(messages.text("sync.log.lock.removed")));
   }
 
+  // --- What ssh asks ------------------------------------------------------------
+
+  /** Reaches the remote by a script that asks for a passphrase and about the host, as ssh does. */
+  private void askLikeSsh(String passphrase) throws IOException {
+    Path expected = Files.writeString(directory.resolve("expected"), passphrase);
+    Path ssh = directory.resolve("ssh");
+    Files.writeString(
+        ssh,
+        """
+        #!/bin/sh
+        answer=$("$SSH_ASKPASS" "Enter passphrase for key 'k': ") || exit 255
+        [ "$answer" = "$(cat '%s')" ] || exit 255
+        answer=$("$SSH_ASKPASS" "Continue connecting (yes/no/[fingerprint])? ") || exit 255
+        [ "$answer" = yes ] || exit 255
+        for command; do :; done
+        exec sh -c "$command"
+        """
+            .formatted(expected));
+    assertTrue(ssh.toFile().setExecutable(true));
+    repositories.git(repositories.here, "config", "core.sshCommand", "'" + ssh + "'");
+    repositories.git(repositories.here, "config", "ssh.variant", "ssh");
+    repositories.git(
+        repositories.here,
+        "remote",
+        "set-url",
+        "origin",
+        "git@example.invalid:" + repositories.remote);
+  }
+
+  private void awaitQuestion(Kind kind) {
+    HeadlessFx.waitUntil(
+        "question " + kind,
+        () ->
+            all(scene.getRoot())
+                .filter(GitQuestionSheet.class::isInstance)
+                .map(GitQuestionSheet.class::cast)
+                .anyMatch(sheet -> sheet.field().isPresent() == (kind == Kind.SECRET)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** The pull and the push each ask both questions. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void whatSshAsksIsAnsweredInTheWindow() throws IOException {
+    String marker = "marker6f1d0c";
+    // Short, as the path of a socket has to be.
+    Path data = Files.createTempDirectory(Path.of("/tmp"), "orgami");
+    List<String> logged = new CopyOnWriteArrayList<>();
+    Log.sendTo(Optional.of(sink(logged)));
+    try {
+      askLikeSsh(marker);
+      files.git =
+          new GitSync(
+              repositories.starter(),
+              new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)),
+              GitEnvironment.inherited().with(new Questions(data)));
+      open(GIT);
+      files.edit(file, "First", "Changed here");
+      files.refresh(session, file);
+      int before = sync().records().size();
+
+      run(CommandId.SYNC);
+      for (int i = 0; i < 2; i++) {
+        awaitQuestion(Kind.SECRET);
+        HeadlessFx.run(() -> {
+          GitQuestionSheet sheet =
+              (GitQuestionSheet)
+                  all(scene.getRoot())
+                      .filter(GitQuestionSheet.class::isInstance)
+                      .findFirst()
+                      .orElseThrow();
+          sheet.field().orElseThrow().setText(marker);
+        });
+        HeadlessFx.type(KeyCode.ENTER);
+        awaitQuestion(Kind.CONFIRM);
+        HeadlessFx.click(
+            scene,
+            () ->
+                all(scene.getRoot())
+                    .filter(node ->
+                        node instanceof Button button
+                            && button.getText().equals(messages.text("git.question.give.confirm")))
+                    .findFirst()
+                    .orElseThrow());
+      }
+
+      assertTrue(result(awaitEnd(before)).failure().isEmpty());
+      assertTrue(repositories.pushed("a.org").contains("Changed here"));
+      assertTrue(node(GitQuestionSheet.class).isEmpty());
+      assertFalse(log().contains(marker));
+      assertTrue(logged.stream().noneMatch(line -> line.contains(marker)));
+      Files.delete(directory.resolve("expected"));
+      for (Path root : List.of(directory, data)) {
+        try (Stream<Path> found = Files.walk(root)) {
+          for (Path one : found.filter(Files::isRegularFile).toList()) {
+            String content = new String(Files.readAllBytes(one), StandardCharsets.ISO_8859_1);
+            assertFalse(content.contains(marker), "in a file");
+          }
+        }
+      }
+    } finally {
+      Log.sendTo(Optional.empty());
+      try (Stream<Path> found = Files.walk(data)) {
+        for (Path one : found.sorted(Comparator.reverseOrder()).toList()) {
+          Files.delete(one);
+        }
+      }
+    }
+  }
+
+  private static Log.Sink sink(List<String> lines) {
+    return new Log.Sink() {
+      @Override
+      public void accept(Level level, String source, String message) {
+        lines.add(message);
+      }
+
+      @Override
+      public CompletableFuture<List<String>> tail(int count) {
+        return CompletableFuture.completedFuture(List.of());
+      }
+    };
+  }
+
   private void closeLog() {
     HeadlessFx.type(KeyCode.ESCAPE);
     assertTrue(node(SyncLogSheet.class).isEmpty());
@@ -475,7 +619,7 @@ class SyncTest {
 
   /** The session looks for changes only when it is asked to: the run itself has to. */
   @Test
-  void whatThePullChangesIsShownAndTheSelectionStays() {
+  void whatTheMergeChangesIsShownAndTheSelectionStays() {
     open(GIT);
     select("Second");
     repositories.pushFromThere("a.org", "* TODO New one\n" + TEXT);
@@ -497,45 +641,74 @@ class SyncTest {
   }
 
   @Test
-  void aConflictStopsItAndIsExplained() {
+  void aConflictTouchesNothingAndIsExplained() {
     open(GIT);
-    repositories.git(files.root(), "config", "pull.rebase", "false");
     repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
     files.edit(file, "First", "Ours");
-    repositories.git(files.root(), "commit", "--quiet", "-a", "-m", "by hand");
+    String text = files.read(file);
 
     SyncRecord record = synchronise();
 
-    assertFailed(SyncStep.PULL, SyncFailure.CONFLICT, record);
+    assertFailed(SyncStep.REHEARSE, SyncFailure.NEEDS_CHOICE, record);
     assertEquals(List.of(file), result(record).conflictedFiles());
     assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("push")));
-    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("commit")));
-    String text = files.read(file);
-    assertTrue(text.contains("<<<<<<<") && text.contains("Ours") && text.contains("Theirs"));
-    assertEquals("Not synchronised: both sides changed the same lines · 9:30", status());
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("merge")));
+    assertEquals(text, files.read(file));
+    assertEquals("Not synchronised: both sides changed the same notes · 9:30", status());
     Banner banner = refusal().orElseThrow();
-    assertTrue(banner.text().contains("orgami never resolves a conflict"));
+    assertTrue(banner.text().contains("Your files are as they were"));
     String log = log();
     assertTrue(log.contains(file.toString()), log);
-    assertTrue(log.contains("git merge --abort"), log);
     assertFalse(log.contains("Ours") || log.contains("Theirs"), log);
     closeLog();
 
-    // Again: it stops before the pull, and still changes nothing.
-    repositories.commands.clear();
-    assertFailed(SyncStep.STATUS, SyncFailure.CONFLICT, synchronise());
-    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("pull")));
-    assertEquals(text, files.read(file));
+    // A write passes again: nothing waits for an end by hand.
+    select("Second");
+    run(CommandId.MARK_DONE);
+    HeadlessFx.waitUntil("written", () -> files.read(file).contains("* DONE Second"));
+  }
+
+  @Test
+  void aConflictThatWasMadeByHandIsExplained() {
+    open(GIT);
+    files.write(".git/MERGE_HEAD", "");
+    assertFailed(SyncStep.STATUS, SyncFailure.UNFINISHED_OPERATION, synchronise());
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("fetch")));
   }
 
   @Test
   void localChangesInTheWayAreExplained() {
     open(GIT);
+    repositories.pushFromThere("readme.txt", "theirs\n");
+    files.write("readme.txt", "ours\n");
+    Path readme = files.root().resolve("readme.txt");
+
+    SyncRecord record = synchronise();
+
+    assertFailed(SyncStep.MERGE, SyncFailure.LOCAL_CHANGES_IN_THE_WAY, record);
+    assertEquals(List.of(readme), result(record).blockingFiles());
+    assertTrue(refusal().orElseThrow().text().contains("orgami does not commit them"));
+    assertTrue(log().contains(readme.toString()));
+    assertEquals("ours\n", files.read(readme));
+  }
+
+  /** The other rule for the locks of Emacs lets the merge be made. */
+  @ParameterizedTest
+  @ValueSource(strings = {"refuse", "warn"})
+  void aFileThatEmacsHoldsMakesTheMergeWait(String rule) {
+    open(GIT + "[emacs]\nlock_files = \"" + rule + "\"\n");
+    files.write(".#a.org", "ann@elsewhere.7:1");
     repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
-    files.edit(file, "First", "Ours");
-    assertFailed(SyncStep.PULL, SyncFailure.LOCAL_CHANGES_IN_THE_WAY, synchronise());
-    assertTrue(refusal().orElseThrow().text().contains("orgami pulls before it commits"));
-    assertTrue(files.read(file).contains("Ours"));
+
+    SyncRecord record = synchronise();
+
+    if (rule.equals("refuse")) {
+      assertFailed(SyncStep.MERGE, SyncFailure.HELD_BY_ANOTHER_PROGRAM, record);
+      assertEquals(List.of(file), result(record).blockingFiles());
+      assertEquals(TEXT, files.read(file));
+    } else {
+      assertTrue(record.isGood());
+    }
   }
 
   // --- Writes while it runs ----------------------------------------------------
@@ -592,6 +765,17 @@ class SyncTest {
     // It writes nothing, and the sheet of the capture stays usable.
     Capture.Ready ready = rehearsal.ready().orElseThrow();
     assertHeld(ask(done -> writer.write(ready, done)));
+    byte[] version = "* Before\n".getBytes(StandardCharsets.UTF_8);
+    Fingerprint compared = Fingerprint.of(files.read(file).getBytes(StandardCharsets.UTF_8));
+    Document then = OrgParser.parse(SourceText.of("* Before\n"), SyntaxSettings.DEFAULTS);
+    for (WriteRequest request :
+        List.of(
+            VersionRequests.wholeFile(file, version, compared),
+            VersionRequests.deletedFile(file.resolveSibling("deleted.org"), version),
+            new OperationRequests(Preferences.DEFAULTS, Clock.systemUTC())
+                .onFile(new RestoreEntry(then, 0, then), file))) {
+      assertHeld(ask(done -> writer.restore(request.file(), request, done)));
+    }
     PairOutcome pair =
         ask(done ->
             writer.submitPair(
@@ -992,7 +1176,7 @@ class SyncTest {
     ProcessStarter starter = repositories.starter();
     use(builder -> {
       // From here on, only the reading after git needs the loader.
-      closed.compareAndSet(false, builder.command().contains("pull"));
+      closed.compareAndSet(false, builder.command().contains("fetch"));
       return starter.start(builder);
     });
     open(GIT);
@@ -1109,11 +1293,11 @@ class SyncTest {
           "origin",
           "http://127.0.0.1:" + server.getLocalPort() + "/x");
       long start = System.nanoTime();
-      assertFailed(SyncStep.PULL, SyncFailure.AUTHENTICATION, synchronise());
+      assertFailed(SyncStep.FETCH, SyncFailure.AUTHENTICATION, synchronise());
       // Not the limit of a step.
       assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 40);
     }
-    assertTrue(refusal().orElseThrow().text().startsWith("orgami never asks for a password"));
+    assertTrue(refusal().orElseThrow().text().startsWith("orgami shows the questions of ssh"));
   }
 
   private static void askForPassword(ServerSocket server) {
@@ -1138,7 +1322,7 @@ class SyncTest {
   void noCredentialOfAnAddressIsShown() {
     ProcessStarter starter = repositories.starter();
     use(builder -> {
-      if (builder.command().contains("pull")) {
+      if (builder.command().contains("fetch")) {
         // By the shell that git brings along: Windows has none of its own.
         builder.command(
             "git",
@@ -1150,7 +1334,7 @@ class SyncTest {
       return starter.start(builder);
     });
     open(GIT);
-    assertFailed(SyncStep.PULL, SyncFailure.REMOTE_UNREACHABLE, synchronise());
+    assertFailed(SyncStep.FETCH, SyncFailure.REMOTE_UNREACHABLE, synchronise());
     String log = log();
     assertTrue(log.contains("example.invalid/x"), log);
     assertFalse(log.contains("hunter2") || log.contains("me:"), log);
@@ -1189,7 +1373,6 @@ class SyncTest {
     assertTrue(awaitEnd(0).isGood());
     Snapshots.save(name + "done", scene.lookup(".status-bar"));
 
-    repositories.git(files.root(), "config", "pull.rebase", "false");
     repositories.git(repositories.there, "pull", "--quiet");
     repositories.pushFromThere("a.org", TEXT.replace("First", "Theirs"));
     files.edit(file, "Edited", "Ours");

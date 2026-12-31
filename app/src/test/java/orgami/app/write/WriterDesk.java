@@ -15,10 +15,12 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 import orgami.app.testing.HeadlessFx;
 import orgami.engine.index.FileOutline;
+import orgami.engine.operations.RestoreEntry;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.write.OperationRequests;
+import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.Document;
 import orgami.store.FaultyDrive;
 import orgami.store.FileSnapshot;
@@ -29,6 +31,7 @@ import orgami.store.Workspace;
 import orgami.store.WorkspaceSnapshot;
 import orgami.store.WriteCoordinator;
 import orgami.store.WritePolicy;
+import orgami.store.WriteRequest;
 
 /**
  * A {@link Writer} on a {@link FaultyDrive}. The test thread is that of the session, which follows
@@ -196,6 +199,15 @@ final class WriterDesk {
               .orElseThrow());
     }
     return entries;
+  }
+
+  /** Makes the request that brings an entry of a version of a file back. */
+  WriteRequest restoring(String name, String version, int entry) {
+    Path file = FaultyDrive.ORG.resolve(name);
+    Document now = ((OrgText) current(file).content()).document();
+    Document then = new SettingsReader(preferences).read(file, SourceText.of(version)).document();
+    return new OperationRequests(preferences, CLOCK)
+        .onFile(new RestoreEntry(then, entry, now), file);
   }
 
   private FileOutline outline(FileSnapshot file) {

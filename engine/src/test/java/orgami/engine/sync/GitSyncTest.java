@@ -25,10 +25,10 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import orgami.engine.git.ProcessStarter;
 import orgami.engine.index.WrittenPath;
 import orgami.store.GitIndexLock;
 import orgami.store.WorkspaceSettings;
@@ -78,9 +79,11 @@ class GitSyncTest {
     assertEquals(
         List.of(
             new StepResult.Done(SyncStep.STATUS, 3),
-            new StepResult.NothingToDo(SyncStep.PULL),
             new StepResult.Done(SyncStep.ADD, 3),
             new StepResult.Done(SyncStep.COMMIT, 3),
+            new StepResult.NothingToDo(SyncStep.FETCH),
+            new StepResult.NothingToDo(SyncStep.REHEARSE),
+            new StepResult.NothingToDo(SyncStep.MERGE),
             new StepResult.Done(SyncStep.PUSH, 1)),
         result.steps());
     assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
@@ -103,9 +106,11 @@ class GitSyncTest {
     assertEquals(
         List.of(
             new StepResult.NothingToDo(SyncStep.STATUS),
-            new StepResult.NothingToDo(SyncStep.PULL),
             new StepResult.NothingToDo(SyncStep.ADD),
             new StepResult.NothingToDo(SyncStep.COMMIT),
+            new StepResult.NothingToDo(SyncStep.FETCH),
+            new StepResult.NothingToDo(SyncStep.REHEARSE),
+            new StepResult.NothingToDo(SyncStep.MERGE),
             new StepResult.NothingToDo(SyncStep.PUSH)),
         result.steps());
     assertEquals(before, head(here));
@@ -126,7 +131,6 @@ class GitSyncTest {
     repositories.pushFromThere("agenda.org", "* Theirs\n");
     repositories.pushFromThere("notes/new.org", "* New\n");
     repositories.pushFromThere("readme.txt", "two\n");
-    Repositories.write(here, "mine.org", "* Mine\n");
 
     SyncResult result = sync();
 
@@ -139,105 +143,12 @@ class GitSyncTest {
   }
 
   @Test
-  void namesTheFilesThatThePullRemoved() throws IOException {
+  void namesTheFilesThatTheMergeRemoved() throws IOException {
     repositories.git(there, "rm", "--quiet", "agenda.org");
     repositories.git(there, "commit", "--quiet", "-m", "remove");
     repositories.git(there, "push", "--quiet");
 
     assertEquals(List.of(here.resolve("agenda.org")), sync().changedFiles());
-  }
-
-  @Test
-  void mergesWhenGitIsToldTo() throws IOException {
-    repositories.pushFromThere("theirs.org", "* Theirs\n");
-    repositories.commitHere("mine.org", "* Mine\n");
-    repositories.git(here, "config", "pull.rebase", "false");
-
-    SyncResult result = sync();
-
-    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
-    assertEquals(List.of(here.resolve("theirs.org")), result.changedFiles());
-    assertEquals("1", repositories.git(here, "rev-list", "--count", "--merges", "HEAD"));
-    assertEquals(head(here), head(repositories.remote));
-  }
-
-  @Test
-  void doesNotChooseHowToJoinTwoHistories() throws IOException {
-    repositories.pushFromThere("theirs.org", "* Theirs\n");
-    repositories.commitHere("mine.org", "* Mine\n");
-    String before = head(here);
-
-    assertFailure(sync(), SyncStep.PULL, SyncFailure.DIVERGED);
-
-    assertEquals(before, head(here));
-  }
-
-  @Test
-  void stopsAtAConflictAndLeavesItToTheUser() throws IOException {
-    repositories.pushFromThere("agenda.org", "* Theirs\n");
-    repositories.commitHere("agenda.org", "* Mine\n");
-    repositories.git(here, "config", "pull.rebase", "false");
-    Repositories.write(here, "other.org", "* Not committed\n");
-    String before = head(here);
-    String remote = head(repositories.remote);
-
-    SyncResult result = sync();
-
-    assertFailure(result, SyncStep.PULL, SyncFailure.CONFLICT);
-    assertEquals(OptionalInt.of(1), result.failure().orElseThrow().exitCode());
-    assertEquals(List.of(here.resolve("agenda.org")), result.conflictedFiles());
-    assertEquals(List.of(here.resolve("agenda.org")), result.changedFiles());
-    assertEquals(before, head(here));
-    assertEquals(remote, head(repositories.remote));
-    String marked = Repositories.read(here, "agenda.org");
-    assertTrue(marked.contains("<<<<<<<"));
-
-    // It stays as it is until the user has concluded the merge.
-    assertFailure(sync(), SyncStep.STATUS, SyncFailure.CONFLICT);
-    assertEquals(marked, Repositories.read(here, "agenda.org"));
-    Repositories.write(here, "agenda.org", "* Both\n");
-    repositories.git(here, "add", "agenda.org");
-    assertFailure(sync(), SyncStep.STATUS, SyncFailure.UNFINISHED_OPERATION);
-    repositories.git(here, "commit", "--quiet", "-m", "merge");
-    assertEquals(SyncResult.Outcome.SYNCHRONISED, sync().outcome());
-  }
-
-  @Test
-  void stopsAtAConflictOfARebase() throws IOException {
-    repositories.pushFromThere("agenda.org", "* Theirs\n");
-    repositories.commitHere("agenda.org", "* Mine\n");
-    repositories.git(here, "config", "pull.rebase", "true");
-
-    SyncResult result = sync();
-
-    assertFailure(result, SyncStep.PULL, SyncFailure.CONFLICT);
-    assertEquals(List.of(here.resolve("agenda.org")), result.changedFiles());
-  }
-
-  /** Git reports success here, with its marks in the file: they must never be committed. */
-  @Test
-  void stopsWhenGitCannotPutBackWhatItSetAside() throws IOException {
-    repositories.pushFromThere("agenda.org", "* Theirs\n");
-    Repositories.write(here, "agenda.org", "* Mine\n");
-    repositories.git(here, "config", "pull.rebase", "true");
-    repositories.git(here, "config", "rebase.autoStash", "true");
-
-    SyncResult result = sync();
-
-    assertFailure(result, SyncStep.PULL, SyncFailure.CONFLICT);
-    assertEquals(head(repositories.remote), head(here));
-  }
-
-  @Test
-  void doesNotPullOverChangesThatAreNotCommitted() throws IOException {
-    repositories.pushFromThere("agenda.org", "* Theirs\n");
-    Repositories.write(here, "agenda.org", "* Mine\n");
-
-    SyncResult result = sync();
-
-    assertFailure(result, SyncStep.PULL, SyncFailure.LOCAL_CHANGES_IN_THE_WAY);
-    assertEquals("* Mine\n", Repositories.read(here, "agenda.org"));
-    assertEquals(List.of(), result.changedFiles());
   }
 
   @Test
@@ -372,7 +283,7 @@ class GitSyncTest {
 
     SyncResult result = sync();
 
-    assertFailure(result, SyncStep.PULL, SyncFailure.REMOTE_UNREACHABLE);
+    assertFailure(result, SyncStep.FETCH, SyncFailure.REMOTE_UNREACHABLE);
     assertFalse(result.failure().orElseThrow().messages().isEmpty());
   }
 
@@ -386,7 +297,7 @@ class GitSyncTest {
       repositories.git(
           here, "remote", "set-url", "origin", "http://127.0.0.1:" + server.getLocalPort() + "/x");
 
-      assertFailure(sync(), SyncStep.PULL, SyncFailure.AUTHENTICATION);
+      assertFailure(sync(), SyncStep.FETCH, SyncFailure.AUTHENTICATION);
     }
   }
 
@@ -417,31 +328,59 @@ class GitSyncTest {
     // In a file, since Windows passes no quotes in an argument.
     repositories.git(here, "config", "core.sshCommand", "sh '" + WrittenPath.of(ssh) + "'");
 
-    assertFailure(sync(), SyncStep.PULL, SyncFailure.AUTHENTICATION);
+    assertFailure(sync(), SyncStep.FETCH, SyncFailure.AUTHENTICATION);
+  }
+
+  /** Somebody else pushes before each of the first pushes of a run. */
+  private SyncResult syncWhileOthersPush(int times) {
+    AtomicInteger left = new AtomicInteger(times);
+    return run(
+        here,
+        here,
+        new SyncListener() {
+          @Override
+          public void stepBegan(SyncStep step) {
+            if (step == SyncStep.PUSH && left.getAndDecrement() > 0) {
+              try {
+                repositories.pushFromThere("theirs" + left.get() + ".org", "* Theirs\n");
+              } catch (IOException e) {
+                throw new AssertionError(e);
+              }
+            }
+          }
+        });
   }
 
   @Test
-  void saysThatSomebodyPushedInBetween() throws IOException {
+  void receivesAndSendsAgainWhenSomebodyPushedInBetween() throws IOException {
     Repositories.write(here, "agenda.org", "* Mine\n");
 
-    SyncResult result =
-        run(
-            here,
-            here,
-            new SyncListener() {
-              @Override
-              public void stepBegan(SyncStep step) {
-                if (step == SyncStep.PUSH) {
-                  try {
-                    repositories.pushFromThere("theirs.org", "* Theirs\n");
-                  } catch (IOException e) {
-                    throw new AssertionError(e);
-                  }
-                }
-              }
-            });
+    SyncResult result = syncWhileOthersPush(2);
+
+    assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
+    assertEquals(
+        List.of(
+            new StepResult.Done(SyncStep.STATUS, 1),
+            new StepResult.Done(SyncStep.ADD, 1),
+            new StepResult.Done(SyncStep.COMMIT, 1),
+            new StepResult.Done(SyncStep.FETCH, 2),
+            new StepResult.Done(SyncStep.REHEARSE, 1),
+            new StepResult.Done(SyncStep.MERGE, 2),
+            new StepResult.Done(SyncStep.PUSH, 1)),
+        result.steps());
+    assertEquals(head(here), head(repositories.remote));
+    assertEquals("2", repositories.git(here, "rev-list", "--count", "--merges", "HEAD"));
+  }
+
+  @Test
+  void givesUpAfterThreePushes() throws IOException {
+    Repositories.write(here, "agenda.org", "* Mine\n");
+
+    SyncResult result = syncWhileOthersPush(9);
 
     assertFailure(result, SyncStep.PUSH, SyncFailure.PUSH_REJECTED);
+    assertEquals(
+        3, repositories.commands.stream().filter(command -> command.contains("push")).count());
     assertEquals(head(there), head(repositories.remote));
   }
 
@@ -530,13 +469,13 @@ class GitSyncTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"pull", "push"})
+  @ValueSource(strings = {"fetch", "push"})
   void leavesTheLockOfAnotherCommand(String command) throws IOException {
     SyncResult result =
         endedByForce(command, ": > .git/index.lock", false, UnaryOperator.identity());
 
     assertFailure(
-        result, command.equals("pull") ? SyncStep.PULL : SyncStep.PUSH, SyncFailure.TIMEOUT);
+        result, command.equals("fetch") ? SyncStep.FETCH : SyncStep.PUSH, SyncFailure.TIMEOUT);
     assertLeft(result, Optional.empty());
   }
 
@@ -923,14 +862,14 @@ class GitSyncTest {
             new SyncListener() {
               @Override
               public void stepBegan(SyncStep step) {
-                if (step == SyncStep.PULL) {
+                if (step == SyncStep.FETCH) {
                   Thread.currentThread().interrupt();
                 }
               }
             });
 
     assertTrue(Thread.interrupted());
-    assertFailure(result, SyncStep.PULL, SyncFailure.INTERRUPTED);
+    assertFailure(result, SyncStep.FETCH, SyncFailure.INTERRUPTED);
   }
 
   @Test
@@ -1019,7 +958,7 @@ class GitSyncTest {
         result.steps().stream().map(StepResult::step).toList());
     assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome());
     assertFalse(Files.exists(here.resolve("theirs.org")));
-    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("pull")));
+    assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("fetch")));
     assertTrue(repositories.commands.stream().noneMatch(command -> command.contains("push")));
   }
 
@@ -1031,7 +970,13 @@ class GitSyncTest {
     SyncResult result = sync(true, false, MESSAGE);
 
     assertEquals(
-        List.of(SyncStep.STATUS, SyncStep.PULL, SyncStep.ADD, SyncStep.COMMIT),
+        List.of(
+            SyncStep.STATUS,
+            SyncStep.ADD,
+            SyncStep.COMMIT,
+            SyncStep.FETCH,
+            SyncStep.REHEARSE,
+            SyncStep.MERGE),
         result.steps().stream().map(StepResult::step).toList());
     assertEquals(remote, repositories.git(here, "ls-remote", "origin", "HEAD"));
     assertEquals(MESSAGE, repositories.git(here, "log", "-1", "--format=%B"));

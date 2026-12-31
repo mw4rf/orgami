@@ -25,6 +25,9 @@ import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Utf8;
+import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Entry;
 import orgami.store.FileLook;
 import orgami.store.FileSnapshot;
@@ -54,6 +57,7 @@ final class OrgDirectory {
 
   private final Path root;
   private final WorkspaceSettings settings;
+  private final SettingsReader reader;
   private final Workspace workspace;
   private final WorkspaceSnapshot snapshot;
   private final Map<Path, OrgFile> files = new TreeMap<>();
@@ -66,7 +70,7 @@ final class OrgDirectory {
    */
   OrgDirectory(Path root, Preferences preferences) {
     this.root = root;
-    SettingsReader reader = new SettingsReader(preferences);
+    this.reader = new SettingsReader(preferences);
     WorkspacePreferences wanted = preferences.workspace();
     this.settings =
         new WorkspaceSettings(
@@ -155,16 +159,27 @@ final class OrgDirectory {
       throw Stopped.wrong("no file of the workspace has this path");
     }
     int line = Integer.parseInt(byLine.group(2)) - 1;
-    List<Entry> entries = file.existing().document().allEntries();
-    var source = file.existing().document().source();
-    OptionalInt entry =
-        IntStream.range(0, entries.size())
-            .filter(i -> source.positionAt(entries.get(i).span().start()).line() == line)
-            .findFirst();
+    OptionalInt entry = entryAt(file.existing().document(), line);
     return new Place(
         file.path(),
         file.file(),
         entry.orElseThrow(() -> Stopped.wrong("this line of the file is not a headline")));
+  }
+
+  /** Returns the entry whose headline is a line, from 0. */
+  static OptionalInt entryAt(Document document, int line) {
+    List<Entry> entries = document.allEntries();
+    return IntStream.range(0, entries.size())
+        .filter(i -> document.source().positionAt(entries.get(i).span().start()).line() == line)
+        .findFirst();
+  }
+
+  /** Reads another content of a file, with the settings that it gives itself. */
+  Document version(Path file, byte[] content) {
+    if (!(Utf8.decode(content) instanceof Utf8.Decoded.Valid(SourceText source))) {
+      throw Stopped.wrong("the version is not valid UTF-8");
+    }
+    return reader.read(file, source).document();
   }
 
   private Place byIdentifier(String id) {

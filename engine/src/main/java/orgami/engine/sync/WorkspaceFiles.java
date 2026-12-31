@@ -15,7 +15,7 @@ import orgami.store.WorkspaceSettings;
  * exclude}. Links to the roots are resolved, since git names files by their real place. A file that
  * the workspace reaches only through a link further down is not recognised, and is left alone.
  */
-final class WorkspaceFiles {
+public final class WorkspaceFiles {
   private final Path repository;
   private final Path realRepository;
   private final PathPatterns include;
@@ -25,7 +25,11 @@ final class WorkspaceFiles {
   /** The roots by their real path. */
   private final Map<Path, Path> roots = new LinkedHashMap<>();
 
-  WorkspaceFiles(Path repository, Path realRepository, WorkspaceSettings settings) {
+  /**
+   * @param repository the top of the working tree, as names that are not of the workspace begin
+   * @param realRepository the same, links resolved
+   */
+  public WorkspaceFiles(Path repository, Path realRepository, WorkspaceSettings settings) {
     this.repository = repository;
     this.realRepository = realRepository;
     include = new PathPatterns(settings.include());
@@ -44,7 +48,7 @@ final class WorkspaceFiles {
   }
 
   /** Whether the repository can hold no file of the workspace at all. */
-  boolean isEmpty() {
+  public boolean isEmpty() {
     return roots.isEmpty();
   }
 
@@ -52,7 +56,7 @@ final class WorkspaceFiles {
    * The name that the workspace gives to a path of git, if it is one of its files. A file that
    * another system has put there, under a name that this one cannot give, is none.
    */
-  Optional<Path> inWorkspace(String gitPath) {
+  public Optional<Path> inWorkspace(String gitPath) {
     Path file;
     try {
       file = realRepository.resolve(gitPath);

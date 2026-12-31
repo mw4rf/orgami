@@ -54,13 +54,20 @@ final class Identifiers {
 
   /** Returns those of the entries and of the file itself. */
   static Set<String> in(OrgFile file) {
-    Document document = file.document();
-    Set<String> found = new HashSet<>();
-    Stream.concat(
-            Stream.of(document.zerothSection().flatMap(ZerothSection::propertyDrawer)),
-            document.allEntries().stream().map(Entry::propertyDrawer))
-        .forEach(drawer -> found.addAll(of(drawer, document.source())));
+    return in(file.document());
+  }
+
+  static Set<String> in(Document document) {
+    Set<String> found = new HashSet<>(ofFile(document));
+    for (Entry entry : document.allEntries()) {
+      found.addAll(of(entry.propertyDrawer(), document.source()));
+    }
     return found;
+  }
+
+  /** Returns those of the file itself. */
+  static List<String> ofFile(Document document) {
+    return of(document.zerothSection().flatMap(ZerothSection::propertyDrawer), document.source());
   }
 
   /** Whether an entry has something for an identifier, {@code nil} included. */

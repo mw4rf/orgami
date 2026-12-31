@@ -58,7 +58,7 @@ class DiagnosticReportTest {
         new SyncResult(
             List.of(
                 new StepResult.Failed(
-                    SyncStep.PULL,
+                    SyncStep.FETCH,
                     SyncFailure.GIT_FAILED,
                     OptionalInt.of(128),
                     List.of("said about secret.org"))),
@@ -76,7 +76,7 @@ class DiagnosticReportTest {
                     new SyncRecord(
                         TIME,
                         Map.of(
-                            SyncStep.PULL, Duration.ofMillis(20),
+                            SyncStep.FETCH, Duration.ofMillis(20),
                             SyncStep.STATUS, Duration.ofMillis(10)),
                         new SyncRecord.Ran(failed)),
                     new SyncRecord(
@@ -110,7 +110,7 @@ class DiagnosticReportTest {
         2026-12-02T10:00:00Z set-title: CLOSED
 
         [synchronisations]
-        2026-12-02T10:00:00Z: FAILED at pull: GIT_FAILED, exit code 128, index.lock REMOVED; status 10 ms; pull 20 ms
+        2026-12-02T10:00:00Z: FAILED at fetch: GIT_FAILED, exit code 128, index.lock REMOVED; status 10 ms; fetch 20 ms
         2026-12-02T10:00:00Z: not started DRY_RUN
 
         [log]
@@ -170,7 +170,9 @@ class DiagnosticReportTest {
         List.of("tags", "git", "emacs"),
         changed.stream().map(SettingsSummary.Section::name).toList());
     assertEquals(
-        "tags=2 groups=0 inherit=true enabled=true repository=SET pull=true push=true"
+        "tags=2 groups=0 inherit=true enabled=true repository=SET"
+            + " executable=DEFAULT environment=SHELL commit=AUTO commit_idle_minutes=5 sync=AUTO"
+            + " fetch_minutes=15 quit_seconds=8 pull=true push=true"
             + " commit_message=DEFAULT lock_files=REFUSE",
         String.join(
             " ",

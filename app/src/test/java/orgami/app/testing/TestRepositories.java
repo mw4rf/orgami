@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import orgami.engine.sync.ProcessStarter;
+import orgami.engine.git.ProcessStarter;
 
 /**
  * A bare repository and two clones of it in a temporary directory, for the real {@code git}. The
@@ -31,7 +31,12 @@ public final class TestRepositories {
           "SSH_ASKPASS_REQUIRE",
           "GIT_MERGE_AUTOEDIT",
           "GIT_EDITOR",
-          "GIT_SEQUENCE_EDITOR");
+          "GIT_SEQUENCE_EDITOR",
+          "SSH_ASKPASS",
+          "ORGAMI_ASKPASS_SOCKET",
+          "ORGAMI_ASKPASS_WORD",
+          // Without it a command on an index of orgami's own would work on that of the clone.
+          "GIT_INDEX_FILE");
 
   private final Path directory;
   public final Path remote;
@@ -121,7 +126,9 @@ public final class TestRepositories {
     return builder -> {
       commands.add(List.copyOf(builder.command()));
       Map<String, String> own = new HashMap<>();
-      KEPT.forEach(name -> own.put(name, builder.environment().get(name)));
+      KEPT.stream()
+          .filter(builder.environment()::containsKey)
+          .forEach(name -> own.put(name, builder.environment().get(name)));
       isolate(builder);
       builder.environment().putAll(own);
       return builder.start();

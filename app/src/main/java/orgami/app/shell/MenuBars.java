@@ -42,7 +42,12 @@ final class MenuBars {
             FileActions.MAKING,
             FileActions.CHANGING,
             List.of(CommandId.REVEAL_FILE, CommandId.SHOW_TRASH),
-            List.of(CommandId.SYNC, CommandId.SHOW_SYNC_LOG, CommandId.EXPORT_CALENDAR),
+            List.of(
+                CommandId.SYNC,
+                CommandId.SHOW_SYNC_LOG,
+                CommandId.CHECK_CONNECTION,
+                CommandId.CREATE_REPOSITORY,
+                CommandId.EXPORT_CALENDAR),
             List.of(CommandId.COPY_REPORT, CommandId.EXPORT_REPORT),
             List.of(CommandId.PREFERENCES),
             systemMenu.providesQuit()

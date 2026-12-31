@@ -150,8 +150,12 @@ menu_bar.show = ["late", "x"]       | 1:26: menu_bar.show[1]: expected "schedule
 ical.dates = ["x"]                  | 1:15: ical.dates[0]: expected "scheduled", "deadline", "timestamp" or "diary", found the text "x"
 ical.categories = ["x"]             | 1:20: ical.categories[0]: expected "tags", "own-tags", "category" or "keyword", found the text "x"
 reminder = [{ query = "q", dates = ["x"] }] | 1:37: reminder[0].dates[0]: expected "scheduled", "deadline" or "timestamp", found the text "x"
-git.commit_message = "at {now}"     | 1:22: git.commit_message: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {HH}, {mm}, {count}, {host} ({{ and }} are braces), found the text "at {now}"
-git.commit_message = " "            | 1:22: git.commit_message: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {HH}, {mm}, {count}, {host} ({{ and }} are braces), found the text " "
+git.environment = "x"               | 1:19: git.environment: expected "shell" or "inherit", found the text "x"
+git.commit = "x"                    | 1:14: git.commit: expected "auto" or "manual", found the text "x"
+[git]/sync = true                   | 2:8: git.sync: expected "auto" or "manual", found true
+history.compare = "x"               | 1:19: history.compare: expected "previous" or "now", found the text "x"
+git.commit_message = "at {now}"     | 1:22: git.commit_message: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {HH}, {mm}, {count}, {host}, {summary} ({{ and }} are braces), found the text "at {now}"
+git.commit_message = " "            | 1:22: git.commit_message: expected a text whose only words in braces are {yyyy}, {MM}, {dd}, {HH}, {mm}, {count}, {host}, {summary} ({{ and }} are braces), found the text " "
 """)
   void unknownWord(String text, String expected) {
     assertErrors(text, expected);
@@ -211,6 +215,25 @@ menu_bar.items = 0                  | 1:18: menu_bar.items: expected a whole num
 menu_bar.items = 41                 | 1:18: menu_bar.items: expected a whole number from 1 to 40, found 41
 menu_bar.title_length = 19          | 1:25: menu_bar.title_length: expected a whole number from 20 to 200, found 19
 menu_bar.title_length = 201         | 1:25: menu_bar.title_length: expected a whole number from 20 to 200, found 201
+git.commit_idle_minutes = 0         | 1:27: git.commit_idle_minutes: expected a whole number from 1 to 120, found 0
+git.commit_idle_minutes = 121       | 1:27: git.commit_idle_minutes: expected a whole number from 1 to 120, found 121
+git.fetch_minutes = -1              | 1:21: git.fetch_minutes: expected 0 or a whole number from 5 to 1440, found -1
+git.fetch_minutes = 1               | 1:21: git.fetch_minutes: expected 0 or a whole number from 5 to 1440, found 1
+git.fetch_minutes = 4               | 1:21: git.fetch_minutes: expected 0 or a whole number from 5 to 1440, found 4
+git.fetch_minutes = 1441            | 1:21: git.fetch_minutes: expected 0 or a whole number from 5 to 1440, found 1441
+git.quit_seconds = -1               | 1:20: git.quit_seconds: expected a whole number from 0 to 60, found -1
+git.quit_seconds = 61               | 1:20: git.quit_seconds: expected a whole number from 0 to 60, found 61
+history.entry_versions = 49         | 1:26: history.entry_versions: expected a whole number from 50 to 5000, found 49
+history.entry_versions = 5001       | 1:26: history.entry_versions: expected a whole number from 50 to 5000, found 5001
+history.search_results = 19         | 1:26: history.search_results: expected a whole number from 20 to 2000, found 19
+history.search_results = 2001       | 1:26: history.search_results: expected a whole number from 20 to 2000, found 2001
+git.executable = "git"              | 1:18: git.executable: expected an absolute path, or one that starts with ~/, found the text "git"
+git.executable = "C:git"            | 1:18: git.executable: expected an absolute path, or one that starts with ~/, found the text "C:git"
+git.executable = "~git"             | 1:18: git.executable: expected an absolute path, or one that starts with ~/, found the text "~git"
+git.executable = "~/"               | 1:18: git.executable: expected an absolute path, or one that starts with ~/, found the text "~/"
+git.executable = "~/tools~/"       | 1:18: git.executable: expected an absolute path, or one that starts with ~/, found the text "~/tools~/"
+git.executable = " "                | 1:18: git.executable: expected an absolute path, or one that starts with ~/, found the text " "
+[history]/backups = 1 | 2:11: history.backups: expected true or false, found 1
 ical.alarm_minutes = -1             | 1:22: ical.alarm_minutes: expected a whole number from 0 to 10080, found -1
 ical.alarm_minutes = 10081          | 1:22: ical.alarm_minutes: expected a whole number from 0 to 10080, found 10081
 ical.description = "yes"            | 1:20: ical.description: expected true or false, found the text "yes"

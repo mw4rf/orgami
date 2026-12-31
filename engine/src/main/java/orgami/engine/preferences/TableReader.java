@@ -90,6 +90,17 @@ final class TableReader {
         .orElse(fallback);
   }
 
+  /** Reads a whole number that is 0 or between two limits. */
+  int zeroOrWhole(String key, int fallback, int min, int max) {
+    Phrase expected = Phrase.of(Kind.OR, 0, Phrase.of(Kind.WHOLE_NUMBER_BETWEEN, min, max));
+    return node(key)
+        .flatMap(node ->
+            node.plain() instanceof Long number && (number == 0 || number >= min && number <= max)
+                ? Optional.of(number.intValue())
+                : this.<Integer>mismatch(path.key(key), node, expected))
+        .orElse(fallback);
+  }
+
   /** Reads a whole number that is one of a few. */
   int oneOf(String key, int fallback, List<Integer> numbers) {
     return node(key)

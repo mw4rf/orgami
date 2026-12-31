@@ -107,6 +107,7 @@ final class PreferencesDecoder {
             notifications(section(root, "notifications")),
             menuBar(section(root, "menu_bar"), views),
             git(section(root, "git")),
+            history(section(root, "history")),
             ical(section(root, "ical")),
             report(section(root, "report")),
             calendar(section(root, "calendar")),
@@ -1188,9 +1189,25 @@ final class PreferencesDecoder {
     return new GitPreferences(
         in.flag("enabled", defaults.enabled()),
         in.text("repository", defaults.repository(), TextRule.NOT_BLANK),
+        in.text("executable", defaults.executable(), TextRule.EXECUTABLE),
+        in.word("environment", defaults.environment(), GitPreferences.Environment.values()),
+        in.word("commit", defaults.commit(), GitPreferences.Rhythm.values()),
+        in.whole("commit_idle_minutes", defaults.commitIdleMinutes(), 1, 120),
+        in.word("sync", defaults.sync(), GitPreferences.Rhythm.values()),
+        in.zeroOrWhole("fetch_minutes", defaults.fetchMinutes(), 5, 1440),
+        in.whole("quit_seconds", defaults.quitSeconds(), 0, 60),
         in.flag("pull", defaults.pull()),
         in.flag("push", defaults.push()),
         in.text("commit_message", defaults.commitMessage(), TextRule.COMMIT_MESSAGE));
+  }
+
+  private static HistoryPreferences history(TableReader in) {
+    HistoryPreferences defaults = HistoryPreferences.DEFAULTS;
+    return new HistoryPreferences(
+        in.flag("backups", defaults.backups()),
+        in.word("compare", defaults.compare(), HistoryPreferences.Compare.values()),
+        in.whole("entry_versions", defaults.entryVersions(), 50, 5000),
+        in.whole("search_results", defaults.searchResults(), 20, 2000));
   }
 
   private static IcalPreferences ical(TableReader in) {

@@ -140,6 +140,11 @@ public final class PreferencesWindow {
             () -> palettes.names(),
             commands.get(CommandId.RENAME_KEYWORD),
             this::setting,
+            new ConnectionSection.Source(
+                session.connectionProperty(),
+                session.stateProperty().map(state -> state.preferences().git()),
+                session::checkConnection,
+                () -> close(commands.get(CommandId.CREATE_REPOSITORY)::run)),
             () -> close(commands.get(CommandId.RENAME_KEYWORD)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
@@ -202,6 +207,13 @@ public final class PreferencesWindow {
         .documentProperty()
         .addListener((_, before, after) -> after.ifPresent(document -> follow(before, document)));
     session.stateProperty().addListener((_, _, state) -> follow(state));
+    session
+        .connectionProperty()
+        .addListener((_, _, state) -> {
+          if (!state.running()) {
+            showChecked();
+          }
+        });
   }
 
   public Stage stage() {
@@ -226,6 +238,34 @@ public final class PreferencesWindow {
     stage.setIconified(false);
     stage.toFront();
     stage.requestFocus();
+  }
+
+  /** Goes to the check of the connection and starts it, unless the file has errors. */
+  public void checkConnection() {
+    navigation.clearSearch();
+    navigation.setChangedOnly(false);
+    if (!isUsable()) {
+      return;
+    }
+    navigation.show(SyncPages.GIT);
+    layOut();
+    ConnectionSection connection = section(ConnectionSection.class);
+    goTo(new Section.Spot(connection.node(), connection.button()));
+    session.checkConnection();
+  }
+
+  /** Brings the lines of a check into sight, unless the user has gone on to something else. */
+  private void showChecked() {
+    sections()
+        .filter(ConnectionSection.class::isInstance)
+        .map(ConnectionSection.class::cast)
+        .filter(connection -> connection.button().isFocused())
+        .findFirst()
+        .ifPresent(connection -> {
+          connection.refresh();
+          layOut();
+          goTo(new Section.Spot(connection.node(), connection.button()));
+        });
   }
 
   /**

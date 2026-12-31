@@ -159,6 +159,23 @@ class EveryStepTest {
             .orElse(Told.NOTHING);
       }
     },
+    VERSION(List.of(START, with(START, THIRD, "intro\n* Before\n** Third\n"))) {
+      @Override
+      Told act(Desk desk, List<UndoToken> before) {
+        return Told.of(
+            desk.write(
+                VersionRequests.wholeFile(
+                    THIRD,
+                    bytes("intro\n* Before\n** Third\n"),
+                    Fingerprint.of(bytes(THIRD_OLD)))));
+      }
+    },
+    DELETED_FILE(List.of(START, with(START, CREATED, "* New\n"))) {
+      @Override
+      Told act(Desk desk, List<UndoToken> before) {
+        return Told.of(desk.write(VersionRequests.deletedFile(CREATED, bytes("* New\n"))));
+      }
+    },
     UNDO(List.of(LINE_ADDED, START)) {
       @Override
       List<UndoToken> prepare(Desk desk) {
@@ -234,7 +251,7 @@ class EveryStepTest {
     abstract Told act(Desk desk, List<UndoToken> before);
 
     boolean creates() {
-      return this == CREATION || this == ARCHIVING;
+      return this == CREATION || this == DELETED_FILE || this == ARCHIVING;
     }
 
     /** Whether a text is in two files in this state. */
