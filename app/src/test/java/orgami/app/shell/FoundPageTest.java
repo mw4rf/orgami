@@ -512,7 +512,12 @@ class FoundPageTest {
     write("pond");
     choose("pond.org");
     HeadlessFx.type(KeyCode.ENTER);
-    awaitOutlineOf(pond);
+    HeadlessFx.waitUntil(
+        "note in the Wiki",
+        () ->
+            fx(() ->
+                workbench.wikiView().getScene() != null
+                    && workbench.wikiView().file().equals(Optional.of(pond))));
 
     // The agenda of a day leaves out what is finished: it is shown in its file.
     write("measure");

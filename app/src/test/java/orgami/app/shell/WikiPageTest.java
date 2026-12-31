@@ -790,12 +790,23 @@ class WikiPageTest {
   // --- To be looked at -------------------------------------------------------------------------
 
   @ParameterizedTest
-  @CsvSource({"1000, ENGLISH", "760, ENGLISH", "560, ENGLISH", "1000, FRENCH"})
-  void images(double width, Language language) {
+  @CsvSource({
+    "1000, ENGLISH, 1.0",
+    "760, ENGLISH, 1.0",
+    "760, ENGLISH, 1.3",
+    "640, ENGLISH, 1.0",
+    "1000, FRENCH, 1.0"
+  })
+  void images(double width, Language language, double scale) {
     messages = Messages.load(language);
     writeNotes();
-    open(width, 700, "");
-    String name = "wiki-" + (int) width + "-" + language.name().toLowerCase(Locale.ROOT);
+    open(width, 700, "ui.font_scale = " + scale + "\n");
+    String name =
+        "wiki-"
+            + (int) width
+            + "-"
+            + language.name().toLowerCase(Locale.ROOT)
+            + (scale == 1 ? "" : "-large");
     run(CommandId.SHOW_WIKI);
     awaitPage();
     Snapshots.save(name + "-choose", scene);
