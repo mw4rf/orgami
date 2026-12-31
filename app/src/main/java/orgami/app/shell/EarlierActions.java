@@ -73,13 +73,16 @@ final class EarlierActions {
    * What there is to move.
    *
    * @param staying those in files that cannot be written
-   * @param creates whether the file of the note of today is created first
+   * @param created the file of the note of today, if it is created first
    * @param obstacle why none of them can be moved
    */
   private record Found(
-      List<OpenTask> movable, List<OpenTask> staying, boolean creates, Optional<String> obstacle) {
+      List<OpenTask> movable,
+      List<OpenTask> staying,
+      Optional<Path> created,
+      Optional<String> obstacle) {
     static Found nothing(String obstacle) {
-      return new Found(List.of(), List.of(), false, Optional.of(obstacle));
+      return new Found(List.of(), List.of(), Optional.empty(), Optional.of(obstacle));
     }
 
     /** Describes the sizes only: file content never reaches a log (plan/TESTING.md §7). */
@@ -172,8 +175,8 @@ final class EarlierActions {
 
   /**
    * Returns the tasks that a day lists: today alone has any, and only if the preferences offer to
-   * move them and the note of today is there or has a folder to go to. Not on the JavaFX
-   * Application Thread.
+   * move them and the note of today is there or has a root to go to: its folder in there is created
+   * with it. Not on the JavaFX Application Thread.
    */
   List<EarlierTask> listed(LocalDate day, SessionState state) {
     Background.requireBackground();
@@ -183,7 +186,7 @@ final class EarlierActions {
     boolean hasPlace =
         switch (note(state)) {
           case OfDay.There _ -> true;
-          case OfDay.Missing(Path file) -> isInFolder(file);
+          case OfDay.Missing(Path file) -> Files.isDirectory(root(file, state));
           case OfDay.Refused _ -> false;
         };
     if (!hasPlace) {
@@ -223,8 +226,27 @@ final class EarlierActions {
     return notebook.ofDay(state.today(), state).orElseThrow();
   }
 
-  private static boolean isInFolder(Path file) {
-    return Files.isDirectory(file.getParent());
+  /** The folder of the workspace that a note is in. */
+  private static Path root(Path note, SessionState state) {
+    return state.content().roots().stream()
+        .filter(note::startsWith)
+        .findFirst()
+        .orElseGet(note::getParent);
+  }
+
+  /** Why the file of a note cannot be created, as far as its folder says. */
+  private Optional<String> noPlace(Path note, SessionState state) {
+    Path root = root(note, state);
+    if (!Files.isDirectory(root)) {
+      return Optional.of(messages.text("carry-over.no-folder", name(root, state)));
+    }
+    Path there = note.getParent();
+    while (!there.equals(root) && Files.notExists(there)) {
+      there = there.getParent();
+    }
+    return Files.isWritable(there)
+        ? Optional.empty()
+        : Optional.of(messages.text("carry-over.folder-read-only", name(there, state)));
   }
 
   private Found find(SessionState state) {
@@ -246,8 +268,11 @@ final class EarlierActions {
         return Found.nothing(reason);
       }
     }
-    if (!isInFolder(note)) {
-      return Found.nothing(messages.text("carry-over.no-folder", name(note.getParent(), state)));
+    Optional<Path> created =
+        Optional.of(note).filter(file -> !state.content().files().containsKey(file));
+    Optional<String> noPlace = created.flatMap(file -> noPlace(file, state));
+    if (noPlace.isPresent()) {
+      return Found.nothing(noPlace.get());
     }
     Optional<String> locked = WriterChanges.obstacle(note, state, messages);
     if (locked.isPresent()) {
@@ -264,7 +289,7 @@ final class EarlierActions {
     return new Found(
         movable,
         staying,
-        !state.content().files().containsKey(note),
+        created,
         movable.isEmpty()
             ? Optional.of(messages.text("carry-over.all-read-only", files(staying, state)))
             : Optional.empty());
@@ -304,7 +329,8 @@ final class EarlierActions {
    */
   void move(EntryInfo task) {
     actions.whenSettled(
-        task, now -> find(Optional.of(List.of(now.info())), (found, state) -> move(found, state)));
+        task,
+        now -> find(Optional.of(List.of(now.info())), (found, state) -> move(found, state, false)));
   }
 
   private interface Then {
@@ -349,7 +375,7 @@ final class EarlierActions {
     return new Found(
         movable,
         found.staying().stream().filter(task -> wanted.contains(task.entry())).toList(),
-        found.creates(),
+        found.created(),
         movable.isEmpty()
             ? Optional.of(
                 messages.text(
@@ -386,9 +412,15 @@ final class EarlierActions {
         days == 1
             ? messages.text("carry-over.day", oldest)
             : messages.text("carry-over.days", messages.whole(days), oldest));
-    if (found.creates()) {
-      text.add(messages.text("carry-over.creates"));
-    }
+    found
+        .created()
+        .ifPresent(note -> {
+          Path folder = note.getParent();
+          text.add(
+              Files.isDirectory(folder)
+                  ? messages.text("carry-over.creates")
+                  : messages.text("carry-over.creates-folder", name(folder, state)));
+        });
     if (!found.staying().isEmpty()) {
       text.add(
           messages.count("carry-over.staying", found.staying().size())
@@ -398,7 +430,7 @@ final class EarlierActions {
     actions.<Boolean>open(
         yes -> {
           if (yes) {
-            move(found, state);
+            move(found, state, true);
           }
         },
         answer ->
@@ -418,10 +450,20 @@ final class EarlierActions {
 
   /**
    * Moves the tasks that the user was told of, as they were then: one that has changed since
-   * refuses the whole.
+   * refuses the whole. A note that is created has its folder first; if nothing is moved after all,
+   * the folder stays, empty.
+   *
+   * @param agreed whether the user knows that a missing folder is created
    */
-  private void move(Found found, SessionState state) {
-    structure.carryOver(entries(found.movable()), note -> plan(found.movable(), state, note));
+  private void move(Found found, SessionState state, boolean agreed) {
+    Runnable move =
+        () ->
+            structure.carryOver(
+                entries(found.movable()), note -> plan(found.movable(), state, note));
+    found
+        .created()
+        .ifPresentOrElse(
+            note -> notebook.withFolder(note, "refile-entry", state.today(), agreed, move), move);
   }
 
   /** Not on the JavaFX Application Thread. */

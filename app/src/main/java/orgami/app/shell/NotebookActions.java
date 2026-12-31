@@ -525,6 +525,34 @@ final class NotebookActions {
   }
 
   /**
+   * Runs something once a file that is to be created has its folder, which the drive keeps, as
+   * every new note does. If this cannot be, nothing runs and the user knows why.
+   *
+   * @param operation the name of the one that writes the file
+   * @param agreed whether the user knows that a missing folder is created; else this asks
+   */
+  void withFolder(Path file, String operation, LocalDate day, boolean agreed, Runnable then) {
+    session.keepFolder(
+        file.getParent(),
+        day,
+        kept -> {
+          switch (kept) {
+            case FolderOutcome.Failed _ ->
+                refuse(
+                    file,
+                    operation,
+                    messages.text(
+                        "notes.folder.not-kept", name(file.getParent(), state().content())));
+            case FolderOutcome.Missing _ when agreed ->
+                makeFolder(file, operation, day, then, () -> {});
+            case FolderOutcome.Missing _ -> askFolder(file, operation, day, then, () -> {});
+            // Whatever else is wrong with the folder, the write says it.
+            default -> then.run();
+          }
+        });
+  }
+
+  /**
    * @param file the note that wants its folder
    * @param operation the name of the one that writes it
    */
@@ -538,18 +566,7 @@ final class NotebookActions {
             failed.run();
             return;
           }
-          session.createFolder(
-              folder,
-              day,
-              outcome -> {
-                if (outcome instanceof FolderOutcome.Present) {
-                  then.run();
-                } else {
-                  refuse(
-                      file, operation, messages.text("notes.folder.failed", name, reason(outcome)));
-                  failed.run();
-                }
-              });
+          makeFolder(file, operation, day, then, failed);
         },
         answer ->
             new ConfirmSheet(
@@ -559,6 +576,24 @@ final class NotebookActions {
                 messages.text("notes.folder.yes"),
                 messages.text("notes.folder.no"),
                 answer));
+  }
+
+  /** Creates the folder of a note, as the user has agreed. */
+  private void makeFolder(
+      Path file, String operation, LocalDate day, Runnable then, Runnable failed) {
+    Path folder = file.getParent();
+    session.createFolder(
+        folder,
+        day,
+        outcome -> {
+          if (outcome instanceof FolderOutcome.Present) {
+            then.run();
+          } else {
+            String name = name(folder, state().content());
+            refuse(file, operation, messages.text("notes.folder.failed", name, reason(outcome)));
+            failed.run();
+          }
+        });
   }
 
   /** Why a folder was not created. */

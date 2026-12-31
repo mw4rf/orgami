@@ -23,6 +23,8 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.text.Text;
@@ -110,6 +112,10 @@ class JournalEarlierTest {
   private static final String BOOKS = "Return the books of the library";
 
   @TempDir private Path directory;
+
+  /** Roots before that of the files. */
+  private String roots = "";
+
   private Messages messages = Messages.load(Language.ENGLISH);
   private TestWorkspace files;
   private Session session;
@@ -151,6 +157,7 @@ class JournalEarlierTest {
             + "[notes]\nfile_id = false\n[notes.daily]\ndirectory = \"days\"\n"
             + daily
             + "[workspace]\nroots = ["
+            + roots
             + TestWorkspace.quoted(files.root())
             + "]\n"
             + EntryWindow.ALL);
@@ -168,10 +175,14 @@ class JournalEarlierTest {
           new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
     });
     HeadlessFx.run(() -> window.stage().setMinWidth(0));
-    HeadlessFx.show(window.stage(), width, 700);
+    HeadlessFx.show(window.stage(), width, 940);
     scene = fx(() -> window.stage().getScene());
     session.start();
     TestWorkspace.await(session, one -> one.phase() instanceof Ready);
+    if (!roots.isEmpty()) {
+      // The window tells of the missing folder first.
+      press("Continue");
+    }
     awaitPage();
   }
 
@@ -289,7 +300,9 @@ class JournalEarlierTest {
   private Map<Path, String> texts() {
     try (Stream<Path> paths = Files.walk(files.root())) {
       Map<Path, String> found = new TreeMap<>();
-      paths.filter(Files::isRegularFile).forEach(file -> found.put(file, files.read(file)));
+      paths
+          .filter(file -> file.toString().endsWith(".org"))
+          .forEach(file -> found.put(file, files.read(file)));
       return found;
     } catch (IOException e) {
       throw new UncheckedIOException(e);
@@ -721,14 +734,133 @@ class JournalEarlierTest {
     awaitLeft();
   }
 
-  /** The notes of a month are in its folder, and that of February is not there. */
+  // --- The folder of a month --------------------------------------------------
+
+  private static final String MONTHS = "file_name = \"{yyyy}-{MM}/{dd}.org\"\n";
+  private static final String SEEDS = "* TODO Order the seeds\nThe early ones.\n";
+
+  /** The last day of a month has a task, and the new month has no folder yet. */
+  private void openMonths(String settings) {
+    files.write("days/2027-01/30.org", "Rain.\n" + SEEDS);
+    open(1000, MONTHS, settings);
+    awaitLeft("Order the seeds");
+  }
+
+  private Path february() {
+    return files.root().resolve("days/2027-02");
+  }
+
   @Test
-  void aMissingFolderIsNamedAndNotMade() {
-    files.write("days/2027-01/30.org", "* TODO Order the seeds\n");
-    open(1000, "file_name = \"{yyyy}-{MM}/{dd}.org\"\n", "");
-    awaitReason("The folder of the note of today, “" + Path.of("days", "2027-02") + "”");
+  void theFolderOfANewMonthIsCreatedWithTheNoteAndBothStayAfterUndo() {
+    openMonths("");
+    Map<Path, String> before = new TreeMap<>(texts());
+    press("Carry Over");
+    assertTrue(
+        sheet()
+            .getLast()
+            .contains(
+                "\nToday has no note yet, nor the folder “"
+                    + Path.of("days", "2027-02")
+                    + "” for it: orgami creates both first."),
+        sheet().toString());
+    assertFalse(Files.exists(february()), "only once the user agrees");
+    type(KeyCode.ENTER);
     awaitLeft();
-    assertFalse(Files.exists(files.root().resolve("days/2027-02")));
+    Path note = february().resolve("03.org");
+    String made = files.read(note);
+    assertTrue(made.endsWith(SEEDS), made);
+    assertEquals("Rain.\n", read("days/2027-01/30.org"));
+    HeadlessFx.waitUntil("in sight", () -> shown().contains("Order the seeds"));
+    before.put(note, made.substring(0, made.length() - SEEDS.length()));
+    undo(before);
+    awaitLeft("Order the seeds");
+    assertTrue(Files.isDirectory(february()));
+  }
+
+  /** Without a sheet of the move, the folder is asked for as for every new note. */
+  @Test
+  void oneTaskAsksForTheFolder() {
+    openMonths("");
+    Map<Path, String> before = texts();
+    openLine("Order the seeds");
+    press("To the Note of Today");
+    assertEquals(
+        messages.text("notes.folder.title", Path.of("days", "2027-02").toString()),
+        sheet().getFirst());
+    press(messages.text("notes.folder.no"));
+    HeadlessFx.waitUntil("closed", () -> !fx(() -> window.sheets().openProperty().get()));
+    assertFalse(Files.exists(february()));
+    assertEquals(before, texts());
+
+    press("To the Note of Today");
+    sheet();
+    press(messages.text("notes.folder.yes"));
+    awaitLeft();
+    assertTrue(files.read(february().resolve("03.org")).endsWith(SEEDS));
+  }
+
+  /** What is refused after the folder leaves it empty, and the next attempt goes on from there. */
+  @Test
+  void aRefusalAfterTheFolderLeavesNothingHalfMade() {
+    openMonths("");
+    run(ID);
+    sheet();
+    files.edit(files.root().resolve("days/2027-01/30.org"), "The early", "The late");
+    Map<Path, String> before = texts();
+    type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("told", () -> !banners().isEmpty());
+    assertTrue(banners().contains(Path.of("days", "2027-01", "30.org").toString()), banners());
+    HeadlessFx.waitUntil("idle", () -> !disabled(CommandId.CAPTURE));
+    assertEquals(before, texts());
+    assertTrue(disabled(CommandId.UNDO));
+
+    session.refresh();
+    awaitLeft("Order the seeds");
+    run(ID);
+    sheet();
+    type(KeyCode.ENTER);
+    awaitLeft();
+    assertTrue(files.read(february().resolve("03.org")).endsWith("The late ones.\n"));
+  }
+
+  @Test
+  void aDryRunCreatesNoFolder() {
+    openMonths("[safety]\ndry_run = true\n");
+    Map<Path, String> before = texts();
+    run(ID);
+    sheet();
+    type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("told", () -> !banners().isEmpty());
+    assertTrue(banners().contains(messages.text("write.reason.directory-not-found")), banners());
+    assertFalse(Files.exists(february()));
+    assertEquals(before, texts());
+  }
+
+  @Test
+  void aFolderThatCannotBeWrittenDisablesTheMove() {
+    files.write("days/2027-01/30.org", SEEDS);
+    Path days = files.root().resolve("days");
+    assertTrue(days.toFile().setWritable(false));
+    try {
+      open(1000, MONTHS, "");
+      awaitReason("The note of today cannot be created in the folder “days”");
+      awaitLeft("Order the seeds");
+      assertTrue(button("Carry Over").orElseThrow().isDisabled());
+    } finally {
+      assertTrue(days.toFile().setWritable(true));
+    }
+  }
+
+  /** A root that is not there is as the user has it: orgami does not create it. */
+  @Test
+  void aMissingRootIsNamedAndNotMade() {
+    Path gone = files.root().resolveSibling("gone");
+    files.write("days/2027-02-01.org", MONDAY);
+    roots = TestWorkspace.quoted(gone) + ", ";
+    open();
+    awaitReason("The folder “gone”, where the note of today goes, does not exist");
+    awaitLeft();
+    assertFalse(Files.exists(gone));
   }
 
   @Test
@@ -812,6 +944,45 @@ class JournalEarlierTest {
         .map(line -> line.entry().title())
         .toList()
         .equals(List.of(DIGGER, TAP, BOOKS));
+  }
+
+  private MenuItem ofMenu() {
+    return fx(() ->
+        ((MenuButton) scene.lookup(".journal-note-menu"))
+            .getItems().stream()
+                .filter(item -> item.getText().startsWith("Carry Over Open Tasks…"))
+                .findFirst()
+                .orElseThrow());
+  }
+
+  @Test
+  void theMenuOfTheNoteHasTheCommandOnTodayOnly() {
+    openWithNotes();
+    awaitLeft(DIGGER, TAP, BOOKS);
+    MenuItem item = ofMenu();
+    assertTrue(fx(item::isVisible));
+    assertFalse(fx(item::isDisable));
+    assertEquals("Carry Over Open Tasks…", fx(item::getText));
+    HeadlessFx.run(() -> page().days().requestFocus());
+    type(KeyCode.LEFT);
+    awaitPage();
+    HeadlessFx.waitUntil("not on another day", () -> !fx(item::isVisible));
+    run(CommandId.GO_TODAY);
+    awaitLeft(DIGGER, TAP, BOOKS);
+    HeadlessFx.waitUntil("today", () -> fx(item::isVisible));
+    HeadlessFx.run(item::fire);
+    assertEquals("Move 3 open tasks to the note of today?", sheet().getFirst());
+    type(KeyCode.ENTER);
+    awaitLeft();
+    HeadlessFx.waitUntil("nothing left", () -> fx(item::isDisable));
+    assertEquals(
+        "Carry Over Open Tasks…\nThe notes of the 30 days before today have no open task without a"
+            + " date",
+        fx(item::getText));
+    HeadlessFx.run(() -> ((MenuButton) scene.lookup(".journal-note-menu")).show());
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("journal-earlier-menu", fx(() -> item.getParentPopup().getScene()));
+    HeadlessFx.run(() -> ((MenuButton) scene.lookup(".journal-note-menu")).hide());
   }
 
   // --- The keyboard and the audit --------------------------------------------

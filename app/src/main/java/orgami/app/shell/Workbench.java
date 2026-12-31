@@ -1722,6 +1722,11 @@ public final class Workbench {
       }
 
       @Override
+      public void carryOver() {
+        carryOverToShownDay();
+      }
+
+      @Override
       public void showSetting(PreferencePath key) {
         showPreferences();
         preferences.show(key);

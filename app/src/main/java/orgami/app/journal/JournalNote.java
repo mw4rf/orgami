@@ -57,6 +57,9 @@ public final class JournalNote {
     /** Shows the note as it is in its file, to be edited. */
     void showSource(PageSubject note);
 
+    /** Moves the open tasks of earlier notes to the note that is shown, that of today. */
+    void carryOver();
+
     /** Leads to a setting. */
     void showSetting(PreferencePath key);
   }

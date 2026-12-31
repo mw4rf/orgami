@@ -76,7 +76,8 @@ days, each with the day of its note. Nothing moves by itself. **Carry Over**, at
 them all to the note of today, with what is under them, after a sheet that says how many they are and from how
 many days. **To the Note of Today**, on an open line, moves that one at once. A task that you mark done or
 schedule there stays in its note and leaves the part. **Carry Over Open Tasks…** in the Entry menu does the
-same from any page. Each move is one change to undo; a note that was created for it stays. If one task cannot be
+same from any page, and the menu of the note of today has it too. Each move is one change to undo. A note that
+was created for it stays, and so does its folder, which orgami creates only once you agree. If one task cannot be
 moved, none is, and orgami says which file is in the way. `notes.daily.carry_over_days` says how far back orgami
 looks, and `notes.daily.carry_over = "off"` turns both off.
 
