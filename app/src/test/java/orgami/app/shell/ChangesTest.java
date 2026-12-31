@@ -29,6 +29,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
@@ -80,6 +81,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.Systems;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.WriteBanners;
+import orgami.app.work.Background;
 import orgami.app.write.DateEditor;
 import orgami.app.write.Outcome;
 import orgami.engine.index.EntryInfo;
@@ -122,6 +124,7 @@ class ChangesTest {
   @TempDir private Path directory;
   private TestWorkspace files;
   private Messages messages = Messages.load(Language.ENGLISH);
+  private Background background = TestWorkspace.background();
   private Session session;
   private MainWindow window;
   private Workbench workbench;
@@ -186,8 +189,7 @@ class ChangesTest {
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);
-      workbench =
-          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
+      workbench = new Workbench(window, session, background, messages, (_, _, _, _) -> {});
     });
     HeadlessFx.show(window.stage(), width, height);
     scene = fx(() -> window.stage().getScene());
@@ -867,26 +869,46 @@ class ChangesTest {
   /** Made of the entry as the form still has it, the change would not be written. */
   @Test
   void aFieldCommittedWhileTheEntryIsReadIsAppliedToWhatIsRead() {
+    // Both are for the JavaFX thread: what the window reads while it is held.
+    AtomicBoolean holding = new AtomicBoolean();
+    List<Runnable> held = new ArrayList<>();
+    background =
+        new Background(work -> {
+          if (holding.get()) {
+            held.add(work);
+          } else {
+            files.loader.execute(work);
+          }
+        });
     open("* A :x:\n", "tags.column = 0");
     select("A");
     type("Another tag", "undone");
     awaitFile("* A :x:undone:\n");
     HeadlessFx.waitUntil("form", () -> tagsOfForm().equals(List.of("x", "undone")));
-    AtomicInteger commits = new AtomicInteger();
-    HeadlessFx.run(() ->
-        workbench
-            .selectedEntriesProperty()
-            .addListener((_, _, now) -> {
-              if (now.size() == 1
-                  && now.getFirst().ownTags().equals(List.of("x"))
-                  && commits.getAndIncrement() == 0) {
-                assertEquals(List.of("x", "undone"), tagsOfForm());
-                commitTag("new");
-              }
-            }));
+    HeadlessFx.awaitLayout(scene);
+
+    HeadlessFx.run(() -> holding.set(true));
     run(CommandId.UNDO);
-    HeadlessFx.waitUntil("commit", () -> commits.get() > 0);
-    HeadlessFx.waitUntil("written", () -> files.read(file).contains("new"));
+    TestWorkspace.await(
+        session,
+        state ->
+            state
+                .content()
+                .outline(file)
+                .orElseThrow()
+                .entries()
+                .getFirst()
+                .ownTags()
+                .equals(List.of("x")));
+    HeadlessFx.run(() -> {
+      assertEquals(List.of("x", "undone"), tagsOfForm());
+      commitTag("new");
+      holding.set(false);
+      held.forEach(files.loader::execute);
+    });
+    HeadlessFx.waitUntil(
+        "written or refused",
+        () -> files.read(file).contains("new") || !window.banners().banners().isEmpty());
     assertEquals("* A :x:new:\n", files.read(file));
     assertEquals(List.of(), fx(() -> window.banners().banners()));
   }
