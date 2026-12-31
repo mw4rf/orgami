@@ -132,7 +132,10 @@ public final class Repositories {
             "GIT_MERGE_AUTOEDIT",
             "GIT_EDITOR",
             "GIT_SEQUENCE_EDITOR",
-            "GIT_INDEX_FILE")) {
+            "GIT_INDEX_FILE",
+            "SSH_ASKPASS",
+            "ORGAMI_ASKPASS_SOCKET",
+            "ORGAMI_ASKPASS_WORD")) {
       Optional.ofNullable(builder.environment().get(variable))
           .ifPresent(value -> own.put(variable, value));
     }

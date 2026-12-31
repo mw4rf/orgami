@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import orgami.engine.git.GitEnvironment;
 import orgami.engine.git.GitProcess;
 import orgami.engine.git.ProcessStarter;
+import orgami.engine.git.Questions;
 
 /**
  * Synchronises a repository with its remote: status, pull, add, commit, push, up to the first
@@ -94,6 +95,11 @@ public final class GitSync {
     this.environment = Objects.requireNonNull(environment);
     this.limits = Objects.requireNonNull(limits);
     this.endsByForce = endsByForce;
+  }
+
+  /** What asks the user for ssh while git runs, if something does. */
+  public Optional<Questions> questions() {
+    return environment.questions();
   }
 
   /**

@@ -26,10 +26,11 @@ import orgami.store.LogValue;
  * Runs git in a directory: one command for a limited time, whose answer is kept, or one that goes
  * on while the caller reads from it.
  *
- * <p>The command is a list of arguments, never a line for a shell. Nothing can be asked: the
- * standard input holds what the caller gives and then ends, git does not turn to the terminal, ssh
- * asks through the user's own {@code SSH_ASKPASS} or not at all, and an editor leaves every text as
- * it is. For the rest, the user's environment ({@link GitEnvironment}), configuration and
+ * <p>The command is a list of arguments, never a line for a shell. Nothing is asked on a terminal:
+ * the standard input holds what the caller gives and then ends, ssh and git ask through the user's
+ * own {@code SSH_ASKPASS}, else through the {@link Questions} of the environment, else not at all,
+ * and an editor leaves every text as it is. The time in which the user answers is in the limit of
+ * the run. For the rest, the user's environment ({@link GitEnvironment}), configuration and
  * credential helpers apply.
  *
  * <p>Only the commands of {@link GitCommand} run. Every method that starts git throws an {@link
@@ -58,6 +59,17 @@ public final class GitProcess {
 
   /** The commands whose lock may be removed. No other one: a pull may leave more than a lock. */
   private static final Set<GitCommand> LOCKING = Set.of(GitCommand.ADD, GitCommand.COMMIT);
+
+  /** The commands that reach a remote or may sign: no other one can have something to ask. */
+  private static final Set<GitCommand> ASKING =
+      Set.of(
+          GitCommand.COMMIT,
+          GitCommand.COMMIT_TREE,
+          GitCommand.FETCH,
+          GitCommand.LS_REMOTE,
+          GitCommand.MERGE,
+          GitCommand.PULL,
+          GitCommand.PUSH);
 
   /** A program that git leaves behind, the master of ssh for example, may keep the pipes open. */
   private static final Duration LAST_OUTPUT = Duration.ofSeconds(2);
@@ -247,12 +259,13 @@ public final class GitProcess {
    * @throws GitException if git cannot be started
    */
   public Running start(List<String> arguments) throws GitException {
-    Process process = launch(arguments);
+    Process process = launch(arguments, Optional.empty());
     new Collector(process.getErrorStream(), MAX_ERRORS);
     return new Started(process, arguments);
   }
 
-  private Process launch(List<String> arguments) throws GitException {
+  private Process launch(List<String> arguments, Optional<QuestionRun> questions)
+      throws GitException {
     if (GitCommand.of(arguments).needsOwnIndex() && index.isEmpty()) {
       throw new IllegalArgumentException("not on the index of the repository");
     }
@@ -261,6 +274,7 @@ public final class GitProcess {
     ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());
     REMOVED.forEach(builder.environment()::remove);
     environment.addTo(builder.environment());
+    questions.ifPresent(run -> run.addTo(builder.environment()));
     builder.environment().putAll(ENVIRONMENT);
     index.ifPresent(file -> builder.environment().put("GIT_INDEX_FILE", file.toString()));
     try {
@@ -274,8 +288,24 @@ public final class GitProcess {
   private Bytes answer(
       Duration limit, List<String> arguments, List<String> input, Optional<GitIndexLock> own)
       throws GitException {
+    Optional<QuestionRun> questions =
+        ASKING.contains(GitCommand.of(arguments)) ? environment.asking() : Optional.empty();
+    try {
+      return answer(limit, arguments, input, own, questions);
+    } finally {
+      questions.ifPresent(QuestionRun::close);
+    }
+  }
+
+  private Bytes answer(
+      Duration limit,
+      List<String> arguments,
+      List<String> input,
+      Optional<GitIndexLock> own,
+      Optional<QuestionRun> questions)
+      throws GitException {
     long start = System.nanoTime();
-    Process process = launch(arguments);
+    Process process = launch(arguments, questions);
     Collector output = new Collector(process.getInputStream(), MAX_OUTPUT);
     Collector errors = new Collector(process.getErrorStream(), MAX_ERRORS);
     Thread.ofPlatform().daemon().name("git-input").start(() -> feed(process, input));

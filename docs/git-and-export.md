@@ -42,7 +42,9 @@ No change can be made in orgami while Sync runs. **File > Show Sync Log** shows 
 
 - It never resolves a conflict.
 - It never forces a push, and refuses to run if your git configuration forces every push.
-- It never changes the configuration of git, and never asks for a password.
+- It never changes the configuration of git, and never keeps a password. When ssh or git needs a passphrase, a
+  password or your agreement to trust a new host, orgami shows their question in its window, unless you have a
+  program of your own for that (`SSH_ASKPASS` or `GIT_ASKPASS`).
 - It never deletes a file of `.git`, with one exception on Windows. If `git add` or `git commit` takes
   too long, or you quit in the meantime, orgami can only stop git by force there, and git leaves its
   file `index.lock`. orgami then removes that file, and the log says so. A lock that was there before,

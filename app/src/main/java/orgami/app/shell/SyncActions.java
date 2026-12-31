@@ -11,6 +11,7 @@ import javafx.beans.value.ObservableBooleanValue;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.SyncIndicator;
+import orgami.app.history.GitQuestions;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.session.Session;
@@ -22,8 +23,8 @@ import orgami.engine.preferences.InterfacePreferences.StatusItem;
 
 /**
  * The synchronisation in the window: its two commands, which exist while {@code git.enabled} is
- * set, its state in the status bar, its log, and what to do about a failure. Used on the JavaFX
- * Application Thread.
+ * set, its state in the status bar, its log, what ssh asks meanwhile, and what to do about a
+ * failure. Used on the JavaFX Application Thread.
  */
 final class SyncActions {
   private final MainWindow window;
@@ -65,6 +66,14 @@ final class SyncActions {
         this::openLog,
         window.sheets().openProperty().not(),
         messages.text("palette.reason.sheet"));
+
+    // Its sheet would wait behind that of the log, which says that git runs.
+    session
+        .questions()
+        .ifPresent(questions ->
+            questions.askWith(
+                new GitQuestions(
+                    window.sheets(), window.stage().showingProperty(), messages, this::closeLog)));
 
     session.stateProperty().subscribe(_ -> show());
     session.syncProperty().addListener((_, before, after) -> follow(before, after));

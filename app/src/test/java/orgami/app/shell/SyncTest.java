@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.IOException;
+import java.lang.System.Logger.Level;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -18,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,6 +48,8 @@ import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -59,6 +63,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.NoteSheet;
 import orgami.app.controls.SyncIndicator;
+import orgami.app.history.GitQuestionSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
@@ -84,7 +89,10 @@ import orgami.app.write.Part;
 import orgami.app.write.PartsOutcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.StructureChanges;
+import orgami.engine.git.GitEnvironment;
 import orgami.engine.git.ProcessStarter;
+import orgami.engine.git.Questions;
+import orgami.engine.git.Questions.Kind;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.WrittenPath;
 import orgami.engine.operations.CaptureEntry;
@@ -105,6 +113,7 @@ import orgami.orgcore.text.SourceText;
 import orgami.orgcore.tree.Document;
 import orgami.store.Fingerprint;
 import orgami.store.GitIndexLock;
+import orgami.store.Log;
 import orgami.store.VersionRequests;
 import orgami.store.WritePolicy;
 import orgami.store.WriteRequest;
@@ -332,6 +341,130 @@ class SyncTest {
         });
 
     assertTrue(texts.contains(messages.text("sync.log.lock.removed")));
+  }
+
+  // --- What ssh asks ------------------------------------------------------------
+
+  /** Reaches the remote by a script that asks for a passphrase and about the host, as ssh does. */
+  private void askLikeSsh(String passphrase) throws IOException {
+    Path expected = Files.writeString(directory.resolve("expected"), passphrase);
+    Path ssh = directory.resolve("ssh");
+    Files.writeString(
+        ssh,
+        """
+        #!/bin/sh
+        answer=$("$SSH_ASKPASS" "Enter passphrase for key 'k': ") || exit 255
+        [ "$answer" = "$(cat '%s')" ] || exit 255
+        answer=$("$SSH_ASKPASS" "Continue connecting (yes/no/[fingerprint])? ") || exit 255
+        [ "$answer" = yes ] || exit 255
+        for command; do :; done
+        exec sh -c "$command"
+        """
+            .formatted(expected));
+    assertTrue(ssh.toFile().setExecutable(true));
+    repositories.git(repositories.here, "config", "core.sshCommand", "'" + ssh + "'");
+    repositories.git(repositories.here, "config", "ssh.variant", "ssh");
+    repositories.git(
+        repositories.here,
+        "remote",
+        "set-url",
+        "origin",
+        "git@example.invalid:" + repositories.remote);
+  }
+
+  private void awaitQuestion(Kind kind) {
+    HeadlessFx.waitUntil(
+        "question " + kind,
+        () ->
+            all(scene.getRoot())
+                .filter(GitQuestionSheet.class::isInstance)
+                .map(GitQuestionSheet.class::cast)
+                .anyMatch(sheet -> sheet.field().isPresent() == (kind == Kind.SECRET)));
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  /** The pull and the push each ask both questions. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void whatSshAsksIsAnsweredInTheWindow() throws IOException {
+    String marker = "marker6f1d0c";
+    // Short, as the path of a socket has to be.
+    Path data = Files.createTempDirectory(Path.of("/tmp"), "orgami");
+    List<String> logged = new CopyOnWriteArrayList<>();
+    Log.sendTo(Optional.of(sink(logged)));
+    try {
+      askLikeSsh(marker);
+      files.git =
+          new GitSync(
+              repositories.starter(),
+              new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)),
+              GitEnvironment.inherited().with(new Questions(data)));
+      open(GIT);
+      files.edit(file, "First", "Changed here");
+      files.refresh(session, file);
+      int before = sync().records().size();
+
+      run(CommandId.SYNC);
+      for (int i = 0; i < 2; i++) {
+        awaitQuestion(Kind.SECRET);
+        HeadlessFx.run(() -> {
+          GitQuestionSheet sheet =
+              (GitQuestionSheet)
+                  all(scene.getRoot())
+                      .filter(GitQuestionSheet.class::isInstance)
+                      .findFirst()
+                      .orElseThrow();
+          sheet.field().orElseThrow().setText(marker);
+        });
+        HeadlessFx.type(KeyCode.ENTER);
+        awaitQuestion(Kind.CONFIRM);
+        HeadlessFx.click(
+            scene,
+            () ->
+                all(scene.getRoot())
+                    .filter(node ->
+                        node instanceof Button button
+                            && button.getText().equals(messages.text("git.question.give.confirm")))
+                    .findFirst()
+                    .orElseThrow());
+      }
+
+      assertTrue(result(awaitEnd(before)).failure().isEmpty());
+      assertTrue(repositories.pushed("a.org").contains("Changed here"));
+      assertTrue(node(GitQuestionSheet.class).isEmpty());
+      assertFalse(log().contains(marker));
+      assertTrue(logged.stream().noneMatch(line -> line.contains(marker)));
+      Files.delete(directory.resolve("expected"));
+      for (Path root : List.of(directory, data)) {
+        try (Stream<Path> found = Files.walk(root)) {
+          for (Path one : found.filter(Files::isRegularFile).toList()) {
+            String content = new String(Files.readAllBytes(one), StandardCharsets.ISO_8859_1);
+            assertFalse(content.contains(marker), "in a file");
+          }
+        }
+      }
+    } finally {
+      Log.sendTo(Optional.empty());
+      try (Stream<Path> found = Files.walk(data)) {
+        for (Path one : found.sorted(Comparator.reverseOrder()).toList()) {
+          Files.delete(one);
+        }
+      }
+    }
+  }
+
+  private static Log.Sink sink(List<String> lines) {
+    return new Log.Sink() {
+      @Override
+      public void accept(Level level, String source, String message) {
+        lines.add(message);
+      }
+
+      @Override
+      public CompletableFuture<List<String>> tail(int count) {
+        return CompletableFuture.completedFuture(List.of());
+      }
+    };
   }
 
   private void closeLog() {
@@ -1135,7 +1268,7 @@ class SyncTest {
       // Not the limit of a step.
       assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 40);
     }
-    assertTrue(refusal().orElseThrow().text().startsWith("orgami never asks for a password"));
+    assertTrue(refusal().orElseThrow().text().startsWith("orgami shows the questions of ssh"));
   }
 
   private static void askForPassword(ServerSocket server) {

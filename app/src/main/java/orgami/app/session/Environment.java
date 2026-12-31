@@ -17,6 +17,9 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.app.platform.SystemPresence;
 import orgami.app.platform.WakeUps;
+import orgami.engine.git.GitEnvironment;
+import orgami.engine.git.ProcessStarter;
+import orgami.engine.git.Questions;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.WorkspacePreferences;
@@ -262,7 +265,10 @@ public record Environment(
             work -> Thread.ofPlatform().daemon().name("orgami-load").unstarted(work)),
         Environment::timingOf,
         Writing.DEFAULT,
-        new GitSync(),
+        new GitSync(
+            ProcessStarter.SYSTEM,
+            GitSync.Limits.DEFAULT,
+            GitEnvironment.inherited().with(new Questions(dataDirectory.toAbsolutePath()))),
         LastSeen.NOT_KEPT,
         SystemPresence.placeOf(System::getProperty).hasShortcut(),
         Environment::nameOfHost,
