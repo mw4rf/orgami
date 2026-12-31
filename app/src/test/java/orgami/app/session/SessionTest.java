@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.session.SessionState.Loading;
 import orgami.app.session.SessionState.NoWorkspace;
@@ -454,6 +455,115 @@ class SessionTest {
     files.preferences("[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n");
     session.refresh();
     TestWorkspace.await(session, state -> state.preferenceProblems().isEmpty());
+  }
+
+  @Test
+  void aPaletteBesideThePreferencesApplies() {
+    files.write("a.org", "* A\n");
+    palette("moss.css", TestWorkspace.palette("green"));
+    Session session = openWithPalette("moss");
+
+    assertEquals(List.of(), problems(session));
+    String green = shown(session);
+    assertTrue(green.startsWith("data:"));
+
+    // Nobody but the user touches the preferences.
+    palette("moss.css", TestWorkspace.palette("blue"));
+    session.refresh();
+    HeadlessFx.waitUntil("other colours", () -> !shownNow(session).equals(green));
+    String blue = shown(session);
+    assertTrue(blue.startsWith("data:"));
+
+    palette("moss.css", TestWorkspace.palette("blue").replaceFirst("-og-line: [^;]+;", ""));
+    session.refresh();
+    TestWorkspace.await(session, state -> !state.preferenceProblems().isEmpty());
+    assertEquals("", shown(session));
+    assertEquals(
+        List.of(
+            "line 2, column 11: ui.palette: the file themes/moss.css gives no colour for -og-line"
+                + " in the light appearance, the colours of the layout are used instead"),
+        problems(session));
+
+    palette("moss.css", TestWorkspace.palette("blue"));
+    session.refresh();
+    TestWorkspace.await(session, state -> state.preferenceProblems().isEmpty());
+    assertEquals(blue, shown(session));
+  }
+
+  /** A file that cannot be used leaves what applied, with its palette. */
+  @Test
+  void aPaletteStaysWhileThePreferencesHaveErrors() {
+    files.write("a.org", "* A\n");
+    palette("moss.css", TestWorkspace.palette("green"));
+    Session session = openWithPalette("moss");
+    String green = shown(session);
+    files.preferences("[ui]\npalette = 1\n");
+    session.refresh();
+    TestWorkspace.await(session, SessionState::hasInvalidPreferences);
+    assertEquals(green, shown(session));
+  }
+
+  @Test
+  void aPaletteOfOrgamiIsStrongerThanAFileOfItsName() {
+    files.write("a.org", "* A\n");
+    palette("garnet.css", TestWorkspace.palette("green"));
+    Session session = openWithPalette("garnet");
+    assertEquals(List.of(), problems(session));
+    assertEquals("garnet", shown(session));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          none         | there is no palette "none" and no file themes/none.css
+          ../moss      | there is no palette "../moss" and no file themes/../moss.css
+          a\\u0000b  | there is no palette "a\u0000b" and no file themes/a\u0000b.css
+          folder       | the file themes/folder.css cannot be read
+          empty        | the file themes/empty.css gives no colour for -og-window in the light appearance
+          light        | the file themes/light.css gives no colour for -og-window in the dark appearance
+          """)
+  void aWrongPaletteIsSaidAndThatOfTheLayoutIsShown(String name, String problem)
+      throws IOException {
+    files.write("a.org", "* A\n");
+    palette("../moss.css", TestWorkspace.palette("green"));
+    palette("empty.css", "");
+    palette("light.css", TestWorkspace.palette("green").split("@media")[0]);
+    Files.createDirectories(files.data().resolve("themes/folder.css"));
+    Session session = openWithPalette(name);
+
+    assertEquals(
+        List.of(
+            "line 2, column 11: ui.palette: "
+                + problem
+                + ", the colours of the layout are used instead"),
+        problems(session));
+    assertEquals("", shown(session));
+  }
+
+  private void palette(String name, String css) {
+    files.write(
+        files.data().resolve("themes").resolve(name).normalize(),
+        css.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private static String shown(Session session) {
+    return HeadlessFx.call(() -> shownNow(session));
+  }
+
+  private static String shownNow(Session session) {
+    return session.appearance(session.stateProperty().get().preferences()).palette();
+  }
+
+  private Session openWithPalette(String name) {
+    files.preferences(
+        "[ui]\npalette = \""
+            + name
+            + "\"\n[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]\n");
+    return files.open();
   }
 
   private Session openWithStylesheet(String name) {

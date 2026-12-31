@@ -15,6 +15,7 @@ import orgami.engine.preferences.Preferences;
  * @param content empty until the files are read
  * @param today the day to which everything relative refers
  * @param firstLaunch whether the user has just chosen the first folder
+ * @param palettes those of the user
  */
 public record SessionState(
     Phase phase,
@@ -23,7 +24,8 @@ public record SessionState(
     List<SessionProblem> problems,
     WorkspaceContent content,
     LocalDate today,
-    boolean firstLaunch) {
+    boolean firstLaunch,
+    Palettes palettes) {
   public SessionState {
     preferenceProblems = List.copyOf(preferenceProblems);
     problems = List.copyOf(problems);
@@ -53,7 +55,14 @@ public record SessionState(
    */
   static SessionState starting(LocalDate today, Preferences preferences) {
     return new SessionState(
-        new Starting(), preferences, List.of(), List.of(), WorkspaceContent.EMPTY, today, false);
+        new Starting(),
+        preferences,
+        List.of(),
+        List.of(),
+        WorkspaceContent.EMPTY,
+        today,
+        false,
+        Palettes.NONE);
   }
 
   /** Whether the preferences file has an error, so that it does not apply. */
@@ -72,27 +81,32 @@ public record SessionState(
 
   SessionState with(Phase phase) {
     return new SessionState(
-        phase, preferences, preferenceProblems, problems, content, today, firstLaunch);
+        phase, preferences, preferenceProblems, problems, content, today, firstLaunch, palettes);
   }
 
   SessionState with(Phase phase, WorkspaceContent content) {
     return new SessionState(
-        phase, preferences, preferenceProblems, problems, content, today, firstLaunch);
+        phase, preferences, preferenceProblems, problems, content, today, firstLaunch, palettes);
   }
 
   SessionState with(List<SessionProblem> problems) {
     return new SessionState(
-        phase, preferences, preferenceProblems, problems, content, today, firstLaunch);
+        phase, preferences, preferenceProblems, problems, content, today, firstLaunch, palettes);
   }
 
   SessionState with(Preferences preferences, List<PreferenceProblem> preferenceProblems) {
     return new SessionState(
-        phase, preferences, preferenceProblems, problems, content, today, firstLaunch);
+        phase, preferences, preferenceProblems, problems, content, today, firstLaunch, palettes);
   }
 
   SessionState with(LocalDate today) {
     return new SessionState(
-        phase, preferences, preferenceProblems, problems, content, today, firstLaunch);
+        phase, preferences, preferenceProblems, problems, content, today, firstLaunch, palettes);
+  }
+
+  SessionState with(Palettes palettes) {
+    return new SessionState(
+        phase, preferences, preferenceProblems, problems, content, today, firstLaunch, palettes);
   }
 
   /** Describes the sizes only. */

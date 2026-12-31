@@ -152,6 +152,15 @@ public record Phrase(Kind kind, List<Object> arguments) {
     TRUE_ONLY("expected true; leave the key out otherwise"),
     NO_OUTLINE("only a file and a date tree have an outline"),
     NO_STYLESHEET("there is no such file, nothing is read from it"),
+    NO_PALETTE(
+        "there is no palette {0} and no file {1}, the colours of the layout are used instead"),
+    PALETTE_UNREADABLE("the file {0} cannot be read, the colours of the layout are used instead"),
+    PALETTE_LACKS_LIGHT(
+        "the file {0} gives no colour for {1} in the light appearance, the colours of the layout"
+            + " are used instead"),
+    PALETTE_LACKS_DARK(
+        "the file {0} gives no colour for {1} in the dark appearance, the colours of the layout"
+            + " are used instead"),
     NO_CALENDAR_FILE("there is no such file or folder, nothing is read from it"),
     NAME_WITH_CHARACTER("the name of a file cannot have the character {0} on Windows"),
     NAME_WITH_CONTROL_CHARACTER("the name of a file cannot have a control character on Windows"),

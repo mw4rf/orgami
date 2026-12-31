@@ -30,6 +30,8 @@ final class PreferencesFile {
 
   private static final PreferencePath STYLESHEET = PreferencePath.of("ui", "user_stylesheet");
 
+  private static final PreferencePath PALETTE = PreferencePath.of("ui", "palette");
+
   private static final PreferencePath CALENDARS = PreferencePath.of("calendar", "ics");
 
   private final ApplicationFile file;
@@ -37,6 +39,7 @@ final class PreferencesFile {
   private final boolean globalShortcut;
   private final UnaryOperator<Preferences> given;
   private final PreferencesReader reader = new PreferencesReader();
+  private final PaletteFolder palettes;
 
   /** The content that was last read or written here, by which a change of others is known. */
   private Optional<byte[]> known = Optional.empty();
@@ -53,6 +56,7 @@ final class PreferencesFile {
       boolean globalShortcut,
       UnaryOperator<Preferences> given) {
     file = new ApplicationFile(dataDirectory.resolve("preferences.toml"));
+    this.palettes = new PaletteFolder(dataDirectory.resolve(PaletteFolder.NAME));
     this.places = places;
     this.globalShortcut = globalShortcut;
     this.given = given;
@@ -65,6 +69,11 @@ final class PreferencesFile {
    *     that the user has chosen, so it is never opened.
    */
   record Loaded(PreferencesResult result, Optional<List<String>> roots) {}
+
+  /** The palettes of the user as they were when {@link #document} was asked for last. */
+  PaletteFolder palettes() {
+    return palettes;
+  }
 
   /** What was last read or written here; empty if there is no file. */
   PreferencesDocument document() {
@@ -79,6 +88,11 @@ final class PreferencesFile {
             .isPresent();
     if (missing) {
       document = document.withWarning(STYLESHEET, Phrase.of(Kind.NO_STYLESHEET));
+    }
+    // With errors, the preferences that apply are the former ones.
+    palettes.read(document.result().hasErrors() ? palettes.wanted() : ui.palette());
+    if (palettes.problem().isPresent()) {
+      document = document.withWarning(PALETTE, palettes.problem().get());
     }
     List<String> calendars = document.result().preferences().calendar().ics();
     boolean lacking =

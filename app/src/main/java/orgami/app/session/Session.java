@@ -304,7 +304,8 @@ public final class Session implements AutoCloseable {
 
   /**
    * Returns the section {@code ui} of preferences for the windows, which know no home directory:
-   * with the path of the stylesheet that it means.
+   * with the path of the stylesheet that it means, and with the colours of a palette of the user in
+   * place of its name. To be called on the JavaFX Application Thread.
    */
   public InterfacePreferences appearance(Preferences preferences) {
     InterfacePreferences ui = preferences.ui();
@@ -313,7 +314,7 @@ public final class Session implements AutoCloseable {
         ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString),
         ui.language(),
         ui.density(),
-        ui.palette(),
+        state.get().palettes().shown(ui.palette()),
         ui.layout(),
         ui.fontScale(),
         ui.menuBarItem(),
@@ -762,7 +763,8 @@ public final class Session implements AutoCloseable {
             known.problems(),
             known.content(),
             known.today(),
-            first));
+            first,
+            known.palettes()));
   }
 
   private SessionState with(
@@ -774,7 +776,8 @@ public final class Session implements AutoCloseable {
         problems,
         latest.content(),
         latest.today(),
-        firstLaunch);
+        firstLaunch,
+        latest.palettes());
   }
 
   private void openFolders(List<Path> roots, SessionState known) {
@@ -844,10 +847,34 @@ public final class Session implements AutoCloseable {
         applyWhenSettled(content);
       } else if (has(Kind.PREFERENCES_UNREADABLE)) {
         readPreferences();
+      } else {
+        PaletteFolder.Seen palettes = preferencesFile.palettes().look();
+        if (preferencesFile.palettes().isOther(palettes)) {
+          settling = true;
+          followWhenSettled(palettes);
+        }
       }
     } catch (IOException e) {
       unreadable(e);
     }
+  }
+
+  /** What the preferences say of a palette, and how it looks, comes with them. */
+  private void followWhenSettled(PaletteFolder.Seen seen) {
+    thread.schedule(
+        () ->
+            guarded(() -> {
+              settling = false;
+              PaletteFolder.Seen now = preferencesFile.palettes().look();
+              if (!now.equals(seen)) {
+                settling = true;
+                followWhenSettled(now);
+              } else if (preferencesFile.palettes().isOther(now)) {
+                readPreferences();
+              }
+            }),
+        SETTLED.toMillis(),
+        TimeUnit.MILLISECONDS);
   }
 
   private void applyWhenSettled(Optional<byte[]> seen) {
@@ -1540,9 +1567,10 @@ public final class Session implements AutoCloseable {
 
   /** The only way of a state to the interface; in order, as there is one thread. */
   private void publish(SessionState next) {
-    latest = next;
+    latest = next.with(preferencesFile.palettes().known());
+    SessionState shown = latest;
     toolkit.toCompletableFuture().join();
-    Platform.runLater(() -> state.set(next));
+    Platform.runLater(() -> state.set(shown));
   }
 
   /** Returns whether the work will be done: not once the session is closed. */

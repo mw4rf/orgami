@@ -1897,7 +1897,9 @@ public final class Workbench {
     if (built == null && !(after.phase() instanceof Starting)) {
       built = after.preferences();
     }
-    if (before != null && !before.preferences().ui().equals(after.preferences().ui())) {
+    if (before != null
+        && (!before.preferences().ui().equals(after.preferences().ui())
+            || !before.palettes().equals(after.palettes()))) {
       window.follow(session.appearance(after.preferences()));
     }
     showStatus();
