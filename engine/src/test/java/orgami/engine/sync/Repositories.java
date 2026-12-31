@@ -135,7 +135,9 @@ public final class Repositories {
             "GIT_INDEX_FILE",
             "SSH_ASKPASS",
             "ORGAMI_ASKPASS_SOCKET",
-            "ORGAMI_ASKPASS_WORD")) {
+            "ORGAMI_ASKPASS_WORD",
+            "GIT_AUTHOR_DATE",
+            "GIT_COMMITTER_DATE")) {
       Optional.ofNullable(builder.environment().get(variable))
           .ifPresent(value -> own.put(variable, value));
     }
