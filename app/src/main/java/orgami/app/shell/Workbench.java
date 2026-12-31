@@ -65,6 +65,7 @@ import orgami.app.journal.PageRow;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.PaneHost;
 import orgami.app.journal.WikiPage;
+import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
@@ -1510,6 +1511,16 @@ public final class Workbench {
       @Override
       public void toggle(EntryInfo entry) {
         actions.toggle(List.of(entry));
+      }
+
+      @Override
+      public void openWiki(List<LinkedFrom.Row> pages) {
+        Optional<LinkedFrom.Row> note =
+            pages.stream().filter(page -> isNote(page.file())).findFirst();
+        leaveNote(() ->
+            note.ifPresentOrElse(
+                page -> openNote(page.file(), page.entry().map(Workbench::start).orElse(0)),
+                () -> goAndFocus(new Wiki(agendaPage.file().filter(Workbench.this::isNote)))));
       }
     };
   }

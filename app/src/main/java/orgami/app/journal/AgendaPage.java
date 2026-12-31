@@ -7,18 +7,23 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import javafx.beans.property.ObjectProperty;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.controls.PanelBelow;
 import orgami.app.i18n.Messages;
+import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
 import orgami.app.links.WorkspaceLinks;
 import orgami.app.model.DateMark;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.session.SessionState;
+import orgami.app.theme.Icon;
 import orgami.app.views.CalendarPage;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
@@ -52,6 +57,13 @@ public final class AgendaPage implements PaneHost {
 
     /** Marks a task done, or opens it again. */
     void toggle(EntryInfo entry);
+
+    /**
+     * Goes to the Wiki, on the first note of some pages; to its list if none of them is a note.
+     *
+     * @param pages those of the panel, in its order
+     */
+    void openWiki(List<LinkedFrom.Row> pages);
   }
 
   private final Messages messages;
@@ -70,6 +82,11 @@ public final class AgendaPage implements PaneHost {
   private final DayNoteText note;
   private final TaskList tasks;
   private final LinkList pages;
+
+  /** Goes to the Wiki on the pages of the list; there only with a page. */
+  private final Button toWiki = new Button();
+
+  private LinkedPages listed = LinkedPages.NONE;
   private final PartsRow panel;
   private SessionState state;
 
@@ -113,7 +130,14 @@ public final class AgendaPage implements PaneHost {
     tasks = new TaskList(messages, pane.page().boxesDisabledProperty(), this::check, toPage);
     Label title = new Label(messages.text("agenda.panel.pages"));
     title.getStyleClass().add("part-title");
-    pages = new LinkList(messages, title, paneOwner::open, toPage);
+    toWiki.setGraphic(Icon.OPEN.node());
+    toWiki.getStyleClass().addAll("icon-button", "part-button");
+    toWiki.setAccessibleText(messages.text("agenda.panel.wiki"));
+    toWiki.setTooltip(new Tooltip(messages.text("agenda.panel.wiki")));
+    toWiki.setOnAction(_ -> owner.openWiki(listed.all()));
+    HBox head = new HBox(title, toWiki);
+    head.getStyleClass().add("part-head");
+    pages = new LinkList(messages, head, paneOwner::open, toPage);
     pane.page()
         .contentProperty()
         .subscribe(page -> {
@@ -121,7 +145,7 @@ public final class AgendaPage implements PaneHost {
           tellTime();
           tellTitle();
         });
-    pages.show(LinkedPages.NONE);
+    showPages(LinkedPages.NONE);
     panel = new PartsRow(List.of(text, tasks.node(), pages.node()), 0.48, 0.27, 0.25);
     panel.getStyleClass().add("agenda-panel");
     split = new PanelBelow(main, panel, messages.text("agenda.panel.height"), PANEL_SHARE);
@@ -248,12 +272,22 @@ public final class AgendaPage implements PaneHost {
     }
   }
 
+  private void showPages(LinkedPages found) {
+    listed = found;
+    boolean some = !found.all().isEmpty();
+    if (!some && toWiki.isFocused()) {
+      pane.focusPage();
+    }
+    show(toWiki, some);
+    pages.show(found);
+  }
+
   private void listLinks() {
     Optional<PageSubject> of = pane.shownProperty().get();
     if (of.isEmpty() || state == null) {
       linking.cancel();
       listing = false;
-      pages.show(LinkedPages.NONE);
+      showPages(LinkedPages.NONE);
       return;
     }
     SessionState now = state;
@@ -267,7 +301,7 @@ public final class AgendaPage implements PaneHost {
         found -> {
           listing = false;
           failed = false;
-          pages.show(found);
+          showPages(found);
         },
         failure -> {
           listing = false;

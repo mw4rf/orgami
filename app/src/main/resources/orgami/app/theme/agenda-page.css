@@ -69,6 +69,17 @@
     -fx-padding: 0 4px 6px 4px;
 }
 
+.part-head {
+    -fx-alignment: top-left;
+    -fx-spacing: 4px;
+}
+
+/* No higher than the title beside it. */
+.part-button {
+    -fx-padding: 2px 4px 2px 4px;
+    -og-icon: -og-accent-text;
+}
+
 .part-subtitle {
     -fx-text-fill: -og-text-secondary;
     -fx-padding: 8px 4px 2px 4px;

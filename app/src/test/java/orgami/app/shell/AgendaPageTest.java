@@ -605,6 +605,60 @@ class AgendaPageTest {
     HeadlessFx.waitUntil("there", () -> "roof.org".equals(text(".status-file")));
   }
 
+  private Optional<Node> toWiki() {
+    return fx(
+        () -> inSight().filter(node -> node.getStyleClass().contains("part-button")).findFirst());
+  }
+
+  @Test
+  void theHeadingOfThePagesOpensTheFirstNoteInTheWiki() {
+    open();
+    select("Call the carpenter");
+    assertEquals(Optional.empty(), toWiki(), "there is no page");
+
+    select("Visit of the building site");
+    HeadlessFx.waitUntil("links", () -> texts("page-link").size() == 3);
+    HeadlessFx.awaitLayout(scene);
+    Node button = toWiki().orElseThrow();
+    assertEquals("Open in the Wiki", fx(button::getAccessibleText));
+    Bounds at = fx(() -> button.localToScene(button.getLayoutBounds()));
+    Bounds heading =
+        fx(() -> {
+          Node title = button.getParent().getChildrenUnmodifiable().getFirst();
+          return title.localToScene(title.getLayoutBounds());
+        });
+    assertTrue(at.getMinX() >= heading.getMaxX(), "beside the heading");
+    HeadlessFx.click(scene, () -> button);
+    // The first page of the list is an entry of a file that is no note.
+    HeadlessFx.waitUntil(
+        "note",
+        () ->
+            fx(() ->
+                workbench.wikiView().getScene() != null
+                    && workbench
+                        .wikiView()
+                        .file()
+                        .equals(Optional.of(files.root().resolve("notes/roof.org")))));
+  }
+
+  /** Nothing in the list is a note, and neither is what is selected. */
+  @Test
+  void theHeadingOfThePagesOpensTheListWithoutANote() {
+    files.write(
+        "work.org", "* Plank\n<2026-12-01 Tue 14:00-17:00>\nFor the [[*Gate][gate]].\n* Gate\n");
+    open();
+    select("Plank");
+    HeadlessFx.waitUntil("links", () -> texts("page-link").equals(List.of("Gate")));
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.click(scene, () -> toWiki().orElseThrow());
+    HeadlessFx.waitUntil("wiki", () -> fx(() -> isInWindow(workbench.wikiView())));
+    assertEquals(Optional.empty(), fx(() -> workbench.wikiView().file()));
+  }
+
+  private static boolean isInWindow(Node node) {
+    return node.getScene() != null && EntryWindow.isInSight(node);
+  }
+
   @Test
   void theEditorTakesThePanelAndGivesItBack() {
     open();
