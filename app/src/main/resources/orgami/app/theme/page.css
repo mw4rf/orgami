@@ -195,6 +195,71 @@
     -fx-background-color: -og-line-strong;
 }
 
+/* ---- The page that is written (EditorControl.setPage) ------------------------------------------- */
+
+/* Each line of the text is a row; those of a paragraph make one. The classes of the text itself,
+ * org-*, are there too. */
+.page-line {
+    -fx-background-color: transparent;
+    -fx-padding: 0 28px 0.25em 28px;
+}
+
+.page-line.page-body:first { -fx-padding: 4px 28px 0.25em 28px; }
+.page-line.page-body:last { -fx-padding: 0 28px 6px 28px; }
+.page-line.page-body:first:last { -fx-padding: 4px 28px 6px 28px; }
+.page-line.page-item:last { -fx-padding: 0 28px 4px 28px; }
+.page-line.page-item:first:last { -fx-padding: 4px 28px 4px 28px; }
+
+/* The ground has the whole height of a row: the room that is around it is not drawn. */
+.page-line.page-fixed { -fx-padding: 0 28px 0 28px; }
+.page-line.page-fixed:first { -fx-padding: 1.1em 28px 0 28px; }
+.page-line.page-fixed:last { -fx-padding: 0 28px 1.55em 28px; }
+.page-line.page-fixed:first:last { -fx-padding: 1.1em 28px 1.55em 28px; }
+.page-line .page-fixed-ground:first { -fx-background-insets: 6px 0 0 0; }
+.page-line .page-fixed-ground:last { -fx-background-insets: 0 0 8px 0; }
+.page-line .page-fixed-ground:first:last { -fx-background-insets: 6px 0 8px 0; }
+
+.page-line.page-note { -fx-padding: 0 28px 0.15em 28px; }
+.page-line.page-note .page-run,
+.page-line.page-block-mark .page-run {
+    -fx-font-size: 0.923em;
+    -fx-fill: -og-text-faint;
+}
+
+.page-line .page-run.org-todo { -fx-fill: -og-open; }
+.page-line .page-run.org-done { -fx-fill: -og-done; }
+.page-line .page-run.org-priority { -fx-fill: -og-orange; }
+.page-line .page-run.org-tags { -fx-fill: -og-text-secondary; }
+.page-line .page-run.org-todo,
+.page-line .page-run.org-done,
+.page-line .page-run.org-priority,
+.page-line .page-run.org-tags { -fx-font-size: 1em; }
+
+.page-line .page-run.page-run-mark {
+    -fx-fill: -og-text-faint;
+    -fx-font-weight: normal;
+    -fx-font-style: normal;
+    -fx-underline: false;
+    -fx-strikethrough: false;
+}
+
+/* The mode of the keys, in the line of where the page is. */
+.page-mode { -fx-alignment: top-right; -fx-padding: 4px 28px 0 28px; }
+
+/* Characters that are there and take no room. */
+.page-line .page-run.page-hidden {
+    -fx-font-size: 0.01px;
+    -fx-fill: transparent;
+    -fx-underline: false;
+    -fx-strikethrough: false;
+}
+
+.page-line .page-triangle { -fx-padding: 0; }
+
+.page-line.page-heading:folded > .page-triangle { -fx-rotate: -90; }
+
+.page-line .fold-mark { -fx-font-size: 1em; }
+
 /* ---- The part that has the keyboard ---------------------------------------------------------------- */
 
 .page-focus-ring {

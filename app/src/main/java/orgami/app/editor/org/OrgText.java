@@ -49,6 +49,9 @@ final class OrgText implements LineStyler {
   private SyntaxSettings syntax;
   private Map<String, String> abbreviations = Map.of();
 
+  /** Whether the lines are those of a page. */
+  private boolean page;
+
   /** In order; they tile the lines of the document. */
   private List<Part> parts = new ArrayList<>();
 
@@ -89,6 +92,7 @@ final class OrgText implements LineStyler {
     private Document tree;
     private LinePainter painter;
     private LineStyle[] styles;
+    private PageLines page;
     private ImageLinks images;
 
     /** By lines of the part. */
@@ -108,6 +112,7 @@ final class OrgText implements LineStyler {
       tree = null;
       painter = null;
       styles = null;
+      page = null;
       images = null;
       folds = null;
     }
@@ -340,6 +345,60 @@ final class OrgText implements LineStyler {
       part.styles[index] = part.painter.style(index, document.line(line).length());
     }
     return part.styles[index];
+  }
+
+  /** Has the lines look as those of a page to read, or as those of a text. */
+  void setPage(boolean value) {
+    if (page != value) {
+      page = value;
+      parts.forEach(Part::forget);
+    }
+  }
+
+  @Override
+  public LineStyle style(TextDocument of, int line, Touch touch) {
+    if (!page) {
+      return style(of, line);
+    }
+    int index = partAt(line);
+    Part part = parts.get(index);
+    if (part.page == null) {
+      part.page = new PageLines(tree(part), keywords::isDone);
+    }
+    return part.page.style(
+        line - part.start,
+        document.line(line),
+        depth(index),
+        touch,
+        hidesText(line),
+        header -> document.foldOf(header + part.start).isPresent());
+  }
+
+  /** How many headlines a part is under, its own included. */
+  private int depth(int index) {
+    int depth = 0;
+    int level = Integer.MAX_VALUE;
+    for (int at = index; at >= 0 && level > 1; at--) {
+      if (parts.get(at).level > 0 && parts.get(at).level < level) {
+        level = parts.get(at).level;
+        depth++;
+      }
+    }
+    return depth;
+  }
+
+  /** Whether a headline has something to read below it. */
+  private boolean hidesText(int line) {
+    if (!isHeadline(line)) {
+      return false;
+    }
+    int last = lastOfFold(line).orElse(line);
+    for (int below = line + 1; below <= last; below++) {
+      if (!document.line(below).isBlank()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // What can be folded

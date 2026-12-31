@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import java.util.function.ObjIntConsumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
@@ -14,6 +15,8 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.css.PseudoClass;
+import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.AccessibleAction;
@@ -38,6 +41,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
 import orgami.app.editor.EditorAction.Command;
 import orgami.app.editor.LineStyler.StyledRange;
+import orgami.app.editor.LineStyler.Touch;
 import orgami.app.editor.Viewport.Place;
 import orgami.app.editor.text.Boundaries;
 import orgami.app.editor.text.EditKind;
@@ -47,6 +51,7 @@ import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.OperatingSystem;
+import orgami.orgcore.tree.CheckboxState;
 
 /**
  * A text editor for a {@link TextDocument}, without any knowledge of Org: what styles the lines,
@@ -59,6 +64,7 @@ import orgami.app.platform.OperatingSystem;
 public final class EditorControl extends Region {
   private static final String STYLESHEET = "/orgami/app/editor/editor.css";
   private static final long BLINK_PERIOD = 530;
+  private static final PseudoClass FIXED_WIDTH = PseudoClass.getPseudoClass("fixed-width");
 
   private final Messages messages;
   private final TextDocument document = new TextDocument();
@@ -96,6 +102,21 @@ public final class EditorControl extends Region {
   private Predicate<TextPoint> clickTaker = _ -> false;
 
   private Predicate<TextPoint> commandClickTaker = _ -> false;
+
+  /** Told of a click on the box or on the triangle of a line. */
+  private IntConsumer signTaker = _ -> {};
+
+  /**
+   * The selection that the lines have their marks shown for: the one there is, but the former one
+   * while the button of the mouse is held, so that nothing moves under the pointer.
+   */
+  private Selection touching = Selection.START;
+
+  private boolean held;
+
+  /** Whether the text is written as on a page. */
+  private boolean page;
+
   private UnaryOperator<String> pasteAs = text -> text;
 
   /** After a key that did something: the character that it types must not go in the text. */
@@ -118,6 +139,7 @@ public final class EditorControl extends Region {
   public EditorControl(Messages messages) {
     this.messages = messages;
     getStyleClass().add("org-editor");
+    pseudoClassStateChanged(FIXED_WIDTH, true);
     setFocusTraversable(true);
     setAccessibleRole(AccessibleRole.TEXT_AREA);
     setCursor(Cursor.TEXT);
@@ -172,6 +194,29 @@ public final class EditorControl extends Region {
     @Override
     public String describe(int line) {
       return foldText(line);
+    }
+
+    @Override
+    public Touch touch(int line) {
+      TextPoint start = touching.start();
+      TextPoint end = touching.end();
+      return line < start.line() || line > end.line()
+          ? Touch.NONE
+          : new Touch(true, columnOn(line, touching.anchor()), columnOn(line, touching.caret()));
+    }
+
+    private int columnOn(int line, TextPoint point) {
+      return point.line() == line ? point.column() : -1;
+    }
+
+    @Override
+    public String describe(int line, LineFrame.Sign sign) {
+      return signText(line, sign);
+    }
+
+    @Override
+    public void press(int line) {
+      signTaker.accept(line);
     }
 
     @Override
@@ -238,6 +283,27 @@ public final class EditorControl extends Region {
     return true;
   }
 
+  /** What a sign before a line is, in words. */
+  private String signText(int line, LineFrame.Sign sign) {
+    String text = document.line(line).strip();
+    return switch (sign) {
+      case LineFrame.Box(CheckboxState state, _) ->
+          messages.text(
+              switch (state) {
+                case EMPTY -> "page.box.empty";
+                case CHECKED -> "page.box.checked";
+                case PARTIAL -> "page.box.partial";
+              },
+              text.substring(text.indexOf(']') + 1).strip());
+      case LineFrame.Triangle(int level) ->
+          messages.text(
+              document.foldOf(line).isPresent() ? "page.heading.folded" : "page.heading.unfolded",
+              text.substring(text.indexOf(' ') + 1).strip(),
+              level);
+      default -> "";
+    };
+  }
+
   /** Hides the lines after {@code header} up to {@code last}. */
   public void fold(int header, int last) {
     document.fold(header, last);
@@ -295,6 +361,49 @@ public final class EditorControl extends Region {
 
   public void setStyler(LineStyler styler) {
     viewport.setStyler(styler);
+  }
+
+  /**
+   * Has the text written as on a page: the styler says where its lines stand, and the control is as
+   * high as they are, if there is room.
+   *
+   * @param head what is above the first line and is scrolled with it; null for nothing
+   */
+  public void setPage(boolean value, Region head) {
+    if (page != value) {
+      page = value;
+      pseudoClassStateChanged(FIXED_WIDTH, !value);
+    }
+    viewport.setPage(value, head);
+    requestLayout();
+  }
+
+  /** Sets what is told of a click on the box or on the triangle of a line, by its number. */
+  public void setSignTaker(IntConsumer taker) {
+    signTaker = taker;
+  }
+
+  void takeSign(int line) {
+    signTaker.accept(line);
+  }
+
+  /** Has the line of the caret at a height of this node, as far as the text can be scrolled. */
+  public void showCaretAt(double y) {
+    viewport.showCaretAt(y);
+  }
+
+  /** Where the line of the caret is in this node, in sight or not. */
+  public double caretY() {
+    return viewport.caretY();
+  }
+
+  /** Has the lines keep their look while the button of the mouse is held. */
+  void hold(boolean value) {
+    held = value && page;
+    if (!held && !touching.equals(selection.get())) {
+      touching = selection.get();
+      viewport.invalidate();
+    }
   }
 
   /** Sets what gives the pictures below the lines; none at first. */
@@ -484,6 +593,9 @@ public final class EditorControl extends Region {
   private void setSelection(Selection value) {
     if (!value.equals(selection.get())) {
       selection.set(value);
+      if (!held) {
+        touching = value;
+      }
       announcer.accept(AccessibleAttribute.SELECTION_START);
       announcer.accept(AccessibleAttribute.SELECTION_END);
       announcer.accept(AccessibleAttribute.CARET_OFFSET);
@@ -1007,7 +1119,12 @@ public final class EditorControl extends Region {
     if (footer != null) {
       footer.resizeRelocate(0, above, getWidth(), below);
     }
-    viewport.invalidate();
+    viewport.invalidateHere();
+  }
+
+  @Override
+  public Orientation getContentBias() {
+    return page ? Orientation.HORIZONTAL : null;
   }
 
   @Override
@@ -1017,6 +1134,8 @@ public final class EditorControl extends Region {
 
   @Override
   protected double computePrefHeight(double width) {
-    return 400;
+    return page && width > 0
+        ? viewport.heightFor(width) + (footer == null ? 0 : footer.prefHeight(width))
+        : 400;
   }
 }

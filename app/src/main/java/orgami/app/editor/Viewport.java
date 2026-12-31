@@ -2,8 +2,10 @@ package orgami.app.editor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -23,6 +25,8 @@ import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
 import javafx.scene.shape.VLineTo;
+import javafx.scene.text.Text;
+import orgami.app.editor.LineStyler.Touch;
 import orgami.app.editor.text.Boundaries;
 import orgami.app.editor.text.Selection;
 import orgami.app.editor.text.TextChange;
@@ -42,12 +46,22 @@ import orgami.app.editor.text.TextPoint;
  */
 final class Viewport extends Region {
   static final double PADDING = 8;
+
+  /** Under the last line of a page. */
+  private static final double PAGE_END = 24;
+
+  /** What is laid out to know the height of a page; the height of the rest is guessed. */
+  private static final double MEASURED = 1_500;
+
   private static final double MIN_WRAP_WIDTH = 40;
   private static final PseudoClass BLOCK = PseudoClass.getPseudoClass("block");
 
   /** What the control knows and this draws. */
-  interface Model extends FoldMark.Folds {
+  interface Model extends FoldMark.Folds, SignNodes.Signs {
     Selection selection();
+
+    /** What the caret and the selection have of a line, for its style. */
+    Touch touch(int line);
 
     boolean caretUpstream();
 
@@ -94,6 +108,26 @@ final class Viewport extends Region {
   private boolean followCaret;
   private boolean settingBars;
 
+  /** Whether the lines are those of a page, with its margins. */
+  private boolean page;
+
+  /** What is above the first line and is scrolled with it, or null. */
+  private Region head;
+
+  /** The height that the head had, so that a page at its top stays there. */
+  private double headHeight = PADDING;
+
+  /** Has the size of the text of the page, whatever that of a line is. */
+  private final Text unit = new Text(" ");
+
+  /** The heights of the lines of a page that were laid out for a width. */
+  private final Map<TextLine, Double> heights = new HashMap<>();
+
+  private double heightsFor = -1;
+
+  /** Where the caret is to be on the screen, once that can be done; NaN for nowhere. */
+  private double caretWanted = Double.NaN;
+
   /** Counts for the tests. */
   int layouts;
 
@@ -107,6 +141,9 @@ final class Viewport extends Region {
     rows.setManaged(false);
     selectionShape.setViewOrder(1);
     caretShape.setViewOrder(-1);
+    unit.getStyleClass().add("page-unit");
+    unit.setManaged(false);
+    unit.setVisible(false);
     getChildren().addAll(selectionShape, rows, caretShape, vertical, horizontal);
     // Not subscribe, which calls at once: the control is still being made.
     vertical.valueProperty().addListener((bar, old, now) -> scrollToFraction(now.doubleValue()));
@@ -153,6 +190,65 @@ final class Viewport extends Region {
     invalidate();
   }
 
+  /**
+   * Has the lines stand as on a page, or as in a text editor.
+   *
+   * @param newHead what is above the first line; null for nothing
+   */
+  void setPage(boolean value, Region newHead) {
+    if (page == value && head == newHead) {
+      return;
+    }
+    page = value;
+    if (head != null) {
+      getChildren().remove(head);
+    }
+    getChildren().remove(unit);
+    head = newHead;
+    if (page) {
+      getChildren().add(unit);
+    }
+    if (head != null) {
+      head.setManaged(false);
+      getChildren().add(head);
+    }
+    heights.clear();
+    headHeight = before();
+    scrollToTop();
+  }
+
+  boolean isPage() {
+    return page;
+  }
+
+  /** Whether something is in what is above the first line. */
+  boolean isInHead(Object target) {
+    for (Node node = target instanceof Node one ? one : null;
+        node != null;
+        node = node.getParent()) {
+      if (node == head) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The room above the first line. */
+  private double before() {
+    if (!page) {
+      return PADDING;
+    }
+    return head == null || getWidth() <= 0 ? 0 : Math.ceil(head.prefHeight(getWidth()));
+  }
+
+  private double after() {
+    return page ? PAGE_END : PADDING;
+  }
+
+  private double em() {
+    return unit.getFont().getSize();
+  }
+
   void setPictures(LinePictures newPictures) {
     pictures = newPictures;
     invalidate();
@@ -186,6 +282,15 @@ final class Viewport extends Region {
 
   /** Something displayed changed: the next pulse lays out, or whoever needs places before it. */
   void invalidate() {
+    invalidateHere();
+    if (page && getParent() != null) {
+      // A page is as high as its text.
+      getParent().requestLayout();
+    }
+  }
+
+  /** The same, when the height of the text is no concern. */
+  void invalidateHere() {
     dirty = true;
     requestLayout();
   }
@@ -209,7 +314,7 @@ final class Viewport extends Region {
 
   void scrollToTop() {
     top = TextPoint.START;
-    topOffset = -PADDING;
+    topOffset = -before();
     scrollX = 0;
     invalidate();
   }
@@ -217,7 +322,29 @@ final class Viewport extends Region {
   void scrollBy(double pixels) {
     refresh();
     topOffset += pixels;
+    invalidateHere();
+  }
+
+  /** Has the line of the caret at a height of the screen, as soon as it can be laid out. */
+  void showCaretAt(double y) {
+    caretWanted = y;
     invalidate();
+  }
+
+  /** Where the line of the caret is on the screen, seen or not. */
+  double caretY() {
+    refresh();
+    TextPoint caret = model.selection().caret();
+    int row = document.rowOfLine(caret.line());
+    double y = -topOffset;
+    int from = document.rowOfLine(top.line());
+    for (int at = from; at < row; at++) {
+      y += heightOf(at);
+    }
+    for (int at = row; at < from; at++) {
+      y -= heightOf(at);
+    }
+    return y + caretIn(viewOf(row)).getMinY();
   }
 
   void scrollToX(double x) {
@@ -239,11 +366,22 @@ final class Viewport extends Region {
     if (settingBars) {
       return;
     }
+    if (page) {
+      double y = fraction * pageHeight() - before();
+      int row = 0;
+      while (row < document.rowCount() - 1 && y >= heightOf(row)) {
+        y -= heightOf(row);
+        row++;
+      }
+      setTop(row, y);
+      invalidateHere();
+      return;
+    }
     double line = fraction * document.rowCount();
     int row = Math.clamp((long) line, 0, document.rowCount() - 1);
     setTop(row, (line - row) * viewOf(row).getHeight() - fraction * textHeight());
     if (fraction == 0) {
-      topOffset = -PADDING;
+      topOffset = -before();
     }
     invalidate();
   }
@@ -276,7 +414,15 @@ final class Viewport extends Region {
   }
 
   private double textWidth() {
+    if (page) {
+      return Math.max(MIN_WRAP_WIDTH, getWidth());
+    }
     return Math.max(MIN_WRAP_WIDTH, getWidth() - vertical.prefWidth(-1) - 2 * PADDING);
+  }
+
+  private double pictureWidth() {
+    // The margins of a page are those of its lines.
+    return page ? Math.max(MIN_WRAP_WIDTH, textWidth() - 8 * em()) : textWidth();
   }
 
   /** The height of a line of the screen where the caret is. */
@@ -288,11 +434,80 @@ final class Viewport extends Region {
 
   @Override
   protected void layoutChildren() {
+    rows.resize(getWidth(), getHeight());
     dirty = true;
     refresh();
     if (!shown.isEmpty()) {
       placeBars();
     }
+  }
+
+  // The height of a page
+
+  /** The height that a page needs for all its text. */
+  double heightFor(double width) {
+    if (width > 0 && width != getWidth()) {
+      resize(width, getHeight());
+    }
+    return Math.ceil(pageHeight());
+  }
+
+  private double pageHeight() {
+    applyCss();
+    double height = before();
+    double measured = 0;
+    Set<RowView> made = new HashSet<>();
+    for (int row = 0; row < document.rowCount(); row++) {
+      if (measured < MEASURED && !isKnown(row)) {
+        made.add(viewOf(row));
+      }
+      double high = heightOf(row);
+      measured += high;
+      height += high;
+    }
+    made.removeAll(shown);
+    giveBack(made);
+    return height + PAGE_END;
+  }
+
+  private boolean isKnown(int row) {
+    return heightsFor == getWidth()
+        && heights.containsKey(document.lineAt(document.lineOfRow(row)));
+  }
+
+  /** The height of a line of a page as it was laid out, or else as its text lets expect it. */
+  private double heightOf(int row) {
+    TextLine line = document.lineAt(document.lineOfRow(row));
+    if (isKnown(row)) {
+      return heights.get(line);
+    }
+    double em = em();
+    double wide = line.content().length() * em * 0.47;
+    return wide == 0 ? 0 : 1.4 * em * Math.max(1, Math.ceil(wide / Math.max(em, textWidth())));
+  }
+
+  private void remember(TextLine line, double height) {
+    if (heightsFor != getWidth()) {
+      heights.clear();
+      heightsFor = getWidth();
+    }
+    if (heights.size() > 2 * document.lineCount() + 100) {
+      heights.clear();
+    }
+    heights.put(line, height);
+  }
+
+  private void giveBack(Set<RowView> unused) {
+    views
+        .entrySet()
+        .removeIf(entry -> {
+          boolean goes = unused.contains(entry.getValue());
+          if (goes) {
+            entry.getValue().hide();
+            free.add(entry.getValue());
+          }
+          return goes;
+        });
   }
 
   /** Lays out the lines if something changed since the last time. */
@@ -302,12 +517,41 @@ final class Viewport extends Region {
     }
     layouts++;
     dirty = false;
+    if (page) {
+      applyCss();
+      double now = before();
+      if (topOffset <= -headHeight) {
+        topOffset = -now;
+      }
+      headHeight = now;
+    }
     placeRows();
+    if (!Double.isNaN(caretWanted)) {
+      double y = caretWanted;
+      caretWanted = Double.NaN;
+      int row = document.rowOfLine(model.selection().caret().line());
+      setTop(row, caretIn(viewOf(row)).getMinY() - y);
+      placeRows();
+    }
     if (followCaret) {
       followCaret = false;
       showCaret();
     }
+    placeHead();
     draw();
+  }
+
+  private void placeHead() {
+    if (head == null) {
+      return;
+    }
+    RowView first = shown.getFirst();
+    boolean inSight = first.line() == 0 && first.getLayoutY() > 0;
+    head.setVisible(inSight);
+    if (inSight) {
+      head.resizeRelocate(0, first.getLayoutY() - headHeight, getWidth(), headHeight);
+      head.layout();
+    }
   }
 
   /** The node of a row, laid out for the current width, wherever it is on the screen. */
@@ -332,12 +576,20 @@ final class Viewport extends Region {
     view.fill(
         line,
         text,
-        styler.style(document, line),
+        page ? styler.style(document, line, model.touch(line)) : styler.style(document, line),
         document.foldOf(line).isPresent(),
-        pictures.of(document, line, textWidth()),
-        textWidth(),
+        pictures.of(document, line, pictureWidth()),
+        pictureWidth(),
         composing ? model.composition() : Composition.NONE,
         composing ? model.selection().end().column() : 0);
+    if (page) {
+      view.measurePage(textWidth(), em());
+      remember(text, view.getHeight());
+      return view;
+    }
+    if (!view.isVisible()) {
+      view.setVisible(true);
+    }
     view.measure(wrapping ? textWidth() : RowView.NO_WRAP);
     return view;
   }
@@ -346,8 +598,8 @@ final class Viewport extends Region {
     int last = document.rowCount() - 1;
     int first = normaliseTop();
     double bottom = fill(first);
-    double space = textHeight() - PADDING - bottom;
-    boolean scrolled = first > 0 || topOffset > -PADDING;
+    double space = textHeight() - after() - bottom;
+    boolean scrolled = first > 0 || topOffset > -headHeight;
     if (space > 0 && scrolled && shown.getLast().line() == document.lineOfRow(last)) {
       topOffset -= space;
       fill(normaliseTop());
@@ -380,7 +632,7 @@ final class Viewport extends Region {
       row++;
     }
     if (row == 0) {
-      topOffset = Math.max(topOffset, -PADDING);
+      topOffset = Math.max(topOffset, -headHeight);
     }
     if (row == last) {
       topOffset = Math.min(topOffset, viewOf(row).getHeight());
@@ -396,7 +648,7 @@ final class Viewport extends Region {
     double bottom = textHeight();
     for (int row = first; row < document.rowCount() && (y < bottom || shown.isEmpty()); row++) {
       RowView view = viewOf(row);
-      view.relocate(PADDING - scrollX, Math.round(y));
+      view.relocate(page ? view.pageX() : PADDING - scrollX, Math.round(y));
       shown.add(view);
       y += view.getHeight();
       if (!wrapping) {
@@ -452,6 +704,10 @@ final class Viewport extends Region {
 
     settingBars = true;
     try {
+      if (page) {
+        placeBarOfPage();
+        return;
+      }
       double count = document.rowCount();
       double visible = visibleRows();
       vertical.setVisible(count - visible > 0.01);
@@ -473,6 +729,25 @@ final class Viewport extends Region {
       }
     } finally {
       settingBars = false;
+    }
+  }
+
+  private void placeBarOfPage() {
+    horizontal.setVisible(false);
+    double total = pageHeight();
+    double above = headHeight + topOffset;
+    int first = document.rowOfLine(top.line());
+    for (int row = 0; row < first; row++) {
+      above += heightOf(row);
+    }
+    double most = Math.max(0, total - getHeight());
+    vertical.setVisible(most > 0.5);
+    if (!vertical.isPressed()) {
+      vertical.setMax(most / total);
+      vertical.setVisibleAmount(vertical.getMax() * getHeight() / total);
+      vertical.setValue(Math.min(most, above) / total);
+      vertical.setUnitIncrement(3 * em() / total);
+      vertical.setBlockIncrement(getHeight() / total);
     }
   }
 
@@ -535,7 +810,7 @@ final class Viewport extends Region {
       TextPoint end = selection.end();
       for (RowView row : shown) {
         int line = row.line();
-        if (line >= start.line() && line <= end.line()) {
+        if (line >= start.line() && line <= end.line() && !row.isAway()) {
           int length = document.line(line).length();
           int from = line == start.line() ? start.column() : 0;
           int to = line == end.line() ? end.column() : length;
@@ -613,10 +888,27 @@ final class Viewport extends Region {
     return row.isOnFoldMark(x - row.getLayoutX(), y - row.getLayoutY()) ? row.line() : -1;
   }
 
+  /** The line whose box or triangle is under a point, or -1. */
+  int signAt(double x, double y) {
+    refresh();
+    for (RowView row : shown) {
+      if (row.isOnSign(x - row.getLayoutX(), y - row.getLayoutY())) {
+        return row.line();
+      }
+    }
+    return -1;
+  }
+
   /** The horizontal place of the caret in its line, for {@link #vertically}. */
   double caretX() {
     refresh();
-    return caretIn(viewOf(document.rowOfLine(model.selection().caret().line()))).getMinX();
+    RowView view = viewOf(document.rowOfLine(model.selection().caret().line()));
+    return caretIn(view).getMinX() + startOf(view);
+  }
+
+  /** Where the text of a line is counted from: those of a page do not start at one place. */
+  private double startOf(RowView view) {
+    return page ? view.pageX() : 0;
   }
 
   /** The place of the caret on the screen, or an empty rectangle if it is not visible. */
@@ -688,6 +980,10 @@ final class Viewport extends Region {
     RowView view = viewOf(document.rowOfLine(point.line()));
     int visual = view.visualLineOf(point.column(), upstream);
     if (!end) {
+      if (visual == 0 && point.column() > view.prefix()) {
+        // Before the text of an item, not before its mark.
+        return new Place(new TextPoint(view.line(), view.prefix()), false);
+      }
       return new Place(new TextPoint(view.line(), view.startOfVisualLine(visual)), false);
     }
     boolean wrapped = visual < view.visualLineCount() - 1;
@@ -714,7 +1010,7 @@ final class Viewport extends Region {
       visual -= view.visualLineCount();
       view = viewOf(++row);
     }
-    RowView.Hit hit = view.hit(x, view.middleOfVisualLine(visual));
+    RowView.Hit hit = view.hit(x - startOf(view), view.middleOfVisualLine(visual));
     return new Place(new TextPoint(view.line(), hit.column()), hit.upstream());
   }
 
@@ -724,9 +1020,15 @@ final class Viewport extends Region {
    */
   ObservableList<Node> accessibleChildren() {
     ObservableList<Node> children = FXCollections.observableArrayList(vertical, horizontal);
+    if (head != null) {
+      children.addFirst(head);
+    }
     for (RowView view : shown) {
       if (view.foldMark() != null) {
         children.add(view.foldMark());
+      }
+      if (view.sign() != null) {
+        children.add(view.sign());
       }
       children.addAll(view.pictureNodes());
     }

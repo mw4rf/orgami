@@ -46,6 +46,7 @@ final class LinePainter {
   private final Document document;
   private final SourceText source;
   private final Predicate<String> isDone;
+  private final boolean page;
 
   /** What was found in the elements of several lines, for their next lines. */
   private final Map<Node, List<StyledRange>> paragraphs = new IdentityHashMap<>();
@@ -56,9 +57,18 @@ final class LinePainter {
    * @param isDone whether a task keyword is one of finished tasks
    */
   LinePainter(Document document, Predicate<String> isDone) {
+    this(document, isDone, false);
+  }
+
+  /**
+   * @param isDone whether a task keyword is one of finished tasks
+   * @param page whether it is for {@link PageLines}
+   */
+  LinePainter(Document document, Predicate<String> isDone, boolean page) {
     this.document = document;
     this.source = document.source();
     this.isDone = isDone;
+    this.page = page;
   }
 
   /**
@@ -100,7 +110,7 @@ final class LinePainter {
   }
 
   /** Returns the leaf that has an offset, and puts what contains it on {@code path}. */
-  private Leaf leafAt(int offset, Deque<Container> path) {
+  Leaf leafAt(int offset, Deque<Container> path) {
     Node node = document;
     while (node instanceof Container container) {
       path.push(container);
@@ -152,7 +162,7 @@ final class LinePainter {
       case Paragraph paragraph ->
           ranges.addWithin(
               paragraphs.computeIfAbsent(
-                  paragraph, node -> InlinePainter.paint(source, node.span(), List.of())),
+                  paragraph, node -> InlinePainter.paint(source, node.span(), List.of(), page)),
               part.start(),
               part.end());
       case Token token -> paint(token, parent, line, part, ranges);
@@ -180,13 +190,13 @@ final class LinePainter {
   }
 
   private void addInline(Ranges ranges, Span part, List<String> base) {
-    ranges.addWithin(InlinePainter.paint(source, part, base), part.start(), part.end());
+    ranges.addWithin(InlinePainter.paint(source, part, base, page), part.start(), part.end());
   }
 
   /** A priority or the word that comments the entry out may be inside the title. */
   private List<StyledRange> title(HeadlineLine headline) {
     List<StyledRange> ranges =
-        InlinePainter.paint(source, headline.title().orElseThrow(), List.of());
+        InlinePainter.paint(source, headline.title().orElseThrow(), List.of(), page);
     ranges = withClass(ranges, headline.cookieInTitle(), OrgStyles.PRIORITY);
     return withClass(ranges, headline.commentInTitle(), OrgStyles.COMMENT_KEYWORD);
   }
@@ -233,7 +243,8 @@ final class LinePainter {
             case Clock _ -> List.of(OrgStyles.CLOCK);
             case FootnoteDefinition _ -> List.of(OrgStyles.FOOTNOTE);
             case TableRow _ -> List.of(OrgStyles.TABLE, OrgStyles.TABLE_LINE);
-            case ListItem _ -> List.of(OrgStyles.MARKUP);
+            // It is no mark of the syntax for who reads: something parts a term from its text.
+            case ListItem _ -> List.of(page ? OrgStyles.TERM : OrgStyles.MARKUP);
             default -> List.of(OrgStyles.PLANNING);
           };
     };
