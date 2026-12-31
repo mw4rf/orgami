@@ -270,6 +270,12 @@ template = ["{id}"]
 datetree_file = "years.org"
 also_named = ["{yyyy}.txt"]
 
+[links]
+file_paths = "absolute"
+mentions = false
+mentions_shown = 5
+shown = 8
+
 [[reminder]]
 query = "tag:sun"
 before = ["90min", "2h", "1d", "3w"]
@@ -338,9 +344,38 @@ body_lines = 5
 side = "left"
 on_top = true
 
+[ui.page]
+links_here = false
+sections = "startup"
+facts = ["state", "dates"]
+keep_line_breaks = true
+
+[ui.journal]
+parts = ["to-do", "schedule"]
+line_detail = "category"
+
 [editor]
 keymap = "vim"
 inline_images = "always"
+wrap = false
+save_on_focus_loss = false
+image_width = 320
+fold_drawers = false
+fold_blocks = true
+continue_lists = false
+tab_indents_lists = false
+return_follows_link = true
+click_follows_link = true
+click_checks_boxes = false
+paste_address_as_link = false
+tab_writes = "spaces"
+caret_blink = false
+caret = "block"
+highlight_code = false
+fade_done_headlines = false
+level_colors = false
+search_case = "exact"
+kills_to_clipboard = false
 
 [diagnostics]
 not_keywords = ["GARDEN", "ÉTÉ"]

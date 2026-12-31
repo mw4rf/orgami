@@ -13,6 +13,7 @@ import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextLine;
 import orgami.app.editor.text.TextPoint;
 import orgami.engine.links.ImageLinks;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.settings.Settings;
 import orgami.engine.settings.TodoKeywords;
 import orgami.orgcore.parser.OrgParser;
@@ -45,6 +46,7 @@ final class OrgText implements LineStyler {
 
   private final TextDocument document;
   private Function<Document, Settings> settings;
+  private EditorPreferences preferences = EditorPreferences.DEFAULTS;
   private TodoKeywords keywords;
   private SyntaxSettings syntax;
   private Map<String, String> abbreviations = Map.of();
@@ -122,6 +124,15 @@ final class OrgText implements LineStyler {
     parts = read(0, document.lineCount());
     count(parts, 1);
     readKeywords();
+  }
+
+  /** Takes what the preferences say of the styles. */
+  void setPreferences(EditorPreferences wanted) {
+    preferences = wanted;
+    parts.forEach(part -> {
+      part.painter = null;
+      part.styles = null;
+    });
   }
 
   void setSettings(Function<Document, Settings> newSettings) {
@@ -332,7 +343,7 @@ final class OrgText implements LineStyler {
     }
     Part part = parts.get(partAt(line));
     if (part.painter == null) {
-      part.painter = new LinePainter(tree(part), keywords::isDone);
+      part.painter = new LinePainter(tree(part), keywords::isDone, preferences);
       part.styles = new LineStyle[part.lines];
     }
     int index = line - part.start;
@@ -389,13 +400,13 @@ final class OrgText implements LineStyler {
     return found;
   }
 
-  /** The drawers of the whole text, in order. */
-  List<Fold> drawers() {
+  /** The drawers of the whole text, its blocks, or both, in order. */
+  List<Fold> folds(boolean drawers, boolean blocks) {
     List<Fold> found = new ArrayList<>();
     for (Part part : parts) {
       for (Fold fold : foldsOf(part)) {
-        if (fold.drawer()) {
-          found.add(new Fold(fold.first() + part.start, fold.last() + part.start, true));
+        if (fold.drawer() ? drawers : blocks) {
+          found.add(new Fold(fold.first() + part.start, fold.last() + part.start, fold.drawer()));
         }
       }
     }

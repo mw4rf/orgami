@@ -1270,6 +1270,15 @@ is written and what the names of the gestures mean is in `../README.md`.
 | `link-insert-no-description` | F19 | org-insert-link: No description. |
 | `link-insert-brackets` | F19 | org-insert-link: Brackets in the target and in the description, whose blanks go away. |
 | `link-insert-backslashes` | F19 | org-insert-link: Backslashes before a bracket and at the end of the target are doubled, the others stay. |
+| `link-insert-relative-beside` | F19 | org-insert-link: With links.file_paths relative: a file beside, as a whole. |
+| `link-insert-relative-below` | F19 | org-insert-link: With links.file_paths relative: a place in a file of a folder below. |
+| `link-insert-relative-above` | F19 | org-insert-link: With links.file_paths relative: a place in a file of the folder above. |
+| `link-insert-relative-same-file` | F19 | org-insert-link: With links.file_paths relative: a place in the file itself: no path. |
+| `link-insert-absolute-beside` | F19 | org-insert-link: With links.file_paths absolute: a file beside, as a whole. |
+| `link-insert-absolute-below` | F19 | org-insert-link: With links.file_paths absolute: a place in a file of a folder below. |
+| `link-insert-absolute-above` | F19 | org-insert-link: With links.file_paths absolute: a place in a file of the folder above. |
+| `link-insert-absolute-outside` | F19 | org-insert-link: With links.file_paths absolute: a file that is not under the home. |
+| `link-insert-absolute-same-file` | F19 | org-insert-link: With links.file_paths absolute: a place in the file itself: no path. |
 | `cut-middle` | F20 | Without blank lines: the entry with its children, nothing else. |
 | `cut-blank-lines` | F20 | Blank lines after the entry go with it, those before stay. |
 | `cut-last` | F20 | The last entry of a file: the blank line before it stays at the end of the file. |

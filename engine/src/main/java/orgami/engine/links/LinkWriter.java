@@ -22,6 +22,7 @@ import orgami.engine.operations.EnsureId;
 import orgami.engine.operations.Outcome;
 import orgami.engine.operations.PropertyHolder;
 import orgami.engine.operations.Situation;
+import orgami.engine.preferences.LinkPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.orgcore.inline.InlineObject;
 import orgami.orgcore.inline.InlineParser;
@@ -35,7 +36,7 @@ import orgami.orgcore.text.Span;
  *
  * <p>Each link that it gives has been read again and followed by the {@link LinkResolver}: it leads
  * where it is meant to, and not to the first of two entries of one title. The path of a file is
- * always relative to the file that will have the link.
+ * written as {@code links.file_paths} says.
  */
 public final class LinkWriter {
   /** What {@link LinkWriter} answers. */
@@ -219,21 +220,52 @@ public final class LinkWriter {
   /** Returns the first link without new identifier that leads there. */
   private Optional<String> plain(
       Path from, Path file, Optional<EntryInfo> entry, String description) {
-    List<String> targets = new ArrayList<>();
-    String path = from.equals(file) && entry.isPresent() ? "" : "file:" + relative(from, file);
+    List<String> searches = new ArrayList<>();
     if (entry.isEmpty()) {
-      targets.add(path);
+      searches.add("");
     } else {
-      String option = path.isEmpty() ? "" : path + "::";
-      entry.get().ownProperty(CUSTOM_ID).ifPresent(id -> targets.add(option + "#" + id.text()));
+      entry.get().ownProperty(CUSTOM_ID).ifPresent(id -> searches.add("#" + id.text()));
       String title = FileTargets.words(FileTargets.title(entry.get()));
       if (!title.isBlank()) {
-        targets.add(option + "*" + title);
+        searches.add("*" + title);
       }
     }
-    return Stream.concat(targets.stream(), identifiers(file, entry).map(id -> "id:" + id))
+    Stream<String> targets =
+        searches.stream()
+            .map(search ->
+                target(preferences.links().filePaths(), resolver.home(), from, file, search));
+    return Stream.concat(targets, identifiers(file, entry).map(id -> "id:" + id))
         .flatMap(target -> verified(from, target, description, file, entry).stream())
         .findFirst();
+  }
+
+  /**
+   * Returns the target of a link to a file, as {@code org-insert-link} writes it under {@code
+   * org-link-file-path-type} (oracle {@code link-insert-relative-*} and {@code
+   * link-insert-absolute-*}).
+   *
+   * @param from the file that will have the link
+   * @param search a place in the file, such as {@code *Title}; empty for the whole file. In the
+   *     file itself it is all that is written
+   */
+  public static String target(
+      LinkPreferences.FilePaths written, Path home, Path from, Path file, String search) {
+    if (from.equals(file) && !search.isEmpty()) {
+      return search;
+    }
+    String path =
+        switch (written) {
+          case RELATIVE -> relative(from, file);
+          case ABSOLUTE -> whole(home, file);
+        };
+    return "file:" + path + (search.isEmpty() ? "" : "::" + search);
+  }
+
+  /** The whole path, with {@code ~} for the home as {@code abbreviate-file-name} writes it. */
+  private static String whole(Path home, Path file) {
+    return file.startsWith(home) && !file.equals(home)
+        ? "~/" + WrittenPath.of(home.relativize(file))
+        : WrittenPath.of(file);
   }
 
   /** Between two drives of Windows no path is relative: the whole one is written, as by Org. */

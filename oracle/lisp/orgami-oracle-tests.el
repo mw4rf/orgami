@@ -98,7 +98,9 @@ link_with_id = false
 [archive]
 location = \"%s_archive::\"
 "))))
-    (should (= (length settings) (seq-count #'cadr orgami-oracle-settings)))
+    ;; `org-link-file-path-type' is `adaptive', which orgami does not have: OrgDefaultsTest says why.
+    (should (= (1+ (length settings)) (seq-count #'cadr orgami-oracle-settings)))
+    (should-not (assq 'org-link-file-path-type settings))
     (pcase-dolist (`(,variable . ,value) settings)
       (let ((default (eval (car (get variable 'standard-value)) t)))
         ;; "|" may be omitted when the last keyword is the only done state.

@@ -47,6 +47,9 @@ final class CommandKeys {
 
     void followLink();
 
+    /** Follows the link at the caret for Enter, if the preferences say so and there is one. */
+    boolean followLinkByReturn();
+
     void insertLink();
 
     void toggleImages();
@@ -68,6 +71,10 @@ final class CommandKeys {
   }
 
   private void bindEverywhere() {
+    layer.bind(
+        KeyStroke.of(KeyCode.ENTER),
+        new Bound(
+            "follow-link-by-return", () -> layer.mode().writes() && commands.followLinkByReturn()));
     // In the normal mode of Vim, Enter writes nothing and Tab only goes from cell to cell.
     onKey(KeyStroke.of(KeyCode.ENTER), TextCommand.CONTINUE, KeyMode::writes);
     onKey(KeyStroke.of(KeyCode.TAB), TextCommand.FORWARD, KeyMode::writes);

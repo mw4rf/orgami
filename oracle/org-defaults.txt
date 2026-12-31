@@ -28,6 +28,14 @@ org-blank-before-new-entry ((heading . auto) (plain-list-item . auto))
 org-list-indent-offset 0
 org-id-method uuid
 org-id-link-to-org-use-id nil
+org-link-file-path-type adaptive
+org-return-follows-link nil
+org-mouse-1-follows-link 450
+org-image-actual-width t
+org-cycle-hide-drawer-startup t
+org-cycle-hide-block-startup nil
+org-src-fontify-natively t
+org-fontify-done-headline t
 org-startup-folded showeverything
 org-global-properties nil
 org-use-property-inheritance nil

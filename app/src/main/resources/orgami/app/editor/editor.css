@@ -43,6 +43,8 @@
 .org-editor .org-level-6 .text { -fx-fill: -og-green; }
 .org-editor .org-level-7 .text { -fx-fill: -og-orange; }
 .org-editor .org-level-8 .text { -fx-fill: -og-gray; }
+/* For all levels, if they are to have one colour. */
+.org-editor .org-level-plain .text { -fx-fill: -og-text; }
 .org-editor .org-headline-done .text { -fx-fill: -og-text-secondary; }
 .org-editor .org-headline .fold-mark { -fx-fill: -og-text-faint; }
 .org-editor .org-block-line { -fx-background-color: -og-block; }

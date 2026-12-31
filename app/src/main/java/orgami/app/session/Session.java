@@ -990,7 +990,7 @@ public final class Session implements AutoCloseable {
         preferences.archive(),
         none.attach(),
         preferences.notes(),
-        preferences.links(),
+        none.links(),
         preferences.reminders(),
         preferences.notifications(),
         none.menuBar(),

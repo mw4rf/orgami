@@ -139,6 +139,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     GROUP_TWICE("the group {0} is named twice"),
     WORD_TWICE("{0} is in the list already, ignored"),
     EXPECTED_FOUND_IGNORED("expected {0}, found {1}, ignored"),
+    PART_TWICE("the part {0} is named twice"),
     NOTE_KIND_TWICE("the kind of notes {0} is declared twice"),
     NO_PLACE_FOR_FILE_ID(
         "with notes.file_id = true, the template needs a line above its first heading"),

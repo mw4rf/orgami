@@ -12,6 +12,7 @@ import orgami.app.editor.keys.KeyLayer;
 import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.preferences.StartupPreferences.Folding;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.tree.Document;
@@ -27,6 +28,7 @@ public final class OrgMode {
   private final EditorControl editor;
   private final OrgText text;
   private final OrgFolds folds;
+  private EditorPreferences preferences = EditorPreferences.DEFAULTS;
 
   private OrgMode(EditorControl editor, Function<Document, Settings> settings) {
     this.editor = editor;
@@ -36,7 +38,7 @@ public final class OrgMode {
 
   /**
    * Installs it for the life of an editor without a key layer, once. The drawers of the text are
-   * folded now and each time a text is loaded.
+   * folded now and each time a text is loaded, unless {@link #setPreferences} says otherwise.
    *
    * @param settings gives the settings in force, of which the task keywords and the abbreviations
    *     of links count, from a document that has the lines of the text that declare them and
@@ -69,7 +71,18 @@ public final class OrgMode {
   private void start() {
     editor.document().addListener(this::follow);
     editor.setStyler(text);
-    folds.foldDrawers();
+    foldAtLoad();
+  }
+
+  private void foldAtLoad() {
+    folds.foldAtLoad(preferences.foldDrawers(), preferences.foldBlocks());
+  }
+
+  /** Takes what the preferences say of the styles, at once, and of the folds, for the next text. */
+  public void setPreferences(EditorPreferences wanted) {
+    preferences = wanted;
+    text.setPreferences(wanted);
+    editor.restyle();
   }
 
   /** Takes the settings from elsewhere: other preferences, or a part of another file. */
@@ -95,7 +108,8 @@ public final class OrgMode {
 
   /**
    * Folds a text that was just loaded as the file asks for with {@code #+STARTUP}, or else the
-   * preferences. The drawers are folded whatever it asks for.
+   * preferences. What {@link #setPreferences} says of drawers and blocks holds whatever it asks
+   * for.
    */
   public void foldAtStart(Folding folding) {
     switch (folding) {
@@ -144,7 +158,7 @@ public final class OrgMode {
   private void follow(TextChange change) {
     OrgText.Update update = text.follow(change);
     if (isLoad(change)) {
-      folds.foldDrawers();
+      foldAtLoad();
     } else {
       folds.follow(update);
     }

@@ -1,0 +1,2 @@
+* Walk
+See [[file:sub/b.org::*Walk][it]].

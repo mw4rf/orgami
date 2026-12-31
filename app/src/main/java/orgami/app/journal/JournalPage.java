@@ -246,7 +246,10 @@ public final class JournalPage extends Region implements PaneHost {
     slot.submit(
         () ->
             DayLines.of(
-                DayView.request(wanted.day(), wanted.filter(), wanted.state()), known, messages),
+                DayView.request(wanted.day(), wanted.filter(), wanted.state()),
+                wanted.state().preferences().ui().journal(),
+                known,
+                messages),
         found -> show(found, wanted),
         failure -> {
           busy = false;

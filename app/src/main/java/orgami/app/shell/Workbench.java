@@ -2977,7 +2977,7 @@ public final class Workbench {
     showPage();
     actions.inspect(selectedEntries(), after);
     captures.follow(after);
-    backlinks.follow(after.content());
+    backlinks.follow(after.content(), after.preferences().links());
     if (another) {
       focusContent();
     }

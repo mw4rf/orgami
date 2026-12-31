@@ -31,6 +31,9 @@ final class MouseSelection {
   /** What the press selected, and stays selected whatever the direction of the drag. */
   private Selection origin;
 
+  /** Where a click without modifiers has placed the caret, until the button is up; or null. */
+  private TextPoint clicked;
+
   private double x;
   private double y;
 
@@ -66,6 +69,7 @@ final class MouseSelection {
   }
 
   private void press(MouseEvent event) {
+    clicked = null;
     int header = viewport.foldMarkAt(event.getX(), event.getY());
     if (header >= 0) {
       origin = null;
@@ -102,6 +106,7 @@ final class MouseSelection {
       extendTo(place);
     } else {
       origin = around(place.point());
+      clicked = plain && unit == Unit.CHARACTER ? place.point() : null;
       editor.choose(origin, unit == Unit.CHARACTER && place.upstream());
     }
   }
@@ -123,6 +128,11 @@ final class MouseSelection {
   void released() {
     origin = null;
     scroller.stop();
+    TextPoint point = clicked;
+    clicked = null;
+    if (point != null && editor.selection().equals(Selection.at(point))) {
+      editor.clicked(point);
+    }
   }
 
   boolean isScrolling() {

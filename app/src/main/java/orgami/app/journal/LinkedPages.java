@@ -23,7 +23,7 @@ import orgami.engine.links.Resolution.Found;
  * The entries and the files that some pages link to, and those that link to them. A place inside
  * these pages is none of them. Immutable.
  *
- * @param to in the order of the text, each once, the first {@link LinkedFrom#LIMIT}
+ * @param to in the order of the text, each once, the first ones
  * @param from what links to the pages
  */
 record LinkedPages(List<LinkedFrom.Row> to, LinkedFrom from) {
@@ -41,12 +41,14 @@ record LinkedPages(List<LinkedFrom.Row> to, LinkedFrom from) {
    *
    * @param pages of the state of the files that {@code content} is; others are left out
    * @param backlinks of that state too, or nothing as long as they are not known
+   * @param limit how many places each of the lists has at most
    */
   static LinkedPages of(
       List<PageSubject> pages,
       WorkspaceContent content,
       LinkResolver resolver,
-      Optional<Backlinks> backlinks) {
+      Optional<Backlinks> backlinks,
+      int limit) {
     Map<Path, List<FoundLink>> links = new HashMap<>();
     Set<Place> known = new HashSet<>();
     List<LinkedFrom.Row> to = new ArrayList<>();
@@ -59,7 +61,7 @@ record LinkedPages(List<LinkedFrom.Row> to, LinkedFrom from) {
         continue;
       }
       for (FoundLink link : links.computeIfAbsent(page.file(), _ -> FoundLink.all(outline.get()))) {
-        if (to.size() < LinkedFrom.LIMIT
+        if (to.size() < limit
             && page.ofEntry()
                 .map(entry -> entry.entry().span().contains(link.link().span()))
                 .orElse(true)
@@ -88,7 +90,7 @@ record LinkedPages(List<LinkedFrom.Row> to, LinkedFrom from) {
           .filter(from::add)
           .forEach(inOrder::add);
     }
-    return new LinkedPages(to, LinkedFrom.of(inOrder, content));
+    return new LinkedPages(to, LinkedFrom.of(inOrder, content, limit));
   }
 
   private static boolean isIn(EntryInfo entry, FileOutline outline) {

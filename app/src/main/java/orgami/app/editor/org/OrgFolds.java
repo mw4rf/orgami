@@ -23,8 +23,9 @@ final class OrgFolds {
     this.text = text;
   }
 
-  void foldDrawers() {
-    foldAll(text.drawers());
+  /** Folds the drawers of a text that was just loaded, its blocks, or both. */
+  void foldAtLoad(boolean drawers, boolean blocks) {
+    foldAll(text.folds(drawers, blocks));
   }
 
   /** Leaves in sight the headlines down to a level. */

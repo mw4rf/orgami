@@ -1,0 +1,2 @@
+* Walk
+See [[file:~/oracle/sub/b.org::*Walk][it]].

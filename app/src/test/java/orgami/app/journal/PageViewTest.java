@@ -38,6 +38,8 @@ import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesReader;
 
 @ExtendWith(HeadlessFx.class)
 class PageViewTest {
@@ -68,6 +70,84 @@ class PageViewTest {
       HeadlessFx.type(key);
       HeadlessFx.awaitLayout(scene);
     }
+  }
+
+  private static PageContent garden(String settings) {
+    return page(SamplePage.GARDEN, "Visit of the orchard", settings);
+  }
+
+  private static PageContent page(String text, String title, String settings) {
+    Preferences preferences = new PreferencesReader().read("[ui.page]\n" + settings).preferences();
+    FileOutline file = SampleAgenda.outline(preferences, text);
+    return PageContent.of(
+        file, SamplePage.entry(file, title), preferences, SamplePage.MESSAGES, SamplePage.TODAY);
+  }
+
+  /** {@code ui.page.keep_line_breaks}, also while the page is shown. */
+  @Test
+  void theLinesOfAParagraphAreBelowEachOtherIfThePreferencesSaySo() {
+    String text = "* A\nThe light comes\nin the morning.\n";
+    show(page(text, "A", ""), 700, 300);
+    double height = paragraph();
+    run(() -> view.setContent(page(text, "A", "keep_line_breaks = true")));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(paragraph() > height * 1.5, "two lines");
+    run(() -> view.setContent(page(text, "A", "")));
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(height, paragraph(), 0.5);
+  }
+
+  /** {@code ui.page.facts}, also while the page is shown. */
+  @Test
+  void whatThePreferencesLeaveOutIsNeitherDrawnNorSpoken() {
+    show(garden(""), 700, 600);
+    assertTrue(isDrawn("priority-mark") && isDrawn("page-date"));
+    String all = spokenTitle();
+    run(() -> view.setContent(garden("facts = [\"tags\"]\nkeep_line_breaks = true")));
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(isDrawn("priority-mark") || isDrawn("page-date"));
+    String less = spokenTitle();
+    assertTrue(all.contains("TODO") && !less.contains("TODO"));
+    assertTrue(less.contains("outside"));
+    Snapshots.save("page-tags-only", scene);
+    run(() -> view.setContent(garden("facts = []")));
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(isDrawn("page-facts"));
+    run(() -> view.setContent(garden("")));
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(all, spokenTitle());
+  }
+
+  private String spokenTitle() {
+    return call(() ->
+        view.lookupAll("*").stream()
+            .map(Node::getAccessibleText)
+            .filter(text -> text != null && text.startsWith("Visit of the orchard"))
+            .findFirst()
+            .orElse(""));
+  }
+
+  private boolean isDrawn(String style) {
+    return call(() ->
+        view.lookupAll("." + style).stream().anyMatch(node -> node.isVisible() && isShown(node)));
+  }
+
+  private static boolean isShown(Node node) {
+    return node.getParent() == null || node.getParent().isVisible() && isShown(node.getParent());
+  }
+
+  /** The height of the first paragraph. */
+  private double paragraph() {
+    return call(() ->
+        view.lookupAll(".page-flow").stream()
+            .filter(flow ->
+                flow.lookupAll(".page-run").stream()
+                    .anyMatch(run ->
+                        run instanceof Text text && text.getText().startsWith("The light comes")))
+            .findFirst()
+            .orElseThrow()
+            .getLayoutBounds()
+            .getHeight());
   }
 
   private String focused() {
