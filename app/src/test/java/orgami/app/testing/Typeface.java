@@ -4,6 +4,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.Optional;
+import javafx.scene.Scene;
 import orgami.engine.preferences.InterfacePreferences;
 
 /**
@@ -54,6 +55,11 @@ public enum Typeface {
         before.globalCaptureShortcut(),
         before.sidebar(),
         before.strip());
+  }
+
+  /** Gives the font to a scene of the test, over what the application gives it. */
+  public void applyTo(Scene scene) {
+    stylesheet().map(Path::toUri).map(Object::toString).ifPresent(scene.getStylesheets()::add);
   }
 
   private Optional<Path> stylesheet() {

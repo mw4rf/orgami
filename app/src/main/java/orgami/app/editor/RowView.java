@@ -587,11 +587,12 @@ final class RowView extends TextFlow {
     return lines.size() - 1;
   }
 
-  /** The height of the line of the screen that one of its lines starts on; 0 for the first. */
-  double topOf(int line) {
-    return line == text.firstLine() || isAway()
+  /** The height of the line of the screen that has a place of its text; 0 for its start. */
+  double topOf(TextPoint point) {
+    int column = Math.max(point.column(), prefix(point.line()));
+    return text.place(point) == 0 || isAway()
         ? 0
-        : visualLine(visualLineOf(text.start(line) + prefix(line), false)).bounds().getMinY();
+        : visualLine(visualLineOf(text.start(point.line()) + column, false)).bounds().getMinY();
   }
 
   private TextLineInfo visualLine(int index) {

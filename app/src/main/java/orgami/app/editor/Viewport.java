@@ -280,12 +280,18 @@ final class Viewport extends Region {
       widest = 0;
     }
     TextPoint moved = document.clamp(change.moved(top, true));
+    if (page && change.start().compareTo(top) < 0 && change.oldEnd().compareTo(top) <= 0) {
+      // All that is at the top is still there, perhaps in the paragraph above: it stays in place.
+      top = moved;
+      invalidate();
+      return;
+    }
     if (moved.line() != top.line()
         && change.start().line() <= top.line()
         && change.oldEnd().line() >= top.line()) {
       topOffset = 0;
     }
-    top = moved;
+    top = page ? new TextPoint(moved.line(), 0) : moved;
     invalidate();
   }
 
@@ -363,7 +369,7 @@ final class Viewport extends Region {
     refresh();
     if (document.reveal(point.line()) || !isInSight(point.line())) {
       int row = rowOf(point.line());
-      setTop(row, viewOf(row).topOf(point.line()));
+      setTop(row, viewOf(row).topOf(new TextPoint(point.line(), 0)));
     }
     invalidate();
   }
@@ -376,7 +382,7 @@ final class Viewport extends Region {
     if (view == null || line == view.line()) {
       return view != null;
     }
-    double y = view.getLayoutY() + view.topOf(line);
+    double y = view.getLayoutY() + view.topOf(new TextPoint(line, 0));
     return y >= 0 && y < textHeight();
   }
 
@@ -743,11 +749,10 @@ final class Viewport extends Region {
     int row = document.rowOfLine(top.line());
     if (document.lineOfRow(row) != top.line()) {
       topOffset = 0;
-    }
-    if (joins(row)) {
+    } else if (page && (top.column() > 0 || joins(row))) {
       // An edit has made it a part of the paragraph above.
       row = startOf(row);
-      topOffset += viewOf(row).topOf(top.line());
+      topOffset += viewOf(row).topOf(top);
     }
     int last = startOf(document.rowCount() - 1);
     while (topOffset < 0 && row > 0) {
