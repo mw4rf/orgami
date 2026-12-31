@@ -1,9 +1,11 @@
 package orgami.app.views.preferences;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
@@ -23,6 +25,7 @@ import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesChange;
+import orgami.engine.preferences.PreferencesDocument;
 
 /**
  * An array of tables of the file: a list of its items, buttons that add, remove and move one, and
@@ -33,17 +36,70 @@ final class ItemList implements Section {
    * What a list holds.
    *
    * @param name the kind of item, whose texts are at {@code preferences.list.} and this name
-   * @param path the array
+   * @param array the keys of the array in its table, with dots between them
    * @param summary the line of an item in the list
    * @param template the values of an item that is added, enough for the file to be valid
-   * @param sections makes the sections of the item at a path
+   * @param parts what is edited of an item
+   * @param org the Org variables that the list stands for, and so each of its keys that names none
    */
   record Kind(
       String name,
-      PreferencePath path,
-      Function<Map<?, ?>, String> summary,
-      Supplier<Map<String, Object>> template,
-      Function<PreferencePath, List<Section>> sections) {}
+      String array,
+      BiFunction<Map<?, ?>, Messages, String> summary,
+      Function<Context, Map<String, Object>> template,
+      List<Part> parts,
+      List<String> org)
+      implements Part {
+    static Kind of(
+        String name,
+        String array,
+        BiFunction<Map<?, ?>, Messages, String> summary,
+        Function<Context, Map<String, Object>> template,
+        Field... fields) {
+      return new Kind(name, array, summary, template, List.of(Part.fields(fields)), List.of());
+    }
+
+    /** Has another part below those of each item. */
+    Kind with(Part part) {
+      return new Kind(
+          name,
+          array,
+          summary,
+          template,
+          Stream.concat(parts.stream(), Stream.of(part)).toList(),
+          org);
+    }
+
+    Kind withOrg(String... variables) {
+      return new Kind(name, array, summary, template, parts, List.of(variables));
+    }
+
+    @Override
+    public Optional<String> titleKey() {
+      return Optional.of("preferences.list." + name);
+    }
+
+    @Override
+    public Section section(Context context, PreferencePath table, boolean titled) {
+      return new ItemList(context, this, Part.below(table, array), titled);
+    }
+
+    @Override
+    public Stream<Entry> entries(Host host, String table) {
+      return parts.stream()
+          .flatMap(part -> part.entries(host, table + array + "[]."))
+          .map(entry ->
+              entry.org().isEmpty()
+                  ? new Entry(
+                      entry.key(),
+                      entry.field(),
+                      entry.titleKey(),
+                      entry.hintKey(),
+                      org,
+                      entry.nextStart())
+                  : entry);
+    }
+  }
 
   /** Lines of the list that are shown before it scrolls. */
   private static final int MOST_ROWS = 7;
@@ -61,6 +117,7 @@ final class ItemList implements Section {
 
   private final Context context;
   private final Kind kind;
+  private final PreferencePath path;
   private final Messages messages;
   private final ListView<Line> list = new ListView<>();
   private final Button add;
@@ -73,19 +130,18 @@ final class ItemList implements Section {
   private List<Section> sections = List.of();
   private int shown = -1;
   private boolean updating;
+  private boolean changedOnly;
 
-  ItemList(Context context, Kind kind) {
+  /**
+   * @param path the array
+   * @param titled whether the list shows its title and its sentence
+   */
+  private ItemList(Context context, Kind kind, PreferencePath path, boolean titled) {
     this.context = context;
     this.kind = kind;
+    this.path = path;
     this.messages = context.messages();
     String key = "preferences.list." + kind.name();
-
-    Label title = new Label(messages.text(key));
-    title.getStyleClass().add("preference-heading");
-    title.setLabelFor(list);
-    Label hint = new Label(messages.text(key + ".hint"));
-    hint.getStyleClass().add("preference-hint");
-    hint.setWrapText(true);
 
     list.getStyleClass().add("preference-list");
     cutLines(list);
@@ -112,10 +168,24 @@ final class ItemList implements Section {
     item.getStyleClass().add("preference-item");
     item.managedProperty().bind(item.visibleProperty());
     box.getStyleClass().add("preference-items");
-    box.getChildren().setAll(title, hint, list, buttons, message, item);
+    if (titled) {
+      box.getChildren().setAll(heading(messages, key, list));
+    }
+    box.getChildren().addAll(list, buttons, message, item);
     context.store().busyProperty().addListener((_, _, _) -> allow());
     refresh();
     select(list.getItems().isEmpty() ? -1 : 0);
+  }
+
+  /** Makes the title of a list and the sentence below it. */
+  static List<Label> heading(Messages messages, String key, ListView<?> list) {
+    Label title = new Label(messages.text(key));
+    title.getStyleClass().add("preference-heading");
+    title.setLabelFor(list);
+    Label hint = new Label(messages.text(key + ".hint"));
+    hint.getStyleClass().add("preference-hint");
+    hint.setWrapText(true);
+    return List.of(title, hint);
   }
 
   private Button button(Icon icon, String key, Runnable action) {
@@ -140,7 +210,7 @@ final class ItemList implements Section {
   }
 
   PreferencePath path() {
-    return kind.path();
+    return path;
   }
 
   List<String> lines() {
@@ -169,7 +239,7 @@ final class ItemList implements Section {
 
   @Override
   public void refresh() {
-    List<Map<?, ?>> items = context.store().items(kind.path());
+    List<Map<?, ?>> items = context.store().items(path);
     List<Line> lines =
         IntStream.range(0, items.size()).mapToObj(i -> new Line(i, summary(items.get(i)))).toList();
     if (!lines.equals(list.getItems())) {
@@ -210,8 +280,38 @@ final class ItemList implements Section {
 
   /** A blank name must not make a line that cannot be seen. */
   private String summary(Map<?, ?> table) {
-    String text = kind.summary().apply(table).strip();
+    String text = kind.summary().apply(table, messages).strip();
     return text.isEmpty() ? messages.text("list.untitled") : text.replace('\n', ' ');
+  }
+
+  @Override
+  public boolean filter(boolean changedOnly) {
+    this.changedOnly = changedOnly;
+    boolean shown = !changedOnly || context.store().isSet(path);
+    Section.show(box, shown);
+    item.setVisible(this.shown >= 0 && Section.filter(sections, changedOnly));
+    return shown;
+  }
+
+  @Override
+  public Optional<Spot> spot(Setting setting) {
+    if (!setting.isIn(path)) {
+      return Optional.empty();
+    }
+    if (changedOnly) {
+      // The item in sight may be one without the key.
+      PreferencesDocument document = context.store().document();
+      IntStream.range(0, list.getItems().size())
+          .filter(index -> setting.isSetIn(path.item(index), document))
+          .boxed()
+          .min(Comparator.comparing(index -> index != shown))
+          .filter(index -> index != shown)
+          .ifPresent(this::select);
+    }
+    return sections.stream()
+        .flatMap(section -> section.spot(setting).stream())
+        .findFirst()
+        .or(() -> Optional.of(new Spot(box, add)));
   }
 
   @Override
@@ -240,9 +340,14 @@ final class ItemList implements Section {
   private void open(int index) {
     sections.forEach(Section::close);
     shown = index;
-    sections = index < 0 ? List.of() : kind.sections().apply(kind.path().item(index));
-    item.setVisible(index >= 0);
+    sections =
+        index < 0
+            ? List.of()
+            : kind.parts().stream()
+                .map(part -> part.section(context, path.item(index), true))
+                .toList();
     item.getChildren().setAll(sections.stream().map(Section::node).toList());
+    item.setVisible(index >= 0 && Section.filter(sections, changedOnly));
     message.setText("");
     allow();
   }
@@ -250,7 +355,7 @@ final class ItemList implements Section {
   private void add() {
     int index = list.getItems().size();
     change(
-        new PreferencesChange.Insert(kind.path(), index, kind.template().get()),
+        new PreferencesChange.Insert(path, index, kind.template().apply(context)),
         () -> {
           select(index);
           if (sections.getFirst() instanceof Form form) {
@@ -262,12 +367,12 @@ final class ItemList implements Section {
   private void remove() {
     int index = shown;
     change(
-        new PreferencesChange.Remove(kind.path().item(index)),
+        new PreferencesChange.Remove(path.item(index)),
         () -> select(Math.min(index, list.getItems().size() - 1)));
   }
 
   private void exchange(int first, int target) {
-    change(new PreferencesChange.Exchange(kind.path(), first), () -> select(target));
+    change(new PreferencesChange.Exchange(path, first), () -> select(target));
   }
 
   private void change(PreferencesChange change, Runnable then) {

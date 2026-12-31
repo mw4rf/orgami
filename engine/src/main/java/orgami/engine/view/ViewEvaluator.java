@@ -46,7 +46,8 @@ import orgami.engine.view.ViewResult.Row;
  * arguments: it may be used by several threads.
  *
  * <p>Archived and commented entries are in no view. A query block without {@code sort} is in the
- * order of the files, then of the text; an agenda block in the order of the agenda.
+ * order of {@code lists.default_sort}, else of the files, then of the text; an agenda block in the
+ * order of the agenda.
  */
 public final class ViewEvaluator {
   private final Preferences preferences;
@@ -126,7 +127,7 @@ public final class ViewEvaluator {
                 agendaRows(days(span, today, agenda.weekStart()), files, today, listed, columns))
             .orElseGet(() -> entryRows(files, listed, columns));
     ComputedDays computed = ComputedDays.of(preferences, today);
-    for (String criterion : block.sort().reversed()) {
+    for (String criterion : preferences.lists().sortOf(block).reversed()) {
       Optional<SortOrder> order = SortOrder.parse(criterion, properties, computed);
       if (order.isPresent()) {
         rows = order.get().sort(rows);

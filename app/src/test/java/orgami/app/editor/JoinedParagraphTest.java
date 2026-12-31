@@ -59,11 +59,13 @@ class JoinedParagraphTest {
   @Parameter private Typeface typeface;
   private EditorDriver driver;
 
+  private OrgMode mode;
+
   private void open(String text) {
     driver = EditorDriver.show("");
     HeadlessFx.run(() -> {
       typeface.applyTo(driver.scene);
-      OrgMode mode = OrgMode.install(driver.editor, OrgSample.SETTINGS);
+      mode = OrgMode.install(driver.editor, OrgSample.SETTINGS);
       driver.editor.load(text);
       driver.editor.setPage(true, null);
       mode.setPage(true);
@@ -184,6 +186,24 @@ class JoinedParagraphTest {
   void aVeryLongParagraphIsSeveralRowsAsOnThePageToRead() {
     open(IntStream.range(0, 90).mapToObj(i -> "w" + i).collect(Collectors.joining("\n")));
     assertEquals(List.of("0-39", "40-79", "80-89"), shownLines());
+  }
+
+  /** {@code ui.page.keep_line_breaks}, also while the page is written. */
+  @Test
+  void theLinesStayApartIfThePreferencesSaySo() {
+    open(TEXT);
+    moveTo(TEXT.indexOf("gravel"));
+    double height = driver.caretBounds().getHeight();
+    driver.run(() -> mode.setKeepsLineBreaks(true));
+    assertTrue(
+        driver.rows().stream().allMatch(row -> row.text().firstLine() == row.text().lastLine()));
+    assertEquals(TEXT.indexOf("gravel"), offset());
+    assertEquals(height, driver.caretBounds().getHeight(), 0.5);
+    driver.press(KeyCode.UP);
+    assertEquals(2, driver.caret().line());
+    driver.run(() -> mode.setKeepsLineBreaks(false));
+    assertEquals(List.of("0-3", "4-4", "5-7", "8-8", "9-9", "10-10"), shownLines());
+    assertEquals(TEXT, driver.text());
   }
 
   @Test

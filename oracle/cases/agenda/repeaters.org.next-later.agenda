@@ -1,0 +1,31 @@
+# Written by ./og oracle --update. Do not edit.
+source: repeaters.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-17
+days: 30
+setting: org-agenda-show-future-repeats next
+
+day: 2024-02-17
+item: scheduled entry=31 line=32 date=2024-02-17 time=10:00 keyword=TODO state=active
+
+day: 2024-02-19
+item: scheduled entry=29 line=30 date=2024-02-19 keyword=TODO state=active
+item: scheduled entry=33 line=34 date=2024-02-19 keyword=TODO state=active
+item: timestamp entry=21 line=22 date=2024-02-05
+item: timestamp entry=35 line=36 date=2024-02-19
+
+day: 2024-02-20
+item: scheduled entry=1 line=2 date=2024-01-30 time=10:00 keyword=TODO state=active
+item: timestamp entry=13 line=14 date=2024-01-30 time=10:00 minutes=60
+item: deadline entry=9 line=10 date=2024-01-20 keyword=TODO state=active
+item: deadline entry=11 line=12 date=2024-02-20 keyword=TODO state=active
+
+day: 2024-02-21
+item: deadline entry=7 line=8 date=2024-01-31 time=10:00 minutes=60 keyword=TODO state=active
+
+day: 2024-03-05
+item: scheduled entry=3 line=4 date=2024-01-05 keyword=TODO state=active
+item: timestamp entry=15 line=16 date=2024-01-05

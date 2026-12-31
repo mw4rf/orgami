@@ -1,7 +1,9 @@
 package orgami.app.journal;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -9,8 +11,10 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
@@ -75,10 +79,15 @@ public final class PageView extends Control {
       new SimpleObjectProperty<>(this, "where", List.of());
   private final StringProperty when = new SimpleStringProperty(this, "when", "");
   private final StringProperty lineForTitle = new SimpleStringProperty(this, "lineForTitle", "");
+  private final IntegerProperty textWidth = new SimpleIntegerProperty(this, "textWidth");
   private final BooleanProperty boxesDisabled = new SimpleBooleanProperty(this, "boxesDisabled");
   private final BooleanProperty editOffered = new SimpleBooleanProperty(this, "editOffered", true);
   private final BooleanProperty editedOnClick = new SimpleBooleanProperty(this, "editedOnClick");
   private final Set<String> folded = new HashSet<>();
+
+  /** What was folded of the pages that were opened as their files ask for, by their keys. */
+  private final Map<String, Set<String>> foldedAtStart = new HashMap<>();
+
   private Consumer<PageRequest> handler = _ -> {};
 
   /** Makes a page that shows nothing yet. */
@@ -117,6 +126,19 @@ public final class PageView extends Control {
     return lineForTitle;
   }
 
+  /**
+   * How wide the text is at most, in ems of its own size; 0 for the whole width. A narrower text is
+   * in the middle.
+   */
+  public IntegerProperty textWidthProperty() {
+    return textWidth;
+  }
+
+  /** What is free on each side of the text in a page of some width, besides its own margins. */
+  double sideOf(double width) {
+    return getSkin() instanceof PageSkin skin ? skin.sideOf(width) : 0;
+  }
+
   /** Whether the boxes are shown and cannot be checked, as in a preview or a read-only file. */
   public BooleanProperty boxesDisabledProperty() {
     return boxesDisabled;
@@ -143,6 +165,26 @@ public final class PageView extends Control {
 
   public boolean isFolded(Heading heading) {
     return folded.contains(heading.key());
+  }
+
+  /**
+   * Folds the sections of a page that is about to be shown as its file asks for, the first time
+   * only: then they stay as the user leaves them. If the preferences do not say so any more, what
+   * was folded by this opens.
+   */
+  void foldAtStart(PageContent page) {
+    if (page.foldedAtStart().isPresent()) {
+      if (!foldedAtStart.containsKey(page.key())) {
+        Set<String> sections = page.foldedAtStart().get();
+        foldedAtStart.put(page.key(), sections);
+        folded.addAll(sections);
+      }
+    } else {
+      Set<String> sections = foldedAtStart.remove(page.key());
+      if (sections != null) {
+        folded.removeAll(sections);
+      }
+    }
   }
 
   /** Folds or unfolds a section, and tells the owner if that changes something. */

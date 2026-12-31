@@ -59,12 +59,16 @@ final class SyncRun {
   SyncResult run() {
     try {
       begin(SyncStep.STATUS);
-      TreeStatus before = inspect();
-      begin(SyncStep.PULL);
-      TreeStatus pulled = pull(before);
-      boolean committed = addAndCommit(pulled);
-      begin(SyncStep.PUSH);
-      push(committed || pulled.ahead().orElse(1) > 0);
+      TreeStatus status = inspect();
+      if (request.pull()) {
+        begin(SyncStep.PULL);
+        status = pull(status);
+      }
+      boolean committed = addAndCommit(status);
+      if (request.push()) {
+        begin(SyncStep.PUSH);
+        push(committed || status.ahead().orElse(1) > 0);
+      }
     } catch (GitFailure failure) {
       steps.add(
           new StepResult.Failed(step, failure.reason(), failure.exitCode(), failure.messages()));
@@ -76,7 +80,13 @@ final class SyncRun {
       }
     }
     return new SyncResult(
-        steps, changedFiles, otherChangedFiles, conflictedFiles, leftAlone, git.removal());
+        steps,
+        changedFiles,
+        otherChangedFiles,
+        conflictedFiles,
+        leftAlone,
+        git.removal(),
+        !request.pull() || !request.push());
   }
 
   private void begin(SyncStep next) {
@@ -245,7 +255,8 @@ final class SyncRun {
     GitProcess.Answer answer =
         git.run(
             limits.local(),
-            withPaths("commit", "--quiet", "--only", "-m", request.commitMessage()),
+            withPaths(
+                "commit", "--quiet", "--only", "-m", request.commitMessage().of(paths.size())),
             literally(paths));
     if (answer.exitCode() == 0) {
       return true;

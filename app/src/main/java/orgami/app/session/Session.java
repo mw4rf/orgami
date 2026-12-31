@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -52,6 +53,8 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.notes.DayNoteAgenda;
 import orgami.engine.notes.DayNotes;
 import orgami.engine.phrase.Phrase;
+import orgami.engine.preferences.CapturePreferences;
+import orgami.engine.preferences.GitPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferenceProblem;
@@ -60,12 +63,15 @@ import orgami.engine.preferences.PreferencesChange;
 import orgami.engine.preferences.PreferencesDocument;
 import orgami.engine.preferences.PreferencesEdit;
 import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.preferences.SafetyPreferences;
+import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.reminders.ReminderId;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
+import orgami.engine.sync.CommitMessage;
 import orgami.engine.sync.SyncRequest;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.WorkspaceAgenda;
@@ -171,7 +177,10 @@ public final class Session implements AutoCloseable {
                   environment.loader());
       this.detector =
           new ChangeDetector(
-              workspace, environment.timing(), Scheduler.on(thread), wakeUps(wanted.watch()));
+              workspace,
+              environment.timing().apply(wanted),
+              Scheduler.on(thread),
+              wakeUps(wanted.watch()));
       workspace.addListener(_ -> {
         if (!news.getAndSet(true)) {
           post(() -> show(this));
@@ -309,19 +318,9 @@ public final class Session implements AutoCloseable {
    */
   public InterfacePreferences appearance(Preferences preferences) {
     InterfacePreferences ui = preferences.ui();
-    return new InterfacePreferences(
-        ui.theme(),
-        ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString),
-        ui.language(),
-        ui.density(),
-        state.get().palettes().shown(ui.palette()),
-        ui.layout(),
-        ui.fontScale(),
-        ui.menuBarItem(),
-        ui.notifications(),
-        ui.globalCaptureShortcut(),
-        ui.sidebar(),
-        ui.strip());
+    return ui.withUserStylesheet(
+            ui.userStylesheet().flatMap(environment::besidePreferences).map(Path::toString))
+        .withPalette(state.get().palettes().shown(ui.palette()));
   }
 
   /** Whether the preferences that apply are those without any file. */
@@ -342,9 +341,9 @@ public final class Session implements AutoCloseable {
         .toList();
   }
 
-  /** How often to look for changes of other programs. */
+  /** How often to look at what is no Org file, such as the preferences; no preference says it. */
   public Duration poll() {
-    return environment.timing().poll();
+    return environment.timing().apply(WorkspacePreferences.DEFAULTS).poll();
   }
 
   /** What writes the Org files. */
@@ -400,6 +399,12 @@ public final class Session implements AutoCloseable {
     });
   }
 
+  /** Takes reminders off those that are due until some time from now; no Org file is written. */
+  public void putOffReminders(Collection<ReminderId> reminders, LeadTime time) {
+    List<ReminderId> all = List.copyOf(reminders);
+    post(() -> this.reminders.putOff(all, time));
+  }
+
   /** Takes reminders off those that are due, for good; no Org file is written. */
   public void dismissReminders(Collection<ReminderId> dismissed) {
     List<ReminderId> all = List.copyOf(dismissed);
@@ -423,14 +428,20 @@ public final class Session implements AutoCloseable {
         synchronisation.refuse(SyncRecord.Reason.DRY_RUN);
         return;
       }
-      Path repository = environment.expanded(opened.preferences.git().repository());
+      GitPreferences wanted = opened.preferences.git();
+      Path repository = environment.expanded(wanted.repository());
       if (!repository.isAbsolute()) {
         synchronisation.refuse(SyncRecord.Reason.RELATIVE_PATH);
       } else {
         synchronisation.start(
             new SyncRequest(
                 repository,
-                opened.preferences.git().commitMessage(),
+                wanted.pull(),
+                wanted.push(),
+                new CommitMessage(
+                    wanted.commitMessage(),
+                    () -> LocalDateTime.now(environment.writing().clock()),
+                    environment.hostName()),
                 opened.workspace.settings(),
                 opened.preferences.safety().dryRun()));
       }
@@ -568,7 +579,7 @@ public final class Session implements AutoCloseable {
         DAY_CHECK.toMillis(),
         DAY_CHECK.toMillis(),
         TimeUnit.MILLISECONDS);
-    long poll = environment.timing().poll().toMillis();
+    long poll = poll().toMillis();
     thread.scheduleWithFixedDelay(
         () -> guarded(this::checkPreferences), poll, poll, TimeUnit.MILLISECONDS);
   }
@@ -956,6 +967,7 @@ public final class Session implements AutoCloseable {
       opened.preferences = result.preferences();
       opened.preferenceProblems = result.problems();
       writer.obstruct(Optional.empty());
+      writer.follow(result.preferences().edit());
       publish(latest.with(result.preferences(), result.problems()));
       return;
     }
@@ -976,24 +988,36 @@ public final class Session implements AutoCloseable {
     return new Preferences(
         preferences.workspace(),
         preferences.todo(),
+        preferences.checkboxes(),
         preferences.tags(),
         preferences.priorities(),
         preferences.log(),
+        preferences.clock(),
         preferences.format(),
+        preferences.durations(),
         preferences.ids(),
         preferences.startup(),
+        none.dates(),
         preferences.properties(),
         preferences.agenda(),
         preferences.views(),
+        none.lists(),
+        ofQueries(preferences.search()),
+        none.commandPalette(),
+        none.edit(),
         preferences.projects(),
-        preferences.capture(),
+        forFiles(preferences.capture()),
         preferences.refile(),
         preferences.archive(),
         none.attach(),
         preferences.notes(),
+        none.links(),
         preferences.reminders(),
+        preferences.notifications(),
+        none.menuBar(),
         preferences.git(),
         preferences.ical(),
+        none.report(),
         none.calendar(),
         preferences.safety(),
         preferences.emacs(),
@@ -1001,6 +1025,35 @@ public final class Session implements AutoCloseable {
         none.editor(),
         preferences.diagnostics(),
         none.shortcuts());
+  }
+
+  /**
+   * Returns the preferences of capture with those that say what a new entry is and where it goes. A
+   * capture that was rehearsed with others must not be written (plan/SAFETY.md §1), so a key is
+   * left out here only if it never reaches a file.
+   */
+  private static CapturePreferences forFiles(CapturePreferences capture) {
+    CapturePreferences none = CapturePreferences.DEFAULTS;
+    return new CapturePreferences(
+        capture.position(),
+        capture.askedPosition(),
+        capture.defaultTemplate(),
+        capture.defaultKeyword(),
+        capture.defaultTags(),
+        // These two choose the file of an entry whose place the user has not said.
+        capture.suggest(),
+        capture.recentCount(),
+        none.after(),
+        none.keepDraft(),
+        none.showPreview(),
+        capture.templates());
+  }
+
+  /** What counts in a text is said of every query: of the reminders and the calendar as well. */
+  private static SearchPreferences ofQueries(SearchPreferences search) {
+    SearchPreferences none = SearchPreferences.DEFAULTS;
+    return new SearchPreferences(
+        none.groupBy(), none.kind(), none.preview(), search.letterCase(), search.ignoreAccents());
   }
 
   private boolean has(Kind kind) {
@@ -1541,6 +1594,7 @@ public final class Session implements AutoCloseable {
                   DayNoteAgenda.of(
                       dates,
                       DayNotes.of(from.preferences.notes(), from.places.roots()),
+                      from.preferences.agenda().untimedLast(),
                       listedFiles));
       from.dayNotes = Optional.of(withTasks);
       agenda = withTasks;

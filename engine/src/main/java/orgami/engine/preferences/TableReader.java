@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
@@ -89,6 +90,37 @@ final class TableReader {
         .orElse(fallback);
   }
 
+  /** Reads a whole number that is one of a few. */
+  int oneOf(String key, int fallback, List<Integer> numbers) {
+    return node(key)
+        .flatMap(node ->
+            numbers.stream()
+                .filter(number -> node.plain() instanceof Long found && found == number.longValue())
+                .findFirst()
+                .or(() -> mismatch(path.key(key), node, Phrase.of(Kind.ONE_OF, numbers))))
+        .orElse(fallback);
+  }
+
+  /** Reads a list of whole numbers that a rule accepts as a whole. */
+  List<Integer> wholes(
+      String key, List<Integer> fallback, Predicate<List<Integer>> rule, Phrase expected) {
+    Optional<Map<PreferencePath, TomlNode>> items = items(key);
+    if (items.isEmpty()) {
+      return fallback;
+    }
+    List<Integer> numbers = new ArrayList<>();
+    for (TomlNode item : items.get().values()) {
+      if (item.plain() instanceof Long number && number == number.intValue()) {
+        numbers.add(number.intValue());
+      }
+    }
+    if (numbers.size() == items.get().size() && rule.test(numbers)) {
+      return numbers;
+    }
+    error(key, Phrase.of(Kind.EXPECTED, expected));
+    return fallback;
+  }
+
   /** Reads a whole number that the table must have; {@code min} after an error. */
   int requiredWhole(String key, int min, int max) {
     return requiredNode(key, Phrase.of(Kind.WHOLE_NUMBER_BETWEEN, min, max)).isPresent()
@@ -105,6 +137,24 @@ final class TableReader {
                 ? Optional.of(number.doubleValue())
                 : this.<Double>mismatch(path.key(key), node, Phrase.of(Kind.POSITIVE_NUMBER)))
         .orElse(fallback);
+  }
+
+  /** Reads a number with or without decimals, between two limits that are allowed too. */
+  double decimal(String key, double fallback, double min, double max) {
+    Phrase expected = Phrase.of(Kind.NUMBER_BETWEEN, plain(min), plain(max));
+    return node(key)
+        .flatMap(node ->
+            node.plain() instanceof Number number
+                    && number.doubleValue() >= min
+                    && number.doubleValue() <= max
+                ? Optional.of(number.doubleValue())
+                : this.<Double>mismatch(path.key(key), node, expected))
+        .orElse(fallback);
+  }
+
+  /** Returns a limit as a user writes it: 3 and not 3.0. */
+  private static String plain(double number) {
+    return number == Math.rint(number) ? Long.toString((long) number) : Double.toString(number);
   }
 
   String text(String key, String fallback, TextRule rule) {
@@ -187,6 +237,40 @@ final class TableReader {
                 .flatMap(item -> word(item.getKey(), item.getValue(), words, Map.of()).stream())
                 .toList())
         .orElse(List.of());
+  }
+
+  /**
+   * Reads some of a few words, each once, in the order of the file. What else the list has is
+   * reported and left out: the rest of it applies.
+   */
+  <W extends PreferenceWord> List<W> someOf(String key, List<W> fallback, W[] words) {
+    return items(key)
+        .map(items -> {
+          List<W> found = new ArrayList<>();
+          items.forEach((at, node) ->
+              Stream.of(words)
+                  .filter(word -> word.word().equals(node.plain()))
+                  .findFirst()
+                  .ifPresentOrElse(
+                      word -> {
+                        if (found.contains(word)) {
+                          problems.warning(
+                              node.position(),
+                              at,
+                              Phrase.of(Kind.WORD_TWICE, Phrase.quoted(word.word())));
+                        } else {
+                          found.add(word);
+                        }
+                      },
+                      () ->
+                          problems.warning(
+                              node.position(),
+                              at,
+                              Phrase.of(
+                                  Kind.EXPECTED_FOUND_IGNORED, expected(words), describe(node)))));
+          return found;
+        })
+        .orElse(fallback);
   }
 
   private <W extends PreferenceWord> Optional<W> word(

@@ -27,11 +27,21 @@
     (org-agenda-skip-scheduled-if-done orgami-oracle--boolean "agenda.skip_scheduled_if_done")
     (org-agenda-skip-deadline-if-done orgami-oracle--boolean "agenda.skip_deadline_if_done")
     (org-agenda-skip-timestamp-if-done orgami-oracle--boolean "agenda.skip_timestamp_if_done")
+    (org-scheduled-past-days orgami-oracle--integer "agenda.scheduled_past_days")
+    (org-deadline-past-days orgami-oracle--integer "agenda.deadline_past_days")
+    (org-agenda-show-future-repeats orgami-oracle-agenda--flag-or "agenda.future_repeats")
+    (org-agenda-skip-scheduled-if-deadline-is-shown
+     orgami-oracle-agenda--flag-or "agenda.skip_scheduled_if_deadline_is_shown")
+    (org-agenda-skip-deadline-prewarning-if-scheduled
+     orgami-oracle-agenda--flag-or "agenda.skip_deadline_warning_if_scheduled")
+    (org-agenda-sort-notime-is-late orgami-oracle--boolean "agenda.untimed_last")
+    (org-agenda-search-headline-for-time orgami-oracle--boolean "agenda.time_in_headline")
     (calendar-date-style orgami-oracle-agenda--date-style "agenda.diary_date_style")
     (org-habit-preceding-days orgami-oracle--integer "agenda.habit.preceding_days")
     (org-habit-following-days orgami-oracle--integer "agenda.habit.following_days")
     (org-habit-show-habits-only-for-today orgami-oracle--boolean "agenda.habit.only_for_today")
-    (org-habit-show-all-today orgami-oracle--boolean "agenda.habit.show_all_today"))
+    (org-habit-show-all-today orgami-oracle--boolean "agenda.habit.show_all_today")
+    (org-habit-scheduled-past-days orgami-oracle--integer "agenda.habit.past_days"))
   "Rows that replace those of `orgami-oracle-settings' for this family; same format.
 They do not concern the operations family, which goes on ignoring them.")
 
@@ -41,6 +51,13 @@ They do not concern the operations family, which goes on ignoring them.")
                       (and (orgami-oracle--boolean (gethash "inherit" property :false))
                            (gethash "key" property)))
                     properties)))
+
+(defun orgami-oracle-agenda--flag-or (value)
+  "Convert VALUE, a boolean, a number or the name of a symbol of Org."
+  (pcase value
+    ((pred integerp) value)
+    ((and (pred stringp) (or "next" "not-today" "pre-scheduled")) (intern value))
+    (_ (orgami-oracle--boolean value))))
 
 (defun orgami-oracle-agenda--date-style (value)
   "Convert VALUE, the name of the order of a date in a diary sexp."

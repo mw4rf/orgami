@@ -1,0 +1,10 @@
+* WAIT Walk
+- State "DOING"      from "TODO"       [2024-02-29 Thu 14:05]
+:LOGBOOK:
+CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:12] =>  1:07
+:END:
+* DOING Run
+- State "DOING"      from "TODO"       [2024-02-29 Thu 15:12]
+:LOGBOOK:
+CLOCK: [2024-02-29 Thu 15:12]
+:END:

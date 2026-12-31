@@ -28,6 +28,9 @@ public sealed interface HoursView permits TimeGridView, WeekLineView {
 
   void goTo(LocalDate day);
 
+  /** Is on no day any more: that of the user is not among those that are shown. */
+  void leave();
+
   /** How many times larger than usual the hours are, within the limits. */
   DoubleProperty zoomProperty();
 

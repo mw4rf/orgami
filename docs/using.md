@@ -127,9 +127,9 @@ layout only.
 | **Planner** | Planning a day | The calendar, and beside it the open tasks that have no date yet, to be dragged onto it |
 | **Strip** | orgami beside another application | A narrow window at the edge of the screen |
 
-Choose one in **View > Layout**, in the Command Palette (type `layout`), or in **Preferences… > Interface**.
-The window changes at once and stays on the page that it shows, and the next start has the same layout. The
-preference is [`ui.layout`](configuration.md).
+Choose one in **View > Layout**, in the Command Palette (type `layout`), or in
+**Preferences… > Appearance > Layout**. The window changes at once and stays on the page that it shows, and
+the next start has the same layout. The preference is [`ui.layout`](configuration.md).
 
 **Drawers.** In Journal, Focus, Planner and Strip, the sidebar and the inspector are not beside the page but
 over it, when you ask for them. **View > Show or Hide Sidebar** (`Cmd-Alt-S`) and **Show or Hide Inspector**
@@ -160,17 +160,24 @@ title is cut last.
 **Widths.** Drag the edge of the list beside the calendar, or of the list beside the note of a day. Its
 width is remembered.
 
+The width of the column of Focus, the side of the sidebar, the tabs of Journal, the buttons of the views and
+what the line at the bottom says are in **Preferences… > Appearance**, on the pages **Layout** and **Sidebar**.
+
 **From a source checkout**, `./og run --layout NAME` starts in a layout whatever the preferences say, with one of
 the names of `ui.layout`. The choice of another one is then refused until the next start.
 
 ## Colours
 
 Five sets of colours, called palettes, come with orgami: **Garnet**, **Slate**, **Azure**, **Lime** and
-**Violet**. Choose one under **Colours** in **Preferences… > Interface**. **Of the layout**, the choice at
-first, is Garnet in the Journal layout and Slate in the others. Each palette goes with every layout, and has a
-light and a dark appearance.
+**Violet**. Choose one under **Colours** in **Preferences… > Appearance > Theme and colours**.
+**Of the layout**, the choice at first, is Garnet in the Journal layout and Slate in the others. Each palette
+goes with every layout, and has a light and a dark appearance.
 
 You can add one of your own: see [A palette of yours](configuration.md#a-palette-of-yours).
+
+The fonts of the window, of the note editor and of code, the size of the text and the space between the lines
+are on the page **Text** beside it. How dates and hours are shown, such as on 12 hours, is on the page
+**Language and formats**. It changes nothing in your files.
 
 ## Lists, files and the inspector
 
@@ -189,7 +196,8 @@ If a state needs values that the entry does not have (`requires` in the preferen
 them, and shows the lines to be written. Giving up writes nothing.
 
 Enter, a double click or `Cmd-E` opens an entry, with the entries under it, in the
-[note editor](#the-note-editor).
+[note editor](#the-note-editor). **Preferences… > Tasks > Lists** can have a single click open it, or have it
+open in the outline of its file or in the inspector; it also says what a row shows.
 
 **Dates** can be typed: `2026-12-02`, `today`, `fri`, `15`, `+3d`, `14:00`, `14:00-15:30`, or a day and
 a time together. `++2d` counts from the date that the entry has. What orgami does not understand is
@@ -249,7 +257,7 @@ preferences says which are shown, and in which order.
 
 - **Pinned.** **View > Pin in the Sidebar**, or the menu of a line, keeps a file or a note at hand. **Move
   Pinned Up** and **Move Pinned Down**, or dragging, change the order.
-- **Recent** has the ten files that you opened last.
+- **Recent** has the files that you opened last, ten of them unless `ui.sidebar.recent_count` says otherwise.
 - **Files** and **Notes** have a menu on their title for the order: by title, by last change, by file
   name or by creation, each in both directions. Folders come first. The creation is that of the file on
   the disk. orgami keeps it when it saves, where the system allows it: on macOS and Windows, but not on
@@ -357,7 +365,7 @@ stay as they are, and so does one that is scheduled over several days.
 
 | Command | Shows |
 |---|---|
-| Show Day, Show Three Days, Show Week | The hours, and above them the deadlines and what has no time |
+| Show Day, Show Three Days, Show Week | The hours, and above them the deadlines and what has no time. `calendar.days_count` gives the second view 2 to 6 days |
 | Show Month | Six weeks. In the Journal layout, a click opens a day in place |
 | Show Year | Twelve months, darker where there is more. A click opens the day |
 | Show List | A continuous list, day by day |
@@ -365,7 +373,8 @@ stay as they are, and so does one that is scheduled over several days.
 All of them share one date. **Previous**, **Next** and **Go to Today** move it, and so does the small
 month in the sidebar. **Show Last List** goes back to the list that you left.
 
-- **Move an entry**: drag it to another time or day. Times go by 15 minutes, or by 5 with `Alt`.
+- **Move an entry**: drag it to another time or day. Times go by 15 minutes, or by 5 with `Alt`: both steps
+  are preferences.
 - **Change its length**: drag its end.
 - **Make one**: draw on an empty place, or double-click. The sheet of a new entry opens with that date.
   With the keyboard, `Shift-Down` draws a range among the hours. Enter opens the sheet.
@@ -386,6 +395,10 @@ In the layouts other than Journal, except in the year, the line above the calend
 button that opens it or makes it. If you have notes of periods, the line also has a link to the note of the
 week, in the month to that of the month, and in the year to that of the year. The day has all three when
 there is room. Closing a note goes back to the calendar.
+
+**Preferences… > Calendar** has the rest: the first view and the first day of the week, the hours that are shown,
+the days of the weekend, which can be tinted or left out, the numbers of the weeks, how the finished entries
+look, and what a click, a double click and a drag do.
 
 The next start shows the last view again. In the Journal layout the window opens on the Journal of today, and
 the tab Agenda has the view that you used last. Planner starts with today by day.
@@ -435,8 +448,8 @@ of the week in a month, or a number of days from Easter. No reminder is given fo
 
 ### Events of the system
 
-With `calendar.system_events = true`, in **Preferences… > Agenda and views**, the calendar also shows the
-events of the calendar application of your system, and so do Today, the list of a day and
+With `calendar.system_events = true`, in **Preferences… > Calendar > Other calendars**, the calendar
+also shows the events of the calendar application of your system, and so do Today, the list of a day and
 Upcoming, above the entries of the day. Your own views have them in the blocks with `agenda`: under
 their day with `group_by = "day"`, else at the top with their date. The month and the hours have them
 too; the year does not, as it counts your entries.
@@ -486,16 +499,22 @@ Journal layout, a page is [written in its place](#reading-and-editing-a-page) in
 Titles, dates, links, lists, tables and code have their styles. Drawers are folded at first.
 
 - **Save** with `Cmd-S`. The text is also saved when you go to another application, and when you leave
-  the editor. Under a dry run it is never saved by itself.
+  the editor. `editor.save_on_focus_loss = false` ends the first, and `editor.autosave_seconds` also saves some
+  seconds after the last change. Under a dry run it is never saved by itself.
 - **Close** or Escape goes back to where you were. With the Vim keys, Escape belongs to the editor.
 - **If the text cannot be saved**, the message gives the line. Your text stays in the editor.
 - **If the file changed meanwhile**, you choose: keep both, compare, or give up your text.
 - **Lists**: Enter goes on with the list, Tab and Shift-Tab change the level, `Cmd-Shift-U` checks a box.
-  Shift-Enter makes a plain new line; that is the way out of a list.
+  Shift-Enter makes a plain new line; that is the way out of a list. With
+  `editor.enter_on_empty_item = "end-list"`, Enter in an empty item is another.
 - **Tables**: Tab and Enter go from cell to cell and align the columns. The Format menu adds and removes
   rows and columns. Formulas are kept, never computed.
 
 The properties that a state requires are not asked for when you change the state in this text.
+
+**Preferences… > Editor** has what is off at first: line numbers, the line of the caret marked, a text of limited
+width, closing brackets, a click that follows links, hidden stars. There too are the keys, the caret, the
+colours, and what is folded when a text opens.
 
 ### Images
 
@@ -530,7 +549,7 @@ follows the link at the caret.
   property `DIR`, else in that of its ID under `attach.directory`.
 - An attached file that is a document is opened by the system, and so are the extensions of
   `attach.open_extensions`; an attached Org file is opened in orgami. The documents are
-  [a fixed list](configuration.md#moving-archiving-and-notes-refile-archive-notes), and programs are never
+  [a fixed list](configuration.md#moving-archiving-and-notes-refile-archive-attach-notes), and programs are never
   opened.
 - Nothing else is opened, and the code in a link is never run.
 - Abbreviations that `#+LINK:` lines of the same file define are followed, as in Emacs, unless they
@@ -544,8 +563,8 @@ entry, or to the file. A page of the Journal and of the Wiki has them under **Li
 
 **Mentions.** Below them, the inspector and the Wiki list the places that name the entry or the file without a link: whole words,
 whatever their letter case, of at least three letters or digits. Words in a formula, in code or in a citation
-are left out, as a link would break them. **Link** makes a link of the words. 20 places are shown, and the
-count stops at 1,000. Where no link can be made, as in the log of an entry or in a file that cannot be
+are left out, as a link would break them. **Link** makes a link of the words. 20 places are shown
+(`links.mentions_shown`), and the count stops at 1,000. `links.mentions = false` searches none. Where no link can be made, as in the log of an entry or in a file that cannot be
 written, orgami says why.
 
 **View > Map of the Links** draws your files as points and the links between them as lines, with a list of the
@@ -606,8 +625,9 @@ A block of a view that has `sum` adds up a property, or the clocked time with `s
 each group. If the block has a `period`, its title offers other periods, for this session only.
 
 **File > Copy Report** puts the totals on the clipboard. **File > Export Report…** saves them as a CSV
-file. These commands are there while such a view is in the preferences. An export never replaces an Org
-file, and is refused under a dry run.
+file. How times are shown, how long a day is in a duration such as `2d`, and what stands between the
+columns of the file are in **Preferences… > Sync and export > Reports**. These commands are there while
+such a view is in the preferences. An export never replaces an Org file, and is refused under a dry run.
 
 ## Reminders
 
@@ -617,13 +637,23 @@ Reminders** lists them. Enter goes to the entry, Delete dismisses the reminder. 
 touched.
 
 What fell due while orgami was closed, up to seven days back, is listed at the next start as missed.
+`notifications.missed_days` sets another number of days.
+
+With `notifications.snooze = ["10min", "1h", "1d"]`, the message and the list also have **Remind Me Again
+In…**, as has the bell of each line. The reminder leaves the list, and comes back after that time as a new
+one would, also if orgami was closed meanwhile. It does not come back if its date has changed or the entry is
+done. Nothing of this is written in your files: orgami keeps two times and a number in its own `state.toml`.
+
+With `notifications.quiet_hours = "22:00-07:00"`, no message and no notification comes in these hours. The
+status bar and the list still have what is due, and what is left of it is announced when they end.
 
 ### Notifications of the system
 
 Each reminder is also shown once as a notification of the system, unless you turn off **Show reminders as
-notifications of the system too** in **Preferences… > Reminders and exchange**. A click on it brings the
+notifications of the system too** in **Preferences… > Reminders > Notifications**. A click on it brings the
 window to the front and goes to the entry; the reminder stays in the list until you dismiss it. More than
-three at once are one notification, which opens the list. They go when you quit.
+three at once are one notification, which opens the list (`notifications.most_at_once`). They go when you quit.
+The same page can turn off their sound, or have them say only that something is due, without a title.
 
 - **macOS on Apple Silicon**: macOS asks you first. orgami lets it ask only when you choose **Ask for
   Permission** in the message of the window, or turn the preference on. You can change your answer in
@@ -640,8 +670,10 @@ Without a rule, and during a dry run, there are none either.
 While orgami runs, its item shows the agenda of today: what is not done yet, 15 entries at most. It is
 in the menu bar of macOS, and in the tray (the notification area) of Windows and Linux. Choosing an
 entry brings the window to the front and goes to the entry. **New Entry…** opens the capture sheet,
-**Show orgami** the window. The item goes when you close the window or quit. To do without it, turn off
-**Show orgami in the menu bar** in **Preferences… > Interface**; on Windows and Linux it is called
+**Show orgami** the window. **Preferences… > Reminders > Menu bar** chooses which entries are there and
+how many, or puts one of your views there instead. The item goes when you close the window or quit. To do
+without it, turn off
+**Show orgami in the menu bar** in **Preferences… > Reminders > Menu bar**; on Windows and Linux it is called
 **Show orgami in the tray of the system**.
 
 On Windows a click with the right button on the icon opens its menu, and Windows may put the icon among
@@ -657,6 +689,30 @@ On Windows and Linux there is no such shortcut: the field cannot be filled in, a
 `preferences.toml` already has is kept and not used. **New Entry…** in the menu of the icon does the same.
 
 If the system refuses one of the two, orgami says so once and works without it.
+
+## Preferences
+
+**File > Preferences…** (`Cmd-,`) opens a window with every setting of orgami. At the left are its categories,
+from Files to Shortcuts, with their pages. At the right is the page, in sections. Each setting has its name, an
+explanation and a control. The tip of the name gives the key in the
+[file of the preferences](configuration.md) and the variable of Org that it stands for, if there is one.
+
+- **A change applies at once**, and is written to the file. The few settings for which that is not so say
+  "Applies at the next start": the language, the page on which orgami opens, and the shortcuts.
+- **Use the default** is the button with the curved arrow at the end of a line. It is there only if the file sets
+  the key, so it also marks what you have changed. It takes the key out of the file.
+- **Search** (`Cmd-F`) looks in the names, the explanations, the choices, the titles of the pages, the keys and
+  the variables of Org: `week`, `week_start` and `org-agenda-start-on-weekday` all find the first day of the week.
+  Capital letters and accents do not count, and each word that you type must be there. What you have entered
+  yourself is not searched. Enter opens the first result, at its place on its page. Down goes into the list.
+  Escape goes back to the page where you were.
+- **Changed settings only**, the button beside the search, leaves only what the file sets, in the pages and in the
+  results.
+- **A value that is refused** is not written: the line says why, and keeps what you typed.
+
+You can edit the file by hand while the window is open: the window follows. If the file has an error, the window
+shows where it is in place of the pages, and changes nothing until the file is corrected. The Org files are
+read-only meanwhile.
 
 ## Notices
 

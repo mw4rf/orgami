@@ -1025,4 +1025,42 @@ class FoundPageTest {
     audit.measure(name, scene, () -> page().node());
     audit.walk(name, scene, () -> page().node());
   }
+
+  // --- What a new search starts with --------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource({"all, ALL", "agenda, AGENDA", "tasks, TASKS", "notes, NOTES", "links, LINKS"})
+  void aSearchStartsWithTheKindOfThePreferences(String word, SearchKind kind) {
+    withPond();
+    open(1000, 700);
+    String text = files.read(files.preferencesFile()) + "[search]\nkind = \"" + word + "\"\n";
+    files.preferences(text);
+    session.refresh();
+    TestWorkspace.await(session, state -> state.preferences().search().kind().word().equals(word));
+    run(CommandId.SEARCH);
+    HeadlessFx.waitUntil("kind", () -> page().kindProperty().get() == kind);
+  }
+
+  @Test
+  void theResultIsNotShownAsAPageIfThePreferencesSaySo() {
+    withPond();
+    preferences("", "[search]\npreview = false\n");
+    open(1000, 700);
+    run(CommandId.SEARCH);
+    HeadlessFx.run(() -> field().setText("pond"));
+    HeadlessFx.waitUntil("results", () -> page().isReady() && !titles().isEmpty());
+    HeadlessFx.run(() -> page().list().getSelectionModel().select(0));
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(
+        fx(() -> {
+          Node preview = page().node().lookup(".found-preview");
+          return preview != null && isInSight(preview);
+        }));
+    assertFalse(
+        fx(() ->
+            page().node().lookupAll(".found-key-word").stream()
+                .anyMatch(
+                    word -> word.isVisible() && ((Labeled) word).getText().equals("Preview"))));
+    Snapshots.save("found-without-preview", scene);
+  }
 }

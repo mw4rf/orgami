@@ -18,7 +18,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import orgami.engine.operations.ArchiveRules.InheritedTags;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.store.PairResult;
@@ -50,27 +49,17 @@ class ArchivingTest {
   }
 
   /** The first entry of a text, into an archive that has another one. */
-  private static Harness.Result add(
-      Preferences preferences, ArchiveRules rules, String source, String archive) {
+  private static Harness.Result add(Preferences preferences, String source, String archive) {
     OrgFile file = Harness.file(preferences, SOURCE, source);
     var two =
-        assertInstanceOf(
-            Archiving.InTwoFiles.class, Archiving.of(file, 0, HOME, rules), "two files");
+        assertInstanceOf(Archiving.InTwoFiles.class, Archiving.of(file, 0, HOME), "two files");
     return Harness.run(
         two.add(true), Harness.file(preferences, two.archive(), archive), -1, preferences, NOW);
   }
 
-  private static Harness.Result add(Preferences preferences, String source, String archive) {
-    return add(preferences, ArchiveRules.DEFAULTS, source, archive);
-  }
-
   private static Harness.Result inFile(Preferences preferences, String text, int entry) {
     return Harness.run(
-        new ArchiveInFile(HOME, ArchiveRules.DEFAULTS),
-        Harness.file(preferences, SOURCE, text),
-        entry,
-        preferences,
-        NOW);
+        new ArchiveInFile(HOME), Harness.file(preferences, SOURCE, text), entry, preferences, NOW);
   }
 
   @ParameterizedTest
@@ -209,18 +198,21 @@ class ArchivingTest {
   }
 
   @Test
-  void refusesWithOtherRules() {
-    ArchiveRules reversed =
-        new ArchiveRules(true, false, InheritedTags.NEVER, true, ArchiveRules.DEFAULTS.context());
-    ArchiveRules done =
-        new ArchiveRules(false, true, InheritedTags.NEVER, true, ArchiveRules.DEFAULTS.context());
+  void refusesWhatThePreferencesAskWhereNoCaseShowsIt() {
+    String newestFirst = "archive.newest_first = true";
     assertEquals(
-        refused(Refusal.ARCHIVE_PLACE, 0), add(at("archive.org::"), reversed, "* a\n", "text\n"));
+        refused(Refusal.ARCHIVE_NEWEST_FIRST, 0),
+        add(at("archive.org::* X", newestFirst), "* a\n", "* X\n"));
     assertEquals(
-        refused(Refusal.ARCHIVE_PLACE, 0), add(at("archive.org::* X"), reversed, "* a\n", "* X\n"));
+        refused(Refusal.ARCHIVE_NEWEST_FIRST, 0),
+        add(at("archive.org::datetree/", newestFirst), "* a\n", "* X\n"));
+    String markDone = "archive.mark_done = true";
     assertEquals(
         refused(Refusal.REPEATING_ENTRY, 0),
-        add(at("archive.org::"), done, "* TODO a\n<2024-02-29 Thu +1w>\n", "* x\n"));
+        add(at("archive.org::", markDone), "* TODO a\n<2024-02-29 Thu +1w>\n", "* x\n"));
+    assertEquals(
+        refused(Refusal.ARCHIVE_OTHER_KEYWORDS, 0),
+        add(at("archive.org::", markDone), "* TODO a\n", "#+TODO: OPEN | SHUT\n* x\n"));
   }
 
   private static final Map<String, String> FILES =
@@ -326,9 +318,7 @@ class ArchivingTest {
         continue;
       }
       int entry = random.nextInt(entries);
-      var result =
-          Harness.run(
-              new ArchiveInFile(HOME, ArchiveRules.DEFAULTS), file, entry, preferences, NOW);
+      var result = Harness.run(new ArchiveInFile(HOME), file, entry, preferences, NOW);
       assertFalse(result instanceof Harness.Result.Stopped, "seed " + seed + ": " + result);
       if (result instanceof Harness.Result.Written(var after, var _)) {
         written++;
@@ -350,7 +340,7 @@ class ArchivingTest {
             Archiving.of(Harness.file(Preferences.DEFAULTS, SOURCE, "* a\n"), 0, HOME));
     assertTrue(two.add(true).writesArchives());
     assertFalse(two.remove().writesArchives());
-    assertFalse(new ArchiveInFile(HOME, ArchiveRules.DEFAULTS).writesArchives());
+    assertFalse(new ArchiveInFile(HOME).writesArchives());
   }
 
   @Test

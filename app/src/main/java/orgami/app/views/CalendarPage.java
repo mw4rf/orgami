@@ -1,11 +1,13 @@
 package orgami.app.views;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -51,6 +53,7 @@ import orgami.app.work.Background;
 import orgami.app.write.TimeBlock;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.CalendarPreferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -92,6 +95,9 @@ public final class CalendarPage {
   /** The day that the user is on. A month shows days of others, on which the user may be. */
   private LocalDate date;
 
+  /** How many days the view of some days has. */
+  private int daysCount = CalendarPreferences.DEFAULTS.daysCount();
+
   private Period period;
 
   /** What the views show, for the days that the list asks for by itself. */
@@ -128,7 +134,7 @@ public final class CalendarPage {
     this.messages = messages;
     this.slot = background.slot();
     this.date = today;
-    this.period = new Period(Kind.DAY, today);
+    this.period = new Period(Kind.DAY, today, daysCount);
     this.grid = new TimeGridView(messages, clock);
     this.lines = new WeekLineView(messages, clock);
     this.month = new MonthGridView(messages);
@@ -174,7 +180,7 @@ public final class CalendarPage {
             rows.size() == 1
                 ? EntryColors.of(state.preferences()).of(rows.getFirst().entry())
                 : Tint.NEUTRAL,
-            state.preferences().agenda().defaultEventMinutes());
+            TimeBlock.addedMinutes(state.preferences()));
     Optional<HoursView> hours = hoursInSight();
     if (hours.isPresent()) {
       Point2D at = node(hours.get()).sceneToLocal(sceneX, sceneY);
@@ -315,7 +321,7 @@ public final class CalendarPage {
   public void go(Kind kind, LocalDate day) {
     if (period.kind() != kind || !period.contains(day)) {
       // The first day of a week is found when it is shown, with the preferences.
-      period = Period.of(kind, day, day.getDayOfWeek());
+      period = Period.of(kind, day, day.getDayOfWeek(), daysCount);
     }
     date = day;
     going = true;
@@ -350,7 +356,7 @@ public final class CalendarPage {
       date = day.get();
       if (period.kind() == Kind.LIST) {
         // The list goes on without an end, and its period with the user.
-        period = new Period(Kind.LIST, date);
+        period = new Period(Kind.LIST, date, daysCount);
       }
       onDate.run();
     }
@@ -421,8 +427,9 @@ public final class CalendarPage {
     this.filter = filter;
     this.state = state;
     this.closed = closed;
+    take(state.preferences().calendar());
     if (period.kind() == Kind.WEEK) {
-      period = Period.of(Kind.WEEK, date, state.preferences().agenda().weekStart());
+      period = Period.of(Kind.WEEK, date, weekStart(state), daysCount);
     }
     Period wanted = period;
     EntryColors colors = EntryColors.of(state.preferences());
@@ -437,7 +444,12 @@ public final class CalendarPage {
         AgendaList before = hours.modelProperty().get().rows();
         int days = (int) (wanted.last().toEpochDay() - wanted.first().toEpochDay()) + 1;
         TimeGridRequest request =
-            TimeGridRequest.of(wanted.first(), days, filter, state).withClosed(closed);
+            TimeGridRequest.of(wanted.first(), days, filter, state)
+                .withClosed(closed)
+                .without(
+                    wanted.kind() == Kind.WEEK
+                        ? state.preferences().calendar().hiddenInWeek()
+                        : Set.of());
         SystemEventItems shownEvents = events(wanted.first(), wanted.last());
         submit(
             () ->
@@ -448,7 +460,10 @@ public final class CalendarPage {
               hours.show(answer.model(), answer.matches());
               hoursInSight().filter(from -> from != hours).ifPresent(from -> follow(from, hours));
               settle(
-                  node(hours), () -> hours.selectionProperty().get().day(), () -> hours.goTo(date));
+                  node(hours),
+                  () -> hours.selectionProperty().get().day(),
+                  () -> hours.goTo(date),
+                  hours::leave);
             });
       }
       case MONTH -> {
@@ -465,7 +480,11 @@ public final class CalendarPage {
                     EntryMatches.between(before, files)),
             answer -> {
               month.show(answer.model(), answer.matches());
-              settle(month, () -> month.selectionProperty().get().day(), () -> month.goTo(date));
+              settle(
+                  month,
+                  () -> month.selectionProperty().get().day(),
+                  () -> month.goTo(date),
+                  month::leave);
             });
       }
       case YEAR -> {
@@ -475,7 +494,7 @@ public final class CalendarPage {
             request::evaluate,
             model -> {
               year.show(model);
-              settle(year, year.dayProperty()::get, () -> year.goTo(date));
+              settle(year, year.dayProperty()::get, () -> year.goTo(date), () -> {});
             });
       }
       case LIST -> {
@@ -491,6 +510,25 @@ public final class CalendarPage {
     }
   }
 
+  private void take(CalendarPreferences preferences) {
+    if (daysCount != preferences.daysCount()) {
+      daysCount = preferences.daysCount();
+      if (period.kind() == Kind.THREE_DAYS) {
+        // The day of the user may be one that is not there any more.
+        Period next = new Period(Kind.THREE_DAYS, period.first(), daysCount);
+        period = next.contains(date) ? next : new Period(Kind.THREE_DAYS, date, daysCount);
+      }
+    }
+    timeline.setDaysAtATime(preferences.list().days());
+  }
+
+  private static DayOfWeek weekStart(SessionState state) {
+    return switch (state.preferences().calendar().week().startsOn()) {
+      case WEEK_START -> state.preferences().agenda().weekStart();
+      case TODAY -> state.today().getDayOfWeek();
+    };
+  }
+
   /** Sets where the events of the calendar of the system come from. */
   public void setEvents(EventSource value) {
     events = value;
@@ -504,7 +542,8 @@ public final class CalendarPage {
   }
 
   private SystemEventItems events(LocalDate first, LocalDate last) {
-    return new SystemEventItems(events.between(first, last), messages);
+    return new SystemEventItems(
+        events.between(first, last), messages, state.preferences().calendar().entries());
   }
 
   /** Shows the days that the list wants: the first ones, or more while the user goes on. */
@@ -548,10 +587,18 @@ public final class CalendarPage {
     }
   }
 
-  /** Goes to the date if the user has asked for it, and else stays where the view is. */
-  private void settle(Node view, Supplier<Optional<LocalDate>> day, Runnable goToDate) {
+  /**
+   * Goes to the date if the user has asked for it, and else stays where the view is.
+   *
+   * @param leave has the view on no day, if it leaves out the date: the date stays that of the user
+   */
+  private void settle(
+      Node view, Supplier<Optional<LocalDate>> day, Runnable goToDate, Runnable leave) {
     if (going && !day.get().equals(Optional.of(date))) {
       goToDate.run();
+      if (!day.get().equals(Optional.of(date))) {
+        leave.run();
+      }
     }
     put(view);
     if (!going) {

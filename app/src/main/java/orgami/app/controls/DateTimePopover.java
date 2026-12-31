@@ -42,6 +42,8 @@ import orgami.app.write.DateDraft.Shift;
 import orgami.app.write.DateDraft.Times;
 import orgami.app.write.DateDraft.Wanted;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.preferences.DatePreferences;
+import orgami.engine.preferences.DatePreferences.Clock;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.Delay;
 import orgami.orgcore.timestamp.Interval;
@@ -96,18 +98,22 @@ public final class DateTimePopover extends Region {
       boolean timed,
       String remark,
       Function<DateDraft, Optional<Advice>> advice) {
-    /** Returns a request for an entry that does not exist yet, whose date can be anything. */
+    /**
+     * Returns a request for an entry that does not exist yet, whose date can be anything.
+     *
+     * @param proposed the day that is shown first if there is no date
+     */
     public static Request forNewEntry(
-        Kind kind, String about, Optional<PlannedDate> now, LocalDate today) {
+        Kind kind, String about, Optional<PlannedDate> now, LocalDate proposed) {
       DateDraft draft =
           now.map(date ->
                   new DateDraft(
-                      date.when().date().toLocalDate().orElse(today),
+                      date.when().date().toLocalDate().orElse(proposed),
                       Wanted.of(
                           date.when().start().map(start -> new Times(start, date.when().end()))),
                       Wanted.of(date.repeater()),
                       Wanted.of(date.delay())))
-              .orElseGet(() -> DateDraft.on(today));
+              .orElseGet(() -> DateDraft.on(proposed));
       return new Request(
           kind, about, draft, now.isPresent(), false, false, true, "", _ -> Optional.empty());
     }
@@ -141,6 +147,10 @@ public final class DateTimePopover extends Region {
   }
 
   private static final PseudoClass INVALID = PseudoClass.getPseudoClass("invalid");
+
+  /** The clock has two halves, whose names need room. */
+  private static final PseudoClass HALVES = PseudoClass.getPseudoClass("halves");
+
   private static final Pattern NUMBER = Pattern.compile("\\d{1,9}");
   private static final double GAP = 4;
   private static final double MARGIN = 8;
@@ -166,6 +176,7 @@ public final class DateTimePopover extends Region {
   private final HBox timeFields = new HBox();
   private final Cookie repeat;
   private final Cookie warning;
+  private final FlowPane shortcuts = new FlowPane();
   private final Label limit = new Label();
   private final Label advice = new Label();
   private final Button set = new Button();
@@ -198,6 +209,7 @@ public final class DateTimePopover extends Region {
 
   /**
    * @param overlay what lies over the content of the window
+   * @param weekendDays the days of the weekend, for the button that goes to the next one
    * @param answer called at most once, after the popover is closed; not if the user gives up
    */
   public DateTimePopover(
@@ -205,6 +217,7 @@ public final class DateTimePopover extends Region {
       StackPane overlay,
       LocalDate today,
       DayOfWeek weekStart,
+      List<DayOfWeek> weekendDays,
       Request request,
       Consumer<Answer> answer) {
     this.messages = messages;
@@ -223,6 +236,7 @@ public final class DateTimePopover extends Region {
     month.setToday(today, weekStart);
     month.setOnDay(this::choose);
     month.setOnStep(this::choose);
+    addShortcuts(today, weekStart, weekendDays);
     build();
     fill(request.draft());
     listen();
@@ -244,6 +258,7 @@ public final class DateTimePopover extends Region {
     end.setAccessibleText(messages.text("popover.date.end"));
     for (TextField time : List.of(start, end)) {
       time.getStyleClass().add("time-field");
+      time.pseudoClassStateChanged(HALVES, messages.dates().clock() == Clock.HOURS_12);
       time.setDisable(!request.timed());
     }
     reading.getStyleClass().add("date-reading");
@@ -255,6 +270,9 @@ public final class DateTimePopover extends Region {
     }
 
     VBox fields = new VBox(typed, reading);
+    if (!shortcuts.getChildren().isEmpty()) {
+      fields.getChildren().add(shortcuts);
+    }
     fields.getStyleClass().add("date-fields");
     GridPane.setHgrow(fields, Priority.ALWAYS);
     if (request.timed()) {
@@ -337,6 +355,21 @@ public final class DateTimePopover extends Region {
           event.consume();
         });
     addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+  }
+
+  /** Each takes its day in place of what is typed, as a day of the month does. */
+  private void addShortcuts(LocalDate today, DayOfWeek weekStart, List<DayOfWeek> weekendDays) {
+    shortcuts.getStyleClass().add("date-shortcuts");
+    for (DatePreferences.Shortcut shortcut : messages.dates().shortcuts()) {
+      shortcut
+          .day(today, weekStart, weekendDays)
+          .ifPresent(value -> {
+            Button button = new Button(messages.text("popover.date.shortcut." + shortcut.word()));
+            button.setAccessibleHelp(words.full(value));
+            button.setOnAction(_ -> choose(value));
+            shortcuts.getChildren().add(button);
+          });
+    }
   }
 
   private HBox row(String key, Node... nodes) {

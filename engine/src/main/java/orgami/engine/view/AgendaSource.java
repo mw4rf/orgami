@@ -34,4 +34,21 @@ public interface AgendaSource {
   default AgendaSource withHabitsOnEveryDay() {
     return this;
   }
+
+  /**
+   * Returns the same agenda with all the repeats after today, whatever the preferences say. A
+   * source that has no repeat returns itself.
+   */
+  default AgendaSource withEveryRepeat() {
+    return this;
+  }
+
+  /**
+   * Returns the same agenda with the entries listed for their scheduled dates also where they are
+   * listed for their deadlines, whatever the preferences say. A source that lists no entry twice
+   * returns itself.
+   */
+  default AgendaSource withScheduledBesideDeadline() {
+    return this;
+  }
 }

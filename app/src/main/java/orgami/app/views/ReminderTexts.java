@@ -10,6 +10,7 @@ import orgami.app.model.DateWords;
 import orgami.app.model.TitleRun;
 import orgami.app.model.TitleRuns;
 import orgami.app.session.ReminderState.Due;
+import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.reminders.ReminderId;
 import orgami.engine.reminders.ReminderSchedule.BadRule;
 
@@ -48,7 +49,7 @@ public final class ReminderTexts {
 
   /** Returns when the reminder fell due, and whether it was missed. */
   public String when(Due due, LocalDate today) {
-    String time = new ClockWords(messages, today).when(due.reminder().due());
+    String time = new ClockWords(messages, today).when(due.came());
     return due.missed() ? messages.text("reminders.missed", time) : time;
   }
 
@@ -64,6 +65,12 @@ public final class ReminderTexts {
             .orElseGet(() ->
                 messages.text(id.wholeDay() ? "reminders.on-the-day" : "reminders.at-the-time"));
     return messages.text("reminders.rule", due.rule().query(), lead);
+  }
+
+  /** Returns how long something waits, such as {@code 10 minutes}. */
+  public String duration(LeadTime time) {
+    return messages.count(
+        "reminders.again." + time.unit().name().toLowerCase(Locale.ROOT), time.amount());
   }
 
   /** Returns what the banner says: the first reminder, and how many others there are. */

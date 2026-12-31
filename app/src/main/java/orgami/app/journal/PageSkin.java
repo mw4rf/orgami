@@ -25,7 +25,9 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Text;
 import javafx.util.Subscription;
+import orgami.app.controls.PageMeasures;
 import orgami.app.journal.PagePart.Kind;
 import orgami.app.journal.PageRow.Body;
 import orgami.app.journal.PageRow.Heading;
@@ -54,6 +56,10 @@ final class PageSkin extends SkinBase<PageView> {
   private final PageView view;
   private final Viewport viewport = new Viewport();
   private final ScrollBar bar = new ScrollBar();
+
+  /** Has the size of the text of the page. */
+  private final Text unit = new Text(" ");
+
   private final Region ring = new Region();
   private final EventHandler<KeyEvent> onKey = this::keyPressed;
 
@@ -85,7 +91,11 @@ final class PageSkin extends SkinBase<PageView> {
     ring.setManaged(false);
     ring.setMouseTransparent(true);
     ring.setViewOrder(-1);
-    viewport.getChildren().add(ring);
+    unit.getStyleClass().add("page-unit");
+    unit.setManaged(false);
+    unit.setMouseTransparent(true);
+    unit.layoutBoundsProperty().addListener((_, _, _) -> widthChanged());
+    viewport.getChildren().addAll(unit, ring);
     bar.setOrientation(Orientation.VERTICAL);
     bar.setFocusTraversable(false);
     getChildren().addAll(viewport, bar);
@@ -107,6 +117,7 @@ final class PageSkin extends SkinBase<PageView> {
             view.lineForTitleProperty().subscribe((_, _) -> remake()),
             view.boxesDisabledProperty().subscribe((_, _) -> remake()),
             view.editOfferedProperty().subscribe((_, _) -> remake()),
+            view.textWidthProperty().subscribe((_, _) -> widthChanged()),
             view.focusedProperty()
                 .subscribe((_, focused) -> {
                   if (focused && !viewport.isPressed()) {
@@ -161,6 +172,25 @@ final class PageSkin extends SkinBase<PageView> {
     }
     heights.clear();
     viewport.requestLayout();
+  }
+
+  private void widthChanged() {
+    viewport.requestLayout();
+    view.requestLayout();
+  }
+
+  /** The width of the rows in a page of some width. */
+  private double column(double width) {
+    int wanted = view.textWidthProperty().get();
+    if (wanted == 0) {
+      return width;
+    }
+    unit.applyCss();
+    return PageMeasures.column(unit.getFont().getSize(), wanted, width);
+  }
+
+  double sideOf(double width) {
+    return Math.floor((width - column(width)) / 2);
   }
 
   private void forget() {
@@ -695,9 +725,10 @@ final class PageSkin extends SkinBase<PageView> {
 
     @Override
     protected void layoutChildren() {
-      double width = getWidth();
+      double all = getWidth();
+      double width = column(all);
       double height = getHeight();
-      clip.setWidth(width);
+      clip.setWidth(all);
       clip.setHeight(height);
       if (rows.isEmpty() || width <= 0 || height <= 0) {
         bar.setVisible(false);
@@ -744,7 +775,7 @@ final class PageSkin extends SkinBase<PageView> {
       for (; i < rows.size() && y < height; i++) {
         PageRow one = rows.get(i);
         double high = measure(one, width);
-        nodes.get(one).resizeRelocate(0, y, width, high);
+        nodes.get(one).resizeRelocate(sideOf(getWidth()), y, width, high);
         used.add(nodes.get(one));
         y += high;
       }
@@ -818,7 +849,8 @@ final class PageSkin extends SkinBase<PageView> {
   @Override
   protected double computePrefHeight(
       double width, double top, double right, double bottom, double left) {
-    double room = width > 0 ? width - left - right : measuredWidth > 0 ? measuredWidth : 480;
+    double room =
+        width > 0 ? column(width - left - right) : measuredWidth > 0 ? measuredWidth : 480;
     return top + Math.ceil(contentHeight(room)) + bottom;
   }
 

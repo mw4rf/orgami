@@ -1,18 +1,24 @@
 package orgami.app.calendar;
 
-import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 
 /**
  * Where days and minutes are in a week by lines, in whole pixels: a {@link GridGeometry} turned by
- * a quarter. The origin is the midnight that starts the first day, at the top of its line. A day
- * has 24 hours, whatever a time zone does.
+ * a quarter. The origin is the first hour of the first day, at the top of its line. A day has 24
+ * hours, whatever a time zone does.
  *
  * @param height of all the lines
  * @param days 1 or more
+ * @param hours those that have a place; what is outside is at their edge
  */
-record WeekLineGeometry(double height, int days, double hourWidth) {
+record WeekLineGeometry(double height, int days, double hourWidth, HourSpan hours) {
+  /** Days with all their hours. */
+  WeekLineGeometry(double height, int days, double hourWidth) {
+    this(height, days, hourWidth, HourSpan.DAY);
+  }
+
   double width() {
-    return 24 * hourWidth;
+    return hours.length() / 60 * hourWidth;
   }
 
   /** Returns where the line of a day starts; for the number of days, where the last one ends. */
@@ -25,12 +31,12 @@ record WeekLineGeometry(double height, int days, double hourWidth) {
   }
 
   double x(double minute) {
-    return Math.round(minute * hourWidth / 60);
+    return Math.round((hours.clamp(minute) - hours.from()) * hourWidth / 60);
   }
 
-  /** Returns the minute of the day at a place, inside the day whatever the place. */
+  /** Returns the minute of the day at a place, inside the hours whatever the place. */
   double minuteAt(double x) {
-    return Math.clamp(x / hourWidth * 60, 0, DayPart.DAY_MINUTES);
+    return hours.clamp(hours.from() + x / hourWidth * 60);
   }
 
   /** Returns the day at a height, the nearest one outside the days. */

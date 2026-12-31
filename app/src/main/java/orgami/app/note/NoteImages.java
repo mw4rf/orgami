@@ -50,6 +50,9 @@ final class NoteImages {
   private Passage passage;
   private LinkedFiles files;
 
+  /** How wide an image is whose link does not say; nothing for its own width. */
+  private Optional<Width> usual = Optional.empty();
+
   /** Of what the links name, by what they say. */
   private final Map<Named, Held> held = new HashMap<>();
 
@@ -120,6 +123,8 @@ final class NoteImages {
   /** Takes what is open and where files may be; those that are shown are looked at again. */
   void follow(Passage open, List<Path> roots, Preferences preferences) {
     passage = open;
+    int points = preferences.editor().imageWidth();
+    usual = points == 0 ? Optional.empty() : Optional.of(new Width.Points(points));
     files = new LinkedFiles(roots, home, preferences.attach().directory());
     refresh();
   }
@@ -147,7 +152,8 @@ final class NoteImages {
   LinePicture picture(LineImage line, double text, double scale) {
     ImageLink link = line.link();
     Named named = new Named(link.attached(), link.path(), line.properties());
-    Request request = new Request(named, link.width(), text, scale);
+    Optional<Width> asked = link.width().or(() -> usual);
+    Request request = new Request(named, asked, text, scale);
     Held known = held.computeIfAbsent(named, _ -> new Held());
     known.used = true;
     if (known.look == null || known.stale) {
@@ -158,7 +164,7 @@ final class NoteImages {
       case Look.Refused(String message) ->
           new LinePicture.Told(messages.text(message, link.path()));
       case Look.Shown shown -> {
-        double width = width(link.width(), shown.size(), text);
+        double width = width(asked, shown.size(), text);
         if (shown.content().width() < shown.size().decoded(width * scale)) {
           ask(request, known);
         }

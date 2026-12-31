@@ -4,6 +4,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import javafx.animation.AnimationTimer;
 import javafx.collections.FXCollections;
 import javafx.css.PseudoClass;
@@ -26,6 +29,7 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.shape.Rectangle;
 import orgami.app.calendar.DayArrangement.Place;
+import orgami.app.calendar.EntryChip.Beyond;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.write.TimeBlock;
@@ -33,8 +37,9 @@ import orgami.engine.agenda.TimeOfDay;
 import orgami.orgcore.timestamp.ClockTime;
 
 /**
- * Draws a {@link MonthGridView}: 42 cells that stay, each with as many chips as it has lines. The
- * number of nodes depends on the size and never on the number of entries.
+ * Draws a {@link MonthGridView}: 42 cells that stay, of which some may be hidden, each with as many
+ * chips as it has lines. The number of nodes depends on the size and never on the number of
+ * entries.
  *
  * <p>Texts change as soon as a model comes, so that the CSS pass of the same pulse styles them.
  * Only another size changes the number of lines during the layout.
@@ -144,7 +149,11 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   private EntryChip explained;
 
   private MonthGridModel model = MonthGridModel.EMPTY;
-  private MonthGeometry geometry = new MonthGeometry(0, 0, 1, 1, -1, 0);
+
+  /** The cells that have a day in sight, in the order of the days. */
+  private List<MonthCell> shown = List.of();
+
+  private MonthGeometry geometry = new MonthGeometry(MonthGridModel.WEEKS, 0, 0, 1, 1, -1, 0);
 
   /** The height of the weeks that is in sight. */
   private double viewHeight;
@@ -182,6 +191,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     getChildren().addAll(scrollBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> modelChanged());
     registerChangeListener(view.daysJoinedProperty(), _ -> modelChanged());
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(view.focusedProperty(), _ -> focusChanged());
@@ -229,19 +239,34 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   private void modelChanged() {
     model = getSkinnable().modelProperty().get();
     menu.hide();
-    boolean shown = !model.days().isEmpty();
-    cells.forEach(cell -> cell.setVisible(shown));
-    dayNames.forEach(name -> name.setVisible(shown));
-    weekNumbers.forEach(number -> number.setVisible(shown));
-    if (shown) {
-      for (int i = 0; i < cells.size(); i++) {
-        cells.get(i).show(model.days().get(i), model);
+    boolean ready = !model.days().isEmpty();
+    for (int i = 0; i < 7; i++) {
+      dayNames.get(i).setVisible(ready && model.hasColumn(i));
+    }
+    List<MonthCell> withDay = new ArrayList<>();
+    for (int i = 0; i < cells.size(); i++) {
+      MonthCell cell = cells.get(i);
+      cell.setVisible(i < model.days().size() && model.isShown(model.days().get(i).date()));
+      if (cell.isVisible()) {
+        cell.show(model.days().get(i), model);
+        int next = i + 1;
+        while (next % 7 != 0 && !model.hasColumn(next % 7)) {
+          next++;
+        }
+        cell.markEdges(next % 7 != 0 && isLeftOut(next), isLeftOut(i + 7));
+        withDay.add(cell);
       }
-      for (int week = 0; week < weekNumbers.size(); week++) {
+    }
+    shown = List.copyOf(withDay);
+    for (int week = 0; week < weekNumbers.size(); week++) {
+      weekNumbers.get(week).setVisible(hasNumber(week));
+      if (week < model.weeks()) {
         int number = MonthGridModel.weekNumber(model.days().get(7 * week).date());
         weekNumbers.get(week).setText(Integer.toString(number));
         weekNumbers.get(week).setAccessibleText(messages.text("months.week", number));
       }
+    }
+    if (ready) {
       fill(false);
     } else {
       count = 0;
@@ -250,19 +275,39 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     getSkinnable().requestLayout();
   }
 
+  /** Whether there is a day at a place of the weeks, but none in sight. */
+  private boolean isLeftOut(int index) {
+    return index < model.days().size() && !model.isShown(model.days().get(index).date());
+  }
+
+  /** Whether the number of a week is there: not beside a line without a day. */
+  private boolean hasNumber(int week) {
+    return model.look().month().weekNumbers()
+        && week < model.weeks()
+        && cells.subList(7 * week, 7 * week + 7).stream().anyMatch(MonthCell::isVisible);
+  }
+
   private void fill(boolean styled) {
     arranged =
         getSkinnable().daysJoinedProperty().get()
-            ? MonthLines.joined(model.days(), lines, beside)
+            ? MonthLines.joined(model.days(), lines, beside, columnsLeftOut())
             : MonthLines.separate(model.days(), lines);
     count = 0;
-    for (int i = 0; i < cells.size(); i++) {
-      cells.get(i).fill(arranged.days().get(i), i, count, styled);
-      count += 1 + cells.get(i).stops();
+    for (MonthCell cell : shown) {
+      int i = cells.indexOf(cell);
+      cell.fill(arranged.days().get(i), i, count, styled);
+      count += 1 + cell.stops();
     }
     showBars(styled);
     markCursor();
     getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.ITEM_COUNT);
+  }
+
+  private Set<Integer> columnsLeftOut() {
+    return IntStream.range(0, 7)
+        .filter(column -> !model.hasColumn(column))
+        .boxed()
+        .collect(Collectors.toSet());
   }
 
   private void showBars(boolean styled) {
@@ -277,8 +322,12 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       }
       EntryChip chip = bars.get(i);
       GridItem item = bar.items().getFirst();
-      chip.show(item, Place.ALL_DAY, bar.before(), bar.after());
-      chip.showTime(bar.before() ? "" : startOf(item, words));
+      chip.show(
+          item,
+          Place.ALL_DAY,
+          bar.before() ? Beyond.MIDNIGHT : Beyond.NO,
+          bar.after() ? Beyond.MIDNIGHT : Beyond.NO);
+      chip.showTime(bar.before() || !item.showsTime() ? "" : startOf(item, words));
       chip.pseudoClassStateChanged(
           OUTSIDE,
           model.days().subList(bar.first(), bar.last() + 1).stream()
@@ -302,18 +351,21 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     return start.map(time -> words.time(time, Optional.empty())).orElse("");
   }
 
-  /** From the first of its days to the last, and to the edge of the week where it goes on. */
+  /** From the first of its days to the last, and to the edge of the weeks where it goes on. */
   private void placeBars(double lineHeight) {
     for (int i = 0; i < arranged.bars().size(); i++) {
       MonthLines.Bar bar = arranged.bars().get(i);
       int column = bar.first() % 7;
       int last = bar.last() % 7;
-      double from = geometry.x(column) + 1 + (bar.before() && column == 0 ? 0 : BAR_GAP);
+      double from =
+          geometry.x(column)
+              + 1
+              + (bar.before() && geometry.x(column) == geometry.left() ? 0 : BAR_GAP);
       double to =
           geometry.x(last + 1)
               - (bar.shortened()
                   ? BAR_GAP + cells.get(bar.last()).markRoom()
-                  : bar.after() && last == 6 ? 0 : BAR_GAP);
+                  : bar.after() && geometry.x(last + 1) == geometry.right() ? 0 : BAR_GAP);
       bars.get(i)
           .place(
               from,
@@ -331,15 +383,17 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       return;
     }
     double gutter = 0;
-    for (Label number : weekNumbers) {
-      gutter = Math.max(gutter, Math.ceil(number.prefWidth(-1)));
+    if (model.look().month().weekNumbers()) {
+      for (Label number : weekNumbers) {
+        gutter = Math.max(gutter, Math.ceil(number.prefWidth(-1)));
+      }
+      gutter += 12;
     }
-    gutter += 12;
     double heading = Math.round(dayNames.getFirst().getFont().getSize() * 2.2);
     double lineHeight = getSkinnable().laneHeight();
     measure(x + gutter, y + heading, x, Math.max(gutter + 7, width), height - heading, lineHeight);
     // Some rows are a pixel lower than others: the lines fit in the lowest one.
-    double cellHeight = Math.floor((geometry.bottom() - geometry.top()) / MonthGridModel.WEEKS);
+    double cellHeight = Math.floor((geometry.bottom() - geometry.top()) / model.weeks());
     if (opened.isPresent()) {
       // The mark covers no entry.
       cellHeight -= MonthBand.MARK;
@@ -349,10 +403,10 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     boolean roomBeside =
         room == 1
             && getSkinnable().daysJoinedProperty().get()
-            && cells.stream()
+            && shown.stream()
                 .allMatch(cell ->
                     cell.hasRoomBeside(
-                        Math.floor((geometry.right() - geometry.left()) / 7),
+                        Math.floor((geometry.right() - geometry.left()) / geometry.columns()),
                         SHORT_TITLE * lineHeight));
     if (room != lines || roomBeside != beside) {
       lines = room;
@@ -361,7 +415,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       followMark();
     }
     placeDayNames(y, heading);
-    for (int week = 0; week < weekNumbers.size(); week++) {
+    for (int week = 0; week < model.weeks(); week++) {
       Label number = weekNumbers.get(week);
       double numberWidth = Math.ceil(number.prefWidth(-1));
       number.resizeRelocate(
@@ -370,7 +424,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
           numberWidth,
           cells.getFirst().numberHeight() - 4);
     }
-    for (int i = 0; i < cells.size(); i++) {
+    for (int i = 0; i < model.days().size(); i++) {
       double left = geometry.x(i % 7);
       double top = geometry.y(i / 7);
       cells.get(i).setLineHeight(lineHeight);
@@ -399,7 +453,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     if (week >= 0) {
       double least = cells.getFirst().numberHeight() + LEAST_LINES * lineHeight + MonthBand.MARK;
       // Where the weeks are lower than that without a band, they stay as they are.
-      rows = Math.ceil(Math.min(viewHeight, MonthGridModel.WEEKS * least));
+      rows = Math.ceil(Math.min(viewHeight, model.weeks() * least));
       bandHeight = bandHeight(width);
       if (rows + bandHeight > viewHeight) {
         barWidth = scrollBar.prefWidth(-1);
@@ -412,7 +466,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       // Every week has room for a line: a bar would go over the numbers of the week below it.
       double least =
           cells.getFirst().numberHeight() + lineHeight + (week >= 0 ? MonthBand.MARK : 0);
-      double room = MonthGridModel.WEEKS * Math.ceil(least);
+      double room = model.weeks() * Math.ceil(least);
       if (rows < room) {
         rows = room;
         barWidth = scrollBar.prefWidth(-1);
@@ -422,7 +476,16 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     if (bandHeight != geometry.band()) {
       bandWanted |= week >= 0;
     }
-    geometry = new MonthGeometry(left, top, x + width - barWidth, top + rows, week, bandHeight);
+    geometry =
+        new MonthGeometry(
+            model.weeks(),
+            left,
+            top,
+            x + width - barWidth,
+            top + rows,
+            week,
+            bandHeight,
+            columnsLeftOut());
     double overflow = Math.max(0, rows + bandHeight - viewHeight);
     scrollBar.setMax(overflow);
     scrollBar.setVisibleAmount(overflow * viewHeight / Math.max(1, rows + bandHeight));
@@ -447,7 +510,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
           x,
           geometry.end(week),
           geometry.right() - x,
-          geometry.band() + (week < MonthGridModel.WEEKS - 1 ? 1 : 0));
+          geometry.band() + (week < geometry.weeks() - 1 ? 1 : 0));
     }
   }
 
@@ -466,8 +529,8 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       }
     }
     boolean other = band.show(next);
-    for (MonthCell cell : cells) {
-      cell.markOpened(cell.day() != null && opened.filter(cell.day().date()::equals).isPresent());
+    for (MonthCell cell : shown) {
+      cell.markOpened(opened.filter(cell.day().date()::equals).isPresent());
     }
     opened.ifPresent(day -> band.describe(day, model.today()));
     if (other || !opened.equals(before)) {
@@ -510,7 +573,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     clip.setHeight(viewHeight);
     weeks.setClip(cut ? clip : null);
     weeks.resizeRelocate(
-        0, -offset, geometry.right(), geometry.end(MonthGridModel.WEEKS - 1) + geometry.band());
+        0, -offset, geometry.right(), geometry.end(geometry.weeks() - 1) + geometry.band());
   }
 
   /** Goes no further than it must. The week comes before the end of its band. */
@@ -594,7 +657,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
 
   /** What is moved stays on its line, over what is there on the other day. */
   private void placeGhosts() {
-    cells.forEach(cell -> cell.markAway(gestures::isAway));
+    shown.forEach(cell -> cell.markAway(gestures::isAway));
     for (int i = 0; i < arranged.bars().size(); i++) {
       bars.get(i).markAway(arranged.bars().get(i).items().stream().anyMatch(gestures::isAway));
     }
@@ -612,10 +675,10 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
         weeks.getChildren().add(chip);
       }
       EntryChip chip = ghosts.get(used++);
-      chip.show(ghost.shown(), ghost.place(), false, false);
+      chip.show(ghost.shown(), ghost.place());
       chip.markWriting(ghost.writing());
       chip.mark(cursor().item().filter(item -> item == ghost.origin()).isPresent(), -1);
-      int line = cells.stream().mapToInt(cell -> cell.rowOf(ghost.origin())).max().orElse(0);
+      int line = shown.stream().mapToInt(cell -> cell.rowOf(ghost.origin())).max().orElse(0);
       cells.get(index).placeOver(chip, line);
       chip.setVisible(true);
       chip.applyCss();
@@ -656,13 +719,15 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
 
   /** The same form for all the days: the longest that fits everywhere. */
   private void placeDayNames(double y, double heading) {
-    double room = Math.floor((geometry.right() - geometry.left()) / 7) - 6;
+    double room = Math.floor((geometry.right() - geometry.left()) / geometry.columns()) - 6;
     for (String form : List.of("day.", "calendar.day.", "day.initial.")) {
       double widest = 0;
       for (int i = 0; i < 7; i++) {
         Label name = dayNames.get(i);
         name.setText(messages.text(form + model.days().get(i).date().getDayOfWeek().getValue()));
-        widest = Math.max(widest, Math.ceil(name.prefWidth(-1)));
+        if (model.hasColumn(i)) {
+          widest = Math.max(widest, Math.ceil(name.prefWidth(-1)));
+        }
       }
       if (widest <= room) {
         break;
@@ -695,7 +760,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
 
   private void markCursor() {
     GridCursor cursor = cursor();
-    cells.forEach(cell -> cell.mark(cursor));
+    shown.forEach(cell -> cell.mark(cursor));
     GridItem selected = cursor.more() ? null : cursor.item().orElse(null);
     for (int i = 0; i < arranged.bars().size(); i++) {
       bars.get(i).mark(selected != null && arranged.bars().get(i).items().contains(selected), -1);
@@ -825,8 +890,8 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     MonthGridView view = getSkinnable();
     if (event.isShortcutDown()) {
       switch (event.getCode()) {
-        case HOME -> view.moveTo(model.month().atDay(1));
-        case END -> view.moveTo(model.month().atEndOfMonth());
+        case HOME -> view.moveTo(model.withColumn(model.month().atDay(1), 1));
+        case END -> view.moveTo(model.withColumn(model.month().atEndOfMonth(), -1));
         default -> {
           return false;
         }
@@ -845,8 +910,8 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       default -> {}
     }
     switch (event.getCode()) {
-      case LEFT -> view.moveTo(from.get().minusDays(1));
-      case RIGHT -> view.moveTo(from.get().plusDays(1));
+      case LEFT -> view.moveTo(model.withColumn(from.get().minusDays(1), -1));
+      case RIGHT -> view.moveTo(model.withColumn(from.get().plusDays(1), 1));
       case UP -> {
         if (line >= 0) {
           goToLine(line - 1);
@@ -861,8 +926,8 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
           view.moveTo(from.get().plusWeeks(1));
         }
       }
-      case HOME -> view.moveTo(from.get().minusDays(column(from.get())));
-      case END -> view.moveTo(from.get().plusDays(6 - column(from.get())));
+      case HOME -> goInWeek(from.get(), 0);
+      case END -> goInWeek(from.get(), 6);
       case PAGE_UP -> view.askFor(from.get().minusMonths(1));
       case PAGE_DOWN -> view.askFor(from.get().plusMonths(1));
       case ENTER -> {
@@ -896,7 +961,18 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
 
   /** The day at which the keyboard starts: today if it is in the month. */
   private LocalDate firstDay() {
-    return model.isInMonth(model.today()) ? model.today() : model.month().atDay(1);
+    return model.withColumn(
+        model.isInMonth(model.today()) ? model.today() : model.month().atDay(1));
+  }
+
+  /** Goes to a place in the week of a day, or as near to it as there are days in sight. */
+  private void goInWeek(LocalDate from, int column) {
+    int inward = column == 0 ? 1 : -1;
+    LocalDate day = model.withColumn(from.plusDays(column - column(from)), inward);
+    LocalDate edge =
+        model.withColumn(
+            column == 0 ? model.month().atDay(1) : model.month().atEndOfMonth(), inward);
+    getSkinnable().moveTo(model.isShown(day) || !model.isInMonth(from) ? day : edge);
   }
 
   /** Returns the place of a day in its week, also for one that is not shown. */
@@ -930,17 +1006,17 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     } else if (firstClick.isPresent() && !firstClick.equals(emptyPlace(event))) {
       event.consume();
       if (event.getEventType() == MouseEvent.MOUSE_CLICKED && event.getClickCount() == 2) {
-        getSkinnable().create(firstClick.get());
+        create(firstClick.get());
       }
     }
   }
 
   /** Returns the entry of several days that an event is on, on its day; an event opens at once. */
-  private static Optional<GridItem> barAt(MouseEvent event) {
+  private Optional<GridItem> barAt(MouseEvent event) {
     return Optional.ofNullable(ancestor(event, EntryChip.class))
         .filter(EntryChip::isCovered)
         .map(EntryChip::item)
-        .filter(item -> item.clicks() == 2);
+        .filter(item -> item.clicks(model.look().gestures()) == 2);
   }
 
   /** Returns the day of an event that is on no entry. */
@@ -1043,14 +1119,14 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       return;
     }
     EntryChip chip = ancestor(event, EntryChip.class);
-    if (chip != null && event.getClickCount() == chip.item().clicks()) {
+    if (chip != null && event.getClickCount() == chip.item().clicks(model.look().gestures())) {
       getSkinnable().emit(chip.item().open());
     } else if (ancestor(event, MoreMark.class) != null) {
       showAll(ancestor(event, MonthCell.class));
     } else if (chip == null
         && event.getClickCount() == 2
         && ancestor(event, MonthCell.class) instanceof MonthCell cell) {
-      getSkinnable().create(cell.day().date());
+      create(cell.day().date());
     } else if (event.getClickCount() == 1) {
       emptyPlace(event).ifPresent(this::chosen);
       if (chip != null && chip.isCovered()) {
@@ -1062,11 +1138,18 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     }
   }
 
+  /** What a double-click on an empty place of a day does. */
+  private void create(LocalDate day) {
+    if (model.look().gestures().doubleClickCreates()) {
+      getSkinnable().create(day);
+    }
+  }
+
   /** An open day that is chosen again is closed. */
   private void chosen(LocalDate day) {
     if (Optional.of(day).equals(opened)) {
       getSkinnable().askToClose();
-    } else {
+    } else if (model.look().month().clickOpensDay()) {
       getSkinnable().askToOpen(day);
     }
   }
@@ -1087,7 +1170,9 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
             && y >= geometry.top()
             && y < geometry.top() + viewHeight;
     int day = inside && !model.days().isEmpty() ? geometry.dayAt(x, y + scrolled()) : -1;
-    return day < 0 ? Optional.empty() : Optional.of(model.days().get(day).date());
+    return day < 0
+        ? Optional.empty()
+        : Optional.of(model.days().get(day).date()).filter(model::isShown);
   }
 
   // --- What the user asks for ------------------------------------------------
@@ -1123,7 +1208,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
 
   private Node nodeAt(int position) {
     int first = 0;
-    for (MonthCell cell : model.days().isEmpty() ? List.<MonthCell>of() : cells) {
+    for (MonthCell cell : shown) {
       if (position <= first + cell.stops()) {
         return position < first ? null : cell.nodeAt(position - first - 1);
       }

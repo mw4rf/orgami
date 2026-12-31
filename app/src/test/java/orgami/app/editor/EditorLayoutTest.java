@@ -6,13 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.editor.KeyStroke.Modifier.ALT;
 import static orgami.app.editor.KeyStroke.Modifier.SHIFT;
 
+import java.util.Comparator;
 import java.util.List;
 import javafx.event.Event;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.PickResult;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.StackPane;
+import javafx.scene.text.Text;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,6 +24,8 @@ import orgami.app.editor.text.TextPoint;
 import orgami.app.i18n.Messages;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.app.theme.Theme;
+import orgami.engine.preferences.PreferencesReader;
 
 /** What is laid out and when, wrapping, scrolling, and long lines. */
 @ExtendWith(HeadlessFx.class)
@@ -364,5 +369,60 @@ class EditorLayoutTest {
     driver.run(editor::selectAll);
     driver.press(KeyCode.BACK_SPACE);
     assertEquals("", driver.text());
+  }
+
+  private record Lines(String family, double size, double wrapped, double step) {}
+
+  /** What a change of the preferences does to an editor that is open. */
+  private Lines lines(String keys) {
+    driver.run(() ->
+        Theme.apply(
+            driver.scene,
+            new PreferencesReader()
+                .read("ui.fonts.interface = \"system\"\n" + keys)
+                .preferences()
+                .ui()));
+    return HeadlessFx.call(() -> {
+      List<RowView> rows =
+          allRows().stream()
+              .filter(Node::isVisible)
+              .sorted(Comparator.comparingDouble(Node::getLayoutY))
+              .toList();
+      Text text = (Text) rows.getFirst().getChildren().getFirst();
+      return new Lines(
+          text.getFont().getFamily(),
+          text.getFont().getSize(),
+          rows.get(2).getHeight(),
+          rows.get(1).getLayoutY() - rows.getFirst().getLayoutY());
+    });
+  }
+
+  @Test
+  void theFaceTheSizeAndTheSpaceAreThoseOfThePreferences() {
+    show("one\ntwo\n" + "word ".repeat(40) + "\nfour\n");
+    // Not the root, whose own size stands above the stylesheets.
+    driver.run(() -> {
+      driver.scene.setRoot(new StackPane());
+      editor.setStyle("");
+      ((StackPane) driver.scene.getRoot()).getChildren().add(editor);
+    });
+    Lines standard = lines("");
+    assertEquals(Theme.FONT_SIZE, standard.size(), 0.01);
+
+    assertEquals("Serif", lines("ui.fonts.editor = \"Serif\"").family());
+    assertEquals(standard, lines("ui.fonts.editor = \"No such font\""));
+
+    Lines large = lines("ui.fonts.editor_scale = 2");
+    assertEquals(2 * Theme.FONT_SIZE, large.size(), 0.01);
+    assertTrue(large.step() > 1.8 * standard.step(), large.toString());
+
+    // Between the lines of the text and between those that one line is wrapped on.
+    Lines airy = lines("ui.fonts.editor_line_spacing = 1");
+    assertEquals(standard.step() + Theme.FONT_SIZE, airy.step(), 0.01);
+    double wrapped = Math.round(standard.wrapped() / standard.step());
+    assertTrue(wrapped > 1);
+    assertEquals(standard.wrapped() + wrapped * Theme.FONT_SIZE, airy.wrapped(), 1);
+
+    assertEquals(standard, lines(""));
   }
 }

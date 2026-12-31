@@ -36,6 +36,10 @@ public final class Placeholders {
       and(List.of("text"), "yyyy", "MM", "dd", "HH", "mm", "now");
   static final List<String> OF_NOTES =
       and(List.of("title"), "yyyy", "MM", "dd", "HH", "mm", "now", "id");
+
+  /** Those of the message of a commit. */
+  static final List<String> OF_COMMITS = List.of("yyyy", "MM", "dd", "HH", "mm", "count", "host");
+
   static final List<String> OF_NOTE_FILES = List.of("slug", "yyyy", "MM", "dd", "HH", "mm", "ss");
 
   private static final Pattern PART = Pattern.compile("\\{\\{|\\}\\}|\\{([A-Za-z]+)\\}");

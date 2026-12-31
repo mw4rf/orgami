@@ -895,8 +895,19 @@ testable without a workspace.
   refusal is said under the text until the next key. While the user is asked which text
   stays, also while both are compared, no command changes it; typing does. An answer is
   not used for a text that has changed meanwhile. What an input method composes is never
-  interrupted. A keyword line counts once it is saved. Enter never ends a list: Shift-Enter
-  is the way out (Pending).
+  interrupted. A keyword line counts once it is saved. Enter in an empty item begins a new
+  line, and Shift-Enter is the way out of a list; with
+  `editor.enter_on_empty_item = "end-list"` it takes the item one level out, and at the
+  first level removes it and ends the list, each in one undo step (settled by M13-T14).
+
+As built (M13-T14): the text can be a column in the middle (`editor.text_width`), with the
+numbers of the lines of the file beside it (`editor.line_numbers`), also where one entry is
+shown; a wrapped line has one number and folded lines are counted. The numbers are no part
+of the text. The line of the caret can have a background (`editor.highlight_current_line`),
+only with focus and without a selection. Brackets and `"` can be closed as they are typed
+(`editor.auto_pair`), in Vim in insert mode only. A note can be saved some seconds after
+the last change (`editor.autosave_seconds`), exactly as when it is left; a refused text is
+not tried again until it changes.
 
 As built (W2), links: a link follows the abbreviations that `#+LINK:` lines of its file
 define; the address said under the text is the full one, and an abbreviation that runs a
@@ -1202,3 +1213,42 @@ record as the menu-bar item does. A refusal, a missing icon or an unpackaged sta
 in the preferences only; not asked yet, a failure and an ended trial also give a notice.
 Nothing is called without a rule or in a dry run. No notification has been shown by an
 agent: the first one is the owner's.
+
+## 14. The Preferences window (DEC-046, M13)
+
+A window of its own, on the model of the owner's other application. At the left, a search
+field over a tree of categories and their pages; at the right, the page: sections with
+titles, and in them one row for each setting. A row has the title of the setting with its
+explanation under it, smaller and muted; its control; and a button that returns to the
+default, which shows only when the file sets the key and so marks what was changed. A
+setting that applies at the next start says so under its explanation, where what the
+reader refuses is said too.
+
+Typing in the search field puts a list of the settings found in the place of the page:
+the title, the path "Category › Page › Section", the key as `preferences.toml` writes it
+and the Org variable, with the found letters marked. Letter case and accents do not
+count, every word must be found, and no value that the user entered is searched. Enter or
+a click goes to the setting on its page, with the focus in its control; Escape returns to
+the page that was shown. A toggle keeps only the settings that the file sets.
+
+Each change is written to the file at once, as before; while the file has errors, the
+errors take the place of the pages. Every setting has a title and an explanation in both
+languages (tested). The categories and their pages are in `M13.md`, T01.
+
+As built (M13-T03, T17): the tree has an icon for each category and the pages under it; a
+page is cards with a title, and a row is a title, an explanation, the control and the return
+to the default. In a narrow window the control goes below the text. The page of the
+shortcuts keeps compact lines. The filter beside the search field keeps only the settings
+that the file changes, and the pages that have one.
+
+The search. A word is looked for at the beginning of words, without its French or English
+ending, whatever its case and accents, and articles do not count beside other words; every
+word must be found, in any order. Beyond what it shows, a setting is found by the words that
+people use for it (`preferences.field.<id>.words` in both bundles), and the result then says
+which one it was found by. Titles come first, then these words, the category, page and
+section, the names of the choices, the explanation and the key; what looks like a key or an
+Org variable is looked for there first, and shortcuts come after the settings. Within a
+place, a whole word comes before the beginning of a word. Enter opens the first result;
+Escape empties the field, then closes the window. A table of what people type, in both
+languages, is held by `QueryWordsTest`. Known and left: "bandeau" finds the layout of that
+name before the banner of the reminders, since titles come first.

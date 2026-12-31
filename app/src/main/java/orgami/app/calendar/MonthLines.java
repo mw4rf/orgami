@@ -3,9 +3,12 @@ package orgami.app.calendar;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.IntStream;
 import orgami.app.calendar.DayArrangement.Lane;
 import orgami.engine.agenda.RangePart;
 
@@ -42,7 +45,7 @@ record MonthLines(List<Day> days, List<Bar> bars) {
    *
    * @param first the index of a day of the month
    * @param last included
-   * @param items the entry on each of these days
+   * @param items the entry on each of these days that has a column
    * @param before whether it began before the first of these days
    * @param after whether it goes on after the last one
    * @param shortened whether "+N" is beside it on its last day
@@ -54,7 +57,11 @@ record MonthLines(List<Day> days, List<Bar> bars) {
       List<GridItem> items,
       boolean before,
       boolean after,
-      boolean shortened) {}
+      boolean shortened) {
+    private Bar at(int newFirst, int newLast) {
+      return new Bar(newFirst, newLast, line, items, before, after, shortened);
+    }
+  }
 
   /** An entry of several days in a week, before it is known whether there is room for it. */
   private static final class Span {
@@ -99,25 +106,46 @@ record MonthLines(List<Day> days, List<Bar> bars) {
     return new MonthLines(all, List.of());
   }
 
+  /** Does the same as the other one for weeks with all their days. */
+  static MonthLines joined(List<MonthDay> days, int lines, boolean beside) {
+    return joined(days, lines, beside, Set.of());
+  }
+
   /**
    * An entry of several days is one bar in each week, on the same line of all its days and above
    * the entries of one day. If there is no room for it on one of them, it is behind "+N" on all.
    *
    * @param lines for a day, 1 or more
    * @param beside whether a day with one line has room for an entry with "+N" beside it
+   * @param without the columns that are left out, from 0 to 6, not all of them: a bar goes on over
+   *     them, as they have no width
    */
-  static MonthLines joined(List<MonthDay> days, int lines, boolean beside) {
+  static MonthLines joined(List<MonthDay> days, int lines, boolean beside, Set<Integer> without) {
+    // The rest knows only the days that have a column.
+    int[] places =
+        IntStream.range(0, days.size()).filter(day -> !without.contains(day % 7)).toArray();
+    List<MonthDay> there = IntStream.of(places).mapToObj(days::get).toList();
+    int columns = 7 - without.size();
     List<Day> all = new ArrayList<>();
     List<Bar> bars = new ArrayList<>();
-    for (int week = 0; week < days.size(); week += 7) {
-      List<Span> spans = spans(days, week);
+    for (int day = 0; day < there.size(); day += columns) {
+      List<MonthDay> week = there.subList(day, day + columns);
+      List<Span> spans = spans(week);
+      List<Bar> found = new ArrayList<>();
       if (lines == 1) {
-        addOneLine(days, week, spans, beside, all, bars);
+        addOneLine(week, spans, beside, all, found);
       } else {
-        addLines(days, week, spans, lines, all, bars);
+        addLines(week, spans, lines, all, found);
+      }
+      for (Bar bar : found) {
+        bars.add(bar.at(places[day + bar.first()], places[day + bar.last()]));
       }
     }
-    return new MonthLines(all, bars);
+    List<Day> placed = new ArrayList<>(Collections.nCopies(days.size(), Day.EMPTY));
+    for (int i = 0; i < places.length; i++) {
+      placed.set(places[i], all.get(i));
+    }
+    return new MonthLines(placed, bars);
   }
 
   /** Returns the day of an entry of several days that an item is about; nothing for one day. */
@@ -142,9 +170,9 @@ record MonthLines(List<Day> days, List<Bar> bars) {
   }
 
   /** Finds the entries of several days of a week and gives them lines, the longest first. */
-  private static List<Span> spans(List<MonthDay> days, int week) {
+  private static List<Span> spans(List<MonthDay> days) {
     List<Span> spans = new ArrayList<>();
-    for (int day = week; day < week + 7; day++) {
+    for (int day = 0; day < days.size(); day++) {
       for (GridItem item : days.get(day).items()) {
         if (part(item).isEmpty()) {
           continue;
@@ -186,10 +214,10 @@ record MonthLines(List<Day> days, List<Bar> bars) {
   }
 
   private static void addLines(
-      List<MonthDay> days, int week, List<Span> spans, int lines, List<Day> all, List<Bar> bars) {
+      List<MonthDay> days, List<Span> spans, int lines, List<Day> all, List<Bar> bars) {
     List<Span> drawn = spans.stream().filter(span -> hasRoom(span, days, spans, lines)).toList();
     drawn.forEach(span -> bars.add(bar(span, span.first, span.last(), span.line, false)));
-    for (int i = week; i < week + 7; i++) {
+    for (int i = 0; i < days.size(); i++) {
       int day = i;
       List<Shown> shown = new ArrayList<>();
       int line = 0;
@@ -229,15 +257,10 @@ record MonthLines(List<Day> days, List<Bar> bars) {
 
   /** Each day has its first entry, and a bar ends where "+N" is beside it. */
   private static void addOneLine(
-      List<MonthDay> days,
-      int week,
-      List<Span> spans,
-      boolean beside,
-      List<Day> all,
-      List<Bar> bars) {
+      List<MonthDay> days, List<Span> spans, boolean beside, List<Day> all, List<Bar> bars) {
     Span open = null;
-    int from = week;
-    for (int i = week; i < week + 7; i++) {
+    int from = 0;
+    for (int i = 0; i < days.size(); i++) {
       int day = i;
       MonthDay of = days.get(day);
       boolean several = of.items().size() > 1;
@@ -265,7 +288,7 @@ record MonthLines(List<Day> days, List<Bar> bars) {
       }
     }
     if (open != null) {
-      bars.add(bar(open, from, week + 6, 0, false));
+      bars.add(bar(open, from, days.size() - 1, 0, false));
     }
   }
 

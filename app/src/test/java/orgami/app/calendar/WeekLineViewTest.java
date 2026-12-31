@@ -12,9 +12,11 @@ import static orgami.app.calendar.SampleGrid.stamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -341,7 +343,8 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
             files,
             WorkspaceAgenda.of(files, Preferences.DEFAULTS.agenda()),
             MONDAY,
-            true);
+            true,
+            Set.of());
     TimeGridModel closed =
         CompletableFuture.supplyAsync(
                 () -> request.evaluate(Messages.load(Language.ENGLISH), EntryColors.byCategory()))
@@ -898,7 +901,7 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
     fire(hours, MouseEvent.MOUSE_RELEASED, end, y + 60, 1);
 
     double drawnTo = from + (end - start) * 60 / hour();
-    assertEquals(Slot.drawn(MONDAY.plusDays(3), from, drawnTo, Slot.STEP).when(), created.get());
+    assertEquals(Slot.drawn(MONDAY.plusDays(3), from, drawnTo, 15).when(), created.get());
     assertFalse(HeadlessFx.call(() -> view.lookup(".drawn-range").isVisible()));
   }
 
@@ -909,7 +912,7 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
     Node hours = HeadlessFx.call(() -> view.lookup(".grid-viewport"));
 
     fire(hours, MouseEvent.MOUSE_CLICKED, x(620), line(2).getCenterY(), 2);
-    assertEquals(Slot.at(MONDAY.plusDays(2), 620, Slot.STEP).when(), created.get());
+    assertEquals(Slot.at(MONDAY.plusDays(2), 620, 15).when(), created.get());
     Node name = visible(DayHeading.class).get(4);
     fire(name, MouseEvent.MOUSE_CLICKED, 5, line(4).getCenterY(), 2);
     assertEquals(When.day(OrgDate.of(MONDAY.plusDays(4))), created.get());
@@ -1198,5 +1201,29 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
     on(() -> view.goTo(MONDAY.plusDays(5)));
     shift(KeyCode.RIGHT, KeyCode.RIGHT, KeyCode.RIGHT, KeyCode.RIGHT);
     Snapshots.save("week-lines-drawn", scene);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1000", "700"})
+  void theHoursFollowTheClockThatIsAskedForAndDoNotCross(double width) {
+    show(model(entry("Walk", MONDAY, "13:00-14:30"), MONDAY, 7), Language.ENGLISH, width, HEIGHT);
+    assertTrue(hourNames().stream().anyMatch(name -> name.getText().equals("13:00")));
+    HeadlessFx.run(() -> view.messages().setDates(TimeGridViewTest.TWELVE));
+    HeadlessFx.awaitLayout(scene);
+    List<Label> names = hourNames();
+    assertTrue(names.stream().anyMatch(name -> name.getText().equals("1:00 PM")));
+    for (int i = 1; i < names.size(); i++) {
+      Label name = names.get(i);
+      assertTrue(
+          bounds(names.get(i - 1)).getMaxX() <= bounds(name).getMinX(),
+          names.get(i - 1).getText() + " crosses " + name.getText());
+    }
+  }
+
+  private List<Label> hourNames() {
+    return visible(Label.class).stream()
+        .filter(name -> name.getStyleClass().contains("hour-name"))
+        .sorted(Comparator.comparingDouble(name -> bounds(name).getMinX()))
+        .toList();
   }
 }

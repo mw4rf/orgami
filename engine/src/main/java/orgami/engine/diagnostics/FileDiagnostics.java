@@ -173,7 +173,7 @@ public final class FileDiagnostics {
     OrgFile file = outline.file();
     // Few files have any, and the dates are not looked for in the others.
     return file.document().source().text().contains("%%(")
-        ? AgendaFile.of(outline)
+        ? AgendaFile.of(outline, preferences.agenda())
             .unreadDiaryExpressions(preferences.agenda().diaryDateStyle())
             .stream()
             .sorted(Comparator.comparingInt(Span::start))

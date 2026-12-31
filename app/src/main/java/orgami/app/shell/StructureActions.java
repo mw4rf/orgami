@@ -9,6 +9,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -63,8 +64,10 @@ import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome.Question;
 import orgami.engine.operations.Promote;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.ToggleArchiveTag;
 import orgami.engine.operations.ToggleOrdered;
+import orgami.engine.preferences.RefilePreferences;
 import orgami.engine.write.OperationRequests;
 import orgami.orgcore.tree.Entry;
 import orgami.store.Log;
@@ -179,6 +182,7 @@ final class StructureActions {
     onField(CommandId.SET_PRIORITY, InspectorPane.Field.PRIORITY);
     onField(CommandId.TAGS, InspectorPane.Field.TAGS);
     onField(CommandId.SET_PROPERTY, InspectorPane.Field.PROPERTY);
+    session.stateProperty().subscribe(this::followKept);
   }
 
   /** What the inspector changes, for one entry or for several. */
@@ -470,6 +474,16 @@ final class StructureActions {
   private void delete(List<SelectedEntry> entries, Runnable over) {
     int contained = entries.stream().mapToInt(StructureChanges::contained).sum();
     boolean one = entries.size() == 1;
+    boolean asks =
+        switch (state().preferences().edit().confirmDelete()) {
+          case ALWAYS -> true;
+          case WITH_CHILDREN -> !one || contained > 0;
+          case NEVER -> false;
+        };
+    if (!asks) {
+      look(entries, over, now -> deleteAgreed(entries, now, over));
+      return;
+    }
     String text =
         contained == 0
             ? messages.text(one ? "delete.alone" : "delete.several.alone")
@@ -480,21 +494,7 @@ final class StructureActions {
             over.run();
             return;
           }
-          look(
-              entries,
-              over,
-              now -> {
-                // Nothing goes away that was not there when the user said yes. What is written
-                // from now on is seen by the change itself.
-                if (isSame(entries, now)) {
-                  inBackground(
-                      () -> StructureChanges.delete(now),
-                      over,
-                      parts -> leave("delete-subtree", now, parts, over));
-                } else {
-                  delete(now, over);
-                }
-              });
+          look(entries, over, now -> deleteAgreed(entries, now, over));
         },
         answer ->
             new ConfirmSheet(
@@ -506,6 +506,25 @@ final class StructureActions {
                 messages.text("delete.yes"),
                 messages.text("note.cancel"),
                 answer));
+  }
+
+  /**
+   * Deletes entries.
+   *
+   * @param agreed as they were when the user wanted them to go away
+   * @param now as they are in the files
+   */
+  private void deleteAgreed(List<SelectedEntry> agreed, List<SelectedEntry> now, Runnable over) {
+    // Nothing goes away that was not there when the user said yes. What is written from now on is
+    // seen by the change itself.
+    if (isSame(agreed, now)) {
+      inBackground(
+          () -> StructureChanges.delete(now),
+          over,
+          parts -> leave("delete-subtree", now, parts, over));
+    } else {
+      delete(now, over);
+    }
   }
 
   private static boolean isSame(List<SelectedEntry> entries, List<SelectedEntry> now) {
@@ -569,23 +588,36 @@ final class StructureActions {
         .collect(Collectors.joining());
   }
 
+  /** Where entries can go, and the headings chosen before that are not there any more. */
+  private record Offered(RefileTargets targets, Set<CapturePlace> gone) {}
+
   private void refile(List<SelectedEntry> entries, Runnable over) {
     SessionState now = state();
+    List<CapturePlace> before = List.copyOf(recent);
     inBackground(
-        () -> RefileTargets.of(now.content(), now.preferences().refile(), entries),
+        () ->
+            new Offered(
+                RefileTargets.of(now.content(), now.preferences().refile(), entries),
+                gone(before, now)),
         over,
-        targets ->
-            actions.<Optional<Target>>open(
-                chosen -> {
-                  if (chosen.isEmpty()) {
-                    over.run();
-                  } else {
-                    refile(entries, chosen.get(), over);
-                  }
-                },
-                answer ->
-                    new RefileSheet(
-                        messages, titles(entries), targets, List.copyOf(recent), answer)));
+        offered -> {
+          forget(offered.gone(), now);
+          actions.<Optional<Target>>open(
+              chosen -> {
+                if (chosen.isEmpty()) {
+                  over.run();
+                } else {
+                  refile(entries, chosen.get(), over);
+                }
+              },
+              answer ->
+                  new RefileSheet(
+                      messages,
+                      titles(entries),
+                      offered.targets(),
+                      recent.stream().limit(now.preferences().refile().recentCount()).toList(),
+                      answer));
+        });
   }
 
   private void refile(List<SelectedEntry> entries, Target target, Runnable over) {
@@ -600,12 +632,52 @@ final class StructureActions {
                 heading -> askNote(now, Destination.under(heading.getFirst()), over)));
   }
 
+  /**
+   * Finds the headings of the last time again, or forgets them, as the preferences say. Without
+   * valid preferences there is no telling.
+   */
+  private void followKept(SessionState now) {
+    if (!(now.phase() instanceof SessionState.Ready) || now.hasInvalidPreferences()) {
+      return;
+    }
+    if (now.preferences().refile().rememberRecent() && recent.isEmpty()) {
+      recent.addAll(window.refiledProperty().get());
+    }
+    keepRecent(now);
+  }
+
+  /** What the state of the window keeps is never more than what the list shows first. */
+  private void keepRecent(SessionState now) {
+    RefilePreferences preferences = now.preferences().refile();
+    window
+        .refiledProperty()
+        .set(
+            preferences.rememberRecent()
+                ? recent.stream().limit(preferences.recentCount()).toList()
+                : List.of());
+  }
+
+  /** Forgets the headings that are gone, which may have been chosen long ago. */
+  private void forget(Set<CapturePlace> gone, SessionState now) {
+    if (now.preferences().refile().rememberRecent()) {
+      recent.removeAll(gone);
+      keepRecent(now);
+    }
+  }
+
+  private static Set<CapturePlace> gone(List<CapturePlace> places, SessionState now) {
+    return places.stream()
+        .filter(place -> !place.isIn(now.content().outline(place.file())))
+        .collect(Collectors.toSet());
+  }
+
   private void remember(CapturePlace place) {
     recent.remove(place);
     recent.addFirst(place);
-    if (recent.size() > RefileTargets.REMEMBERED) {
+    if (recent.size() > RefilePreferences.MOST_RECENT) {
       recent.removeLast();
     }
+    keepRecent(state());
   }
 
   /** Asks for the file whose first level the entries go to. */
@@ -673,13 +745,18 @@ final class StructureActions {
     begin(entries, (now, over) -> refileToFile(now, file, over));
   }
 
+  private RefileRules rules() {
+    return RefileRules.of(state().preferences());
+  }
+
   /** Asks once for the note that the file of the heading wants for each entry, if it does. */
   private void askNote(List<SelectedEntry> entries, Destination destination, Runnable over) {
     OperationRequests requests = new OperationRequests(state().preferences(), session.clock());
     inBackground(
         () ->
             requests.question(
-                StructureChanges.adding(entries.getFirst(), destination, new NoteInput.Unasked()),
+                StructureChanges.adding(
+                    entries.getFirst(), destination, rules(), new NoteInput.Unasked()),
                 destination.file(),
                 destination
                     .heading()
@@ -710,8 +787,9 @@ final class StructureActions {
       NoteInput note,
       boolean overriding,
       Runnable over) {
+    RefileRules rules = rules();
     inBackground(
-        () -> StructureChanges.refile(entries, destination, note),
+        () -> StructureChanges.refile(entries, destination, rules, note),
         over,
         parts ->
             writer.concerning(

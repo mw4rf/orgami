@@ -10,7 +10,7 @@ edits. This page assumes that you use the default settings of Org; if you do not
 1. Open orgami. The window says "No folder yet". orgami does not look for files
    by itself: not in `~/org`, nor anywhere else.
 2. Before you choose a folder, turn the dry run on. Choose **File > Preferences…** (`Cmd-,`),
-   then the section **Safety**, and check **Dry run: show changes and write nothing**. The
+   then the page **Safety > Backups and dry run**, and check **Dry run: show changes and write nothing**. The
    status bar then says "Dry run: nothing is written".
 3. Choose **File > Choose Folder…** (`Cmd-O`) and pick your folder.
 4. orgami reads the files and shows a first page: how many files and entries it found, words that
@@ -77,8 +77,9 @@ Everything is in one folder:
 
 `backups/`, `journal/` and `trash/` hold text of your files. Treat them as you treat the files.
 
-You can edit `preferences.toml` in any text editor. orgami reads it again when it changes. The
-language and the shortcuts change at the next start, the rest at once.
+[The window **Preferences…**](using.md#preferences) edits `preferences.toml`, and so can any text editor: orgami
+reads the file again when it changes. The language, the first page and the shortcuts change at the next start,
+the rest at once.
 
 If the file has an error, orgami does not touch it and says on which line the error is. Until it is
 corrected, the Org files are read-only.

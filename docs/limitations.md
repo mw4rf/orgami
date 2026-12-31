@@ -32,7 +32,7 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
 ## Known limits
 
 - The day names in dates are written in English only. See
-  [day names](configuration.md#written-text-format-ids-startup).
+  [day names](configuration.md#written-text-format-durations-ids-startup).
 - Files that are not in UTF-8, or larger than 4 MB, are read-only. `workspace.max_file_size_kb` moves the
   second limit.
 - A file with `#+STARTUP: odd` can be read; changes that would add or move a heading there are

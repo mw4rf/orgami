@@ -29,11 +29,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.robot.Robot;
@@ -341,6 +343,8 @@ class DatesTest {
         "schedule-change-habit-repeater | type=2024-03-05",
         "schedule-typed-keeps-time | type=2024-03-02",
         "schedule-typed-duration | type=2024-03-05 23:00+2",
+        "schedule-typed-future-day | type=2-10",
+        "schedule-typed-past-day | type=2-10",
         "schedule-log-note | type=2024-03-05",
         "schedule-delay-prompt-replaces | delay=After the date/5/days",
         "deadline-add | type=2024-03-05",
@@ -745,6 +749,7 @@ class DatesTest {
                 window.overlay(),
                 today,
                 DayOfWeek.MONDAY,
+                List.of(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
                 DateTimePopover.Request.forNewEntry(
                     DateTimePopover.Kind.DEADLINE, "New entry", Optional.empty(), today),
                 answers::add)
@@ -758,6 +763,112 @@ class DatesTest {
     assertTrue(fx(() -> window.sheets().openProperty().get()));
     assertSame(sheet.text(), fx(() -> scene.getFocusOwner()));
     assertEquals("Rain.", fx(() -> sheet.text().getText()));
+  }
+
+  // --- The days of one click --------------------------------------------------
+
+  private static final String SHORTCUTS =
+      "dates.shortcuts = [\"next-month\", \"today\", \"tomorrow\", \"weekend\", \"next-week\"]\n";
+
+  private List<String> shortcuts() {
+    return fx(() ->
+        popover().orElseThrow().lookupAll(".date-shortcuts .button").stream()
+            .map(node -> ((Button) node).getText())
+            .toList());
+  }
+
+  /** The same change as with the day of the month: the popover stays, and the times too. */
+  @ParameterizedTest
+  @CsvSource({
+    "today, monday, 2024-02-29 Thu",
+    "tomorrow, monday, 2024-03-01 Fri",
+    "weekend, monday, 2024-03-02 Sat",
+    "next-week, monday, 2024-03-04 Mon",
+    "next-week, sunday, 2024-03-03 Sun",
+    "next-month, monday, 2024-03-01 Fri",
+  })
+  void aShortcutTakesItsDay(String word, String weekStart, String day) {
+    open(
+        "* TODO A\nSCHEDULED: <2024-05-01 Wed 09:30>\n",
+        SHORTCUTS + "agenda.week_start = \"" + weekStart + "\"\n");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(
+        List.of("Start of next month", "Today", "Tomorrow", "Weekend", "Next week"), shortcuts());
+    fill(TYPED, "nonsense");
+    Button button = button("popover.date.shortcut." + word);
+    HeadlessFx.run(button::requestFocus);
+    HeadlessFx.type(KeyCode.ENTER);
+    assertTrue(popover().isPresent());
+    assertEquals("", fx(find(TextField.class, TYPED)::getText));
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitFile("* TODO A\nSCHEDULED: <" + day + " 09:30>\n");
+  }
+
+  /** Today is a Thursday. */
+  @Test
+  void theWeekendIsThatOfTheCalendar() {
+    open(
+        "* TODO A\nSCHEDULED: <2024-05-01 Wed 09:30>\n",
+        SHORTCUTS + "calendar.weekend_days = [\"friday\", \"saturday\"]\n");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    HeadlessFx.run(button("popover.date.shortcut.weekend")::fire);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitFile("* TODO A\nSCHEDULED: <2024-03-01 Fri 09:30>\n");
+  }
+
+  @Test
+  void withoutAWeekendThereIsNoButtonForIt() {
+    open(SIMPLE, SHORTCUTS + "calendar.weekend_days = []\n");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(List.of("Start of next month", "Today", "Tomorrow", "Next week"), shortcuts());
+  }
+
+  /** The next popover follows the file of the preferences. */
+  @Test
+  void theShortcutsAreThoseOfThePreferences() {
+    open(SIMPLE, "");
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(List.of(), shortcuts());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    files.preferences("dates.shortcuts = [\"tomorrow\"]\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    TestWorkspace.await(session, state -> !state.preferences().dates().shortcuts().isEmpty());
+    HeadlessFx.awaitLayout(scene);
+    select("A");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals(List.of("Tomorrow"), shortcuts());
+  }
+
+  @Test
+  void theShortcutsWrapInANarrowWindow() {
+    messages = Messages.load(Language.FRENCH);
+    open(SIMPLE, SHORTCUTS);
+    select("A");
+    HeadlessFx.run(() -> {
+      window.stage().setMinWidth(0);
+      window.stage().setWidth(400);
+    });
+    HeadlessFx.awaitLayout(scene);
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    double width = fx(scene::getWidth);
+    assertTrue(width < 600, "narrow");
+    for (Node node : fx(() -> popover().orElseThrow().lookupAll(".date-shortcuts .button"))) {
+      Button button = (Button) node;
+      Bounds place = fx(() -> button.localToScene(button.getBoundsInLocal()));
+      assertTrue(place.getMinX() >= 0 && place.getMaxX() <= width, button::getText);
+      assertTrue(
+          fx(() -> button.getWidth() >= button.prefWidth(-1) - 1), "cut: " + button.getText());
+    }
   }
 
   // --- In the capture sheet ---------------------------------------------------------
@@ -1307,5 +1418,116 @@ class DatesTest {
     run(CommandId.SCHEDULE);
     awaitPopover();
     Snapshots.save("dates-habit-" + suffix, scene);
+  }
+
+  // --- Dates as the preferences ask for ----------------------------------------------
+
+  private static final String OTHERWISE =
+      """
+      dates.format = "numeric"
+      dates.clock = "12h"
+      dates.relative = false
+      dates.past_days_counted = 0
+      dates.prefer_future = false
+      dates.start_on = "tomorrow"
+      """;
+
+  /** How dates are shown is never how they are written. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "schedule-add-range | type=2024-03-05 9:30 AM-11:00",
+        "schedule-change-keeps-repeater | type=2024-03-05",
+        "schedule-typed-keeps-time | type=2024-03-02",
+        "schedule-typed-keeps-range | type=2024-03-02",
+        "schedule-typed-duration | type=2024-03-05 23:00+2",
+        "schedule-typed-past-day | type=2-10",
+        "deadline-add | type=2024-03-05",
+        "deadline-log-note | type=2024-03-05",
+      })
+  void theBytesDoNotDependOnHowDatesAreShown(String name, String gestures) {
+    String given = text(name, "case.el");
+    Matcher settings = SETTINGS.matcher(given);
+    String text = settings.find() ? settings.group(1).replace("\\\"", "\"") + "\n" : "";
+    open(text(name, "input.org"), OTHERWISE + text.replaceAll("(?m)^dates\\..*\n", ""));
+    select("Walk");
+    run(name.startsWith("deadline") ? CommandId.DEADLINE : CommandId.SCHEDULE);
+    awaitPopover();
+    gestures(gestures);
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("popover.date.set")::fire);
+    finishCase(name);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"today, 2024-02-29 Thu", "tomorrow, 2024-03-01 Fri"})
+  void theDayThatIsProposedIsTheOneAskedFor(String day, String written) {
+    open("* TODO Walk\n", "dates.start_on = \"" + day + "\"");
+    select("Walk");
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    HeadlessFx.run(button("popover.date.set")::fire);
+    awaitFile("* TODO Walk\nSCHEDULED: <" + written + ">\n");
+  }
+
+  /** Without a new start, and without reading the Org files again. */
+  @Test
+  void theWindowFollowsAChangeOfHowDatesAreShown() {
+    open("* TODO Walk\nSCHEDULED: <2024-03-01 Fri 14:30>\n", "");
+    select("Walk");
+    assertTrue(shows("Tomorrow"), "tomorrow");
+    assertTrue(shows("14:30"), "half past two");
+
+    String before = files.read(files.preferencesFile());
+    files.preferences(OTHERWISE + before);
+    session.refresh();
+    HeadlessFx.waitUntil("numbers", () -> shows("01/03"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(shows("2:30 PM"), "half past two in the afternoon");
+    assertFalse(shows("Tomorrow"), "tomorrow has no name");
+    assertFalse(shows("14:30"), "no hour of the other clock");
+
+    run(CommandId.SCHEDULE);
+    awaitPopover();
+    assertEquals("2:30 PM", fx(() -> find(TextField.class, "Start time").getText()));
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    files.preferences(before);
+    session.refresh();
+    HeadlessFx.waitUntil("words", () -> shows("Tomorrow") && !shows("01/03"));
+  }
+
+  /** What the entries of the calendar say is made in the background, with the state. */
+  @Test
+  void theCalendarFollowsAChangeOfTheClock() {
+    open("* TODO Walk\nSCHEDULED: <2024-03-01 Fri 14:30>\n", "");
+    run(CommandId.SHOW_WEEK);
+    HeadlessFx.waitUntil("an entry", () -> says("Walk", "14:30"));
+    assertTrue(shows("13:00"), "an hour");
+
+    files.preferences("dates.clock = \"12h\"\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    HeadlessFx.waitUntil("the entry", () -> says("Walk", "2:30 PM"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(shows("1:00 PM"), "an hour");
+    assertFalse(shows("13:00"), "an hour of the other clock");
+  }
+
+  private boolean says(String title, String time) {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(Node::isVisible)
+            .map(Node::getAccessibleText)
+            .anyMatch(said -> said != null && said.contains(title) && said.contains(time)));
+  }
+
+  private boolean shows(String text) {
+    return fx(() ->
+        all(scene.getRoot())
+            .filter(Labeled.class::isInstance)
+            .filter(Node::isVisible)
+            .map(node -> ((Labeled) node).getText())
+            .anyMatch(shown -> shown != null && shown.contains(text)));
   }
 }

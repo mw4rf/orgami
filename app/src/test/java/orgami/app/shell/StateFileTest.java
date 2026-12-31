@@ -32,6 +32,7 @@ import orgami.app.shell.WindowState.ShownCalendar;
 import orgami.app.shell.WindowState.ShownFile;
 import orgami.app.shell.WindowState.ShownNote;
 import orgami.app.shell.WindowState.ShownView;
+import orgami.engine.preferences.CalendarPreferences.ReopenAt;
 
 class StateFileTest {
   private static final Duration NEVER = Duration.ofHours(1);
@@ -100,6 +101,35 @@ class StateFileTest {
             TagFilter.NONE);
     save(onFile);
     assertEquals(onFile, open(NEVER).read());
+  }
+
+  @Test
+  void theHeadingsOfTheLastMovesAreWrittenOnceThereAreAny() throws IOException {
+    save(STATE);
+    assertFalse(Files.readString(file()).contains("[refile]"));
+    WindowState moved =
+        new WindowState(
+            STATE.width(),
+            STATE.height(),
+            STATE.position(),
+            STATE.fullScreen(),
+            STATE.panes(),
+            STATE.sidebarGroups(),
+            STATE.shown(),
+            STATE.captured(),
+            STATE.closedEntries(),
+            STATE.systemEvents(),
+            STATE.sidebarOrders(),
+            STATE.entriesColumn(),
+            STATE.tags(),
+            STATE.strip(),
+            STATE.columns(),
+            STATE.calendar(),
+            List.of(new CapturePlace(Path.of("/x/a.org").toAbsolutePath(), List.of("A", "B"))));
+    save(moved);
+    assertEquals(moved, open(NEVER).read());
+    save(STATE);
+    assertEquals(List.of(), open(NEVER).read().refiled());
   }
 
   @Test
@@ -297,8 +327,19 @@ class StateFileTest {
   void aCalendarIsOnItsDateForTheRestOfTheDay() {
     LocalDate seen = LocalDate.of(2024, 2, 29);
     ShownCalendar shown = new ShownCalendar(Period.Kind.WEEK, LocalDate.of(2024, 3, 8), seen);
-    assertEquals(LocalDate.of(2024, 3, 8), shown.dateOn(seen));
-    assertEquals(LocalDate.of(2024, 3, 1), shown.dateOn(LocalDate.of(2024, 3, 1)));
+    assertEquals(LocalDate.of(2024, 3, 8), shown.dateOn(seen, ReopenAt.SAME_DAY));
+    assertEquals(
+        LocalDate.of(2024, 3, 1), shown.dateOn(LocalDate.of(2024, 3, 1), ReopenAt.SAME_DAY));
+  }
+
+  @Test
+  void aCalendarCanAlwaysBeOnTodayOrOnItsDate() {
+    LocalDate seen = LocalDate.of(2024, 2, 29);
+    LocalDate date = LocalDate.of(2024, 3, 8);
+    ShownCalendar shown = new ShownCalendar(Period.Kind.WEEK, date, seen);
+    assertEquals(seen, shown.dateOn(seen, ReopenAt.TODAY));
+    assertEquals(date, shown.dateOn(seen, ReopenAt.LAST));
+    assertEquals(date, shown.dateOn(seen.plusDays(1), ReopenAt.LAST));
   }
 
   @Test
@@ -306,7 +347,8 @@ class StateFileTest {
     write("[last]\nview = \"\"\ncalendar = \"week\"\ndate = \"2024-02-31\"\nseen = 7\n");
     ShownCalendar shown =
         assertInstanceOf(ShownCalendar.class, open(NEVER).read().shown().orElseThrow());
-    assertEquals(LocalDate.of(2024, 3, 1), shown.dateOn(LocalDate.of(2024, 3, 1)));
+    assertEquals(
+        LocalDate.of(2024, 3, 1), shown.dateOn(LocalDate.of(2024, 3, 1), ReopenAt.SAME_DAY));
 
     write("[last]\nview = \"Waiting\"\ncalendar = \"fortnight\"\n");
     assertEquals(Optional.of(new ShownView("Waiting")), open(NEVER).read().shown());

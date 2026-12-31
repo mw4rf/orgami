@@ -8,13 +8,90 @@ import java.util.Optional;
  * Section {@code capture}: how new entries are made.
  *
  * @param position where a new entry goes under its target, unless the template says otherwise
+ * @param askedPosition what is proposed where the position is asked for; never {@link Position#ASK}
+ * @param defaultTemplate the name of the template that a new form starts with; it may be that of no
+ *     template
+ * @param defaultKeyword the state of a new entry without a template
+ * @param defaultTags the tags of a new entry without a template
+ * @param suggest the place that is proposed where it is asked for
+ * @param recentCount how many of the last places are offered
+ * @param after what happens once the entry is written
+ * @param keepDraft whether a form that is left keeps what was typed for the next time
+ * @param showPreview whether the form shows the lines that it would add
  */
-public record CapturePreferences(Position position, List<Template> templates) {
+public record CapturePreferences(
+    Position position,
+    Position askedPosition,
+    Optional<String> defaultTemplate,
+    Optional<String> defaultKeyword,
+    List<String> defaultTags,
+    Suggestion suggest,
+    int recentCount,
+    After after,
+    boolean keepDraft,
+    boolean showPreview,
+    List<Template> templates) {
+  /** The most places that {@link #recentCount} may ask for. */
+  public static final int MOST_RECENT = 20;
+
   public static final CapturePreferences DEFAULTS =
-      new CapturePreferences(Position.FIRST_CHILD, List.of());
+      new CapturePreferences(
+          Position.FIRST_CHILD,
+          Position.FIRST_CHILD,
+          Optional.empty(),
+          Optional.empty(),
+          List.of(),
+          Suggestion.RECENT,
+          6,
+          After.NOTICE,
+          true,
+          true,
+          List.of());
 
   public CapturePreferences {
+    defaultTags = List.copyOf(defaultTags);
     templates = List.copyOf(templates);
+  }
+
+  /** The place that is proposed for a new entry. */
+  public enum Suggestion implements PreferenceWord {
+    /** The last one, else the file in sight. */
+    RECENT("recent"),
+    /** The file in sight, else the last place. */
+    CURRENT_FILE("current-file"),
+    /** The first file, always the same one. */
+    FIRST_FILE("first-file");
+
+    private final String word;
+
+    Suggestion(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
+  }
+
+  /** What happens once a new entry is written. */
+  public enum After implements PreferenceWord {
+    /** A notice says where it is. */
+    NOTICE("notice"),
+    /** The window goes to its file. */
+    SHOW("show"),
+    NOTHING("nothing");
+
+    private final String word;
+
+    After(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
   }
 
   /** The place of a new entry among its siblings. */

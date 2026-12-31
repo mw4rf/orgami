@@ -23,6 +23,7 @@ import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.PreferencesReader;
+import orgami.engine.preferences.ReminderPreferences;
 import orgami.engine.settings.SettingsReader;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.orgcore.text.SourceText;
@@ -322,6 +323,142 @@ class RemindersTest {
     follow(rule("not done", "", "09:01"), text);
     assertEquals(List.of(), shown());
     assertEquals(List.of("due a", "gone"), outside.calls());
+  }
+
+  // --- Quiet hours ---------------------------------------------------------------
+
+  private static String quiet(String hours) {
+    return HOUR + "[notifications]\nquiet_hours = \"" + hours + "\"\n";
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "10:30-11:30, 2026-12-02T10:29:59, false",
+    "10:30-11:30, 2026-12-02T10:30, true",
+    "10:30-11:30, 2026-12-02T11:29:59, true",
+    "10:30-11:30, 2026-12-02T11:30, false",
+    "22:00-07:00, 2026-12-02T21:59:59, false",
+    "22:00-07:00, 2026-12-02T22:00, true",
+    "22:00-07:00, 2026-12-03T06:59:59, true",
+    "22:00-07:00, 2026-12-03T07:00, false",
+  })
+  void theStateSaysWhenNothingIsToBeAnnounced(String hours, String until, boolean expected) {
+    follow(quiet(hours), TIMED);
+    waitUntil(until);
+    assertEquals(expected, state.quiet());
+  }
+
+  @Test
+  void whatComesInTheQuietHoursIsListedAndKeptUntilTheirEnd() {
+    follow(quiet("10:30-11:30"), TIMED);
+    waitUntil("2026-12-02T11:10");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    assertEquals(1, outside.waiting.size());
+
+    // Nobody was told of it: the next start has it, although it is not after the instant kept.
+    reminders.close();
+    clock.set("2026-12-02T12:30");
+    reminders = start();
+    follow(quiet("10:30-11:30"), TIMED);
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    assertEquals(false, state.quiet());
+    assertEquals(List.of(), outside.waiting);
+
+    reminders.close();
+    reminders = start();
+    follow(quiet("10:30-11:30"), TIMED);
+    assertEquals(List.of(), shown());
+  }
+
+  // --- Again ---------------------------------------------------------------------
+
+  private void putOffAll(int amount, ReminderPreferences.Unit unit) {
+    reminders.putOff(
+        state.due().stream().map(due -> due.reminder().id()).toList(),
+        new ReminderPreferences.LeadTime(amount, unit));
+  }
+
+  @Test
+  void whatIsPutOffComesBackAsIfNew() {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T11:05");
+    putOffAll(10, ReminderPreferences.Unit.MINUTE);
+    assertEquals(List.of(), shown());
+    follow(HOUR, "text before\n" + TIMED);
+    waitUntil("2026-12-02T11:14:59");
+    assertEquals(List.of(), shown());
+    waitUntil("2026-12-02T11:15");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    assertEquals(LocalDateTime.parse("2026-12-02T11:15"), state.due().getFirst().came());
+    assertEquals(List.of("due a", "gone", "due a"), outside.calls());
+
+    // Again and again, until it is dismissed.
+    putOffAll(1, ReminderPreferences.Unit.DAY);
+    waitUntil("2026-12-03T11:15");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    dismissAll();
+    waitUntil("2026-12-04T12:00");
+    assertEquals(List.of(), shown());
+    assertEquals(List.of(), outside.waiting);
+  }
+
+  @Test
+  void whatIsPutOffForLongerThanAnythingIsRememberedComesBackAfterARestart() {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T11:00");
+    putOffAll(3, ReminderPreferences.Unit.WEEK);
+    waitUntil("2026-12-14T11:00");
+    assertEquals(1, outside.waiting.size());
+    reminders.close();
+    reminders = start();
+    follow(HOUR, TIMED);
+    assertEquals(List.of(), shown());
+    waitUntil("2026-12-23T10:59:59");
+    assertEquals(List.of(), shown());
+    waitUntil("2026-12-23T11:00");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    assertEquals(List.of(), outside.waiting);
+  }
+
+  @Test
+  void whatWasToComeBackWhileOrgamiWasClosedIsMissed() {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T11:00");
+    putOffAll(30, ReminderPreferences.Unit.MINUTE);
+    reminders.close();
+    clock.set("2026-12-02T15:00");
+    reminders = start();
+    follow(HOUR, TIMED);
+    assertEquals(List.of("a 12-02T11:00 missed"), shown());
+  }
+
+  @Test
+  void anotherDateOrTheEndOfTheEntryEndsTheWait() {
+    follow(HOUR, TIMED);
+    waitUntil("2026-12-02T11:00");
+    putOffAll(1, ReminderPreferences.Unit.HOUR);
+    follow(HOUR, TIMED.replace("12:00", "18:00"));
+    waitUntil("2026-12-02T13:00");
+    assertEquals(List.of(), shown());
+    waitUntil("2026-12-02T17:00");
+    putOffAll(1, ReminderPreferences.Unit.HOUR);
+    follow(HOUR, TIMED.replace("12:00", "18:00").replace("TODO", "DONE"));
+    waitUntil("2026-12-02T20:00");
+    assertEquals(List.of(), shown());
+  }
+
+  @Test
+  void whatComesBackInTheQuietHoursIsKeptToo() {
+    follow(quiet("11:30-13:00"), TIMED);
+    waitUntil("2026-12-02T11:00");
+    putOffAll(1, ReminderPreferences.Unit.HOUR);
+    waitUntil("2026-12-02T12:00");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    assertEquals(true, state.quiet());
+    assertEquals(1, outside.waiting.size());
+    waitUntil("2026-12-02T13:00");
+    assertEquals(false, state.quiet());
+    assertEquals(List.of(), outside.waiting);
   }
 
   // --- Dismissal -----------------------------------------------------------------
@@ -637,5 +774,42 @@ class RemindersTest {
     follow(HOUR, TIMED.replace("TODO a", "TODO zqxsecret"));
     waitUntil("2026-12-02T11:00");
     assertFalse((state + " " + state.due()).contains("zqxsecret"));
+  }
+
+  // --- How far back ------------------------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource({
+    "0, ''",
+    "1, d1 12-02T09:00 missed",
+    "3, d1 12-02T09:00 missed; d3 11-30T09:00 missed",
+    "30, d1 12-02T09:00 missed; d3 11-30T09:00 missed; d20 11-13T09:00 missed",
+  })
+  void theDaysThatAreLookedAtAreThoseOfThePreferences(int days, String expected) {
+    outside.seen = Optional.of(instant("2026-01-01T09:00"));
+    follow(
+        rule("not done", "", "09:00") + "[notifications]\nmissed_days = " + days + "\n",
+        """
+        * TODO d1
+        SCHEDULED: <2026-12-02 Wed 09:00>
+        * TODO d3
+        SCHEDULED: <2026-11-30 Mon 09:00>
+        * TODO d20
+        SCHEDULED: <2026-11-13 Fri 09:00>
+        """);
+
+    assertEquals(expected, String.join("; ", shown()));
+  }
+
+  /** What falls due while the application runs has nothing to do with what was missed. */
+  @Test
+  void withoutMissedOnesWhatFallsDueComesAndStays() {
+    String none = HOUR + "[notifications]\nmissed_days = 0\n";
+    follow(none, TIMED);
+    waitUntil("2026-12-02T11:00");
+    assertEquals(List.of("a 12-02T11:00"), shown());
+    waitUntil("2026-12-02T13:00");
+    follow(none, TIMED);
+    assertEquals(List.of("a 12-02T11:00"), shown());
   }
 }

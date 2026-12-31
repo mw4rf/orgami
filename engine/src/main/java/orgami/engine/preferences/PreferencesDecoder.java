@@ -15,13 +15,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.preferences.AgendaPreferences.DimBlocked;
+import orgami.engine.preferences.AgendaPreferences.FutureRepeats;
+import orgami.engine.preferences.AgendaPreferences.LastDays;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.AgendaPreferences.NamedWarning;
+import orgami.engine.preferences.AgendaPreferences.ScheduledBesideDeadline;
+import orgami.engine.preferences.AgendaPreferences.WarningIfScheduled;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
 import orgami.engine.preferences.CapturePreferences.Position;
 import orgami.engine.preferences.CapturePreferences.Target;
@@ -30,6 +37,7 @@ import orgami.engine.preferences.PriorityPreferences.Priority;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.preferences.StartupPreferences.Folding;
 import orgami.engine.preferences.TodoPreferences.Keyword;
+import orgami.engine.preferences.TodoPreferences.RepeatToState;
 import orgami.engine.preferences.TodoPreferences.Sequence;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.toml.TomlNode;
@@ -62,28 +70,41 @@ final class PreferencesDecoder {
     TableReader root = new TableReader(PreferencePath.ROOT, table, problems);
     TodoPreferences todo = todo(section(root, "todo"));
     List<TypedProperty> properties = properties(root);
+    List<ViewPreferences> views = views(root, properties);
     Preferences preferences =
         new Preferences(
             workspace(section(root, "workspace")),
             todo,
+            checkboxes(section(root, "checkboxes")),
             tags(section(root, "tags")),
             priorities(section(root, "priorities")),
             log(section(root, "log")),
+            clock(section(root, "clock"), todo),
             format(section(root, "format")),
+            durations(section(root, "durations")),
             ids(section(root, "ids")),
             startup(section(root, "startup")),
+            dates(section(root, "dates")),
             properties,
             agenda(section(root, "agenda")),
-            views(root, properties),
+            views,
+            lists(section(root, "lists")),
+            search(section(root, "search"), properties),
+            commandPalette(section(root, "command_palette")),
+            edit(section(root, "edit")),
             projects(section(root, "projects")),
             capture(section(root, "capture"), todo),
             refile(section(root, "refile")),
             archive(section(root, "archive")),
             attach(section(root, "attach")),
             notes(section(root, "notes")),
+            links(section(root, "links")),
             root.tables("reminder", List.of(), this::reminder),
+            notifications(section(root, "notifications")),
+            menuBar(section(root, "menu_bar"), views),
             git(section(root, "git")),
             ical(section(root, "ical")),
+            report(section(root, "report")),
             calendar(section(root, "calendar")),
             safety(section(root, "safety")),
             emacs(section(root, "emacs")),
@@ -118,6 +139,8 @@ final class PreferencesDecoder {
         in.texts("archives", defaults.archives(), TextRule.NOT_BLANK),
         in.whole("max_file_size_kb", defaults.maxFileSizeKb(), 1, Integer.MAX_VALUE),
         in.flag("watch", defaults.watch()),
+        in.whole("poll_seconds", defaults.pollSeconds(), 1, 60),
+        in.whole("verify_minutes", defaults.verifyMinutes(), 1, 60),
         in.tables(
             "area",
             defaults.areas(),
@@ -158,8 +181,17 @@ final class PreferencesDecoder {
   }
 
   private static DiagnosticPreferences diagnostics(TableReader in) {
+    DiagnosticPreferences defaults = DiagnosticPreferences.DEFAULTS;
+    List<String> kinds = Stream.of(Diagnostic.Kind.values()).map(Diagnostic.Kind::word).toList();
+    in.warnItems(
+        "off",
+        word ->
+            kinds.contains(word)
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.NO_SUCH_DIAGNOSTIC, Phrase.quoted(word))));
     return new DiagnosticPreferences(
-        in.texts("not_keywords", DiagnosticPreferences.DEFAULTS.notKeywords(), TextRule.KEYWORD));
+        in.texts("not_keywords", defaults.notKeywords(), TextRule.KEYWORD),
+        in.texts("off", defaults.off(), TextRule.ANY));
   }
 
   private TodoPreferences todo(TableReader in) {
@@ -186,7 +218,24 @@ final class PreferencesDecoder {
         sequences,
         keywords,
         in.flag("enforce_dependencies", false),
-        in.flag("enforce_checkbox_dependencies", false));
+        in.flag("enforce_checkbox_dependencies", false),
+        repeatToState(in, words));
+  }
+
+  /** A word that no sequence has may be one of a file with keywords of its own. */
+  private static RepeatToState repeatToState(TableReader in, Set<String> words) {
+    String key = "repeat_to_state";
+    return in.textOrNone(key, Optional.empty(), TextRule.KEYWORD)
+        .<RepeatToState>map(word -> {
+          if (word.equals(RepeatToState.Previous.WORD)) {
+            return new RepeatToState.Previous();
+          }
+          if (!words.contains(word)) {
+            in.warning(key, Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD));
+          }
+          return new RepeatToState.Named(word);
+        })
+        .orElseGet(RepeatToState.First::new);
   }
 
   private static Set<String> words(List<Sequence> sequences) {
@@ -234,6 +283,11 @@ final class PreferencesDecoder {
     key.map(text -> owners.putIfAbsent(text, owner))
         .ifPresent(
             first -> in.warning(field, Phrase.of(Kind.SELECTION_KEY_TAKEN, Phrase.quoted(first))));
+  }
+
+  private static CheckboxPreferences checkboxes(TableReader in) {
+    return new CheckboxPreferences(
+        in.flag("hierarchical", CheckboxPreferences.DEFAULTS.hierarchical()));
   }
 
   private static TagPreferences tags(TableReader in) {
@@ -312,7 +366,11 @@ final class PreferencesDecoder {
         in.word("redeadline", defaults.redeadline(), LogMode.values()),
         in.word("repeat", defaults.repeat(), LogMode.values()),
         in.flag("states_order_reversed", defaults.statesOrderReversed()),
-        clockDrawer(in));
+        clockDrawer(in),
+        in.word("refile", defaults.refile(), LogMode.values()),
+        in.flag("clock_out_note", defaults.clockOutNote()),
+        in.flag("done_with_time", defaults.doneWithTime()),
+        in.flag("keep_closed", defaults.keepClosed()));
   }
 
   private static ClockDrawer clockDrawer(TableReader in) {
@@ -323,12 +381,41 @@ final class PreferencesDecoder {
     if (in.isFlag(key)) {
       return in.flag(key, true) ? new ClockDrawer.SameAsLog() : new ClockDrawer.Body();
     }
+    if (in.isNumber(key)) {
+      return new ClockDrawer.FromLine(in.whole(key, 1, 1, Integer.MAX_VALUE));
+    }
     TextRule rule =
         new TextRule(
-            Phrase.of(Kind.TRUE_FALSE_OR, TextRule.DRAWER.expected()), TextRule.DRAWER.accepts());
+            Phrase.of(Kind.TRUE_FALSE_NUMBER_OR, TextRule.DRAWER.expected()),
+            TextRule.DRAWER.accepts());
     return in.textOrNone(key, Optional.empty(), rule)
         .<ClockDrawer>map(ClockDrawer.Named::new)
         .orElse(new ClockDrawer.Body());
+  }
+
+  private static ClockPreferences clock(TableReader in, TodoPreferences todo) {
+    ClockPreferences defaults = ClockPreferences.DEFAULTS;
+    return new ClockPreferences(
+        in.word(
+            "when_another_runs",
+            defaults.whenAnotherRuns(),
+            ClockPreferences.WhenAnotherRuns.values()),
+        in.flag("remove_zero", defaults.removeZero()),
+        in.whole("rounding_minutes", defaults.roundingMinutes(), 0, 60),
+        in.flag("out_when_done", defaults.outWhenDone()),
+        stateOf(in, "in_state", defaults.inState(), todo),
+        stateOf(in, "out_state", defaults.outState(), todo),
+        in.word("at_quit", defaults.atQuit(), ClockPreferences.AtQuit.values()));
+  }
+
+  /** Reads the state that something gives an entry. A file may have keywords of its own. */
+  private static Optional<String> stateOf(
+      TableReader in, String key, Optional<String> fallback, TodoPreferences todo) {
+    Optional<String> state = in.textOrNone(key, fallback, TextRule.KEYWORD);
+    state
+        .filter(word -> !words(todo.sequences()).contains(word))
+        .ifPresent(word -> in.warning(key, Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD)));
+    return state;
   }
 
   private static FormatPreferences format(TableReader in) {
@@ -349,7 +436,11 @@ final class PreferencesDecoder {
             defaults.blankBeforeNewEntry(),
             FormatPreferences.BlankBeforeEntry.values()),
         in.flag("adapt_indentation", defaults.adaptIndentation()),
-        in.whole("list_indent_offset", defaults.listIndentOffset(), 0, Integer.MAX_VALUE));
+        in.whole("list_indent_offset", defaults.listIndentOffset(), 0, Integer.MAX_VALUE),
+        in.word(
+            "duration_display",
+            defaults.durationDisplay(),
+            FormatPreferences.DurationDisplay.values()));
   }
 
   /** Returns nothing for a text that is not a language tag. */
@@ -360,6 +451,13 @@ final class PreferencesDecoder {
     } catch (IllformedLocaleException e) {
       return Optional.empty();
     }
+  }
+
+  private static DurationPreferences durations(TableReader in) {
+    DurationPreferences defaults = DurationPreferences.DEFAULTS;
+    return new DurationPreferences(
+        in.whole("hours_per_day", defaults.hoursPerDay(), 1, 24),
+        in.whole("days_per_week", defaults.daysPerWeek(), 1, 7));
   }
 
   private static IdPreferences ids(TableReader in) {
@@ -377,6 +475,18 @@ final class PreferencesDecoder {
             StartupPreferences.DEFAULTS.folded(),
             Folding.values(),
             Map.of("fold", Folding.FOLD, "nofold", Folding.NO_FOLD)));
+  }
+
+  private static DatePreferences dates(TableReader in) {
+    DatePreferences defaults = DatePreferences.DEFAULTS;
+    return new DatePreferences(
+        in.word("format", defaults.format(), DatePreferences.Format.values()),
+        in.word("clock", defaults.clock(), DatePreferences.Clock.values()),
+        in.flag("relative", defaults.relative()),
+        in.whole("past_days_counted", defaults.pastDaysCounted(), 0, 365),
+        in.flag("prefer_future", defaults.preferFuture()),
+        in.word("start_on", defaults.startOn(), DatePreferences.StartOn.values()),
+        in.someOf("shortcuts", defaults.shortcuts(), DatePreferences.Shortcut.values()));
   }
 
   private static List<TypedProperty> properties(TableReader root) {
@@ -420,14 +530,52 @@ final class PreferencesDecoder {
             in.flag("skip_scheduled_if_done", defaults.skipScheduledIfDone()),
             in.flag("skip_deadline_if_done", defaults.skipDeadlineIfDone()),
             in.flag("skip_timestamp_if_done", defaults.skipTimestampIfDone()),
+            in.whole(
+                "scheduled_past_days",
+                defaults.scheduledPastDays(),
+                0,
+                AgendaPreferences.MOST_PAST_DAYS),
+            in.whole(
+                "deadline_past_days",
+                defaults.deadlinePastDays(),
+                0,
+                AgendaPreferences.MOST_PAST_DAYS),
+            flagOr(
+                in,
+                "future_repeats",
+                FutureRepeats.ALL,
+                FutureRepeats.NONE,
+                FutureRepeats.NEXT_WORD,
+                FutureRepeats.NEXT,
+                defaults.futureRepeats()),
+            flagOr(
+                in,
+                "skip_scheduled_if_deadline_is_shown",
+                ScheduledBesideDeadline.HIDDEN,
+                ScheduledBesideDeadline.SHOWN,
+                ScheduledBesideDeadline.HIDDEN_IF_PAST_WORD,
+                ScheduledBesideDeadline.HIDDEN_IF_PAST,
+                defaults.scheduledBesideDeadline()),
+            warningIfScheduled(in),
+            in.flag("untimed_last", defaults.untimedLast()),
+            in.flag("time_in_headline", defaults.timeInHeadline()),
             weekStart(in),
             span(in, "default_span").orElse(defaults.defaultSpan()),
             in.whole("day_start_hour", defaults.dayStartHour(), 0, 23),
             in.whole("day_end_hour", defaults.dayEndHour(), 1, 24),
             in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440),
+            in.whole("under_way_minutes", defaults.underWayMinutes(), 1, 1440),
             Set.copyOf(in.words("log_mode", LogRecordKind.values())),
             in.word("color_by", defaults.colorBy(), AgendaPreferences.ColorBy.values()),
-            dimBlocked(in),
+            in.textByKey("category_color", TextRule.NOT_BLANK, TextRule.NOT_BLANK),
+            flagOr(
+                in,
+                "dim_blocked",
+                DimBlocked.DIM,
+                DimBlocked.NO,
+                DimBlocked.HIDE_WORD,
+                DimBlocked.HIDE,
+                defaults.dimBlocked()),
             in.word(
                 "diary_date_style",
                 defaults.diaryDateStyle(),
@@ -442,16 +590,37 @@ final class PreferencesDecoder {
     return read;
   }
 
-  private static DimBlocked dimBlocked(TableReader in) {
-    String key = "dim_blocked";
-    if (!in.has(key) || in.isFlag(key)) {
-      return in.flag(key, true) ? DimBlocked.DIM : DimBlocked.NO;
+  /** Reads a key that takes true, false or one word. */
+  private static <T> T flagOr(
+      TableReader in, String key, T ifTrue, T ifFalse, String word, T ifWord, T fallback) {
+    if (!in.has(key)) {
+      return fallback;
     }
+    if (in.isFlag(key)) {
+      return in.flag(key, true) ? ifTrue : ifFalse;
+    }
+    TextRule rule = new TextRule(Phrase.of(Kind.TRUE_FALSE_OR, '"' + word + '"'), word::equals);
+    return in.text(key, rule).map(_ -> ifWord).orElse(fallback);
+  }
+
+  private static WarningIfScheduled warningIfScheduled(TableReader in) {
+    String key = "skip_deadline_warning_if_scheduled";
+    WarningIfScheduled fallback = AgendaPreferences.DEFAULTS.warningIfScheduled();
+    if (!in.has(key)) {
+      return fallback;
+    }
+    if (in.isFlag(key)) {
+      return in.flag(key, true) ? NamedWarning.NONE : NamedWarning.FULL;
+    }
+    if (in.isNumber(key)) {
+      return new LastDays(in.whole(key, 0, 0, AgendaPreferences.MOST_PAST_DAYS));
+    }
+    String word = NamedWarning.FROM_SCHEDULED_WORD;
     TextRule rule =
-        new TextRule(
-            Phrase.of(Kind.TRUE_FALSE_OR, '"' + DimBlocked.HIDE_WORD + '"'),
-            DimBlocked.HIDE_WORD::equals);
-    return in.text(key, rule).map(_ -> DimBlocked.HIDE).orElse(DimBlocked.DIM);
+        new TextRule(Phrase.of(Kind.TRUE_FALSE_WORD_OR_DAYS, '"' + word + '"'), word::equals);
+    return in.text(key, rule)
+        .<WarningIfScheduled>map(_ -> NamedWarning.FROM_SCHEDULED)
+        .orElse(fallback);
   }
 
   /** The value given for a key with an error is never used: an error sets the file aside. */
@@ -497,7 +666,10 @@ final class PreferencesDecoder {
         in.whole("preceding_days", defaults.precedingDays(), 0, HabitPreferences.MOST_DAYS),
         in.whole("following_days", defaults.followingDays(), 0, HabitPreferences.MOST_DAYS),
         in.flag("only_for_today", defaults.onlyForToday()),
-        in.flag("show_all_today", defaults.showAllToday()));
+        in.flag("show_all_today", defaults.showAllToday()),
+        in.has("past_days")
+            ? OptionalInt.of(in.whole("past_days", 0, 0, AgendaPreferences.MOST_PAST_DAYS))
+            : defaults.pastDays());
   }
 
   private static DayOfWeek weekStart(TableReader in) {
@@ -597,6 +769,60 @@ final class PreferencesDecoder {
     return properties.stream().filter(p -> p.key().equalsIgnoreCase(key)).findFirst();
   }
 
+  private static ListPreferences lists(TableReader in) {
+    ListPreferences defaults = ListPreferences.DEFAULTS;
+    return new ListPreferences(
+        in.word("tags", defaults.tags(), ListPreferences.Tags.values()),
+        in.flag("show_category", defaults.showCategory()),
+        in.flag("show_priority", defaults.showPriority()),
+        in.has("dates") ? in.words("dates", ListPreferences.Date.values()) : defaults.dates(),
+        in.word("done_style", defaults.doneStyle(), ListPreferences.DoneStyle.values()),
+        in.word("keyword_click", defaults.keywordClick(), ListPreferences.KeywordClick.values()),
+        in.word("open_in", defaults.openIn(), ListPreferences.OpenIn.values()),
+        in.word("open_with", defaults.openWith(), ListPreferences.OpenWith.values()),
+        in.texts("default_sort", defaults.defaultSort(), TextRule.NOT_BLANK),
+        in.has("soon_days")
+            ? OptionalInt.of(in.whole("soon_days", 0, 0, 365))
+            : defaults.soonDays(),
+        in.flag("habit_graph", defaults.habitGraph()),
+        in.flag("sticky_titles", defaults.stickyTitles()));
+  }
+
+  private static SearchPreferences search(TableReader in, List<TypedProperty> properties) {
+    SearchPreferences defaults = SearchPreferences.DEFAULTS;
+    return new SearchPreferences(
+        groupBy(in, properties),
+        in.word("kind", defaults.kind(), SearchPreferences.Kind.values()),
+        in.flag("preview", defaults.preview()),
+        in.word("case", defaults.letterCase(), SearchPreferences.LetterCase.values()),
+        in.flag("ignore_accents", defaults.ignoreAccents()));
+  }
+
+  private static CommandPalettePreferences commandPalette(TableReader in) {
+    CommandPalettePreferences defaults = CommandPalettePreferences.DEFAULTS;
+    in.checkNotEmpty("show");
+    Set<String> seen = new HashSet<>();
+    in.errorItems(
+        "show",
+        word ->
+            seen.add(word)
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.GROUP_TWICE, Phrase.quoted(word))));
+    return new CommandPalettePreferences(
+        in.whole("rows", defaults.rows(), 4, 30),
+        in.has("show")
+            ? in.words("show", CommandPalettePreferences.Group.values())
+            : defaults.show());
+  }
+
+  private static EditPreferences edit(TableReader in) {
+    EditPreferences defaults = EditPreferences.DEFAULTS;
+    return new EditPreferences(
+        in.whole("undo_levels", defaults.undoLevels(), 20, 10_000),
+        in.word(
+            "confirm_delete", defaults.confirmDelete(), EditPreferences.ConfirmDelete.values()));
+  }
+
   private static ProjectPreferences projects(TableReader in) {
     ProjectPreferences defaults = ProjectPreferences.DEFAULTS;
     return new ProjectPreferences(
@@ -610,8 +836,7 @@ final class PreferencesDecoder {
     CapturePreferences defaults = CapturePreferences.DEFAULTS;
     Set<String> words = words(todo.sequences());
     Map<String, String> owners = new LinkedHashMap<>();
-    return new CapturePreferences(
-        in.word("position", defaults.position(), Position.values()),
+    List<CapturePreferences.Template> templates =
         in.tables(
             "template",
             defaults.templates(),
@@ -624,7 +849,35 @@ final class PreferencesDecoder {
                   .ifPresent(
                       word -> item.warning("keyword", Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD)));
               return template;
-            }));
+            });
+    Optional<String> name =
+        in.textOrNone("default_template", defaults.defaultTemplate(), TextRule.NOT_BLANK);
+    name.filter(wanted -> templates.stream().noneMatch(one -> one.name().equals(wanted)))
+        .ifPresent(wanted ->
+            in.warning(
+                "default_template", Phrase.of(Kind.NO_TEMPLATE_HAS_NAME, Phrase.quoted(wanted))));
+    Optional<String> keyword =
+        in.textOrNone("default_keyword", defaults.defaultKeyword(), TextRule.KEYWORD);
+    keyword
+        .filter(word -> !words.contains(word))
+        .ifPresent(word -> in.warning("default_keyword", Phrase.of(Kind.NO_SEQUENCE_HAS_KEYWORD)));
+    return new CapturePreferences(
+        in.word("position", defaults.position(), Position.values()),
+        in.word(
+            "asked_position",
+            defaults.askedPosition(),
+            Stream.of(Position.values())
+                .filter(position -> position != Position.ASK)
+                .toArray(Position[]::new)),
+        name,
+        keyword,
+        in.texts("default_tags", defaults.defaultTags(), TextRule.TAG),
+        in.word("suggest", defaults.suggest(), CapturePreferences.Suggestion.values()),
+        in.whole("recent_count", defaults.recentCount(), 0, CapturePreferences.MOST_RECENT),
+        in.word("after", defaults.after(), CapturePreferences.After.values()),
+        in.flag("keep_draft", defaults.keepDraft()),
+        in.flag("show_preview", defaults.showPreview()),
+        templates);
   }
 
   private static CapturePreferences.Template template(TableReader in) {
@@ -682,10 +935,11 @@ final class PreferencesDecoder {
   }
 
   private static RefilePreferences refile(TableReader in) {
+    RefilePreferences defaults = RefilePreferences.DEFAULTS;
     return new RefilePreferences(
         in.tables(
             "targets",
-            RefilePreferences.DEFAULTS.targets(),
+            defaults.targets(),
             target -> {
               if (!target.has("max_level")) {
                 target.error(
@@ -695,13 +949,27 @@ final class PreferencesDecoder {
                   target.requiredWord(
                       "scope", RefilePreferences.Scope.WORKSPACE, RefilePreferences.Scope.values()),
                   target.whole("max_level", 1, 1, Integer.MAX_VALUE));
-            }));
+            }),
+        in.word("position", defaults.position(), RefilePreferences.Position.values()),
+        in.word("show_path", defaults.showPath(), RefilePreferences.ShownPath.values()),
+        in.whole("recent_count", defaults.recentCount(), 0, RefilePreferences.MOST_RECENT),
+        in.flag("done_headings", defaults.doneHeadings()),
+        in.flag("remember_recent", defaults.rememberRecent()));
   }
 
   private static ArchivePreferences archive(TableReader in) {
     in.warnText("location", TextRule.ARCHIVE_LOCATION, WrittenNames::ofArchive);
+    ArchivePreferences defaults = ArchivePreferences.DEFAULTS;
     return new ArchivePreferences(
-        in.text("location", ArchivePreferences.DEFAULTS.location(), TextRule.ARCHIVE_LOCATION));
+        in.text("location", defaults.location(), TextRule.ARCHIVE_LOCATION),
+        in.has("context")
+            ? in.words("context", ArchivePreferences.Context.values())
+            : defaults.context(),
+        in.flag("mark_done", defaults.markDone()),
+        in.word(
+            "inherited_tags", defaults.inheritedTags(), ArchivePreferences.InheritedTags.values()),
+        in.flag("newest_first", defaults.newestFirst()),
+        in.flag("file_header", defaults.fileHeader()));
   }
 
   private NotePreferences notes(TableReader in) {
@@ -732,7 +1000,8 @@ final class PreferencesDecoder {
             daily.texts("also_named", day.alsoNamed(), TextRule.DAY_FILE),
             daily.text("entry", day.entry(), TextRule.NOTE_ENTRY),
             daily.word("entry_under", day.entryUnder(), NotePreferences.EntryUnder.values()),
-            daily.word("tasks", day.tasks(), NotePreferences.DayTasks.values())),
+            daily.word("tasks", day.tasks(), NotePreferences.DayTasks.values()),
+            daily.whole("preview_lines", day.previewLines(), 1, 20)),
         periodic(in, NotePeriod.WEEK, TextRule.WEEK_FILE, TextRule.WEEK_LINE),
         periodic(in, NotePeriod.MONTH, TextRule.DAY_FILE, TextRule.DAY_LINE),
         periodic(in, NotePeriod.YEAR, TextRule.DAY_FILE, TextRule.DAY_LINE));
@@ -782,6 +1051,15 @@ final class PreferencesDecoder {
         in.texts("also_named", defaults.alsoNamed(), name));
   }
 
+  private static LinkPreferences links(TableReader in) {
+    LinkPreferences defaults = LinkPreferences.DEFAULTS;
+    return new LinkPreferences(
+        in.word("file_paths", defaults.filePaths(), LinkPreferences.FilePaths.values()),
+        in.flag("mentions", defaults.mentions()),
+        in.whole("mentions_shown", defaults.mentionsShown(), 1, 200),
+        in.whole("shown", defaults.shown(), 1, 500));
+  }
+
   private ReminderPreferences reminder(TableReader in) {
     return new ReminderPreferences(
         in.required("query", TextRule.NOT_BLANK),
@@ -790,7 +1068,14 @@ final class PreferencesDecoder {
             .toList(),
         in.text("all_day_at", TextRule.TIME_OF_DAY)
             .map(LocalTime::parse)
-            .orElse(LocalTime.of(9, 0)));
+            .orElse(LocalTime.of(9, 0)),
+        in.flag("whole_days", true),
+        words(in, "dates", ReminderPreferences.DateKind.values()));
+  }
+
+  /** Reads a list of words that has all of them if the key is absent. */
+  private static <W extends PreferenceWord> List<W> words(TableReader in, String key, W[] words) {
+    return in.has(key) ? in.words(key, words) : List.of(words);
   }
 
   /** Parses a text that {@link TextRule#LEAD_TIME} accepts. */
@@ -806,6 +1091,53 @@ final class PreferencesDecoder {
             .findFirst()
             .orElseThrow();
     return new LeadTime(Integer.parseInt(text.substring(0, digits)), unit);
+  }
+
+  private static NotificationPreferences notifications(TableReader in) {
+    NotificationPreferences defaults = NotificationPreferences.DEFAULTS;
+    return new NotificationPreferences(
+        in.flag("show_title", defaults.showTitle()),
+        in.flag("sound", defaults.sound()),
+        in.flag("banner", defaults.banner()),
+        in.whole("missed_days", defaults.missedDays(), 0, 30),
+        in.whole("most_at_once", defaults.mostAtOnce(), 1, 10),
+        quietHours(in),
+        in.texts("snooze", List.of(), TextRule.LEAD_TIME).stream()
+            .map(PreferencesDecoder::leadTime)
+            .distinct()
+            .toList());
+  }
+
+  /** Without hours that can be read, there are none: better a reminder too many. */
+  private static Optional<QuietHours> quietHours(TableReader in) {
+    String text = in.text("quiet_hours", "", TextRule.ANY);
+    if (text.isEmpty()) {
+      return Optional.empty();
+    }
+    if (!TextRule.HOURS.accepts().test(text)) {
+      in.warning(
+          "quiet_hours",
+          Phrase.of(
+              Kind.EXPECTED_FOUND_IGNORED,
+              TextRule.HOURS.expected(),
+              Phrase.of(Kind.FOUND_TEXT, Phrase.quoted(text))));
+      return Optional.empty();
+    }
+    return Optional.of(QuietHours.parse(text));
+  }
+
+  private static MenuBarPreferences menuBar(TableReader in, List<ViewPreferences> views) {
+    MenuBarPreferences defaults = MenuBarPreferences.DEFAULTS;
+    MenuBarPreferences read =
+        new MenuBarPreferences(
+            words(in, "show", MenuBarPreferences.Line.values()),
+            in.whole("items", defaults.items(), 1, 40),
+            in.whole("title_length", defaults.titleLength(), 20, 200),
+            in.text("view", defaults.view(), TextRule.ANY));
+    if (!read.view().isEmpty() && views.stream().noneMatch(v -> v.name().equals(read.view()))) {
+      in.warning("view", Phrase.of(Kind.NO_SUCH_VIEW));
+    }
+    return read;
   }
 
   private static AttachPreferences attach(TableReader in) {
@@ -828,7 +1160,9 @@ final class PreferencesDecoder {
     return new GitPreferences(
         in.flag("enabled", defaults.enabled()),
         in.text("repository", defaults.repository(), TextRule.NOT_BLANK),
-        in.text("commit_message", defaults.commitMessage(), TextRule.NOT_BLANK));
+        in.flag("pull", defaults.pull()),
+        in.flag("push", defaults.push()),
+        in.text("commit_message", defaults.commitMessage(), TextRule.COMMIT_MESSAGE));
   }
 
   private static IcalPreferences ical(TableReader in) {
@@ -838,15 +1172,134 @@ final class PreferencesDecoder {
         in.flag("enabled", defaults.enabled()),
         in.text("output", defaults.output(), TextRule.EXPORT_FILE),
         in.text("include", defaults.include(), TextRule.NOT_BLANK),
-        in.flag("include_holidays", defaults.includeHolidays()));
+        in.flag("include_holidays", defaults.includeHolidays()),
+        words(in, "dates", IcalPreferences.DateKind.values()),
+        in.text("scheduled_prefix", defaults.scheduledPrefix(), TextRule.ANY),
+        in.text("deadline_prefix", defaults.deadlinePrefix(), TextRule.ANY),
+        in.has("categories")
+            ? in.words("categories", IcalPreferences.Category.values())
+            : defaults.categories(),
+        in.whole("horizon_days", defaults.horizonDays(), 1, 3660),
+        in.whole("alarm_minutes", defaults.alarmMinutes(), 0, IcalPreferences.LONGEST_ALARM),
+        in.flag("description", defaults.description()));
   }
 
-  private static CalendarPreferences calendar(TableReader in) {
+  private static ReportPreferences report(TableReader in) {
+    ReportPreferences defaults = ReportPreferences.DEFAULTS;
+    return new ReportPreferences(
+        in.word("csv_separator", defaults.csvSeparator(), ReportPreferences.Separator.values()),
+        in.flag("csv_byte_order_mark", defaults.csvByteOrderMark()));
+  }
+
+  private CalendarPreferences calendar(TableReader in) {
     CalendarPreferences defaults = CalendarPreferences.DEFAULTS;
     return new CalendarPreferences(
         in.flag("system_events", defaults.systemEvents()),
         in.texts("system_calendars", defaults.systemCalendars(), TextRule.NOT_BLANK),
-        in.texts("ics", defaults.ics(), TextRule.LOCAL_PATH));
+        in.texts("ics", defaults.ics(), TextRule.LOCAL_PATH),
+        in.texts("hidden_calendars", defaults.hiddenCalendars(), TextRule.NOT_BLANK),
+        in.flag("all_day_events", defaults.allDayEvents()),
+        in.flag("events_in_lists", defaults.eventsInLists()),
+        in.word("default_view", defaults.defaultView(), CalendarPreferences.View.values()),
+        in.word("reopen_at", defaults.reopenAt(), CalendarPreferences.ReopenAt.values()),
+        in.whole("days_count", defaults.daysCount(), 2, 6),
+        in.text("plan_query", defaults.planQuery(), TextRule.NOT_BLANK),
+        in.flag("note_line", defaults.noteLine()),
+        weekendDays(in, defaults.weekendDays()),
+        in.flag("shade_weekends", defaults.shadeWeekends()),
+        calendarHours(section(in, "hours")),
+        calendarWeek(section(in, "week")),
+        calendarMonth(section(in, "month")),
+        calendarList(section(in, "list")),
+        calendarYear(section(in, "year")),
+        calendarEntries(section(in, "entries")),
+        calendarGestures(section(in, "gestures")));
+  }
+
+  /** The name of a day of the week. */
+  private record DayWord(DayOfWeek day) implements PreferenceWord {
+    @Override
+    public String word() {
+      return day.name().toLowerCase(Locale.ROOT);
+    }
+  }
+
+  private static List<DayOfWeek> weekendDays(TableReader in, List<DayOfWeek> fallback) {
+    return in
+        .someOf(
+            "weekend_days",
+            fallback.stream().map(DayWord::new).toList(),
+            Stream.of(DayOfWeek.values()).map(DayWord::new).toArray(DayWord[]::new))
+        .stream()
+        .map(DayWord::day)
+        .toList();
+  }
+
+  private static CalendarHours calendarHours(TableReader in) {
+    CalendarHours defaults = CalendarHours.DEFAULTS;
+    return new CalendarHours(
+        in.word("open_at", defaults.openAt(), CalendarHours.OpenAt.values()),
+        in.flag("shade_outside", defaults.shadeOutside()),
+        in.flag("show_now", defaults.showNow()),
+        in.whole("lane_lines", defaults.laneLines(), 1, CalendarHours.MOST_LANE_LINES),
+        in.word("deadlines", defaults.deadlines(), CalendarHours.Deadlines.values()),
+        in.whole("max_columns", defaults.maxColumns(), 1, CalendarHours.MOST_COLUMNS),
+        in.flag("only_working_day", defaults.onlyWorkingDay()));
+  }
+
+  private static CalendarWeek calendarWeek(TableReader in) {
+    CalendarWeek defaults = CalendarWeek.DEFAULTS;
+    return new CalendarWeek(
+        in.word("style", defaults.style(), CalendarWeek.Style.values()),
+        in.word("starts_on", defaults.startsOn(), CalendarWeek.StartsOn.values()),
+        in.flag("show_weekends", defaults.showWeekends()));
+  }
+
+  private static CalendarMonth calendarMonth(TableReader in) {
+    CalendarMonth defaults = CalendarMonth.DEFAULTS;
+    return new CalendarMonth(
+        in.flag("week_numbers", defaults.weekNumbers()),
+        in.word("weeks", defaults.weeks(), CalendarMonth.Weeks.values()),
+        in.flag("show_end_time", defaults.showEndTime()),
+        in.word("other_months", defaults.otherMonths(), CalendarMonth.OtherMonths.values()),
+        in.flag("click_opens_day", defaults.clickOpensDay()),
+        in.flag("show_weekends", defaults.showWeekends()));
+  }
+
+  private static CalendarList calendarList(TableReader in) {
+    CalendarList defaults = CalendarList.DEFAULTS;
+    return new CalendarList(
+        in.flag("empty_days", defaults.emptyDays()), in.whole("days", defaults.days(), 7, 365));
+  }
+
+  private static CalendarYear calendarYear(TableReader in) {
+    CalendarYear defaults = CalendarYear.DEFAULTS;
+    return new CalendarYear(
+        in.wholes(
+            "steps",
+            defaults.steps(),
+            CalendarYear::areSteps,
+            Phrase.of(Kind.RISING_NUMBERS, CalendarYear.STEPS)),
+        in.word("click_opens", defaults.clickOpens(), CalendarYear.Opens.values()));
+  }
+
+  private static CalendarEntries calendarEntries(TableReader in) {
+    CalendarEntries defaults = CalendarEntries.DEFAULTS;
+    return new CalendarEntries(
+        in.word("done_look", defaults.doneLook(), CalendarEntries.DoneLook.values()),
+        in.has("show") ? in.words("show", CalendarEntries.Detail.values()) : defaults.show());
+  }
+
+  private static CalendarGestures calendarGestures(TableReader in) {
+    CalendarGestures defaults = CalendarGestures.DEFAULTS;
+    return new CalendarGestures(
+        in.oneOf("drag_step_minutes", defaults.dragStepMinutes(), CalendarGestures.DRAG_STEPS),
+        in.oneOf("fine_step_minutes", defaults.fineStepMinutes(), CalendarGestures.FINE_STEPS),
+        in.flag("drag_entries", defaults.dragEntries()),
+        in.word("open_with", defaults.openWith(), CalendarGestures.OpenWith.values()),
+        in.flag("double_click_creates", defaults.doubleClickCreates()),
+        in.flag("new_entry_with_end", defaults.newEntryWithEnd()),
+        in.flag("drop_adds_end", defaults.dropAddsEnd()));
   }
 
   private static SafetyPreferences safety(TableReader in) {
@@ -867,6 +1320,9 @@ final class PreferencesDecoder {
 
   private InterfacePreferences userInterface(TableReader in) {
     InterfacePreferences defaults = InterfacePreferences.DEFAULTS;
+    in.checkNotEmpty("tabs");
+    List<InterfacePreferences.Tab> tabs =
+        in.someOf("tabs", defaults.tabs(), InterfacePreferences.Tab.values());
     return new InterfacePreferences(
         in.word("theme", defaults.theme(), InterfacePreferences.Theme.values()),
         in.textOrNone("user_stylesheet", defaults.userStylesheet(), TextRule.NOT_BLANK),
@@ -875,15 +1331,39 @@ final class PreferencesDecoder {
         in.text("palette", defaults.palette(), TextRule.ANY),
         in.word("layout", defaults.layout(), InterfacePreferences.Layout.values()),
         in.positive("font_scale", defaults.fontScale()),
+        fonts(section(in, "fonts")),
         in.flag("menu_bar_item", defaults.menuBarItem()),
         in.flag("notifications", defaults.notifications()),
         in.textOrNone(
             "global_capture_shortcut", defaults.globalCaptureShortcut(), TextRule.NOT_BLANK),
+        in.word("start_page", defaults.startPage(), InterfacePreferences.StartPage.values()),
+        // None of the words is a tab: that is reported.
+        tabs.isEmpty() ? defaults.tabs() : tabs,
+        in.someOf("header_views", defaults.headerViews(), InterfacePreferences.HeaderView.values()),
+        in.someOf("status_items", defaults.statusItems(), InterfacePreferences.StatusItem.values()),
+        in.whole("focus_width", defaults.focusWidth(), 400, 2000),
+        in.whole("notices_seconds", defaults.noticesSeconds(), 0, 120),
         sidebar(section(in, "sidebar")),
-        strip(section(in, "strip")));
+        inspector(section(in, "inspector")),
+        outline(section(in, "outline")),
+        strip(section(in, "strip")),
+        page(section(in, "page")),
+        journal(section(in, "journal")));
+  }
+
+  private static FontPreferences fonts(TableReader in) {
+    FontPreferences defaults = FontPreferences.DEFAULTS;
+    return new FontPreferences(
+        in.text("interface", defaults.text(), TextRule.ANY),
+        in.text("monospace", defaults.monospace(), TextRule.ANY),
+        in.text("editor", defaults.editor(), TextRule.ANY),
+        in.decimal("editor_scale", defaults.editorScale(), 0.5, 3),
+        in.decimal("editor_line_spacing", defaults.editorLineSpacing(), 0, 2),
+        in.decimal("page_line_spacing", defaults.pageLineSpacing(), 0, 2));
   }
 
   private static SidebarPreferences sidebar(TableReader in) {
+    SidebarPreferences defaults = SidebarPreferences.DEFAULTS;
     Set<String> seen = new HashSet<>();
     in.errorItems(
         "groups",
@@ -894,9 +1374,30 @@ final class PreferencesDecoder {
     return new SidebarPreferences(
         in.has("groups")
             ? in.words("groups", SidebarPreferences.Group.values())
-            : SidebarPreferences.DEFAULTS.groups(),
+            : defaults.groups(),
+        in.word("notes", defaults.notes(), SidebarPreferences.NotesLayout.values()),
+        in.flag("show_counts", defaults.showCounts()),
+        in.whole("recent_count", defaults.recentCount(), 0, SidebarPreferences.MOST_RECENT),
         in.word(
-            "notes", SidebarPreferences.DEFAULTS.notes(), SidebarPreferences.NotesLayout.values()));
+            "categories_order",
+            defaults.categoriesOrder(),
+            SidebarPreferences.CategoriesOrder.values()),
+        in.word("side", defaults.side(), SidebarPreferences.Side.values()),
+        in.someOf("month_marks", defaults.monthMarks(), SidebarPreferences.MonthMark.values()));
+  }
+
+  private static InspectorPreferences inspector(TableReader in) {
+    InspectorPreferences defaults = InspectorPreferences.DEFAULTS;
+    return new InspectorPreferences(
+        in.someOf("sections", defaults.sections(), InspectorPreferences.Section.values()),
+        in.flag("show_source", defaults.showSource()));
+  }
+
+  private static OutlinePreferences outline(TableReader in) {
+    OutlinePreferences defaults = OutlinePreferences.DEFAULTS;
+    return new OutlinePreferences(
+        in.flag("show_text", defaults.showText()),
+        in.whole("body_lines", defaults.bodyLines(), 1, 20));
   }
 
   private static StripPreferences strip(TableReader in) {
@@ -906,10 +1407,64 @@ final class PreferencesDecoder {
         in.flag("on_top", defaults.onTop()));
   }
 
+  private static PagePreferences page(TableReader in) {
+    PagePreferences defaults = PagePreferences.DEFAULTS;
+    return new PagePreferences(
+        in.flag("links_here", defaults.linksHere()),
+        in.word("sections", defaults.sections(), PagePreferences.Sections.values()),
+        in.has("facts") ? in.words("facts", PagePreferences.Fact.values()) : defaults.facts(),
+        in.flag("keep_line_breaks", defaults.keepLineBreaks()),
+        in.whole("text_width", defaults.textWidth(), 0, 200));
+  }
+
+  private static JournalPreferences journal(TableReader in) {
+    JournalPreferences defaults = JournalPreferences.DEFAULTS;
+    Set<String> seen = new HashSet<>();
+    in.checkNotEmpty("parts");
+    in.errorItems(
+        "parts",
+        word ->
+            seen.add(word)
+                ? Optional.empty()
+                : Optional.of(Phrase.of(Kind.PART_TWICE, Phrase.quoted(word))));
+    return new JournalPreferences(
+        in.has("parts") ? in.words("parts", JournalPreferences.Part.values()) : defaults.parts(),
+        in.word("line_detail", defaults.lineDetail(), JournalPreferences.LineDetail.values()));
+  }
+
   private static EditorPreferences editor(TableReader in) {
     EditorPreferences defaults = EditorPreferences.DEFAULTS;
     return new EditorPreferences(
         in.word("keymap", defaults.keymap(), EditorPreferences.Keymap.values()),
-        in.word("inline_images", defaults.inlineImages(), EditorPreferences.InlineImages.values()));
+        in.word("inline_images", defaults.inlineImages(), EditorPreferences.InlineImages.values()),
+        in.flag("wrap", defaults.wrap()),
+        in.flag("save_on_focus_loss", defaults.saveOnFocusLoss()),
+        in.whole("image_width", defaults.imageWidth(), 0, 4000),
+        in.flag("fold_drawers", defaults.foldDrawers()),
+        in.flag("fold_blocks", defaults.foldBlocks()),
+        in.flag("continue_lists", defaults.continueLists()),
+        in.flag("tab_indents_lists", defaults.tabIndentsLists()),
+        in.flag("return_follows_link", defaults.returnFollowsLink()),
+        in.flag("click_follows_link", defaults.clickFollowsLink()),
+        in.flag("click_checks_boxes", defaults.clickChecksBoxes()),
+        in.flag("paste_address_as_link", defaults.pasteAddressAsLink()),
+        in.word("tab_writes", defaults.tabWrites(), EditorPreferences.TabWrites.values()),
+        in.flag("caret_blink", defaults.caretBlink()),
+        in.word("caret", defaults.caret(), EditorPreferences.Caret.values()),
+        in.flag("highlight_code", defaults.highlightCode()),
+        in.flag("fade_done_headlines", defaults.fadeDoneHeadlines()),
+        in.flag("level_colors", defaults.levelColors()),
+        in.word("search_case", defaults.searchCase(), EditorPreferences.SearchCase.values()),
+        in.flag("kills_to_clipboard", defaults.killsToClipboard()),
+        in.whole("text_width", defaults.textWidth(), 0, 400),
+        in.flag("highlight_current_line", defaults.highlightCurrentLine()),
+        in.word("line_numbers", defaults.lineNumbers(), EditorPreferences.LineNumbers.values()),
+        in.flag("auto_pair", defaults.autoPair()),
+        in.flag("hide_leading_stars", defaults.hideLeadingStars()),
+        in.word(
+            "enter_on_empty_item",
+            defaults.enterOnEmptyItem(),
+            EditorPreferences.EmptyItem.values()),
+        in.whole("autosave_seconds", defaults.autosaveSeconds(), 0, 600));
   }
 }

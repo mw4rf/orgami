@@ -1,0 +1,113 @@
+# Written by ./og oracle --update. Do not edit.
+source: diary-texts.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-13
+days: 9
+setting: org-agenda-search-headline-for-time nil
+
+day: 2024-02-13
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+
+day: 2024-02-14
+item: scheduled entry=27 line=28 date=2024-02-14 time=11:00 minutes=90 keyword=TODO state=active diary=yes
+item: timestamp entry=23 line=24 date=2024-02-14 time=11:00 diary=yes
+item: deadline entry=29 line=30 date=2024-02-14 time=11:00 keyword=TODO state=active diary=yes
+item: timestamp entry=25 line=26 date=2024-02-14 diary=yes
+item: timestamp entry=43 line=44 date=2024-02-14 diary=yes
+item: timestamp entry=43 line=44 date=2024-02-14 diary=yes
+item: sexp entry=1 line=2 diary=yes
+text: 9:15 Morning
+item: sexp entry=3 line=4 diary=yes
+text: Visit 14:00-15:30 here
+item: sexp entry=5 line=6 diary=yes
+text: from 9am on
+item: sexp entry=7 line=8 diary=yes
+text: SEXP entry returned empty string
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+item: sexp entry=11 line=12 keyword=DONE state=done diary=yes
+text: text
+item: sexp entry=13 line=14 diary=yes
+text: Tabs  inside\u0009kept
+item: sexp entry=15 line=16 diary=yes
+text: One
+item: sexp entry=15 line=16 diary=yes
+text: two
+item: sexp entry=17 line=18 diary=yes
+text: 8:00 One
+item: sexp entry=17 line=18 diary=yes
+text: 7:00 two
+item: sexp entry=17 line=18 diary=yes
+text: 8:30 three;
+item: sexp entry=19 line=20 diary=yes
+text: SEXP entry returned empty string
+item: sexp entry=19 line=20 diary=yes
+text: two
+item: sexp entry=21 line=22 diary=yes
+text: 100% sure
+item: sexp entry=31 line=32 diary=yes
+text: Blanks
+item: sexp entry=33 line=34 diary=yes
+text: Numbers
+item: sexp entry=35 line=36 diary=yes
+text: Text
+item: sexp entry=37 line=38 diary=yes
+text: Before [2024-01-01 Mon 10:00] after 12:45
+item: sexp entry=39 line=40 diary=yes
+text: With the tag                               :work:
+item: sexp entry=41 line=42 diary=yes
+text: (diary-float t 3 3) kept
+item: sexp entry=45 line=46 diary=yes
+text: See [[https://example.org][this]]
+item: sexp entry=47 line=48 diary=yes
+text: First
+item: sexp entry=47 line=49 diary=yes
+text: Second
+item: sexp entry=50 line=51 diary=yes
+text: 10:00 Party 23rd
+
+day: 2024-02-15
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+
+day: 2024-02-16
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+
+day: 2024-02-17
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+
+day: 2024-02-18
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+
+day: 2024-02-19
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+
+day: 2024-02-20
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+
+day: 2024-02-21
+item: sexp entry=9 line=10 keyword=TODO state=active diary=yes
+text: SEXP entry returned empty string
+item: sexp entry=15 line=16 diary=yes
+text: One
+item: sexp entry=15 line=16 diary=yes
+text: two
+item: sexp entry=17 line=18 diary=yes
+text: 8:00 One
+item: sexp entry=17 line=18 diary=yes
+text: 7:00 two
+item: sexp entry=17 line=18 diary=yes
+text: 8:30 three;
+item: sexp entry=19 line=20 diary=yes
+text: SEXP entry returned empty string
+item: sexp entry=19 line=20 diary=yes
+text: two

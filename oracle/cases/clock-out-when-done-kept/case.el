@@ -3,5 +3,5 @@
  :target "Walk"
  :steps ((:command org-clock-in)
          (:command org-todo :arguments ("DONE") :time "2024-02-29 15:12"))
- :variables ((org-clock-out-when-done nil))
+ :settings "clock.out_when_done = false"
  :profiles (org-defaults sample-preferences))

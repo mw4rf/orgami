@@ -54,20 +54,7 @@ class HeaderFitTest {
           new MainWindow(
               StageStyle.EXTENDED,
               () -> false,
-              font.in(
-                  new InterfacePreferences(
-                      usual.theme(),
-                      usual.userStylesheet(),
-                      usual.language(),
-                      usual.density(),
-                      usual.palette(),
-                      layout,
-                      scale,
-                      usual.menuBarItem(),
-                      usual.notifications(),
-                      usual.globalCaptureShortcut(),
-                      usual.sidebar(),
-                      usual.strip())),
+              font.in(usual.with(layout).withFontScale(scale)),
               messages,
               new Commands(messages, Map.of()),
               WindowState.DEFAULT);

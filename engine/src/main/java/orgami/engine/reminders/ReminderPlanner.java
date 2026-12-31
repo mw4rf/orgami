@@ -18,6 +18,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ReminderPreferences;
+import orgami.engine.preferences.ReminderPreferences.DateKind;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.query.Days;
 import orgami.engine.query.ParsedQuery;
@@ -41,13 +42,18 @@ import orgami.orgcore.timestamp.ClockTime;
  * -3d} keeps out of the agenda is not announced, nor are the warnings of deadlines, log records and
  * holidays. A date that an expression of the diary gives is announced on each of its days when it
  * is a timestamp; a line {@code %%(…)} is not, as {@code org-agenda-to-appt} leaves it out too. A
- * repeat counts even if an earlier one was never marked as done, as in the agenda of a day to come.
+ * repeat counts even if an earlier one was never marked as done, as in the agenda of a day to come,
+ * and even if {@code agenda.future_repeats} keeps it out of the lists until its day. An entry that
+ * is scheduled for the day of its deadline is announced for both dates, whatever {@code
+ * agenda.skip_scheduled_if_deadline_is_shown} says. Of these, a rule announces the kinds that its
+ * {@code dates} name.
  *
  * <p><b>When.</b> A date with a time is due before it by each lead time of the rule, or at that
  * time if the rule has none. The time is the one of the agenda, which also reads it in the
  * headline; hours of 24 and more are in the next day. A date without time is due on that day at
  * {@code all_day_at}, and at the same time of an earlier day for each lead time in days or weeks;
- * lead times in minutes and hours do not apply to it, not even {@code 24h}.
+ * lead times in minutes and hours do not apply to it, not even {@code 24h}. A rule with {@code
+ * whole_days = false} announces no such date.
  *
  * <p><b>Today</b>, for a query such as {@code sched:today}, is the day on which the reminder is
  * due: a rule says what a view would show when the reminder appears. So nothing depends on when the
@@ -59,12 +65,6 @@ import orgami.orgcore.timestamp.ClockTime;
  * lead time as written.
  */
 public final class ReminderPlanner {
-  /**
-   * How many days back {@link #missed} looks at most. After a long absence, older reminders would
-   * hide the ones that still matter, and the views show what is overdue anyway.
-   */
-  public static final int MISSED_DAYS = 7;
-
   /** A time may be that many days after the day under which the agenda lists it: 99:99. */
   private static final int LATEST_DAY = new ClockTime(99, 99).toMinutes() / (24 * 60);
 
@@ -78,8 +78,9 @@ public final class ReminderPlanner {
    */
   public ReminderPlanner(Preferences preferences, AgendaSource agenda) {
     this.preferences = preferences;
-    // A list may leave out the habits of the days to come; they are due all the same.
-    this.agenda = agenda.withHabitsOnEveryDay();
+    // A list may leave out the habits and the repeats of the days to come, and the scheduled date
+    // of an entry that it has for its deadline; they are due all the same.
+    this.agenda = agenda.withHabitsOnEveryDay().withEveryRepeat().withScheduledBesideDeadline();
     List<ReminderPreferences> written = preferences.reminders();
     for (int i = 0; i < written.size(); i++) {
       switch (QueryParser.parse(written.get(i).query(), preferences.properties())) {
@@ -106,8 +107,9 @@ public final class ReminderPlanner {
   }
 
   /**
-   * Returns the reminders that fell due while nobody looked, the latest first, {@value
-   * #MISSED_DAYS} days back at most.
+   * Returns the reminders that fell due while nobody looked, the latest first, {@code
+   * notifications.missed_days} back at most: after a long absence, older reminders would hide the
+   * ones that still matter, and the views show what is overdue anyway.
    *
    * @param lastSeen the end of the last interval that was looked at; without it nothing was missed
    * @param now not included: the schedule goes on from there
@@ -120,7 +122,7 @@ public final class ReminderPlanner {
     }
     LocalDateTime to = LocalDateTime.ofInstant(now, zone);
     LocalDateTime from = LocalDateTime.ofInstant(lastSeen.get(), zone);
-    LocalDateTime earliest = to.minusDays(MISSED_DAYS);
+    LocalDateTime earliest = to.minusDays(preferences.notifications().missedDays());
     ReminderSchedule found = between(files, from.isBefore(earliest) ? earliest : from, to);
     // The sort is stable: what fell due together stays in the order of the files.
     return new ReminderSchedule(
@@ -140,6 +142,17 @@ public final class ReminderPlanner {
    * @param index its place in the preferences
    */
   private record Rule(int index, Query query, ReminderPreferences preferences) {
+    private boolean announces(ReminderId.Kind kind) {
+      return preferences
+          .dates()
+          .contains(
+              switch (kind) {
+                case SCHEDULED -> DateKind.SCHEDULED;
+                case DEADLINE -> DateKind.DEADLINE;
+                case TIMESTAMP -> DateKind.TIMESTAMP;
+              });
+    }
+
     /**
      * Returns what is subtracted from a date with a time or without; nothing stands for the date
      * itself.
@@ -190,10 +203,13 @@ public final class ReminderPlanner {
       for (Rule rule : rules) {
         Map<LocalDate, QueryMatcher> matchers = new HashMap<>();
         for (boolean wholeDay : new boolean[] {true, false}) {
+          if (wholeDay && !rule.preferences().wholeDays()) {
+            continue;
+          }
           for (Optional<LeadTime> lead : rule.leads(wholeDay)) {
             long minutes = lead.map(ReminderPlanner::minutes).orElse(0L);
             for (Dated date : datesFrom(from.plusMinutes(minutes), to.plusMinutes(minutes))) {
-              if (date.wholeDay() == wholeDay) {
+              if (date.wholeDay() == wholeDay && rule.announces(date.kind())) {
                 LocalDateTime at =
                     wholeDay ? date.at().with(rule.preferences().allDayAt()) : date.at();
                 add(rule, matchers, date, at.minusMinutes(minutes), lead);

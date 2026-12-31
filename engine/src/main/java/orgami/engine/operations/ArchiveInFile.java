@@ -16,10 +16,9 @@ import orgami.orgcore.tree.Document;
  *
  * @param home the home directory of the user
  */
-public record ArchiveInFile(Path home, ArchiveRules rules) implements Operation {
+public record ArchiveInFile(Path home) implements Operation {
   public ArchiveInFile {
     Objects.requireNonNull(home);
-    Objects.requireNonNull(rules);
   }
 
   @Override
@@ -59,7 +58,7 @@ public record ArchiveInFile(Path home, ArchiveRules rules) implements Operation 
             location.get(),
             entry.closed().orElse(situation.now().toLocalDate()),
             List.of(),
-            rules.reversed());
+            situation.preferences().archive().newestFirst());
     if (plan.isRefused()) {
       return plan.build();
     }
@@ -70,7 +69,7 @@ public record ArchiveInFile(Path home, ArchiveRules rules) implements Operation 
             place.level(),
             syntax,
             true,
-            rules,
+            situation.preferences().archive(),
             situation.preferences(),
             situation.now());
     if (written.isEmpty()) {

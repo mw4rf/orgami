@@ -66,6 +66,7 @@ final class YearSkin extends SkinBase<YearView> {
     getChildren().setAll(content, scrollBar);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
+    registerChangeListener(messages.datesProperty(), _ -> modelChanged());
     registerChangeListener(view.dayProperty(), _ -> dayChanged());
     registerChangeListener(scrollBar.valueProperty(), _ -> scroll());
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
@@ -130,6 +131,7 @@ final class YearSkin extends SkinBase<YearView> {
       if (exists) {
         LocalDate date = month.atDay(i + 1);
         node.show(date, model.density(date), name(date, words), model.today());
+        node.setShaded(model.shaded().contains(date.getDayOfWeek()));
       }
     }
   }

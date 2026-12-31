@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.StyledRange;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.SettingsReader;
 import orgami.orgcore.parser.OrgParser;
@@ -26,7 +27,7 @@ import orgami.orgcore.text.SourceText;
 class LinePainterTest {
   private static LineStyle style(String text, int line) {
     var document = OrgParser.parse(SourceText.of(text), SyntaxSettings.DEFAULTS);
-    return new LinePainter(document, "DONE"::equals)
+    return new LinePainter(document, "DONE"::equals, EditorPreferences.DEFAULTS)
         .style(line, text.split("\r?\n", -1)[line].length());
   }
 
@@ -254,7 +255,9 @@ class LinePainterTest {
     var file =
         new SettingsReader(Preferences.DEFAULTS)
             .read(Path.of("any.org"), SourceText.of(OrgSample.TEXT));
-    LinePainter painter = new LinePainter(file.document(), file.settings().keywords()::isDone);
+    LinePainter painter =
+        new LinePainter(
+            file.document(), file.settings().keywords()::isDone, EditorPreferences.DEFAULTS);
     for (int line = 0; line < lines.length; line++) {
       LineStyle style = painter.style(line, lines[line].length());
       found.addAll(style.classes());

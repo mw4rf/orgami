@@ -5,9 +5,12 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.FoundLink;
 import orgami.engine.links.LinkWriter;
+import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.inline.Link;
@@ -52,18 +55,40 @@ final class F19Cases implements FeatureCases {
     return "F19";
   }
 
+  private static final Pattern FILE = Pattern.compile("file:(.*?)(?:::(.*))?");
+
   @Override
-  public Map<String, Translation> commands() {
+  public Map<String, FilesTranslation> fileCommands() {
     return Map.of(
         "org-insert-link",
-        (step, file, entry) -> {
+        (step, files) -> {
           String link =
-              LinkWriter.text(step.text(1), step.arguments().size() > 2 ? step.text(2) : "");
+              LinkWriter.text(target(step, files), step.arguments().size() > 2 ? step.text(2) : "");
           String text = step.at().orElseThrow();
-          String body = ReplaceBody.body(file, entry, Extent.SECTION);
-          return new ReplaceBody(
-              Extent.SECTION, body, body.replace(text.replace("|", ""), text.replace("|", link)));
+          String body = ReplaceBody.body(files.file(), files.entry(), Extent.SECTION);
+          return List.of(
+              FileChange.onEntry(
+                  step.file(),
+                  files.entry(),
+                  new ReplaceBody(
+                      Extent.SECTION,
+                      body,
+                      body.replace(text.replace("|", ""), text.replace("|", link)))));
         });
+  }
+
+  /** The path of a file that is typed is written as the preferences say. */
+  private static String target(Step step, CaseFiles files) {
+    String typed = step.text(1);
+    Matcher file = FILE.matcher(typed);
+    return file.matches()
+        ? LinkWriter.target(
+            files.preferences().links().filePaths(),
+            files.home(),
+            files.path(step.file()),
+            files.path(file.group(1)).normalize(),
+            file.group(2) == null ? "" : file.group(2))
+        : typed;
   }
 
   @Override

@@ -104,6 +104,21 @@ class FileMatcherTest {
   }
 
   @Test
+  void capitalsCountInTheTextsIfThePreferencesWantIt() {
+    Preferences exact = Files.preferences("search.case = \"exact\"");
+    List<String> words = List.of("The Plan");
+    for (String text : List.of("Plan", "plan")) {
+      boolean found = text.equals("Plan");
+      assertEquals(
+          found, new FileMatcher(query(text), exact, TagGroups.NONE, TODAY).test(OAK, words));
+      assertEquals(
+          found,
+          new LinkMatcher(query(text), exact, TagGroups.NONE, TODAY)
+              .test(OAK.entries().getFirst(), words));
+    }
+  }
+
+  @Test
   void aTagThatStandsForOthersFindsTheFilesThatHaveThem() {
     FileOutline groups =
         FileOutline.of(Files.file("org/a.org", "", "#+TAGS: [ plants : wood herbs ]\n"));

@@ -38,6 +38,9 @@ class DocumentedPreferencesTest {
   private static final Pattern DEFAULT =
       Pattern.compile("\\| `([a-z_.]+)` \\| (?:[^|]*[ ,])?`([^`|]+)` \\|.*");
 
+  /** A row whose key is not in an array and has no default: what applies without it is said. */
+  private static final Pattern ABSENT = Pattern.compile("\\| `([a-z_.]+)` \\| [^|]*, absent \\|.*");
+
   private static final Pattern LITERAL = Pattern.compile("\"([a-z][a-z_]*)\"");
   private static final Pattern EXAMPLE = Pattern.compile("(?ms)^```toml\\n(.*?)^```$");
   private static final String UNKNOWN = "unknown key, ignored";
@@ -76,13 +79,24 @@ class DocumentedPreferencesTest {
                       .collect(Collectors.joining())));
       for (String key : read) {
         String path = table.isEmpty() ? key : table + "." + key;
-        if (documented.stream().noneMatch(known -> isAtOrBelow(known, path))) {
+        if (documented.stream().noneMatch(known -> isAtOrBelow(known, path))
+            && !isTableWithoutKey(path, words)) {
           missing.add(path);
         }
       }
     }
 
     assertEquals(Set.of(), missing, "read, but not in docs/configuration.md");
+  }
+
+  /**
+   * Whether a table is read, but none of its keys yet: there is nothing to document. With its first
+   * key it is documented like any other.
+   */
+  private static boolean isTableWithoutKey(String path, Set<String> words) {
+    String lines =
+        words.stream().map(DocumentedPreferencesTest::line).collect(Collectors.joining());
+    return unknown(table(path) + lines).equals(words);
   }
 
   /** The default is the last code of the second column, written as in the file. */
@@ -96,6 +110,8 @@ class DocumentedPreferencesTest {
             new PreferencesReader().read(row.group(1) + " = " + row.group(2) + "\n");
         assertEquals(Preferences.DEFAULTS, read.preferences(), row.group(1));
         assertEquals(List.of(), read.problems(), row.group(1));
+        defaults++;
+      } else if (ABSENT.matcher(line).matches()) {
         defaults++;
       }
     }

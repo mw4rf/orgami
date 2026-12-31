@@ -44,6 +44,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.util.Duration;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
@@ -68,7 +69,9 @@ import orgami.app.platform.SystemVersions;
 import orgami.app.session.SessionProblem;
 import orgami.app.theme.Theme;
 import orgami.app.views.Pages;
+import orgami.engine.preferences.CommandPalettePreferences;
 import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.InterfacePreferences.StatusItem;
 import orgami.engine.preferences.StripPreferences;
 
 /**
@@ -126,7 +129,8 @@ public final class MainWindow {
   private static final CommandPalette.Names NO_NAMES =
       new CommandPalette.Names() {
         @Override
-        public void find(String typed, Consumer<CommandPalette.Lines> found) {
+        public void find(
+            String typed, List<PaletteItem.Kind> wanted, Consumer<CommandPalette.Lines> found) {
           found.accept(CommandPalette.Lines.NONE);
         }
 
@@ -149,6 +153,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "places", KeptPlaces.NONE);
   private final ObjectProperty<List<CapturePlace>> captured =
       new SimpleObjectProperty<>(this, "captured", List.of());
+  private final ObjectProperty<List<CapturePlace>> refiled =
+      new SimpleObjectProperty<>(this, "refiled", List.of());
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -202,6 +208,7 @@ public final class MainWindow {
     sidebarGroups.set(state.sidebarGroups());
     shown.set(state.shown());
     captured.set(state.captured());
+    refiled.set(state.refiled());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -248,9 +255,12 @@ public final class MainWindow {
             overlay,
             new CommandPalette.Names() {
               @Override
-              public void find(String typed, Consumer<CommandPalette.Lines> found) {
+              public void find(
+                  String typed,
+                  List<PaletteItem.Kind> wanted,
+                  Consumer<CommandPalette.Lines> found) {
                 if (viewsReady.get()) {
-                  names.find(typed, found);
+                  names.find(typed, wanted, found);
                 } else {
                   found.accept(CommandPalette.Lines.NONE);
                 }
@@ -343,7 +353,8 @@ public final class MainWindow {
                     new StripFrame(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()))
                 : normal.strip(),
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
-            new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()));
+            new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
+            refiled.get());
     return normal;
   }
 
@@ -361,6 +372,7 @@ public final class MainWindow {
             sidebarGroups,
             shown,
             captured,
+            refiled,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -385,9 +397,24 @@ public final class MainWindow {
     arrange(preferences);
   }
 
+  /** Follows a change of what the palette shows. */
+  void follow(CommandPalettePreferences preferences) {
+    palette.follow(
+        preferences.rows(),
+        preferences.show().stream()
+            .map(group ->
+                switch (group) {
+                  case ACTIONS -> PaletteItem.Kind.ACTION;
+                  case VIEWS -> PaletteItem.Kind.VIEW;
+                  case FILES -> PaletteItem.Kind.FILE;
+                  case ENTRIES -> PaletteItem.Kind.ENTRY;
+                })
+            .toList());
+  }
+
   /** Moves what the window has to where the layout wants it; the page is not made again. */
   private void arrange(InterfacePreferences preferences) {
-    Arrangement now = Arrangement.of(preferences.layout(), preferences.fontScale());
+    Arrangement now = Arrangement.of(preferences);
     boolean tabbed = now.head() == Arrangement.Head.TABS;
     if (tabbed != root.getStyleClass().contains(TABBED)) {
       if (tabbed) {
@@ -397,9 +424,13 @@ public final class MainWindow {
       }
       bar.accept(tabbed ? tabs : header);
     }
-    header.arrange(now);
+    header.arrange(now, preferences.headerViews());
+    pageHead.offer(preferences.headerViews());
+    tabs.showTabs(preferences.tabs().stream().map(Tab::of).toList());
     showPageHead(now);
+    status.setItems(preferences.statusItems());
     status.setPaged(tabbed);
+    banners.setReadingTime(Duration.seconds(preferences.noticesSeconds()));
     panes.setSidebarOnRight(now.sidebarEdge() == Arrangement.Edge.RIGHT);
     boolean narrow = now.frame() == Arrangement.Frame.STRIP;
     root.pseudoClassStateChanged(NARROW, narrow);
@@ -540,6 +571,11 @@ public final class MainWindow {
   /** Where the last new entries went, the latest first; the capture keeps it up to date. */
   ObjectProperty<List<CapturePlace>> capturedProperty() {
     return captured;
+  }
+
+  /** The headings that entries were moved under last, as the state of the window keeps them. */
+  ObjectProperty<List<CapturePlace>> refiledProperty() {
+    return refiled;
   }
 
   /** The orders of the notes and of the files in the sidebar. */
@@ -712,7 +748,12 @@ public final class MainWindow {
 
   /** Adds the state of something else than the files to the line under the panes. */
   void addStatus(Node state) {
-    status.add(state);
+    status.add(state, Optional.empty());
+  }
+
+  /** Adds the state of what the user may leave out of the line under the panes. */
+  void addStatus(Node state, StatusItem item) {
+    status.add(state, Optional.of(item));
   }
 
   public void showStatus(WindowStatus value) {

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -31,6 +32,7 @@ import orgami.engine.preferences.PriorityPreferences.Priority;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.preferences.ReminderPreferences.Unit;
 import orgami.engine.preferences.TodoPreferences.Keyword;
+import orgami.engine.preferences.TodoPreferences.RepeatToState;
 import orgami.engine.preferences.TodoPreferences.Sequence;
 import orgami.engine.preferences.TodoPreferences.SequenceType;
 import orgami.engine.preferences.ViewPreferences.Block;
@@ -98,6 +100,18 @@ class PreferencesReaderTest {
     assertEquals(defaults.emacs(), shown.emacs());
     assertEquals(defaults.ui(), shown.ui());
     assertEquals(defaults.editor(), shown.editor());
+    assertEquals(defaults.checkboxes(), shown.checkboxes());
+    assertEquals(defaults.clock(), shown.clock());
+    assertEquals(defaults.durations(), shown.durations());
+    assertEquals(defaults.dates(), shown.dates());
+    assertEquals(defaults.lists(), shown.lists());
+    assertEquals(defaults.search(), shown.search());
+    assertEquals(defaults.commandPalette(), shown.commandPalette());
+    assertEquals(defaults.edit(), shown.edit());
+    assertEquals(defaults.links(), shown.links());
+    assertEquals(defaults.notifications(), shown.notifications());
+    assertEquals(defaults.menuBar(), shown.menuBar());
+    assertEquals(defaults.report(), shown.report());
   }
 
   @Test
@@ -111,6 +125,8 @@ class PreferencesReaderTest {
                 List.of("*.old"),
                 1,
                 false,
+                7,
+                11,
                 List.of(
                     new WorkspacePreferences.Area(
                         "Garden", List.of("garden/**", "plants.txt"), false))),
@@ -127,7 +143,9 @@ class PreferencesReaderTest {
                         LogMode.NOTE,
                         List.of("Area", "Depth"))),
                 true,
-                true),
+                true,
+                new RepeatToState.Named("GROW")),
+            new CheckboxPreferences(false),
             new TagPreferences(
                 List.of("été", "@home"),
                 false,
@@ -147,11 +165,37 @@ class PreferencesReaderTest {
                 LogMode.NOTE,
                 LogMode.NONE,
                 false,
-                new ClockDrawer.Named("CLOCK")),
+                new ClockDrawer.Named("CLOCK"),
+                LogMode.TIME,
+                true,
+                false,
+                true),
+            new ClockPreferences(
+                ClockPreferences.WhenAnotherRuns.STOP,
+                true,
+                5,
+                false,
+                Optional.of("GROW"),
+                Optional.of("SEED"),
+                ClockPreferences.AtQuit.ASK),
             new FormatPreferences(
-                Locale.FRENCH, "%s = %s", FormatPreferences.BlankBeforeEntry.ALWAYS, true, 2),
+                Locale.FRENCH,
+                "%s = %s",
+                FormatPreferences.BlankBeforeEntry.ALWAYS,
+                true,
+                2,
+                FormatPreferences.DurationDisplay.DAYS),
+            new DurationPreferences(8, 5),
             new IdPreferences(IdPreferences.Ensure.TOUCHED, IdPreferences.LetterCase.UPPER, true),
             new StartupPreferences(StartupPreferences.Folding.CONTENT),
+            new DatePreferences(
+                DatePreferences.Format.ISO,
+                DatePreferences.Clock.HOURS_12,
+                false,
+                0,
+                false,
+                DatePreferences.StartOn.TOMORROW,
+                List.of(DatePreferences.Shortcut.WEEKEND, DatePreferences.Shortcut.TODAY)),
             List.of(
                 new TypedProperty(
                     "Area", "Surface", TypedProperty.Type.DECIMAL, List.of(), true, true),
@@ -167,16 +211,25 @@ class PreferencesReaderTest {
                 true,
                 true,
                 true,
+                90,
+                0,
+                AgendaPreferences.FutureRepeats.NEXT,
+                AgendaPreferences.ScheduledBesideDeadline.HIDDEN_IF_PAST,
+                AgendaPreferences.NamedWarning.FROM_SCHEDULED,
+                false,
+                false,
                 DayOfWeek.SUNDAY,
                 new AgendaPreferences.Days(10),
                 0,
                 24,
                 5,
+                45,
                 EnumSet.of(LogRecordKind.CLOSED, LogRecordKind.STATE),
                 AgendaPreferences.ColorBy.TAG,
+                Map.of("garden", "green", "at home", "#2f7f5f"),
                 AgendaPreferences.DimBlocked.HIDE,
                 AgendaPreferences.DiaryDateStyle.ISO,
-                new HabitPreferences(30, 0, false, true),
+                new HabitPreferences(30, 0, false, true, OptionalInt.of(12)),
                 List.of(
                     new Holiday("Midsummer", new Holiday.OnDate(MonthDay.of(6, 24))),
                     new Holiday("Harvest", new Holiday.OnWeekday(9, DayOfWeek.SUNDAY, -1)),
@@ -203,9 +256,43 @@ class PreferencesReaderTest {
                             List.of(),
                             List.of(),
                             Optional.empty())))),
+            new ListPreferences(
+                ListPreferences.Tags.ALL,
+                false,
+                false,
+                List.of(ListPreferences.Date.DEADLINE, ListPreferences.Date.CLOSED),
+                ListPreferences.DoneStyle.STRIKE,
+                ListPreferences.KeywordClick.NEXT,
+                ListPreferences.OpenIn.INSPECTOR,
+                ListPreferences.OpenWith.CLICK,
+                List.of("-priority", "Area"),
+                OptionalInt.of(5),
+                false,
+                false),
+            new SearchPreferences(
+                NamedGroup.CATEGORY,
+                SearchPreferences.Kind.TASKS,
+                false,
+                SearchPreferences.LetterCase.SMART,
+                true),
+            new CommandPalettePreferences(
+                14,
+                List.of(
+                    CommandPalettePreferences.Group.ENTRIES,
+                    CommandPalettePreferences.Group.ACTIONS)),
+            new EditPreferences(50, EditPreferences.ConfirmDelete.WITH_CHILDREN),
             new ProjectPreferences("tag:project", List.of("GROW", "*"), List.of("*"), "now"),
             new CapturePreferences(
                 Position.ASK,
+                Position.LAST_CHILD,
+                Optional.of("Diary"),
+                Optional.of("SEED"),
+                List.of("sun"),
+                CapturePreferences.Suggestion.FIRST_FILE,
+                3,
+                CapturePreferences.After.SHOW,
+                false,
+                false,
                 List.of(
                     new Template(
                         "Under a heading",
@@ -222,8 +309,19 @@ class PreferencesReaderTest {
                     plainTemplate("Here", new Target.UnderSelected()),
                     plainTemplate("Anywhere", new Target.Asked()))),
             new RefilePreferences(
-                List.of(new RefilePreferences.Target(RefilePreferences.Scope.WORKSPACE, 2))),
-            new ArchivePreferences("::* Old"),
+                List.of(new RefilePreferences.Target(RefilePreferences.Scope.WORKSPACE, 2)),
+                RefilePreferences.Position.FIRST_CHILD,
+                RefilePreferences.ShownPath.PATH,
+                0,
+                false,
+                true),
+            new ArchivePreferences(
+                "::* Old",
+                List.of(ArchivePreferences.Context.LTAGS, ArchivePreferences.Context.TIME),
+                true,
+                ArchivePreferences.InheritedTags.ALWAYS,
+                true,
+                false),
             new AttachPreferences("files", List.of("html", "7z")),
             new NotePreferences(
                 List.of("n"),
@@ -243,7 +341,8 @@ class PreferencesReaderTest {
                     List.of("{MM}{dd}.org"),
                     "** {text}",
                     NotePreferences.EntryUnder.FIRST_HEADING,
-                    NotePreferences.DayTasks.SHOW),
+                    NotePreferences.DayTasks.SHOW,
+                    9),
                 new NotePreferences.Periodic(
                     NotePreferences.PeriodMode.FILE,
                     "w",
@@ -265,6 +364,7 @@ class PreferencesReaderTest {
                     List.of("{id}"),
                     "years.org",
                     List.of("{yyyy}.txt"))),
+            new LinkPreferences(LinkPreferences.FilePaths.ABSOLUTE, false, 5, 8),
             List.of(
                 new ReminderPreferences(
                     "tag:sun",
@@ -273,11 +373,82 @@ class PreferencesReaderTest {
                         new LeadTime(2, Unit.HOUR),
                         new LeadTime(1, Unit.DAY),
                         new LeadTime(3, Unit.WEEK)),
-                    LocalTime.of(23, 59))),
-            new GitPreferences(true, "~/garden", "watered"),
-            new IcalPreferences(true, "~/garden.ics", "tag:shade", true),
+                    LocalTime.of(23, 59),
+                    false,
+                    List.of(
+                        ReminderPreferences.DateKind.DEADLINE,
+                        ReminderPreferences.DateKind.TIMESTAMP))),
+            new NotificationPreferences(
+                false,
+                false,
+                false,
+                2,
+                5,
+                Optional.of(new QuietHours(LocalTime.of(22, 0), LocalTime.of(7, 30))),
+                List.of(new LeadTime(10, Unit.MINUTE), new LeadTime(1, Unit.DAY))),
+            new MenuBarPreferences(
+                List.of(
+                    MenuBarPreferences.Line.SCHEDULED,
+                    MenuBarPreferences.Line.LATE,
+                    MenuBarPreferences.Line.DIARY),
+                9,
+                45,
+                "Plants"),
+            new GitPreferences(
+                true,
+                "~/garden",
+                false,
+                false,
+                "watered {count} on {yyyy}-{MM}-{dd} {HH}:{mm} at {host}"),
+            new IcalPreferences(
+                true,
+                "~/garden.ics",
+                "tag:shade",
+                true,
+                List.of(IcalPreferences.DateKind.SCHEDULED, IcalPreferences.DateKind.DIARY),
+                "To do: ",
+                "Due: ",
+                List.of(IcalPreferences.Category.CATEGORY, IcalPreferences.Category.OWN_TAGS),
+                90,
+                15,
+                true),
+            new ReportPreferences(ReportPreferences.Separator.SEMICOLON, true),
             new CalendarPreferences(
-                true, List.of("Garden club", "Été"), List.of("~/calendars", "work.ics")),
+                true,
+                List.of("Garden club", "Été"),
+                List.of("~/calendars", "work.ics"),
+                List.of("Birthdays"),
+                false,
+                false,
+                CalendarPreferences.View.MONTH,
+                CalendarPreferences.ReopenAt.LAST,
+                4,
+                "todo:NEXT and sched:none",
+                false,
+                List.of(DayOfWeek.FRIDAY, DayOfWeek.SATURDAY),
+                true,
+                new CalendarHours(
+                    CalendarHours.OpenAt.NOW,
+                    false,
+                    false,
+                    6,
+                    CalendarHours.Deadlines.WITH_ALL_DAY,
+                    3,
+                    true),
+                new CalendarWeek(CalendarWeek.Style.LINES, CalendarWeek.StartsOn.TODAY, false),
+                new CalendarMonth(
+                    false,
+                    CalendarMonth.Weeks.NEEDED,
+                    true,
+                    CalendarMonth.OtherMonths.HIDDEN,
+                    false,
+                    false),
+                new CalendarList(true, 30),
+                new CalendarYear(List.of(1, 3, 6, 10), CalendarYear.Opens.WEEK),
+                new CalendarEntries(
+                    CalendarEntries.DoneLook.STRIKE, List.of(CalendarEntries.Detail.KEYWORD)),
+                new CalendarGestures(
+                    30, 10, false, CalendarGestures.OpenWith.CLICK, false, true, false)),
             new SafetyPreferences(1, 2, true),
             new EmacsPreferences(EmacsPreferences.LockFiles.REFUSE),
             new InterfacePreferences(
@@ -288,19 +459,76 @@ class PreferencesReaderTest {
                 "moss",
                 InterfacePreferences.Layout.PLANNER,
                 2.0,
+                new FontPreferences("Serif", "SansSerif", "Monospaced", 1.5, 0.5, 2),
                 false,
                 false,
                 Optional.of("Cmd-Shift-N"),
+                InterfacePreferences.StartPage.CALENDAR,
+                List.of(InterfacePreferences.Tab.WIKI, InterfacePreferences.Tab.JOURNAL),
+                List.of(
+                    InterfacePreferences.HeaderView.WEEK, InterfacePreferences.HeaderView.MONTH),
+                List.of(InterfacePreferences.StatusItem.FILE, InterfacePreferences.StatusItem.ZOOM),
+                900,
+                20,
                 new SidebarPreferences(
                     List.of(
                         SidebarPreferences.Group.NOTES,
                         SidebarPreferences.Group.VIEWS,
                         SidebarPreferences.Group.RECENT),
-                    SidebarPreferences.NotesLayout.FLAT),
-                new StripPreferences(StripPreferences.Side.LEFT, true)),
+                    SidebarPreferences.NotesLayout.FLAT,
+                    false,
+                    20,
+                    SidebarPreferences.CategoriesOrder.COUNT,
+                    SidebarPreferences.Side.RIGHT,
+                    List.of(SidebarPreferences.MonthMark.NOTES)),
+                new InspectorPreferences(
+                    List.of(
+                        InspectorPreferences.Section.TAGS,
+                        InspectorPreferences.Section.STATE,
+                        InspectorPreferences.Section.LOG),
+                    true),
+                new OutlinePreferences(true, 5),
+                new StripPreferences(StripPreferences.Side.LEFT, true),
+                new PagePreferences(
+                    false,
+                    PagePreferences.Sections.STARTUP,
+                    List.of(PagePreferences.Fact.STATE, PagePreferences.Fact.DATES),
+                    true,
+                    45),
+                new JournalPreferences(
+                    List.of(JournalPreferences.Part.TO_DO, JournalPreferences.Part.SCHEDULE),
+                    JournalPreferences.LineDetail.CATEGORY)),
             new EditorPreferences(
-                EditorPreferences.Keymap.VIM, EditorPreferences.InlineImages.ALWAYS),
-            new DiagnosticPreferences(List.of("GARDEN", "ÉTÉ")),
+                EditorPreferences.Keymap.VIM,
+                EditorPreferences.InlineImages.ALWAYS,
+                false,
+                false,
+                320,
+                false,
+                true,
+                false,
+                false,
+                true,
+                true,
+                false,
+                false,
+                EditorPreferences.TabWrites.SPACES,
+                false,
+                EditorPreferences.Caret.BLOCK,
+                false,
+                false,
+                false,
+                EditorPreferences.SearchCase.EXACT,
+                false,
+                80,
+                true,
+                EditorPreferences.LineNumbers.RELATIVE,
+                true,
+                true,
+                EditorPreferences.EmptyItem.END_LIST,
+                30),
+            new DiagnosticPreferences(
+                List.of("GARDEN", "ÉTÉ"), List.of("unknown-tag", "diary-expression")),
             Map.of("capture", "Cmd-J", "go to today", "Cmd-0"));
 
     assertEquals(expected, reader.read(Texts.bytes(Texts.EVERY_KEY)).preferences());
@@ -321,11 +549,32 @@ class PreferencesReaderTest {
   }
 
   @Test
-  void clockDrawerAcceptsThreeForms() {
+  void clockDrawerAcceptsFourForms() {
     assertEquals(new ClockDrawer.SameAsLog(), clockDrawer("true"));
     assertEquals(new ClockDrawer.Body(), clockDrawer("false"));
     assertEquals(new ClockDrawer.Body(), clockDrawer("\"\""));
     assertEquals(new ClockDrawer.Named("C"), clockDrawer("\"C\""));
+    assertEquals(new ClockDrawer.FromLine(2), clockDrawer("2"));
+  }
+
+  @Test
+  void stateAfterACompletion() {
+    assertEquals(new RepeatToState.First(), repeatToState(""));
+    assertEquals(new RepeatToState.Previous(), repeatToState("previous"));
+    assertEquals(new RepeatToState.Named("DONE"), repeatToState("DONE"));
+  }
+
+  private RepeatToState repeatToState(String value) {
+    return reader
+        .read("todo.repeat_to_state = \"" + value + "\"")
+        .preferences()
+        .todo()
+        .repeatToState();
+  }
+
+  @Test
+  void anEmptyListOfWhatAnArchivedEntryKeepsIsNoDefault() {
+    assertEquals(List.of(), reader.read("archive.context = []").preferences().archive().context());
   }
 
   private ClockDrawer clockDrawer(String value) {
@@ -367,6 +616,45 @@ class PreferencesReaderTest {
     assertEquals(InterfacePreferences.Layout.JOURNAL, ui.layout());
     assertEquals("", ui.palette());
     assertEquals(new StripPreferences(StripPreferences.Side.RIGHT, false), ui.strip());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "dates",
+        "lists",
+        "search",
+        "command_palette",
+        "edit",
+        "links",
+        "clock",
+        "notifications",
+        "menu_bar",
+        "report",
+        "durations",
+        "checkboxes",
+        "ui.fonts",
+        "ui.inspector",
+        "ui.outline",
+        "ui.page",
+        "ui.journal",
+        "calendar.hours",
+        "calendar.week",
+        "calendar.month",
+        "calendar.list",
+        "calendar.year",
+        "calendar.entries",
+        "calendar.gestures"
+      })
+  void aTableWithoutKeyIsKnownAndItsKeysAreNot(String table) {
+    assertEquals(
+        new PreferencesResult(Preferences.DEFAULTS, List.of()), reader.read("[" + table + "]\n"));
+
+    PreferencesResult result = reader.read("[" + table + "]\n\n  zz = 1\n");
+    assertFalse(result.hasErrors());
+    assertEquals(
+        List.of("line 3, column 3: " + table + ".zz: unknown key, ignored"),
+        result.problems().stream().map(PreferenceProblem::toString).toList());
   }
 
   @Test

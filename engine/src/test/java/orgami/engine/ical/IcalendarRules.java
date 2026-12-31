@@ -49,6 +49,7 @@ final class IcalendarRules {
       Map.of(
           "", Set.of("VCALENDAR"),
           "VCALENDAR", Set.of("VEVENT", "VTIMEZONE"),
+          "VEVENT", Set.of("VALARM"),
           "VTIMEZONE", Set.of("STANDARD", "DAYLIGHT"));
 
   private IcalendarRules() {}
@@ -167,7 +168,15 @@ final class IcalendarRules {
     }
     assertTrue(counts.values().stream().allMatch(count -> count == 1), "a property twice");
     assertTrue(
-        Set.of("UID", "DTSTAMP", "DTSTART", "DTEND", "RRULE", "SUMMARY", "CATEGORIES")
+        Set.of(
+                "UID",
+                "DTSTAMP",
+                "DTSTART",
+                "DTEND",
+                "RRULE",
+                "SUMMARY",
+                "DESCRIPTION",
+                "CATEGORIES")
             .containsAll(counts.keySet()),
         "an unexpected property");
     assertFalse(unescape(event.value("UID")).isBlank(), "§3.8.4.7");
@@ -196,7 +205,19 @@ final class IcalendarRules {
                             + "})?"),
                 "§3.3.10"));
     event.all("SUMMARY").forEach(p -> assertFalse(unescape(p.value()).isEmpty()));
+    event.all("DESCRIPTION").forEach(p -> assertFalse(unescape(p.value()).isEmpty()));
     event.all("CATEGORIES").forEach(p -> values(p.value()));
+    event.components().forEach(IcalendarRules::checkAlarm);
+  }
+
+  /** §3.6.6: an alarm that shows something has exactly these. */
+  private static void checkAlarm(Component alarm) {
+    assertEquals(
+        List.of("ACTION", "DESCRIPTION", "TRIGGER"),
+        alarm.properties().stream().map(Property::name).toList());
+    assertEquals("DISPLAY", alarm.value("ACTION"));
+    unescape(alarm.value("DESCRIPTION"));
+    assertTrue(alarm.value("TRIGGER").matches("-PT[1-9][0-9]*M"), "§3.3.6");
   }
 
   private static void checkTimeZone(Component zone) {

@@ -17,6 +17,7 @@ import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import javafx.util.Duration;
 import orgami.app.command.CommandId;
+import orgami.app.controls.DateTimePopover;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.FileNames;
@@ -109,6 +110,30 @@ final class NoteActions {
    */
   private record Retry(Passage passage, Runnable run) {}
 
+  /** Runs something later, once; to start it again puts it off. */
+  interface Delay {
+    void start(Duration time, Runnable then);
+
+    void stop();
+  }
+
+  private static final class Pause implements Delay {
+    private final PauseTransition pause = new PauseTransition();
+
+    @Override
+    public void start(Duration time, Runnable then) {
+      pause.stop();
+      pause.setDuration(time);
+      pause.setOnFinished(_ -> then.run());
+      pause.playFromStart();
+    }
+
+    @Override
+    public void stop() {
+      pause.stop();
+    }
+  }
+
   private final MainWindow window;
   private final Writer writer;
   private final ReadOnlyObjectProperty<SyncState> sync;
@@ -164,6 +189,9 @@ final class NoteActions {
 
   private final PauseTransition quiet = new PauseTransition(QUIET);
   private final PauseTransition patience = new PauseTransition(FOR_THE_FILE);
+
+  /** Runs the save that follows the last change, if the preferences ask for one. */
+  private Delay typing = new Pause();
 
   /** Why the text was not saved the last time. */
   private String reason = "";
@@ -249,9 +277,16 @@ final class NoteActions {
         .focusedProperty()
         .addListener((_, _, focused) -> {
           if (!focused) {
-            leaveWindow();
+            loseFocus();
           }
         });
+  }
+
+  /** Another window takes the keyboard: the text is saved, unless the preferences keep that off. */
+  void loseFocus() {
+    if (state.preferences().editor().saveOnFocusLoss()) {
+      leaveWindow();
+    }
   }
 
   /** The commands of the menu that change the text, while it has the keyboard. */
@@ -312,11 +347,50 @@ final class NoteActions {
         });
   }
 
+  /** Has another one wait after the last change, for the tests. */
+  void setDelay(Delay delay) {
+    typing.stop();
+    typing = delay;
+  }
+
+  /** Has the text saved some time after now, or not any more if there is nothing to save. */
+  private void saveLater() {
+    int seconds = state.preferences().editor().autosaveSeconds();
+    if (editor.isOnPage()) {
+      // A page saves by itself in any case; the preferences may only have another pause.
+      typing.stop();
+      quiet.setDuration(seconds > 0 ? Duration.seconds(seconds) : QUIET);
+      quiet.playFromStart();
+      return;
+    }
+    quiet.stop();
+    if (seconds > 0 && isOpen() && editor.isModified()) {
+      typing.start(Duration.seconds(seconds), this::saveTyped);
+    } else {
+      typing.stop();
+    }
+  }
+
+  /**
+   * Saves as when the window is left. What the user is in the middle of is not disturbed: the text
+   * of an input method, or a question about this one, whose answer would find another text.
+   */
+  private void saveTyped() {
+    if (editor.isComposing() || isBusy() || isAsking()) {
+      saveLater();
+    } else {
+      leaveWindow();
+    }
+  }
+
+  private boolean isAsking() {
+    return window.sheets().openProperty().get()
+        || window.overlay().getChildren().stream().anyMatch(DateTimePopover.class::isInstance);
+  }
+
   private void edited() {
     showSteps();
-    if (editor.isOnPage()) {
-      quiet.playFromStart();
-    }
+    saveLater();
     if (disk instanceof Missing) {
       Platform.runLater(this::createTyped);
     }
@@ -459,6 +533,7 @@ final class NoteActions {
   }
 
   private void startWith(Disk start) {
+    typing.stop();
     quiet.stop();
     setDisk(start);
     submitted = Optional.empty();
@@ -470,6 +545,7 @@ final class NoteActions {
   }
 
   private void forget() {
+    typing.stop();
     quiet.stop();
     setDisk(new Known());
     creating = false;
@@ -489,7 +565,11 @@ final class NoteActions {
 
   /** Follows the files. */
   void follow(SessionState now) {
+    int seconds = state.preferences().editor().autosaveSeconds();
     state = now;
+    if (seconds != now.preferences().editor().autosaveSeconds()) {
+      saveLater();
+    }
     FileMove made = move;
     move = null;
     editor.follow(now);
@@ -629,7 +709,10 @@ final class NoteActions {
 
   /** The caret has gone from the page that is written, to something else of the window. */
   private void leaveText() {
-    if (!editor.focusedProperty().get()) {
+    // The keyboard may have gone with the window.
+    boolean stays = window.stage().isFocused();
+    if (!editor.focusedProperty().get()
+        && (stays || state.preferences().editor().saveOnFocusLoss())) {
       saveByItself();
     }
   }
@@ -642,7 +725,7 @@ final class NoteActions {
     if (!isOpen() || !editor.isOnPage() || !editor.isModified()) {
       return;
     }
-    if (editor.isComposing() || window.sheets().openProperty().get()) {
+    if (editor.isComposing() || isAsking()) {
       quiet.playFromStart();
     } else if (isBusy()) {
       afterwards.add(quiet::playFromStart);

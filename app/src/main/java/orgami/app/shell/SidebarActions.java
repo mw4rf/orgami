@@ -212,8 +212,12 @@ final class SidebarActions {
         made.model()
             .with(places.get(), made.state(), names.apply(made.state().content())::name, messages);
     sidebar.show(model);
-    showNotes.accept(made.notes().notes(places.get(), messages));
+    showNotes.accept(made.notes().notes(places.get(), recentCount(made.state()), messages));
     onShown.accept(model);
+  }
+
+  private static int recentCount(SessionState state) {
+    return state.preferences().ui().sidebar().recentCount();
   }
 
   // --- Pinned files and files opened last ------------------------------------
@@ -236,7 +240,7 @@ final class SidebarActions {
   /** Takes note of a file that is opened. */
   void opened(Path file, Opening opening) {
     if (isThere(file)) {
-      change(kept -> kept.opened(new Place(file, opening)));
+      change(kept -> kept.opened(new Place(file, opening), recentCount(state)));
     }
   }
 

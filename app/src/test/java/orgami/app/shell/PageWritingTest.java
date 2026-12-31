@@ -395,9 +395,18 @@ class PageWritingTest {
     assertEquals(HOUSE, files.read(house));
   }
 
-  @Test
-  void theLinesStayWhereTheyAre() {
-    openVisit("");
+  /** The preferences of the page are for both of its faces; those of the editor for neither. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        "[ui.page]\ntext_width = 45\n",
+        "[ui.fonts]\npage_line_spacing = 0.8\n",
+        "[editor]\nwrap = false\nline_numbers = \"absolute\"\ntext_width = 40\nfold_blocks = true\n"
+            + "[ui.fonts]\neditor_scale = 2\neditor_line_spacing = 1\n"
+      })
+  void theLinesStayWhereTheyAre(String settings) {
+    openVisit(settings);
     Map<String, Double> read = places();
     double line = fx(() -> words("scaffold").getLayoutBounds().getHeight());
     clickIn("kitchen", 0);
@@ -679,8 +688,12 @@ class PageWritingTest {
           "with the hour");
 
   private void openFilled(double width) {
+    openFilled("", width);
+  }
+
+  private void openFilled(String settings, double width) {
     files.write("house.org", FILLED);
-    open("", width);
+    open(settings, width);
     awaitPage();
     select(VISIT);
   }
@@ -720,6 +733,40 @@ class PageWritingTest {
           lines.add(shown.toString().strip());
         });
     return lines;
+  }
+
+  /** The preferences of the page are for both of its faces; those of the editor for neither. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[ui.page]\nkeep_line_breaks = true\n",
+        "[ui.page]\nkeep_line_breaks = true\ntext_width = 30\n",
+        "[ui.page]\ntext_width = 30\n",
+        "[ui.fonts]\npage_line_spacing = 0.8\n",
+        "[ui.page]\nkeep_line_breaks = true\n[ui.fonts]\npage_line_spacing = 0.8\n",
+        "[editor]\nwrap = false\nline_numbers = \"absolute\"\ntext_width = 40\nfold_blocks = true\n"
+            + "[ui.fonts]\neditor_scale = 2\neditor_line_spacing = 1\n"
+      })
+  void theLinesAreThoseOfThePageToReadWithEveryPreference(String settings) {
+    openFilled(settings, 1000);
+    List<String> read = drawnLines();
+    boolean kept = settings.contains("keep_line_breaks");
+    assertEquals(
+        kept && !settings.contains("text_width"),
+        read.contains("are there. The carpenter comes back on Thursday with the long ones, if"));
+    List<String> inSight = PLACES.stream().filter(this::isIn).toList();
+    Map<String, Double> places = placesOf(inSight);
+    clickIn("carpenter", 3);
+    awaitEditor();
+    assertEquals(FILLED.indexOf("carpenter") + 3, caret());
+    List<String> lines = drawnLines();
+    assertTrue(lines.size() > 10, lines.toString());
+    // Of what is below the window, the editor draws nothing.
+    assertEquals(read.subList(0, lines.size()), lines);
+    Map<String, Double> written = placesOf(inSight.stream().filter(this::isIn).toList());
+    written.forEach(
+        (words, y) -> assertEquals(places.get(words), y, 3, () -> words + ": " + places + written));
+    assertEquals(FILLED, files.read(house));
   }
 
   @ParameterizedTest
@@ -840,6 +887,15 @@ class PageWritingTest {
     Snapshots.save("page-filled-written", scene);
     clickIn("three", 1);
     Snapshots.save("page-filled-written-marks", scene);
+  }
+
+  @Test
+  void imagesOfAParagraphThatKeepsItsLines() {
+    openFilled("[ui.page]\nkeep_line_breaks = true\n", 1000);
+    Snapshots.save("page-kept-read", scene);
+    clickIn("carpenter", 3);
+    awaitEditor();
+    Snapshots.save("page-kept-written", scene);
   }
 
   // --- Saving --------------------------------------------------------------------

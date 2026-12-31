@@ -185,7 +185,7 @@ class OracleReplayTest {
           assertInstanceOf(Outcome.Refused.class, end.last().orElseThrow()).reason());
     } else if (own != null && own.question().isPresent()) {
       assertEquals(new Outcome.NeedsInput(own.question().get()), end.last().orElseThrow());
-    } else if (run.one().steps().getLast().fails().isPresent()) {
+    } else if (own == null && run.one().steps().getLast().fails().isPresent()) {
       assertInstanceOf(Outcome.Refused.class, end.last().orElseThrow());
     } else {
       // Emacs says nothing when nothing changes; it does not fail either.

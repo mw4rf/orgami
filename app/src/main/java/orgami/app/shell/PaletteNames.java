@@ -59,7 +59,7 @@ final class PaletteNames implements CommandPalette.Names {
   }
 
   @Override
-  public void find(String typed, Consumer<CommandPalette.Lines> found) {
+  public void find(String typed, List<Kind> wanted, Consumer<CommandPalette.Lines> found) {
     WorkspaceContent content = state.get().content();
     List<Path> latest = files.get();
     slot.submit(
@@ -67,16 +67,16 @@ final class PaletteNames implements CommandPalette.Names {
           WorkspaceNames.Found all =
               typed.isBlank()
                   ? names.of(latest, entries.in(content), content)
-                  : names.find(typed, content);
+                  : names.find(
+                      typed, wanted.contains(Kind.FILE), wanted.contains(Kind.ENTRY), content);
           List<PaletteItem> lines = new ArrayList<>();
-          add(lines, Kind.FILE, all.files(), "count.more-files", content);
-          add(lines, Kind.ENTRY, all.entries(), "count.more-entries", content);
-          int close =
-              all.files().close()
-                  ? 0
-                  : all.entries().close()
-                      ? (int) lines.stream().filter(line -> line.kind() == Kind.FILE).count()
-                      : -1;
+          int close = -1;
+          for (Kind kind : wanted) {
+            boolean ofFiles = kind == Kind.FILE;
+            Matches matches = ofFiles ? all.files() : all.entries();
+            close = close < 0 && matches.close() ? lines.size() : close;
+            add(lines, kind, matches, ofFiles ? "count.more-files" : "count.more-entries", content);
+          }
           return new CommandPalette.Lines(lines, close);
         },
         found,

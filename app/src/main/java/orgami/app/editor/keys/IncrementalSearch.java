@@ -6,6 +6,7 @@ import java.util.Optional;
 import orgami.app.editor.keys.Search.Match;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
+import orgami.engine.preferences.EditorPreferences.SearchCase;
 
 /** A search that follows what is typed. It only reads the document, and moves no caret. */
 final class IncrementalSearch {
@@ -21,17 +22,21 @@ final class IncrementalSearch {
   private final TextDocument document;
   private final TextPoint origin;
   private final String before;
+  private final SearchCase letters;
   private final Deque<Step> steps = new ArrayDeque<>();
 
   /**
    * Begins with nothing to search.
    *
    * @param before the text of the search before, which a second key takes again
+   * @param letters whether their case counts
    */
-  IncrementalSearch(TextDocument document, TextPoint origin, boolean forward, String before) {
+  IncrementalSearch(
+      TextDocument document, TextPoint origin, boolean forward, String before, SearchCase letters) {
     this.document = document;
     this.origin = origin;
     this.before = before;
+    this.letters = letters;
     steps.push(new Step("", forward, origin, origin, false, false));
   }
 
@@ -82,7 +87,7 @@ final class IncrementalSearch {
     String text = now.text() + more;
     if (now.failed()) {
       fail(text, now.forward());
-    } else if (found() && Search.isAt(document, text, now.start())) {
+    } else if (found() && Search.isAt(document, text, now.start(), letters)) {
       push(text, now.forward(), new Match(now.start(), now.start().after(text), false));
     } else {
       find(text, now.forward(), now.start(), false);
@@ -106,7 +111,9 @@ final class IncrementalSearch {
 
   private void find(String text, boolean forward, TextPoint from, boolean wrap) {
     Optional<Match> match =
-        forward ? Search.forward(document, text, from) : Search.back(document, text, from);
+        forward
+            ? Search.forward(document, text, from, letters)
+            : Search.back(document, text, from, letters);
     if (match.isPresent() && (wrap || !match.get().wrapped())) {
       push(text, forward, match.get());
     } else {

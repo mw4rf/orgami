@@ -478,7 +478,8 @@ final class RowView extends TextFlow {
       applyCss();
       double own = width == NO_WRAP ? Math.ceil(prefWidth(-1)) + 1 : width;
       textHeight = Math.ceil(prefHeight(own));
-      double height = textHeight;
+      // The flow has it between its own lines only; the next line of the document is as far.
+      double height = heightOfText();
       for (Node picture : pictureNodes) {
         height += PICTURE_GAP;
         if (picture instanceof Label told) {
@@ -489,11 +490,33 @@ final class RowView extends TextFlow {
       }
       resize(own, pictureNodes.isEmpty() ? height : height + PICTURE_GAP);
       layout();
+      if (goesOnBelow() && pictureNodes.isEmpty()) {
+        // To the pixel or not: else each line would be a little lower than on the page to read.
+        resize(own, visualLine(visualLineCount() - 1).bounds().getMaxY() + getLineSpacing());
+      }
       placeSigns();
     } finally {
       busy = false;
     }
     measuredFor = width;
+  }
+
+  /** The height of the text, as far as the next line, without the pictures. */
+  double heightOfText() {
+    return textHeight + spacingBelow();
+  }
+
+  /**
+   * On a page only the lines of a paragraph are so far apart: the space after its last one, and
+   * after the other lines, is that of the page.
+   */
+  private double spacingBelow() {
+    return frame() == null || goesOnBelow() ? getLineSpacing() : 0;
+  }
+
+  /** Whether the next row of the page has another line of the same paragraph. */
+  private boolean goesOnBelow() {
+    return frame() != null && !isLast() && !frame().ground();
   }
 
   // Places and points

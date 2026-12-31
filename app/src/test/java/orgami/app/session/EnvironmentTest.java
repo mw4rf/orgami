@@ -6,10 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import orgami.engine.preferences.PreferencesReader;
+import orgami.engine.preferences.WorkspacePreferences;
+import orgami.store.ChangeDetector;
 
 /** What the application takes from the machine. */
 class EnvironmentTest {
@@ -45,5 +49,25 @@ class EnvironmentTest {
       assertEquals(
           0, NEVER_OBJECTS.matcher(Files.readString(source)).results().count(), () -> "" + source);
     }
+  }
+
+  @Test
+  void howOftenIsLookedIsThatOfThePreferences() {
+    Environment environment =
+        Environment.of(
+            Path.of("/data").toAbsolutePath(), Path.of("/home").toAbsolutePath(), Optional.empty());
+
+    assertEquals(
+        ChangeDetector.Timing.DEFAULT, environment.timing().apply(WorkspacePreferences.DEFAULTS));
+    WorkspacePreferences wanted =
+        new PreferencesReader()
+            .read("[workspace]\npoll_seconds = 20\nverify_minutes = 45\n")
+            .preferences()
+            .workspace();
+    assertEquals(
+        new ChangeDetector.Timing(
+            Duration.ofSeconds(20), ChangeDetector.Timing.DEFAULT.wakeUp(), Duration.ofMinutes(45)),
+        environment.timing().apply(wanted));
+    assertFalse(environment.hostName().get().isBlank());
   }
 }

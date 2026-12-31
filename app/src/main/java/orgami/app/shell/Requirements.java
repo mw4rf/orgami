@@ -20,6 +20,7 @@ import orgami.app.model.InspectorModel;
 import orgami.app.model.InspectorModel.Property;
 import orgami.app.model.PropertyInput;
 import orgami.app.session.SessionState;
+import orgami.app.write.CaptureForm;
 import orgami.app.write.Change;
 import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
@@ -29,6 +30,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.SetProperty;
 import orgami.engine.operations.SetStateWithProperties;
 import orgami.engine.preferences.TypedProperty;
+import orgami.orgcore.edit.LineDiff;
 import orgami.store.Preview;
 import orgami.store.WriteResult;
 
@@ -49,7 +51,10 @@ final class Requirements {
   /** What becomes of the entries of a sheet. */
   sealed interface Reply {}
 
-  private record Values(Map<String, String> byKey) implements Reply {
+  /**
+   * @param changes those of the sheet with the values, as they were last shown
+   */
+  private record Values(Map<String, String> byKey, List<Change> changes) implements Reply {
     /** Describes the size only. */
     @Override
     public String toString() {
@@ -62,6 +67,15 @@ final class Requirements {
   /** The other button: a sheet for each entry, or not this one. */
   private record Other() implements Reply {}
 
+  /**
+   * The changes of a command, once the user was asked for everything.
+   *
+   * @param changes in their order; empty for those that the user leaves out
+   * @param moved whether the files or the preferences changed while the user was asked: what is
+   *     known of the changes, such as their questions, may be so no more
+   */
+  record Completed(List<Optional<Change>> changes, boolean moved) {}
+
   /** The changes that one sheet can be for, by their place among all. */
   private record Group(String word, List<Property> missing, List<Integer> places) {}
 
@@ -70,6 +84,9 @@ final class Requirements {
   private final Supplier<SessionState> state;
   private final Function<List<SelectedEntry>, String> titles;
   private final Sheets sheets;
+
+  /** The sheet that is open. */
+  private Optional<Asking> asking = Optional.empty();
 
   /**
    * The values of changes that were not made yet, by the key of their property: they are kept for
@@ -137,9 +154,17 @@ final class Requirements {
         Optional.empty(),
         reply ->
             next.accept(
-                reply instanceof Values(Map<String, String> given)
-                    ? Optional.of(change.with(given))
+                reply instanceof Values(_, List<Change> made)
+                    ? Optional.of(made.getFirst())
                     : Optional.empty()));
+  }
+
+  /**
+   * Has the sheet that is open show what would be written now. It stays as it is if that is the
+   * same.
+   */
+  void follow(SessionState now) {
+    asking.ifPresent(open -> open.follow(now));
   }
 
   /**
@@ -170,11 +195,9 @@ final class Requirements {
    * unless the user wants a sheet for each.
    *
    * @param again whether to take the values that were given before, without asking
-   * @param next receives the changes in their order, without those that the user leaves out; or
-   *     nothing if the user gives up, which is for all of them
+   * @param next receives the changes, or nothing if the user gives up, which is for all of them
    */
-  void completeEach(
-      List<Change> changes, boolean again, Consumer<Optional<List<Optional<Change>>>> next) {
+  void completeEach(List<Change> changes, boolean again, Consumer<Optional<Completed>> next) {
     List<Optional<Change>> ready = new ArrayList<>(changes.stream().map(Optional::of).toList());
     Map<Object, Group> groups = new LinkedHashMap<>();
     for (int i = 0; i < changes.size(); i++) {
@@ -202,7 +225,31 @@ final class Requirements {
               missing.stream().map(one -> List.of(one.key(), one.definition())).toList());
       groups.computeIfAbsent(key, _ -> new Group(word, missing, new ArrayList<>())).places().add(i);
     }
-    ask(new ArrayDeque<>(groups.values()), changes, ready, next);
+    SessionState before = state.get();
+    ask(
+        new ArrayDeque<>(groups.values()),
+        changes,
+        ready,
+        all ->
+            next.accept(
+                all.map(completed -> {
+                  SessionState now = state.get();
+                  boolean moved =
+                      now.content() != before.content()
+                          || !now.preferences().equals(before.preferences());
+                  return new Completed(
+                      moved
+                          ? completed.stream()
+                              .map(one -> one.map(change -> followed(change, now)))
+                              .toList()
+                          : completed,
+                      moved);
+                })));
+  }
+
+  /** Returns a change of the entry as the files have it now, if they have it. */
+  private static Change followed(Change change, SessionState now) {
+    return CaptureForm.follow(change.entry(), now.content()).map(change::of).orElse(change);
   }
 
   private static boolean identifies(String key) {
@@ -235,11 +282,11 @@ final class Requirements {
               next.accept(Optional.empty());
               return;
             }
-            case Values(Map<String, String> values) ->
-                group
-                    .places()
-                    .forEach(
-                        place -> ready.set(place, Optional.of(changes.get(place).with(values))));
+            case Values(_, List<Change> made) -> {
+              for (int i = 0; i < made.size(); i++) {
+                ready.set(group.places().get(i), Optional.of(made.get(i)));
+              }
+            }
             case Other _ when some.size() > 1 ->
                 group
                     .places()
@@ -297,7 +344,8 @@ final class Requirements {
             .toList();
     sheets.open(
         reply -> {
-          if (reply instanceof Values(Map<String, String> given)) {
+          asking = Optional.empty();
+          if (reply instanceof Values(Map<String, String> given, _)) {
             subjects.forEach(subject -> kept.put(subject, given));
           }
           answer.accept(reply);
@@ -310,30 +358,97 @@ final class Requirements {
                   word,
                   titles.apply(changes.stream().map(Change::entry).toList()),
                   asked,
-                  values -> given.accept(values.<Reply>map(Values::new).orElseGet(GivenUp::new)));
+                  values ->
+                      given.accept(
+                          values
+                              .<Reply>map(typed -> new Values(typed, made(typed)))
+                              .orElseGet(GivenUp::new)));
           other.ifPresent(name -> sheet.setOther(name, () -> given.accept(new Other())));
           if (changes.size() > 1) {
             sheet.setExample(titles.apply(List.of(first.entry())));
           }
-          sheet.setOnChanged(values -> rehearse(sheet, first, values));
-          rehearse(sheet, first, sheet.values());
+          Asking open = new Asking(sheet, changes, state.get());
+          asking = Optional.of(open);
+          sheet.setOnChanged(_ -> open.rehearse());
+          open.rehearse();
           return sheet;
         });
   }
 
-  private void rehearse(RequirementsSheet sheet, Change change, Map<String, String> values) {
-    writer.rehearse(
-        change.with(values),
-        (outcome, asksMore) -> {
-          if (!values.equals(sheet.values())) {
-            // Another rehearsal is on its way.
-            return;
-          }
-          if (outcome instanceof Outcome.Rehearsed(_, _, Preview.Change(var diff, _, _))) {
-            sheet.showLines(diff, asksMore);
-          } else {
-            sheet.showNoLines(messages.text("requires.no-lines"));
-          }
-        });
+  /** Returns the changes of the open sheet with the values. */
+  private List<Change> made(Map<String, String> values) {
+    return asking.map(open -> open.made(values)).orElse(List.of());
+  }
+
+  /** A sheet that is open, and what it shows. */
+  private final class Asking {
+    private final RequirementsSheet sheet;
+    private List<Change> changes;
+    private SessionState seen;
+
+    /** Counts the rehearsals: only the last one counts. */
+    private int rehearsals;
+
+    /** What is shown; empty if there are no lines. */
+    private Optional<Shown> shown = Optional.empty();
+
+    /** That of the last lines: with other preferences than those nothing is written. */
+    private Optional<Change.Basis> basis = Optional.empty();
+
+    private record Shown(LineDiff diff, boolean asks) {
+      /** Describes nothing of the content. */
+      @Override
+      public String toString() {
+        return "Shown[]";
+      }
+    }
+
+    Asking(RequirementsSheet sheet, List<Change> changes, SessionState seen) {
+      this.sheet = sheet;
+      this.changes = changes;
+      this.seen = seen;
+    }
+
+    List<Change> made(Map<String, String> values) {
+      return changes.stream().map(change -> change.with(values).on(basis)).toList();
+    }
+
+    void follow(SessionState now) {
+      if (now.content() == seen.content()
+          && now.preferences().equals(seen.preferences())
+          && now.hasInvalidPreferences() == seen.hasInvalidPreferences()) {
+        return;
+      }
+      seen = now;
+      changes = changes.stream().map(change -> followed(change, now)).toList();
+      rehearse();
+    }
+
+    void rehearse() {
+      int mine = ++rehearsals;
+      writer.rehearse(
+          changes.getFirst().with(sheet.values()),
+          rehearsal -> {
+            if (mine == rehearsals) {
+              show(rehearsal);
+            }
+          });
+    }
+
+    private void show(Change.Rehearsal rehearsal) {
+      if (rehearsal.basis().isPresent()) {
+        basis = rehearsal.basis();
+      }
+      if (rehearsal.outcome() instanceof Outcome.Rehearsed(_, _, Preview.Change(var diff, _, _))) {
+        Optional<Shown> now = Optional.of(new Shown(diff, rehearsal.asks()));
+        if (!now.equals(shown)) {
+          sheet.showLines(diff, rehearsal.asks());
+        }
+        shown = now;
+      } else {
+        sheet.showNoLines(messages.text("requires.no-lines"));
+        shown = Optional.empty();
+      }
+    }
   }
 }

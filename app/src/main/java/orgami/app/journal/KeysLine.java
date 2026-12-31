@@ -23,7 +23,8 @@ final class KeysLine extends HBox {
   /** What the line was last fitted to. */
   private record Fitted(double width, List<String> texts, Font font) {}
 
-  private final List<Key> keys;
+  private final List<Key> all;
+  private List<Key> keys;
   private final Label end;
   private Fitted fitted;
 
@@ -31,7 +32,8 @@ final class KeysLine extends HBox {
    * @param keys in the order in which their words go
    */
   KeysLine(List<Key> keys, Label end) {
-    this.keys = List.copyOf(keys);
+    this.all = List.copyOf(keys);
+    this.keys = all;
     this.end = end;
     getStyleClass().add("found-keys");
     for (Key key : keys) {
@@ -49,6 +51,20 @@ final class KeysLine extends HBox {
     HBox.setHgrow(end, Priority.ALWAYS);
     getChildren().add(end);
     setMinWidth(0);
+  }
+
+  /** Leaves a key out, which does nothing now, or names it again. */
+  void setInUse(Key key, boolean value) {
+    if (keys.contains(key) != value) {
+      keys = all.stream().filter(one -> one.equals(key) ? value : keys.contains(one)).toList();
+      Stream.concat(key.caps().stream(), Stream.of(key.word()))
+          .forEach(part -> {
+            part.setVisible(value);
+            part.setManaged(value);
+          });
+      fitted = null;
+      requestLayout();
+    }
   }
 
   @Override

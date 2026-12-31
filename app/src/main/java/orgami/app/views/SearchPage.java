@@ -29,8 +29,11 @@ import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
+import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.preferences.ViewPreferences.GroupBy;
 import orgami.engine.preferences.ViewPreferences.NamedGroup;
+import orgami.engine.preferences.ViewPreferences.PropertyGroup;
 import orgami.engine.query.ParsedQuery;
 import orgami.engine.query.QueryError;
 import orgami.engine.query.QueryParser;
@@ -70,7 +73,7 @@ public final class SearchPage {
   /** The last valid query with what it was asked of; null before there is one. */
   private Asked asked;
 
-  private NamedGroup group = NamedGroup.NONE;
+  private GroupBy group = NamedGroup.NONE;
 
   /** Whether the results get the focus as soon as they are there. */
   private boolean focusWanted;
@@ -106,11 +109,7 @@ public final class SearchPage {
             NamedGroup.TAG,
             NamedGroup.PARENT,
             NamedGroup.FILE)) {
-      RadioMenuItem item = new RadioMenuItem(messages.text("search.group." + choice.word()));
-      item.setToggleGroup(groups);
-      item.setUserData(choice);
-      item.setOnAction(_ -> groupBy(choice));
-      grouping.getItems().add(item);
+      grouping.getItems().add(choice(name(choice), choice));
     }
     grouping.setMinWidth(Region.USE_PREF_SIZE);
     Button save = button("search.save", this::startSaving);
@@ -163,7 +162,7 @@ public final class SearchPage {
             focusList();
           }
         });
-    start();
+    start(SearchPreferences.DEFAULTS);
   }
 
   public Node node() {
@@ -198,12 +197,12 @@ public final class SearchPage {
   }
 
   /** Starts a search that has nothing in common with the last one. */
-  public void start() {
+  public void start(SearchPreferences preferences) {
     cancel();
     results.clear();
     asked = null;
     savable.set(false);
-    group = NamedGroup.NONE;
+    group = preferences.groupBy();
     showGroup();
     stale(false);
     help.setVisible(false);
@@ -291,7 +290,7 @@ public final class SearchPage {
   // --- The line above the results --------------------------------------------
 
   /** Groups the results; the selection stays. */
-  public void groupBy(NamedGroup choice) {
+  public void groupBy(GroupBy choice) {
     group = choice;
     showGroup();
     if (asked != null) {
@@ -300,9 +299,30 @@ public final class SearchPage {
   }
 
   private void showGroup() {
-    groups.getToggles().forEach(item -> item.setSelected(item.getUserData() == group));
-    grouping.setText(messages.text("search.group", messages.text("search.group." + group.word())));
+    if (group instanceof PropertyGroup(String key)
+        && groups.getToggles().stream().noneMatch(item -> group.equals(item.getUserData()))) {
+      // Only the preferences give one, and it can be chosen again.
+      grouping.getItems().add(choice(key, group));
+    }
+    groups.getToggles().forEach(item -> item.setSelected(group.equals(item.getUserData())));
+    grouping.setText(messages.text("search.group", name(group)));
     grouping.setAccessibleText(grouping.getText());
+  }
+
+  private String name(GroupBy choice) {
+    return switch (choice) {
+      case NamedGroup named -> messages.text("search.group." + named.word());
+      case PropertyGroup(String key) -> key;
+    };
+  }
+
+  private RadioMenuItem choice(String text, GroupBy choice) {
+    RadioMenuItem item = new RadioMenuItem(text);
+    item.setMnemonicParsing(false);
+    item.setToggleGroup(groups);
+    item.setUserData(choice);
+    item.setOnAction(_ -> groupBy(choice));
+    return item;
   }
 
   private void stale(boolean value) {

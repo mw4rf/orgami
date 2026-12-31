@@ -1,7 +1,6 @@
 package orgami.app.views.preferences;
 
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -64,15 +63,15 @@ class PreferencesAccessibilityTest {
                   () -> Place.TRAY,
                   OperatingSystem.WINDOWS));
       HeadlessFx.run(window::show);
-      HeadlessFx.show(window.stage(), 860, 900);
+      HeadlessFx.show(window.stage(), PreferencesWindow.WIDTH, 900);
       Scene scene = HeadlessFx.call(window.stage()::getScene);
       if (large) {
         HeadlessFx.waitUntil(
             "larger text", () -> scene.getRoot().getStyle().contains("-fx-font-size: 16.90px"));
       }
-      for (Panes pane : Panes.values()) {
-        String name = "preferences " + pane.name().toLowerCase(Locale.ROOT);
-        HeadlessFx.run(() -> window.select(pane));
+      for (Page page : Catalog.pages()) {
+        String name = "preferences " + page.id();
+        HeadlessFx.run(() -> window.select(page));
         HeadlessFx.awaitLayout(scene);
         if (large) {
           HeadlessFx.run(() -> audit.readSizes(name, scene.getRoot()));

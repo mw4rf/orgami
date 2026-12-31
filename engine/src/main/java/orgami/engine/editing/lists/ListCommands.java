@@ -10,6 +10,7 @@ import orgami.engine.operations.DisplayWidth;
 import orgami.engine.operations.ListReading;
 import orgami.engine.operations.Refusal;
 import orgami.engine.operations.ToggleCheckbox;
+import orgami.engine.preferences.EditorPreferences.EmptyItem;
 import orgami.engine.preferences.FormatPreferences;
 import orgami.orgcore.parser.OrgParser;
 import orgami.orgcore.text.SourceText;
@@ -33,8 +34,9 @@ public final class ListCommands {
 
   /**
    * What the key Enter does in a list: a new item as {@link #insertItem} makes it, with a box if
-   * the item has one. In an item without text, on a blank line and in a table there is nothing to
-   * do; Emacs never ends a list by itself (oracle {@code edit-list-return-empty}).
+   * the item has one. On a blank line and in a table there is nothing to do, nor in an item without
+   * text unless {@code editor.enter_on_empty_item} says so: Emacs never ends a list by itself
+   * (oracle {@code edit-list-return-empty}).
    */
   public static ListResult continueList(ListInput input) {
     WorkingText text = new WorkingText(input.text(), input.caret());
@@ -50,9 +52,69 @@ public final class ListCommands {
     ItemLine item = ItemLine.of(line);
     boolean empty = item.end() == line.length() && item.termStart() < 0;
     if (empty && text.lineStart(text.caret()) == start.getAsInt()) {
-      return new ListResult.NothingToDo();
+      return input.preferences().editor().enterOnEmptyItem() == EmptyItem.END_LIST
+          ? leaveEmptyItem(input, text, document, start.getAsInt())
+          : new ListResult.NothingToDo();
     }
     return insertItem(input, text, document, start, item.box() != ItemLine.NO_BOX);
+  }
+
+  /**
+   * Puts an item with nothing in it one level out, or takes it away at the first one; the numbers
+   * of the items after it follow. With text or items under it there is nothing to do.
+   */
+  private static ListResult leaveEmptyItem(
+      ListInput input, WorkingText text, Document document, int start) {
+    Optional<ListReading> reading = ListReading.of(document, start);
+    if (reading.isPresent()) {
+      ItemList list = new ItemList(text, reading.get(), 0);
+      int item = list.itemAt(start);
+      if (!text.text(text.lineEnd(start), list.end(item)).isBlank()) {
+        return new ListResult.NothingToDo();
+      }
+      if (list.parents()[item] >= 0) {
+        text.moveCaret(text.lineEnd(start));
+        return outdentItemTree(
+            new ListInput(input.text(), text.finalCaret(), input.settings(), input.preferences()));
+      }
+    }
+    return change(
+        input, text, document, reading, start, list -> removeEmptyItem(input, text, list, start));
+  }
+
+  private static Optional<ListRefusal> removeEmptyItem(
+      ListInput input, WorkingText text, ItemList list, int start) {
+    int item = list.itemAt(start);
+    boolean box = ItemLine.of(text.line(start)).box() != ItemLine.NO_BOX;
+    String indentation = indentationAround(text, list.start(0));
+    int later = item + 1 < list.size() ? text.length() - list.start(item + 1) : -1;
+    text.delete(start, text.lineEnd(start));
+    text.insert(start, indentation);
+    text.moveCaret(start + indentation.length());
+    if (later >= 0) {
+      int first = item > 0 ? list.start(0) : text.length() - later;
+      Optional<ListReading> rest = ListReading.of(parse(input, text.text()), first);
+      if (rest.isEmpty()) {
+        return Optional.of(new ByOperation(Refusal.UNUSUAL_LIST));
+      }
+      ItemList others =
+          new ItemList(text, rest.get(), input.preferences().format().listIndentOffset());
+      if (!others.write(others.parents())) {
+        return Optional.of(ByCommand.CHILDREN_MISPLACED);
+      }
+    }
+    return box ? Cookies.update(input, text) : Optional.empty();
+  }
+
+  /** The indentation of the text that a list is in: that of the line above it, or else its own. */
+  private static String indentationAround(WorkingText text, int list) {
+    int above = text.lineStart(text.skipBlanksBackward(list));
+    boolean inText =
+        above < list
+            && text.charAt(above) != '*'
+            && text.indentation(above) <= text.indentation(list);
+    int line = inText ? above : list;
+    return text.text(line, text.blanksEnd(line));
   }
 
   /**

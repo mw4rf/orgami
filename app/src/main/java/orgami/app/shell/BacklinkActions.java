@@ -18,6 +18,7 @@ import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.links.Backlinks;
+import orgami.engine.preferences.LinkPreferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -75,6 +76,7 @@ final class BacklinkActions {
   /** The state that the links are of. */
   private WorkspaceContent content;
 
+  private LinkPreferences preferences = LinkPreferences.DEFAULTS;
   private Backlinks backlinks = Backlinks.EMPTY;
 
   /**
@@ -133,10 +135,15 @@ final class BacklinkActions {
     list();
   }
 
-  /** Follows the files. */
-  void follow(WorkspaceContent now) {
+  /** Follows the files, and what the preferences say of the lists. */
+  void follow(WorkspaceContent now, LinkPreferences wanted) {
+    boolean others = !wanted.equals(preferences);
+    preferences = wanted;
     List<Path> notes = links.noteFolders(now);
     if (now.index() == sought && notes.equals(soughtNotes)) {
+      if (others) {
+        list();
+      }
       return;
     }
     sought = now.index();
@@ -187,16 +194,19 @@ final class BacklinkActions {
     Subject asked = subject.get();
     WorkspaceContent state = content;
     Backlinks known = backlinks;
+    LinkPreferences wanted = preferences;
     PlaceNames named = names.apply(state);
     listing.submit(
-        () -> listed(asked, state, named, known),
+        () -> listed(asked, state, named, known, wanted.shown()),
         found -> {
-          if (!isSame(shown.flatMap(Listed::target), found.target())) {
+          if (!wanted.mentions() || !isSame(shown.flatMap(Listed::target), found.target())) {
             mentions = Mentioned.NONE;
           }
           shown = Optional.of(found);
           display();
-          found.target().ifPresent(target -> search(target, state));
+          if (wanted.mentions()) {
+            found.target().ifPresent(target -> search(target, state, wanted.mentionsShown()));
+          }
         },
         failure -> LOG.error("The links could not be listed: {0}", LogValue.type(failure)));
   }
@@ -214,11 +224,11 @@ final class BacklinkActions {
   }
 
   /** Looks for the mentions once the links are in sight: every file is read for them. */
-  private void search(Mentioned.Target target, WorkspaceContent state) {
+  private void search(Mentioned.Target target, WorkspaceContent state, int limit) {
     long search = searches;
     PlaceNames named = names.apply(state);
     searching.submit(
-        () -> Mentioned.of(target, state, named, () -> search != searches),
+        () -> Mentioned.of(target, state, named, limit, () -> search != searches),
         found -> {
           mentions = found;
           display();
@@ -243,7 +253,7 @@ final class BacklinkActions {
   }
 
   private static Listed listed(
-      Subject subject, WorkspaceContent content, PlaceNames names, Backlinks backlinks) {
+      Subject subject, WorkspaceContent content, PlaceNames names, Backlinks backlinks, int limit) {
     return switch (subject) {
       case OfEntry(EntryInfo entry) -> {
         Optional<EntryInfo> now =
@@ -253,7 +263,7 @@ final class BacklinkActions {
         yield new Listed(
             subject,
             Optional.empty(),
-            now.map(one -> LinkedFrom.of(backlinks.to(one), content, names))
+            now.map(one -> LinkedFrom.of(backlinks.to(one), content, names, limit))
                 .orElse(LinkedFrom.NONE),
             now.map(one -> new Mentioned.Target(one.file().path(), now)));
       }
@@ -261,7 +271,7 @@ final class BacklinkActions {
           new Listed(
               subject,
               Optional.of(PlaceNames.name(file, Optional.empty(), content)),
-              LinkedFrom.of(backlinks.to(file), content, names),
+              LinkedFrom.of(backlinks.to(file), content, names, limit),
               Optional.of(new Mentioned.Target(file, Optional.empty())));
     };
   }

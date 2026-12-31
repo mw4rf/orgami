@@ -4,7 +4,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import orgami.app.command.Command;
 
-/** A button for a command of the main window that belongs to what a pane is about. */
+/** A button for a command of the main window that belongs to what a page is about. */
 final class CommandSection implements Section {
   private final Button button;
 

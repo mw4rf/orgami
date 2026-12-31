@@ -31,6 +31,14 @@ import orgami.engine.query.TagGroups;
  * that ends before the day it starts gives nothing, unless it is planned: its first date then
  * counts.
  *
+ * <p>{@code ical.dates} leaves some kinds of dates out. A line of the diary is a kind of its own;
+ * an expression in a timestamp is what the timestamp is. The numbers in {@code UID} count what is
+ * left out too, so that an event keeps its own whatever the others.
+ *
+ * <p><b>Titles and categories.</b> {@code ical.scheduled_prefix} and {@code ical.deadline_prefix}
+ * come before the title, and {@code ical.categories} says what the categories are, each once and in
+ * the order of the preferences, as {@code org-icalendar-categories} does.
+ *
  * <p><b>Times</b> are floating: no time zone, as in Org. Hours of 24 and more are in the next day.
  * A date without time is a whole day, even if the title has a time. A time without end lasts {@code
  * agenda.default_event_minutes}, as in the views of the application, but a deadline is an instant
@@ -42,23 +50,23 @@ import orgami.engine.query.TagGroups;
  * the next month and a rule skips. A repeater of hours is on each of its days once, as in the
  * agenda. The other repeaters, {@code ++} and {@code .+} among them since their next date depends
  * on when the entry is done, become one event per date: the first date, then the repeats up to
- * {@value #HORIZON_DAYS} days after today, from today for a planned date, and from {@value
- * #HORIZON_DAYS} days before today for another one. A planned date of a done entry does not repeat,
- * and neither does a range outside the planning line. A plain timestamp repeats only if its
- * repeater is the last thing in it.
+ * {@code ical.horizon_days} days after today, from today for a planned date, and from as many days
+ * before today for another one. A planned date of a done entry does not repeat, and neither does a
+ * range outside the planning line. A plain timestamp repeats only if its repeater is the last thing
+ * in it.
  *
  * <p><b>Dates of the diary.</b> The expressions that orgami reads, in a timestamp or on a line
  * {@code %%(…)}, are on the days of the agenda, with its text for a line. As in the export of Org
  * they are a rule where one exists; it is written only when it has exactly these days ({@link
  * DiaryRepeat}) and each day has the same text. The others are one event for each day from today up
- * to {@value #HORIZON_DAYS} days after it, as for the repeats. That is no behaviour of Org: it
+ * to {@code ical.horizon_days} days after it, as for the repeats. That is no behaviour of Org: it
  * looks for the days of {@code org-anniversary} and {@code org-class} over 14 days, and its export
  * fails if there is one (oracle {@code agenda/diary-forms.org.ical}). The expressions that are not
  * read are counted.
  *
  * <p><b>Holidays</b> of the preferences belong to no file. They are there if {@code
- * ical.include_holidays} asks for them, on each of their days from today up to {@value
- * #HORIZON_DAYS} days after it, whatever {@code ical.include} says.
+ * ical.include_holidays} asks for them, on each of their days from today up to {@code
+ * ical.horizon_days} days after it, whatever {@code ical.include} says.
  *
  * <p><b>{@code UID}</b>: {@code SC-}, {@code DL-} or {@code TS}<i>n</i>{@code -} for the <i>n</i>th
  * active timestamp of the entry, or {@code DS}<i>n</i>{@code -} for its <i>n</i>th line of the
@@ -66,12 +74,16 @@ import orgami.engine.query.TagGroups;
  * {@link EntryIdentities} gives for the entry, then {@code @orgami}. A repeat that is an event of
  * its own has its date before the hyphen.
  *
- * <p>There is no alarm: warning periods and delays are not exported.
+ * <p><b>Alarms.</b> With {@code ical.alarm_minutes} each event with a time has one alarm so many
+ * minutes before its start, which shows its title, as {@code org-icalendar-alarm-time} gives; one
+ * of a whole day has none, as in Org. Org writes {@code -P0DT0H15M0S} where this writes the same
+ * length as {@code -PT15M}. The property {@code APPT_WARNTIME} of an entry, warning periods and
+ * delays are not exported.
+ *
+ * <p><b>Descriptions.</b> With {@code ical.description} each event has the text of its entry, as
+ * {@code org-icalendar-include-body} gives, whole, as Org has it by default: see {@link EntryText}.
  */
 public sealed interface CalendarExport {
-  /** How far the repeats that have no exact rule are written out, in days from today. */
-  int HORIZON_DAYS = 366;
-
   /**
    * The start of every calendar that orgami writes, by which it knows its own files. Changing it
    * makes orgami refuse to replace the files it wrote before.
@@ -124,7 +136,7 @@ public sealed interface CalendarExport {
         QueryMatcher matcher =
             new QueryMatcher(query, preferences, TagGroups.of(files, preferences), today);
         EntryIdentities identities = new EntryIdentities(files, roots);
-        EntryEvents dates = new EntryEvents(preferences.agenda(), today);
+        EntryEvents dates = new EntryEvents(preferences, today);
         List<EntryEvents.Event> events = new ArrayList<>();
         for (FileOutline file : files) {
           for (EntryInfo entry : file.entries()) {
@@ -137,14 +149,16 @@ public sealed interface CalendarExport {
             preferences.ical().includeHolidays()
                 ? preferences.agenda().holidays().stream()
                     .flatMap(holiday ->
-                        holiday.between(today, today.plusDays(HORIZON_DAYS)).stream()
+                        holiday
+                            .between(today, today.plusDays(preferences.ical().horizonDays()))
+                            .stream()
                             .map(day -> new HolidayEvent(holiday.name(), day)))
                     .distinct()
                     .sorted(Comparator.comparing(HolidayEvent::day))
                     .toList()
                 : List.of();
         yield new Calendar(
-            CalendarText.of(events, holidays, identities, now),
+            CalendarText.of(events, holidays, identities, preferences.ical(), now),
             events.size() + holidays.size(),
             dates.unevaluated());
       }

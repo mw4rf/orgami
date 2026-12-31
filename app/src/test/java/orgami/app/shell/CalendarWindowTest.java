@@ -2044,6 +2044,22 @@ class CalendarWindowTest {
     HeadlessFx.awaitLayout(scene);
   }
 
+  /** {@code notes.daily.preview_lines}, also when it changes now. */
+  @Test
+  void theNoteHasAsManyLinesAsThePreferencesSay() {
+    files.write("journal/2024-02-29.org", "#+title: x\n1\n\n2\n3\n4\n5\n6\n");
+    open("* Walk\n<2024-02-29 Thu 10:00-12:00>\n", "");
+    run(CommandId.SHOW_WEEK);
+    awaitCalendar("Week 9, February 2024");
+    awaitNote("Note of Thursday 29 February 2024 | 1 2 3 4 | Open");
+    settings("notes.daily.preview_lines = 1");
+    session.refresh();
+    awaitNote("Note of Thursday 29 February 2024 | 1 | Open");
+    settings("notes.daily.preview_lines = 5");
+    session.refresh();
+    awaitNote("Note of Thursday 29 February 2024 | 1 2 3 4 5 | Open");
+  }
+
   @ParameterizedTest
   @EnumSource(
       value = Kind.class,

@@ -27,6 +27,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,9 +38,7 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
-import orgami.engine.preferences.InterfacePreferences.Language;
-import orgami.engine.preferences.SidebarPreferences;
-import orgami.engine.preferences.StripPreferences;
+import orgami.engine.preferences.PreferencesReader;
 
 @ExtendWith(HeadlessFx.class)
 class ThemeTest {
@@ -329,19 +329,12 @@ class ThemeTest {
     HeadlessFx.run(() -> {
       Theme.apply(
           scene,
-          new InterfacePreferences(
-              InterfacePreferences.Theme.DARK,
-              Optional.of(own.toString()),
-              Language.SYSTEM,
-              Density.COMPACT,
-              "",
-              InterfacePreferences.Layout.PANES,
-              2,
-              true,
-              true,
-              Optional.empty(),
-              SidebarPreferences.DEFAULTS,
-              StripPreferences.DEFAULTS));
+          InterfacePreferences.DEFAULTS
+              .with(InterfacePreferences.Theme.DARK)
+              .withUserStylesheet(Optional.of(own.toString()))
+              .with(Density.COMPACT)
+              .with(InterfacePreferences.Layout.PANES)
+              .withFontScale(2));
       scene.getRoot().applyCss();
     });
 
@@ -386,5 +379,103 @@ class ThemeTest {
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  // --- Fonts -----------------------------------------------------------------
+
+  private static InterfacePreferences fonts(String keys) {
+    return new PreferencesReader().read(keys).preferences().ui();
+  }
+
+  /** Returns a text with a class, inside of others that the stylesheets ask for. */
+  private static Label label(String... classes) {
+    Label label = new Label("text");
+    label.getStyleClass().addAll(classes);
+    return label;
+  }
+
+  /** With the families that JavaFX has everywhere. */
+  @Test
+  void theFaceOfTheWindowIsTheOneAskedFor() {
+    HeadlessFx.run(() -> {
+      Label label = new Label("text");
+      Scene scene = new Scene(new StackPane(label));
+      show(scene, "ui.fonts.interface = \"SansSerif\"");
+      assertEquals("SansSerif", label.getFont().getFamily());
+      assertEquals(Theme.FONT_SIZE, label.getFont().getSize(), 0.01);
+      show(scene, "ui.fonts.interface = \"serif\"\nui.layout = \"panes\"");
+      assertEquals(Theme.SERIF_SIZE, label.getFont().getSize(), 0.01);
+      show(scene, "ui.fonts.interface = \"system\"");
+      assertEquals("System", label.getFont().getFamily());
+      assertEquals(Theme.FONT_SIZE, label.getFont().getSize(), 0.01);
+      // The case of the name does not matter.
+      show(scene, "ui.fonts.interface = \"monospaced\"");
+      assertEquals("Monospaced", label.getFont().getFamily());
+      show(scene, "ui.fonts.interface = \"No such font\"\nui.layout = \"panes\"");
+      assertEquals("System", label.getFont().getFamily());
+      // The stylesheet of the user has the last word.
+      InterfacePreferences wide = Typeface.WIDE.in(fonts("ui.fonts.interface = \"SansSerif\""));
+      Theme.apply(scene, wide);
+      assertTrue(scene.getStylesheets().getLast().endsWith("wide-font.css"));
+    });
+  }
+
+  @Test
+  void theFaceOfCodeIsTheOneAskedForAndThatOfTheEditorIsItsOwn() {
+    HeadlessFx.run(() -> {
+      Label code = label("source-text");
+      Label message = label("sync-message");
+      Label table = label("page-fixed");
+      Label text = label();
+      Scene scene = new Scene(new StackPane(code, message, table, text));
+      show(scene, "ui.fonts.monospace = \"Serif\"\nui.fonts.interface = \"SansSerif\"");
+      for (Label one : List.of(code, message, table)) {
+        assertEquals("Serif", one.getFont().getFamily(), one.getStyleClass().toString());
+      }
+      assertEquals("SansSerif", text.getFont().getFamily());
+      show(scene, "ui.fonts.editor = \"Serif\"\nui.fonts.interface = \"SansSerif\"");
+      assertTrue(!code.getFont().getFamily().equals("Serif"));
+      show(scene, "ui.fonts.monospace = \"No such font\"");
+      String builtIn = code.getFont().getFamily();
+      show(scene, "");
+      assertEquals(builtIn, code.getFont().getFamily());
+    });
+  }
+
+  /** The rules for code are those of the stylesheets: none of them is forgotten. */
+  @Test
+  void everyMonospacedFaceOfTheStylesheetsCanBeChanged() {
+    String css = stylesheet(Theme.MACOS_PATH).replaceAll("(?s)/\\*.*?\\*/", "");
+    List<String> named =
+        Pattern.compile("([^{}]+)\\{[^}]*\"Menlo\"[^}]*}")
+            .matcher(css)
+            .results()
+            .flatMap(rule -> Stream.of(rule.group(1).split(",")))
+            .map(String::strip)
+            .filter(selector -> !selector.equals(".org-editor:fixed-width"))
+            .sorted()
+            .toList();
+    assertEquals(Theme.MONOSPACED.stream().sorted().toList(), named);
+  }
+
+  @Test
+  void theLinesOfAPageAreAsFarAsAskedFor() {
+    HeadlessFx.run(() -> {
+      TextFlow flow = new TextFlow(new Text("text"));
+      flow.getStyleClass().add("page-flow");
+      Scene scene = new Scene(new StackPane(flow));
+      show(scene, "ui.fonts.interface = \"system\"");
+      double standard = flow.getLineSpacing();
+      assertEquals(0.25 * Theme.FONT_SIZE, standard, 0.06);
+      show(scene, "ui.fonts.interface = \"system\"\nui.fonts.page_line_spacing = 1");
+      assertEquals(Theme.FONT_SIZE, flow.getLineSpacing(), 0.01);
+      show(scene, "ui.fonts.interface = \"system\"\nui.fonts.page_line_spacing = 0");
+      assertEquals(0, flow.getLineSpacing(), 0.01);
+    });
+  }
+
+  private static void show(Scene scene, String keys) {
+    Theme.apply(scene, fonts(keys));
+    scene.getRoot().applyCss();
   }
 }

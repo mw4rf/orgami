@@ -149,7 +149,7 @@ class YearRequestTest {
     LocalDate midsummer = LocalDate.of(2026, 6, 24);
     assertEquals(1, model.count(midsummer));
     assertEquals(List.of("Midsummer", "Again"), model.holidays(midsummer));
-    assertEquals(YearModel.density(3), model.density(midsummer));
+    assertEquals(model.density(3), model.density(midsummer));
     assertEquals(List.of(), model.holidays(LocalDate.of(2026, 7, 9)));
     assertIsTheAgenda(model, file, preferences);
     // As in the other calendars, a filter leaves the holidays.
@@ -194,7 +194,7 @@ class YearRequestTest {
   @ParameterizedTest
   @CsvSource({"0, 0", "1, 1", "2, 2", "3, 2", "4, 3", "6, 3", "7, 4", "500, 4"})
   void theDensityHasAFewSteps(int count, int density) {
-    assertEquals(density, YearModel.density(count));
+    assertEquals(density, YearModel.EMPTY.density(count));
   }
 
   /** Durations are printed for the report. */

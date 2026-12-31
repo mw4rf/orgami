@@ -66,6 +66,8 @@ import orgami.engine.operations.Refusal;
 import orgami.engine.operations.Repetition;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.operations.ToggleCheckbox.Change;
+import orgami.engine.preferences.EditorPreferences;
+import orgami.engine.preferences.EditorPreferences.TabWrites;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
@@ -189,6 +191,11 @@ public final class OrgEditor {
     control.setClickTaker(this::clicked);
     control.setSignTaker(this::signClicked);
     control.setCommandClickTaker(point -> mode.linkAt(point).map(this::follow).isPresent());
+    control.setOnClicked(point -> {
+      if (preferences.editor().clickFollowsLink()) {
+        linkAround(point).ifPresent(this::follow);
+      }
+    });
     control.setPasteAs(this::pasted);
 
     control
@@ -559,7 +566,18 @@ public final class OrgEditor {
   public void follow(SessionState state) {
     if (!preferences.equals(state.preferences())) {
       preferences = state.preferences();
-      layer.use(preferences.editor().keymap());
+      EditorPreferences editor = preferences.editor();
+      layer.follow(editor);
+      control.wrappingProperty().set(editor.wrap());
+      control.setCaretBlinks(editor.caretBlink());
+      control.setTabWritesSpaces(editor.tabWrites() == TabWrites.SPACES);
+      control.setTextWidth(editor.textWidth());
+      control.setPageTextWidth(preferences.ui().page().textWidth());
+      control.setLineNumbers(editor.lineNumbers());
+      control.setHighlightsCurrentLine(editor.highlightCurrentLine());
+      control.setPairs(editor.autoPair());
+      mode.setKeepsLineBreaks(preferences.ui().page().keepLineBreaks());
+      mode.setPreferences(editor);
       mode.setSettings(this::settings);
     }
     dayNotes =
@@ -570,6 +588,8 @@ public final class OrgEditor {
       return;
     }
     images.follow(passage, state.content().roots(), preferences);
+    control.setLinesBefore(passage.linesBefore());
+    nameRefusal();
     FileSnapshot file = state.content().files().get(passage.path());
     // The file of a missing note may be there with other ones.
     boolean mayWrite = file == null ? missing != null : file.readOnlyReasons().isEmpty();
@@ -705,6 +725,11 @@ public final class OrgEditor {
     }
 
     @Override
+    public boolean followLinkByReturn() {
+      return OrgEditor.this.followLinkByReturn();
+    }
+
+    @Override
     public void insertLink() {
       OrgEditor.this.insertLink();
     }
@@ -819,6 +844,32 @@ public final class OrgEditor {
     }
     mode.linkAt(control.selection().caret())
         .ifPresentOrElse(this::follow, () -> layer.tell(messages.text("editor.link.none")));
+  }
+
+  /**
+   * What Enter does with {@code editor.return_follows_link}. As in Org, a row of a table goes
+   * before, and at the end of the link Enter begins a line.
+   */
+  private boolean followLinkByReturn() {
+    Selection selection = control.selection();
+    if (!preferences.editor().returnFollowsLink()
+        || passage == null
+        || !selection.isEmpty()
+        || mode.isInTable(selection.caret())) {
+      return false;
+    }
+    return mode.linkAt(selection.caret())
+        .filter(link -> selection.caret().compareTo(link.end()) < 0)
+        .map(this::follow)
+        .isPresent();
+  }
+
+  /** The link that has text on both sides of a place, so not one that a click is only next to. */
+  private Optional<LinkText> linkAround(TextPoint point) {
+    return passage == null
+        ? Optional.empty()
+        : mode.linkAt(point)
+            .filter(link -> link.start().compareTo(point) < 0 && point.compareTo(link.end()) < 0);
   }
 
   private boolean follow(LinkText link) {
@@ -984,6 +1035,9 @@ public final class OrgEditor {
    * link with these words, if Org would read it as one there.
    */
   private String pasted(String text) {
+    if (!preferences.editor().pasteAddressAsLink()) {
+      return text;
+    }
     Selection selection = control.selection();
     String words = selected(selection);
     Optional<String> address = WebAddress.alone(text);
@@ -1011,12 +1065,18 @@ public final class OrgEditor {
     }
     Matcher item = BOX.matcher(control.document().line(line));
     if (item.lookingAt()) {
-      clicked(new TextPoint(line, item.start(1) + 1));
+      // Drawn as on the page to read, it does what it does there, whatever the preferences say.
+      toggleBox(new TextPoint(line, item.start(1) + 1));
     }
   }
 
-  /** Checks or unchecks the box that is clicked; the caret stays where it is in the text. */
+  /** Checks or unchecks the box that is clicked, unless the preferences want the caret there. */
   private boolean clicked(TextPoint point) {
+    return preferences.editor().clickChecksBoxes() && toggleBox(point);
+  }
+
+  /** Checks or unchecks a box; the caret stays where it is in the text. */
+  private boolean toggleBox(TextPoint point) {
     Matcher item = BOX.matcher(control.document().line(point.line()));
     if (!item.lookingAt()
         || point.column() <= item.start(1)
@@ -1179,6 +1239,7 @@ public final class OrgEditor {
   public void rebase(Passage now) {
     passage = now;
     images.follow(passage);
+    control.setLinesBefore(passage.linesBefore());
     mode.setSettings(this::settings);
     // What is typed from now on is undone without what the file has.
     control.document().seal();
@@ -1382,7 +1443,8 @@ public final class OrgEditor {
   private void nameRefusal() {
     if (refused != null) {
       int line = control.document().pointOf(refused).line();
-      notice.setHeading(messages.text("note-editor.refused.title", messages.whole(line + 1L)));
+      notice.setHeading(
+          messages.text("note-editor.refused.title", messages.whole(control.numberOf(line))));
     }
   }
 

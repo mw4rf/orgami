@@ -4,6 +4,7 @@ import static java.util.Comparator.comparingDouble;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -14,30 +15,37 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
+import orgami.engine.preferences.DatePreferences;
 import orgami.orgcore.timestamp.ClockTime;
 
 /**
- * Says dates in the language of the interface, relative to a day. Immutable. It uses neither the
- * default locale nor {@code DateTimeFormatter}, whose French names are not in the runtime image.
+ * Says dates in the language of the interface, relative to a day, as the preferences ask for when
+ * it is made ({@link Messages#dates}). Immutable. It uses neither the default locale nor {@code
+ * DateTimeFormatter}, whose French names are not in the runtime image.
  */
 public final class DateWords {
-  /** Up to there, a past day is a number of days; before, its date says more. */
-  private static final int COUNTED_DAYS = 30;
-
   /** A date in figures, with a word after it. */
   private static final Pattern WRITTEN =
       Pattern.compile("(\\d{4})[-_./]?(\\d{2})[-_./]?(\\d{2})(?:\\s+(\\S+))?");
 
   private final Messages messages;
   private final LocalDate today;
+  private final DatePreferences asked;
 
   public DateWords(Messages messages, LocalDate today) {
     this.messages = messages;
     this.today = today;
+    this.asked = messages.dates();
   }
 
-  /** Returns a short text: today, tomorrow, a day of the coming week, 3 days ago, 16 Apr 2027. */
+  /**
+   * Returns a short text: today, tomorrow, a day of the coming week, 3 days ago, 16 Apr 2027. It is
+   * always the date if the preferences want no days named after today.
+   */
   public String relative(LocalDate day) {
+    if (!asked.relative()) {
+      return date(day);
+    }
     long days = ChronoUnit.DAYS.between(today, day);
     if (days == 0 || days == 1 || days == -1) {
       return messages.text(
@@ -46,7 +54,7 @@ public final class DateWords {
     if (days > 0 && days < 7) {
       return capital(messages.text("day." + day.getDayOfWeek().getValue()));
     }
-    if (days < 0 && days >= -COUNTED_DAYS) {
+    if (days < 0 && days >= -asked.pastDaysCounted()) {
       return messages.count("date.days-ago", -days);
     }
     return date(day);
@@ -54,13 +62,43 @@ public final class DateWords {
 
   /** Returns a day of the month, with its year if it is not the present one. */
   public String date(LocalDate day) {
-    return day.getYear() == today.getYear()
-        ? messages.text("date.short", day.getDayOfMonth(), shortMonth(day))
-        : messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));
+    return day.getYear() == today.getYear() ? dayAndMonth(day) : dayMonthAndYear(day);
+  }
+
+  /** Returns a day without its year, unless the preferences want dates that always have it. */
+  public String dayAndMonth(LocalDate day) {
+    return switch (asked.format()) {
+      case TEXT -> messages.text("date.short", day.getDayOfMonth(), shortMonth(day));
+      case ISO -> day.toString();
+      case NUMERIC ->
+          messages.text(
+              "date.numeric.short", twoDigits(day.getDayOfMonth()), twoDigits(day.getMonthValue()));
+    };
+  }
+
+  /** Returns a day with its year, without its name. */
+  public String dayMonthAndYear(LocalDate day) {
+    return switch (asked.format()) {
+      case TEXT -> inText(day);
+      case ISO -> day.toString();
+      case NUMERIC ->
+          messages.text(
+              "date.numeric",
+              twoDigits(day.getDayOfMonth()),
+              twoDigits(day.getMonthValue()),
+              year(day));
+    };
+  }
+
+  private String inText(LocalDate day) {
+    return messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));
   }
 
   /** Names the note of a day: with the month in full, and the year if it is not the present one. */
   public String journal(LocalDate day) {
+    if (asked.format() != DatePreferences.Format.TEXT) {
+      return messages.text("date.journal.figures", date(day));
+    }
     String month = messages.text("month." + day.getMonthValue());
     return day.getYear() == today.getYear()
         ? messages.text("date.journal", number(day), month)
@@ -71,15 +109,19 @@ public final class DateWords {
   public String title(LocalDate day) {
     String full = full(day);
     long days = ChronoUnit.DAYS.between(today, day);
-    return Math.abs(days) <= 1 ? messages.text("date.title", relative(day), full) : capital(full);
+    return asked.relative() && Math.abs(days) <= 1
+        ? messages.text("date.title", relative(day), full)
+        : capital(full);
   }
 
   /** Returns shorter forms of the title of a day, the longest first. All of them have its date. */
   public List<String> shorterTitles(LocalDate day) {
-    String date = messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));
+    return forms(day, full(day), dayMonthAndYear(day));
+  }
+
+  private List<String> forms(LocalDate day, String full, String date) {
     String name = messages.text("calendar.day." + day.getDayOfWeek().getValue());
-    return List.of(
-        capital(full(day)), capital(messages.text("calendar.day.heading", name, date)), date);
+    return List.of(capital(full), capital(messages.text("calendar.day.heading", name, date)), date);
   }
 
   /**
@@ -110,6 +152,15 @@ public final class DateWords {
 
   /** Returns the name and the date of a day. */
   public String full(LocalDate day) {
+    return asked.format() == DatePreferences.Format.TEXT
+        ? fullText(day)
+        : messages.text(
+            "date.full.figures",
+            messages.text("day." + day.getDayOfWeek().getValue()),
+            dayMonthAndYear(day));
+  }
+
+  private String fullText(LocalDate day) {
     return messages.text(
         "date.full",
         messages.text("day." + day.getDayOfWeek().getValue()),
@@ -120,11 +171,13 @@ public final class DateWords {
 
   /**
    * Whether a text is the date of a day and says nothing else: as Org writes it or as a file is
-   * named, with or without the name of the day, or in the words of the interface.
+   * named, with or without the name of the day, or in the words of the interface, whether or not
+   * the preferences want them.
    */
   public boolean isOnlyDate(String text, LocalDate day) {
     String said = text.strip().replaceAll("^[<\\[]|[>\\]]$", "").strip();
-    if (Stream.concat(Stream.of(full(day)), shorterTitles(day).stream())
+    if (Stream.of(shorterTitles(day), forms(day, fullText(day), inText(day)))
+        .flatMap(List::stream)
         .anyMatch(said::equalsIgnoreCase)) {
       return true;
     }
@@ -179,9 +232,26 @@ public final class DateWords {
         .orElseGet(() -> time(start));
   }
 
+  /** Returns a time of day to the second. */
+  public String exact(LocalTime time) {
+    return time(time.getHour(), twoDigits(time.getMinute()) + ":" + twoDigits(time.getSecond()));
+  }
+
   private String time(ClockTime time) {
-    String minute = Integer.toString(time.minute());
-    return messages.text("time.clock", time.hour(), time.minute() < 10 ? "0" + minute : minute);
+    return time(time.hour(), twoDigits(time.minute()));
+  }
+
+  private String time(int hour, String minute) {
+    // An hour after midnight is still one of the day before: 25:00 has no other name.
+    if (asked.clock() == DatePreferences.Clock.HOURS_24 || hour >= 24) {
+      return messages.text("time.clock", hour, minute);
+    }
+    return messages.text(
+        hour < 12 ? "time.clock.am" : "time.clock.pm", hour % 12 == 0 ? 12 : hour % 12, minute);
+  }
+
+  private static String twoDigits(int number) {
+    return number < 10 ? "0" + number : Integer.toString(number);
   }
 
   private String shortMonth(LocalDate day) {

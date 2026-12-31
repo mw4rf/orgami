@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import java.util.ArrayList;
 import java.util.List;
 import javafx.beans.property.StringProperty;
 import javafx.css.PseudoClass;
@@ -28,6 +29,8 @@ import orgami.app.controls.ThreePanes;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.theme.Icon;
+import orgami.engine.preferences.DatePreferences;
+import orgami.engine.preferences.InterfacePreferences.HeaderView;
 
 /**
  * The content of the title bar, or of the toolbar under it: navigation, title of the view, choice
@@ -68,6 +71,7 @@ final class WindowHeader extends HBox {
   private final List<Button> steps;
   private final Button sidebar;
   private final Button inspector;
+  private final Button capture;
   private final List<ToggleButton> viewButtons;
   private final TextField search = new SpokenField();
   private final HBox tools;
@@ -89,7 +93,13 @@ final class WindowHeader extends HBox {
   /** The width of the longest title of a day in the font of the title. */
   private double longestTitle;
 
-  private record Fitted(double width, String title, Font font, List<Node> choice, boolean ownRow) {}
+  private record Fitted(
+      double width,
+      String title,
+      Font font,
+      List<Node> choice,
+      boolean ownRow,
+      DatePreferences dates) {}
 
   WindowHeader(Commands commands, Messages messages) {
     this.commands = commands;
@@ -126,16 +136,10 @@ final class WindowHeader extends HBox {
         List.of(
             iconButton(CommandId.GO_BACK, Icon.BACK),
             iconButton(CommandId.GO_FORWARD, Icon.FORWARD));
+    capture = iconButton(CommandId.CAPTURE, Icon.ADD);
     getChildren()
         .addAll(
-            sidebar,
-            steps.getFirst(),
-            today,
-            steps.getLast(),
-            title,
-            tools,
-            iconButton(CommandId.CAPTURE, Icon.ADD),
-            inspector);
+            sidebar, steps.getFirst(), today, steps.getLast(), title, tools, capture, inspector);
     getChildren().stream()
         .filter(ButtonBase.class::isInstance)
         .forEach(button -> ((Region) button).setMinWidth(Region.USE_PREF_SIZE));
@@ -180,17 +184,36 @@ final class WindowHeader extends HBox {
     }
   }
 
-  /** Offers the views that a layout asks for, and has the search field where it wants it. */
-  void arrange(Arrangement arrangement) {
+  /** Returns the command that shows a view. */
+  static CommandId command(HeaderView view) {
+    return switch (view) {
+      case DAY -> CommandId.SHOW_DAY;
+      case WEEK -> CommandId.SHOW_WEEK;
+      case MONTH -> CommandId.SHOW_MONTH;
+      case YEAR -> CommandId.SHOW_YEAR;
+      case LIST -> CommandId.SHOW_LIST;
+      case DAY_NOTE -> CommandId.SHOW_DAY_NOTE;
+    };
+  }
+
+  /**
+   * Offers the views that a layout asks for, and has the search field where it wants it, and the
+   * buttons of the side panes at the side where these are.
+   *
+   * @param offered the views that the user wants among them
+   */
+  void arrange(Arrangement arrangement, List<HeaderView> offered) {
     views = arrangement.views();
     switcher
         .getChildren()
         .setAll(
-            views == Arrangement.Views.PERIODS
-                ? viewButtons.stream()
-                    .filter(button -> PERIODS.contains(button.getUserData()))
-                    .toList()
-                : viewButtons);
+            viewButtons.stream()
+                .filter(button ->
+                    views != Arrangement.Views.PERIODS || PERIODS.contains(button.getUserData()))
+                .filter(button ->
+                    offered.stream().anyMatch(view -> command(view) == button.getUserData()))
+                .toList());
+    arrangeSides(arrangement);
     onPage = arrangement.search() == Arrangement.SearchPlace.ON_PAGE;
     boolean wanted = arrangement.search() != Arrangement.SearchPlace.IN_ROW;
     if (wanted != ownRow) {
@@ -199,6 +222,29 @@ final class WindowHeader extends HBox {
     showSearchRow();
     today.setText(messages.text(ownRow ? "header.today.short" : "header.today"));
     requestLayout();
+  }
+
+  private void arrangeSides(Arrangement arrangement) {
+    boolean right = arrangement.sidebarEdge() == Arrangement.Edge.RIGHT;
+    // Side by side with the content, the inspector is on the other side; as a drawer it never is.
+    boolean swapped = right && arrangement.sides() == Arrangement.Sides.DOCKED;
+    sidebar.getGraphic().setScaleX(right ? -1 : 1);
+    inspector.getGraphic().setScaleX(swapped ? -1 : 1);
+    List<Node> parts = new ArrayList<>();
+    if (!right || swapped) {
+      parts.add(swapped ? inspector : sidebar);
+    }
+    parts.addAll(List.of(steps.getFirst(), today, steps.getLast(), title, tools, capture));
+    if (!swapped) {
+      parts.add(inspector);
+    }
+    if (right) {
+      parts.add(sidebar);
+    }
+    if (!getChildren().equals(parts)) {
+      // None of them leaves the window, so that the keyboard stays where it is.
+      parts.forEach(Node::toFront);
+    }
   }
 
   /** The same field in another place: it keeps its text, and the keyboard with what is selected. */
@@ -249,9 +295,12 @@ final class WindowHeader extends HBox {
             title.getText(),
             title.getFont(),
             switcher.getChildren().stream().filter(Node::isManaged).toList(),
-            ownRow);
+            ownRow,
+            messages.dates());
     if (!now.equals(fitted)) {
-      if (fitted == null || !now.font().equals(fitted.font())) {
+      if (fitted == null
+          || !now.font().equals(fitted.font())
+          || !now.dates().equals(fitted.dates())) {
         longestTitle =
             widthOf(DateWords.widestTitle(messages, text -> widthOf(text, now.font())), now.font());
       }
@@ -306,7 +355,8 @@ final class WindowHeader extends HBox {
         Math.max(
             whole, Math.ceil(longestTitle) + title.snappedLeftInset() + title.snappedRightInset());
     widthForViews = besideTitle + choice + wanted;
-    boolean shown = views != Arrangement.Views.NONE && widthForViews <= getWidth();
+    boolean any = switcher.getChildren().stream().anyMatch(Node::isManaged);
+    boolean shown = any && views != Arrangement.Views.NONE && widthForViews <= getWidth();
     show(List.of(switcher), shown);
     // With the choice, the room of the longest title, or the choice would move with the title.
     title.setMinWidth(shown ? wanted : Math.clamp(getWidth() - besideTitle, 0, whole));

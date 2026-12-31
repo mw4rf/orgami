@@ -1,14 +1,18 @@
 package orgami.app.calendar;
 
+import java.util.Optional;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.layout.Region;
+import orgami.app.calendar.layout.DayPart;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.theme.Tint;
+import orgami.engine.preferences.CalendarEntries.DoneLook;
 
 /**
  * An entry in a calendar: its keyword, time and title on the colour of its category. It shows one
@@ -20,7 +24,29 @@ import orgami.app.theme.Tint;
  * first, its text is in the middle of its height, and a deadline has a sign.
  */
 final class EntryChip extends Region {
+  /** Whether an entry goes on beyond one end of its chip, and why the chip ends there. */
+  enum Beyond {
+    NO,
+    /** The day begins or ends there. */
+    MIDNIGHT,
+    /** The hours that are shown begin or end there. */
+    HOURS;
+
+    private static Beyond of(boolean midnight, boolean hours) {
+      return midnight ? MIDNIGHT : hours ? HOURS : NO;
+    }
+
+    static Beyond before(DayPart<?> part, HourSpan hours) {
+      return of(part.continuesBefore(), hours.cutsStart(part));
+    }
+
+    static Beyond after(DayPart<?> part, HourSpan hours) {
+      return of(part.continuesAfter(), hours.cutsEnd(part));
+    }
+  }
+
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
+  private static final PseudoClass STRUCK = PseudoClass.getPseudoClass("struck");
   private static final PseudoClass BLOCKED = PseudoClass.getPseudoClass("blocked");
   private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
   private static final PseudoClass DEADLINE = PseudoClass.getPseudoClass("deadline");
@@ -92,8 +118,8 @@ final class EntryChip extends Region {
 
   private GridItem item;
   private DayArrangement.Place place;
-  private boolean before;
-  private boolean after;
+  private Beyond before = Beyond.NO;
+  private Beyond after = Beyond.NO;
   private boolean selected;
   private int index;
 
@@ -156,7 +182,7 @@ final class EntryChip extends Region {
 
   /** Whether {@link #show} would change nothing in sight. */
   boolean looksLike(
-      GridItem value, DayArrangement.Place where, boolean continuesBefore, boolean continuesAfter) {
+      GridItem value, DayArrangement.Place where, Beyond continuesBefore, Beyond continuesAfter) {
     return place == where
         && before == continuesBefore
         && after == continuesAfter
@@ -168,35 +194,42 @@ final class EntryChip extends Region {
     item = value;
   }
 
+  /** Shows an item whole. */
+  void show(GridItem value, DayArrangement.Place where) {
+    show(value, where, Beyond.NO, Beyond.NO);
+  }
+
   /**
    * Shows an item.
    *
-   * @param continuesBefore whether it began before the midnight at the top
-   * @param continuesAfter whether it goes on after the midnight at the bottom
+   * @param continuesBefore whether it began before what is at the top
+   * @param continuesAfter whether it goes on after what is at the bottom
    */
   void show(
-      GridItem value, DayArrangement.Place where, boolean continuesBefore, boolean continuesAfter) {
+      GridItem value, DayArrangement.Place where, Beyond continuesBefore, Beyond continuesAfter) {
     item = value;
     place = where;
     before = continuesBefore;
     after = continuesAfter;
     pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
-    pseudoClassStateChanged(DONE, value.keyword().filter(KeywordMark::done).isPresent());
+    Optional<DoneLook> done = value.doneLook();
+    pseudoClassStateChanged(DONE, done.filter(DoneLook.DIM::equals).isPresent());
+    pseudoClassStateChanged(STRUCK, done.filter(DoneLook.STRIKE::equals).isPresent());
     pseudoClassStateChanged(BLOCKED, value.isBlocked());
     pseudoClassStateChanged(SYSTEM_EVENT, value.event().isPresent());
     pseudoClassStateChanged(REPEAT, value.isRepeat());
     pseudoClassStateChanged(CLOSED, value.isClosed());
-    pseudoClassStateChanged(BEFORE, before);
-    pseudoClassStateChanged(AFTER, after);
+    pseudoClassStateChanged(BEFORE, continuesBefore());
+    pseudoClassStateChanged(AFTER, continuesAfter());
     value.tint().apply(this);
-    keyword.setText(value.keyword().map(KeywordMark::word).orElse(""));
+    keyword.setText(value.shownKeyword().map(KeywordMark::word).orElse(""));
     value.keyword().ifPresent(mark -> mark.tint().apply(keyword));
-    time.setText(value.time());
+    time.setText(value.shownTime());
     title.setText(value.title());
-    if (before && arrowBefore == null) {
+    if (continuesBefore() && arrowBefore == null) {
       arrowBefore = arrow("chip-arrow-before");
     }
-    if (after && arrowAfter == null) {
+    if (continuesAfter() && arrowAfter == null) {
       arrowAfter = arrow("chip-arrow-after");
     }
     if (value.isRepeat() && sign == null) {
@@ -230,8 +263,12 @@ final class EntryChip extends Region {
                         : "calendar.item.entry"));
     setAccessibleText(
         value.description()
-            + (before ? ", " + messages.text("calendar.item.continues-before") : "")
-            + (after ? ", " + messages.text("calendar.item.continues-after") : ""));
+            + beyond(before, "calendar.item.continues-before", "calendar.item.starts-earlier")
+            + beyond(after, "calendar.item.continues-after", "calendar.item.ends-later"));
+  }
+
+  private String beyond(Beyond end, String midnight, String hours) {
+    return end == Beyond.NO ? "" : ", " + messages.text(end == Beyond.MIDNIGHT ? midnight : hours);
   }
 
   /** Shows another time than that of the item, until the next item; nothing if it is empty. */
@@ -289,11 +326,11 @@ final class EntryChip extends Region {
   }
 
   boolean continuesBefore() {
-    return before;
+    return before != Beyond.NO;
   }
 
   boolean continuesAfter() {
-    return after;
+    return after != Beyond.NO;
   }
 
   void place(double x, double y, double width, double height) {
@@ -315,10 +352,10 @@ final class EntryChip extends Region {
     double left = closed || ofNote ? LEFT + CHECK_ROOM : LEFT;
     bar.setVisible(place != DayArrangement.Place.DEADLINES && !closed && !ofNote);
     bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
-    placeArrow(arrowBefore, before, 1);
-    placeArrow(arrowAfter, after, height - 5);
-    double top = TOP + (before ? 4 : 0);
-    double bottom = height - 1 - (after ? 5 : 0);
+    placeArrow(arrowBefore, continuesBefore(), 1);
+    placeArrow(arrowAfter, continuesAfter(), height - 5);
+    double top = TOP + (continuesBefore() ? 4 : 0);
+    double bottom = height - 1 - (continuesAfter() ? 5 : 0);
     double line = title.lineHeight();
     double metaLine = Math.max(keyword.lineHeight(), time.lineHeight());
     boolean lane = place != DayArrangement.Place.HOURS;
@@ -368,12 +405,12 @@ final class EntryChip extends Region {
         signed |= wanted[i];
       }
     }
-    bar.setVisible(!signed && !before);
+    bar.setVisible(!signed && !continuesBefore());
     bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
-    placeSideArrow(arrowBefore, before, 2);
-    placeSideArrow(arrowAfter, after, width - 6);
+    placeSideArrow(arrowBefore, continuesBefore(), 2);
+    placeSideArrow(arrowAfter, continuesAfter(), width - 6);
     double left = signed ? LEFT + CHECK_ROOM : LEFT;
-    double room = width - left - RIGHT - (after ? 5 : 0);
+    double room = width - left - RIGHT - (continuesAfter() ? 5 : 0);
     if (sign != null) {
       // Without room for it, the pale bar or the dashed frame says it. The keyword comes first.
       double less = room - SIGN - GAP;
@@ -447,11 +484,15 @@ final class EntryChip extends Region {
     double end = left + Math.max(0, room);
     double keywordWidth = keyword.wantedWidth();
     double timeWidth = time.wantedWidth();
-    boolean withKeyword = keywordWidth > 0 && keywordWidth <= room;
+    boolean cut = before == Beyond.HOURS || after == Beyond.HOURS;
+    // What is cut has no other sign of its time.
+    boolean instead = cut && timeWidth > 0 && timeWidth <= room;
+    boolean withKeyword =
+        keywordWidth > 0 && keywordWidth + (instead ? timeWidth + GAP : 0) <= room;
     boolean withTime =
         timeWidth > 0
             && timeWidth + (withKeyword ? keywordWidth + GAP : 0) <= room
-            && (withKeyword || hasRoomUnderTime(room, metaLine));
+            && (cut || withKeyword || hasRoomUnderTime(room, metaLine));
     double above = withKeyword || withTime ? metaLine : 0;
     // Where a word would be cut in two, one line and its ellipsis say more.
     title.setWrapText(title.widestWord() <= room);

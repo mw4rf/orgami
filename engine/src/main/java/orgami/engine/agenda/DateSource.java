@@ -3,6 +3,7 @@ package orgami.engine.agenda;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.OptionalLong;
 import orgami.engine.agenda.UnevaluatedDate.Place;
 import orgami.engine.preferences.LogRecordKind;
 import orgami.orgcore.diary.DateOrder;
@@ -22,6 +23,7 @@ sealed interface DateSource {
    *
    * @param day the date, on which nothing depends but itself when the timestamp is repeated
    * @param cookie the days of the cookie {@code -3d}
+   * @param beside for a deadline, the scheduled date of the entry
    * @param habit what a scheduled date is the date of, if Org reads the entry as a habit
    */
   record Planned(
@@ -32,8 +34,16 @@ sealed interface DateSource {
       Optional<Repetition> repetition,
       OptionalInt cookie,
       Optional<TimeOfDay> time,
+      Optional<Beside> beside,
       Optional<Habit> habit)
       implements DateSource {}
+
+  /**
+   * The timestamp of {@code SCHEDULED} of an entry with a deadline. An inactive one counts too.
+   *
+   * @param day nothing for an expression of the diary
+   */
+  record Beside(OptionalLong day) {}
 
   /**
    * A timestamp of the title or the body.

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import orgami.engine.agenda.ComputedDate;
 import orgami.engine.agenda.TimeOfDay;
@@ -14,6 +15,8 @@ import orgami.engine.agenda.UnevaluatedDate.Place;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.InlineTimestamps;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.IcalPreferences.DateKind;
+import orgami.engine.preferences.Preferences;
 import orgami.orgcore.diary.DateOrder;
 import orgami.orgcore.diary.DiaryExpression;
 import orgami.orgcore.diary.DiaryRule;
@@ -47,7 +50,18 @@ final class EntryEvents {
       LocalDateTime start,
       Optional<LocalDateTime> end,
       Optional<String> rule,
-      Optional<String> summary) {}
+      Optional<String> summary) {
+    /** Returns the kind of date that the name tells. */
+    DateKind kind() {
+      return switch (date.substring(0, 2)) {
+        case "SC" -> DateKind.SCHEDULED;
+        case "DL" -> DateKind.DEADLINE;
+        case "TS" -> DateKind.TIMESTAMP;
+        case "DS" -> DateKind.DIARY;
+        default -> throw new IllegalStateException("another name of a date");
+      };
+    }
+  }
 
   /**
    * How long something lasts, whatever its day.
@@ -76,11 +90,18 @@ final class EntryEvents {
   private static final Pattern FINAL_REPEATER = Pattern.compile("\\+[0-9]+[hdwmy]>$");
 
   private final AgendaPreferences preferences;
+  private final Set<DateKind> kinds;
+  private final int horizonDays;
   private final long today;
   private int unevaluated;
 
-  EntryEvents(AgendaPreferences preferences, LocalDate today) {
-    this.preferences = preferences;
+  /**
+   * @param preferences those of the agenda and of the export count
+   */
+  EntryEvents(Preferences preferences, LocalDate today) {
+    this.preferences = preferences.agenda();
+    this.kinds = Set.copyOf(preferences.ical().dates());
+    this.horizonDays = preferences.ical().horizonDays();
     this.today = today.toEpochDay();
   }
 
@@ -97,13 +118,13 @@ final class EntryEvents {
     List<Event> events = new ArrayList<>();
     List<ComputedDate> computed = ComputedDate.of(entry);
     boolean done = entry.state().filter(EntryInfo.State.DONE::equals).isPresent();
-    if (!done || !preferences.skipScheduledIfDone()) {
+    if (kinds.contains(DateKind.SCHEDULED) && (!done || !preferences.skipScheduledIfDone())) {
       addPlanned(entry, PlanningKeyword.SCHEDULED, "SC", done, computed, events);
     }
-    if (!done || !preferences.skipDeadlineIfDone()) {
+    if (kinds.contains(DateKind.DEADLINE) && (!done || !preferences.skipDeadlineIfDone())) {
       addPlanned(entry, PlanningKeyword.DEADLINE, "DL", done, computed, events);
     }
-    if (!done || !preferences.skipTimestampIfDone()) {
+    if (kinds.contains(DateKind.TIMESTAMP) && (!done || !preferences.skipTimestampIfDone())) {
       int number = 0;
       for (InlineTimestamp stamp : InlineTimestamps.of(entry)) {
         if (stamp.value().active()) {
@@ -119,6 +140,9 @@ final class EntryEvents {
           }
         }
       }
+    }
+    if (!kinds.contains(DateKind.DIARY)) {
+      return events;
     }
     int line = 0;
     for (ComputedDate date : computed) {
@@ -186,7 +210,7 @@ final class EntryEvents {
                 date,
                 date.date().toLocalDate().isPresent(),
                 date.repeater().filter(_ -> FINAL_REPEATER.matcher(text).find()),
-                today - CalendarExport.HORIZON_DAYS);
+                today - horizonDays);
       }
       case DateRange range -> {
         if (!isBackwards(range)) {
@@ -227,7 +251,7 @@ final class EntryEvents {
         return;
       }
     }
-    LocalDate last = LocalDate.ofEpochDay(today + CalendarExport.HORIZON_DAYS);
+    LocalDate last = LocalDate.ofEpochDay(today + horizonDays);
     Optional<LocalDate> day = rule.get().next(LocalDate.ofEpochDay(today));
     while (day.isPresent() && !day.get().isAfter(last)) {
       DiaryRepeat once = new DiaryRepeat(day.get(), Optional.empty(), Optional.empty());
@@ -287,7 +311,7 @@ final class EntryEvents {
   }
 
   private long horizon() {
-    return today + CalendarExport.HORIZON_DAYS;
+    return today + horizonDays;
   }
 
   private static boolean isBackwards(DateRange range) {

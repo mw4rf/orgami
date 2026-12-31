@@ -1202,4 +1202,28 @@ class SyncTest {
     HeadlessFx.run(((Button) sheet.lookup(".primary-button"))::fire);
     assertTrue(node(SyncLogSheet.class).isEmpty());
   }
+
+  // --- What the preferences leave out ------------------------------------------
+
+  @Test
+  void whatIsNotPushedStaysHereAndTheWindowSaysNoMore() {
+    open(
+        GIT.replace("from the test", "{count} of {host}, {yyyy}-{MM}-{dd}")
+            + "pull = false\npush = false\n");
+    String before = repositories.git(repositories.remote, "rev-parse", "main");
+    files.edit(file, "TODO First", "DONE First");
+
+    SyncRecord record = synchronise();
+
+    assertTrue(record.isGood());
+    assertEquals(before, repositories.git(repositories.remote, "rev-parse", "main"));
+    assertTrue(
+        repositories
+            .git(repositories.here, "log", "-1", "--format=%s")
+            .matches("1 of herons, \\d{4}-\\d\\d-\\d\\d"));
+    assertTrue(status().startsWith(messages.text("sync.outcome.in-part")), this::status);
+
+    assertTrue(synchronise().isGood());
+    assertTrue(status().startsWith(messages.text("sync.outcome.no-change")), this::status);
+  }
 }

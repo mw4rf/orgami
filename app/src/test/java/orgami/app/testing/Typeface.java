@@ -42,19 +42,7 @@ public enum Typeface {
 
   /** Returns preferences that are the same but for the font. */
   public InterfacePreferences in(InterfacePreferences before) {
-    return new InterfacePreferences(
-        before.theme(),
-        stylesheet().map(Path::toString),
-        before.language(),
-        before.density(),
-        before.palette(),
-        before.layout(),
-        before.fontScale(),
-        before.menuBarItem(),
-        before.notifications(),
-        before.globalCaptureShortcut(),
-        before.sidebar(),
-        before.strip());
+    return before.withUserStylesheet(stylesheet().map(Path::toString));
   }
 
   /** Gives the font to a scene of the test, over what the application gives it. */

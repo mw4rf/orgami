@@ -19,8 +19,10 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.write.StructureChanges.Order;
 import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.SetTags;
 import orgami.engine.operations.ToggleArchiveTag;
+import orgami.engine.preferences.Preferences;
 import orgami.store.FaultyDrive;
 import orgami.store.StartUp;
 import orgami.store.StartUp.State;
@@ -143,7 +145,10 @@ class CommandStopTest {
       parts(
           desk,
           StructureChanges.refile(
-              desk.entries(titles), desk.entries("C1").getFirst(), new NoteInput.Unasked()));
+              desk.entries(titles),
+              StructureChanges.Destination.under(desk.entries("C1").getFirst()),
+              RefileRules.of(Preferences.DEFAULTS),
+              new NoteInput.Unasked()));
     }
 
     private static void parts(WriterDesk desk, List<Part> parts) {

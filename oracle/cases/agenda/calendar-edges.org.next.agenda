@@ -1,0 +1,46 @@
+# Written by ./og oracle --update. Do not edit.
+source: calendar-edges.org
+profile: org-defaults
+now: 2024-01-30 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-01-30
+days: 400
+setting: org-agenda-show-future-repeats next
+
+day: 2024-01-30
+item: timestamp entry=5 line=6 date=2024-01-30
+
+day: 2024-01-31
+item: scheduled entry=1 line=2 date=2024-01-31 keyword=TODO state=active
+item: timestamp entry=3 line=4 date=2024-01-31
+
+day: 2024-02-28
+item: range entry=19 line=20 part=1/3
+
+day: 2024-02-29
+item: deadline entry=9 line=10 date=2024-02-29 keyword=TODO state=active
+item: range entry=19 line=20 part=2/3
+item: timestamp entry=7 line=8 date=2024-02-29
+item: timestamp entry=11 line=12 date=2020-02-29
+item: timestamp entry=13 line=14 date=2024-02-29
+
+day: 2024-03-01
+item: scheduled entry=21 line=22 date=2024-03-01 keyword=TODO state=active
+item: range entry=19 line=20 part=3/3
+item: timestamp entry=5 line=6 date=2024-01-30
+
+day: 2024-12-23
+item: timestamp entry=15 line=16 date=2024-12-23
+
+day: 2024-12-30
+item: range entry=17 line=18 part=1/4
+
+day: 2024-12-31
+item: range entry=17 line=18 part=2/4
+
+day: 2025-01-01
+item: range entry=17 line=18 part=3/4
+
+day: 2025-01-02
+item: range entry=17 line=18 part=4/4

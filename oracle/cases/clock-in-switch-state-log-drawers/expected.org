@@ -1,0 +1,7 @@
+* DOING Walk
+:NOTES:
+- State "DOING"      from "TODO"       [2024-02-29 Thu 14:05]
+:END:
+:CLOCKS:
+CLOCK: [2024-02-29 Thu 14:05]
+:END:

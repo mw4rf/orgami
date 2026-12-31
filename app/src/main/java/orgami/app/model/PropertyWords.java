@@ -5,7 +5,9 @@ import java.util.regex.Pattern;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.CellText;
 import orgami.app.model.ListItem.Column;
+import orgami.engine.preferences.TypedProperty;
 import orgami.engine.properties.TypedValue;
+import orgami.engine.report.DurationStyle;
 import orgami.engine.report.Total;
 import orgami.engine.view.ViewResult;
 
@@ -15,9 +17,11 @@ final class PropertyWords {
 
   private final Messages messages;
   private final DateWords dates;
+  private final DurationStyle durations;
 
-  PropertyWords(Messages messages, DateWords dates) {
+  PropertyWords(Messages messages, DateWords dates, DurationStyle durations) {
     this.messages = messages;
+    this.durations = durations;
     this.dates = dates;
   }
 
@@ -64,9 +68,14 @@ final class PropertyWords {
     };
   }
 
-  /** Returns the words for a total: those that a cell has for the same value. */
+  /**
+   * Returns the words for a total: those that a cell has for the same value, but for a duration,
+   * which has the form that the preferences want for totals.
+   */
   String text(Total total) {
-    return number(total.format());
+    return total.type() == TypedProperty.Type.DURATION
+        ? DurationWords.of(messages, durations, total.sum())
+        : number(total.format());
   }
 
   private String number(String plain) {

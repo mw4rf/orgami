@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.Branch;
@@ -24,9 +25,11 @@ import orgami.app.model.ListItem.TotalRow;
 import orgami.app.theme.Tint;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.ListPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.properties.TypedValue;
 import orgami.engine.query.GroupKey;
+import orgami.engine.report.DurationStyle;
 import orgami.engine.report.Total;
 import orgami.engine.settings.PriorityRange;
 import orgami.engine.settings.TodoKeywords;
@@ -47,21 +50,37 @@ import orgami.orgcore.tree.PlanningKeyword;
  */
 public final class ViewRows {
   private final Map<String, String> tagColors;
-  private final int warningDays;
+  private final ListPreferences lists;
+  private final int soonDays;
   private final Messages messages;
   private final LocalDate today;
   private final DateWords words;
   private final DayOfWeek weekStart;
   private final PropertyWords properties;
 
+  /** For a list, whose rows show what the preferences say. */
   public ViewRows(Preferences preferences, Messages messages, LocalDate today) {
+    this(preferences, preferences.lists(), messages, today);
+  }
+
+  private ViewRows(
+      Preferences preferences, ListPreferences lists, Messages messages, LocalDate today) {
+    this.lists = lists;
     this.tagColors = preferences.tags().colors();
-    this.warningDays = Math.abs(preferences.agenda().deadlineWarningDays());
+    this.soonDays = preferences.lists().soonDays(preferences.agenda());
     this.messages = messages;
     this.today = today;
     this.words = new DateWords(messages, today);
     this.weekStart = preferences.agenda().weekStart();
-    this.properties = new PropertyWords(messages, words);
+    this.properties = new PropertyWords(messages, words, DurationStyle.of(preferences));
+  }
+
+  /**
+   * For the calendar and the pages of the journal, which have a look of their own: what a row of a
+   * list leaves out is in these.
+   */
+  public static ViewRows whole(Preferences preferences, Messages messages, LocalDate today) {
+    return new ViewRows(preferences, ListPreferences.DEFAULTS, messages, today);
   }
 
   /** Returns the lines of a result. Not on the JavaFX Application Thread. */
@@ -152,12 +171,15 @@ public final class ViewRows {
     }
     return row(
         entry,
-        withCategory ? Optional.of(entry.category()) : Optional.empty(),
+        withCategory && lists.showCategory() ? Optional.of(entry.category()) : Optional.empty(),
         dates(
             entry,
             row.item(),
             group instanceof GroupKey.Day(LocalDate day) ? Optional.of(day) : Optional.empty()),
-        row.item().flatMap(AgendaItem::habit).map(graph -> HabitMark.of(graph, messages)),
+        row.item()
+            .flatMap(AgendaItem::habit)
+            .filter(_ -> lists.habitGraph())
+            .map(graph -> HabitMark.of(graph, messages)),
         cells,
         Optional.empty(),
         row.item().flatMap(AgendaItem::text),
@@ -187,16 +209,25 @@ public final class ViewRows {
     return new EntryRow(
         entry,
         entry.keyword().map(word -> keyword(entry, word)),
-        priority(entry),
+        priority(entry).filter(_ -> lists.showPriority()),
         title,
         TitleRuns.plain(title),
-        entry.ownTags().stream().map(this::tag).toList(),
+        tags(entry).map(this::tag).toList(),
         category,
         dates,
         habit,
         cells,
         branch,
         blocked);
+  }
+
+  private Stream<String> tags(EntryInfo entry) {
+    return switch (lists.tags()) {
+      case NONE -> Stream.empty();
+      case OWN -> entry.ownTags().stream();
+      case ALL ->
+          Stream.concat(entry.ownTags().stream(), entry.inheritedTags().stream()).distinct();
+    };
   }
 
   public TagMark tag(String name) {
@@ -256,20 +287,29 @@ public final class ViewRows {
   private List<DateMark> dates(
       EntryInfo entry, Optional<AgendaItem> reason, Optional<LocalDate> shown) {
     List<DateMark> marks = new ArrayList<>();
-    computed(reason, AgendaItem.Kind.SCHEDULED, "date.scheduled", shown)
-        .or(() ->
-            planned(entry, PlanningKeyword.SCHEDULED)
-                .map(stamp -> mark(DateMark.Kind.SCHEDULED, "date.scheduled", stamp, entry, shown)))
-        .ifPresent(marks::add);
-    computed(reason, AgendaItem.Kind.DEADLINE, "date.deadline", shown)
-        .or(() ->
-            planned(entry, PlanningKeyword.DEADLINE)
-                .map(stamp -> mark(DateMark.Kind.DEADLINE, "date.deadline", stamp, entry, shown)))
-        .ifPresent(marks::add);
-    Optional<DateMark> listed = reason.flatMap(item -> listed(item, shown));
+    if (lists.dates().contains(ListPreferences.Date.SCHEDULED)) {
+      computed(reason, AgendaItem.Kind.SCHEDULED, "date.scheduled", shown)
+          .or(() ->
+              planned(entry, PlanningKeyword.SCHEDULED)
+                  .map(stamp ->
+                      mark(DateMark.Kind.SCHEDULED, "date.scheduled", stamp, entry, shown)))
+          .ifPresent(marks::add);
+    }
+    if (lists.dates().contains(ListPreferences.Date.DEADLINE)) {
+      computed(reason, AgendaItem.Kind.DEADLINE, "date.deadline", shown)
+          .or(() ->
+              planned(entry, PlanningKeyword.DEADLINE)
+                  .map(stamp -> mark(DateMark.Kind.DEADLINE, "date.deadline", stamp, entry, shown)))
+          .ifPresent(marks::add);
+    }
+    boolean closed = lists.dates().contains(ListPreferences.Date.CLOSED);
+    Optional<DateMark> listed =
+        reason
+            .flatMap(item -> listed(item, shown))
+            .filter(mark -> closed || mark.kind() != DateMark.Kind.CLOSED);
     if (listed.isPresent()) {
       marks.add(listed.get());
-    } else if (marks.isEmpty()) {
+    } else if (marks.isEmpty() && closed) {
       planned(entry, PlanningKeyword.CLOSED)
           .map(stamp -> mark(DateMark.Kind.CLOSED, "date.closed", stamp, entry, shown))
           .ifPresent(marks::add);
@@ -428,7 +468,7 @@ public final class ViewRows {
     if (day.isBefore(today)) {
       return kind == DateMark.Kind.DEADLINE ? DateMark.Tone.OVERDUE : DateMark.Tone.LATE;
     }
-    return kind == DateMark.Kind.DEADLINE && !day.isAfter(today.plusDays(warningDays))
+    return kind == DateMark.Kind.DEADLINE && !day.isAfter(today.plusDays(soonDays))
         ? DateMark.Tone.SOON
         : DateMark.Tone.NORMAL;
   }

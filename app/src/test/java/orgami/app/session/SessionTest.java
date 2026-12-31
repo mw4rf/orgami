@@ -576,6 +576,29 @@ class SessionTest {
     return files.open();
   }
 
+  /** The logical families are on every system. */
+  @Test
+  void aFontThatIsNotThereIsSaid() {
+    files.preferences(
+        """
+        [ui.fonts]
+        interface = "No such font"
+        monospace = "monospaced"
+        editor = "Neither this one"
+        [workspace]
+        roots = [%s]
+        """
+            .formatted(TestWorkspace.quoted(files.root())));
+    Session session = files.open();
+    assertEquals(
+        List.of(
+            "line 2, column 13: ui.fonts.interface: orgami cannot use the font \"No such font\" here,"
+                + " the built-in one is used instead",
+            "line 4, column 10: ui.fonts.editor: orgami cannot use the font \"Neither this one\""
+                + " here, the built-in one is used instead"),
+        problems(session));
+  }
+
   private static List<String> problems(Session session) {
     return HeadlessFx.call(() ->
         session.stateProperty().get().preferenceProblems().stream().map(Object::toString).toList());
@@ -953,6 +976,23 @@ class SessionTest {
     Path added = files.write("agenda/added.org", "* A\n");
 
     TestWorkspace.await(session, state -> state.content().files().containsKey(added));
+  }
+
+  @Test
+  void howOftenIsLookedFollowsThePreferences() {
+    files.withDemo();
+    Session session = files.open();
+    String roots = "[workspace]\nroots = [" + TestWorkspace.quoted(files.root()) + "]\n";
+
+    files.preferences(roots + "poll_seconds = 7\nverify_minutes = 9\n");
+    session.refresh();
+    TestWorkspace.await(session, now -> now.preferences().workspace().pollSeconds() == 7);
+
+    HeadlessFx.waitUntil(
+        "timing",
+        () ->
+            files.asked.stream()
+                .anyMatch(one -> one.pollSeconds() == 7 && one.verifyMinutes() == 9));
   }
 
   @Test

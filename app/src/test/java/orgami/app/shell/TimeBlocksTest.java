@@ -308,6 +308,31 @@ class TimeBlocksTest {
     return files.read(at.file);
   }
 
+  /** Without the end that it gets otherwise; a range keeps its length whatever is chosen. */
+  @ParameterizedTest
+  @CsvSource({
+    "'', <2024-03-01 Fri 10:00>",
+    "SCHEDULED: <2024-02-28 Wed>, <2024-03-01 Fri 10:00>",
+    "SCHEDULED: <2024-02-28 Wed 08:00>, <2024-03-01 Fri 10:00>",
+    "SCHEDULED: <2024-02-28 Wed 08:00-08:30>, <2024-03-01 Fri 10:00-10:30>"
+  })
+  void anEntryIsDroppedWithoutAnEndIfWanted(String planning, String expected) {
+    String line = planning.isEmpty() ? "" : planning + "\n";
+    String text = "* TODO Walk\n" + line + "* TODO Swim\n";
+    open(
+        text,
+        CommandId.SHOW_THREE_DAYS,
+        "[calendar.gestures]\ndrop_adds_end = false\n",
+        Language.ENGLISH);
+    showAll();
+
+    Node row = hold("Walk", place(Target.HOURS));
+    assertEquals(1, ghosts().size());
+    mouse(MouseEvent.MOUSE_RELEASED, row, place(Target.HOURS));
+
+    assertEquals("* TODO Walk\nSCHEDULED: " + expected + "\n* TODO Swim\n", awaitChange(text));
+  }
+
   private void undo(String text) {
     at.run(CommandId.UNDO);
     at.awaitFile(text);

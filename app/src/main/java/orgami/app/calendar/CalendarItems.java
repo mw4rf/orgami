@@ -16,8 +16,11 @@ import orgami.app.model.ListItem.PriorityLabel;
 import orgami.app.model.ListItem.TagMark;
 import orgami.engine.agenda.DueRepeat;
 import orgami.engine.agenda.TimeOfDay;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.AgendaPreferences.ScheduledBesideDeadline;
+import orgami.engine.preferences.CalendarEntries;
 import orgami.engine.preferences.LogRecordKind;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -33,20 +36,27 @@ import orgami.engine.view.ViewResult;
  */
 final class CalendarItems {
   /**
-   * The order of the lines of a day: that of the agenda, but a repeat that is due today is at its
-   * time, or after everything else if it has none. The agenda has it among the lines without a
-   * time, by its urgency. For a stable sort of lines in the order of the agenda.
+   * Returns the order of the lines of a day: that of the agenda, but a repeat that is due today is
+   * at its time, or after the others without a time if it has none. The agenda has it among these,
+   * by its urgency. For a stable sort of lines in the order of the agenda.
    */
-  static final Comparator<AgendaItem> ORDER =
-      Comparator.<AgendaItem>comparingInt(line ->
-              timeOfDay(line).map(time -> time.start().toMinutes()).orElse(Integer.MAX_VALUE))
-          .thenComparing(line -> line.due().isPresent() && timeOfDay(line).isEmpty());
+  static Comparator<AgendaItem> order(Preferences preferences) {
+    int untimed = preferences.agenda().untimedLast() ? Integer.MAX_VALUE : -1;
+    return Comparator.<AgendaItem>comparingInt(
+            line -> timeOfDay(line).map(time -> time.start().toMinutes()).orElse(untimed))
+        .thenComparing(line -> line.due().isPresent() && timeOfDay(line).isEmpty());
+  }
 
   private final Messages messages;
   private final EntryColors colors;
   private final DateWords words;
+  private final CalendarEntries look;
 
-  CalendarItems(Messages messages, EntryColors colors, LocalDate today) {
+  /**
+   * @param look how the preferences have entries look
+   */
+  CalendarItems(Messages messages, EntryColors colors, LocalDate today, CalendarEntries look) {
+    this.look = look;
     this.messages = messages;
     this.colors = colors;
     this.words = new DateWords(messages, today);
@@ -68,11 +78,45 @@ final class CalendarItems {
       AgendaSource agenda,
       LocalDate today,
       boolean closed) {
-    AgendaSource source = closed ? agenda.withLog(Set.of(LogRecordKind.CLOSED)) : agenda;
+    AgendaSource source =
+        (closed ? agenda.withLog(Set.of(LogRecordKind.CLOSED)) : agenda)
+            .withScheduledBesideDeadline();
+    ScheduledBesideDeadline beside = preferences.agenda().scheduledBesideDeadline();
     // The view asks for the lines of today; the days wanted answer.
-    AgendaSource days = (all, _, _, now) -> source.items(all, first, last, now);
+    AgendaSource days =
+        (all, _, _, now) -> withoutHidden(source.items(all, first, last, now), beside, now, closed);
     return new ViewEvaluator(preferences, days)
         .evaluate(filter.in(view(), preferences), files, today);
+  }
+
+  /**
+   * Leaves out the scheduled dates that the preferences do not want beside a deadline of the same
+   * day. The agenda would leave them out for a warning too, which no calendar shows: the entry
+   * would be nowhere on its day.
+   */
+  private static List<AgendaItem> withoutHidden(
+      List<AgendaItem> items, ScheduledBesideDeadline beside, LocalDate today, boolean closed) {
+    if (beside == ScheduledBesideDeadline.SHOWN) {
+      return items;
+    }
+    record OnDay(EntryInfo entry, LocalDate day) {}
+    Set<OnDay> deadlines =
+        items.stream()
+            .filter(item -> isDeadline(item) && isOnItsDay(item, closed))
+            .map(item -> new OnDay(item.entry(), item.day().orElseThrow()))
+            .collect(Collectors.toSet());
+    return items.stream()
+        .filter(item -> {
+          boolean scheduled =
+              item.kind() == AgendaItem.Kind.SCHEDULED
+                  || item.kind() == AgendaItem.Kind.SCHEDULED_REMINDER;
+          return !scheduled
+              || item.habit().isPresent()
+              || beside == ScheduledBesideDeadline.HIDDEN_IF_PAST
+                  && !item.date().orElseThrow().isBefore(today)
+              || !deadlines.contains(new OnDay(item.entry(), item.day().orElseThrow()));
+        })
+        .toList();
   }
 
   private static ViewPreferences view() {
@@ -218,6 +262,6 @@ final class CalendarItems {
             .flatMap(texts -> texts)
             .filter(text -> !text.isEmpty())
             .collect(Collectors.joining(", "));
-    return new GridItem(rank, row, reason, colors.of(row.entry()), shown, description);
+    return new GridItem(rank, row, reason, colors.of(row.entry()), shown, description, look);
   }
 }

@@ -105,6 +105,15 @@ class SpokenControlsTest {
       month.setOnDay(day -> chosen[0] = day);
       fifth.executeAccessibleAction(AccessibleAction.FIRE);
       assertEquals(LocalDate.of(2026, 3, 5), chosen[0]);
+
+      // A day of the month after shows that month, and is still the one that is chosen.
+      Node other =
+          month.lookupAll(".month-day").stream()
+              .filter(day -> day.getAccessibleText().contains("Thursday 2 April 2026"))
+              .findFirst()
+              .orElseThrow();
+      other.executeAccessibleAction(AccessibleAction.FIRE);
+      assertEquals(LocalDate.of(2026, 4, 2), chosen[0]);
     });
   }
 

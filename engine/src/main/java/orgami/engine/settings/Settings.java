@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.StartupPreferences.Folding;
 import orgami.engine.preferences.TypedProperty;
@@ -23,6 +24,7 @@ import orgami.orgcore.text.Span;
  * @param propertyDefaults the values of {@code #+PROPERTY:} lines by name in upper case, {@code
  *     KEY+} lines appended. An entry sees one only if the property is inherited.
  * @param properties the properties that the preferences declare
+ * @param durations how long the units of a duration are, as the preferences say
  * @param imagesShown whether the images that the text links to are shown when it is opened
  * @param log what is recorded, {@code #+STARTUP:} options included
  * @param archiveLocation as {@code org-archive-location}
@@ -40,6 +42,7 @@ public record Settings(
     Optional<String> category,
     Map<String, String> propertyDefaults,
     List<TypedProperty> properties,
+    DurationPreferences durations,
     Folding folded,
     boolean imagesShown,
     LogPreferences log,
@@ -97,6 +100,7 @@ public record Settings(
         && category.equals(other.category)
         && propertyDefaults.equals(other.propertyDefaults)
         && properties.equals(other.properties)
+        && durations.equals(other.durations)
         && folded == other.folded
         && imagesShown == other.imagesShown
         && log.equals(other.log)

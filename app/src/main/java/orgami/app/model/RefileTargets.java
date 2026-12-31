@@ -20,6 +20,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.RefileHeadings;
 import orgami.engine.preferences.RefilePreferences;
+import orgami.engine.preferences.RefilePreferences.ShownPath;
 import orgami.store.FileSnapshot;
 
 /**
@@ -28,13 +29,10 @@ import orgami.store.FileSnapshot;
  * they contain are among them, and a file that cannot be written has none. Immutable.
  */
 public final class RefileTargets {
-  /** How many of the last ones are remembered. */
-  public static final int REMEMBERED = 6;
-
   /**
    * A heading.
    *
-   * @param name its file and its titles, from the top level down
+   * @param name what {@code refile.show_path} says: its file, the titles above it and its own
    */
   public record Target(EntryInfo heading, String name, String folded) {
     /** Returns what designates it as long as neither it nor what it is in gets another title. */
@@ -75,7 +73,7 @@ public final class RefileTargets {
     Set<EntryInfo> headings = new LinkedHashSet<>();
     if (preferences.targets().isEmpty()) {
       for (Path path : entries.stream().map(SelectedEntry::path).distinct().toList()) {
-        writable(content, path).ifPresent(file -> headings.addAll(headings(file, 1)));
+        writable(content, path).ifPresent(file -> headings.addAll(headings(file, 1, preferences)));
       }
     }
     int deepest =
@@ -88,7 +86,8 @@ public final class RefileTargets {
             .orElse(0);
     if (deepest > 0) {
       for (Path path : content.files().keySet()) {
-        writable(content, path).ifPresent(file -> headings.addAll(headings(file, deepest)));
+        writable(content, path)
+            .ifPresent(file -> headings.addAll(headings(file, deepest, preferences)));
       }
     }
     // The files may have been read again since the entries were, which makes other objects of them.
@@ -98,8 +97,12 @@ public final class RefileTargets {
     for (EntryInfo heading : headings) {
       if (!StructureChanges.isWithin(Optional.of(heading), moved)) {
         List<String> steps = new ArrayList<>();
-        steps.add(FileNames.of(content.roots(), heading.file().path()));
-        steps.addAll(heading.outlinePath());
+        if (preferences.showPath() == ShownPath.FILE_AND_PATH) {
+          steps.add(FileNames.of(content.roots(), heading.file().path()));
+        }
+        if (preferences.showPath() != ShownPath.TITLE) {
+          steps.addAll(heading.outlinePath());
+        }
         steps.add(heading.title());
         String name = String.join(CapturePlaces.STEP, steps);
         targets.add(new Target(heading, name, CapturePlaces.folded(name, separator)));
@@ -108,8 +111,9 @@ public final class RefileTargets {
     return new RefileTargets(targets, separator);
   }
 
-  private static List<EntryInfo> headings(FileOutline file, int maxLevel) {
-    return RefileHeadings.of(file, maxLevel);
+  private static List<EntryInfo> headings(
+      FileOutline file, int maxLevel, RefilePreferences preferences) {
+    return RefileHeadings.of(file, maxLevel, preferences.doneHeadings());
   }
 
   private static Optional<FileOutline> writable(WorkspaceContent content, Path path) {

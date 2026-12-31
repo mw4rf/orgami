@@ -6,6 +6,8 @@ org-todo-keywords ((sequence "TODO" "DONE"))
 org-todo-keyword-faces nil
 org-enforce-todo-dependencies nil
 org-enforce-todo-checkbox-dependencies nil
+org-todo-repeat-to-state nil
+org-checkbox-hierarchical-statistics t
 org-tag-alist nil
 org-tag-persistent-alist nil
 org-group-tags t
@@ -22,20 +24,51 @@ org-log-redeadline nil
 org-log-repeat time
 org-log-states-order-reversed t
 org-clock-into-drawer t
+org-log-refile nil
+org-log-note-clock-out nil
+org-log-done-with-time t
+org-closed-keep-when-no-todo nil
+org-clock-out-remove-zero-time-clocks nil
+org-clock-rounding-minutes 0
+org-clock-out-when-done t
+org-clock-in-switch-to-state nil
+org-clock-out-switch-to-state nil
+org-clock-ask-before-exiting t
 org-property-format "%-10s %s"
 org-adapt-indentation nil
 org-blank-before-new-entry ((heading . auto) (plain-list-item . auto))
 org-list-indent-offset 0
+org-duration-format (("d") (special . h:mm))
+org-duration-units (("min" . 1) ("h" . 60) ("d" . 1440) ("w" . 10080) ("m" . 43200) ("y" . 525960.0))
 org-id-method uuid
 org-id-link-to-org-use-id nil
+org-link-file-path-type adaptive
+org-return-follows-link nil
+org-mouse-1-follows-link 450
+org-image-actual-width t
+org-cycle-hide-drawer-startup t
+org-cycle-hide-block-startup nil
+org-src-fontify-natively t
+org-fontify-done-headline t
+org-hide-leading-stars nil
 org-startup-folded showeverything
+org-read-date-prefer-future t
+org-agenda-timegrid-use-ampm nil
 org-global-properties nil
 org-use-property-inheritance nil
 org-deadline-warning-days 14
 org-agenda-skip-scheduled-if-done nil
 org-agenda-skip-deadline-if-done nil
 org-agenda-skip-timestamp-if-done nil
+org-scheduled-past-days 10000
+org-deadline-past-days 10000
+org-agenda-show-future-repeats t
+org-agenda-skip-scheduled-if-deadline-is-shown nil
+org-agenda-skip-deadline-prewarning-if-scheduled nil
+org-agenda-sort-notime-is-late t
+org-agenda-search-headline-for-time t
 org-agenda-start-on-weekday 1
+org-agenda-weekend-days (6 0)
 org-agenda-span week
 calendar-date-style american
 org-agenda-dim-blocked-tasks t
@@ -43,10 +76,21 @@ org-habit-preceding-days 21
 org-habit-following-days 7
 org-habit-show-habits-only-for-today t
 org-habit-show-all-today nil
+org-habit-scheduled-past-days nil
 org-agenda-custom-commands (("n" "Agenda and all TODOs" ((agenda "") (alltodo ""))))
 org-stuck-projects ("+LEVEL=2/-DONE" ("TODO" "NEXT" "NEXTACTION") nil "")
+org-agenda-show-inherited-tags t
+org-agenda-sorting-strategy ((agenda habit-down time-up urgency-down category-keep) (todo urgency-down category-keep) (tags urgency-down category-keep) (search category-keep))
 org-capture-templates nil
 org-refile-targets nil
+org-reverse-note-order nil
+org-refile-use-outline-path nil
+org-refile-target-verify-function nil
 org-archive-location "%s_archive::"
+org-archive-save-context-info (time file olpath category todo itags)
+org-archive-mark-done nil
+org-archive-subtree-add-inherited-tags infile
+org-archive-reversed-order nil
+org-archive-file-header-format "\nArchived entries from file %s\n\n"
 # org-roam-directory is not a variable of Org
 # org-roam-dailies-directory is not a variable of Org

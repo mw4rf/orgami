@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -183,6 +184,17 @@ class MonthBarsTest extends ShownView<MonthGridView> {
     assertEquals(
         List.of("One=", "One= Two=", "- Two=", "- Two=", ""),
         lines(MonthLines.joined(free.days(), 2, false), free, 5));
+  }
+
+  /** The weekend is not shown: a bar goes on over it, and has no piece in it. */
+  @Test
+  void aBarGoesOverTheDaysThatAreNotShown() {
+    MonthGridModel model = of(range("Fair", 3, 8), range("Rest", 5, 6), range("Trip", 4, 5));
+    MonthLines lines = MonthLines.joined(model.days(), 5, false, Set.of(5, 6));
+    assertEquals(
+        List.of("", "", "", "Fair=", "Fair= Trip=", "", "", "Fair=", "Fair=", ""),
+        lines(lines, model, 10));
+    assertTrue(bars(lines, model).stream().noneMatch(bar -> bar.contains("Rest")));
   }
 
   /** Whatever the lines, each entry of a day is shown once or counted once. */

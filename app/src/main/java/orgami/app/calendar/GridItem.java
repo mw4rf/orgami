@@ -11,6 +11,10 @@ import orgami.app.model.RowIntent;
 import orgami.app.platform.SystemEvent;
 import orgami.app.theme.Tint;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.CalendarEntries;
+import orgami.engine.preferences.CalendarEntries.Detail;
+import orgami.engine.preferences.CalendarEntries.DoneLook;
+import orgami.engine.preferences.CalendarGestures;
 import orgami.engine.view.AgendaItem;
 
 /**
@@ -37,6 +41,17 @@ public final class GridItem {
 
   private final String title;
 
+  /** How the preferences have entries look. */
+  private final CalendarEntries look;
+
+  /** Whether the time is shown, which it is wherever it is about to change. */
+  private final boolean showsTime;
+
+  /** Makes the item of an entry that looks as the preferences have it by default. */
+  GridItem(int rank, EntryRow row, AgendaItem reason, Tint tint, String time, String description) {
+    this(rank, row, reason, tint, time, description, CalendarEntries.DEFAULTS);
+  }
+
   /**
    * @param rank its place in the agenda of the days shown, which decides between items that have
    *     the same times
@@ -45,8 +60,28 @@ public final class GridItem {
    * @param tint the colour of the chip
    * @param time as shown, empty for the whole day
    * @param description the whole of it, for a screen reader
+   * @param look how the preferences have entries look
    */
-  GridItem(int rank, EntryRow row, AgendaItem reason, Tint tint, String time, String description) {
+  GridItem(
+      int rank,
+      EntryRow row,
+      AgendaItem reason,
+      Tint tint,
+      String time,
+      String description,
+      CalendarEntries look) {
+    this(rank, row, reason, tint, time, description, look, look.shows(Detail.TIME));
+  }
+
+  private GridItem(
+      int rank,
+      EntryRow row,
+      AgendaItem reason,
+      Tint tint,
+      String time,
+      String description,
+      CalendarEntries look,
+      boolean showsTime) {
     this.rank = rank;
     this.row = Objects.requireNonNull(row);
     this.reason = Objects.requireNonNull(reason);
@@ -56,6 +91,8 @@ public final class GridItem {
     this.event = null;
     this.day = null;
     this.title = row.plainTitle();
+    this.look = look;
+    this.showsTime = showsTime;
   }
 
   /** Makes the item of an event on a day. */
@@ -66,7 +103,21 @@ public final class GridItem {
       String title,
       Tint tint,
       String time,
-      String description) {
+      String description,
+      CalendarEntries look) {
+    this(rank, event, day, title, tint, time, description, look, look.shows(Detail.TIME));
+  }
+
+  private GridItem(
+      int rank,
+      SystemEvent event,
+      LocalDate day,
+      String title,
+      Tint tint,
+      String time,
+      String description,
+      CalendarEntries look,
+      boolean showsTime) {
     this.rank = rank;
     this.row = null;
     this.reason = null;
@@ -76,6 +127,8 @@ public final class GridItem {
     this.event = Objects.requireNonNull(event);
     this.day = Objects.requireNonNull(day);
     this.title = Objects.requireNonNull(title);
+    this.look = look;
+    this.showsTime = showsTime;
   }
 
   private GridItem(Optional<EntryRow> row, String title, Tint tint, String time) {
@@ -88,6 +141,8 @@ public final class GridItem {
     this.event = null;
     this.day = null;
     this.title = Objects.requireNonNull(title);
+    this.look = CalendarEntries.DEFAULTS;
+    this.showsTime = true;
   }
 
   /**
@@ -117,6 +172,25 @@ public final class GridItem {
     return entry().flatMap(EntryRow::keyword);
   }
 
+  /** The keyword if the preferences want it in the calendar. */
+  Optional<KeywordMark> shownKeyword() {
+    return keyword().filter(_ -> look.shows(Detail.KEYWORD));
+  }
+
+  /** The time if the preferences want it in the calendar, or if it is about to change. */
+  String shownTime() {
+    return showsTime ? time : "";
+  }
+
+  boolean showsTime() {
+    return showsTime;
+  }
+
+  /** How it differs from the others because the entry is finished; nothing if it does not. */
+  Optional<DoneLook> doneLook() {
+    return keyword().filter(KeywordMark::done).map(_ -> look.doneLook());
+  }
+
   /** The day that the item is about, which for one that goes over midnight is the first one. */
   LocalDate day() {
     return event != null ? day : reason.day().orElseThrow();
@@ -132,9 +206,9 @@ public final class GridItem {
     return event != null ? new RowIntent.ShowEvent(event) : new RowIntent.ShowMenu(row);
   }
 
-  /** How many clicks open it. */
-  int clicks() {
-    return event != null ? 1 : 2;
+  /** How many clicks open it. An event is only shown, which one click always does. */
+  int clicks(CalendarGestures gestures) {
+    return event != null || gestures.openWith() == CalendarGestures.OpenWith.CLICK ? 1 : 2;
   }
 
   /** Returns what the same item is in a model made later; nothing if the entry is gone. */
@@ -213,12 +287,13 @@ public final class GridItem {
 
   /**
    * Returns the same item as it is drawn while it is moved, or beside its time, with another time.
-   * Only a written date is moved, never a repeat or an event.
+   * Only a written date is moved, never a repeat or an event. That time is shown whatever the
+   * preferences say.
    */
   GridItem at(String anotherTime) {
     return event != null
-        ? new GridItem(rank, event, day, title, tint, anotherTime, description)
-        : new GridItem(rank, row, reason, tint, anotherTime, description);
+        ? new GridItem(rank, event, day, title, tint, anotherTime, description, look, true)
+        : new GridItem(rank, row, reason, tint, anotherTime, description, look, true);
   }
 
   /** Whether a chip shows the same for both, although the entry may be another one. */
@@ -230,6 +305,8 @@ public final class GridItem {
             && isBlocked() == other.isBlocked()
             && tint.equals(other.tint)
             && time.equals(other.time)
+            && look.equals(other.look)
+            && showsTime == other.showsTime
             && description.equals(other.description);
   }
 

@@ -438,6 +438,38 @@ class SystemEventsTest {
     awaitEvents(3);
   }
 
+  @Test
+  void someCalendarsAndTheWholeDaysCanBeLeftOut() {
+    open(ON + "calendar.hidden_calendars = [\"Zqx home\"]\n");
+    awaitEvents(1);
+    assertTrue(events().getFirst().contains("holiday"));
+
+    change(ON + "calendar.all_day_events = false\n");
+    awaitEvents(2);
+    assertTrue(events().stream().noneMatch(event -> event.contains("holiday")));
+
+    // Both lists at once: what is hidden is hidden.
+    change(
+        ON
+            + "calendar.system_calendars = [\"Zqx home\", \"Zqx days off\"]\n"
+            + "calendar.hidden_calendars = [\"Zqx days off\"]\n");
+    awaitEvents(2);
+    assertTrue(events().stream().noneMatch(event -> event.contains("holiday")));
+  }
+
+  @Test
+  void theListsCanDoWithoutThem() {
+    open(ON);
+    awaitEvents(3);
+    change(ON + "calendar.events_in_lists = false\n");
+    awaitEvents(0);
+    assertEquals(2, fx(() -> list().listProperty().get().rows()));
+
+    // The calendar has them all the same.
+    show(CommandId.SHOW_WEEK);
+    awaitEvents(inSight(CommandId.SHOW_WEEK));
+  }
+
   // --- The states ------------------------------------------------------------
 
   @ParameterizedTest

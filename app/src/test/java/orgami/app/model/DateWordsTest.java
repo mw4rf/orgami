@@ -3,6 +3,7 @@ package orgami.app.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.testing.SampleAgenda;
+import orgami.engine.preferences.DatePreferences;
+import orgami.engine.preferences.PreferencesReader;
+import orgami.engine.preferences.PreferencesResult;
 import orgami.orgcore.timestamp.ClockTime;
 
 /** Today is Wednesday 2 December 2026. */
@@ -88,5 +92,96 @@ class DateWordsTest {
 
   private static DateWords words(Language language) {
     return new DateWords(Messages.load(language), SampleAgenda.TODAY);
+  }
+
+  // --- As the preferences ask for --------------------------------------------
+
+  private static DateWords asked(Language language, String dates) {
+    Messages messages = Messages.load(language);
+    messages.setDates(dates(dates));
+    return new DateWords(messages, SampleAgenda.TODAY);
+  }
+
+  static DatePreferences dates(String keys) {
+    PreferencesResult read =
+        new PreferencesReader().read("[dates]\n" + keys.replace(", ", "\n") + "\n");
+    assertEquals(List.of(), read.problems());
+    return read.preferences().dates();
+  }
+
+  @Test
+  void theNameOfTheNoteOfADayHasTheFormatToo() {
+    LocalDate near = LocalDate.of(2026, 1, 12);
+    LocalDate far = LocalDate.of(2025, 1, 12);
+    DateWords iso = asked(Language.ENGLISH, "format = \"iso\"");
+    assertEquals("Journal of 2026-01-12", iso.journal(near));
+    DateWords numeric = asked(Language.FRENCH, "format = \"numeric\"");
+    assertEquals("Journal du 12/01", numeric.journal(near));
+    assertEquals("Journal du 12/01/2025", numeric.journal(far));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "text | 9 déc. | 16 avr. 2027 | Aujourd’hui, mercredi 2 décembre 2026",
+        "iso | 2026-12-09 | 2027-04-16 | Aujourd’hui, mercredi 2026-12-02",
+        "numeric | 09/12 | 16/04/2027 | Aujourd’hui, mercredi 02/12/2026",
+      })
+  void theFormatIsThatOfEveryDate(String format, String near, String far, String title) {
+    DateWords words = asked(Language.FRENCH, "format = \"" + format + "\"");
+    assertEquals(near, words.relative(LocalDate.of(2026, 12, 9)));
+    assertEquals(far, words.relative(LocalDate.of(2027, 4, 16)));
+    assertEquals("Demain", words.relative(LocalDate.of(2026, 12, 3)));
+    assertEquals(title, words.title(SampleAgenda.TODAY));
+    assertEquals(far, words.shorterTitles(LocalDate.of(2027, 4, 16)).getLast());
+    // A note keeps the title that it was given in another format.
+    assertEquals(true, words.isOnlyDate("2 déc. 2026", SampleAgenda.TODAY));
+    assertEquals(true, words.isOnlyDate("Mercredi 2 décembre 2026", SampleAgenda.TODAY));
+    assertEquals(true, words.isOnlyDate(title.replaceFirst(".*, ", ""), SampleAgenda.TODAY));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "0, 0, 12:00 AM",
+    "0, 5, 12:05 AM",
+    "9, 30, 9:30 AM",
+    "12, 0, 12:00 PM",
+    "23, 59, 11:59 PM",
+    "24, 0, 24:00",
+    "25, 0, 25:00",
+  })
+  void theClockMayHaveTwoHalves(int hour, int minute, String expected) {
+    DateWords words = asked(Language.ENGLISH, "clock = \"12h\"");
+    assertEquals(expected, words.time(new ClockTime(hour, minute), Optional.empty()));
+  }
+
+  @Test
+  void aTimeToTheSecondHasTheClockThatIsAskedFor() {
+    LocalTime time = LocalTime.of(14, 5, 9);
+    assertEquals("14:05:09", english.exact(time));
+    assertEquals("2:05:09 PM", asked(Language.ENGLISH, "clock = \"12h\"").exact(time));
+  }
+
+  @Test
+  void theDaysNearTodayMayBeDates() {
+    DateWords words = asked(Language.ENGLISH, "relative = false");
+    assertEquals("2 Dec", words.relative(SampleAgenda.TODAY));
+    assertEquals("3 Dec", words.relative(LocalDate.of(2026, 12, 3)));
+    assertEquals("30 Nov", words.relative(LocalDate.of(2026, 11, 30)));
+    assertEquals("Wednesday 2 December 2026", words.title(SampleAgenda.TODAY));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "0, 2026-12-01, Yesterday",
+    "0, 2026-11-30, 30 Nov",
+    "2, 2026-11-30, 2 days ago",
+    "2, 2026-11-29, 29 Nov",
+    "365, 2025-12-02, 365 days ago",
+    "365, 2025-12-01, 1 Dec 2025",
+  })
+  void thePastDaysAreCountedUpToTheNumberAskedFor(int most, LocalDate day, String expected) {
+    assertEquals(expected, asked(Language.ENGLISH, "past_days_counted = " + most).relative(day));
   }
 }

@@ -51,6 +51,7 @@ import orgami.app.write.EachEntry.Wish;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.SetTags;
+import orgami.engine.preferences.InspectorPreferences.Section;
 import orgami.engine.settings.Settings;
 import orgami.orgcore.tree.PlanningKeyword;
 
@@ -86,6 +87,7 @@ final class SeveralForm extends ScrollPane {
   /** Properties that the user is adding, by the form of their key in upper case. */
   private final Map<String, Property> added = new LinkedHashMap<>();
 
+  private final InspectorSections sections;
   private SeveralModel model;
   private LocalDate today;
 
@@ -108,25 +110,31 @@ final class SeveralForm extends ScrollPane {
     add.getStyleClass().add("quiet-button");
     Label heading = label("inspector-section");
     heading.setText(messages.text("inspector.properties"));
-    VBox content =
-        new VBox(
-            count,
-            remark,
-            row("inspector.state", state),
-            row("inspector.priority", priority),
-            row("inspector.tags", tags),
-            row("inspector.scheduled", scheduled),
-            row("inspector.deadline", deadline),
-            heading,
-            properties,
-            addArea);
+    VBox content = new VBox();
+    sections =
+        new InspectorSections(
+            content,
+            List.of(count, remark),
+            Map.of(
+                Section.STATE, List.of(row("inspector.state", state)),
+                Section.PRIORITY, List.of(row("inspector.priority", priority)),
+                Section.TAGS, List.of(row("inspector.tags", tags)),
+                Section.DATES,
+                    List.of(
+                        row("inspector.scheduled", scheduled), row("inspector.deadline", deadline)),
+                Section.PROPERTIES, List.of(heading, properties, addArea)));
     content.getStyleClass().add("inspector-form");
     content.setOnMousePressed(_ -> content.requestFocus());
     setContent(content);
   }
 
-  /** Shows the same entries as before, or others in a new form. */
-  void show(SeveralModel now, LocalDate today) {
+  /**
+   * Shows the same entries as before, or others in a new form.
+   *
+   * @param wanted the parts that the user wants, of which several entries have some
+   */
+  void show(SeveralModel now, LocalDate today, List<Section> wanted) {
+    sections.show(wanted);
     model = now;
     this.today = today;
     boolean enabled = !now.isLocked();
@@ -148,12 +156,16 @@ final class SeveralForm extends ScrollPane {
     return model;
   }
 
-  Node dateField(PlanningKeyword which) {
-    return which == PlanningKeyword.DEADLINE ? deadline : scheduled;
+  /** Returns the field of a planned date, if the form has the dates. */
+  Optional<Node> dateField(PlanningKeyword which) {
+    return sections.isShown(Section.DATES)
+        ? Optional.of(which == PlanningKeyword.DEADLINE ? deadline : scheduled)
+        : Optional.empty();
   }
 
   /** Puts the keyboard where something is changed, and opens what there is to choose from. */
   void open(InspectorPane.Field field) {
+    sections.open(field.section());
     switch (field) {
       case STATE -> open(state);
       case PRIORITY -> open(priority);

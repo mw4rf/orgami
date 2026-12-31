@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import orgami.app.i18n.Messages;
@@ -71,11 +70,9 @@ public final class WriteTexts {
 
   /** Returns a date with its time, to the second: writes may follow one another. */
   static String time(ZonedDateTime time, Messages messages) {
+    DateWords words = new DateWords(messages, time.toLocalDate());
     return messages.text(
-        "date.with-time",
-        new DateWords(messages, time.toLocalDate()).full(time.toLocalDate()),
-        String.format(
-            Locale.ROOT, "%d:%02d:%02d", time.getHour(), time.getMinute(), time.getSecond()));
+        "date.with-time", words.full(time.toLocalDate()), words.exact(time.toLocalTime()));
   }
 
   /** Returns the time, the place and the contents of a write, a line for each. */

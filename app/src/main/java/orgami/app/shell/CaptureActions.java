@@ -28,6 +28,7 @@ import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.Writer;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.preferences.CapturePreferences;
 import orgami.engine.preferences.IdPreferences;
 import orgami.store.GateVerdict;
 import orgami.store.Preview;
@@ -239,7 +240,7 @@ final class CaptureActions {
     }
     CaptureSheet left = sheet;
     close();
-    if (!left.isTouched()) {
+    if (!left.isTouched() || !preferences().keepDraft()) {
       sheet = null;
     }
   }
@@ -253,11 +254,21 @@ final class CaptureActions {
     open();
   }
 
+  private CapturePreferences preferences() {
+    return surroundings.state().preferences().capture();
+  }
+
   private Context context() {
     SessionState state = surroundings.state();
-    List<CapturePlace> recent = window.capturedProperty().get();
+    List<CapturePlace> recent =
+        window.capturedProperty().get().stream().limit(preferences().recentCount()).toList();
+    Stream<CapturePlace> inSight = near.map(file -> new CapturePlace(file, List.of())).stream();
     Optional<CapturePlace> suggested =
-        Stream.concat(recent.stream(), near.map(file -> new CapturePlace(file, List.of())).stream())
+        (switch (preferences().suggest()) {
+              case RECENT -> Stream.concat(recent.stream(), inSight);
+              case CURRENT_FILE -> Stream.concat(inSight, recent.stream());
+              case FIRST_FILE -> Stream.<CapturePlace>empty();
+            })
             .filter(places::has)
             .findFirst()
             .or(places::first);
@@ -451,23 +462,31 @@ final class CaptureActions {
 
   private void tell(Outcome.Finished finished) {
     surroundings.wrote(finished);
-    window
-        .banners()
-        .show(
-            banners
-                .of(finished)
-                .orElseGet(() ->
-                    new Banner(
-                        Banner.Tone.INFORMATION,
-                        Banner.Subject.of(Banner.Subject.Kind.CAPTURE, finished.file()),
-                        messages.text(
-                            "capture.done",
-                            places.name(new CapturePlace(finished.file(), List.of()))),
-                        "",
-                        List.of(
-                            new Banner.Action(
-                                messages.text("capture.show"),
-                                () -> surroundings.show(finished.file()))))));
+    // What is not as it should be is told in any case.
+    Optional<Banner> trouble = banners.of(finished);
+    trouble.ifPresent(window.banners()::show);
+    switch (preferences().after()) {
+      case NOTICE -> {
+        if (trouble.isEmpty()) {
+          window
+              .banners()
+              .show(
+                  new Banner(
+                      Banner.Tone.INFORMATION,
+                      Banner.Subject.of(Banner.Subject.Kind.CAPTURE, finished.file()),
+                      messages.text(
+                          "capture.done",
+                          places.name(new CapturePlace(finished.file(), List.of()))),
+                      "",
+                      List.of(
+                          new Banner.Action(
+                              messages.text("capture.show"),
+                              () -> surroundings.show(finished.file())))));
+        }
+      }
+      case SHOW -> surroundings.show(finished.file());
+      case NOTHING -> {}
+    }
   }
 
   private void remember(CapturePlace place) {

@@ -156,6 +156,7 @@ final class FoundPreview extends HBox {
                           words.file(wanted),
                           () -> onGo.accept(wanted.file().file().path(), Optional.empty())),
                       new Where(name, () -> onOpen.accept(wanted))));
+          page.textWidthProperty().set(of.preferences().ui().page().textWidth());
           page.editOfferedProperty().set(read.writable());
           page.setContent(read.page());
         },
@@ -170,6 +171,7 @@ final class FoundPreview extends HBox {
     }
     FoundRow wanted = row;
     WorkspaceContent content = state.content();
+    int limit = Math.min(LINKS, state.preferences().links().shown());
     PlaceNames names = PlaceNames.ofDays(state, messages);
     Optional<Backlinks> known = backlinks.apply(content);
     if (known.isEmpty()) {
@@ -184,7 +186,8 @@ final class FoundPreview extends HBox {
                     .map(known.get()::to)
                     .orElseGet(() -> known.get().to(wanted.file().file().path())),
                 content,
-                names),
+                names,
+                limit),
         this::show,
         failure -> LOG.error("The links could not be listed: {0}", LogValue.type(failure)));
   }
@@ -199,9 +202,10 @@ final class FoundPreview extends HBox {
     title.getStyleClass().add("found-links-title");
     title.setWrapText(true);
     links.getChildren().add(title);
-    from.rows().stream().limit(LINKS).map(this::link).forEach(links.getChildren()::add);
-    if (from.total() > LINKS) {
-      Label more = new Label(messages.count("backlinks.more", from.total() - LINKS));
+    from.rows().stream().map(this::link).forEach(links.getChildren()::add);
+    int others = from.total() - from.rows().size();
+    if (others > 0) {
+      Label more = new Label(messages.count("backlinks.more", others));
       more.getStyleClass().add("found-links-more");
       links.getChildren().add(more);
     }

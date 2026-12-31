@@ -2,9 +2,9 @@ package orgami.engine.query;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.TypedProperty.Type;
 import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.properties.TypedValue;
@@ -37,12 +37,21 @@ final class PropertyTester {
     boolean valid =
         type == Type.DATE
             ? dates(test).isPresent()
-            : quantity(type == Type.DURATION ? type : Type.DECIMAL, test.value()).isPresent();
+            : quantity(
+                    type == Type.DURATION ? type : Type.DECIMAL,
+                    test.value(),
+                    DurationPreferences.DEFAULTS)
+                .isPresent();
     return valid ? Optional.empty() : Optional.of(QueryError.Kind.INVALID_PROPERTY_VALUE);
   }
 
   /** Returns the test of the texts of the file. One that {@link #problem} rejects never holds. */
-  static Predicate<String> of(Type type, ValueTest test, LocalDate today, DayOfWeek weekStart) {
+  static Predicate<String> of(
+      Type type,
+      ValueTest test,
+      LocalDate today,
+      DayOfWeek weekStart,
+      DurationPreferences durations) {
     if (test.comparison() == Comparison.CONTAINS) {
       return value -> TextSearch.contains(value, 0, value.length(), test.value());
     }
@@ -58,9 +67,10 @@ final class PropertyTester {
     }
     // A query may compare whole numbers with a decimal one.
     TypedValue expected =
-        quantity(type == Type.DURATION ? type : Type.DECIMAL, test.value()).orElseThrow();
+        quantity(type == Type.DURATION ? type : Type.DECIMAL, test.value(), durations)
+            .orElseThrow();
     return value ->
-        quantity(type, value)
+        quantity(type, value, durations)
             .map(found -> test.comparison().accepts(Quantity.compare(found, expected)))
             .orElse(test.comparison() == Comparison.NOT_EQUAL);
   }
@@ -69,7 +79,7 @@ final class PropertyTester {
     Optional<Days> days = dates(test).orElseThrow().days(today, weekStart);
     boolean negated = test.comparison() == Comparison.NOT_EQUAL;
     return value ->
-        quantity(Type.DATE, value)
+        quantity(Type.DATE, value, DurationPreferences.DEFAULTS)
                 .map(found -> Days.of(((TypedValue.Date) found).date()))
                 .filter(found -> days.filter(found::overlaps).isPresent())
                 .isPresent()
@@ -80,8 +90,9 @@ final class PropertyTester {
     return type.isSummable() || type == Type.DATE;
   }
 
-  private static Optional<TypedValue> quantity(Type type, String text) {
-    return new PropertyDefinition(type, List.of(), true).parse(text);
+  private static Optional<TypedValue> quantity(
+      Type type, String text, DurationPreferences durations) {
+    return PropertyDefinition.of(type, durations).parse(text);
   }
 
   private static Optional<DateTest> dates(ValueTest test) {

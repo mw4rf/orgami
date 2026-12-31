@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.Files;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.NotificationPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.query.QueryError;
@@ -368,6 +369,39 @@ class ReminderPlannerTest {
     assertEquals(new ReminderSchedule(List.of(), List.of()), december("", "* a <2026-12-02>\n"));
   }
 
+  // --- What a rule announces ------------------------------------------------------
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "whole_days = true | s SCHEDULED, d DEADLINE, t TIMESTAMP, h TIMESTAMP",
+        "whole_days = false | h TIMESTAMP",
+        "dates = ['scheduled'] | s SCHEDULED",
+        "dates = ['deadline'] | d DEADLINE",
+        "dates = ['timestamp'] | t TIMESTAMP, h TIMESTAMP",
+        "dates = [] | ``",
+      })
+  void aRuleAnnouncesTheDatesThatItNames(String line, String expected) {
+    String text =
+        """
+        * TODO s
+        SCHEDULED: <2026-12-02 Wed>
+        * TODO d
+        DEADLINE: <2026-12-03 Thu>
+        * t <2026-12-04 Fri>
+        * h <2026-12-05 Sat 10:00>
+        """;
+
+    assertEquals(
+        expected,
+        december(rule("date:any", "", "09:00") + line + "\n", text).reminders().stream()
+            .map(reminder ->
+                reminder.entry().title().substring(0, 1) + " " + reminder.id().kind().name())
+            .collect(Collectors.joining(", ")));
+  }
+
   // --- What was missed -----------------------------------------------------------
 
   private static final String DAILY = "* a\n<2026-01-01 Thu +1d>\n* b\n<2026-01-01 Thu +1d>\n";
@@ -390,7 +424,7 @@ class ReminderPlannerTest {
   void aLongAbsenceGivesAWeek() {
     ReminderSchedule week = missed(Optional.of("2025-12-02T12:00:00Z"), "2026-12-02T12:00:00Z");
 
-    assertEquals(2 * ReminderPlanner.MISSED_DAYS, count(week));
+    assertEquals(2 * NotificationPreferences.DEFAULTS.missedDays(), count(week));
     assertEquals(LocalDateTime.parse("2026-11-26T09:00"), week.reminders().getLast().due());
   }
 
@@ -402,8 +436,24 @@ class ReminderPlannerTest {
     assertEquals(0, count(missed(Optional.of("2026-10-25T00:50:00Z"), "2026-10-25T01:10:00Z")));
   }
 
+  @ParameterizedTest
+  @CsvSource({"0, 0", "1, 2", "2, 4", "30, 60"})
+  void theDaysThatAreLookedAtAreThoseOfThePreferences(int days, int expected) {
+    assertEquals(
+        expected,
+        count(
+            missed(
+                Optional.of("2025-12-02T12:00:00Z"),
+                "2026-12-02T12:00:00Z",
+                "[notifications]\nmissed_days = " + days + "\n")));
+  }
+
   private static ReminderSchedule missed(Optional<String> lastSeen, String now) {
-    String rule = rule("date:any", "", "09:00");
+    return missed(lastSeen, now, "");
+  }
+
+  private static ReminderSchedule missed(Optional<String> lastSeen, String now, String more) {
+    String rule = rule("date:any", "", "09:00") + more;
     Preferences preferences = Files.preferences(rule);
     List<FileOutline> files = List.of(outline("a.org", rule, DAILY));
     return planner(preferences, files)
@@ -701,5 +751,49 @@ class ReminderPlannerTest {
                         + reminder.id().lead().map(ReminderPlannerTest::text).orElse("none"))
                 + "\n")
         .collect(Collectors.joining());
+  }
+
+  // --- The choices of the agenda ------------------------------------------------
+
+  /** What a list leaves out until its day, or shows once, is announced all the same. */
+  @Test
+  void theDatesThatTheListsLeaveOutAreAnnounced() {
+    String text =
+        "* TODO a\nSCHEDULED: <2026-11-04 Wed 10:00 +1w> DEADLINE: <2026-12-09 Wed 10:00>\n"
+            + "* b\n<2026-12-01 Tue 10:00 +1d>\n";
+    String expected = lines(december(ANY, text));
+
+    assertTrue(expected.lines().count() > 60, expected);
+    for (String key :
+        List.of(
+            "future_repeats = false",
+            "future_repeats = \"next\"",
+            "skip_scheduled_if_deadline_is_shown = true",
+            "skip_scheduled_if_deadline_is_shown = \"not-today\"",
+            "skip_deadline_warning_if_scheduled = true",
+            "deadline_past_days = 0",
+            "untimed_last = false")) {
+      assertEquals(expected, lines(december(ANY + "[agenda]\n" + key + "\n", text)), key);
+    }
+  }
+
+  @Test
+  void aTimeOfTheTitleAndALateRepeatFollowTheAgenda() {
+    String none = "[agenda]\ntime_in_headline = false\n";
+    assertEquals(
+        """
+        2026-12-02T09:00 a TIMESTAMP 2026-12-03T00:00 0/1d
+        2026-12-03T09:00 a TIMESTAMP 2026-12-03T00:00 0/none
+        """,
+        lines(december(ANY + none, "* a 14:00\n<2026-12-03 Thu>\n")));
+    assertEquals(
+        """
+        2026-12-02T09:00 a SCHEDULED 2026-12-02T10:00 0/1h
+        2026-12-09T09:00 a SCHEDULED 2026-12-09T10:00 0/1h
+        """,
+        lines(
+            december(
+                rule("date:any", "\"1h\"", "09:00") + "[agenda]\nscheduled_past_days = 7\n",
+                "* TODO a\nSCHEDULED: <2026-12-02 Wed 10:00 +1w>\n")));
   }
 }

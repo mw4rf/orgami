@@ -110,12 +110,16 @@ final class VimProfile extends Profile {
   private Insertion insertion;
 
   private TextPoint typedFrom = TextPoint.START;
+
+  /** Where that text ends: after the caret where a closing bracket came with an opening one. */
+  private TextPoint typedTo = TextPoint.START;
+
   private boolean movedWhileTyping;
   private long revision;
 
   VimProfile(KeyLayer layer) {
     super(layer);
-    text = new VimText(document);
+    text = new VimText(document, editor::lineNumbered);
     edits = new VimEdits(editor, text, layer.ring());
 
     insertKeys = MacProfile.keys(layer, new Kills(editor, new KillRing(false)));
@@ -176,7 +180,7 @@ final class VimProfile extends Profile {
   @Override
   void stop() {
     cancel();
-    editor.setBlockCaret(false);
+    layer.showCaret();
   }
 
   @Override
@@ -205,8 +209,11 @@ final class VimProfile extends Profile {
   @Override
   void selected(Selection selection) {
     if (mode == KeyMode.INSERT) {
-      if (document.revision() == revision) {
+      if (editor.isSteppingOver()) {
+        typedTo = typedTo.compareTo(selection.caret()) < 0 ? selection.caret() : typedTo;
+      } else if (document.revision() == revision) {
         typedFrom = selection.caret();
+        typedTo = typedFrom;
         movedWhileTyping = true;
       }
     } else if (selection.isEmpty()) {
@@ -234,6 +241,7 @@ final class VimProfile extends Profile {
       boolean around =
           change.start().compareTo(typedFrom) < 0 && change.oldEnd().compareTo(typedFrom) >= 0;
       typedFrom = around ? change.start() : change.moved(typedFrom, false);
+      typedTo = change.moved(typedTo, true);
     }
   }
 
@@ -729,6 +737,7 @@ final class VimProfile extends Profile {
     }
     insertion = new Insertion(opening, times, again, "");
     typedFrom = caret();
+    typedTo = typedFrom;
     movedWhileTyping = false;
     revision = document.revision();
     enter(KeyMode.INSERT);
@@ -736,11 +745,15 @@ final class VimProfile extends Profile {
 
   private void endInsertion() {
     TextPoint caret = caret();
-    String typed = typedFrom.compareTo(caret) < 0 ? document.text(typedFrom, caret) : "";
+    TextPoint end = document.clamp(typedTo.compareTo(caret) < 0 ? caret : typedTo);
+    String typed = typedFrom.compareTo(end) < 0 ? document.text(typedFrom, end) : "";
     Insertion done =
         new Insertion(insertion.opening(), insertion.count(), insertion.again(), typed);
     enter(KeyMode.NORMAL);
     if (editor.isEditable() && !movedWhileTyping) {
+      if (done.count() > 1 && done.again() != null) {
+        editor.moveTo(end);
+      }
       repeatTyped(done);
     }
     document.endStep();
@@ -860,8 +873,9 @@ final class VimProfile extends Profile {
     for (int i = 0; i < times(total()); i++) {
       Optional<Match> match =
           forward
-              ? Search.forward(document, searched, new TextPoint(at.line(), at.column() + 1))
-              : Search.back(document, searched, at);
+              ? Search.forward(
+                  document, searched, new TextPoint(at.line(), at.column() + 1), layer.searchCase())
+              : Search.back(document, searched, at, layer.searchCase());
       if (match.isEmpty()) {
         layer.show(layer.messages().text("editor.search.none", searched));
         return;

@@ -14,6 +14,7 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
+import javafx.geometry.VPos;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollBar;
@@ -25,8 +26,10 @@ import javafx.scene.shape.LineTo;
 import javafx.scene.shape.MoveTo;
 import javafx.scene.shape.Path;
 import javafx.scene.shape.PathElement;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.VLineTo;
 import javafx.scene.text.Text;
+import orgami.app.controls.PageMeasures;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.Touch;
 import orgami.app.editor.text.Boundaries;
@@ -35,6 +38,7 @@ import orgami.app.editor.text.TextChange;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextLine;
 import orgami.app.editor.text.TextPoint;
+import orgami.engine.preferences.EditorPreferences.LineNumbers;
 
 /**
  * The visible rows of a document, with the caret, the selection and the scroll bars. Only these
@@ -60,6 +64,16 @@ final class Viewport extends Region {
   private static final double MEASURED = 1_500;
 
   private static final double MIN_WRAP_WIDTH = 40;
+
+  /** The room between the numbers of the lines and the text. */
+  private static final double GUTTER_GAP = 12;
+
+  private static final int LEAST_DIGITS = 2;
+
+  /** The digits that the width of a character is taken from. */
+  private static final String UNIT = "0000000000";
+
+  private static final PseudoClass CURRENT = PseudoClass.getPseudoClass("current");
   private static final PseudoClass BLOCK = PseudoClass.getPseudoClass("block");
 
   /** What the control knows and this draws. */
@@ -74,6 +88,9 @@ final class Viewport extends Region {
     boolean blockCaret();
 
     Composition composition();
+
+    /** Whether the keyboard writes here. */
+    boolean focused();
   }
 
   /**
@@ -90,9 +107,22 @@ final class Viewport extends Region {
   private LinePictures pictures = LinePictures.NONE;
   private boolean wrapping = true;
 
+  /** The most characters that a line of the screen has; 0 for as many as there is room for. */
+  private int columns;
+
+  private LineNumbers numbers = LineNumbers.OFF;
+
+  /** The number of the first line, from 0: the text may be a part of a file. */
+  private int firstNumber;
+
+  private boolean currentLineHighlighted;
+
   private final Pane rows = new Pane();
   private final Path selectionShape = shape("selection");
   private final Path caretShape = shape("caret");
+  private final Rectangle currentLine = new Rectangle();
+  private final Pane gutter = new Pane();
+  private final Text unit = new Text(UNIT);
   private final ScrollBar vertical = bar(Orientation.VERTICAL);
   private final ScrollBar horizontal = bar(Orientation.HORIZONTAL);
 
@@ -117,6 +147,9 @@ final class Viewport extends Region {
   /** Whether the lines are those of a page, with its margins. */
   private boolean page;
 
+  /** The width of the text of a page in units of its size, as it is read; 0 for all there is. */
+  private int pageColumns;
+
   /** What is above the first line and is scrolled with it, or null. */
   private Region head;
 
@@ -124,7 +157,7 @@ final class Viewport extends Region {
   private double headHeight = PADDING;
 
   /** Has the size of the text of the page, whatever that of a line is. */
-  private final Text unit = new Text(" ");
+  private final Text pageUnit = new Text(" ");
 
   /** The height that a row had, which is good for the same text only. */
   private record Known(RowText text, double height) {}
@@ -150,10 +183,27 @@ final class Viewport extends Region {
     rows.setManaged(false);
     selectionShape.setViewOrder(1);
     caretShape.setViewOrder(-1);
-    unit.getStyleClass().add("page-unit");
+    pageUnit.getStyleClass().add("page-unit");
+    pageUnit.setManaged(false);
+    pageUnit.setVisible(false);
+    currentLine.setViewOrder(2);
+    currentLine.setManaged(false);
+    currentLine.setMouseTransparent(true);
+    currentLine.setVisible(false);
+    currentLine.getStyleClass().add("current-line");
+    gutter.setManaged(false);
+    gutter.setMouseTransparent(true);
+    // Away, but visible, or JavaFX would not style it.
     unit.setManaged(false);
-    unit.setVisible(false);
-    getChildren().addAll(selectionShape, rows, caretShape, vertical, horizontal);
+    unit.relocate(0, -100_000);
+    unit.layoutBoundsProperty()
+        .addListener((_, _, _) -> {
+          if (measuresCharacters()) {
+            invalidate();
+          }
+        });
+    getChildren()
+        .addAll(currentLine, selectionShape, rows, gutter, caretShape, unit, vertical, horizontal);
     // Not subscribe, which calls at once: the control is still being made.
     vertical.valueProperty().addListener((bar, old, now) -> scrollToFraction(now.doubleValue()));
     horizontal.valueProperty().addListener((bar, old, now) -> scrollToX(now.doubleValue()));
@@ -212,10 +262,10 @@ final class Viewport extends Region {
     if (head != null) {
       getChildren().remove(head);
     }
-    getChildren().remove(unit);
+    getChildren().remove(pageUnit);
     head = newHead;
     if (page) {
-      getChildren().add(unit);
+      getChildren().add(pageUnit);
     }
     if (head != null) {
       head.setManaged(false);
@@ -228,6 +278,19 @@ final class Viewport extends Region {
 
   boolean isPage() {
     return page;
+  }
+
+  /** Has the text of a page in a column in the middle, as wide as the page to read has it. */
+  void setPageColumns(int wide) {
+    if (pageColumns != wide) {
+      pageColumns = wide;
+      invalidate();
+    }
+  }
+
+  /** What is free on each side of the text of a page, besides its own margins. */
+  private double pageSide() {
+    return Math.floor((getWidth() - textWidth()) / 2);
   }
 
   /** Whether something is in what is above the first line. */
@@ -247,7 +310,7 @@ final class Viewport extends Region {
     if (!page) {
       return PADDING;
     }
-    return head == null || getWidth() <= 0 ? 0 : Math.ceil(head.prefHeight(getWidth()));
+    return head == null || getWidth() <= 0 ? 0 : Math.ceil(head.prefHeight(textWidth()));
   }
 
   private double after() {
@@ -255,7 +318,7 @@ final class Viewport extends Region {
   }
 
   private double em() {
-    return unit.getFont().getSize();
+    return pageUnit.getFont().getSize();
   }
 
   void setPictures(LinePictures newPictures) {
@@ -263,8 +326,9 @@ final class Viewport extends Region {
     invalidate();
   }
 
+  /** Whether long lines go on below. Those of a page always do, as on the page to read. */
   boolean isWrapping() {
-    return wrapping;
+    return page || wrapping;
   }
 
   void setWrapping(boolean wrap) {
@@ -272,6 +336,42 @@ final class Viewport extends Region {
     scrollX = 0;
     widest = 0;
     followCaret = true;
+    invalidate();
+  }
+
+  /** Lays the text out in a column of so many characters in the middle; 0 for the whole width. */
+  void setColumns(int characters) {
+    if (columns != characters) {
+      columns = characters;
+      followCaret = true;
+      invalidate();
+    }
+  }
+
+  void setNumbers(LineNumbers shown) {
+    if (numbers != shown) {
+      numbers = shown;
+      followCaret = true;
+      invalidate();
+    }
+  }
+
+  /** What numbers are beside the lines. A page has none, as when it is read. */
+  LineNumbers numbers() {
+    return page ? LineNumbers.OFF : numbers;
+  }
+
+  void setFirstNumber(int line) {
+    firstNumber = line;
+    invalidate();
+  }
+
+  int firstNumber() {
+    return firstNumber;
+  }
+
+  void setCurrentLineHighlighted(boolean highlighted) {
+    currentLineHighlighted = highlighted;
     invalidate();
   }
 
@@ -417,7 +517,7 @@ final class Viewport extends Region {
   }
 
   void scrollToX(double x) {
-    if (!settingBars && !wrapping) {
+    if (!settingBars && !isWrapping()) {
       scrollX = Math.max(0, x);
       invalidate();
     }
@@ -481,14 +581,50 @@ final class Viewport extends Region {
 
   /** The height that the lines have, without the scroll bar. */
   double textHeight() {
-    return wrapping ? getHeight() : Math.max(0, getHeight() - horizontal.prefHeight(-1));
+    return isWrapping() ? getHeight() : Math.max(0, getHeight() - horizontal.prefHeight(-1));
   }
 
   private double textWidth() {
     if (page) {
-      return Math.max(MIN_WRAP_WIDTH, getWidth());
+      return Math.max(MIN_WRAP_WIDTH, PageMeasures.column(em(), pageColumns, getWidth()));
     }
-    return Math.max(MIN_WRAP_WIDTH, getWidth() - vertical.prefWidth(-1) - 2 * PADDING);
+    double room = Math.max(MIN_WRAP_WIDTH, room() - gutterWidth());
+    return isColumn() ? Math.min(room, columnWidth()) : room;
+  }
+
+  /** What the numbers and the text have together. */
+  private double room() {
+    return getWidth() - vertical.prefWidth(-1) - 2 * PADDING;
+  }
+
+  private boolean isColumn() {
+    return !page && wrapping && columns > 0;
+  }
+
+  private double columnWidth() {
+    return Math.ceil(columns * characterWidth());
+  }
+
+  /** Where the text begins. The column stays in the middle as long as the numbers fit beside it. */
+  private double textLeft() {
+    double middle = isColumn() ? Math.floor((room() - columnWidth()) / 2) : 0;
+    return PADDING + Math.max(gutterWidth(), middle);
+  }
+
+  private double characterWidth() {
+    return unit.getLayoutBounds().getWidth() / UNIT.length();
+  }
+
+  private boolean measuresCharacters() {
+    return !page && (columns > 0 || numbers != LineNumbers.OFF);
+  }
+
+  private double gutterWidth() {
+    if (numbers() == LineNumbers.OFF) {
+      return 0;
+    }
+    int digits = Integer.toString(firstNumber + document.lineCount()).length();
+    return Math.ceil(Math.max(LEAST_DIGITS, digits) * characterWidth()) + GUTTER_GAP;
   }
 
   private double pictureWidth() {
@@ -560,7 +696,7 @@ final class Viewport extends Region {
    * @param next the row after it
    */
   private double knownHeight(int row, int next) {
-    if (heightsFor != getWidth()) {
+    if (heightsFor != textWidth()) {
       return -1;
     }
     int first = document.lineOfRow(row);
@@ -586,9 +722,9 @@ final class Viewport extends Region {
   }
 
   private void remember(RowText text, double height) {
-    if (heightsFor != getWidth()) {
+    if (heightsFor != textWidth()) {
       heights.clear();
-      heightsFor = getWidth();
+      heightsFor = textWidth();
     }
     if (heights.size() > 2 * document.lineCount() + 100) {
       heights.clear();
@@ -615,6 +751,9 @@ final class Viewport extends Region {
       return;
     }
     layouts++;
+    if (measuresCharacters()) {
+      unit.applyCss();
+    }
     dirty = false;
     if (page) {
       applyCss();
@@ -648,7 +787,7 @@ final class Viewport extends Region {
     boolean inSight = first.line() == 0 && first.getLayoutY() > 0;
     head.setVisible(inSight);
     if (inSight) {
-      head.resizeRelocate(0, first.getLayoutY() - headHeight, getWidth(), headHeight);
+      head.resizeRelocate(pageSide(), first.getLayoutY() - headHeight, textWidth(), headHeight);
       head.layout();
     }
   }
@@ -689,7 +828,7 @@ final class Viewport extends Region {
     if (!view.isVisible()) {
       view.setVisible(true);
     }
-    view.measure(wrapping ? textWidth() : RowView.NO_WRAP);
+    view.measure(isWrapping() ? textWidth() : RowView.NO_WRAP);
     return view;
   }
 
@@ -778,14 +917,15 @@ final class Viewport extends Region {
     shown.clear();
     double y = -topOffset;
     double bottom = textHeight();
+    double left = textLeft() - scrollX;
     for (int row = first;
         row < document.rowCount() && (y < bottom || shown.isEmpty());
         row = next(row)) {
       RowView view = viewOf(row);
-      view.relocate(page ? view.pageX() : PADDING - scrollX, Math.round(y));
+      view.relocate(page ? pageSide() + view.pageX() : left, Math.round(y));
       shown.add(view);
       y += view.getHeight();
-      if (!wrapping) {
+      if (!isWrapping()) {
         widest = Math.max(widest, view.getWidth());
       }
     }
@@ -817,7 +957,7 @@ final class Viewport extends Region {
         topOffset += Math.min(y + bar.getMinY(), y + bar.getMaxY() - height);
       }
     }
-    if (!wrapping) {
+    if (!isWrapping()) {
       double margin = Math.min(40, textWidth() / 4);
       if (bar.getMinX() < scrollX) {
         scrollX = Math.max(0, bar.getMinX() - margin);
@@ -853,7 +993,7 @@ final class Viewport extends Region {
         vertical.setBlockIncrement(visible / count);
       }
       double over = Math.max(widest - textWidth(), scrollX);
-      horizontal.setVisible(!wrapping && over > 0);
+      horizontal.setVisible(!isWrapping() && over > 0);
       if (!horizontal.isPressed()) {
         horizontal.setMax(Math.max(over, 1));
         horizontal.setVisibleAmount(horizontal.getMax() * textWidth() / Math.max(widest, 1));
@@ -956,6 +1096,66 @@ final class Viewport extends Region {
       }
     }
     selectionShape.getElements().setAll(outline);
+    drawCurrentLine(view, selection);
+    drawNumbers(caret.line());
+  }
+
+  /** What is selected says enough by itself, and a caret that is not there has no line. */
+  private void drawCurrentLine(RowView view, Selection selection) {
+    boolean drawn =
+        currentLineHighlighted && view != null && selection.isEmpty() && model.focused();
+    currentLine.setVisible(drawn);
+    if (drawn) {
+      currentLine.setY(view.getLayoutY());
+      currentLine.setWidth(getWidth());
+      currentLine.setHeight(view.heightOfText());
+    }
+  }
+
+  private void drawNumbers(int caretLine) {
+    boolean on = numbers() != LineNumbers.OFF;
+    // Text that is scrolled sideways goes behind the numbers.
+    double edge = textLeft() - GUTTER_GAP / 4;
+    for (Node node : List.of(rows, selectionShape, caretShape)) {
+      if (on && !isWrapping()) {
+        Rectangle clip = node.getClip() instanceof Rectangle old ? old : new Rectangle();
+        clip.setX(edge);
+        clip.setWidth(getWidth());
+        clip.setHeight(getHeight());
+        node.setClip(clip);
+      } else {
+        node.setClip(null);
+      }
+    }
+    List<Node> nodes = gutter.getChildren();
+    int count = on ? shown.size() : 0;
+    while (nodes.size() < count) {
+      Text number = new Text();
+      number.setTextOrigin(VPos.TOP);
+      number.getStyleClass().add("line-number");
+      nodes.add(number);
+    }
+    for (int i = 0; i < nodes.size(); i++) {
+      Text node = (Text) nodes.get(i);
+      node.setVisible(i < count);
+      if (i < count) {
+        int line = shown.get(i).line();
+        boolean current = line == caretLine;
+        int number =
+            numbers == LineNumbers.RELATIVE && !current
+                ? Math.abs(line - caretLine)
+                : firstNumber + line + 1;
+        node.setText(Integer.toString(number));
+        node.pseudoClassStateChanged(CURRENT, current);
+      }
+    }
+    gutter.applyCss();
+    double right = textLeft() - GUTTER_GAP;
+    for (int i = 0; i < count; i++) {
+      Text node = (Text) nodes.get(i);
+      node.setX(Math.round(right - node.getLayoutBounds().getWidth()));
+      node.setY(shown.get(i).getLayoutY());
+    }
   }
 
   /** A line of one pixel that lies between two of them is a pale one of two. */
@@ -1039,7 +1239,7 @@ final class Viewport extends Region {
 
   /** Where the text of a line is counted from: those of a page do not start at one place. */
   private double leftOf(RowView view) {
-    return page ? view.pageX() : 0;
+    return page ? pageSide() + view.pageX() : 0;
   }
 
   /** The place of the caret on the screen, or an empty rectangle if it is not visible. */

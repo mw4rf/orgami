@@ -109,7 +109,7 @@ final class FileChecks {
     ARCHIVE {
       @Override
       Operation of(OrgFile file, int entry) {
-        return new ArchiveInFile(HOME, ArchiveRules.DEFAULTS);
+        return new ArchiveInFile(HOME);
       }
     },
     PROMOTE {

@@ -91,24 +91,36 @@ class CalendarExportTest {
     return new Preferences(
         p.workspace(),
         p.todo(),
+        p.checkboxes(),
         p.tags(),
         p.priorities(),
         p.log(),
+        p.clock(),
         p.format(),
+        p.durations(),
         p.ids(),
         p.startup(),
+        p.dates(),
         p.properties(),
         agenda,
         p.views(),
+        p.lists(),
+        p.search(),
+        p.commandPalette(),
+        p.edit(),
         p.projects(),
         p.capture(),
         p.refile(),
         p.archive(),
         p.attach(),
         p.notes(),
+        p.links(),
         p.reminders(),
+        p.notifications(),
+        p.menuBar(),
         p.git(),
         Files.preferences(ALL).ical(),
+        p.report(),
         p.calendar(),
         p.safety(),
         p.emacs(),
@@ -378,6 +390,213 @@ class CalendarExportTest {
     IcalendarRules.check(export(ALL, "* a <2026-12-02 Wed>\n* a <2026-12-02 Wed>\n").text());
   }
 
+  // --- What the preferences choose -----------------------------------------------
+
+  private static final String EVERY_DATE =
+      """
+      #+CATEGORY: garden
+      * Beds :bed:sun:
+      ** TODO Dig :spade:sun:
+      SCHEDULED: <2026-12-04 Fri> DEADLINE: <2026-12-05 Sat>
+      One <2026-12-06 Sun>, another <2026-12-07 Mon>.
+      %%(diary-date 12 8 2026) Frost
+      """;
+
+  /** What is left out changes nothing in the identifiers of the others. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "'scheduled', 'deadline', 'timestamp', 'diary' | SC DL TS1 TS2 DS1",
+        "'scheduled' | SC",
+        "'deadline' | DL",
+        "'timestamp' | TS1 TS2",
+        "'diary' | DS1",
+        "'diary', 'deadline' | DL DS1",
+        "'' | ''",
+      },
+      quoteCharacter = '`')
+  void onlyTheKindsOfDatesThatAreWantedAreExported(String wanted, String expected) {
+    String words = wanted.equals("''") ? "" : wanted;
+    String kinds = expected.equals("''") ? "" : expected;
+
+    Calendar calendar = export(ALL + "dates = [" + words + "]\n", EVERY_DATE);
+
+    IcalendarRules.check(calendar.text());
+    assertEquals(kinds, String.join(" ", kinds(calendar)));
+  }
+
+  @Test
+  void aKindThatIsLeftOutIsNotCountedAsUnread() {
+    String text = "* a\n%%(secret 4)\n";
+
+    assertEquals(1, export(ALL, text).unevaluated());
+    assertEquals(0, export(ALL + "dates = ['timestamp']\n", text).unevaluated());
+  }
+
+  /** As ox-icalendar with {@code org-icalendar-scheduled-summary-prefix} and the other one. */
+  @Test
+  void aPrefixIsForThePlannedDatesOnly() {
+    Calendar calendar =
+        export(
+            ALL + "scheduled_prefix = 'To do: '\ndeadline_prefix = 'Due; '\n",
+            EVERY_DATE.replace("%%(diary-date 12 8 2026) Frost\n", ""));
+
+    IcalendarRules.check(calendar.text());
+    assertEquals(List.of("To do: Dig", "Due\\; Dig", "Dig", "Dig"), summaries(calendar));
+  }
+
+  /** The expected texts are what ox-icalendar of Org 9.8.7 writes for these entries. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      quoteCharacter = '`',
+      value = {
+        "'tags' | bed,spade,sun",
+        "'own-tags' | spade,sun",
+        "'category', 'own-tags' | garden,spade,sun",
+        "'keyword', 'category', 'tags' | TODO,garden,bed,spade,sun",
+        "'tags', 'own-tags' | bed,spade,sun",
+      })
+  void theCategoriesAreThoseThatAreWantedInTheirOrder(String wanted, String expected) {
+    Calendar calendar = export(ALL + "categories = [" + wanted + "]\n", EVERY_DATE);
+
+    IcalendarRules.check(calendar.text());
+    assertTrue(calendar.text().contains("\r\nCATEGORIES:" + expected + "\r\n"), calendar.text());
+  }
+
+  @Test
+  void anEventMayHaveNoCategory() {
+    assertFalse(export(ALL + "categories = []\n", EVERY_DATE).text().contains("CATEGORIES"));
+  }
+
+  /**
+   * A repeat that a calendar has no rule for, here for its text, is written out as far as the
+   * preferences say.
+   */
+  @Test
+  void theHorizonIsThatOfThePreferences() {
+    String text = "* TODO a\nSCHEDULED: <2026-12-03 Thu>\n%%(diary-cyclic 1 12 1 2026) Day %d\n";
+    String only = "dates = ['diary']\n";
+
+    assertEquals(367, export(ALL + only, text).events());
+    assertEquals(11, export(ALL + only + "horizon_days = 10\n", text).events());
+    assertEquals(
+        2,
+        export(
+                ALL
+                    + "include_holidays = true\nhorizon_days = 31\n"
+                    + "[[agenda.holiday]]\nname = 'Near'\ndate = '12-25'\n"
+                    + "[[agenda.holiday]]\nname = 'Next'\ndate = '01-01'\n"
+                    + "[[agenda.holiday]]\nname = 'Far'\ndate = '02-01'\n",
+                "* a\n")
+            .events());
+  }
+
+  /**
+   * As ox-icalendar of Org 9.8.7 with {@code org-icalendar-alarm-time}: an alarm for what has a
+   * time, the deadline as well, none for a whole day, and the title in it. Org writes the time
+   * before the start as {@code -P0DT0H90M0S}.
+   */
+  @Test
+  void anEventWithATimeHasTheAlarmThatIsWanted() {
+    String text =
+        "* TODO Dig, plant\nSCHEDULED: <2026-12-04 Fri 09:00-10:00> DEADLINE: <2026-12-05 Sat 18:00>\n"
+            + "<2026-12-06 Sun>\n";
+    String only = "deadline_prefix = 'Due: '\n";
+    Calendar calendar = export(ALL + only + "alarm_minutes = 90\n", text);
+
+    IcalendarRules.check(calendar.text());
+    assertTrue(
+        calendar
+            .text()
+            .contains(
+                "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Due: Dig\\, plant\r\n"
+                    + "TRIGGER:-PT90M\r\nEND:VALARM\r\nEND:VEVENT\r\n"),
+        calendar.text());
+    assertEquals(
+        List.of(1, 1, 0),
+        IcalendarRules.events(calendar.text()).stream()
+            .map(event -> event.components().size())
+            .toList());
+    assertFalse(export(ALL + only, text).text().contains("VALARM"));
+  }
+
+  private static final String WITH_TEXT =
+      """
+      * Trip <2026-12-04 Fri>
+      :PROPERTIES:
+      :SECRET: property
+      :END:
+      :LOGBOOK:
+      CLOCK: [2026-12-01 Tue 09:00]--[2026-12-01 Tue 10:00] =>  1:00
+      - Note taken on [2026-12-01 Tue 09:00]
+      :END:
+      Bring *water*, bread; and \\ [[https://example.org][a map]].
+
+      # not for you
+      - one
+        # nor this
+      - [ ] two
+      %%(diary-date 12 8 2026) Frost
+
+
+
+      #+begin_comment
+      nor that
+      #+end_comment
+      #+begin_src sh
+      ls
+      #+end_src
+      ** Below
+      Text of the other.
+      """;
+
+  /**
+   * The text goes only where it is asked for, without what an export of Org leaves out: {@code
+   * org-icalendar-include-body} then gives the same parts, drawn by its exporter for plain text.
+   */
+  @Test
+  void theTextOfTheEntryIsThereOnlyIfItIsWanted() {
+    assertFalse(export(ALL, WITH_TEXT).text().contains("DESCRIPTION"));
+
+    Calendar calendar = export(ALL + "description = true\n", WITH_TEXT);
+
+    IcalendarRules.check(calendar.text());
+    // Folded after 75 octets, and escaped.
+    assertTrue(
+        calendar
+            .text()
+            .replace("\r\n ", "")
+            .contains(
+                "\r\nDESCRIPTION:Bring *water*\\, bread\\; and \\\\ [[https://example.org][a map]]"
+                    + ".\\n\\n- one\\n- [ ] two\\n\\n#+begin_src sh\\nls\\n#+end_src\r\n"),
+        calendar.text());
+    for (String event :
+        IcalendarRules.events(calendar.text()).stream()
+            .map(one -> IcalendarRules.unescape(one.value("DESCRIPTION")))
+            .toList()) {
+      assertEquals(
+          """
+          Bring *water*, bread; and \\ [[https://example.org][a map]].
+
+          - one
+          - [ ] two
+
+          #+begin_src sh
+          ls
+          #+end_src\
+          """,
+          event);
+    }
+  }
+
+  @Test
+  void anEntryWithoutTextHasNoDescription() {
+    String text = "* a <2026-12-04 Fri>\n:LOGBOOK:\n- x\n:END:\n# y\n** b\nz\n";
+    assertFalse(export(ALL + "description = true\n", text).text().contains("DESCRIPTION"));
+  }
+
   // --- Helpers -----------------------------------------------------------------
 
   private static String uid(String text) {
@@ -419,5 +638,28 @@ class CalendarExportTest {
 
   private static String resource(String name) {
     return Files.resource("/orgami/engine/ical/" + name);
+  }
+
+  // --- The choices of the agenda ------------------------------------------------
+
+  /** As in Org, which reads none of these variables when it exports. */
+  @Test
+  void whatTheListsLeaveOutIsExportedAllTheSame() {
+    String text =
+        "* TODO a\nSCHEDULED: <2026-11-02 Mon +1w> DEADLINE: <2026-11-02 Mon +1w>\n"
+            + "* b 14:00\n<2026-12-04 Fri>\n* TODO c\nSCHEDULED: <2026-11-02 Mon +30h>\n";
+    String usual = export(ALL, text).text();
+    for (String key :
+        List.of(
+            "scheduled_past_days = 0",
+            "deadline_past_days = 0",
+            "future_repeats = false",
+            "future_repeats = \"next\"",
+            "skip_scheduled_if_deadline_is_shown = true",
+            "skip_deadline_warning_if_scheduled = true",
+            "untimed_last = false",
+            "time_in_headline = false")) {
+      assertEquals(usual, export(ALL + "[agenda]\n" + key + "\n", text).text(), key);
+    }
   }
 }

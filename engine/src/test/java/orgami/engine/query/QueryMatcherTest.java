@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import orgami.engine.Files;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.settings.OrgFile;
 
@@ -135,6 +136,87 @@ class QueryMatcherTest {
       })
   void aQuerySelects(String query, String expected) {
     assertEquals(expected, select(query, PREFERENCES, TASKS));
+  }
+
+  @Test
+  void aDurationHasTheUnitsOfThePreferences() {
+    String text =
+        """
+        * a
+        :PROPERTIES:
+        :Effort: 1d
+        :END:
+        * b
+        :PROPERTIES:
+        :Effort: 9:00
+        :END:
+        """;
+    String declared = "[[property]]\nkey = 'Effort'\ntype = 'duration'\n";
+    String workingDays = declared + "[durations]\nhours_per_day = 8\ndays_per_week = 5\n";
+
+    assertEquals("a", selectWith(declared, "prop:Effort>9h", text));
+    assertEquals("b", selectWith(workingDays, "prop:Effort>8h", text));
+    assertEquals("b", selectWith(workingDays, "prop:Effort>1d", text));
+    assertEquals("a b", selectWith(workingDays, "prop:Effort<1w", text));
+    assertEquals("", selectWith(workingDays, "prop:Effort>=1w", text));
+  }
+
+  /** Words and quoted texts only: tags, keywords and properties are compared as ever. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "-",
+      value = {
+        "ignore | false | resume     | plain Capital",
+        "ignore | false | RESUME     | plain Capital",
+        "ignore | false | RÉSUMÉ     | accents body",
+        "smart  | false | resume     | plain Capital",
+        "smart  | false | Resume     | Capital",
+        "smart  | false | résumé     | accents body",
+        "smart  | false | Résumé     | -",
+        "exact  | false | resume     | plain",
+        "exact  | false | Resume     | Capital",
+        "exact  | false | résumé     | accents",
+        "ignore | true  | resume     | plain Capital accents body",
+        "ignore | true  | RÉSUMÉ     | plain Capital accents body",
+        "smart  | true  | resume     | plain Capital accents body",
+        "smart  | true  | Résumé     | Capital",
+        "exact  | true  | résumé     | plain accents",
+        "exact  | true  | \"a RESUME\" | body",
+        "exact  | true  | tag:Resume | -",
+        "ignore | true  | ́           | accents",
+      })
+  void capitalsAndAccentsCountAsThePreferencesWant(
+      String letterCase, boolean ignoreAccents, String query, String expected) {
+    String preferences =
+        "search.case = \"" + letterCase + "\"\nsearch.ignore_accents = " + ignoreAccents + "\n";
+    assertEquals(
+        expected == null ? "" : expected,
+        selectWith(
+            preferences,
+            query,
+            """
+            * plain
+            my resume :resume:
+            * Capital
+            Resume
+            * accents
+            un résumé et un re\u0301sume\u0301
+            * body
+            - a RÉSUMÉ
+            """));
+  }
+
+  private static String selectWith(String preferences, String query, String text) {
+    Preferences read = Files.preferences(preferences);
+    Query parsed =
+        assertInstanceOf(
+                ParsedQuery.Valid.class, QueryParser.parse(query, read.properties()), query)
+            .query();
+    return FileOutline.of(Files.file("a.org", preferences, text)).entries().stream()
+        .filter(new QueryMatcher(parsed, read, TagGroups.NONE, TODAY))
+        .map(EntryInfo::title)
+        .collect(Collectors.joining(" "));
   }
 
   /** Under {@code #+STARTUP: odd}, three stars are the second level. */

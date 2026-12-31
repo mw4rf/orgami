@@ -10,14 +10,17 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.event.Event;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -352,6 +355,217 @@ class JournalPageTest {
     awaitPage();
   }
 
+  // --- Preferences -------------------------------------------------------------------
+
+  /** Writes other preferences while the window is open. */
+  private void change(String before) {
+    preferences(before, "");
+    var old = session.stateProperty().get().preferences();
+    session.refresh();
+    TestWorkspace.await(session, now -> !now.preferences().equals(old));
+    awaitPage();
+  }
+
+  /** The titles and the headings of the column, in its order. */
+  private List<String> column() {
+    return fx(() ->
+        Stream.of(".journal-row-title", ".day-column-title")
+            .flatMap(style -> page().lookupAll(style).stream())
+            .sorted(
+                Comparator.comparingDouble(
+                    node -> node.localToScene(node.getLayoutBounds()).getMinY()))
+            .map(node -> node instanceof Text text ? text.getText() : ((Label) node).getText())
+            .toList());
+  }
+
+  /** {@code ui.journal.parts}: which parts the column of the day has, and in which order. */
+  @Test
+  void theDayHasThePartsOfThePreferences() {
+    open();
+    String title = messages.text("journal.to-do");
+    List<String> both = column();
+    int first = both.indexOf(title);
+    assertTrue(first > 0);
+    List<String> schedule = both.subList(0, first);
+    List<String> todo = both.subList(first, both.size());
+
+    change("[ui.journal]\nparts = [\"to-do\", \"schedule\"]\n");
+    HeadlessFx.waitUntil("other way round", () -> column().getFirst().equals(title));
+    assertEquals(Stream.concat(todo.stream(), schedule.stream()).toList(), column());
+    // The keyboard goes through them in the order that is seen.
+    assertEquals("Reading group", lines().entries().getLast().row().plainTitle());
+    Snapshots.save("journal-to-do-first", scene);
+
+    change("[ui.journal]\nparts = [\"schedule\"]\n");
+    HeadlessFx.waitUntil("schedule", () -> column().equals(schedule));
+    change("[ui.journal]\nparts = [\"to-do\"]\n");
+    HeadlessFx.waitUntil("to do", () -> column().equals(todo));
+    assertEquals(List.of(), lines().timed());
+    HeadlessFx.run(() -> page().days().requestFocus());
+    goTo(TODAY.plusDays(4));
+    assertEquals(messages.text("journal.nothing.to-do"), nothing());
+
+    change("");
+    HeadlessFx.waitUntil("both", () -> lines().parts().size() == 2);
+    assertEquals(messages.text("journal.nothing"), nothing());
+  }
+
+  private String nothing() {
+    return fx(() ->
+        page().lookupAll(".label").stream()
+            .map(node -> ((Label) node).getText())
+            .filter(text ->
+                text != null && text.startsWith(messages.text("journal.nothing").substring(0, 7)))
+            .findFirst()
+            .orElse(""));
+  }
+
+  private String place(String title) {
+    return lines().entries().stream()
+        .filter(line -> line.row().plainTitle().equals(title))
+        .findFirst()
+        .orElseThrow()
+        .place();
+  }
+
+  /** {@code agenda.under_way_minutes}: 14:00 has no end, and it is 14:10. */
+  @ParameterizedTest
+  @CsvSource({"11, true", "10, false", "1, false", "1440, true"})
+  void anEntryWithoutEndIsUnderWayAsLongAsThePreferencesSay(int minutes, boolean underWay) {
+    clock.set("2026-12-02T14:10:00");
+    preferences("agenda.under_way_minutes = " + minutes + "\n", "");
+    open(1000, 700);
+    assertEquals(
+        underWay, fx(() -> line("Call the carpenter").getAccessibleText()).contains("under way"));
+  }
+
+  /** {@code ui.journal.line_detail}: what is written under a title. */
+  @Test
+  void aLineSaysUnderItsTitleWhatThePreferencesWant() {
+    open();
+    String visit = "Visit of the building site";
+    assertEquals("House by the lake", place(visit));
+    double height = heightOf(visit);
+
+    change("[ui.journal]\nline_detail = \"category\"\n");
+    HeadlessFx.waitUntil("category", () -> place(visit).equals("house"));
+    assertTrue(isWritten("house"));
+    assertEquals(height, heightOf(visit), 0.5);
+
+    change("[ui.journal]\nline_detail = \"none\"\n");
+    HeadlessFx.waitUntil("nothing", () -> place(visit).isEmpty());
+    assertFalse(isWritten("house"));
+    assertTrue(heightOf(visit) < height, "without the line");
+    Snapshots.save("journal-without-places", scene);
+  }
+
+  private double heightOf(String title) {
+    HeadlessFx.awaitLayout(scene);
+    return fx(() -> line(title).getLayoutBounds().getHeight());
+  }
+
+  /** Whether a line of the column has this text. */
+  private boolean isWritten(String text) {
+    HeadlessFx.awaitLayout(scene);
+    return fx(() ->
+        page().lookupAll(".journal-row").stream()
+            .flatMap(row -> NoteWindow.all(row))
+            .anyMatch(node ->
+                node instanceof Text one && one.getText().equals(text)
+                    || node instanceof Label label && text.equals(label.getText())));
+  }
+
+  /** {@code ui.page.links_here} and {@code links.shown}. */
+  @Test
+  void thePageSaysWhatLinksToItAsThePreferencesWant() {
+    files.write("notes/other.org", "* One\n[[file:../house.org::#visit]]\n");
+    open();
+    select("Visit of the building site");
+    HeadlessFx.waitUntil("links", () -> links().size() == 2);
+
+    change("[links]\nshown = 1\n");
+    HeadlessFx.waitUntil("one", () -> links().size() == 1);
+    assertTrue(isThere(".page-links-more"));
+    change("[ui.page]\nlinks_here = false\n");
+    HeadlessFx.waitUntil("none", () -> !isThere(".page-links"));
+    change("");
+    HeadlessFx.waitUntil("again", () -> links().size() == 2);
+  }
+
+  private List<Node> links() {
+    return fx(() ->
+        page().pane().lookup(".page-links-rows") instanceof Parent rows
+                && EntryWindow.isInSight(rows)
+            ? rows.getChildrenUnmodifiable().stream()
+                .filter(node -> !node.getStyleClass().contains("page-links-more"))
+                .toList()
+            : List.of());
+  }
+
+  /** {@code ui.page.text_width}, for the page and what links to it. */
+  @Test
+  void theTextOfAPageIsAsWideAsThePreferencesSay() {
+    files.write("notes/other.org", "* One\n[[file:../house.org::#visit]]\n");
+    open();
+    select("Visit of the building site");
+    HeadlessFx.waitUntil("links", () -> links().size() == 2);
+    double[] whole = {left(".page-name"), left(".page-links-title")};
+    change("[ui.page]\ntext_width = 24\n");
+    HeadlessFx.waitUntil("narrower", () -> left(".page-name") > whole[0] + 20);
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(left(".page-name") - whole[0], left(".page-links-title") - whole[1], 1);
+    Snapshots.save("journal-page-text-width", scene);
+    change("");
+    HeadlessFx.waitUntil("as before", () -> Math.abs(left(".page-name") - whole[0]) < 1);
+  }
+
+  private double left(String type) {
+    return fx(() -> {
+      Node node = page().pane().lookup(type);
+      return node.localToScene(node.getLayoutBounds()).getMinX();
+    });
+  }
+
+  /** {@code ui.page.sections}: as the file says, the first time; then as the user leaves them. */
+  @Test
+  void theSectionsOfAPageAreFoldedAsTheFileSaysIfThePreferencesWantIt() {
+    house = files.write("house.org", "#+STARTUP: fold\n" + HOUSE);
+    open();
+    String visit = "Visit of the building site";
+    select(visit);
+    assertTrue(isRead("The floor of the kitchen is two centimetres too low."));
+
+    change("[ui.page]\nsections = \"startup\"\n");
+    HeadlessFx.waitUntil("folded", () -> fx(() -> page().pane().lookupAll(".page-box").isEmpty()));
+    assertFalse(isRead("The floor of the kitchen is two centimetres too low."));
+    assertTrue(isRead("Observations"));
+    Snapshots.save("journal-page-folded", scene);
+    // What the user opens stays open.
+    HeadlessFx.click(scene, () -> page().pane().lookup(".page-triangle"));
+    awaitPage();
+    assertTrue(isRead("The floor of the kitchen is two centimetres too low."));
+    select("Call the carpenter");
+    select(visit);
+    assertTrue(isRead("The floor of the kitchen is two centimetres too low."));
+
+    change("");
+    HeadlessFx.waitUntil("open", () -> fx(() -> page().pane().lookupAll(".page-box").size() == 3));
+  }
+
+  /** Whether a row of the page has this text and is in sight. */
+  private boolean isRead(String text) {
+    HeadlessFx.awaitLayout(scene);
+    return fx(() ->
+        page().pane().lookupAll(".page-flow").stream()
+            .filter(EntryWindow::isInSight)
+            .map(flow ->
+                NoteWindow.all(flow)
+                    .filter(Text.class::isInstance)
+                    .map(node -> ((Text) node).getText())
+                    .collect(Collectors.joining()))
+            .anyMatch(text::equals));
+  }
+
   // --- The day -----------------------------------------------------------------------
 
   @Test
@@ -511,6 +725,29 @@ class JournalPageTest {
     type(KeyCode.RIGHT);
     awaitPage();
     assertFalse(aroundNow().contains("14:10"), "another day has no such line");
+  }
+
+  /** The lines of the day are the same before and after. */
+  @Test
+  void theDayFollowsAChangeOfHowDatesAreShown() {
+    open();
+    assertTrue(aroundNow().contains("9:40"));
+    assertTrue(says("2 December 2026"), "the date of the day");
+    files.preferences(
+        "[dates]\nclock = \"12h\"\nformat = \"numeric\"\n" + files.read(files.preferencesFile()));
+    session.refresh();
+    HeadlessFx.waitUntil("the lines", () -> says("02/12/2026 2:00 PM"));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(aroundNow().contains("9:40 AM"), "the time of the line of now");
+    assertFalse(aroundNow().contains("9:40"));
+    assertFalse(says("2 December 2026"), "a date in words");
+  }
+
+  private boolean says(String text) {
+    return fx(() ->
+        page().lookupAll("*").stream()
+            .map(Node::getAccessibleText)
+            .anyMatch(said -> said != null && said.contains(text)));
   }
 
   @Test

@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.StyledRange;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -46,6 +47,7 @@ final class LinePainter {
   private final Document document;
   private final SourceText source;
   private final Predicate<String> isDone;
+  private final EditorPreferences preferences;
   private final boolean page;
 
   /** What was found in the elements of several lines, for their next lines. */
@@ -56,18 +58,20 @@ final class LinePainter {
   /**
    * @param isDone whether a task keyword is one of finished tasks
    */
-  LinePainter(Document document, Predicate<String> isDone) {
-    this(document, isDone, false);
+  LinePainter(Document document, Predicate<String> isDone, EditorPreferences preferences) {
+    this(document, isDone, preferences, false);
   }
 
   /**
    * @param isDone whether a task keyword is one of finished tasks
    * @param page whether it is for {@link PageLines}
    */
-  LinePainter(Document document, Predicate<String> isDone, boolean page) {
+  LinePainter(
+      Document document, Predicate<String> isDone, EditorPreferences preferences, boolean page) {
     this.document = document;
     this.source = document.source();
     this.isDone = isDone;
+    this.preferences = preferences;
     this.page = page;
   }
 
@@ -138,7 +142,8 @@ final class LinePainter {
     for (Container container : path) {
       if (container instanceof HeadlineLine headline) {
         boolean done = headline.keyword().map(source::text).filter(isDone).isPresent();
-        return OrgStyles.headline(headline.level(), done);
+        return OrgStyles.headline(
+            headline.level(), done && preferences.fadeDoneHeadlines(), preferences.levelColors());
       }
       if (container instanceof Block) {
         return List.of(OrgStyles.BLOCK_LINE);
@@ -178,6 +183,11 @@ final class LinePainter {
       case WHITESPACE, TRAILING_WHITESPACE, LINE_END, BYTE_ORDER_MARK -> {}
       case TITLE -> ranges.addWithin(title((HeadlineLine) parent), part.start(), part.end());
       case TERM -> addInline(ranges, part, List.of(OrgStyles.TERM));
+      case STARS -> {
+        int last = preferences.hideLeadingStars() ? token.span().end() - 1 : part.start();
+        add(ranges, new Span(part.start(), last), List.of(OrgStyles.STARS, OrgStyles.STARS_HIDDEN));
+        add(ranges, new Span(last, part.end()), List.of(OrgStyles.STARS));
+      }
       case TEXT -> {
         switch (parent) {
           case Block block -> paintContents(token, block, line, part, ranges);
@@ -260,7 +270,9 @@ final class LinePainter {
     }
     List<String> plain = List.of(OrgStyles.BLOCK);
     Optional<CodeTokeniser> tokeniser =
-        name.equals("src") ? CodeTokeniser.of(language(block)) : Optional.empty();
+        name.equals("src") && preferences.highlightCode()
+            ? CodeTokeniser.of(language(block))
+            : Optional.empty();
     if (tokeniser.isEmpty()) {
       add(ranges, part, plain);
       return;

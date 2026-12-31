@@ -36,6 +36,7 @@ import orgami.engine.index.EntryInfo;
 import orgami.engine.links.Backlinks;
 import orgami.engine.links.LinkIndex;
 import orgami.engine.links.LinkResolver;
+import orgami.engine.preferences.LinkPreferences;
 
 /** What links to the entry or the file that is shown. */
 @ExtendWith(HeadlessFx.class)
@@ -260,7 +261,7 @@ class BacklinksPanelTest {
     open(Messages.Language.ENGLISH);
     note.select("Oak");
     awaitRows(ofEntry(), 60);
-    assertEquals(LinkedFrom.LIMIT, NoteWindow.fx(() -> ofEntry().buttons().size()));
+    assertEquals(LinkPreferences.DEFAULTS.shown(), NoteWindow.fx(() -> ofEntry().buttons().size()));
     assertTrue(note.says("10 more"));
   }
 
@@ -342,7 +343,9 @@ class BacklinksPanelTest {
     HeadlessFx.run(() -> note.workbench.openFile(file));
     if (now.outline(file).orElseThrow().entries().isEmpty() || random.nextInt(3) == 0) {
       HeadlessFx.run(() -> note.workbench.edit(Passage.wholeFile(now.outline(file).orElseThrow())));
-      LinkedFrom expected = LinkedFrom.of(rebuilt.to(file), now, PlaceNames.titles(now));
+      LinkedFrom expected =
+          LinkedFrom.of(
+              rebuilt.to(file), now, PlaceNames.titles(now), LinkPreferences.DEFAULTS.shown());
       HeadlessFx.waitUntil(
           "list of the file",
           () -> ofFile().shown().equals(expected) && ofEntry().shown().total() == 0);
@@ -350,11 +353,32 @@ class BacklinksPanelTest {
       List<EntryInfo> of = entries.stream().filter(one -> one.file().path().equals(file)).toList();
       EntryInfo entry = of.get(random.nextInt(of.size()));
       HeadlessFx.run(() -> note.workbench.goTo(entry));
-      LinkedFrom expected = LinkedFrom.of(rebuilt.to(entry), now, PlaceNames.titles(now));
+      LinkedFrom expected =
+          LinkedFrom.of(
+              rebuilt.to(entry), now, PlaceNames.titles(now), LinkPreferences.DEFAULTS.shown());
       HeadlessFx.waitUntil(
           "list of the entry",
           () -> ofEntry().shown().equals(expected) && ofFile().shown().total() == 0);
     }
+  }
+
+  /** {@code links.shown} */
+  @Test
+  void onlyAsManyPlacesAreListedAsThePreferencesSay() {
+    note =
+        new NoteWindow(
+            files,
+            TARGETS.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+            "[links]\nshown = 1\n",
+            Messages.Language.ENGLISH);
+    note.select("Oak");
+    awaitRows(ofEntry(), 2);
+    assertEquals(1, ofEntry().shown().rows().size());
+    assertTrue(note.says(note.messages.count("backlinks.more", 1)));
+
+    files.preferences(files.read(files.preferencesFile()).replace("shown = 1\n", "shown = 2\n"));
+    note.session.refresh();
+    HeadlessFx.waitUntil("both", () -> ofEntry().shown().rows().size() == 2);
   }
 
   @ParameterizedTest

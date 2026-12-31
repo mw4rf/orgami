@@ -2,21 +2,28 @@ package orgami.app.views.preferences;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.InvalidationListener;
 import javafx.beans.value.ObservableValue;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.layout.BorderPane;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.NavigationColumn;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
 import orgami.app.platform.AppIcon;
@@ -34,15 +41,30 @@ import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesDocument;
 
 /**
- * The window where the preferences are edited: a list of panes and the one that is chosen. There is
- * no button to save, as each change is written to the file at once; and the window follows the file
- * when another program changes it. While the file has errors nothing can be changed here: the
- * errors take the place of the panes. Used on the JavaFX Application Thread.
+ * The window where the preferences are edited (plan/UI.md §14): the search field and the tree of
+ * the pages of the {@link Catalog}, and the page that is chosen or what a search has found. There
+ * is no button to save, as each change is written to the file at once; and the window follows the
+ * file when another program changes it. While the file has errors nothing can be changed here: the
+ * errors take the place of the pages. Used on the JavaFX Application Thread.
  */
 public final class PreferencesWindow {
-  private static final double WIDTH = 820;
-  private static final double HEIGHT = 640;
-  private static final double NAVIGATION_WIDTH = 210;
+  static final double WIDTH = 980;
+  static final double HEIGHT = 680;
+  static final double LEAST_WIDTH = 720;
+  static final double LEAST_HEIGHT = 460;
+  private static final double NAVIGATION_WIDTH = 230;
+
+  /** The part of the page above a setting that a search leads to. */
+  private static final double ABOVE = 0.2;
+
+  private static final PseudoClass SCROLLED = PseudoClass.getPseudoClass("scrolled");
+
+  /** Where every other platform has the search of a window, whatever the shortcuts say. */
+  private static final KeyCombination FIND =
+      new KeyCodeCombination(KeyCode.F, KeyCombination.SHORTCUT_DOWN);
+
+  /** A section of the page: what is seen of it, and what stands in it. */
+  private record Card(Node node, List<Section> parts) {}
 
   private final Stage stage = new Stage();
   private final Session session;
@@ -50,17 +72,36 @@ public final class PreferencesWindow {
   private final PreferenceStore store;
   private final Context context;
   private final Scene scene;
-  private final ListView<Panes> navigation = new ListView<>();
+  private final Navigation navigation;
+  private final PageHead head = new PageHead();
+  private final SearchResults results;
   private final Label notice = new Label();
   private final VBox page = new VBox();
   private final ScrollPane scroll = new ScrollPane(page);
   private InterfacePreferences appearance;
   private Palettes palettes;
-  private List<Section> sections = List.of();
+  private List<Card> cards = List.of();
+
+  /** Said on a page where nothing is left once only what the file sets is shown. */
+  private final Label nothing = new Label();
+
+  /** Every setting, in the words of the system that runs, and what finds them. */
+  private List<Setting> settings = List.of();
+
+  private SettingSearch search;
+
+  /** The page that is made; null before the window is shown and while the file has errors. */
+  private Page shown;
+
+  /** What had the keyboard before the search. */
+  private Node before;
+
+  /** The setting that a search has led to, as long as the keyboard is in it. */
+  private Optional<SettingRow> found = Optional.empty();
 
   private boolean opening;
 
-  /** Whether the panes can be used; empty before anything is shown. */
+  /** Whether the pages can be used; empty before anything is shown. */
   private Optional<Boolean> usable = Optional.empty();
 
   /**
@@ -91,29 +132,19 @@ public final class PreferencesWindow {
             messages,
             chooser,
             this::say,
-            this::showPane,
+            this::showPage,
             systemCalendar,
             notifications,
             place,
             system,
             () -> palettes.names(),
             commands.get(CommandId.RENAME_KEYWORD),
+            this::setting,
             () -> close(commands.get(CommandId.RENAME_KEYWORD)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
-    navigation.getStyleClass().add("preference-navigation");
-    navigation.setAccessibleText(messages.text("preferences.panes"));
-    navigation.getItems().setAll(Panes.values());
-    navigation.setCellFactory(_ -> new PaneCell());
-    navigation.setPrefWidth(NAVIGATION_WIDTH);
-    navigation.getSelectionModel().select(0);
-    navigation
-        .getSelectionModel()
-        .selectedItemProperty()
-        .addListener((_, _, _) -> {
-          say("");
-          showPane();
-        });
+    navigation = new Navigation(messages, new Asked());
+    results = new SearchResults(messages, this::open, navigation::resumeSearch, this::leaveSearch);
     notice.getStyleClass().add("preference-notice");
     notice.setWrapText(true);
     notice.managedProperty().bind(notice.visibleProperty());
@@ -123,11 +154,35 @@ public final class PreferencesWindow {
     scroll.setFitToWidth(true);
     scroll.getStyleClass().add("page-scroll");
 
-    BorderPane root = new BorderPane(scroll);
+    InvalidationListener moved =
+        _ ->
+            head.node()
+                .pseudoClassStateChanged(
+                    SCROLLED,
+                    scroll.getVvalue() > 0
+                        && page.getHeight() > scroll.getViewportBounds().getHeight());
+    scroll.vvalueProperty().addListener(moved);
+    scroll.viewportBoundsProperty().addListener(moved);
+    page.heightProperty().addListener(moved);
+    nothing.getStyleClass().add("preference-text");
+    nothing.setWrapText(true);
+    results.node().setVisible(false);
+    StackPane content = new StackPane(scroll, results.node());
+    VBox.setVgrow(content, Priority.ALWAYS);
+    VBox main = new VBox(notice, head.node(), content);
+    main.getStyleClass().add("preference-main");
+
+    NavigationColumn root =
+        new NavigationColumn(
+            navigation.node(), main, NAVIGATION_WIDTH, messages.text("preferences.width"));
     root.getStyleClass().add("preferences-window");
-    root.setLeft(navigation);
-    root.setTop(notice);
     scene = new Scene(root, WIDTH, HEIGHT);
+    scene.focusOwnerProperty().addListener((_, was, now) -> focusMoved(was, now));
+    scene.getAccelerators().put(FIND, navigation::search);
+    commands
+        .get(CommandId.SEARCH)
+        .shortcut()
+        .ifPresent(keys -> scene.getAccelerators().put(keys, navigation::search));
     commands
         .get(CommandId.CLOSE_WINDOW)
         .shortcut()
@@ -136,8 +191,8 @@ public final class PreferencesWindow {
     stage.setTitle(messages.text("preferences.title"));
     AppIcon.install(stage, OperatingSystem.current());
     stage.setScene(scene);
-    stage.setMinWidth(620);
-    stage.setMinHeight(400);
+    stage.setMinWidth(LEAST_WIDTH);
+    stage.setMinHeight(LEAST_HEIGHT);
     stage.setOnCloseRequest(request -> {
       request.consume();
       close();
@@ -158,10 +213,15 @@ public final class PreferencesWindow {
     if (!stage.isShowing()) {
       opening = true;
       say("");
-      showPane();
+      // What the system has decides on some sentences, and is asked each time.
+      settings = Catalog.settings(context.host());
+      search = new SettingSearch(settings, messages);
+      navigation.clearSearch();
+      navigation.setChangedOnly(false);
+      showPage();
       opening = false;
       stage.show();
-      navigation.requestFocus();
+      navigation.focus();
     }
     stage.setIconified(false);
     stage.toFront();
@@ -190,7 +250,7 @@ public final class PreferencesWindow {
 
   /** A field that loses the focus gives its text. */
   private void leaveField() {
-    navigation.requestFocus();
+    navigation.focus();
   }
 
   // --- The file --------------------------------------------------------------
@@ -205,7 +265,7 @@ public final class PreferencesWindow {
       if (before.isPresent()) {
         say(messages.text("preferences.changed-elsewhere"));
       }
-      showPane();
+      showPage();
     }
   }
 
@@ -218,7 +278,7 @@ public final class PreferencesWindow {
     Palettes before = palettes;
     palettes = state.palettes();
     if (usable.isEmpty() || usable.get() != isUsable()) {
-      showPane();
+      showPage();
     } else if (!palettes.equals(before)) {
       store.whenIdle(() -> showPalettes(before));
     }
@@ -228,8 +288,8 @@ public final class PreferencesWindow {
   private void showPalettes(Palettes before) {
     session.documentProperty().get().ifPresent(store::follow);
     if (!palettes.names().equals(before.names())
-        && navigation.getSelectionModel().getSelectedItem() == Panes.INTERFACE) {
-      showPane();
+        && editor(PreferencePath.of("ui", "palette")).isPresent()) {
+      showPage();
     } else {
       refresh();
     }
@@ -251,31 +311,121 @@ public final class PreferencesWindow {
     notice.setText(text);
   }
 
-  // --- The pane --------------------------------------------------------------
+  // --- The page --------------------------------------------------------------
 
-  private void showPane() {
+  /** Makes the page that is chosen, from the file as it is. */
+  private void showPage() {
     if (!stage.isShowing() && !opening) {
       return; // It is made when the window is shown.
     }
-    sections.forEach(Section::close);
-    sections = List.of();
+    sections().forEach(Section::close);
+    cards = List.of();
     boolean now = isUsable();
     usable = Optional.of(now);
-    navigation.setDisable(!now);
-    if (now) {
-      Panes pane = navigation.getSelectionModel().getSelectedItem();
-      sections = pane.sections(context);
-      page.getChildren().setAll(title(messages.text(pane.messageKey())));
-      sections.stream().map(Section::node).forEach(page.getChildren()::add);
-    } else {
+    navigation.node().setDisable(!now);
+    if (!now) {
+      shown = null;
+      navigation.clearSearch();
+      head.hide();
       showProblems();
+      scroll.setVvalue(0);
+      return;
     }
-    scroll.setVvalue(0);
+    Page chosen = navigation.current();
+    double at = chosen.equals(shown) ? scroll.getVvalue() : 0;
+    shown = chosen;
+    cards = chosen.blocks().stream().map(block -> card(chosen, block)).toList();
+    page.getChildren().setAll(cards.stream().map(Card::node).toList());
+    page.getChildren().add(nothing);
+    showHead();
+    filter();
+    if (at > 0) {
+      // The same page, made again: the user stays where he was.
+      layOut();
+    }
+    scroll.setVvalue(at);
+  }
+
+  private void showHead() {
+    if (shown != null && !isSearching()) {
+      head.show(
+          Stream.of(shown.category().titleKey(), shown.titleKey())
+              .map(messages::text)
+              .distinct()
+              .toList());
+    }
   }
 
   /** What one section changes may be in others: a new keyword has settings, a name is in a list. */
   private void refresh() {
-    sections.forEach(Section::refresh);
+    cards.stream().flatMap(card -> card.parts().stream()).forEach(Section::refresh);
+    filter();
+    if (isSearching() && navigation.isChangedOnly()) {
+      search(navigation.field().getText());
+    }
+  }
+
+  /** Leaves in the tree, on the page and among the results what is to be seen. */
+  private void filter() {
+    boolean changedOnly = navigation.isChangedOnly();
+    boolean any = false;
+    for (Card card : cards) {
+      boolean left = Section.filter(card.parts(), changedOnly);
+      Section.show(card.node(), left);
+      any |= left;
+    }
+    if (changedOnly) {
+      Set<Page> changed =
+          settings.stream().filter(this::isChanged).map(Setting::page).collect(Collectors.toSet());
+      navigation.leave(Optional.of(changed));
+      nothing.setText(
+          messages.text(
+              changed.isEmpty()
+                  ? "preferences.changed-only.none"
+                  : "preferences.changed-only.page"));
+    } else {
+      navigation.leave(Optional.empty());
+    }
+    Section.show(nothing, !any && !cards.isEmpty());
+  }
+
+  private boolean isChanged(Setting setting) {
+    return setting.isSet(store.document());
+  }
+
+  private Optional<Setting> setting(PreferencePath path) {
+    return settings.stream().filter(setting -> setting.isAt(path)).findFirst();
+  }
+
+  private Card card(Page of, Block block) {
+    List<Section> parts =
+        block.parts().stream()
+            .map(part -> part.section(context, Part.TOP, part != block.parts().getFirst()))
+            .toList();
+    return new Card(block(of, block, parts), parts);
+  }
+
+  private Node block(Page of, Block block, List<Section> parts) {
+    VBox box = new VBox();
+    box.getStyleClass().add("preference-block");
+    String text = messages.text(block.titleKey(of));
+    // The only section of a page may have its title, which is above it already.
+    if (of.blocks().size() > 1 || !text.equals(messages.text(of.titleKey()))) {
+      Label title = new Label(text);
+      title.getStyleClass().add("preference-heading");
+      title.setWrapText(true);
+      box.getChildren().add(title);
+    }
+    messages
+        .find(block.introKey(of))
+        .ifPresent(sentence -> {
+          Label intro = new Label(sentence);
+          intro.getStyleClass().add("preference-hint");
+          intro.setWrapText(true);
+          box.getChildren().add(intro);
+        });
+    parts.stream().map(Section::node).forEach(box.getChildren()::add);
+    return box;
   }
 
   private static Label title(String text) {
@@ -325,21 +475,169 @@ public final class PreferencesWindow {
     return label;
   }
 
-  private final class PaneCell extends ListCell<Panes> {
-    private static final PseudoClass FILLED = PseudoClass.getPseudoClass("filled");
+  // --- The search ------------------------------------------------------------
+
+  /** What the user asks for in the column at the left. */
+  private final class Asked implements Navigation.Listener {
+    @Override
+    public void pageChosen(Page page) {
+      navigation.clearSearch();
+      if (!page.equals(shown)) {
+        say("");
+        showPage();
+      }
+    }
 
     @Override
-    protected void updateItem(Panes pane, boolean empty) {
-      super.updateItem(pane, empty);
-      setText(empty || pane == null ? null : messages.text(pane.messageKey()));
-      pseudoClassStateChanged(FILLED, !empty);
+    public void searchChanged(String typed) {
+      search(typed);
     }
+
+    @Override
+    public void openFirst() {
+      results.openChosen();
+    }
+
+    @Override
+    public void goToResults() {
+      if (!results.node().getItems().isEmpty()) {
+        results.node().requestFocus();
+      }
+    }
+
+    @Override
+    public void leaveSearch() {
+      PreferencesWindow.this.leaveSearch();
+    }
+
+    @Override
+    public void changedOnlyChanged(boolean changedOnly) {
+      if (cards.isEmpty()) {
+        return;
+      }
+      filter();
+      if (changedOnly && nothing.isVisible()) {
+        settings.stream()
+            .filter(PreferencesWindow.this::isChanged)
+            .findFirst()
+            .ifPresent(first -> navigation.show(first.page()));
+      }
+      search(navigation.field().getText());
+    }
+  }
+
+  private boolean isSearching() {
+    return results.node().isVisible();
+  }
+
+  /** Shows what is found in the place of the page, which stays as it is behind it. */
+  private void search(String typed) {
+    boolean searching = !typed.isBlank() && shown != null;
+    results.node().setVisible(searching);
+    scroll.setVisible(!searching);
+    if (!searching) {
+      results.show(List.of());
+      showHead();
+      return;
+    }
+    List<SettingSearch.Hit> hits =
+        search.find(typed, setting -> !navigation.isChangedOnly() || isChanged(setting));
+    results.show(hits);
+    head.show(
+        List.of(
+            hits.isEmpty()
+                ? messages.text("preferences.search.results")
+                : messages.count("preferences.search.count", hits.size())));
+  }
+
+  /** Returns to the page, where it was, and to what had the keyboard. */
+  private void leaveSearch() {
+    navigation.clearSearch();
+    if (before != null && before.getScene() == scene && isReachable(before)) {
+      before.requestFocus();
+    } else {
+      navigation.focus();
+    }
+  }
+
+  private static boolean isReachable(Node node) {
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (!one.isVisible() || one.isDisabled()) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Goes from a result to the setting on its page. */
+  private void open(Setting setting) {
+    navigation.show(setting.page());
+    layOut();
+    sections().flatMap(section -> section.spot(setting).stream()).findFirst().ifPresent(this::goTo);
+  }
+
+  private void goTo(Section.Spot spot) {
+    Bounds place = page.sceneToLocal(spot.node().localToScene(spot.node().getLayoutBounds()));
+    double height = scroll.getViewportBounds().getHeight();
+    double rest = page.getHeight() - height;
+    scroll.setVvalue(
+        rest <= 0 ? 0 : Math.clamp((place.getMinY() - height * ABOVE) / rest, 0.0, 1.0));
+    if (spot.control().isDisabled()) {
+      navigation.focus();
+    } else {
+      spot.control().requestFocus();
+    }
+    if (spot.node() instanceof SettingRow row) {
+      row.setFound(true);
+      found = Optional.of(row);
+    }
+  }
+
+  /** The height of a text that wraps depends on a width that a first layout gives. */
+  private void layOut() {
+    for (int i = 0; i < 2; i++) {
+      scene.getRoot().applyCss();
+      scene.getRoot().layout();
+    }
+  }
+
+  private void focusMoved(Node was, Node now) {
+    if (now == navigation.field() && !isIn(results.node(), was)) {
+      before = was == null || navigation.isIn(was) ? null : was;
+    }
+    found
+        .filter(row -> !isIn(row, now))
+        .ifPresent(row -> {
+          row.setFound(false);
+          found = Optional.empty();
+        });
+  }
+
+  private static boolean isIn(Node parent, Node node) {
+    return Stream.iterate(node, one -> one != null, Node::getParent).anyMatch(one -> one == parent);
   }
 
   // --- For the tests ---------------------------------------------------------
 
-  void select(Panes pane) {
-    navigation.getSelectionModel().select(pane);
+  void select(Page chosen) {
+    navigation.show(chosen);
+  }
+
+  Navigation navigation() {
+    return navigation;
+  }
+
+  SearchResults results() {
+    return results;
+  }
+
+  ScrollPane scroll() {
+    return scroll;
+  }
+
+  /** What stands above the page. */
+  String head() {
+    return head.text();
   }
 
   /** Whether every change asked for has come to its end. */
@@ -356,7 +654,7 @@ public final class PreferencesWindow {
   }
 
   Stream<Section> sections() {
-    return sections.stream().flatMap(Section::all);
+    return cards.stream().flatMap(card -> card.parts().stream()).flatMap(Section::all);
   }
 
   private Stream<Form> forms() {

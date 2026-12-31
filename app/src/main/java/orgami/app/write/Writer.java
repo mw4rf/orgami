@@ -48,6 +48,7 @@ import orgami.engine.operations.CaptureEntry;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Operation;
 import orgami.engine.operations.Outcome.Question;
+import orgami.engine.preferences.EditPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
@@ -92,9 +93,6 @@ import orgami.store.WriteTarget;
  */
 public final class Writer {
   private static final Log LOG = Log.of(Writer.class);
-
-  /** Older writes can still be undone from their backups. */
-  private static final int MAX_UNDO = 200;
 
   private static final int MAX_INCIDENTS = 50;
 
@@ -228,6 +226,10 @@ public final class Writer {
 
   // For the thread of the session.
   private Optional<Target> target = Optional.empty();
+
+  /** How many steps can be undone; older writes can still be from their backups. */
+  private int undoLevels = EditPreferences.DEFAULTS.undoLevels();
+
   private Optional<Obstacle> obstacle = Optional.empty();
   private Optional<WriteCoordinator> coordinator = Optional.empty();
   private final List<Waiting> waiting = new ArrayList<>();
@@ -489,20 +491,25 @@ public final class Writer {
    * <p>It is no change on its way: it does not wait for {@link #alone}, and neither that nor an
    * undo waits for it. The lines are those for the file as it is at that moment.
    *
-   * @param done called once, also with whether the change asks something
+   * @param done called once
    */
-  public void rehearse(Change change, BiConsumer<Outcome, Boolean> done) {
+  public void rehearse(Change change, Consumer<Change.Rehearsal> done) {
     Path file = change.entry().path();
+    Consumer<Outcome> refused =
+        why ->
+            Platform.runLater(
+                () -> done.accept(new Change.Rehearsal(why, false, Optional.empty())));
     host.post(() -> {
       Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
       if (blocked.isPresent()) {
-        Platform.runLater(() -> done.accept(new Blocked(file, blocked.get()), false));
+        refused.accept(new Blocked(file, blocked.get()));
         return;
       }
+      Target origin = target.get();
       WriteRequest request;
       boolean asks;
       try {
-        OperationRequests requests = target.get().requests();
+        OperationRequests requests = origin.requests();
         Set<Question> questions = EnumSet.noneOf(Question.class);
         Operation operation = assumed(requests, change, questions);
         asks = !questions.isEmpty();
@@ -510,17 +517,20 @@ public final class Writer {
             requests.onEntry(
                 operation, file, change.entry().reference(Change.changesIdentifier(operation)));
       } catch (RuntimeException e) {
-        Outcome defect = defect(file, e);
-        Platform.runLater(() -> done.accept(defect, false));
+        refused.accept(defect(file, e));
         return;
       }
       whenOpen(
           open ->
               open.dryRun(request)
                   .thenAccept(preview ->
-                      Platform.runLater(
-                          () -> done.accept(new Rehearsed(request.name(), file, preview), asks))),
-          () -> Platform.runLater(() -> done.accept(new Blocked(file, Obstacle.CLOSED), false)));
+                      Platform.runLater(() ->
+                          done.accept(
+                              new Change.Rehearsal(
+                                  new Rehearsed(request.name(), file, preview),
+                                  asks,
+                                  Optional.of(new Change.Basis(origin)))))),
+          () -> refused.accept(new Blocked(file, Obstacle.CLOSED)));
     });
   }
 
@@ -1617,7 +1627,14 @@ public final class Writer {
                       List.of(),
                       left(steps, new Blocked(steps.getFirst().entry().path(), why)),
                       false));
-      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      boolean outdated =
+          target
+              .filter(now ->
+                  steps.stream()
+                      .flatMap(step -> step.basis().stream())
+                      .allMatch(shown -> shown.isFrom(now)))
+              .isEmpty();
+      Optional<Obstacle> blocked = outdated ? Optional.of(Obstacle.CLOSED) : obstacle;
       if (blocked.isPresent()) {
         refused.accept(blocked.get());
         return;
@@ -2019,6 +2036,15 @@ public final class Writer {
     close();
     target = Optional.of(new Target(preferences, requests));
     this.obstacle = obstacle;
+    follow(preferences.edit());
+  }
+
+  /** Keeps as many steps to undo as the preferences say; the oldest ones go first. */
+  public void follow(EditPreferences preferences) {
+    undoLevels = preferences.undoLevels();
+    trim(undo);
+    trim(redo);
+    showSteps();
   }
 
   /**
@@ -2271,15 +2297,15 @@ public final class Writer {
   }
 
   /** Why a change cannot go on: the user may have taken long to answer a question. */
-  private Optional<Obstacle> blocking(Asked asked) {
-    return target.filter(now -> now == asked.target).isEmpty()
+  private Optional<Obstacle> blocking(Asked asked, Change change) {
+    return target.filter(now -> now == asked.target && !change.isOutdated(now)).isEmpty()
         ? Optional.of(Obstacle.CLOSED)
         : obstacle;
   }
 
   /** Ends a change that cannot go on. */
   private boolean isBlocked(Asked asked, Change change) {
-    Optional<Obstacle> blocked = blocking(asked);
+    Optional<Obstacle> blocked = blocking(asked, change);
     blocked.ifPresent(reason -> finish(asked, change, new Blocked(change.entry().path(), reason)));
     return blocked.isPresent();
   }
@@ -2287,7 +2313,7 @@ public final class Writer {
   private void send(
       Asked asked, Change change, Operation operation, Optional<Typed> typed, boolean overriding) {
     Path file = change.entry().path();
-    Optional<Obstacle> blocked = blocking(asked);
+    Optional<Obstacle> blocked = blocking(asked, change);
     if (blocked.isPresent()) {
       end(asked, change, typed, new Blocked(file, blocked.get()));
       return;
@@ -2621,9 +2647,13 @@ public final class Writer {
     };
   }
 
-  private static void push(Deque<Step> steps, Step step) {
+  private void push(Deque<Step> steps, Step step) {
     steps.push(step);
-    if (steps.size() > MAX_UNDO) {
+    trim(steps);
+  }
+
+  private void trim(Deque<Step> steps) {
+    while (steps.size() > undoLevels) {
       steps.removeLast();
     }
   }

@@ -36,7 +36,9 @@ import orgami.app.testing.TestWorkspace;
 import orgami.app.write.StructureChanges.Order;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.NoteInput;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.ToggleArchiveTag;
+import orgami.engine.preferences.Preferences;
 import orgami.store.Refusal;
 import orgami.store.WritePolicy;
 import orgami.store.WriteResult;
@@ -190,7 +192,10 @@ class PartsTest {
     open("", before);
     List<Part> parts =
         StructureChanges.refile(
-            entries("A1", "A2", "B2", "C2"), entries("C1").getFirst(), new NoteInput.Unasked());
+            entries("A1", "A2", "B2", "C2"),
+            StructureChanges.Destination.under(entries("C1").getFirst()),
+            RefileRules.of(Preferences.DEFAULTS),
+            new NoteInput.Unasked());
     assertInstanceOf(PartsOutcome.Made.class, submit(parts, false));
     Map<String, String> after =
         Map.of("a.org", "", "b.org", "* B1\n", "c.org", "* C1\n** A1\n** A2\n** B2\n** C2\n");
@@ -290,7 +295,10 @@ class PartsTest {
     open("", before);
     List<Part> parts =
         StructureChanges.refile(
-            entries("A1", "B1", "C2"), entries("C1").getFirst(), new NoteInput.Unasked());
+            entries("A1", "B1", "C2"),
+            StructureChanges.Destination.under(entries("C1").getFirst()),
+            RefileRules.of(Preferences.DEFAULTS),
+            new NoteInput.Unasked());
     PartsOutcome.PartlyMade partly =
         assertInstanceOf(PartsOutcome.PartlyMade.class, submit(parts, false));
     assertInstanceOf(PairOutcome.HalfMade.class, partly.stopped());
@@ -355,7 +363,10 @@ class PartsTest {
     open("[safety]\ndry_run = true\n", three());
     List<Part> parts =
         StructureChanges.refile(
-            entries("A1", "B1", "C2"), entries("C1").getFirst(), new NoteInput.Unasked());
+            entries("A1", "B1", "C2"),
+            StructureChanges.Destination.under(entries("C1").getFirst()),
+            RefileRules.of(Preferences.DEFAULTS),
+            new NoteInput.Unasked());
     PartsOutcome.Rehearsed rehearsed =
         assertInstanceOf(PartsOutcome.Rehearsed.class, submit(parts, false));
     assertEquals(
@@ -382,7 +393,11 @@ class PartsTest {
       case DELETE -> StructureChanges.delete(entries);
       case TAG -> StructureChanges.each(entries, _ -> new ToggleArchiveTag(), Order.FROM_THE_START);
       case REFILE ->
-          StructureChanges.refile(entries, entries("Plan").getFirst(), new NoteInput.Unasked());
+          StructureChanges.refile(
+              entries,
+              StructureChanges.Destination.under(entries("Plan").getFirst()),
+              RefileRules.of(Preferences.DEFAULTS),
+              new NoteInput.Unasked());
       case ARCHIVE -> StructureChanges.archive(entries, session.home(), Files::exists).parts();
     };
   }

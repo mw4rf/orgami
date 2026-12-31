@@ -27,9 +27,6 @@ import orgami.store.ReadOnlyReason;
  * @param cut whether there may be more than that
  */
 public record Mentioned(Optional<Target> of, List<Row> rows, int total, boolean cut) {
-  /** How many rows are shown. */
-  public static final int LIMIT = 20;
-
   /** How much is shown of a line that is long. */
   static final int LENGTH = 160;
 
@@ -85,16 +82,21 @@ public record Mentioned(Optional<Target> of, List<Row> rows, int total, boolean 
    * them.
    *
    * @param target of the same state
+   * @param limit how many rows there are at most
    * @param dropped asked while it searches; what is returned after it said yes means nothing
    */
   public static Mentioned of(
-      Target target, WorkspaceContent content, PlaceNames names, BooleanSupplier dropped) {
+      Target target,
+      WorkspaceContent content,
+      PlaceNames names,
+      int limit,
+      BooleanSupplier dropped) {
     Mentions found =
         target.entry().isPresent()
-            ? Mentions.of(content.index(), target.entry().get(), LIMIT, dropped)
+            ? Mentions.of(content.index(), target.entry().get(), limit, dropped)
             : content
                 .outline(target.file())
-                .map(file -> Mentions.of(content.index(), file, LIMIT, dropped))
+                .map(file -> Mentions.of(content.index(), file, limit, dropped))
                 .orElse(Mentions.NONE);
     return found.total() == 0
         ? NONE

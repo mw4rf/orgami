@@ -281,6 +281,9 @@ final class SeveralActions {
     private List<SelectedEntry> same = List.of();
     private boolean far;
 
+    /** Whether the user knows of those that are left out so far. */
+    private boolean told;
+
     Run(Command command, Given given, Runnable over) {
       this.command = command;
       this.given = given;
@@ -300,12 +303,19 @@ final class SeveralActions {
     }
 
     private void sifted(Sifted sifted) {
+      sifted(sifted, this::complete);
+    }
+
+    /**
+     * @param next goes on with what can be done
+     */
+    private void sifted(Sifted sifted, Consumer<List<Possible>> next) {
       left.addAll(sifted.left());
       List<Possible> ready = sifted.ready();
       if (ready.isEmpty()) {
         tell(List.of(), Optional.empty());
-      } else if (left.isEmpty()) {
-        complete(ready);
+      } else if (sifted.left().isEmpty() && (left.isEmpty() || told)) {
+        next.accept(ready);
       } else {
         confirm(
             messages.text(
@@ -318,7 +328,8 @@ final class SeveralActions {
             Optional.empty(),
             answer -> {
               if (answer == Choice.YES) {
-                complete(ready);
+                told = true;
+                next.accept(ready);
               } else {
                 over.run();
               }
@@ -333,14 +344,25 @@ final class SeveralActions {
           given.again(),
           completed ->
               completed.ifPresentOrElse(
-                  changes -> {
+                  all -> {
+                    List<Optional<Change>> changes = all.changes();
+                    if (all.moved()) {
+                      List<Change> made = changes.stream().flatMap(Optional::stream).toList();
+                      if (made.isEmpty()) {
+                        over.run();
+                      } else {
+                        writer.sift(
+                            made, given.overriding(), sifted -> sifted(sifted, this::repeat));
+                      }
+                      return;
+                    }
                     // The same number, in the same order; those that are left out are empty.
-                    List<Possible> all = new ArrayList<>();
+                    List<Possible> kept = new ArrayList<>();
                     for (int i = 0; i < changes.size(); i++) {
                       Set<Question> questions = ready.get(i).questions();
-                      changes.get(i).ifPresent(one -> all.add(new Possible(one, questions)));
+                      changes.get(i).ifPresent(one -> kept.add(new Possible(one, questions)));
                     }
-                    repeat(all);
+                    repeat(kept);
                   },
                   over));
     }
@@ -425,7 +447,8 @@ final class SeveralActions {
                               new Answers(
                                   // The engine refuses a note that an entry does not ask for.
                                   question(one).map(notes::get).orElseGet(NoteInput.Unasked::new),
-                                  far))))
+                                  far)),
+                      one.change().basis()))
               .toList();
       writer.submitEach(
           steps,

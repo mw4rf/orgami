@@ -50,8 +50,11 @@ public final class SyncTexts {
       case SyncRecord.NotStarted _ -> messages.text("sync.outcome.failed", reason(record));
       case SyncRecord.Ran(SyncResult result) ->
           switch (result.outcome()) {
-            case SYNCHRONISED -> messages.text("sync.outcome.synchronised");
-            case NOTHING_TO_DO -> messages.text("sync.outcome.nothing");
+            case SYNCHRONISED ->
+                messages.text(
+                    result.inPart() ? "sync.outcome.in-part" : "sync.outcome.synchronised");
+            case NOTHING_TO_DO ->
+                messages.text(result.inPart() ? "sync.outcome.no-change" : "sync.outcome.nothing");
             case FAILED -> messages.text("sync.outcome.failed", reason(record));
           };
     };

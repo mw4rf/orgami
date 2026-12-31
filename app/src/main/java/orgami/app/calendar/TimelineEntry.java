@@ -36,7 +36,7 @@ final class TimelineEntry extends TimelineLine {
     time.setText(value.time().isEmpty() ? wholeDay(value) : value.time());
     DayArrangement.Place place =
         value.isDeadline() ? DayArrangement.Place.DEADLINES : DayArrangement.Place.ALL_DAY;
-    chip.show(value.at(""), place, false, false);
+    chip.show(value.at(""), place);
     setAccessibleText(value.description());
     setAccessibleRoleDescription(chip.getAccessibleRoleDescription());
     requestLayout();

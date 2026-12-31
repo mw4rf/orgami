@@ -1031,6 +1031,41 @@ the palettes beside garnet and slate take their hues from the other three drawin
 Rules out: a WYSIWYG editor of Org text; a bundled font; palettes that change anything but
 colours (a user stylesheet does that already).
 
+## DEC-046 — Preferences for every aspect, and a window that explains them: milestone M13
+
+Status: Accepted (owner, 2026-12-31). Details provisional (lead), marked below.
+
+The owner asked for two things: very many preferences, so that every aspect of orgami can
+be set, each explained clearly in the Preferences window; and that window built again on
+the model of the owner's other application (a search field, a better organisation). It is
+milestone M13 (`M13.md`).
+
+1. **Every aspect that a user can name is a preference.** An audit of the code on
+   2026-12-31 gave about 220 candidates; `M13.md` keeps about 195 and says why the others
+   are left. The default of each new key is exactly the behaviour before it.
+2. **A preference never weakens `SAFETY.md`.** No key turns off the gate, a backup, a
+   refusal, or a question that guards a write. A key that changes written Org text exists
+   only where Emacs has a variable for it, and each of its values has an oracle case.
+3. **A key is delivered whole**: reader, real consumer, test of each value, field, title
+   and explanation in both languages, documentation. No key that does nothing, no field
+   that waits for its code.
+4. **Every setting is explained.** A field of the window has a title and an explanation
+   in English and in French, checked by a test with no exemption.
+5. **The window** has a search field, a tree of categories and pages, titled sections,
+   and for each setting its title, its explanation, its control and the return to the
+   default (`UI.md` §14). Changes are still written at once; there is no button to save.
+
+Provisional choices of the lead: the organisation in fourteen categories (`M13.md`, T01);
+the names of the new tables and keys; the key and the Org variable of a setting are
+searched and shown in the results and in a tooltip, not on the row; the mark of a changed
+setting is its button that returns to the default; the question before a delete may be
+turned off, since Undo takes a delete back, and no other question may.
+
+Rules out, as decisions that stand (the owner's to reopen): synchronising by itself
+(DEC-036); running without a window (DEC-033). Left for a decision of their own: the day
+that ends after midnight; an editor whose shown columns differ from the text's; idle time
+of a clock; spell checking.
+
 ## DEC-047 — Packaging shows nothing: `./og dist` runs off the screen
 
 Status: Accepted (owner, 2026-12-31). Details provisional (lead), marked below.

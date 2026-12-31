@@ -206,6 +206,14 @@ public final class TimelineView extends Control {
   }
 
   /**
+   * Sets how many days are asked for at a time, on each side. If that is new, {@link #wanted} says
+   * nothing until {@link #goTo}, which then asks for the days again.
+   */
+  public void setDaysAtATime(int value) {
+    window.setDays(value);
+  }
+
+  /**
    * Returns the days to ask for when the files, the filter or the day have changed: those asked for
    * last, whether they are there already or not. Nothing before the first model.
    */

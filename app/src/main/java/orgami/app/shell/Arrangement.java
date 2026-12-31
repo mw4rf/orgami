@@ -1,7 +1,8 @@
 package orgami.app.shell;
 
 import orgami.app.controls.PaneLayout;
-import orgami.engine.preferences.InterfacePreferences.Layout;
+import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.SidebarPreferences;
 
 /**
  * What a layout asks of the window. The parts of the window ask this and never which layout is
@@ -16,7 +17,7 @@ import orgami.engine.preferences.InterfacePreferences.Layout;
  * @param opening what a window shows when it starts, and when this is asked of it later
  * @param column when the entries are beside the calendar
  * @param head what is above the page
- * @param sidebarEdge the edge from which the sidebar comes when it is a drawer
+ * @param sidebarEdge the edge where the sidebar is, or from which it comes when it is a drawer
  * @param drawerRest how much of the content a drawer leaves in sight, in pixels
  */
 record Arrangement(
@@ -30,9 +31,6 @@ record Arrangement(
     Head head,
     Edge sidebarEdge,
     double drawerRest) {
-  /** The width of a column of text of the usual size. */
-  static final double COLUMN = 760;
-
   enum Sides {
     /** Beside the content. */
     DOCKED,
@@ -107,15 +105,26 @@ record Arrangement(
     this(sides, views, search, measure, frame, opening, column, Head.HEADER, Edge.LEFT, drawerRest);
   }
 
-  /**
-   * Returns what a layout asks for.
-   *
-   * @param fontScale the size of the text; 1 for the usual one
-   */
-  static Arrangement of(Layout layout, double fontScale) {
+  /** Returns what the preferences ask for: what the layout does, but for what they say apart. */
+  static Arrangement of(InterfacePreferences preferences) {
+    return ofLayout(preferences).withSidebar(preferences.sidebar().side());
+  }
+
+  private Arrangement withSidebar(SidebarPreferences.Side side) {
+    Edge edge =
+        switch (side) {
+          case LAYOUT -> sidebarEdge;
+          case LEFT -> Edge.LEFT;
+          case RIGHT -> Edge.RIGHT;
+        };
+    return new Arrangement(
+        sides, views, search, measure, frame, opening, column, head, edge, drawerRest);
+  }
+
+  private static Arrangement ofLayout(InterfacePreferences preferences) {
     double none = Double.POSITIVE_INFINITY;
     double rest = PaneLayout.DRAWER_REST;
-    return switch (layout) {
+    return switch (preferences.layout()) {
       case JOURNAL ->
           new Arrangement(
               Sides.DRAWERS,
@@ -143,7 +152,7 @@ record Arrangement(
               Sides.DRAWERS,
               Views.NONE,
               SearchPlace.IN_ROW,
-              COLUMN * fontScale,
+              preferences.focusWidth() * preferences.fontScale(),
               Frame.WIDE,
               Opening.REMEMBERED,
               EntriesColumn.AS_CHOSEN,

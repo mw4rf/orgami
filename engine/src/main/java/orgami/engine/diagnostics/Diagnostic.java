@@ -103,6 +103,11 @@ public record Diagnostic(Kind kind, Path file, Span span, TextPosition start, Te
       this.name = name;
     }
 
+    /** Returns the name that the preferences and the documentation give it; it never changes. */
+    public String word() {
+      return name;
+    }
+
     /** Returns the key of the text that explains it to the user. */
     public String key() {
       return "diagnostic." + name;

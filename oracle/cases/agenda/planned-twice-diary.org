@@ -1,0 +1,10 @@
+#+TITLE: Computed dates beside a deadline
+
+* TODO Scheduled on a computed day, deadline on the same day
+SCHEDULED: <%%(diary-float t 3 2)> DEADLINE: <2024-02-14 Wed>
+* TODO Scheduled on a computed day, deadline in two days
+SCHEDULED: <%%(diary-float t 3 2)> DEADLINE: <2024-02-16 Fri>
+* TODO Scheduled on a day, deadline on the same day, computed
+SCHEDULED: <2024-02-14 Wed> DEADLINE: <%%(diary-float t 3 2)>
+* TODO Scheduled before today on a computed day, with a deadline then
+SCHEDULED: <%%(diary-float t 2 2)> DEADLINE: <2024-02-13 Tue>

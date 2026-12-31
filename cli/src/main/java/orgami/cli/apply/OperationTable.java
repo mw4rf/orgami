@@ -15,7 +15,6 @@ import java.util.Set;
 import java.util.UUID;
 import orgami.engine.operations.AddNote;
 import orgami.engine.operations.ArchiveInFile;
-import orgami.engine.operations.ArchiveRules;
 import orgami.engine.operations.ArchiveToSibling;
 import orgami.engine.operations.Archiving;
 import orgami.engine.operations.CaptureEntry;
@@ -45,6 +44,7 @@ import orgami.engine.operations.Refile;
 import orgami.engine.operations.RefileAdd;
 import orgami.engine.operations.RefilePlace;
 import orgami.engine.operations.RefileRemove;
+import orgami.engine.operations.RefileRules;
 import orgami.engine.operations.RemoveDate;
 import orgami.engine.operations.RemoveTag;
 import orgami.engine.operations.RenameKeyword;
@@ -205,7 +205,8 @@ final class OperationTable {
               (a, c) -> onEntry(a, c, new MoveSubtree(a.required("--siblings", Integer::valueOf)))),
           new Command(
               List.of("refile-entry", "refile-add", "refile-remove"),
-              "ENTRY --to (ENTRY | FILE [--create]) [--first] [--log none|time|note] " + NOTE,
+              "ENTRY --to (ENTRY | FILE [--create]) [--first | --last] [--log none|time|note] "
+                  + NOTE,
               OperationTable::refile),
           one(
               "promote-entry",
@@ -614,8 +615,14 @@ final class OperationTable {
   private static List<Change> refile(Arguments a, Context c) {
     Place entry = c.files().entry(reference(a));
     Place to = target(a, c, a.required("--to"));
-    RefilePlace place = a.flag("--first") ? RefilePlace.FIRST : RefilePlace.LAST;
-    LogMode log = a.option("--log", Values::logMode).orElse(LogMode.NONE);
+    RefileRules rules = RefileRules.of(c.preferences());
+    RefilePlace place =
+        switch (a.oneOf("--first", "--last").orElse("")) {
+          case "--first" -> RefilePlace.FIRST;
+          case "--last" -> RefilePlace.LAST;
+          default -> rules.place();
+        };
+    LogMode log = a.option("--log", Values::logMode).orElse(rules.log());
     NoteInput note = a.note();
     if (!to.isNew() && isSameFile(entry.path(), to.path())) {
       Optional<EntryRef> parent =
@@ -644,8 +651,7 @@ final class OperationTable {
     return switch (Archiving.of(entry.existing(), entry.entry(), c.home())) {
       case Archiving.InOneFile(Operation operation) -> List.of(Change.of(entry, operation));
       // The operation on the entry gives the same reason.
-      case Archiving.Impossible _ ->
-          List.of(Change.of(entry, new ArchiveInFile(c.home(), ArchiveRules.DEFAULTS)));
+      case Archiving.Impossible _ -> List.of(Change.of(entry, new ArchiveInFile(c.home())));
       case Archiving.InTwoFiles two -> {
         Place archive = c.files().file(two.archive());
         yield List.of(
@@ -660,19 +666,35 @@ final class OperationTable {
 
   /**
    * One clock runs at a time in all the files, and the operation looks at one: a clock of another
-   * file stops there first, in a change that goes with this one.
+   * file stops there first, in a change that goes with this one. The note is for the clock that
+   * stops, if one does; the state of the entry whose clock starts then has none.
    */
   private static List<Change> clockIn(Arguments a, Context c) {
+    Place entry = c.files().entry(reference(a));
+    List<Place> running = c.files().clocked();
     ClockIn.Answer answer =
         switch (a.oneOf("--close-running", "--cancel-running").orElse("")) {
           case "--close-running" -> new ClockIn.Answer.Close(clockOut(a));
           case "--cancel-running" -> new ClockIn.Answer.Cancel();
-          default -> new ClockIn.Answer.Unasked();
+          default ->
+              running.isEmpty()
+                  ? new ClockIn.Answer.Unasked()
+                  : switch (c.preferences().clock().whenAnotherRuns()) {
+                    case ASK -> new ClockIn.Answer.Unasked();
+                    case STOP -> new ClockIn.Answer.Close(clockOut(a));
+                    // Not the clock of the entry itself, which goes on, as in the window.
+                    case DISCARD ->
+                        running.stream().anyMatch(clock -> isSameEntry(clock, entry))
+                            ? new ClockIn.Answer.Close(clockOut(a))
+                            : new ClockIn.Answer.Cancel();
+                  };
         };
-    Place entry = c.files().entry(reference(a));
-    List<Place> running = c.files().clocked();
+    NoteInput note = a.note();
+    if (note instanceof NoteInput.Text && answer instanceof ClockIn.Answer.Close) {
+      note = new NoteInput.Cancelled();
+    }
     if (running.stream().allMatch(place -> place.path().equals(entry.path()))) {
-      return List.of(Change.of(entry, new ClockIn(answer)));
+      return List.of(Change.of(entry, new ClockIn(answer, note)));
     }
     if (running.size() > 1) {
       throw Stopped.refused("SEVERAL_RUNNING_CLOCKS: clocks run in several files");
@@ -684,7 +706,11 @@ final class OperationTable {
                 () -> Stopped.refused("needs input RUNNING_CLOCK: answer with " + RUNNING_CLOCK));
     return List.of(
         Change.of(running.getFirst(), stop),
-        Change.of(entry, new ClockIn(new ClockIn.Answer.Unasked())));
+        Change.of(entry, new ClockIn(new ClockIn.Answer.Unasked(), note)));
+  }
+
+  private static boolean isSameEntry(Place one, Place other) {
+    return one.path().equals(other.path()) && one.entry() == other.entry();
   }
 
   private static List<Change> toggleCheckbox(Arguments a, Context c) {

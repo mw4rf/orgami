@@ -130,6 +130,21 @@ final class OrderEditor extends FieldEditor {
   }
 
   @Override
+  void setName(String title) {
+    all.forEach(line -> line.box.setAccessibleText(line.box.getText() + ", " + title));
+  }
+
+  @Override
+  void setHelp(String text) {
+    all.forEach(line -> line.box.setAccessibleHelp(text));
+  }
+
+  @Override
+  double leastWidth() {
+    return Math.ceil(all.stream().mapToDouble(line -> line.node.prefWidth(-1)).max().orElse(0));
+  }
+
+  @Override
   void show(Object value) {
     List<?> words = (List<?>) value;
     if (value().equals(words)) {

@@ -8,7 +8,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.IcalPreferences;
 
 /** Writes the calendar line by line. */
 final class CalendarText {
@@ -26,6 +28,7 @@ final class CalendarText {
       List<EntryEvents.Event> events,
       List<HolidayEvent> holidays,
       EntryIdentities identities,
+      IcalPreferences preferences,
       Instant now) {
     ContentLines lines = new ContentLines(CalendarExport.MARKER);
     lines.add("VERSION", "2.0");
@@ -35,7 +38,7 @@ final class CalendarText {
     }
     String stamp = DATE_TIME.format(LocalDateTime.ofInstant(now, ZoneOffset.UTC)) + "Z";
     for (EntryEvents.Event event : events) {
-      add(lines, event, identities, stamp);
+      add(lines, event, identities, preferences, stamp);
     }
     for (HolidayEvent holiday : holidays) {
       add(lines, holiday, stamp);
@@ -45,7 +48,11 @@ final class CalendarText {
   }
 
   private static void add(
-      ContentLines lines, EntryEvents.Event event, EntryIdentities identities, String stamp) {
+      ContentLines lines,
+      EntryEvents.Event event,
+      EntryIdentities identities,
+      IcalPreferences preferences,
+      String stamp) {
     EntryInfo entry = event.entry();
     lines.add("BEGIN", "VEVENT");
     String repeat = event.repeat().map(day -> "." + DATE.format(day)).orElse("");
@@ -54,14 +61,53 @@ final class CalendarText {
     addTime(lines, "DTSTART", event.wholeDay(), Optional.of(event.start()));
     addTime(lines, "DTEND", event.wholeDay(), event.end());
     event.rule().ifPresent(rule -> lines.add("RRULE", rule));
-    String summary = event.summary().orElseGet(() -> PlainTitle.of(entry));
+    String summary =
+        prefix(event, preferences) + event.summary().orElseGet(() -> PlainTitle.of(entry));
     if (!summary.isEmpty()) {
       lines.addText("SUMMARY", summary);
     }
-    if (!entry.tags().isEmpty()) {
-      lines.addTexts("CATEGORIES", entry.tags());
+    if (preferences.description()) {
+      String text = EntryText.of(entry);
+      if (!text.isEmpty()) {
+        lines.addText("DESCRIPTION", text);
+      }
+    }
+    List<String> categories =
+        preferences.categories().stream()
+            .flatMap(category ->
+                switch (category) {
+                  case TAGS -> entry.tags().stream();
+                  case OWN_TAGS -> entry.ownTags().stream();
+                  case CATEGORY -> Stream.of(entry.category());
+                  case KEYWORD -> entry.keyword().stream();
+                })
+            .filter(name -> !name.isEmpty())
+            .distinct()
+            .toList();
+    if (!categories.isEmpty()) {
+      lines.addTexts("CATEGORIES", categories);
+    }
+    if (preferences.alarmMinutes() > 0 && !event.wholeDay()) {
+      addAlarm(lines, preferences.alarmMinutes(), summary);
     }
     lines.add("END", "VEVENT");
+  }
+
+  /** RFC 5545 §3.6.6: what the alarm shows has to be there, be it empty. */
+  private static void addAlarm(ContentLines lines, int minutes, String shown) {
+    lines.add("BEGIN", "VALARM");
+    lines.add("ACTION", "DISPLAY");
+    lines.addText("DESCRIPTION", shown);
+    lines.add("TRIGGER", "-PT" + minutes + "M");
+    lines.add("END", "VALARM");
+  }
+
+  private static String prefix(EntryEvents.Event event, IcalPreferences preferences) {
+    return switch (event.kind()) {
+      case SCHEDULED -> preferences.scheduledPrefix();
+      case DEADLINE -> preferences.deadlinePrefix();
+      case TIMESTAMP, DIARY -> "";
+    };
   }
 
   /** The name is in the identifier as a digest, since two holidays may be on one day. */

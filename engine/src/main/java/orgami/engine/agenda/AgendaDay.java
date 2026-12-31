@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * A day of the agenda.
  *
- * @param occurrences in the order of {@link Occurrence#EMACS_ORDER}, possibly none
+ * @param occurrences in the order of {@link Occurrence#emacsOrder}, possibly none
  */
 public record AgendaDay(LocalDate date, List<Occurrence> occurrences) {
   public AgendaDay {

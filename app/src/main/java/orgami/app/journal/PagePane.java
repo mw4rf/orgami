@@ -9,6 +9,7 @@ import java.util.OptionalInt;
 import java.util.function.BiFunction;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
@@ -83,6 +84,10 @@ public final class PagePane extends Region {
   private final Label title = new Label();
   private final VBox rows = new VBox();
   private final VBox links;
+
+  /** Has the links as wide as the text of the page. */
+  private final VBox beside;
+
   private final ScrollPane linked;
 
   /** What writes the page in its place; null for a pane whose page is only read. */
@@ -135,7 +140,9 @@ public final class PagePane extends Region {
     rows.getStyleClass().add("page-links-rows");
     links = new VBox(title, rows);
     links.getStyleClass().add("page-links");
-    linked = new ScrollPane(links);
+    beside = new VBox(links);
+    beside.getStyleClass().add("page-links-beside");
+    linked = new ScrollPane(beside);
     linked.setFitToWidth(true);
     linked.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
     linked.setFocusTraversable(false);
@@ -219,12 +226,7 @@ public final class PagePane extends Region {
    * stays until the new one is read; of the same subject, so do its place and its folds.
    */
   public void show(PageSubject subject, SessionState now) {
-    boolean same =
-        asked.equals(Optional.of(subject))
-            && state != null
-            && state.content() == now.content()
-            && state.preferences().equals(now.preferences())
-            && state.today().equals(now.today());
+    boolean same = asked.equals(Optional.of(subject)) && isAsOf(now);
     if (instead != null) {
       left = isEditor() && writer != null ? writer.left() : Optional.empty();
       instead = null;
@@ -278,6 +280,8 @@ public final class PagePane extends Region {
     page.whereProperty().set(read.above());
     page.boxesDisabledProperty().set(!read.writable());
     page.editOfferedProperty().set(read.writable());
+    page.textWidthProperty().set(state.preferences().ui().page().textWidth());
+    page.foldAtStart(read.page());
     page.setContent(read.page());
     shown.set(Optional.of(read.subject()));
     if (other) {
@@ -409,9 +413,17 @@ public final class PagePane extends Region {
   public void showEditor(Node node, SessionState now) {
     prepareWriter();
     put(node, true);
-    if (asked.isPresent() && (state == null || state.content() != now.content())) {
+    if (asked.isPresent() && !isAsOf(now)) {
       read(asked.get(), now);
     }
+  }
+
+  /** Whether the page would be the same if it was read in another state. */
+  private boolean isAsOf(SessionState now) {
+    return state != null
+        && state.content() == now.content()
+        && state.preferences().equals(now.preferences())
+        && state.today().equals(now.today());
   }
 
   private void put(Node node, boolean isEditor) {
@@ -474,6 +486,12 @@ public final class PagePane extends Region {
     if (state == null || shown.get().isEmpty()) {
       return;
     }
+    if (!state.preferences().ui().page().linksHere()) {
+      listing.cancel();
+      showLinks(LinkedFrom.NONE);
+      return;
+    }
+    int limit = state.preferences().links().shown();
     WorkspaceContent content = state.content();
     PageSubject subject = shown.get().get();
     PlaceNames names = PlaceNames.ofDays(state, messages);
@@ -488,7 +506,8 @@ public final class PagePane extends Region {
                           case PageSubject.OfFile(Path path) -> known.to(path);
                         },
                         content,
-                        names),
+                        names,
+                        limit),
                 this::showLinks,
                 failure ->
                     LOG.error("The links could not be listed: {0}", LogValue.type(failure))));
@@ -582,13 +601,21 @@ public final class PagePane extends Region {
     }
     Node text = instead == null ? page : instead;
     double wanted = Math.ceil(text.prefHeight(width));
-    double below = linked.isVisible() ? Math.ceil(links.prefHeight(width)) : 0;
+    align(width);
+    double below = linked.isVisible() ? Math.ceil(beside.prefHeight(width)) : 0;
     double room = Math.min(below, Math.max(Math.floor(height * LINKS_SHARE), height - wanted));
     double high = Math.min(wanted, height - room);
     text.resizeRelocate(left, top, width, high);
     linked.resizeRelocate(left, top + high, width, room);
     if (instead == null) {
       goToWanted();
+    }
+  }
+
+  private void align(double width) {
+    double side = page.sideOf(width);
+    if (beside.getPadding().getLeft() != side) {
+      beside.setPadding(new Insets(0, side, 0, side));
     }
   }
 
@@ -618,8 +645,12 @@ public final class PagePane extends Region {
         instead != null
             ? instead.prefHeight(room)
             : (page.isVisible() ? page.prefHeight(room) : 0)
-                + (linked.isVisible() ? links.prefHeight(room) : 0);
+                + (linked.isVisible() ? linksHeight(room) : 0);
     return snappedTopInset() + Math.ceil(height) + snappedBottomInset();
+  }
+
+  private double linksHeight(double width) {
+    return links.prefHeight(width < 0 ? -1 : width - 2 * page.sideOf(width));
   }
 
   @Override

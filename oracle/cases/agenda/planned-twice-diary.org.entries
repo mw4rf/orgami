@@ -1,0 +1,30 @@
+# Written by ./og oracle --update. Do not edit.
+source: planned-twice-diary.org
+profile: org-defaults
+active: TODO
+done: DONE
+sequence: sequence TODO | DONE
+
+entry: 3
+keyword: TODO
+state: active
+category: planned-twice-diary
+priority: 1000
+
+entry: 5
+keyword: TODO
+state: active
+category: planned-twice-diary
+priority: 1000
+
+entry: 7
+keyword: TODO
+state: active
+category: planned-twice-diary
+priority: 1000
+
+entry: 9
+keyword: TODO
+state: active
+category: planned-twice-diary
+priority: 1000

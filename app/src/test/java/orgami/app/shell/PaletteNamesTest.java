@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import javafx.event.Event;
+import javafx.scene.Node;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.PaletteItem;
 import orgami.app.command.PaletteItem.Kind;
@@ -517,5 +519,86 @@ class PaletteNamesTest {
     write("* Entry\n* Other\n");
     look("entry");
     assertEquals(50_002, names.work().made());
+  }
+
+  // --- What the preferences say ---------------------------------------------------
+
+  private static final String UNDO =
+      "\n[[view]]\nname = \"Undo list\"\n[[view.block]]\nquery = \"done\"\n";
+
+  private List<Kind> kinds() {
+    return lines().stream().map(PaletteItem::kind).distinct().toList();
+  }
+
+  private void openWith(String settings) {
+    files.write("undo-log.org", "* Alpha\n");
+    open("* Undo the knot\n", settings + UNDO);
+  }
+
+  @Test
+  void theKindsAreInTheOrderOfThePreferencesAndTheOthersAreNotFound() {
+    openWith("command_palette.show = [\"entries\", \"views\"]");
+    look("undo");
+    assertEquals(List.of(Kind.ENTRY, Kind.VIEW), kinds());
+    assertEquals("Undo the knot", selected());
+    Snapshots.save("palette-entries-first", at.scene);
+    look("undo log");
+    assertEquals(List.of(), names(Kind.FILE));
+    HeadlessFx.type(KeyCode.ESCAPE);
+    // The command for the names finds the files all the same.
+    goTo("undo log");
+    assertEquals(1, names(Kind.FILE).size());
+  }
+
+  @Test
+  void anActionAfterTheFilesIsStillChosenWithItsLine() {
+    openWith("command_palette.show = [\"files\", \"actions\"]");
+    look("undo");
+    assertEquals(List.of(Kind.FILE, Kind.ACTION), kinds());
+    assertEquals(names(Kind.FILE).getFirst(), selected());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"", "command_palette.show = [\"entries\", \"files\", \"actions\", \"views\"]"})
+  void theViewWhoseKeyIsTypedIsFirstInEveryOrder(String settings) {
+    files.write("undo-log.org", "* Alpha\n");
+    open("* u\n", settings + UNDO.replace("[[view.block]]", "key = \"u\"\n[[view.block]]"));
+    look("u");
+    String view = messages.text("palette.view", "Undo list");
+    assertEquals(view, lines().getFirst().title());
+    assertEquals(1, names(Kind.VIEW).stream().filter(view::equals).count());
+    assertEquals(view, selected());
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {4, 10, 15})
+  void theLinesInSightAreAsManyAsThePreferencesSay(int rows) {
+    openWith(rows == 10 ? "" : "command_palette.rows = " + rows);
+    look("");
+    HeadlessFx.awaitLayout(at.scene);
+    double line =
+        EntryWindow.fx(() ->
+            list().lookupAll(".list-cell").stream()
+                .filter(Node::isVisible)
+                .mapToDouble(node -> node.getLayoutBounds().getHeight())
+                .max()
+                .orElseThrow());
+    double height = EntryWindow.fx(() -> list().getHeight());
+    assertEquals(rows, Math.round(Math.floor(height / line)), height + " of " + line);
+  }
+
+  @Test
+  void anotherOrderCountsFromTheNextTime() {
+    openWith("");
+    look("undo");
+    assertEquals(List.of(Kind.ACTION, Kind.VIEW, Kind.FILE, Kind.ENTRY), kinds());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    files.preferences("command_palette.show = [\"views\"]\n" + files.read(files.preferencesFile()));
+    at.session.refresh();
+    TestWorkspace.await(
+        at.session, state -> state.preferences().commandPalette().show().size() == 1);
+    look("undo");
+    assertEquals(List.of(Kind.VIEW), kinds());
   }
 }

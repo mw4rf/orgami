@@ -23,6 +23,7 @@ import orgami.engine.Files;
 import orgami.engine.ical.CalendarExport.Calendar;
 import orgami.engine.index.FileOutline;
 import orgami.engine.oracle.AgendaDump;
+import orgami.engine.preferences.IcalPreferences;
 import orgami.orgcore.diary.DateOrder;
 import orgami.orgcore.diary.DiaryExpression;
 import orgami.orgcore.diary.DiaryRule;
@@ -102,7 +103,8 @@ class DiaryExportTest {
         boolean asRule = events.stream().anyMatch(event -> !event.all("RRULE").isEmpty());
         rules += asRule ? 1 : 0;
         LocalDate first = events.isEmpty() || !asRule ? TODAY : date(events.getFirst(), time);
-        LocalDate last = asRule ? TODAY.plusYears(30) : TODAY.plusDays(CalendarExport.HORIZON_DAYS);
+        LocalDate last =
+            asRule ? TODAY.plusYears(30) : TODAY.plusDays(IcalPreferences.DEFAULTS.horizonDays());
 
         List<LocalDate> expected = new ArrayList<>();
         for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
@@ -162,7 +164,7 @@ class DiaryExportTest {
                   lines[i] + "\n" + expression + "\n"));
       boolean asRule = events.stream().anyMatch(event -> !event.all("RRULE").isEmpty());
       LocalDate first = asRule ? later(date(events.getFirst(), ""), dump.first()) : dump.today();
-      LocalDate last = asRule ? end : dump.today().plusDays(CalendarExport.HORIZON_DAYS);
+      LocalDate last = asRule ? end : dump.today().plusDays(IcalPreferences.DEFAULTS.horizonDays());
       List<LocalDate> found =
           events.stream()
               .flatMap(event -> days(event, last).stream())
@@ -205,7 +207,7 @@ class DiaryExportTest {
   @Test
   void theDaysAreThoseOfTheExportOfOrg() throws Exception {
     Path cases = Path.of(System.getProperty("orgami.agenda.directory"));
-    LocalDate last = TODAY.plusDays(CalendarExport.HORIZON_DAYS);
+    LocalDate last = TODAY.plusDays(IcalPreferences.DEFAULTS.horizonDays());
     List<String> others = new ArrayList<>();
     int same = 0;
     for (DateOrder order : DateOrder.values()) {

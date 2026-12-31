@@ -13,14 +13,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
-import javafx.scene.Group;
 import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.text.Font;
 import orgami.app.platform.OperatingSystem;
+import orgami.engine.preferences.FontPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Density;
 import orgami.engine.preferences.InterfacePreferences.Layout;
@@ -34,7 +31,7 @@ import orgami.engine.preferences.InterfacePreferences.Layout;
  */
 public final class Theme {
   /** Size of the text in pixels when the scale is 1. Every other size is relative to it. */
-  static final double FONT_SIZE = 13;
+  public static final double FONT_SIZE = 13;
 
   /** The same for a serif face, whose letters are smaller. */
   static final double SERIF_SIZE = 15;
@@ -90,7 +87,8 @@ public final class Theme {
           "/orgami/app/theme/journal-page.css",
           "/orgami/app/theme/search-page.css",
           "/orgami/app/theme/wiki-page.css",
-          "/orgami/app/theme/agenda-page.css");
+          "/orgami/app/theme/agenda-page.css",
+          "/orgami/app/theme/preferences.css");
 
   /** Read after them on macOS only. */
   static final String MACOS_PATH = "/orgami/app/theme/macos.css";
@@ -122,23 +120,7 @@ public final class Theme {
   /** The search for the face takes a moment, and most layouts need none. */
   private static final class Serif {
     /** Empty if there is none that can be used: the text keeps the face of the system. */
-    static final Optional<String> FACE = installed();
-
-    private static Optional<String> installed() {
-      Set<String> families = Set.copyOf(Font.getFamilies());
-      return SERIFS.stream().filter(families::contains).filter(Serif::isUsable).findFirst();
-    }
-
-    /**
-     * JavaFX gives some faces of a collection the metrics of something else: the line of a label in
-     * Charter is eleven times as high as its letters (JavaFX 27, macOS 27).
-     */
-    private static boolean isUsable(String family) {
-      Label line = new Label("Ag");
-      line.setFont(Font.font(family, FONT_SIZE));
-      new Scene(new Group(line)).getRoot().applyCss();
-      return line.prefHeight(-1) < 2 * FONT_SIZE;
-    }
+    static final Optional<String> FACE = Faces.first(SERIFS);
   }
 
   /** Returns the names of the palettes that are built in, in the order in which to offer them. */
@@ -162,11 +144,88 @@ public final class Theme {
   }
 
   /**
-   * A stylesheet and not a style of the root, which would stand above the stylesheet of the user.
+   * The face of the text of a window.
+   *
+   * @param family empty for that of the system
+   * @param size of its text in pixels when the scale is 1
+   * @param chosen whether the preferences name the family
    */
-  private static String sheetOf(String face) {
-    String css = ".root { -fx-font-family: \"" + face + "\"; }";
-    return address(css.getBytes(StandardCharsets.UTF_8));
+  private record Letters(Optional<String> family, double size, boolean chosen) {
+    static Letters of(InterfacePreferences preferences) {
+      String wanted = preferences.fonts().text();
+      Optional<String> named =
+          wanted.isEmpty()
+                  || wanted.equals(FontPreferences.SYSTEM)
+                  || wanted.equals(FontPreferences.SERIF)
+              ? Optional.empty()
+              : Faces.find(wanted);
+      if (named.isPresent()) {
+        boolean serif = SERIFS.contains(named.get()) || named.get().equals("Serif");
+        return new Letters(named, serif ? SERIF_SIZE : FONT_SIZE, true);
+      }
+      boolean serif =
+          switch (wanted) {
+            case FontPreferences.SYSTEM -> false;
+            case FontPreferences.SERIF -> true;
+            // A name that there is no family of is the same as none.
+            default -> Look.of(preferences.layout()).serif();
+          };
+      return serif
+          ? new Letters(Serif.FACE, SERIF_SIZE, false)
+          : new Letters(Optional.empty(), FONT_SIZE, false);
+    }
+  }
+
+  /** What has the monospaced face by the stylesheets, but for the editor. */
+  static final List<String> MONOSPACED =
+      List.of(
+          ".inline-title > .run-code",
+          ".diff-line .label",
+          ".source-text",
+          ".page-run-code",
+          ".page-fixed",
+          ".sync-message");
+
+  /** What has the face of the system inside of these. */
+  private static final String AMONG_MONOSPACED = ".page-caption, .diff-line:gap .diff-text";
+
+  /** Returns the rules of the faces and of the spaces that are not those of the stylesheets. */
+  private static String rules(FontPreferences fonts, Letters letters) {
+    StringBuilder css = new StringBuilder();
+    letters.family().ifPresent(face -> css.append(".root { " + Faces.declaration(face) + " }"));
+    Optional<String> monospaced = named(fonts.monospace());
+    monospaced.ifPresent(
+        face -> css.append(String.join(", ", MONOSPACED) + " { " + Faces.declaration(face) + " }"));
+    if (letters.chosen() || monospaced.isPresent()) {
+      String face = letters.chosen() ? letters.family().orElseThrow() : "System";
+      css.append(AMONG_MONOSPACED + " { " + Faces.declaration(face) + " }");
+    }
+    // Not while it writes a page, which has the face and the spaces of the page to read.
+    named(fonts.editor())
+        .ifPresent(
+            face -> css.append(".org-editor:fixed-width { " + Faces.declaration(face) + " }"));
+    FontPreferences standard = FontPreferences.DEFAULTS;
+    if (fonts.editorScale() != standard.editorScale()) {
+      css.append(".org-editor:fixed-width { -fx-font-size: " + em(fonts.editorScale()) + " }");
+    }
+    if (fonts.editorLineSpacing() != standard.editorLineSpacing()) {
+      css.append(
+          ".org-editor:fixed-width .line { -fx-line-spacing: "
+              + em(fonts.editorLineSpacing())
+              + " }");
+    }
+    if (fonts.pageLineSpacing() != standard.pageLineSpacing()) {
+      css.append(".page-flow { -fx-line-spacing: " + em(fonts.pageLineSpacing()) + " }");
+    }
+    return css.toString();
+  }
+
+  private static Optional<String> named(String family) {
+    return family.isEmpty() ? Optional.empty() : Faces.find(family);
+  }
+
+  private static String em(double number) {
+    return String.format(Locale.ROOT, "%.3fem;", number);
   }
 
   /** Returns the address of a stylesheet that is no file. */
@@ -191,12 +250,14 @@ public final class Theme {
    *     JavaFX would not look at it again once it is back.
    */
   public static void apply(Scene scene, InterfacePreferences preferences) {
-    boolean serif = Look.of(preferences.layout()).serif();
+    Letters letters = Letters.of(preferences);
     List<String> sheets = new ArrayList<>();
     paths(OperatingSystem.current()).forEach(path -> sheets.add(url(path)));
     palette(preferences).ifPresent(path -> sheets.add(url(path)));
-    if (serif) {
-      Serif.FACE.ifPresent(face -> sheets.add(sheetOf(face)));
+    // A stylesheet and not a style of the root, which would stand above that of the user.
+    String rules = rules(preferences.fonts(), letters);
+    if (!rules.isEmpty()) {
+      sheets.add(address(rules.getBytes(StandardCharsets.UTF_8)));
     }
     preferences
         .userStylesheet()
@@ -212,7 +273,7 @@ public final class Theme {
               case LIGHT -> ColorScheme.LIGHT;
               case DARK -> ColorScheme.DARK;
             });
-    double size = (serif ? SERIF_SIZE : FONT_SIZE) * preferences.fontScale();
+    double size = letters.size() * preferences.fontScale();
     scene.getRoot().setStyle(String.format(Locale.ROOT, "-fx-font-size: %.2fpx", size));
     List<String> classes = scene.getRoot().getStyleClass();
     classes.remove("compact");

@@ -5,6 +5,8 @@ import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import orgami.engine.preferences.CalendarYear;
 
 /**
  * What a year shows. Immutable, and made in the background by a {@link YearRequest}.
@@ -15,26 +17,39 @@ import java.util.Map;
  *     some
  * @param weekStart the first day of the weeks
  * @param today the day that is marked as such
+ * @param steps the least number of entries of each step of the density above 0, which rise
+ * @param shaded the days of the week that have a shade
  */
 public record YearModel(
     Year year,
     List<Integer> counts,
     Map<LocalDate, List<String>> holidays,
     DayOfWeek weekStart,
-    LocalDate today) {
+    LocalDate today,
+    List<Integer> steps,
+    Set<DayOfWeek> shaded) {
   /** A year without a day. */
   public static final YearModel EMPTY =
       new YearModel(Year.of(1970), List.of(), Map.of(), DayOfWeek.MONDAY, LocalDate.EPOCH);
 
-  /** The least number of entries of each step of the density above 0. */
-  private static final List<Integer> STEPS = List.of(1, 2, 4, 7);
-
   /** The number of the highest step. */
-  static final int DENSEST = STEPS.size();
+  static final int DENSEST = CalendarYear.STEPS;
 
   public YearModel {
     counts = List.copyOf(counts);
     holidays = Map.copyOf(holidays);
+    steps = List.copyOf(steps);
+    shaded = Set.copyOf(shaded);
+  }
+
+  /** A year whose colours have the steps that the preferences have by default. */
+  public YearModel(
+      Year year,
+      List<Integer> counts,
+      Map<LocalDate, List<String>> holidays,
+      DayOfWeek weekStart,
+      LocalDate today) {
+    this(year, counts, holidays, weekStart, today, CalendarYear.DEFAULTS.steps(), Set.of());
   }
 
   boolean isEmpty() {
@@ -61,7 +76,7 @@ public record YearModel(
   }
 
   /** Returns how busy a number of lines makes a day, from 0 for none to {@link #DENSEST}. */
-  static int density(int count) {
-    return (int) STEPS.stream().filter(least -> count >= least).count();
+  int density(int count) {
+    return (int) steps.stream().filter(least -> count >= least).count();
   }
 }

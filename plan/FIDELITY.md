@@ -343,7 +343,8 @@ Only a missing final newline is added. The tags of headlines whose level changes
 realigned; IDs are kept; inherited tags are not written; the line endings are those of the
 target; no statistics cookie is updated. Body text is not re-indented unless
 `adapt_indentation` is on. A move swaps two sibling spans exactly and never crosses the
-parent. `org-log-refile` writes `- Refiled on [now]`; it has no preference in v1. An
+parent. `org-log-refile` writes `- Refiled on [now]`: `log.refile` (M13), which a `#+STARTUP:` word
+overrules; `refile.position` is `org-reverse-note-order`. An
 unescaped `* ` at the start of a line inside a block or a drawer is a headline for Org, and
 the block is cut in two (`cut-hostile-block`, `move-subtree-down-hostile-block`): orgami
 reads it the same way.
@@ -397,7 +398,12 @@ inherited tags minus the entry's own, separated by spaces; they are also written
 headline only when archiving inside the same file. `ARCHIVE_OLPATH` is joined by `/`,
 unescaped, links reduced to their text and cookies dropped (`archive-olpath-links`).
 `ARCHIVE_FILE` takes the path of the source with `~` for the home directory. Cross-file
-ordering as F12.
+ordering as F12. Since M13 five keys stand for Org's variables (`CONFIG.md` §15.4):
+`archive.context` (which properties, `olid` and `ltags` included), `archive.mark_done`,
+`archive.inherited_tags`, `archive.newest_first` and `archive.file_header`, each compared
+with Emacs. Two refusals come with them: `newest_first` with a heading or a date tree in the
+location, and `mark_done` for a repeating entry or an archive file that has other keywords
+(`ARCHIVE_OTHER_KEYWORDS`).
 
 A new archive file starts with `#    -*- mode: org -*-`, two blank lines, the line
 `Archived entries from file` followed by the real absolute path of the source, two blank
@@ -462,7 +468,10 @@ from both stamps first and the duration is the difference of what is written
 elsewhere closes the running clock at the same minute, also in another file; entering a done
 state stops the clock; `clock_into_drawer = false` still writes inside a logbook that
 already holds clock lines; a clock-out note goes below the line as `- text`. Delivered in
-M7; reading clock lines is part of M1.
+M7; reading clock lines is part of M1. Since M13 `log.clock_into_drawer` is also a number
+(the drawer only from that many clock lines), and `[clock]` holds `remove_zero`,
+`rounding_minutes`, `out_when_done` and `when_another_runs` (`CONFIG.md` §15.4), compared
+with Emacs where they change bytes.
 
 ## F17 — Statistics cookies · `org-update-statistics-cookies`
 
@@ -489,8 +498,8 @@ not those of its ancestors (`checkbox-parent-headline-cookie`). The item is desi
 its line in the entry and the text the user saw; a line that changed since is refused.
 orgami refuses lists that Org's commands and its parser read differently, a radio list with
 a prefix or `ORDERED`, and cookies in captions, formulas and dynamic blocks (no case shows
-Emacs there). `org-checkbox-hierarchical-statistics` has no preference yet: the default of
-Org applies. Emacs also moves the text after the children of an item to their column;
+Emacs there). `org-checkbox-hierarchical-statistics` is `checkboxes.hierarchical` (M13), compared
+with Emacs in both values. Emacs also moves the text after the children of an item to their column;
 orgami leaves it (`edit-list-toggle-text-after`; lead's decision, a possible small task).
 
 ## F19 — Edit body text (note editor)
@@ -623,6 +632,8 @@ and the expected files of every case of the table).
 | `move-new-date-long-cookies` | More than 16 characters after the time: does not find the timestamp, and writes the new one inside the old one | Refuses (`UNUSUAL_TIMESTAMP`) |
 | `repeat-lone-block-line` | Moves a repeater on a line that opens a block which nothing closes | Refuses (`TIMESTAMP_NOT_MOVABLE`): that line stays as it is |
 | `capture-datetree-tab-after-keyword`, `datetree-create-tab-after-keyword`, `archive-location-heading-tab-after-keyword` | Removes the blanks at the end of the line above the new heading: a headline whose title is `TODO` and a tab becomes a task | Refuses (`HEADLINE_READ_DIFFERENTLY`) |
+| `archive-reversed-same-file-first` | `archive.newest_first` with the file itself as the location, for its first entry: takes away the copy that it has just made, and the entry stays as it was | Writes the entry first in the file, with its archive properties |
+| `clock-in-drawer-from-two-reached` | `log.clock_into_drawer = 2`, with the second line: moves the first line into a new drawer and writes the new one after it | Writes the new line in a new drawer and leaves the older line where it is, as for the property (`clock-in-drawer-number-reached`) |
 | `edit-structure-toggle-text-in-block`, `edit-structure-toggle-item-in-block`, `edit-structure-toggle-planning` | Puts stars before a line inside a block, which cuts the block, or before the planning line | Refuses (`CUTS_STRUCTURE`) |
 | `edit-structure-toggle-region-items-line-start` | A selection that ends at the start of another item of the list: writes an empty headline and puts the text of that item on a line of its own | Refuses (`UNUSUAL_ITEM`) |
 | `edit-structure-toggle-region-items-body`, `edit-structure-toggle-region-items-two-lists` | Takes the indentation from the text below an item; makes the second list a child of the first one's last item | Refuses (`UNUSUAL_ITEM`): not reproduced |

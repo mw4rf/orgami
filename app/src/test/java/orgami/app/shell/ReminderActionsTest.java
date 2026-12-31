@@ -33,6 +33,7 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
@@ -40,6 +41,7 @@ import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -448,6 +450,138 @@ class ReminderActionsTest {
             .orElseThrow());
   }
 
+  // --- Quiet hours and again ---------------------------------------------------------
+
+  @Test
+  void inTheQuietHoursTheReminderIsListedAndTheBannerWaitsForTheirEnd() {
+    open(RULES + "[notifications]\nquiet_hours = \"09:45-11:30\"\n");
+    at("2026-12-02T10:00");
+    assertEquals("1 reminder", status());
+    assertEquals(Optional.empty(), banner());
+    at("2026-12-02T11:00");
+    assertEquals("2 reminders", status());
+    assertEquals(Optional.empty(), banner());
+
+    at("2026-12-02T11:30");
+    assertEquals(
+        Optional.of("Meeting of the choir · Scheduled Today 12:00\nand 1 other"), banner());
+    HeadlessFx.click(scene.lookup(".banner > .icon-button"));
+    at("2026-12-02T11:40");
+    assertEquals(Optional.empty(), banner());
+  }
+
+  /** A banner that is there when they begin comes back; other hours count at once. */
+  @Test
+  void theQuietHoursFollowThePreferences() {
+    open(RULES);
+    at("2026-12-02T10:00");
+    assertTrue(banner().isPresent());
+    change(RULES + "[notifications]\nquiet_hours = \"09:00-20:00\"\n");
+    assertEquals(Optional.empty(), banner());
+    assertEquals("1 reminder", status());
+    change(RULES);
+    assertTrue(banner().isPresent());
+  }
+
+  private void change(String rules) {
+    var before = session.stateProperty().get().preferences();
+    preferences(rules);
+    session.refresh();
+    TestWorkspace.await(session, state -> !state.preferences().equals(before));
+    settle();
+  }
+
+  private void choose(String name) {
+    MenuItem item =
+        HeadlessFx.call(() ->
+            Window.getWindows().stream()
+                .filter(ContextMenu.class::isInstance)
+                .flatMap(menu -> ((ContextMenu) menu).getItems().stream())
+                .filter(one -> name.equals(one.getText()))
+                .findFirst()
+                .orElseThrow());
+    HeadlessFx.run(() -> {
+      item.getParentPopup().hide();
+      item.fire();
+    });
+    settle();
+  }
+
+  @Test
+  void aReminderIsPutOffFromTheBannerAndFromTheList() {
+    open(RULES);
+    at("2026-12-02T10:00");
+    openList();
+    assertTrue(scene.lookup(".reminder-row:filled .icon-button") != null);
+    assertFalse(names().contains("Remind Me Again In…"));
+    HeadlessFx.type(KeyCode.ESCAPE);
+
+    change(RULES + "[notifications]\nsnooze = [\"10min\", \"1h\"]\n");
+    at("2026-12-02T11:00");
+    Map<Path, String> before = bytes(files.root());
+    press("Remind Me Again In…");
+    choose("10 minutes");
+    assertEquals(Optional.empty(), banner());
+    assertEquals("", status());
+    at("2026-12-02T11:09");
+    assertEquals(Optional.empty(), banner());
+    at("2026-12-02T11:10");
+    assertTrue(banner().orElseThrow().endsWith("and 1 other"));
+
+    // The one that is selected, by the button below the list; the other by its bell.
+    openList();
+    press("Remind Me Again In…");
+    choose("1 hour");
+    assertEquals(1, due().size());
+    HeadlessFx.click(scene.lookup(".reminder-sheet .reminder-row:filled .icon-button"));
+    choose("10 minutes");
+    assertEquals(List.of(), due());
+    HeadlessFx.type(KeyCode.ESCAPE);
+    at("2026-12-02T11:20");
+    assertEquals(1, due().size());
+    at("2026-12-02T12:10");
+    assertEquals(2, due().size());
+    assertEquals(before, bytes(files.root()));
+  }
+
+  private List<String> names() {
+    return HeadlessFx.call(() ->
+        all(scene.getRoot())
+            .filter(Button.class::isInstance)
+            .filter(Node::isVisible)
+            .map(button -> ((Button) button).getText())
+            .toList());
+  }
+
+  @Test
+  void whatIsPutOffIsKeptWithoutAWordOfItsEntry() {
+    String rules = RULES + "[notifications]\nsnooze = [\"1h\"]\n";
+    try (StateFile state = new StateFile(files.data())) {
+      files.lastSeen = state.lastSeen();
+      open(rules);
+      at("2026-12-02T10:00");
+      press("Remind Me Again In…");
+      choose("1 hour");
+      files.close();
+    }
+    String kept = files.read(files.data().resolve("state.toml"));
+    assertTrue(
+        kept.matches(
+            "(?s).*waiting = \\[\\s*\"[0-9a-f]{32} 2026-12-02T10:00:00Z 2026-12-02T11:00:00Z\",?\\s*].*"),
+        kept);
+    assertFalse(kept.contains("plants"));
+
+    try (StateFile state = new StateFile(files.data())) {
+      files.lastSeen = state.lastSeen();
+      show();
+      assertEquals(List.of(), due());
+      at("2026-12-02T11:00");
+      assertEquals(2, due().size());
+      assertTrue(banner().isPresent());
+      files.close();
+    }
+  }
+
   // --- Dismissal -------------------------------------------------------------------
 
   @Test
@@ -786,5 +920,21 @@ class ReminderActionsTest {
     press(messages.text("reminders.dismiss-all"));
     openList();
     Snapshots.save(name + "none", scene);
+  }
+
+  /** Neither the list nor the line at the bottom is part of what the preference turns off. */
+  @Test
+  void withoutTheBannerTheReminderIsStillListed() {
+    open("[notifications]\nbanner = false\n" + RULES);
+    at("2026-12-02T10:00");
+
+    assertFalse(session.remindersProperty().get().due().isEmpty());
+    assertEquals(
+        0L,
+        HeadlessFx.<Long>call(() ->
+            window.banners().banners().stream()
+                .filter(banner -> banner.tone() == Banner.Tone.REMINDER)
+                .count()));
+    openList();
   }
 }

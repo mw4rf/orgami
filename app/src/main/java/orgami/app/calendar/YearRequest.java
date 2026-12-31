@@ -83,7 +83,14 @@ public record YearRequest(
         holidays.computeIfAbsent(day, _ -> new ArrayList<>()).add(holiday.name());
       }
     }
-    return new YearModel(year, List.of(counts), holidays, preferences.agenda().weekStart(), today);
+    return new YearModel(
+        year,
+        List.of(counts),
+        holidays,
+        preferences.agenda().weekStart(),
+        today,
+        preferences.calendar().year().steps(),
+        preferences.calendar().shadedDays());
   }
 
   /** Describes the period only. */

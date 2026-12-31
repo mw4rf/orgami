@@ -32,8 +32,11 @@ final class MouseSelection {
   /** What the press selected, and stays selected whatever the direction of the drag. */
   private Selection origin;
 
-  /** Where the last press was in the text. */
-  private Place clicked;
+  /** Where a click without modifiers has placed the caret, until the button is up; or null. */
+  private TextPoint clicked;
+
+  /** Where the last press was in the text; null if there is none. */
+  private Place lastPress;
 
   private double x;
   private double y;
@@ -73,6 +76,7 @@ final class MouseSelection {
   }
 
   private void press(MouseEvent event) {
+    clicked = null;
     int header = viewport.foldMarkAt(event.getX(), event.getY());
     if (header >= 0) {
       origin = null;
@@ -86,11 +90,11 @@ final class MouseSelection {
       return;
     }
     Place place = viewport.placeAt(event.getX(), event.getY());
-    if (viewport.isPage() && event.getClickCount() > 1 && clicked != null) {
+    if (viewport.isPage() && event.getClickCount() > 1 && lastPress != null) {
       // The marks that the first click has brought in sight have moved the text since.
-      place = clicked;
+      place = lastPress;
     }
-    clicked = place;
+    lastPress = place;
     boolean plain =
         !(event.isShiftDown()
             || event.isAltDown()
@@ -121,6 +125,7 @@ final class MouseSelection {
       extendTo(place);
     } else {
       origin = around(place.point());
+      clicked = plain && unit == Unit.CHARACTER ? place.point() : null;
       editor.choose(origin, unit == Unit.CHARACTER && place.upstream());
     }
   }
@@ -143,6 +148,11 @@ final class MouseSelection {
     origin = null;
     editor.hold(false);
     scroller.stop();
+    TextPoint point = clicked;
+    clicked = null;
+    if (point != null && editor.selection().equals(Selection.at(point))) {
+      editor.clicked(point);
+    }
   }
 
   boolean isScrolling() {

@@ -12,15 +12,18 @@ import java.util.Locale;
  *     value, as {@code org-property-format}
  * @param adaptIndentation whether text is indented under its heading
  * @param listIndentOffset additional indentation of sub-items
+ * @param durationDisplay how totals of time are shown; no text of a file has this form
  */
 public record FormatPreferences(
     Locale dayNames,
     String propertyFormat,
     BlankBeforeEntry blankBeforeNewEntry,
     boolean adaptIndentation,
-    int listIndentOffset) {
+    int listIndentOffset,
+    DurationDisplay durationDisplay) {
   public static final FormatPreferences DEFAULTS =
-      new FormatPreferences(Locale.ENGLISH, "%-10s %s", BlankBeforeEntry.AUTO, false, 0);
+      new FormatPreferences(
+          Locale.ENGLISH, "%-10s %s", BlankBeforeEntry.AUTO, false, 0, DurationDisplay.HOURS);
 
   /**
    * Returns whether the Java runtime knows the day names of a language. Without its data it gives
@@ -35,6 +38,27 @@ public record FormatPreferences(
   private static boolean isEnglish(DayOfWeek day, Locale language) {
     return day.getDisplayName(TextStyle.SHORT, language)
         .equals(day.getDisplayName(TextStyle.SHORT, Locale.ENGLISH));
+  }
+
+  /** How a length of time is shown, as {@code org-duration-format}. */
+  public enum DurationDisplay implements PreferenceWord {
+    /** {@code 26:05}. */
+    HOURS("h:mm"),
+    /** {@code 1d 2:05}. */
+    DAYS("d h:mm"),
+    /** {@code 26.08h}. */
+    DECIMAL("decimal");
+
+    private final String word;
+
+    DurationDisplay(String word) {
+      this.word = word;
+    }
+
+    @Override
+    public String word() {
+      return word;
+    }
   }
 
   /** Whether a blank line precedes a new heading or list item. */

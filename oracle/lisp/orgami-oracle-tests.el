@@ -67,6 +67,7 @@
            "[todo]
 enforce_dependencies = false
 enforce_checkbox_dependencies = false
+repeat_to_state = \"\"
 [[todo.sequence]]
 type = \"sequence\"
 active = [\"TODO\"]
@@ -88,23 +89,52 @@ redeadline = \"none\"
 repeat = \"time\"
 states_order_reversed = true
 clock_into_drawer = true
+refile = \"none\"
+clock_out_note = false
+done_with_time = true
+keep_closed = false
+[clock]
+remove_zero = false
+rounding_minutes = 0
+out_when_done = true
+in_state = \"\"
+out_state = \"\"
+[checkboxes]
+hierarchical = true
 [format]
 property_format = \"%-10s %s\"
 blank_before_new_entry = \"auto\"
 adapt_indentation = false
 list_indent_offset = 0
+duration_display = \"h:mm\"
+[durations]
+hours_per_day = 24
+days_per_week = 7
 [ids]
 link_with_id = false
+[dates]
+prefer_future = true
+[refile]
+position = \"last-child\"
 [archive]
 location = \"%s_archive::\"
+context = [\"time\", \"file\", \"olpath\", \"category\", \"todo\", \"itags\"]
+mark_done = false
+inherited_tags = \"same-file\"
+newest_first = false
+file_header = true
 "))))
-    (should (= (length settings) (seq-count #'cadr orgami-oracle-settings)))
+    ;; `org-link-file-path-type' is `adaptive', which orgami does not have: OrgDefaultsTest says why.
+    (should (= (1+ (length settings)) (seq-count #'cadr orgami-oracle-settings)))
+    (should-not (assq 'org-link-file-path-type settings))
     (pcase-dolist (`(,variable . ,value) settings)
       (let ((default (eval (car (get variable 'standard-value)) t)))
-        ;; "|" may be omitted when the last keyword is the only done state.
-        (should (equal (cons variable (if (eq variable 'org-todo-keywords)
-                                          '((sequence "TODO" "|" "DONE"))
-                                        default))
+        ;; "|" may be omitted when the last keyword is the only done state.  And orgami shows
+        ;; hours, where Org turns them into days.
+        (should (equal (cons variable (pcase variable
+                                        ('org-todo-keywords '((sequence "TODO" "|" "DONE")))
+                                        ('org-duration-format 'h:mm)
+                                        (_ default)))
                        (cons variable value)))))))
 
 (ert-deftest orgami-oracle-settings-of-keywords ()
@@ -115,7 +145,8 @@ location = \"%s_archive::\"
                  '((org-todo-keywords (sequence "TODO(t@/!)" "|" "DONE(!)"))))))
 
 (ert-deftest orgami-oracle-settings-refuses-unknown-values ()
-  (dolist (text '("log.done = \"maybe\"" "log.done = true" "tags.column = \"0\""
+  (dolist (text '("archive.context = [\"place\"]" "refile.position = \"first\""
+                  "log.done = \"maybe\"" "log.done = true" "tags.column = \"0\""
                   "tags.inherit = \"yes\"" "priorities.highest = \"a\""))
     (should-error (orgami-oracle-translate (orgami-oracle-toml-parse text))))
   (should-error (orgami-oracle-check-translated (orgami-oracle-toml-parse "log.doen = \"time\""))))

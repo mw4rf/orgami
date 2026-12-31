@@ -157,6 +157,17 @@ class TypedPropertiesTest {
     }
   }
 
+  /** Two days of eight hours are not turned into the hours that they are today. */
+  @ParameterizedTest
+  @CsvSource({"24, 2d, 48:00", "8, 2d, 2d", "8, 90min, 1:30"})
+  void aDurationInDaysIsWrittenAsItWasTyped(int hours, String typed, String expected) {
+    open("* TODO A\n", property("X", "duration", "") + "[durations]\nhours_per_day = " + hours);
+    window.select("A");
+    window.choose("Add a property", "X");
+    window.type("X", typed);
+    window.awaitFile(entry("A", ":X:        " + expected));
+  }
+
   @Test
   void anEnumerationHasTheValuesOfTheFileAndMayBeOpen() {
     open(

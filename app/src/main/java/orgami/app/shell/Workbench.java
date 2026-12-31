@@ -138,10 +138,15 @@ import orgami.engine.notes.NoteWriter;
 import orgami.engine.notes.Notes;
 import orgami.engine.operations.NewEntry.PlannedDate;
 import orgami.engine.operations.ReplaceBody;
+import orgami.engine.preferences.CalendarPreferences;
+import orgami.engine.preferences.InterfacePreferences;
+import orgami.engine.preferences.ListPreferences.OpenIn;
 import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SearchPreferences;
+import orgami.engine.preferences.SidebarPreferences.MonthMark;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.view.Views;
 import orgami.orgcore.tree.PlanningKeyword;
@@ -160,6 +165,7 @@ public final class Workbench {
   /** The part of the page that the entries beside the calendar take by themselves. */
   private static final double LARGEST_COLUMN = 1.0 / 3;
 
+  private static final PreferencePath DEFAULT_VIEW = PreferencePath.of("calendar", "default_view");
   private static final PreferencePath SPAN = PreferencePath.of("agenda", "default_span");
 
   /** What is made in the background, for the log. */
@@ -506,6 +512,7 @@ public final class Workbench {
   private boolean begun;
 
   private boolean quitting;
+  private final ClockActions clocks;
 
   /** Null on a system that has no place for it. */
   private PresenceActions presence;
@@ -563,6 +570,7 @@ public final class Workbench {
     this.messages = messages;
     this.chooser = chooser;
     this.state = session.stateProperty().get();
+    messages.setDates(state.preferences().dates());
     this.pages = new Pages(window.commands(), messages);
     this.loading = new LoadingPage(messages);
     this.actions = new EntryActions(window, session.writer(), background, messages, state);
@@ -872,8 +880,15 @@ public final class Workbench {
     this.reports = new ReportActions(window, session, messages, list, listed);
     new SyncActions(window, session, messages, ready);
     new ReminderActions(window, session, messages, ready, this::goTo);
-    new ClockActions(
-        window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
+    this.clocks =
+        new ClockActions(
+            window,
+            session,
+            background,
+            messages,
+            actions,
+            selected.getReadOnlyProperty(),
+            this::goTo);
     StructureActions structure =
         new StructureActions(
             window,
@@ -1021,7 +1036,13 @@ public final class Workbench {
       }
     });
     calendar.setOnDay(day -> {
-      calendar.go(Period.Kind.DAY, day);
+      calendar.go(
+          switch (state.preferences().calendar().year().clickOpens()) {
+            case DAY -> Period.Kind.DAY;
+            case WEEK -> Period.Kind.WEEK;
+            case MONTH -> Period.Kind.MONTH;
+          },
+          day);
       goAndFocus(new Calendar());
     });
   }
@@ -1323,7 +1344,9 @@ public final class Workbench {
     lastPage = new Journal(day);
     calendar.go(calendar.kind(), day);
     month.goTo(day);
-    if (calendarSeen) {
+    if (startsWithLast()) {
+      window.shownProperty().set(Optional.of(new WindowState.ShownNote(day, state.today())));
+    } else if (calendarSeen) {
       window
           .shownProperty()
           .set(Optional.of(new WindowState.ShownCalendar(calendar.kind(), day, state.today())));
@@ -1420,7 +1443,10 @@ public final class Workbench {
       focusContent();
       return;
     }
-    Period.Kind kind = calendarSeen ? calendar.kind() : Period.Kind.WEEK;
+    Period.Kind kind =
+        calendarSeen
+            ? calendar.kind()
+            : Period.Kind.of(state.preferences().calendar().defaultView());
     leaveNote(
         () -> showCalendar(kind, place instanceof Day(LocalDate day) ? day : calendar.date()));
   }
@@ -1480,8 +1506,15 @@ public final class Workbench {
     keepCalendarInFrame();
     Period.Kind kind = calendar.kind();
     boolean panel = tabs && (kind == Period.Kind.DAY || kind == Period.Kind.WEEK);
-    calendar.setByLines(tabs);
-    calendar.grid().dayNamedAboveProperty().set(tabs);
+    calendar.setByLines(
+        switch (state.preferences().calendar().week().style()) {
+          case LAYOUT -> tabs;
+          case COLUMNS -> false;
+          case LINES -> true;
+        });
+    // The title over a week names all of it, also if only one of its days is shown.
+    boolean lone = state.preferences().calendar().hiddenInWeek().size() == 6;
+    calendar.grid().dayNamedAboveProperty().set(tabs && !(kind == Period.Kind.WEEK && lone));
     calendar.month().daysJoinedProperty().set(tabs);
     calendar.month().setOnOpenDay(tabs ? this::openBand : null);
     calendar.show(filter, state, window.closedEntriesProperty().get());
@@ -1792,6 +1825,10 @@ public final class Workbench {
       place = new Wiki(Optional.empty());
       window.banners().show(refusal(messages.text("palette.gone.file")));
     }
+    if (startsWithLast()) {
+      there.ifPresent(
+          path -> window.shownProperty().set(Optional.of(new WindowState.ShownFile(path))));
+    }
     wikiPage.show(editor.isPresent() ? note : there, state, editor);
     show("", null, wikiPage);
   }
@@ -2068,6 +2105,17 @@ public final class Workbench {
     }
   }
 
+  /** The command for some days says how many they are. */
+  private void nameDays(int count) {
+    window
+        .commands()
+        .rename(
+            CommandId.SHOW_THREE_DAYS,
+            count == CalendarPreferences.DEFAULTS.daysCount()
+                ? messages.text("command.show-three-days")
+                : messages.text("calendar.show-days", count));
+  }
+
   private static CommandId command(Period.Kind kind) {
     return switch (kind) {
       case DAY -> CommandId.SHOW_DAY;
@@ -2130,7 +2178,7 @@ public final class Workbench {
               case DAY, WEEK, MONTH -> false;
               case THREE_DAYS, YEAR, LIST -> true;
             };
-    if (above) {
+    if (above && state.preferences().calendar().noteLine()) {
       calendarNote.show(notesInCalendar(), state);
     } else {
       calendarNote.show(Optional.empty(), state);
@@ -2186,7 +2234,12 @@ public final class Workbench {
         background,
         messages,
         session.stateProperty()::get,
-        () -> window.placesProperty().get().recent().stream().map(KeptPlaces.Place::file).toList(),
+        // The sidebar may have more of them.
+        () ->
+            window.placesProperty().get().recent().stream()
+                .limit(KeptPlaces.REMEMBERED)
+                .map(KeptPlaces.Place::file)
+                .toList(),
         recentEntries,
         names,
         wanted -> goToName(wanted, openFile));
@@ -2220,8 +2273,8 @@ public final class Workbench {
   /** What the user asks for in the lists and in the calendar. */
   private void handle(RowIntent intent) {
     if (intent instanceof RowIntent.Open(EntryRow row)) {
-      if (ready.get() && actions.available().get()) {
-        editEntry(row.entry());
+      if (ready.get()) {
+        open(row.entry());
       }
     } else if (intent instanceof RowIntent.ShowEvent(SystemEvent event)) {
       systemEvents.show(
@@ -2233,6 +2286,31 @@ public final class Workbench {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
+    }
+  }
+
+  /** Only a list has a choice: in an outline and in a calendar, an entry opens in the editor. */
+  private void open(EntryInfo entry) {
+    OpenIn place =
+        shown == outline.node() || listInSight().isEmpty()
+            ? OpenIn.EDITOR
+            : state.preferences().lists().openIn();
+    switch (place) {
+      case EDITOR -> {
+        if (actions.available().get()) {
+          editEntry(entry);
+        }
+      }
+      case OUTLINE ->
+          actions.whenSettled(
+              entry,
+              settled ->
+                  CaptureForm.follow(settled, state.content()).ifPresent(now -> goTo(now.info())));
+      case INSPECTOR -> {
+        if (!actions.inspector().isInSight()) {
+          window.commands().get(CommandId.TOGGLE_INSPECTOR).run();
+        }
+      }
     }
   }
 
@@ -2436,7 +2514,7 @@ public final class Workbench {
     window
         .stage()
         .setOnCloseRequest(request -> {
-          if (notes.isUnsaved()) {
+          if (notes.isUnsaved() || clocks.asksAtQuit()) {
             request.consume();
             closeWindow();
           }
@@ -2513,7 +2591,7 @@ public final class Workbench {
   }
 
   private void closeWindow() {
-    leaveNote(window.stage()::close);
+    leaveNote(() -> clocks.beforeQuit(window.stage()::close));
   }
 
   /** Opens a part of a file in the place of what is shown. */
@@ -2826,7 +2904,18 @@ public final class Workbench {
   public void setPresence(SystemPresence presence, NativeTrials trials) {
     this.presence =
         new PresenceActions(
-            window, session, background, messages, presence, trials, this::goToLine);
+            window,
+            session,
+            background,
+            messages,
+            presence,
+            trials,
+            this::goToLine,
+            name ->
+                views().stream()
+                    .filter(view -> view.name().equals(name))
+                    .findFirst()
+                    .ifPresent(this::showView));
   }
 
   /** Has reminders shown by the system too. After {@link #setPresence}, which a click needs. */
@@ -2931,8 +3020,11 @@ public final class Workbench {
    */
   private void follow(SessionState before, SessionState after) {
     state = after;
+    // Before anything says a date of this state.
+    messages.setDates(after.preferences().dates());
     actions.follow(after);
     systemEvents.follow(after);
+    nameDays(after.preferences().calendar().daysCount());
     ready.set(after.phase() instanceof Ready);
     boolean opening = before == null || !(before.phase() instanceof Ready);
     boolean same =
@@ -2952,6 +3044,7 @@ public final class Workbench {
             || !before.palettes().equals(after.palettes()))) {
       window.follow(session.appearance(after.preferences()));
     }
+    window.follow(after.preferences().commandPalette());
     showStatus();
     boolean another = false;
     if (after.phase() instanceof Ready) {
@@ -2962,6 +3055,7 @@ public final class Workbench {
         filing.followed(before.content(), after.content()).ifPresent(this::follow);
       }
       month.setToday(after.today(), after.preferences().agenda().weekStart());
+      month.setShaded(after.preferences().calendar().shadedDays());
       if (opening && !keepsNote()) {
         opened = null;
         calendar.go(calendar.kind(), after.today());
@@ -3008,7 +3102,14 @@ public final class Workbench {
     showPage();
     actions.inspect(selectedEntries(), after);
     captures.follow(after);
-    backlinks.follow(after.content());
+    backlinks.follow(after.content(), after.preferences().links());
+    if (before != null
+        && (!before.preferences().dates().equals(after.preferences().dates())
+            || !before.preferences().notes().equals(after.preferences().notes())
+            || !before.today().equals(after.today()))) {
+      // The notes of days are called by their date.
+      backlinks.namesChanged();
+    }
     if (another) {
       focusContent();
     }
@@ -3089,22 +3190,47 @@ public final class Workbench {
     return (place instanceof Editing || place instanceof DayNote) && notes.isUnsaved();
   }
 
-  /** Returns what a window that starts shows. */
+  /** Returns what a window that starts shows; {@link #fitPlace} has it fit the layout. */
   private Place begin() {
+    return switch (state.preferences().ui().startPage()) {
+      case LAYOUT -> beginAsLayout();
+      case LAST -> remembered();
+      case JOURNAL -> journalAtFirst();
+      case CALENDAR -> {
+        calendar.go(
+            window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last
+                ? last.kind()
+                : firstKind(),
+            state.today());
+        yield new Calendar();
+      }
+      case FIRST_VIEW -> new Start();
+    };
+  }
+
+  private Place beginAsLayout() {
     return switch (window.arrangementProperty().get().opening()) {
       case REMEMBERED -> remembered();
       case TODAY_BY_DAY -> {
         calendar.go(Period.Kind.DAY, state.today());
         yield new Calendar();
       }
-      case JOURNAL -> {
-        if (window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last) {
-          calendarSeen = true;
-          calendar.go(last.kind(), state.today());
-        }
-        yield journal();
-      }
+      case JOURNAL -> journalAtFirst();
     };
+  }
+
+  /** The tab Agenda goes to the calendar that was shown last. */
+  private Place journalAtFirst() {
+    if (window.shownProperty().get().orElse(null) instanceof WindowState.ShownCalendar last) {
+      calendarSeen = true;
+      calendar.go(last.kind(), state.today());
+    }
+    return journal();
+  }
+
+  /** Whether a page of a tab is to be remembered as what was shown last. */
+  private boolean startsWithLast() {
+    return state.preferences().ui().startPage() == InterfacePreferences.StartPage.LAST;
   }
 
   /** Returns what was shown last; what is not there any more gives way to the first view. */
@@ -3112,13 +3238,16 @@ public final class Workbench {
     Optional<WindowState.Shown> last = window.shownProperty().get();
     return switch (last.orElse(null)) {
       case WindowState.ShownView(String name) -> new View(name);
-      case WindowState.ShownFile(Path path) -> new File(path);
+      case WindowState.ShownFile(Path path) -> startsWithLast() ? pageOf(path) : new File(path);
       case WindowState.ShownCalendar around -> {
-        calendar.go(around.kind(), around.dateOn(state.today()));
+        calendar.go(
+            around.kind(), around.dateOn(state.today(), state.preferences().calendar().reopenAt()));
         yield new Calendar();
       }
       case WindowState.ShownNote note when notebook.dailyProperty().get() ->
           new DayNote(note.dateOn(state.today()));
+      case WindowState.ShownNote note when startsWithLast() && window.hasTabs().get() ->
+          new Journal(note.dateOn(state.today()));
       case WindowState.ShownNote _ -> first();
       case null -> first();
     };
@@ -3126,14 +3255,33 @@ public final class Workbench {
 
   /**
    * Returns what is shown while nothing is remembered: the calendar if the preferences file itself
-   * says with which span, else the first view.
+   * says with which view or span, else the first view.
    */
   private Place first() {
-    if (session.documentProperty().get().flatMap(document -> document.value(SPAN)).isEmpty()) {
+    CalendarPreferences wanted = state.preferences().calendar();
+    if (isInFile(DEFAULT_VIEW)) {
+      calendar.go(Period.Kind.of(wanted.defaultView()), state.today());
+      return new Calendar();
+    }
+    if (!isInFile(SPAN)) {
       return new Start();
     }
-    calendar.go(Period.Kind.of(state.preferences().agenda().defaultSpan()), state.today());
+    calendar.go(
+        Period.Kind.of(state.preferences().agenda().defaultSpan(), wanted.daysCount()),
+        state.today());
     return new Calendar();
+  }
+
+  /** Returns the view of a calendar that nothing remembers: that of the file, else the span. */
+  private Period.Kind firstKind() {
+    CalendarPreferences wanted = state.preferences().calendar();
+    return isInFile(DEFAULT_VIEW)
+        ? Period.Kind.of(wanted.defaultView())
+        : Period.Kind.of(state.preferences().agenda().defaultSpan(), wanted.daysCount());
+  }
+
+  private boolean isInFile(PreferencePath key) {
+    return session.documentProperty().get().flatMap(document -> document.value(key)).isPresent();
   }
 
   /** Whether something must be explained before anything else is shown. */
@@ -3196,17 +3344,22 @@ public final class Workbench {
     Marks wanted = new Marks(filter, window.closedEntriesProperty().get());
     marks = wanted;
     List<LocalDate> range = month.range();
+    List<MonthMark> shown = marked.preferences().ui().sidebar().monthMarks();
     monthSlot.submit(
         () ->
             new DaysOfMonth(
-                MarkedDays.between(
-                    range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed()),
-                new NoteWriter(marked.preferences(), () -> "none")
-                    .days(
-                        marked.content().index(),
-                        marked.content().roots(),
-                        range.getFirst(),
-                        range.getLast())),
+                shown.contains(MonthMark.ENTRIES)
+                    ? MarkedDays.between(
+                        range.getFirst(), range.getLast(), wanted.filter(), marked, wanted.closed())
+                    : Set.of(),
+                shown.contains(MonthMark.NOTES)
+                    ? new NoteWriter(marked.preferences(), () -> "none")
+                        .days(
+                            marked.content().index(),
+                            marked.content().roots(),
+                            range.getFirst(),
+                            range.getLast())
+                    : Set.of()),
         days -> {
           month.setMarked(days.marked(), !wanted.filter().isEmpty(), wanted.closed());
           month.setNoted(days.noted());
@@ -3231,11 +3384,16 @@ public final class Workbench {
   }
 
   /**
-   * Ends the application when the note editor may be left, and the window of the preferences has
+   * Ends the application when the note editor may be left, the user has said what becomes of a
+   * clock that runs, if the preferences want the question, and the window of the preferences has
    * written what is typed in it. Asked for twice, it waits no longer for that window.
    */
   void quit(Runnable exit) {
-    leaveNote(() -> endPreferences(exit));
+    if (quitting) {
+      leaveNote(() -> endPreferences(exit));
+    } else {
+      leaveNote(() -> clocks.beforeQuit(() -> endPreferences(exit)));
+    }
   }
 
   private void endPreferences(Runnable exit) {
@@ -3619,8 +3777,9 @@ public final class Workbench {
     if (!(place instanceof Search)) {
       left = new Left(place, lastList, lastPage, filter);
       filter = filter.cleared();
-      search.start();
-      foundPage.start();
+      SearchPreferences wanted = state.preferences().search();
+      search.start(wanted);
+      foundPage.start(wanted);
     }
   }
 

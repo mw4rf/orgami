@@ -118,6 +118,7 @@ public final class CaptureSheet extends VBox {
   private final DateField deadline;
   private final TextArea body = new SpokenArea();
   private final InsertedLines lines;
+  private final VBox preview;
   private final Label problem = text("field-problem");
   private final Button capture;
   private final Button anyway;
@@ -126,9 +127,9 @@ public final class CaptureSheet extends VBox {
   private final VBox form;
 
   private Context context;
-  private Template template = CaptureForm.BLANK;
+  private Template template;
   private Optional<Where> where = Optional.empty();
-  private CaptureEntry.Position position = CaptureEntry.Position.FIRST;
+  private CaptureEntry.Position position;
 
   /** The text that the template gave: it goes with it as long as the user has not touched it. */
   private String givenBody = "";
@@ -150,6 +151,20 @@ public final class CaptureSheet extends VBox {
     this.messages = messages;
     this.context = context;
     this.owner = owner;
+    CapturePreferences preferences = context.state().preferences().capture();
+    this.position =
+        switch (preferences.askedPosition()) {
+          case FIRST_CHILD, ASK -> CaptureEntry.Position.FIRST;
+          case LAST_CHILD -> CaptureEntry.Position.LAST;
+          case BY_DATE_DESC -> CaptureEntry.Position.BY_DATE_DESC;
+        };
+    this.template =
+        preferences
+            .defaultTemplate()
+            .flatMap(name ->
+                preferences.templates().stream().filter(one -> one.name().equals(name)).findFirst())
+            .orElseGet(() -> CaptureForm.blank(preferences));
+    this.givenBody = template.body();
     getStyleClass().addAll("sheet", "capture-sheet");
     setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
     setMinHeight(0);
@@ -177,6 +192,7 @@ public final class CaptureSheet extends VBox {
     scheduled = new DateField(PlanningKeyword.SCHEDULED, "capture.scheduled", picker);
     deadline = new DateField(PlanningKeyword.DEADLINE, "capture.deadline", picker);
 
+    body.setText(givenBody);
     body.setAccessibleText(messages.text("capture.body"));
     body.setPrefRowCount(3);
     body.setMinHeight(USE_PREF_SIZE);
@@ -186,7 +202,7 @@ public final class CaptureSheet extends VBox {
     ((Label) bodyBox.getChildren().getLast()).setText(messages.text("text.leave"));
     bodyBox.getStyleClass().add("capture-field");
     lines = new InsertedLines(messages);
-    VBox preview = new VBox(name("capture.preview"), lines);
+    preview = new VBox(name("capture.preview"), lines);
     preview.getStyleClass().add("capture-field");
 
     form =
@@ -447,14 +463,17 @@ public final class CaptureSheet extends VBox {
 
   private void fill() {
     filling = true;
-    List<Template> declared = context.state().preferences().capture().templates();
-    List<Template> all = Stream.concat(Stream.of(CaptureForm.BLANK), declared.stream()).toList();
+    CapturePreferences preferences = context.state().preferences().capture();
+    List<Template> declared = preferences.templates();
+    Template blank = CaptureForm.blank(preferences);
+    List<Template> all = Stream.concat(Stream.of(blank), declared.stream()).toList();
+    visible(preview, preferences.showPreview());
     if (!all.contains(template)) {
       template =
           declared.stream()
               .filter(other -> other.name().equals(template.name()))
               .findFirst()
-              .orElse(CaptureForm.BLANK);
+              .orElse(blank);
     }
     templates.show(all, template);
     visible(templateBox, !declared.isEmpty());

@@ -44,6 +44,8 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.RecordingReminders;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.NotificationPreferences;
+import orgami.engine.preferences.ReminderPreferences;
 import orgami.store.Log;
 
 /** The reminders as notifications, with a fake in place of those of the system. */
@@ -271,6 +273,49 @@ class NotificationActionsTest {
   }
 
   @Test
+  void whatCameInTheQuietHoursIsToldOnceTheyEnd() {
+    open(RULE + "[notifications]\nquiet_hours = \"10:00-12:30\"\nmost_at_once = 1\n");
+    awaitState(State.ALLOWED);
+    at("2026-12-02T11:00");
+    at("2026-12-02T12:00");
+    assertEquals(2, session.remindersProperty().get().due().size());
+    assertEquals(List.of(), system.notes);
+    at("2026-12-02T12:30");
+    awaitNotes(1);
+    assertEquals(List.of("2 reminders"), system.titles());
+    at("2026-12-02T12:31");
+    assertEquals(1, system.notes.size());
+  }
+
+  @Test
+  void whatIsNotDueAnyMoreAtTheEndOfTheQuietHoursIsNotTold() {
+    open(RULE + "[notifications]\nquiet_hours = \"10:00-12:30\"\n");
+    awaitState(State.ALLOWED);
+    at("2026-12-02T12:00");
+    files.edit(file, "* TODO Water", "* DONE Water");
+    files.refresh(session, file);
+    settle();
+    at("2026-12-02T12:30");
+    awaitNotes(1);
+    assertEquals(List.of("Meeting of the choir"), system.titles());
+  }
+
+  @Test
+  void whatIsPutOffIsToldAgain() {
+    open(RULE);
+    at("2026-12-02T11:00");
+    awaitNotes(1);
+    session.putOffReminders(
+        List.of(session.remindersProperty().get().due().getFirst().reminder().id()),
+        new ReminderPreferences.LeadTime(10, ReminderPreferences.Unit.MINUTE));
+    settle();
+    HeadlessFx.waitUntil("gone", system.there::isEmpty);
+    at("2026-12-02T11:10");
+    awaitNotes(2);
+    assertEquals(List.of("Water the plants", "Water the plants"), system.titles());
+  }
+
+  @Test
   void whatWasToldIsNotToldAgainAfterARestart() {
     open(RULE);
     at("2026-12-02T11:00");
@@ -293,7 +338,7 @@ class NotificationActionsTest {
   @Test
   void manyAtOnceAreOneNotificationThatOpensTheList() {
     StringBuilder text = new StringBuilder();
-    for (int i = 0; i <= NotificationActions.MOST_AT_ONCE; i++) {
+    for (int i = 0; i <= NotificationPreferences.DEFAULTS.mostAtOnce(); i++) {
       text.append("* TODO Entry ").append(i).append("\nSCHEDULED: <2026-12-02 Wed 11:00>\n");
     }
     files.write("a.org", text.toString());
@@ -305,6 +350,47 @@ class NotificationActionsTest {
     system.click(system.notes.getFirst());
     HeadlessFx.waitUntil("list", () -> window.sheets().openProperty().get());
     assertEquals(1, presence.count(FakePresence.Call.BRING_TO_FRONT));
+  }
+
+  /** The window is of the user alone; a notification may be seen by others. */
+  @Test
+  void aNotificationNamesNothingIfThePreferencesSaySo() {
+    open(RULE + "[notifications]\nshow_title = false\n");
+    at("2026-12-02T11:00");
+    awaitNotes(1);
+
+    var note = system.notes.getFirst();
+    assertEquals(messages.text("notifications.without-title"), note.body());
+    assertFalse((note.title() + note.body()).contains("plants"));
+    assertFalse((note.title() + note.body()).contains("a.org"));
+    assertTrue(note.sound());
+    assertTrue(hasReminderBanner());
+    // A click still finds the entry.
+    system.click(note);
+    HeadlessFx.waitUntil("selection", () -> !workbench.selectedEntriesProperty().get().isEmpty());
+  }
+
+  @Test
+  void theSoundFollowsThePreferenceAtOnce() {
+    open(RULE + "[notifications]\nsound = false\n");
+    at("2026-12-02T11:00");
+    awaitNotes(1);
+    assertFalse(system.notes.getFirst().sound());
+
+    change(RULE);
+    at("2026-12-02T12:00");
+    awaitNotes(2);
+    assertTrue(system.notes.getLast().sound());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1, 1", "2, 2", "3, 2"})
+  void howManyAreSeparateIsThatOfThePreferences(int most, int expected) {
+    files.write("a.org", TEXT.replace("12:00", "11:00"));
+    open(RULE + "[notifications]\nmost_at_once = " + most + "\n");
+    at("2026-12-02T11:00");
+    awaitNotes(expected);
+    assertEquals(expected == 1, system.titles().equals(List.of("2 reminders")));
   }
 
   @Test

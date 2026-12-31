@@ -1,20 +1,30 @@
 package orgami.app.session;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
+import orgami.app.session.Environment.Waiting;
 import orgami.app.session.ReminderState.Due;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.QuietHours;
+import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.reminders.Reminder;
 import orgami.engine.reminders.ReminderId;
 import orgami.engine.reminders.ReminderPlanner;
@@ -40,8 +50,16 @@ import orgami.store.Scheduler;
  * is still to come, it falls due again then, even if it was dismissed; if it is past, the reminder
  * stays as it is, listed or dismissed, with the new time.
  *
- * <p>Announced ones are remembered for as long as {@link ReminderPlanner#MISSED_DAYS}, so that none
- * comes twice, and one whose entry was closed by mistake comes back when that is undone.
+ * <p>One that is older than {@code notifications.missed_days} is not announced. Announced ones are
+ * remembered for as long, and for {@value #REMEMBERED_DAYS} days at least, so that none comes
+ * twice, and one whose entry was closed by mistake comes back when that is undone.
+ *
+ * <p><b>Again.</b> The user may put a listed one off: it leaves the list and comes back later as a
+ * new one would. What waits so is kept for the next start as well, by a digest and two instants.
+ *
+ * <p><b>Quiet hours.</b> What falls due in them is listed, and the state says that nothing is to be
+ * announced; the end of them is a state of its own. What came in them is kept too: the next start
+ * may be after their end, and nobody was told of it.
  *
  * <p>For the thread of the session.
  */
@@ -64,9 +82,12 @@ final class Reminders {
    */
   private static final Duration KEPT = Duration.ofMinutes(5);
 
+  /** For how many days what was announced is remembered at least. */
+  private static final int REMEMBERED_DAYS = 7;
+
   /** What was announced. */
   private static final class Told {
-    private final boolean missed;
+    private boolean missed;
     private Reminder reminder;
 
     /** Whether the files still have it. */
@@ -74,13 +95,41 @@ final class Reminders {
 
     private boolean dismissed;
 
+    /** When it comes back; null if it was never put off. */
+    private Instant until;
+
+    /** Whether it has not come back yet. */
+    private boolean waits;
+
     Told(Reminder reminder, boolean missed) {
       this.reminder = reminder;
       this.missed = missed;
     }
 
-    boolean isShown() {
-      return there && !dismissed;
+    void putOff(Instant until) {
+      this.until = until;
+      waits = true;
+    }
+
+    /** Says that it is back, if it is. */
+    void comeBack(Instant now) {
+      if (waits && !isPutOff(now)) {
+        waits = false;
+        missed = until.isBefore(now.minus(SLACK));
+      }
+    }
+
+    boolean isShown(Instant now) {
+      return there && !dismissed && !isPutOff(now);
+    }
+
+    boolean isPutOff(Instant now) {
+      return until != null && until.isAfter(now);
+    }
+
+    /** When it was to be announced the last time. */
+    Instant came(ZoneId zone) {
+      return until == null ? due(reminder, zone) : until;
     }
   }
 
@@ -90,6 +139,12 @@ final class Reminders {
   private final Consumer<ReminderState> publisher;
 
   private final Map<ReminderId, Told> told = new LinkedHashMap<>();
+
+  /** What the last start left, by its digest, as long as the files do not have it. */
+  private final Map<String, Waiting> left = new HashMap<>();
+
+  /** What the next start finds. */
+  private List<Waiting> keptWaiting = List.of();
 
   private ReminderState published = ReminderState.NONE;
 
@@ -159,6 +214,8 @@ final class Reminders {
       // What was shown in the last minutes is not remembered any more.
       seen = now();
     }
+    // The files may be opened again.
+    waiting().forEach(one -> left.put(one.reminder(), one));
     told.clear();
     publish(ReminderState.NONE);
   }
@@ -185,7 +242,31 @@ final class Reminders {
         one.dismissed = true;
       }
     }
-    publish(new ReminderState(shown(), published.problems()));
+    keepWaiting();
+    publish(new ReminderState(shown(), published.problems(), published.quiet()));
+  }
+
+  /** Takes reminders off the list until some time from now, when they come back as if new. */
+  void putOff(Collection<ReminderId> reminders, LeadTime time) {
+    if (planner == null) {
+      return;
+    }
+    ZonedDateTime now = now().atZone(clock.getZone());
+    ZonedDateTime until =
+        switch (time.unit()) {
+          case MINUTE -> now.plusMinutes(time.amount());
+          case HOUR -> now.plusHours(time.amount());
+          case DAY -> now.plusDays(time.amount());
+          case WEEK -> now.plusWeeks(time.amount());
+        };
+    for (ReminderId id : reminders) {
+      Told one = told.get(id);
+      if (one != null && !one.dismissed) {
+        one.putOff(until.toInstant());
+      }
+    }
+    keepWaiting();
+    look();
   }
 
   /**
@@ -239,6 +320,11 @@ final class Reminders {
     if (seen != null || lastSeen.read().isPresent()) {
       lastSeen.save(Optional.empty());
     }
+    left.clear();
+    keptWaiting = List.of();
+    if (!lastSeen.waiting().isEmpty()) {
+      lastSeen.saveWaiting(List.of());
+    }
     seen = null;
     kept = null;
   }
@@ -255,18 +341,25 @@ final class Reminders {
     if (seen == null) {
       kept = lastSeen.read().orElse(null);
       seen = kept == null ? now : kept;
+      keptWaiting = lastSeen.waiting();
+      keptWaiting.forEach(one -> left.put(one.reminder(), one));
     }
     ZoneId zone = clock.getZone();
-    Instant oldest = now.atZone(zone).minusDays(ReminderPlanner.MISSED_DAYS).toInstant();
+    int missedDays = preferences.notifications().missedDays();
+    Instant forgotten =
+        now.atZone(zone).minusDays(Math.max(missedDays, REMEMBERED_DAYS)).toInstant();
+    // What fell due a moment ago was not missed, even if nothing that was missed is wanted.
+    Instant oldest = earlier(now.atZone(zone).minusDays(missedDays).toInstant(), now.minus(SLACK));
     // If the clock was put back, what is not due yet by the new time falls due again.
     told.values()
         .removeIf(one -> {
           Instant due = due(one.reminder, zone);
-          return due.isBefore(oldest) || due.isAfter(now.plus(SLACK));
+          return one.came(zone).isBefore(forgotten) || due.isAfter(now.plus(SLACK));
         });
+    left.values().removeIf(one -> one.until().isBefore(forgotten));
 
     Instant until = now.plus(AHEAD);
-    ReminderSchedule schedule = between(oldest, until, zone);
+    ReminderSchedule schedule = between(first(forgotten, zone), until, zone);
     told.values().forEach(one -> one.there = false);
     next = until;
     boolean fresh = false;
@@ -280,13 +373,36 @@ final class Reminders {
       } else if (due.isAfter(now)) {
         told.remove(reminder.id());
         next = due.isBefore(next) ? due : next;
+      } else if (isLeft(reminder, due, oldest)) {
+        Waiting one = left.remove(digest(reminder.id()));
+        Told back = new Told(reminder, false);
+        if (!one.until().equals(due)) {
+          back.putOff(one.until());
+        }
+        told.put(reminder.id(), back);
+        fresh = true;
       } else if (due.isAfter(seen) && !due.isBefore(oldest)) {
         told.put(reminder.id(), new Told(reminder, due.isBefore(now.minus(SLACK))));
         fresh = true;
       }
     }
+    for (Told one : told.values()) {
+      one.comeBack(now);
+      if (one.there && !one.dismissed && one.isPutOff(now)) {
+        next = earlier(next, one.until);
+      }
+    }
+    Optional<QuietHours> hours = preferences.notifications().quietHours();
+    LocalDateTime local = LocalDateTime.ofInstant(now, zone);
+    if (hours.isPresent()) {
+      Instant change = hours.get().nextChange(local).atZone(zone).toInstant();
+      // An hour that a clock change repeats is there twice.
+      next = earlier(next, change.isAfter(now) ? change : now.plus(LONGEST_WAIT));
+    }
+    boolean quiet = hours.filter(some -> some.contains(local)).isPresent();
     seenAt(now);
-    publish(new ReminderState(shown(), schedule.problems()));
+    publish(new ReminderState(shown(), schedule.problems(), quiet));
+    keepWaiting();
     if (fresh || kept == null || now.isBefore(kept) || !now.isBefore(kept.plus(KEPT))) {
       keep(now);
     }
@@ -304,18 +420,95 @@ final class Reminders {
         LocalDateTime.ofInstant(to, zone).plusDays(1));
   }
 
+  /** Returns from when on reminders are looked for: what waits may have been due long ago. */
+  private Instant first(Instant forgotten, ZoneId zone) {
+    return Stream.concat(
+            told.values().stream()
+                .filter(one -> one.until != null)
+                .map(one -> due(one.reminder, zone)),
+            left.values().stream().map(Waiting::due))
+        .reduce(forgotten, Reminders::earlier);
+  }
+
+  private boolean isLeft(Reminder reminder, Instant due, Instant oldest) {
+    if (left.isEmpty()) {
+      return false;
+    }
+    Waiting one = left.get(digest(reminder.id()));
+    return one != null && one.due().equals(due) && !one.until().isBefore(oldest);
+  }
+
+  /** Returns what the next start has to know: what waits, and what nobody was told of. */
+  private List<Waiting> waiting() {
+    Instant now = now();
+    ZoneId zone = clock.getZone();
+    return told.values().stream()
+        .filter(one ->
+            !one.dismissed && (one.isPutOff(now) || one.there && isUntold(one.came(zone), now)))
+        .map(one -> new Waiting(digest(one.reminder.id()), due(one.reminder, zone), one.came(zone)))
+        .toList();
+  }
+
+  /** Whether something came in the quiet hours that it is now. */
+  private boolean isUntold(Instant came, Instant now) {
+    if (!published.quiet() || preferences == null) {
+      return false;
+    }
+    LocalDateTime local = LocalDateTime.ofInstant(came, clock.getZone());
+    return preferences
+        .notifications()
+        .quietHours()
+        .filter(hours ->
+            hours.contains(local)
+                && hours.nextChange(local).atZone(clock.getZone()).toInstant().isAfter(now))
+        .isPresent();
+  }
+
+  private void keepWaiting() {
+    List<Waiting> all =
+        Stream.concat(left.values().stream(), waiting().stream())
+            .sorted(Comparator.comparing(Waiting::until).thenComparing(Waiting::reminder))
+            .toList();
+    if (!all.equals(keptWaiting)) {
+      keptWaiting = all;
+      lastSeen.saveWaiting(all);
+    }
+  }
+
+  /** Names a reminder for the state file, which says nothing of the entries. */
+  private static String digest(ReminderId id) {
+    // It leaves the entry out, whose name may hold any text.
+    String text = id.entry() + "\n" + id;
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(digest, 0, 16);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static Instant earlier(Instant one, Instant other) {
+    return one.isBefore(other) ? one : other;
+  }
+
   private static Instant due(Reminder reminder, ZoneId zone) {
     return reminder.due().atZone(zone).toInstant();
   }
 
   private List<Due> shown() {
+    Instant now = now();
     // The sort is stable: what fell due together stays in the order in which it was found.
     return told.values().stream()
-        .filter(Told::isShown)
-        .sorted(Comparator.comparing((Told one) -> one.reminder.due()).reversed())
+        .filter(one -> one.isShown(now))
         .map(one ->
             new Due(
-                one.reminder, preferences.reminders().get(one.reminder.id().rule()), one.missed))
+                one.reminder,
+                preferences.reminders().get(one.reminder.id().rule()),
+                one.missed,
+                Optional.ofNullable(one.until)
+                    .map(until -> LocalDateTime.ofInstant(until, clock.getZone()))))
+        .sorted(Comparator.comparing(Due::came).reversed())
         .toList();
   }
 

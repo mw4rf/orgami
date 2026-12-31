@@ -15,10 +15,8 @@ final class F06Cases implements FeatureCases {
   }
 
   @Override
-  public Map<String, Translation> commands() {
-    return Map.of(
-        "org-deadline",
-        (step, file, entry) -> DateSteps.planned(PlanningKeyword.DEADLINE, step, file, entry));
+  public Map<String, FilesTranslation> fileCommands() {
+    return Map.of("org-deadline", DateSteps.planned(PlanningKeyword.DEADLINE));
   }
 
   @Override

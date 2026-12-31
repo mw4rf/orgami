@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import orgami.app.calendar.DayArrangement.Place;
+import orgami.app.calendar.layout.HourSpan;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
@@ -207,9 +208,9 @@ final class DateGestures {
                 : Optional.empty());
   }
 
-  /** Returns the parts of an item on the grid that can be held apart from the whole. */
+  /** Returns the parts of an item on the grid that the mouse can hold apart from the whole. */
   List<Part> edges(GridItem item) {
-    if (!isEnabled() || obstacle(item).isPresent()) {
+    if (!isEnabled() || !model.hours().gestures().dragEntries() || obstacle(item).isPresent()) {
       return List.of();
     }
     Optional<Slot> slot = timedSlot(new MovableDate(item), item);
@@ -256,6 +257,9 @@ final class DateGestures {
   boolean take(GridItem item, Place place, LocalDate day, Part part, boolean keys) {
     hold = null;
     clearNotice();
+    if (!keys && !model.hours().gestures().dragEntries()) {
+      return false;
+    }
     if (!isEnabled() || model.days().stream().noneMatch(shown -> shown.contains(item))) {
       return false;
     }
@@ -296,16 +300,22 @@ final class DateGestures {
   void drag(LocalDate day, double minutes, boolean fine) {
     Move move = hold.move;
     long days = ChronoUnit.DAYS.between(move.day, day);
-    int step = fine ? Slot.FINE_STEP : Slot.STEP;
+    int step = model.hours().step(fine);
+    HourSpan hours = model.hours().span();
     LocalDateTime end = move.from.shownEnd(model.hours().defaultLength());
     place(
         switch (hold.part) {
           case WHOLE ->
               move.timed
-                  ? move.from.moved(move.day, days, minutes, step, move.date.lastEnd())
+                  ? move.from
+                      .moved(move.day, days, minutes, step, move.date.lastEnd())
+                      .within(hours, day, move.from.plusDays(days), step)
                   : move.from.plusDays(days);
-          case START -> move.from.withStart(minutes, step);
-          case END -> move.from.withEnd(end, move.day, minutes, step, move.date.lastEnd());
+          case START -> move.from.withStart(minutes, step).startWithin(hours, move.from, step);
+          case END ->
+              move.from
+                  .withEnd(end, move.day, minutes, step, move.date.lastEnd())
+                  .endWithin(hours, move.day, end, step);
         });
   }
 
@@ -321,15 +331,32 @@ final class DateGestures {
     }
   }
 
-  /** Moves what the keyboard holds by some days, not out of the days shown. */
+  /**
+   * Moves what the keyboard holds by some days, not out of the days shown. Those that are left out
+   * among them are passed over.
+   */
   void stepDays(int step) {
     Move move = hold.move;
-    long days = ChronoUnit.DAYS.between(move.from.start().toLocalDate(), move.to.start());
-    LocalDate day = move.day.plusDays(days + step);
-    if (model.days().stream().anyMatch(shown -> shown.date().equals(day))) {
-      place(move.to.plusDays(step));
+    LocalDate day = heldDay(move);
+    List<LocalDate> shown = model.days().stream().map(GridDay::date).toList();
+    if (!shown.isEmpty()) {
+      LocalDate next = day.plusDays(step);
+      while (!shown.contains(next)
+          && next.isAfter(shown.getFirst())
+          && next.isBefore(shown.getLast())) {
+        next = next.plusDays(step);
+      }
+      if (shown.contains(next)) {
+        place(move.to.plusDays(ChronoUnit.DAYS.between(day, next)));
+      }
     }
     sayPlace();
+  }
+
+  /** Returns the day where the part is now that was taken. */
+  private static LocalDate heldDay(Move move) {
+    return move.day.plusDays(
+        ChronoUnit.DAYS.between(move.from.start().toLocalDate(), move.to.start().toLocalDate()));
   }
 
   /** Moves what the keyboard holds to the next step of time. */
@@ -340,10 +367,15 @@ final class DateGestures {
       return;
     }
     long limit = move.date.lastEnd();
+    int step = model.hours().step(false);
+    HourSpan hours = model.hours().span();
+    LocalDateTime shownEnd = move.to.shownEnd(model.hours().defaultLength());
     place(
         end
-            ? move.to.endStepped(move.to.shownEnd(model.hours().defaultLength()), direction, limit)
-            : move.to.stepped(direction, limit));
+            ? move.to
+                .endStepped(shownEnd, direction, step, limit)
+                .endWithin(hours, shownEnd.minusMinutes(1).toLocalDate(), shownEnd, step)
+            : move.to.stepped(direction, step, limit).within(hours, heldDay(move), move.to, step));
     sayPlace();
   }
 
@@ -468,6 +500,7 @@ final class DateGestures {
       MonthGridModel value, EntryMatches matches, Optional<GridItem> selected) {
     List<GridDay> days =
         value.days().stream()
+            .filter(day -> value.isShown(day.date()))
             .map(day ->
                 new GridDay(
                     day.date(),
@@ -475,10 +508,11 @@ final class DateGestures {
                     day.items().stream().filter(item -> !item.isDeadline()).toList(),
                     day.items().stream().filter(GridItem::isDeadline).toList()))
             .toList();
-    return show(
-        new TimeGridModel(days, value.rows(), TimeGridModel.EMPTY.hours(), value.today()),
-        matches,
-        selected);
+    TimeGridModel.Hours none = TimeGridModel.EMPTY.hours();
+    TimeGridModel.Hours hours =
+        new TimeGridModel.Hours(
+            none.start(), none.end(), none.defaultLength(), none.look(), value.look().gestures());
+    return show(new TimeGridModel(days, value.rows(), hours, value.today()), matches, selected);
   }
 
   /**

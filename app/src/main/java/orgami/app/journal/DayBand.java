@@ -35,6 +35,7 @@ import orgami.app.theme.Icon;
 import orgami.app.views.DayView;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.JournalPreferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
 
@@ -208,7 +209,9 @@ public final class DayBand {
     asked = now;
     busy = true;
     reading.submit(
-        () -> DayLines.of(DayView.request(day, narrowed, now), known, messages),
+        () ->
+            DayLines.of(
+                DayView.request(day, narrowed, now), JournalPreferences.DEFAULTS, known, messages),
         lines -> {
           failed = false;
           show(lines);
@@ -308,7 +311,9 @@ public final class DayBand {
     links.ask(
         linking,
         now.content(),
-        resolver -> LinkedPages.of(of, now.content(), names, resolver, backlinks),
+        resolver ->
+            LinkedPages.of(
+                of, now.content(), names, resolver, backlinks, now.preferences().links().shown()),
         all -> {
           listing = false;
           pages.showTogether(all);

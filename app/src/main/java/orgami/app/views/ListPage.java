@@ -26,6 +26,7 @@ import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.ListPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.DateTest;
@@ -233,7 +234,7 @@ public final class ListPage {
 
   /** Returns the view shown, in the order that the user has given it. */
   ViewPreferences arranged() {
-    return ordered(request.view(), order);
+    return ordered(request.view(), order, request.preferences().lists());
   }
 
   /** Orders a block; the criterion that it has already is reversed. */
@@ -248,12 +249,17 @@ public final class ListPage {
 
   private void load() {
     Request wanted = request;
-    ViewPreferences view = ordered(inPeriods(wanted.view()), order);
+    ViewPreferences view = ordered(inPeriods(wanted.view()), order, wanted.preferences().lists());
+    list.follow(wanted.preferences().lists());
     AgendaList before = list.listProperty().get();
     EventRows eventRows =
         new EventRows(view, wanted.preferences().agenda(), wanted.day(), messages, wanted.today());
     List<SystemEvent> shownEvents =
-        eventRows.days().map(days -> events.between(days.first(), days.last())).orElse(List.of());
+        eventRows
+            .days()
+            .filter(_ -> wanted.preferences().calendar().eventsInLists())
+            .map(days -> events.between(days.first(), days.last()))
+            .orElse(List.of());
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
         () -> {
@@ -268,7 +274,7 @@ public final class ListPage {
           return new Shown(
               eventRows.in(entries, shownEvents),
               EntryMatches.between(before, wanted.files()),
-              BlockReport.of(result, messages));
+              BlockReport.of(result, wanted.preferences(), messages));
         },
         shown -> {
           reports.set(shown.reports());
@@ -301,14 +307,15 @@ public final class ListPage {
   }
 
   /** The criterion comes first; those of the view decide between equal rows. */
-  private static ViewPreferences ordered(ViewPreferences view, List<String> order) {
+  private static ViewPreferences ordered(
+      ViewPreferences view, List<String> order, ListPreferences lists) {
     List<ViewPreferences.Block> blocks = new ArrayList<>();
     for (int i = 0; i < view.blocks().size(); i++) {
       ViewPreferences.Block block = view.blocks().get(i);
       String criterion = order.get(i);
       if (!criterion.isEmpty()) {
         List<String> sort = new ArrayList<>(List.of(criterion));
-        sort.addAll(block.sort());
+        sort.addAll(lists.sortOf(block));
         block = block.withSort(sort);
       }
       blocks.add(block);

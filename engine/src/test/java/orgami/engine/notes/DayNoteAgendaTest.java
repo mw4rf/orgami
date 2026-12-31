@@ -27,10 +27,16 @@ class DayNoteAgendaTest {
   }
 
   private static AgendaSource agenda(String daily, List<FileOutline> files) {
-    Preferences preferences = Files.preferences("[notes.daily]\n" + daily);
+    return agenda(daily, "", files);
+  }
+
+  private static AgendaSource agenda(String daily, String agenda, List<FileOutline> files) {
+    Preferences preferences =
+        Files.preferences("[notes.daily]\n" + daily + "\n[agenda]\n" + agenda);
     return DayNoteAgenda.of(
         WorkspaceAgenda.of(files, preferences.agenda()),
         DayNotes.of(preferences.notes(), List.of(ROOT)),
+        preferences.agenda().untimedLast(),
         files);
   }
 
@@ -102,7 +108,7 @@ class DayNoteAgendaTest {
     List<AgendaItem> items = List.of();
     AgendaSource others = (_, _, _, _) -> items;
     DayNotes notes = DayNotes.of(Preferences.DEFAULTS.notes(), List.of(ROOT));
-    assertSame(items, DayNoteAgenda.of(others, notes, files).items(files, DAY, DAY, DAY));
+    assertSame(items, DayNoteAgenda.of(others, notes, true, files).items(files, DAY, DAY, DAY));
   }
 
   /** What changed is examined again, also when nobody has told it. */
@@ -148,5 +154,24 @@ class DayNoteAgendaTest {
     assertEquals(
         List.of("29 CLOSED b", "29 NOTE a"),
         lines(agenda("", files).withLog(Set.of(LogRecordKind.CLOSED)), files, 1));
+  }
+
+  /** Habits are last, whatever has a time. */
+  @Test
+  void withoutATimeTheyComeFirstIfThePreferencesSaySo() {
+    List<FileOutline> files =
+        List.of(
+            file("journal/2024-02-29.org", "* TODO a\n"),
+            file(
+                "other.org",
+                "* b\n<2024-02-29 Thu 10:00>\n* c\n<2024-02-29 Thu>\n* TODO h\n"
+                    + "SCHEDULED: <2024-02-29 Thu .+1d>\n:PROPERTIES:\n:STYLE: habit\n:END:\n"));
+    String every = "habit.only_for_today = false\n";
+    assertEquals(
+        List.of("29 TIMESTAMP b", "29 TIMESTAMP c", "29 SCHEDULED h", "29 NOTE a"),
+        lines(agenda("", every, files), files, 1));
+    assertEquals(
+        List.of("29 TIMESTAMP c", "29 NOTE a", "29 TIMESTAMP b", "29 SCHEDULED h"),
+        lines(agenda("", every + "untimed_last = false\n", files), files, 1));
   }
 }

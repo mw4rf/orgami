@@ -17,7 +17,20 @@ public final class PageMeasures {
   /** Deeper sections have the margin of these. */
   private static final int MAX_STEPS = 4;
 
+  /** What a row of a page has of its own on both sides of the text. */
+  private static final double MARGINS = 56;
+
   private PageMeasures() {}
+
+  /**
+   * The width of the text of a page with its margins.
+   *
+   * @param wanted in units of the size of the text; 0 for all there is
+   * @param width what there is
+   */
+  public static double column(double em, int wanted, double width) {
+    return wanted <= 0 ? width : Math.min(width, Math.ceil(wanted * em) + MARGINS);
+  }
 
   /** Where the text of the sections of a depth starts; 0 is the page itself. */
   public static double margin(double em, int depth) {

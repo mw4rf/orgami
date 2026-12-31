@@ -136,6 +136,10 @@ see its effect. These are the cases that you may meet.
 - Clock lines that stand in the text stay there. Org collects them into the logbook at the next
   clock.
 - Stopping a clock before its start is refused.
+- `clock.in_state` and `clock.out_state` do what `org-clock-in-switch-to-state` and
+  `org-clock-out-switch-to-state` do with a keyword; a Lisp function is not possible. If the file does not have
+  the keyword, orgami does not start the clock, or stops it and leaves the state. When both the clock and the
+  state ask for a note, orgami writes both; Emacs loses the one of the state.
 
 **New entries**
 
@@ -186,7 +190,7 @@ see its effect. These are the cases that you may meet.
   [note with that name](using.md#links). Emacs looks in the file only.
 - Links open entries, files of your folders, web pages and mail addresses, nothing else. The code of a
   link is never run. Attached files are opened by the system only if they are
-  [documents](configuration.md#moving-archiving-and-notes-refile-archive-notes).
+  [documents](configuration.md#moving-archiving-and-notes-refile-archive-attach-notes).
 - The key map `"emacs"` has the most used keys only: see [Keyboard](keyboard.md#emacs).
 
 ## Settings to say in both places
@@ -274,7 +278,7 @@ accents, with one `_` between the words. Two things differ. orgami cuts a slug t
 bytes, and calls it `note` if nothing is left of the title.
 
 If you have several templates in `org-roam-capture-templates`, declare each as a
-[kind of note](configuration.md#moving-archiving-and-notes-refile-archive-notes), with its folder, its
+[kind of note](configuration.md#moving-archiving-and-notes-refile-archive-attach-notes), with its folder, its
 file name and its first lines:
 
 ```toml

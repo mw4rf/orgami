@@ -111,6 +111,10 @@ public final class EventfulSession implements AutoCloseable {
         [[todo.sequence]]
         active = ["ZQXTODO"]
         done = ["ZQXDONE"]
+        [todo]
+        repeat_to_state = "ZQXTODO"
+        [log]
+        clock_into_drawer = "ZQXDRAWER"
         [tags]
         persistent = ["zqxtag"]
         [[property]]
@@ -123,6 +127,36 @@ public final class EventfulSession implements AutoCloseable {
           [[view.block]]
           title = "zqx block"
           query = "tag:zqxtag"
+        [[reminder]]
+        query = "tag:zqxabsent"
+        before = ["1d"]
+        [lists]
+        default_sort = ["Zqxproperty"]
+        [menu_bar]
+        view = "zqx view"
+        [calendar]
+        plan_query = "tag:zqxtag"
+        hidden_calendars = ["zqx calendar"]
+        [ui.fonts]
+        interface = "zqx interface"
+        monospace = "zqx monospace"
+        editor = "zqx editor"
+        editor_scale = 1.15
+        editor_line_spacing = 0.5
+        [dates]
+        past_days_counted = 9
+        [clock]
+        rounding_minutes = 5
+        in_state = "ZQXTODO"
+        out_state = "ZQXTODO"
+        [refile]
+        recent_count = 4
+        [search]
+        group_by = "property:Zqxproperty"
+        [capture]
+        default_template = "zqx template"
+        default_keyword = "ZQXTODO"
+        default_tags = ["zqxtag"]
         [[capture.template]]
         name = "zqx template"
         target = { file = "zqxfolder/zqxother.org", outline = ["zqx elsewhere"] }
@@ -133,6 +167,8 @@ public final class EventfulSession implements AutoCloseable {
         [ical]
         enabled = true
         output = "%s/zqxcalendar/zqx.ics"
+        scheduled_prefix = "zqx to do: "
+        deadline_prefix = "zqx due: "
         """
             .formatted(
                 TestWorkspace.escaped(files.root()),

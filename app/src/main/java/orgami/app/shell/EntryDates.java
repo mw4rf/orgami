@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -103,7 +104,7 @@ final class EntryDates implements DateEditor, DatePicker {
       return;
     }
     open(
-        Request.forNewEntry(kind(which), messages.text("capture.title"), now, state.get().today()),
+        Request.forNewEntry(kind(which), messages.text("capture.title"), now, proposed()),
         place,
         answer ->
             picked.accept(
@@ -122,7 +123,7 @@ final class EntryDates implements DateEditor, DatePicker {
     if (open.get() || window.sheets().openProperty().get()) {
       return;
     }
-    DateDraft draft = old.orElseGet(() -> DateDraft.on(state.get().today()));
+    DateDraft draft = old.orElseGet(() -> DateDraft.on(proposed()));
     open(
         new Request(
             Kind.TIMESTAMP, about, draft, false, false, false, true, "", _ -> Optional.empty()),
@@ -132,6 +133,15 @@ final class EntryDates implements DateEditor, DatePicker {
             picked.accept(wish.when(Optional.empty()));
           }
         });
+  }
+
+  /** The day that the popover opens on where there is no date yet. */
+  private LocalDate proposed() {
+    SessionState now = state.get();
+    return switch (now.preferences().dates().startOn()) {
+      case TODAY -> now.today();
+      case TOMORROW -> now.today().plusDays(1);
+    };
   }
 
   private static Kind kind(PlanningKeyword which) {
@@ -146,7 +156,7 @@ final class EntryDates implements DateEditor, DatePicker {
     if (isObstructed(entries)) {
       return;
     }
-    int length = state.get().preferences().agenda().defaultEventMinutes();
+    int length = TimeBlock.addedMinutes(state.get().preferences());
     if (entries.size() > 1) {
       several.change(
           entries,
@@ -232,7 +242,7 @@ final class EntryDates implements DateEditor, DatePicker {
     DateDraft draft =
         common
             .map(stamp -> DateDraft.of(stamp, state.get().today()))
-            .orElseGet(() -> DateDraft.on(state.get().today()));
+            .orElseGet(() -> DateDraft.on(proposed()));
     if (several) {
       draft =
           new DateDraft(draft.day(), new Wanted.Own<>(), new Wanted.Own<>(), new Wanted.Own<>());
@@ -308,6 +318,7 @@ final class EntryDates implements DateEditor, DatePicker {
             window.overlay(),
             now.today(),
             now.preferences().agenda().weekStart(),
+            now.preferences().calendar().weekendDays(),
             request,
             answer);
     popover.setOnClosed(() -> open.set(false));

@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 import javafx.animation.PauseTransition;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Side;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -77,6 +78,9 @@ public final class BannerBar extends VBox {
 
     private final Label text;
 
+    /** What takes it away once it is read; null if it stays. */
+    private PauseTransition wait;
+
     Line(Banner banner) {
       this.banner = banner;
       this.notices =
@@ -98,10 +102,16 @@ public final class BannerBar extends VBox {
         for (Banner.Action action : banner.actions()) {
           Button button = new Button(action.name());
           button.setOnAction(_ -> {
-            if (!action.stays()) {
-              remove(this);
+            if (action.choices().isEmpty()) {
+              perform(action);
+            } else {
+              ChoiceButton.menu(
+                      action.choices().stream()
+                          .map(choice ->
+                              new ChoiceButton.Choice(choice.name(), false, () -> perform(choice)))
+                          .toList())
+                  .show(button, Side.BOTTOM, 0, 0);
             }
-            action.run().run();
           });
           actions.getChildren().add(button);
         }
@@ -116,6 +126,13 @@ public final class BannerBar extends VBox {
       close.setAccessibleText(messages.text("banner.close"));
       close.setOnAction(_ -> remove(this));
       getChildren().addAll(texts, close);
+    }
+
+    private void perform(Banner.Action action) {
+      if (!action.stays()) {
+        remove(this);
+      }
+      action.run().run();
     }
 
     /** Says what there is to say of the parts that are left. */
@@ -157,7 +174,9 @@ public final class BannerBar extends VBox {
   }
 
   private final Messages messages;
-  private final Duration readingTime;
+
+  /** How long an information stays; zero until it is closed. */
+  private Duration readingTime;
 
   /**
    * Those that the user has not closed, the latest first. There are more than {@link #MAX_SHOWN}
@@ -189,6 +208,18 @@ public final class BannerBar extends VBox {
       more.setVisited(false);
       onMore.run();
     });
+  }
+
+  /**
+   * Sets how long an information stays, also for those that are shown, which stay as long again.
+   *
+   * @param time zero until the user closes it
+   */
+  public void setReadingTime(Duration time) {
+    if (!time.equals(readingTime)) {
+      readingTime = time;
+      open.forEach(this::beginWaiting);
+    }
   }
 
   /** What a click on the number of those without a place does. */
@@ -224,9 +255,20 @@ public final class BannerBar extends VBox {
       open.remove(least);
     }
     update();
-    if (banner.tone() == Banner.Tone.INFORMATION && open.contains(line)) {
+    if (open.contains(line)) {
+      beginWaiting(line);
+    }
+  }
+
+  private void beginWaiting(Line line) {
+    if (line.wait != null) {
+      line.wait.stop();
+      line.wait = null;
+    }
+    if (line.banner.tone() == Banner.Tone.INFORMATION && readingTime.greaterThan(Duration.ZERO)) {
       PauseTransition wait = new PauseTransition(readingTime);
       wait.setOnFinished(_ -> leave(line, wait));
+      line.wait = wait;
       wait.play();
     }
   }
