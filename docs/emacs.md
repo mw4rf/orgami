@@ -184,7 +184,7 @@ see its effect. These are the cases that you may meet.
   place where it goes. In Emacs the ending goes with the line.
 - Links open entries, files of your folders, web pages and mail addresses, nothing else. The code of a
   link is never run. Attached files are opened by the system only if they are
-  [documents](configuration.md#moving-archiving-and-notes-refile-archive-notes).
+  [documents](configuration.md#moving-archiving-and-notes-refile-archive-attach-notes).
 - The key map `"emacs"` has the most used keys only: see [Keyboard](keyboard.md#emacs).
 
 ## Settings to say in both places
@@ -272,7 +272,7 @@ accents, with one `_` between the words. Two things differ. orgami cuts a slug t
 bytes, and calls it `note` if nothing is left of the title.
 
 If you have several templates in `org-roam-capture-templates`, declare each as a
-[kind of note](configuration.md#moving-archiving-and-notes-refile-archive-notes), with its folder, its
+[kind of note](configuration.md#moving-archiving-and-notes-refile-archive-attach-notes), with its folder, its
 file name and its first lines:
 
 ```toml
