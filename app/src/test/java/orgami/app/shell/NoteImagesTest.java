@@ -139,6 +139,29 @@ class NoteImagesTest {
     return NoteWindow.fx(() -> note.editor().imagesShownProperty().get());
   }
 
+  /** {@code editor.image_width}: for the images whose link says none, at most that of the text. */
+  @Test
+  void theImagesHaveTheWidthOfThePreferencesUnlessTheLinkSaysOne() {
+    image("pic.png", 300, 200);
+    String text = "* a\n[[file:pic.png]]\n#+ATTR_ORG: :width 60\n[[./pic.png]]\n";
+    open(text, "[editor]\ninline_images = \"always\"\nimage_width = 120\n");
+    awaitImages(2);
+    assertEquals(List.of(120.0, 60.0), images().stream().map(ImageView::getFitWidth).toList());
+
+    setWidth(4000);
+    HeadlessFx.waitUntil("wide", () -> images().getFirst().getFitWidth() > 300);
+    assertTrue(images().getFirst().getFitWidth() <= note.control().getWidth());
+    setWidth(0);
+    HeadlessFx.waitUntil("their own", () -> images().getFirst().getFitWidth() == 300);
+    assertEquals(60, images().getLast().getFitWidth());
+  }
+
+  private void setWidth(int width) {
+    String old = files.read(files.preferencesFile());
+    files.preferences(old.replaceFirst("image_width = \\d+", "image_width = " + width));
+    note.session.refresh();
+  }
+
   @Test
   void showingAndHidingImagesNeverChangesTheFile() {
     image("pic.png", 300, 200);

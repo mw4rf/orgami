@@ -33,7 +33,7 @@ final class KillRing {
     }
   }
 
-  private final boolean onClipboard;
+  private boolean onClipboard;
   private final List<Clip> clips = new ArrayList<>();
 
   /** The one that a yank takes. */
@@ -44,6 +44,15 @@ final class KillRing {
 
   KillRing(boolean onClipboard) {
     this.onClipboard = onClipboard;
+  }
+
+  /** Texts go to the clipboard and come from it from now on, or no longer. */
+  void setOnClipboard(boolean wanted) {
+    if (wanted && !onClipboard) {
+      // What is there now came while nobody looked: it is not newer than what was killed.
+      seen = TextClipboard.text().orElse(null);
+    }
+    onClipboard = wanted;
   }
 
   void add(Clip clip) {

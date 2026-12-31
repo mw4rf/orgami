@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.function.Predicate;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.StyledRange;
+import orgami.engine.preferences.EditorPreferences;
 import orgami.orgcore.text.OrgCharacters;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -46,6 +47,7 @@ final class LinePainter {
   private final Document document;
   private final SourceText source;
   private final Predicate<String> isDone;
+  private final EditorPreferences preferences;
 
   /** What was found in the elements of several lines, for their next lines. */
   private final Map<Node, List<StyledRange>> paragraphs = new IdentityHashMap<>();
@@ -55,10 +57,11 @@ final class LinePainter {
   /**
    * @param isDone whether a task keyword is one of finished tasks
    */
-  LinePainter(Document document, Predicate<String> isDone) {
+  LinePainter(Document document, Predicate<String> isDone, EditorPreferences preferences) {
     this.document = document;
     this.source = document.source();
     this.isDone = isDone;
+    this.preferences = preferences;
   }
 
   /**
@@ -128,7 +131,8 @@ final class LinePainter {
     for (Container container : path) {
       if (container instanceof HeadlineLine headline) {
         boolean done = headline.keyword().map(source::text).filter(isDone).isPresent();
-        return OrgStyles.headline(headline.level(), done);
+        return OrgStyles.headline(
+            headline.level(), done && preferences.fadeDoneHeadlines(), preferences.levelColors());
       }
       if (container instanceof Block) {
         return List.of(OrgStyles.BLOCK_LINE);
@@ -249,7 +253,9 @@ final class LinePainter {
     }
     List<String> plain = List.of(OrgStyles.BLOCK);
     Optional<CodeTokeniser> tokeniser =
-        name.equals("src") ? CodeTokeniser.of(language(block)) : Optional.empty();
+        name.equals("src") && preferences.highlightCode()
+            ? CodeTokeniser.of(language(block))
+            : Optional.empty();
     if (tokeniser.isEmpty()) {
       add(ranges, part, plain);
       return;

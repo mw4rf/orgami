@@ -59,7 +59,7 @@ public interface EditorAction {
     TAB {
       @Override
       public boolean perform(EditorControl editor) {
-        return editor.type("\t");
+        return editor.typeTab();
       }
     },
     CUT {

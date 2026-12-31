@@ -3,10 +3,11 @@ package orgami.app.editor.keys;
 import java.util.Optional;
 import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
+import orgami.engine.preferences.EditorPreferences.SearchCase;
 
 /**
- * Finds a text inside the lines of a document, those of the folds included. The letter case counts
- * only if the text has a capital letter. There are no regular expressions.
+ * Finds a text inside the lines of a document, those of the folds included. Whether the letter case
+ * counts is for the preferences to say. There are no regular expressions.
  */
 final class Search {
   /**
@@ -19,11 +20,12 @@ final class Search {
   private Search() {}
 
   /** The first match that starts at a place or after it, else the first of the document. */
-  static Optional<Match> forward(TextDocument document, String text, TextPoint from) {
+  static Optional<Match> forward(
+      TextDocument document, String text, TextPoint from, SearchCase letters) {
     int count = document.lineCount();
     for (int i = 0; i <= count; i++) {
       int line = (from.line() + i) % count;
-      int start = indexOf(document.line(line), text, i == 0 ? from.column() : 0);
+      int start = indexOf(document.line(line), text, i == 0 ? from.column() : 0, letters);
       if (start >= 0) {
         boolean wrapped = from.line() + i >= count;
         return Optional.of(match(line, start, text, wrapped));
@@ -33,12 +35,14 @@ final class Search {
   }
 
   /** The last match that starts before a place, else the last of the document. */
-  static Optional<Match> back(TextDocument document, String text, TextPoint before) {
+  static Optional<Match> back(
+      TextDocument document, String text, TextPoint before, SearchCase letters) {
     int count = document.lineCount();
     for (int i = 0; i <= count; i++) {
       int line = Math.floorMod(before.line() - i, count);
       int start =
-          lastIndexOf(document.line(line), text, i == 0 ? before.column() - 1 : Integer.MAX_VALUE);
+          lastIndexOf(
+              document.line(line), text, i == 0 ? before.column() - 1 : Integer.MAX_VALUE, letters);
       if (start >= 0) {
         return Optional.of(match(line, start, text, before.line() - i < 0));
       }
@@ -51,18 +55,22 @@ final class Search {
         new TextPoint(line, start), new TextPoint(line, start + text.length()), wrapped);
   }
 
-  static boolean isAt(TextDocument document, String text, TextPoint place) {
+  static boolean isAt(TextDocument document, String text, TextPoint place, SearchCase letters) {
     return document
         .line(place.line())
-        .regionMatches(ignoresCase(text), place.column(), text, 0, text.length());
+        .regionMatches(ignoresCase(text, letters), place.column(), text, 0, text.length());
   }
 
-  private static boolean ignoresCase(String text) {
-    return text.codePoints().noneMatch(Character::isUpperCase);
+  private static boolean ignoresCase(String text, SearchCase letters) {
+    return switch (letters) {
+      case SMART -> text.codePoints().noneMatch(Character::isUpperCase);
+      case IGNORE -> true;
+      case EXACT -> false;
+    };
   }
 
-  private static int indexOf(String line, String text, int from) {
-    boolean ignoreCase = ignoresCase(text);
+  private static int indexOf(String line, String text, int from, SearchCase letters) {
+    boolean ignoreCase = ignoresCase(text, letters);
     for (int at = from; at <= line.length() - text.length(); at++) {
       if (line.regionMatches(ignoreCase, at, text, 0, text.length())) {
         return at;
@@ -71,8 +79,8 @@ final class Search {
     return -1;
   }
 
-  private static int lastIndexOf(String line, String text, int from) {
-    boolean ignoreCase = ignoresCase(text);
+  private static int lastIndexOf(String line, String text, int from, SearchCase letters) {
+    boolean ignoreCase = ignoresCase(text, letters);
     for (int at = Math.min(from, line.length() - text.length()); at >= 0; at--) {
       if (line.regionMatches(ignoreCase, at, text, 0, text.length())) {
         return at;

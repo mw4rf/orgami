@@ -60,6 +60,9 @@ public final class EditorControl extends Region {
   private static final String STYLESHEET = "/orgami/app/editor/editor.css";
   private static final long BLINK_PERIOD = 530;
 
+  /** As in Emacs. */
+  private static final int TAB_STOP = 8;
+
   private final Messages messages;
   private final TextDocument document = new TextDocument();
   private final ReadOnlyObjectWrapper<Selection> selection =
@@ -88,12 +91,16 @@ public final class EditorControl extends Region {
   private double wantedX = Double.NaN;
 
   private boolean blockCaret;
+  private boolean caretBlinks = true;
+  private boolean tabWritesSpaces;
 
   /** What the help of the control says of the line of the caret: see {@link #tellFold}. */
   private String foldAtCaret = "";
 
   /** Asked where a click of the primary button goes; it may take the click. */
   private Predicate<TextPoint> clickTaker = _ -> false;
+
+  private Consumer<TextPoint> onClicked = _ -> {};
 
   private Predicate<TextPoint> commandClickTaker = _ -> false;
   private UnaryOperator<String> pasteAs = text -> text;
@@ -326,6 +333,17 @@ public final class EditorControl extends Region {
     viewport.invalidate();
   }
 
+  /** Lets the caret blink or not. It never does where the system asks for less motion. */
+  public void setCaretBlinks(boolean blinks) {
+    caretBlinks = blinks;
+    showOrHideCaret();
+  }
+
+  /** Has the key Tab write spaces up to the next tab stop, instead of a tab. */
+  public void setTabWritesSpaces(boolean spaces) {
+    tabWritesSpaces = spaces;
+  }
+
   /** Shows a node under the text, which gets less room; null for none. */
   public void setFooter(Region node) {
     if (footer != node) {
@@ -390,6 +408,18 @@ public final class EditorControl extends Region {
 
   boolean takesClick(TextPoint point) {
     return clickTaker.test(point);
+  }
+
+  /**
+   * Sets what is told of a click without modifiers that placed the caret, once the button is up:
+   * not if something was selected meanwhile.
+   */
+  public void setOnClicked(Consumer<TextPoint> action) {
+    onClicked = action;
+  }
+
+  void clicked(TextPoint point) {
+    onClicked.accept(point);
   }
 
   /**
@@ -642,6 +672,20 @@ public final class EditorControl extends Region {
   /** Replaces the selection with characters typed; those that follow are undone together. */
   public boolean type(String text) {
     return edit(text, EditKind.TYPING);
+  }
+
+  /** Writes what the key Tab writes, in place of the selection. */
+  boolean typeTab() {
+    if (!tabWritesSpaces) {
+      return type("\t");
+    }
+    TextPoint start = selection.get().start();
+    String before = document.line(start.line()).substring(0, start.column());
+    int column = 0;
+    for (int at = 0; at < before.length(); at = Boundaries.nextCluster(before, at)) {
+      column += before.charAt(at) == '\t' ? TAB_STOP - column % TAB_STOP : 1;
+    }
+    return type(" ".repeat(TAB_STOP - column % TAB_STOP));
   }
 
   /** Begins a new line, which ends as the line that it is made from. */
@@ -927,7 +971,7 @@ public final class EditorControl extends Region {
   /** Shows the caret for a whole period, then lets it blink; hides it without the focus. */
   private void showOrHideCaret() {
     viewport.caretNode().setVisible(isFocused());
-    if (isFocused() && !Platform.getPreferences().isReducedMotion()) {
+    if (isFocused() && caretBlinks && !Platform.getPreferences().isReducedMotion()) {
       blink.restart();
     } else {
       blink.stop();

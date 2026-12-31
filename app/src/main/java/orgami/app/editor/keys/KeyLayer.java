@@ -24,7 +24,10 @@ import orgami.app.editor.KeyTable;
 import orgami.app.editor.text.Boundaries;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.OperatingSystem;
+import orgami.engine.preferences.EditorPreferences;
+import orgami.engine.preferences.EditorPreferences.Caret;
 import orgami.engine.preferences.EditorPreferences.Keymap;
+import orgami.engine.preferences.EditorPreferences.SearchCase;
 
 /**
  * The keys of one editor, for as long as it lives. It gives the editor its {@link KeyTable}, and
@@ -51,6 +54,7 @@ public final class KeyLayer {
 
   private Runnable save = () -> {};
   private Keymap keymap = Keymap.MACOS;
+  private EditorPreferences preferences = EditorPreferences.DEFAULTS;
   private Profile profile;
 
   /** The keys that the editor has now, without the bindings; null to give them again. */
@@ -123,7 +127,22 @@ public final class KeyLayer {
     return system;
   }
 
-  /** Takes the profile of the preferences, at once. The text and the undo history stay. */
+  /** Takes what the preferences say of the keys and of the caret, at once. */
+  public void follow(EditorPreferences wanted) {
+    preferences = wanted;
+    ring.setOnClipboard(wanted.killsToClipboard());
+    use(wanted.keymap());
+    if (keymap != Keymap.VIM) {
+      showCaret();
+    }
+  }
+
+  /** The caret of the preferences. The modes of Vim have their own. */
+  void showCaret() {
+    editor.setBlockCaret(preferences.caret() == Caret.BLOCK);
+  }
+
+  /** Takes a profile, at once. The text and the undo history stay. */
   public void use(Keymap wanted) {
     if (wanted == keymap) {
       return;
@@ -212,6 +231,11 @@ public final class KeyLayer {
 
   Messages messages() {
     return messages;
+  }
+
+  /** Whether the letter case counts in a search. */
+  SearchCase searchCase() {
+    return preferences.searchCase();
   }
 
   KillRing ring() {

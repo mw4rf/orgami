@@ -176,7 +176,7 @@ final class VimProfile extends Profile {
   @Override
   void stop() {
     cancel();
-    editor.setBlockCaret(false);
+    layer.showCaret();
   }
 
   @Override
@@ -860,8 +860,9 @@ final class VimProfile extends Profile {
     for (int i = 0; i < times(total()); i++) {
       Optional<Match> match =
           forward
-              ? Search.forward(document, searched, new TextPoint(at.line(), at.column() + 1))
-              : Search.back(document, searched, at);
+              ? Search.forward(
+                  document, searched, new TextPoint(at.line(), at.column() + 1), layer.searchCase())
+              : Search.back(document, searched, at, layer.searchCase());
       if (match.isEmpty()) {
         layer.show(layer.messages().text("editor.search.none", searched));
         return;
