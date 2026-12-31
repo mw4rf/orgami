@@ -1365,7 +1365,7 @@ public final class OrgEditor {
         // All that is typed in its insert mode is one step, this too: an undo would take it all.
         control.replace(typed.start(), typed.start(), text);
       } else {
-        control.undo();
+        control.undoText();
       }
     }
 
@@ -1597,6 +1597,26 @@ public final class OrgEditor {
     }
     mode.foldUnchanged(folds.hidden(document, from.after(changed)));
     return true;
+  }
+
+  /**
+   * Makes changes in the text as if they were typed: one step, saved as what is typed is.
+   *
+   * @param edits in the order of the text, none on another one
+   * @return false if the text cannot be changed now
+   */
+  public boolean type(List<TextEdit> edits) {
+    if (passage == null || !isWritable() || !control.isEditable() || isComposing()) {
+      return false;
+    }
+    StringBuilder result = new StringBuilder(text());
+    for (TextEdit edit : edits.reversed()) {
+      result.replace(edit.start(), edit.end(), edit.replacement());
+    }
+    control.document().seal();
+    boolean typed = replace(edits, result.toString());
+    control.document().seal();
+    return typed;
   }
 
   // --- The text in the file is another one -----------------------------------
@@ -1977,11 +1997,11 @@ public final class OrgEditor {
   }
 
   public boolean canUndo() {
-    return control.document().canUndo();
+    return control.canUndo();
   }
 
   public boolean canRedo() {
-    return control.document().canRedo();
+    return control.canRedo();
   }
 
   public void undo() {

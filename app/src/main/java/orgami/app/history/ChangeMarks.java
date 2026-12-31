@@ -122,6 +122,8 @@ public final class ChangeMarks {
   /** The changes that these are the marks of. */
   private Optional<NoteChanges> changes = Optional.empty();
 
+  private Runnable onPastMarks = () -> {};
+
   /** The folds of Org that are open while what did not change is hidden. */
   private final Map<Integer, Integer> opened = new HashMap<>();
 
@@ -279,6 +281,11 @@ public final class ChangeMarks {
     return steps.getReadOnlyProperty();
   }
 
+  /** Sets what runs when {@link #removedAt} may have another answer for the same place. */
+  void setOnPastMarks(Runnable action) {
+    onPastMarks = action;
+  }
+
   /** What changed in the version that is shown, while it is known. */
   public Optional<NoteChanges> changes() {
     return changes;
@@ -434,6 +441,7 @@ public final class ChangeMarks {
   // --- From one change to another ----------------------------------------------
 
   private void tellSteps() {
+    onPastMarks.run();
     pastSteps.set(!past.reader().control().marks().changes().isEmpty());
     steps.set(
         past.pastProperty().get()

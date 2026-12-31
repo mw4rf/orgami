@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.ObjIntConsumer;
@@ -66,6 +67,45 @@ import orgami.orgcore.tree.CheckboxState;
  * label or in {@code accessibleHelp}.
  */
 public final class EditorControl extends Region {
+  /**
+   * Steps that are not of the text, and that an undo or a redo in it takes before its own: what
+   * gave the text of the file to this node, and is undone where it was done.
+   */
+  public interface OuterSteps {
+    OuterSteps NONE =
+        new OuterSteps() {
+          @Override
+          public boolean canUndo() {
+            return false;
+          }
+
+          @Override
+          public boolean canRedo() {
+            return false;
+          }
+
+          @Override
+          public boolean undo() {
+            return false;
+          }
+
+          @Override
+          public boolean redo() {
+            return false;
+          }
+        };
+
+    boolean canUndo();
+
+    boolean canRedo();
+
+    /** Returns whether there was a step to undo; if so, the text keeps its own. */
+    boolean undo();
+
+    /** The same for a step to make again. */
+    boolean redo();
+  }
+
   private static final String STYLESHEET = "/orgami/app/editor/editor.css";
   private static final long BLINK_PERIOD = 530;
   private static final PseudoClass FIXED_WIDTH = PseudoClass.getPseudoClass("fixed-width");
@@ -150,6 +190,8 @@ public final class EditorControl extends Region {
   private Runnable onReloadCrossed = () -> {};
 
   private ContextMenu menu;
+  private Function<Optional<Point2D>, List<MenuItem>> menuItems = _ -> List.of();
+  private OuterSteps outer = OuterSteps.NONE;
 
   /** Shown under the text, or null. */
   private Region footer;
@@ -1155,11 +1197,29 @@ public final class EditorControl extends Region {
   }
 
   public boolean undo() {
+    return outer.undo() || undoText();
+  }
+
+  /** Undoes the last step of the text, whatever comes before those. */
+  public boolean undoText() {
     return isEditable() && show(document.undo());
   }
 
   public boolean redo() {
-    return isEditable() && show(document.redo());
+    return outer.redo() || isEditable() && show(document.redo());
+  }
+
+  public boolean canUndo() {
+    return outer.canUndo() || document.canUndo();
+  }
+
+  public boolean canRedo() {
+    return outer.canRedo() || document.canRedo();
+  }
+
+  /** Sets the steps that come before those of the text. */
+  public void setOuterSteps(OuterSteps steps) {
+    outer = steps;
   }
 
   private boolean show(Optional<Selection> restored) {
@@ -1207,14 +1267,29 @@ public final class EditorControl extends Region {
 
   // Menu
 
+  /**
+   * Has other commands first in the context menu.
+   *
+   * @param items makes them for the point of this node where the menu was asked for, or for the
+   *     caret if there is none
+   */
+  public void setMenuItems(Function<Optional<Point2D>, List<MenuItem>> items) {
+    menuItems = items;
+  }
+
+  /** The place of the text under a point of this node, or the nearest one. */
+  public TextPoint textAt(double x, double y) {
+    return viewport.placeAt(x, y).point();
+  }
+
   private void menuRequested(ContextMenuEvent event) {
     if (menu == null) {
       menu = new ContextMenu();
     }
     menu.getItems()
         .setAll(
-            item("command.undo", Command.UNDO, isEditable() && document.canUndo()),
-            item("command.redo", Command.REDO, isEditable() && document.canRedo()),
+            item("command.undo", Command.UNDO, isEditable() && canUndo()),
+            item("command.redo", Command.REDO, isEditable() && canRedo()),
             new SeparatorMenuItem(),
             item("menu.edit.cut", Command.CUT, isEditable() && !selection.get().isEmpty()),
             item("menu.edit.copy", Command.COPY, !selection.get().isEmpty()),
@@ -1224,6 +1299,15 @@ public final class EditorControl extends Region {
                 isEditable() && Clipboard.getSystemClipboard().hasString()),
             new SeparatorMenuItem(),
             item("menu.edit.select-all", Command.SELECT_ALL, true));
+    List<MenuItem> first =
+        menuItems.apply(
+            event.isKeyboardTrigger()
+                ? Optional.empty()
+                : Optional.of(new Point2D(event.getX(), event.getY())));
+    if (!first.isEmpty()) {
+      menu.getItems().add(0, new SeparatorMenuItem());
+      menu.getItems().addAll(0, first);
+    }
     double x = event.getScreenX();
     double y = event.getScreenY();
     if (event.isKeyboardTrigger()) {

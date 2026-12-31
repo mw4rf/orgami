@@ -194,6 +194,11 @@ public final class Writer {
   private final ReadOnlyObjectWrapper<Optional<String>> redoable =
       new ReadOnlyObjectWrapper<>(this, "redoable", Optional.empty());
 
+  /** On the JavaFX thread, as the two properties. */
+  private Optional<Path> fileToUndo = Optional.empty();
+
+  private Optional<Path> fileToRedo = Optional.empty();
+
   private final ReadOnlyBooleanWrapper written = new ReadOnlyBooleanWrapper(this, "written");
 
   // For the JavaFX Application Thread.
@@ -302,6 +307,16 @@ public final class Writer {
   /** The name of the operation that {@link #redo} would make again; empty if there is none. */
   public ReadOnlyObjectProperty<Optional<String>> redoableProperty() {
     return redoable.getReadOnlyProperty();
+  }
+
+  /** The file that {@link #undo} would change, with {@link #undoableProperty}. */
+  public Optional<Path> fileToUndo() {
+    return fileToUndo;
+  }
+
+  /** The file that {@link #redo} would change, with {@link #redoableProperty}. */
+  public Optional<Path> fileToRedo() {
+    return fileToRedo;
   }
 
   /**
@@ -2659,15 +2674,19 @@ public final class Writer {
     }
   }
 
+  /** The file that is named when a step is undone; there may be others. */
+  private static Path file(Step step) {
+    return step.files()
+        .map(files -> files.steps().getLast().file())
+        .orElseGet(() -> step.units().getFirst().token().file());
+  }
+
   private void back(Deque<Step> from, Deque<Step> to) {
     Step step = from.peek();
     if (step == null || target.isEmpty()) {
       return;
     }
-    Path file =
-        step.files()
-            .map(files -> files.steps().getLast().file())
-            .orElseGet(() -> step.units().getFirst().token().file());
+    Path file = file(step);
     Optional<Obstacle> blocked =
         target.get().preferences().safety().dryRun() ? Optional.of(Obstacle.DRY_RUN) : obstacle;
     if (blocked.isPresent()) {
@@ -2853,9 +2872,13 @@ public final class Writer {
   private void showSteps() {
     Optional<String> toUndo = Optional.ofNullable(undo.peek()).map(Step::operation);
     Optional<String> toRedo = Optional.ofNullable(redo.peek()).map(Step::operation);
+    Optional<Path> undoFile = Optional.ofNullable(undo.peek()).map(Writer::file);
+    Optional<Path> redoFile = Optional.ofNullable(redo.peek()).map(Writer::file);
     boolean any = !last.isEmpty();
     Platform.runLater(() -> {
       written.set(any);
+      fileToUndo = undoFile;
+      fileToRedo = redoFile;
       undoable.set(toUndo);
       redoable.set(toRedo);
     });
