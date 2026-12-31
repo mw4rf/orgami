@@ -63,11 +63,20 @@ public final class EachEntry {
     }
   }
 
-  /** The change of an entry, with every answer in it. */
-  public record Answered(SelectedEntry entry, Operation operation) {
+  /**
+   * The change of an entry, with every answer in it.
+   *
+   * @param basis that of the change, if its lines were shown
+   */
+  public record Answered(SelectedEntry entry, Operation operation, Optional<Change.Basis> basis) {
     public Answered {
       Objects.requireNonNull(entry);
       Objects.requireNonNull(operation);
+      Objects.requireNonNull(basis);
+    }
+
+    public Answered(SelectedEntry entry, Operation operation) {
+      this(entry, operation, Optional.empty());
     }
 
     /** Describes nothing of the content. */

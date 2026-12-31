@@ -45,6 +45,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.command.CommandId;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ChoiceButton;
+import orgami.app.controls.NoteSheet;
+import orgami.app.controls.RequirementsSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
@@ -52,12 +54,15 @@ import orgami.app.model.Findings;
 import orgami.app.model.InspectorModel.PriorityChoice;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.SeveralModel;
+import orgami.app.session.SessionState.Ready;
 import orgami.app.shell.StructureActionsTest.PlannedText;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.operations.SetPriority;
 import orgami.engine.operations.SetTags;
+import orgami.engine.preferences.PreferencePath;
+import orgami.engine.preferences.PreferencesChange;
 import orgami.store.WritePolicy;
 
 /** The commands on several entries, in the window: one step, questions once, and what is left. */
@@ -786,6 +791,72 @@ class SeveralActionsTest {
             + "* WAIT A3\n:PROPERTIES:\n:Who:      you\n:END:\n");
     at.run(CommandId.UNDO);
     await("a.org", states + "* TODO A1\n* TODO A2\n:PROPERTIES:\n:Who: me\n:END:\n* TODO A3\n");
+  }
+
+  /** Changes the preferences as their window does, and waits for the state that has them. */
+  private void prefer(String table, String key, Object value) {
+    var before = fx(() -> at.session.stateProperty().get().preferences());
+    HeadlessFx.run(() ->
+        at.session.edit(
+            at.session.documentProperty().get().orElseThrow(),
+            List.of(new PreferencesChange.Set(PreferencePath.of(table).key(key), value)),
+            _ -> {}));
+    TestWorkspace.await(
+        at.session, state -> state.phase() instanceof Ready && !state.preferences().equals(before));
+    HeadlessFx.awaitLayout(at.scene);
+  }
+
+  private static final String DONE_REQUIRES = "[todo.keyword.DONE]\nrequires = [\"Who\"]\n";
+
+  /** The questions are those of the preferences that the lines were last shown for. */
+  @Test
+  void aNoteThatThePreferencesWantWhileTheValuesAreAskedForIsAskedForToo() {
+    open(DONE_REQUIRES, "* TODO A1\n* TODO A2\n:PROPERTIES:\n:Who: me\n:END:\n");
+    select("A1", "A2");
+    HeadlessFx.run(at.window.commands().get(CommandId.MARK_DONE)::run);
+    awaitSheet(messages.text("requires.title", "DONE"));
+    at.write("Who", "you");
+    prefer("log", "done", "note");
+    HeadlessFx.waitUntil("later", () -> at.says(messages.text("requires.later")));
+    at.press(at.button(messages.text("requires.do")));
+    awaitSheet(messages.text("note.closing.title"));
+    HeadlessFx.run(() -> ((NoteSheet) at.sheet().orElseThrow()).text().setText("Fine."));
+    at.press(at.button(messages.text("note.save")));
+    HeadlessFx.waitUntil("written", () -> read("a.org").split("Fine\\.", -1).length == 3);
+    awaitIdle();
+    assertEquals(List.of(), banners());
+  }
+
+  /** What the first of two sheets has shown is not written with other preferences. */
+  @Test
+  void valuesThatWereGivenForOtherLinesAreNotWritten() {
+    String a = "* TODO A1\n* TODO A2\n";
+    open(DONE_REQUIRES, a);
+    select("A1", "A2");
+    HeadlessFx.run(at.window.commands().get(CommandId.MARK_DONE)::run);
+    awaitSheet(messages.text("requires.title", "DONE"));
+    at.press(at.button(messages.text("requires.each")));
+    awaitSheet("A1");
+    HeadlessFx.waitUntil("lines", () -> hasLines());
+    at.type("Who", "one");
+    at.press(at.button(messages.text("requires.do")));
+    awaitSheet("A2");
+    at.type("Who", "two");
+    prefer("log", "done", "time");
+    HeadlessFx.waitUntil(
+        "lines",
+        () ->
+            ((RequirementsSheet) at.sheet().orElseThrow())
+                .lines().lines().stream().anyMatch(line -> line.text().startsWith("CLOSED: [")));
+    at.press(at.button(messages.text("requires.do")));
+    HeadlessFx.waitUntil("refused", () -> !refusals().isEmpty());
+    awaitIdle();
+    assertEquals(a, read("a.org"));
+    assertTrue(refusals().getFirst().contains(messages.text("write.blocked.closed")));
+  }
+
+  private boolean hasLines() {
+    return !((RequirementsSheet) at.sheet().orElseThrow()).lines().lines().isEmpty();
   }
 
   @Test

@@ -721,8 +721,10 @@ final class EntryActions {
 
   // --- What the window says --------------------------------------------------
 
-  /** Has the refusals in sight follow their entries. */
+  /** Has the refusals in sight follow their entries, and an open sheet what it would write. */
   void follow(SessionState now) {
+    state = now;
+    requirements.follow(now);
     refusals.follow(now);
   }
 

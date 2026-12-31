@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 import static orgami.app.shell.EntryWindow.oracle;
@@ -37,9 +38,12 @@ import orgami.app.controls.RequirementsSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.Banner;
+import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.PreferencePath;
+import orgami.engine.preferences.PreferencesChange;
 import orgami.orgcore.edit.LineDiff;
 import orgami.store.WritePolicy;
 
@@ -276,6 +280,83 @@ class RequirementsTest {
     accept();
     String expected = String.join("\n", shown) + "\n* TODO B\n";
     window.awaitFile(expected);
+  }
+
+  /** Changes the preferences as their window does, and waits for the state that has them. */
+  private void prefer(String table, String key, Object value) {
+    var before = fx(() -> window.session.stateProperty().get().preferences());
+    HeadlessFx.run(() ->
+        window.session.edit(
+            window.session.documentProperty().get().orElseThrow(),
+            List.of(new PreferencesChange.Set(PreferencePath.of(table).key(key), value)),
+            _ -> {}));
+    TestWorkspace.await(
+        window.session,
+        state -> state.phase() instanceof Ready && !state.preferences().equals(before));
+    HeadlessFx.awaitLayout(window.scene);
+  }
+
+  /** What is written is what was last shown, whatever the preferences were at first. */
+  @ParameterizedTest
+  @ValueSource(strings = {"done", "done_with_time"})
+  void theLinesFollowThePreferencesThatChangeThem(String key) {
+    boolean logged = key.equals("done_with_time");
+    open(TASK, wanted("DONE", "Effort") + EFFORT + (logged ? "[log]\ndone = \"time\"\n" : ""));
+    window.select("A");
+    window.run(CommandId.MARK_DONE);
+    RequirementsSheet sheet = awaitSheet();
+    window.write("Effort", "1h");
+    HeadlessFx.waitUntil("lines", () -> added(sheet).size() == (logged ? 5 : 4));
+    List<String> old = added(sheet);
+    prefer("log", key, logged ? (Object) false : "time");
+    HeadlessFx.waitUntil("other lines", () -> !added(sheet).equals(old));
+    List<String> shown = added(sheet);
+    assertTrue(shown.get(1).startsWith("CLOSED: ["), "the record");
+    accept();
+    window.awaitFile(String.join("\n", shown) + "\n* TODO B\n");
+    assertEquals(List.of(), fx(() -> window.window.banners().banners()));
+  }
+
+  /** A question that the new preferences bring is announced, and asked. */
+  @Test
+  void aNoteThatThePreferencesWantFromNowOnIsAskedFor() {
+    open(TASK, wanted("DONE", "Effort") + EFFORT);
+    window.select("A");
+    window.run(CommandId.MARK_DONE);
+    RequirementsSheet sheet = awaitSheet();
+    window.write("Effort", "1h");
+    HeadlessFx.waitUntil("lines", () -> added(sheet).size() == 4);
+    assertFalse(window.says(messages.text("requires.later")));
+    prefer("log", "done", "note");
+    HeadlessFx.waitUntil("later", () -> window.says(messages.text("requires.later")));
+    accept();
+    note("Fine.");
+    HeadlessFx.waitUntil("written", () -> files.read(window.file).contains("Fine."));
+    assertEquals(List.of(), fx(() -> window.window.banners().banners()));
+  }
+
+  @Test
+  void aKeyThatChangesNothingInAFileLeavesTheSheetAlone() {
+    open(TASK, wanted("DONE", "Effort") + EFFORT);
+    window.select("A");
+    window.run(CommandId.MARK_DONE);
+    RequirementsSheet sheet = awaitSheet();
+    window.write("Effort", "1h");
+    HeadlessFx.waitUntil("lines", () -> added(sheet).size() == 4);
+    Node row = fx(() -> sheet.lines().getChildren().getFirst());
+    Node focused = fx(() -> window.scene.getFocusOwner());
+    prefer("dates", "relative", false);
+    // Whatever was rehearsed for it has ended once another rehearsal has.
+    AtomicReference<Runnable> release = new AtomicReference<>();
+    window.session.writer().alone(release::set);
+    HeadlessFx.waitUntil("its turn", () -> release.get() != null);
+    release.get().run();
+    HeadlessFx.awaitLayout(window.scene);
+    assertSame(row, fx(() -> sheet.lines().getChildren().getFirst()));
+    assertSame(focused, fx(() -> window.scene.getFocusOwner()));
+    accept();
+    window.awaitFile(TASK_DONE);
+    assertEquals(List.of(), fx(() -> window.window.banners().banners()));
   }
 
   /**

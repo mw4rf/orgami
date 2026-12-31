@@ -491,20 +491,25 @@ public final class Writer {
    * <p>It is no change on its way: it does not wait for {@link #alone}, and neither that nor an
    * undo waits for it. The lines are those for the file as it is at that moment.
    *
-   * @param done called once, also with whether the change asks something
+   * @param done called once
    */
-  public void rehearse(Change change, BiConsumer<Outcome, Boolean> done) {
+  public void rehearse(Change change, Consumer<Change.Rehearsal> done) {
     Path file = change.entry().path();
+    Consumer<Outcome> refused =
+        why ->
+            Platform.runLater(
+                () -> done.accept(new Change.Rehearsal(why, false, Optional.empty())));
     host.post(() -> {
       Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
       if (blocked.isPresent()) {
-        Platform.runLater(() -> done.accept(new Blocked(file, blocked.get()), false));
+        refused.accept(new Blocked(file, blocked.get()));
         return;
       }
+      Target origin = target.get();
       WriteRequest request;
       boolean asks;
       try {
-        OperationRequests requests = target.get().requests();
+        OperationRequests requests = origin.requests();
         Set<Question> questions = EnumSet.noneOf(Question.class);
         Operation operation = assumed(requests, change, questions);
         asks = !questions.isEmpty();
@@ -512,17 +517,20 @@ public final class Writer {
             requests.onEntry(
                 operation, file, change.entry().reference(Change.changesIdentifier(operation)));
       } catch (RuntimeException e) {
-        Outcome defect = defect(file, e);
-        Platform.runLater(() -> done.accept(defect, false));
+        refused.accept(defect(file, e));
         return;
       }
       whenOpen(
           open ->
               open.dryRun(request)
                   .thenAccept(preview ->
-                      Platform.runLater(
-                          () -> done.accept(new Rehearsed(request.name(), file, preview), asks))),
-          () -> Platform.runLater(() -> done.accept(new Blocked(file, Obstacle.CLOSED), false)));
+                      Platform.runLater(() ->
+                          done.accept(
+                              new Change.Rehearsal(
+                                  new Rehearsed(request.name(), file, preview),
+                                  asks,
+                                  Optional.of(new Change.Basis(origin)))))),
+          () -> refused.accept(new Blocked(file, Obstacle.CLOSED)));
     });
   }
 
@@ -1619,7 +1627,14 @@ public final class Writer {
                       List.of(),
                       left(steps, new Blocked(steps.getFirst().entry().path(), why)),
                       false));
-      Optional<Obstacle> blocked = target.isEmpty() ? Optional.of(Obstacle.CLOSED) : obstacle;
+      boolean outdated =
+          target
+              .filter(now ->
+                  steps.stream()
+                      .flatMap(step -> step.basis().stream())
+                      .allMatch(shown -> shown.isFrom(now)))
+              .isEmpty();
+      Optional<Obstacle> blocked = outdated ? Optional.of(Obstacle.CLOSED) : obstacle;
       if (blocked.isPresent()) {
         refused.accept(blocked.get());
         return;
@@ -2282,15 +2297,15 @@ public final class Writer {
   }
 
   /** Why a change cannot go on: the user may have taken long to answer a question. */
-  private Optional<Obstacle> blocking(Asked asked) {
-    return target.filter(now -> now == asked.target).isEmpty()
+  private Optional<Obstacle> blocking(Asked asked, Change change) {
+    return target.filter(now -> now == asked.target && !change.isOutdated(now)).isEmpty()
         ? Optional.of(Obstacle.CLOSED)
         : obstacle;
   }
 
   /** Ends a change that cannot go on. */
   private boolean isBlocked(Asked asked, Change change) {
-    Optional<Obstacle> blocked = blocking(asked);
+    Optional<Obstacle> blocked = blocking(asked, change);
     blocked.ifPresent(reason -> finish(asked, change, new Blocked(change.entry().path(), reason)));
     return blocked.isPresent();
   }
@@ -2298,7 +2313,7 @@ public final class Writer {
   private void send(
       Asked asked, Change change, Operation operation, Optional<Typed> typed, boolean overriding) {
     Path file = change.entry().path();
-    Optional<Obstacle> blocked = blocking(asked);
+    Optional<Obstacle> blocked = blocking(asked, change);
     if (blocked.isPresent()) {
       end(asked, change, typed, new Blocked(file, blocked.get()));
       return;
