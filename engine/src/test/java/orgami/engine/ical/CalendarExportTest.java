@@ -119,6 +119,7 @@ class CalendarExportTest {
         p.notifications(),
         p.menuBar(),
         p.git(),
+        p.history(),
         Files.preferences(ALL).ical(),
         p.report(),
         p.calendar(),

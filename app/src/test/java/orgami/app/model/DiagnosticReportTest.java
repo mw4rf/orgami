@@ -170,7 +170,9 @@ class DiagnosticReportTest {
         List.of("tags", "git", "emacs"),
         changed.stream().map(SettingsSummary.Section::name).toList());
     assertEquals(
-        "tags=2 groups=0 inherit=true enabled=true repository=SET pull=true push=true"
+        "tags=2 groups=0 inherit=true enabled=true repository=SET"
+            + " executable=DEFAULT environment=SHELL commit=AUTO commit_idle_minutes=5 sync=AUTO"
+            + " fetch_minutes=15 quit_seconds=8 pull=true push=true"
             + " commit_message=DEFAULT lock_files=REFUSE",
         String.join(
             " ",

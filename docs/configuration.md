@@ -514,7 +514,7 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `links.mentions_shown` | whole number from 1 to 200, `20` | How many of these places are listed at most |
 | `links.shown` | whole number from 1 to 500, `50` | How many links to a note, or to those of a day, are listed at most |
 
-## Reminders, git and export: `reminder`, `notifications`, `menu_bar`, `git`, `ical`, `report`
+## Reminders, git and export: `reminder`, `notifications`, `menu_bar`, `git`, `history`, `ical`, `report`
 
 | Key | Type and default | Effect |
 |---|---|---|
@@ -534,11 +534,22 @@ have `{xxxx}` too. In a date tree, the note of a week is a heading such as `2026
 | `menu_bar.items` | whole number from 1 to 40, `15` | How many entries the menu names at most. A last line says how many others there are |
 | `menu_bar.title_length` | whole number from 20 to 200, `60` | How many characters of a title the menu shows |
 | `menu_bar.view` | name of a view, `""` | The menu has the entries of this view in place of those of today, whatever `menu_bar.show` says. Empty: today. So is a name that no view has, with a warning |
-| `git.enabled` | true or false, `false` | Add the commands Sync and Show Sync Log |
+| `git.enabled` | true or false, `false` | Add the commands Sync and Show Sync Log. The other keys of `git` count only with it |
 | `git.repository` | whole path, `"~/org"` | The top folder of the repository |
+| `git.executable` | whole path or empty, `""` | The git to use, such as `"/opt/homebrew/bin/git"`. Empty: the first one of the search path |
+| `git.environment` | `"shell"` or `"inherit"`, `"shell"` | Where git gets its search path and the agent of ssh from. `"shell"`: your login shell, as in a terminal. `"inherit"`: what orgami was started with. On Windows, both are the same |
+| `git.commit` | `"auto"` or `"manual"`, `"auto"` | When a version is made of the files that changed. `"auto"`: by itself, once they are quiet and when you quit. `"manual"`: by a command only |
+| `git.commit_idle_minutes` | whole number from 1 to 120, `5` | How many minutes the files are quiet before a version is made by itself |
+| `git.sync` | `"auto"` or `"manual"`, `"auto"` | When versions are received and sent. `"auto"`: at the start, from time to time and after each version. `"manual"`: by Sync only |
+| `git.fetch_minutes` | 0 or a whole number from 5 to 1440, `15` | How many minutes there are between two looks at the remote. `0`: only at the start and after a version |
+| `git.quit_seconds` | whole number from 0 to 60, `8` | How many seconds quitting waits for the last version to be sent. What was not sent leaves the next time |
 | `git.pull` | true or false, `true` | A synchronisation begins with `git pull`. Without it, a push is refused as long as the remote has commits that you do not have |
 | `git.push` | true or false, `true` | It ends with `git push`. Without it, the commits stay on this computer |
-| `git.commit_message` | text, `"update"` | The message of the commits. It can have `{yyyy}`, `{MM}`, `{dd}`, `{HH}` and `{mm}` for the date and the time, `{count}` for the number of files and `{host}` for the name of this computer. `{{` and `}}` are braces |
+| `git.commit_message` | text, `"{summary}"` | The message of the commits. It can have `{summary}` for what changed, in numbers and never with a title, `{yyyy}`, `{MM}`, `{dd}`, `{HH}` and `{mm}` for the date and the time, `{count}` for the number of files and `{host}` for the name of this computer. `{{` and `}}` are braces |
+| `history.backups` | true or false, `true` | The copies that orgami keeps before each change are among the versions of a note |
+| `history.compare` | `"previous"` or `"now"`, `"previous"` | What a version is compared with to mark what changed: the version before it, or the note as it is now |
+| `history.entry_versions` | whole number from 50 to 5000, `500` | How many versions of its file the history of an entry looks through at a time |
+| `history.search_results` | whole number from 20 to 2000, `200` | After how many results a search in the old versions stops |
 | `ical.enabled` | true or false, `false` | Add the command Export Calendar |
 | `ical.output` | whole path, `"~/org/orgami.ics"` | The file that is written. It cannot be an Org file |
 | `ical.include` | query, `"sched:any or dead:any"` | The entries that are exported |

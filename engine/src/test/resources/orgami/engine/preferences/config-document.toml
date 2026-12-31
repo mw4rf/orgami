@@ -205,7 +205,20 @@ all_day_at = "09:00"                # time of day for date-only entries
 [git]                               # manual "Sync" command (DEC-036)
 enabled = false
 repository = "~/org"
-commit_message = "update"
+commit_message = "{summary}"
+executable = ""                     # "" = the git of the search path; else a whole path
+environment = "shell"               # "shell" | "inherit"
+commit = "auto"                     # "auto" | "manual"
+commit_idle_minutes = 5             # 1-120
+sync = "auto"                       # "auto" | "manual"
+fetch_minutes = 15                  # 0 | 5-1440
+quit_seconds = 8                    # 0-60
+
+[history]
+backups = true
+compare = "previous"                # "previous" | "now"
+entry_versions = 500                # 50-5000
+search_results = 200                # 20-2000
 
 [ical]                              # export to orgami's own file
 enabled = false
