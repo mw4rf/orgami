@@ -408,6 +408,16 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   shown with the place of the backup. Listing and comparing write nothing.
   The name of a backup has the fingerprint of its content; a backup that no longer holds
   it is refused, never restored.
+- **The three gestures of the past (M15-T15).** While a version of the past is shown the
+  note is read only, and every command that may write is refused (`CommandId.mayWrite`,
+  a list without a default: a new command has to say it). Three commands are the
+  exception and exist for that alone (`CommandId.isFromThePast`): Restore This Version…
+  and Restore This Entry go through the gate as below; Take Back This Passage is typed
+  text, put into today's text as one step of the editor and saved as the editor saves,
+  and only where the lines around its place are unchanged. Mark This Version (M15-T20)
+  writes no Org file: it commits. The choice between two machines (M15-T22) writes
+  nothing itself: `Session.resolveConflict` alone merges, after the two sides were
+  compared again and found to be those that the sheet showed.
 - **Restoring from a version of git** (DEC-050, M15-T07) follows the same rules as
   restoring a backup: `restore-version` (the whole file), `restore-entry` (one entry: a
   splice) and `restore-file` (a deleted note, made again as a new file is made) pass the

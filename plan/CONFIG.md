@@ -1411,6 +1411,27 @@ linked = ["links", "dates", "mentions"]   # "changes" adds Changed that day (M15
 - The history is read whenever `git.enabled` is set and the folder is in a repository;
   without a repository the bar of a note lists the backups of the vault alone.
 
+As built (M15-T21, T16, T20):
+
+- `git.executable` and `git.environment` hold for every run of git: Sync, what runs by
+  itself, Check the Connection, Make a Repository Here and the reading of versions. The
+  login shell is asked once, and again only when one of the two keys changes. The
+  reading of a history asks it too, so with `environment = "shell"` the first history
+  read starts the shell even where `git.enabled` is false.
+- `commit` and `sync` are `"auto"` unless the file says otherwise: who already had
+  `git.enabled = true` gets versions and exchanges made by themselves with this
+  release. `CHANGELOG.md` says it first.
+- A run that no user asked for (the checks of a start, the training) starts neither git
+  nor the shell, whatever the preferences say: git is then as with `enabled = false`.
+- `quit_seconds` bounds the send at quit; the end of the application itself may wait up
+  to 75 s for what git has begun.
+- A subject that `commit_message` could have become is not a name, nor is the subject
+  that git gives to a merge. A version marked in orgami says so in its commit and stands
+  in the bar of every note; a commit made by hand is named in the notes that it touched
+  and in Go to Named Version… (M15-T20b).
+- `state.toml` keeps whether the age of the text is shown (`[last] text_age`), and what
+  another machine brought (`[changes]`), as identifiers of commits only.
+
 ## 18. The menus in the window (OFF-03, DEC-051)
 
 ```toml

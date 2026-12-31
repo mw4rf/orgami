@@ -1518,6 +1518,24 @@ layout and above the editor of the other layouts:
 - A question of ssh (a passphrase, a host seen for the first time) is asked in a sheet
   of orgami; nothing typed there is kept.
 
+As built (M15-T13 to T22):
+
+- The bar shows "Restore…" for lack of width; the whole name is its tooltip. A passage
+  is taken back only where the lines around its place are unchanged, else it is offered
+  to copy. The context menu of the text has the commands of the past first and Show
+  History of the Entry last.
+- The history of an entry takes the place of the form of the inspector, newest first,
+  one line for all that a commit did; properties, the log and the level alone make no
+  line. "Look Further Back" goes on.
+- The choice: side by side at 1000 px, one above the other at 760; keys M, T, B, K, D;
+  "for All" where a note has several; a deletion against a change is Keep or Delete; no
+  default button, Escape is Later.
+- The log of Sync has no line for a look that found nothing: its head says when git
+  last looked.
+- A deleted note of the page Changes offers Deleted Notes… with that note selected.
+- Mark This Version…: one line of at most 72 characters; a named version has a lozenge
+  and its words beside it.
+
 States to design explicitly: a note without versions; a folder without a repository; a
 version that cannot be read as text; the list of versions still loading; no network; an
 old git; a restore refused; the past shown while the file changes on disk.

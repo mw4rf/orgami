@@ -1275,10 +1275,30 @@ As built (lead, while M15 was implemented; `M15.md` has the detail in its table)
   in a sheet that says the words are ssh's, the answer goes to ssh and is kept nowhere,
   and the time of the answer counts in git's limit.
 - **A restored file has no Undo** (rule 7): `restore-file` of a deleted note is a
-  creation, and the version of a whole file comes back byte for byte with its backup;
-  an entry and a passage are steps that Undo takes back.
+  creation and has none; a whole version and an entry are one step each, which Undo and
+  Redo take back and forth, by the keys in the text too; a passage is typed text.
 - **Letters in the search of the past** are those of the search page; with accents
   ignored a long history can pass the limit of ten seconds, and the search says so.
+- **By themselves, by default** (rules 1 to 3, the owner's choice): `git.commit` and
+  `git.sync` are `"auto"` unless the preferences say otherwise, so a user of an earlier
+  release who had `git.enabled = true` gets automatic versions and exchanges with this
+  one; the release note says it first. A commit made by itself holds no write; a merge
+  holds them until the files are read again; the Sync that the user asks holds them from
+  start to end.
+- **A run that no user asked for starts no git**: the checks of a start and the training
+  open a demonstration whose preferences turn git on; there git is as if turned off, and
+  the login shell is not asked.
+- **The end may wait**: the last commit and its send are bounded by `git.quit_seconds`,
+  and the application ends at the latest 75 s after it was asked to.
+- **The choice compares again before it merges**: while a conflict waits nothing is
+  received, so Merge first looks at both sides again and merges only what was shown;
+  the sheet does not use the network when it merely opens.
+- **A named version**: only one marked in orgami (a trailer of its commit) stands in the
+  bar of every note; a commit made by hand is named where it touched the note. Otherwise
+  a repository kept by hand would put every commit in every bar.
+- **One meaning of "the last exchange"**: the commit that this machine had before the
+  other's came in, kept in `state.toml`; the common commit with the upstream when none
+  was kept.
 
 ## DEC-051 — The menus can be in the window on macOS, as a bar or behind a button
 
