@@ -445,7 +445,7 @@ class JournalColumnTest {
     files.write("more.org", "* TODO Post the letter\nSCHEDULED: <2027-02-01 Mon>\n");
     session.refresh();
     HeadlessFx.waitUntil("read again", () -> titles().contains("Post the letter"));
-    assertSame(head("Late"), fx(() -> action.getParent().getParent()));
+    assertSame(head("Late"), fx(() -> action.getParent().getParent().getParent()));
     HeadlessFx.run(() -> page().setPartAction(NamedPart.LATE, null));
     assertEquals(null, fx(action::getParent));
   }

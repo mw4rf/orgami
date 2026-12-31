@@ -44,6 +44,7 @@ class CommandsTest {
           CommandId.REMOVE_SCHEDULED,
           CommandId.REMOVE_DEADLINE,
           CommandId.MOVE_OVERDUE_TO_TODAY,
+          CommandId.CARRY_OVER_OPEN_TASKS,
           CommandId.RENAME_TAG,
           CommandId.MERGE_TAG,
           CommandId.REMOVE_TAG,

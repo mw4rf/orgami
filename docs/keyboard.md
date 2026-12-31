@@ -64,6 +64,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Remove Scheduled Date | none | `remove-scheduled` |
 | Remove Deadline | none | `remove-deadline` |
 | Move Overdue to Today… | none | `move-overdue-to-today` |
+| Carry Over Open Tasks… | none | `carry-over-open-tasks` |
 | Change State… | none | `set-state` |
 | Change Priority… | none | `set-priority` |
 | Edit Tags… | `Cmd-Shift-T` | `tags` |

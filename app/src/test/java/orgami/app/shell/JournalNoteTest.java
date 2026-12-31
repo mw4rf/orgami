@@ -704,13 +704,18 @@ class JournalNoteTest {
   void theMenuIsThatOfTheNote() {
     open("", "");
     MenuButton menu = (MenuButton) scene.lookup(".journal-note-menu");
+    HeadlessFx.run(menu::show);
+    HeadlessFx.awaitLayout(scene);
     assertEquals(
         List.of(
             messages.text("journal.menu.wiki"),
             messages.text("journal.menu.source"),
-            fx(() -> window.commands().get(CommandId.REVEAL_FILE).title())),
+            fx(() -> window.commands().get(CommandId.REVEAL_FILE).title()),
+            fx(() -> window.commands().get(CommandId.CARRY_OVER_OPEN_TASKS).title())
+                + "\nThe notes of the 30 days before today have no open task without a date"),
         fx(() -> menu.getItems().stream().map(MenuItem::getText).toList()));
-    assertTrue(fx(() -> menu.getItems().stream().noneMatch(MenuItem::isDisable)));
+    HeadlessFx.run(menu::hide);
+    assertTrue(fx(() -> menu.getItems().stream().limit(3).noneMatch(MenuItem::isDisable)));
     HeadlessFx.run(() -> menu.getItems().get(1).fire());
     HeadlessFx.waitUntil("source", () -> workbench.notes().isOpen());
     HeadlessFx.waitUntil("text", () -> workbench.notes().editor().text().equals(NOTE));
@@ -731,7 +736,9 @@ class JournalNoteTest {
     awaitPage();
     goToDraft(1);
     MenuButton menu = (MenuButton) scene.lookup(".journal-note-menu");
-    assertTrue(fx(() -> menu.getItems().stream().allMatch(MenuItem::isDisable)));
+    assertTrue(
+        fx(() ->
+            menu.getItems().stream().filter(MenuItem::isVisible).allMatch(MenuItem::isDisable)));
   }
 
   // --- The keyboard --------------------------------------------------------------------
