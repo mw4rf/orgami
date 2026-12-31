@@ -607,49 +607,30 @@ public final class FoundPage {
   }
 
   private Region keys() {
-    count.getStyleClass().add("found-count");
-    count.setMinWidth(0);
-    count.setMaxWidth(Double.MAX_VALUE);
-    HBox.setHgrow(count, Priority.ALWAYS);
-    HBox line = new HBox();
-    line.getStyleClass().add("found-keys");
-    line.getChildren()
-        .addAll(
-            cap(Icon.UP, "search.page.key.up"),
-            cap(Icon.DOWN, "search.page.key.down"),
-            word(new Label(messages.text("search.page.key.browse"))),
-            cap("search.page.key.enter"),
-            word(new Label(messages.text("search.page.key.open"))),
-            cap("search.page.key.tab"),
-            word(new Label(messages.text("search.page.key.preview"))),
-            cap("search.page.key.escape"),
-            word(escape),
-            count);
     showEscape();
-    return line;
+    return new KeysLine(
+        List.of(
+            new KeysLine.Key(
+                List.of(cap(Icon.UP, "search.page.key.up"), cap(Icon.DOWN, "search.page.key.down")),
+                new Label(messages.text("search.page.key.browse"))),
+            new KeysLine.Key(
+                List.of(cap("search.page.key.enter")),
+                new Label(messages.text("search.page.key.open"))),
+            new KeysLine.Key(
+                List.of(cap("search.page.key.tab")),
+                new Label(messages.text("search.page.key.preview"))),
+            new KeysLine.Key(List.of(cap("search.page.key.escape")), escape)),
+        count);
   }
 
   private Label cap(Icon icon, String key) {
     Label cap = new Label("", icon.node());
     cap.setAccessibleText(messages.text(key));
-    return styled(cap);
-  }
-
-  private Label cap(String key) {
-    return styled(new Label(messages.text(key)));
-  }
-
-  private static Label styled(Label cap) {
-    cap.getStyleClass().add("found-key");
-    cap.setMinWidth(Region.USE_PREF_SIZE);
     return cap;
   }
 
-  private static Label word(Label label) {
-    label.getStyleClass().add("found-key-word");
-    // With large letters in a narrow window the words are cut, and the keys are not.
-    label.setMinWidth(0);
-    return label;
+  private Label cap(String key) {
+    return new Label(messages.text(key));
   }
 
   // --- The kinds, the view ---------------------------------------------------
