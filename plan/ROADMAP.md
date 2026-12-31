@@ -1,7 +1,7 @@
 # ROADMAP
 
-Fifteen milestones, executed in order (DEC-027); the last five were added after version
-1.0.0 (DEC-043, DEC-044, DEC-045, DEC-046, DEC-049). Each has its own file with tasks, acceptance
+Sixteen milestones, executed in order (DEC-027); the last six were added after version
+1.0.0 (DEC-043, DEC-044, DEC-045, DEC-046, DEC-049, DEC-050). Each has its own file with tasks, acceptance
 criteria, a demo scenario and exit criteria. The first four produce no window: they build
 the engine that makes the interface safe to write.
 
@@ -22,8 +22,9 @@ the engine that makes the interface safe to write.
 | M12 | The journal layout | A new default interface: the journal of a day, an agenda by lines, a month that opens a day, a wiki, a search page; palettes of colours | 15 |
 | M13 | Preferences | Every aspect a preference, each explained; the Preferences window with a search field, a tree of categories and titled sections | 16 |
 | M14 | The journal of a day | The Journal as a daily journal: the note of the day at the heart, the day in parts beside it, links to a day, carrying over, properties of a day, hours, the days in a row, pages for the week, the month and the year | 20 |
+| M15 | Versions | git as the memory of the notes: the bar of time in the page, changes marked in the note, restoring a version, an entry or a passage, the history of an entry, the changes of the folder, deleted notes, a search in the past; versions and exchanges by themselves, a rehearsed merge and a choice for each note | 24 |
 
-Total: 205 tasks.
+Total: 229 tasks.
 
 ## Dependencies between milestones
 
@@ -41,6 +42,9 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - M13 depends on M12: its keys reach every part of the window.
 - M14 depends on M13 (its keys are delivered as M13 delivers a key) and on M12 (the page
   written in place).
+- M15 depends on M7 (the runner of git), M3 (the vault), M12 (the page written in place)
+  and M13 (its keys); only M15-T19 needs M14. Its engine may be worked while M13 and M14
+  go on.
 - Packaging is exercised from M0 (spike) and at the end of every milestone from M5 on; M9
   finalises it.
 
@@ -58,6 +62,8 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - End of M13: every aspect is a preference, found by a search and explained.
 - End of M14: the Journal is a daily journal: a note for each day at the heart of the
   page, and everything that concerns the day beside it.
+- End of M15: the notes have a memory: every note can be read as it was and brought
+  back, and two machines stay in step by themselves.
 
 ## Gates between milestones
 

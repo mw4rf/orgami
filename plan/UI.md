@@ -1377,3 +1377,89 @@ place, a whole word comes before the beginning of a word. Enter opens the first 
 Escape empties the field, then closes the window. A table of what people type, in both
 languages, is held by `QueryWordsTest`. Known and left: "bandeau" finds the layout of that
 name before the banner of the reminders, since titles come first.
+
+## 15. Versions (DEC-050, M15)
+
+What git gives is shown in the words of the notes: version, change, restore. The words
+commit, branch, merge and diff are not in the interface, except on the page Git of the
+Preferences and under "Details" of a failure.
+
+### The bar of time
+
+Show History puts a thin bar above the text of the note, in the page of the journal
+layout and above the editor of the other layouts:
+
+```
++--------------------------------------------------------------+
+| <  o--o--o----o--o==(O)   12 Dec, 14:32 · this Mac   >  Now  |
+|    2 tasks done, 1 paragraph added        Restore...   ...   |
++--------------------------------------------------------------+
+| Project meeting                                              |
+|                                                              |
+| [x] Send the minutes                         TODO -> DONE    |
+| [ ] Book the room                    Deadline 12 -> 15 Dec   |
+|                                                              |
+| Text that this version added is tinted and underlined;       |
+| text that it removed stands where it was, struck through.    |
++--------------------------------------------------------------+
+```
+
+- A mark for each version, grouped by day; a named version has a larger mark and its
+  words. A version is a commit, a backup of orgami that is in no commit, or the file as
+  it is now.
+- Left and right go from version to version, Home and End to the ends, Escape and Now
+  back to today. A click on a mark goes there.
+- The second line says what changed in words and counts, and holds Restore… and a menu:
+  Show Changes, Compared with (the version before | now), Fold What Did Not Change, Mark
+  This Version…, Go to Named Version, Show Age of the Text.
+- In the past the note is read only and the bar says "As it was on …, read only".
+  Unsaved text of today is kept and comes back.
+
+### What changed, in the note
+
+- Added text: the tint of an addition and an underline. Removed text: where it stood,
+  struck through, as lines of display. A bar in the margin beside every changed line.
+- A changed entry says it at the end of its heading: "TODO → DONE", "Scheduled 12 → 15
+  Dec", "+tag", "−tag", "Priority A → B", "Moved from …", "New". A removed entry is one
+  struck line that opens.
+- Next Change and Previous Change. No mark is a colour alone.
+- In the present, Show Changes Since… marks the margin and the labels only.
+
+### Restoring
+
+- Restore This Version…: a sheet says in counts what will change; one step for Undo.
+- Restore This Entry, on a heading in the past: the entry takes the place of today's, or
+  comes back where it stood.
+- Take Back This Passage, on removed text: it goes into today's text at its place, as
+  typed text.
+- Deleted Notes… lists the notes that were deleted, shows each as it last was, and
+  restores it under its name.
+
+### An entry, a day, the folder
+
+- Show History of the Entry: made, state, dates, tags, moved, text, each with its date
+  and its machine; a line opens the note at that version.
+- Show Age of the Text: a short date in the margin at the first line of each stretch of
+  the same age.
+- The page Changes: a period, the notes that changed with their summary; after an
+  exchange, one notice ("3 notes changed on another machine") and a mark on those notes
+  until they are opened.
+- The search kind Past finds words in earlier versions.
+- In the Journal, under the note of a day: Changed that day (when
+  `ui.journal.linked` lists `"changes"`).
+
+### Exchanges
+
+- The status bar, item `sync`: up to date · n to send · n to receive · exchanging · no
+  network (since when) · needs your choice · on this machine only · git not ready.
+- Needs your choice opens a sheet: for each note, the entries that both machines changed,
+  mine and the other's side by side with their changes marked, and Mine, Theirs, Both;
+  what merged by itself is one line of counts. Nothing is written before Merge; Later
+  leaves everything as it is.
+- Check the Connection: lines that hold or say what to do, in plain words.
+- A question of ssh (a passphrase, a host seen for the first time) is asked in a sheet
+  of orgami; nothing typed there is kept.
+
+States to design explicitly: a note without versions; a folder without a repository; a
+version that cannot be read as text; the list of versions still loading; no network; an
+old git; a restore refused; the past shown while the file changes on disk.

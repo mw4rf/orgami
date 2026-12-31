@@ -107,8 +107,13 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   (`ReminderPlanner`, over `view.AgendaSource` and `ical.EntryIdentities`).
 - `notes`: finds notes and plans new ones and the note of a day (`Notes`, `NoteWriter`),
   without I/O.
+- `git` (M15): the runner of the system `git` (`GitProcess`, its environment, the closed
+  list of commands), the read-only `Repository` and the check of the connection.
+  `history` (M15): what is computed from versions, pure or over `git`: `Timeline`,
+  `NoteChanges`, `EntryHistory`, `TextAge`, `FolderChanges`, `PastSearch`, `EntryMerge`.
 - `sync`: Git runner (`GitSync`), one run at a time per repository, enclosed by
-  `SyncListener.began` and `ended`; it writes no file itself. `ical`: iCalendar export
+  `SyncListener.began` and `ended`; it writes no file itself. Since M15 also the rhythm
+  of automatic versions (`Rhythm`) and the words of a commit (`CommitSummary`). `ical`: iCalendar export
   (`CalendarExport`, pure; `CalendarFile` over `orgami.store.ExportFile`).
 - `diagnostics`: undeclared keywords, duplicate IDs, unknown tags, malformed timestamps,
   read-only reasons.
