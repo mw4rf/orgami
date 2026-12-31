@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import orgami.engine.operations.FeatureCases.FilesTranslation;
 import orgami.engine.operations.OperationCase.Step;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.text.SourceText;
@@ -33,8 +34,24 @@ final class DateSteps {
 
   private DateSteps() {}
 
-  /** {@code org-schedule} and {@code org-deadline}: a date, C-u, or C-u C-u. */
-  static Operation planned(PlanningKeyword which, Step step, OrgFile file, int entry) {
+  /** {@code org-schedule} and {@code org-deadline}, read with the preferences of the case. */
+  static FilesTranslation planned(PlanningKeyword which) {
+    return (step, files) ->
+        List.of(
+            FileChange.onEntry(
+                step.file(),
+                files.entry(),
+                planned(
+                    which,
+                    step,
+                    files.file(),
+                    files.entry(),
+                    files.preferences().dates().preferFuture())));
+  }
+
+  /** A date, C-u, or C-u C-u. */
+  private static Operation planned(
+      PlanningKeyword which, Step step, OrgFile file, int entry, boolean preferFuture) {
     Object prefix =
         step.prefix().orElseGet(() -> step.has(0) ? step.arguments().getFirst() : List.of());
     if (prefix.equals(List.of(4L))) {
@@ -50,7 +67,13 @@ final class DateSteps {
       throw new IllegalArgumentException("prefix " + prefix);
     }
     DateStamp stamp =
-        step.input().isPresent() ? typed(step.input().get(), old) : read(step.text(1));
+        step.input().isPresent()
+            ? typed(
+                old.isPresent()
+                    ? step.input().get()
+                    : withYear(step.input().get(), step.time().toLocalDate(), preferFuture),
+                old)
+            : read(step.text(1));
     return new SetDate(which, when(stamp), stamp.repeater(), stamp.delay(), step.note());
   }
 
@@ -76,6 +99,22 @@ final class DateSteps {
 
   static When when(DateStamp stamp) {
     return new When(stamp.date(), stamp.start(), stamp.end());
+  }
+
+  /**
+   * Gives a month and a day typed alone, such as {@code 2-10}, the year that the prompt gives them
+   * where there is no old date: that of today, or the next one if the day is past and {@code
+   * org-read-date-prefer-future} is set. Other keys stay as they are.
+   */
+  private static String withYear(String keys, LocalDate today, boolean preferFuture) {
+    Matcher typed = Pattern.compile("(\\d{1,2})-(\\d{1,2}) RET").matcher(keys);
+    if (!typed.matches()) {
+      return keys;
+    }
+    LocalDate day =
+        LocalDate.of(
+            today.getYear(), Integer.parseInt(typed.group(1)), Integer.parseInt(typed.group(2)));
+    return (preferFuture && day.isBefore(today) ? day.plusYears(1) : day) + " RET";
   }
 
   /**

@@ -111,6 +111,10 @@ public final class EventfulSession implements AutoCloseable {
         [[todo.sequence]]
         active = ["ZQXTODO"]
         done = ["ZQXDONE"]
+        [todo]
+        repeat_to_state = "ZQXTODO"
+        [log]
+        clock_into_drawer = "ZQXDRAWER"
         [tags]
         persistent = ["zqxtag"]
         [[property]]
@@ -123,6 +127,20 @@ public final class EventfulSession implements AutoCloseable {
           [[view.block]]
           title = "zqx block"
           query = "tag:zqxtag"
+        [[reminder]]
+        query = "tag:zqxabsent"
+        before = ["1d"]
+        [lists]
+        default_sort = ["Zqxproperty"]
+        [menu_bar]
+        view = "zqx view"
+        [calendar]
+        plan_query = "tag:zqxtag"
+        hidden_calendars = ["zqx calendar"]
+        [ui.fonts]
+        interface = "zqx interface"
+        monospace = "zqx monospace"
+        editor = "zqx editor"
         [search]
         group_by = "property:Zqxproperty"
         [capture]
@@ -139,6 +157,8 @@ public final class EventfulSession implements AutoCloseable {
         [ical]
         enabled = true
         output = "%s/zqxcalendar/zqx.ics"
+        scheduled_prefix = "zqx to do: "
+        deadline_prefix = "zqx due: "
         """
             .formatted(
                 TestWorkspace.escaped(files.root()),

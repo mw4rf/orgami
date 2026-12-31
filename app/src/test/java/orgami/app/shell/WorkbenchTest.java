@@ -774,6 +774,8 @@ class WorkbenchTest {
 
   // --- Preferences -----------------------------------------------------------
 
+  private static final String DAY_END = "agenda.day_end_hour";
+
   /** The keywords that the rows of the list show. */
   private Set<String> keywords() {
     return workbench.list().list().listProperty().get().items().stream()
@@ -828,8 +830,8 @@ class WorkbenchTest {
     HeadlessFx.waitUntil("closed", () -> !preferences.isShowing());
   }
 
-  /** Opens the window of the preferences on the pane of the agenda and returns its fields. */
-  private List<TextField> agendaFields() {
+  /** Opens the window of the preferences on the page of the hours of the calendar. */
+  private Stage showHours() {
     files.withDemo().withoutSpan();
     show(Language.ENGLISH, 700, 700);
     awaitReady();
@@ -837,15 +839,20 @@ class WorkbenchTest {
     Stage preferences = HeadlessFx.call(() -> preferencesStage().orElseThrow());
     HeadlessFx.awaitLayout(HeadlessFx.call(preferences::getScene));
     HeadlessFx.waitUntil("focused", preferences::isFocused);
-    return HeadlessFx.call(() -> {
-      Scene shown = preferences.getScene();
-      PreferencePages.show(shown, "calendar/display");
-      // The other fields are hidden until a value of their own is chosen.
-      return all(shown.lookup(".preference-page"))
-          .filter(node -> node instanceof TextField && node.isVisible())
-          .map(TextField.class::cast)
-          .toList();
-    });
+    HeadlessFx.run(() -> PreferencePages.show(preferences.getScene(), "calendar/display"));
+    return preferences;
+  }
+
+  /** Returns the field of a key on the page in sight, which has the title of the key. */
+  private static TextField field(Stage preferences, String key) {
+    String title = Messages.load(Language.ENGLISH).text("preferences.field." + key);
+    return HeadlessFx.call(() ->
+        all(preferences.getScene().lookup(".preference-page"))
+            .filter(
+                node -> node instanceof TextField field && title.equals(field.getAccessibleText()))
+            .map(TextField.class::cast)
+            .findFirst()
+            .orElseThrow());
   }
 
   private static void type(TextField field, String text) {
@@ -871,10 +878,11 @@ class WorkbenchTest {
 
   @Test
   void whatIsTypedInThePreferencesIsWrittenBeforeTheEnd() {
-    List<TextField> fields = agendaFields();
+    Stage preferences = showHours();
     String before = files.read(files.preferencesFile());
-    assertEquals("20", HeadlessFx.call(fields.get(1)::getText));
-    type(fields.get(1), "21");
+    TextField end = field(preferences, DAY_END);
+    assertEquals("20", HeadlessFx.call(end::getText));
+    type(end, "21");
     assertEquals(before, files.read(files.preferencesFile()));
 
     quit();
@@ -885,11 +893,11 @@ class WorkbenchTest {
 
   @Test
   void whatTheFileRefusesIsDroppedAtTheEndAndNothingElse() {
-    List<TextField> fields = agendaFields();
+    Stage preferences = showHours();
     String before = files.read(files.preferencesFile());
-    type(fields.get(1), "29");
+    type(field(preferences, DAY_END), "29");
     // It waits for a value that makes it valid; the second attempt writes the other one alone.
-    type(fields.get(2), "45");
+    type(field(preferences, "agenda.default_event_minutes"), "45");
 
     quit();
     assertEquals(
@@ -899,9 +907,9 @@ class WorkbenchTest {
 
   @Test
   void aTextThatTheFileRefusesLeavesItAsItWas() {
-    List<TextField> fields = agendaFields();
+    Stage preferences = showHours();
     String before = files.read(files.preferencesFile());
-    type(fields.get(1), "evening");
+    type(field(preferences, DAY_END), "evening");
     quit();
     assertEquals(before, files.read(files.preferencesFile()));
   }
@@ -909,10 +917,9 @@ class WorkbenchTest {
   /** Whichever of the two windows is closed, the one of the preferences stays until it is done. */
   @Test
   void whatIsTypedIsWrittenWhenAWindowIsClosed() {
-    List<TextField> fields = agendaFields();
+    Stage preferences = showHours();
     String before = files.read(files.preferencesFile());
-    Stage preferences = HeadlessFx.call(() -> preferencesStage().orElseThrow());
-    type(fields.get(1), "21");
+    type(field(preferences, DAY_END), "21");
     HeadlessFx.run(() -> {
       preferences.fireEvent(new WindowEvent(preferences, WindowEvent.WINDOW_CLOSE_REQUEST));
       assertTrue(preferences.isShowing());
@@ -923,13 +930,8 @@ class WorkbenchTest {
 
     HeadlessFx.typeShortcut(KeyCode.COMMA);
     HeadlessFx.waitUntil("focused", preferences::isFocused);
-    TextField again =
-        HeadlessFx.call(() ->
-            all(preferences.getScene().lookup(".preference-page"))
-                .filter(node -> node instanceof TextField field && field.getText().equals("21"))
-                .map(TextField.class::cast)
-                .findFirst()
-                .orElseThrow());
+    TextField again = field(preferences, DAY_END);
+    assertEquals("21", HeadlessFx.call(again::getText));
     type(again, "22");
     HeadlessFx.run(() -> {
       window.stage().hide();

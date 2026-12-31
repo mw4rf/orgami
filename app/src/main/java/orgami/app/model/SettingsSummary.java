@@ -57,7 +57,9 @@ public final class SettingsSummary {
                 "keywords",
                 given.todo().sequences().stream()
                     .mapToInt(sequence -> sequence.active().size() + sequence.done().size())
-                    .sum())),
+                    .sum()),
+            given(
+                "repeat_to_state", given.todo().repeatToState(), STANDARD.todo().repeatToState())),
         section(
             "checkboxes",
             given.checkboxes(),
@@ -87,6 +89,10 @@ public final class SettingsSummary {
             code("redeadline", given.log().redeadline()),
             code("repeat", given.log().repeat()),
             flag("states_order_reversed", given.log().statesOrderReversed()),
+            given(
+                "clock_into_drawer",
+                given.log().clockIntoDrawer(),
+                STANDARD.log().clockIntoDrawer()),
             code("refile", given.log().refile()),
             flag("clock_out_note", given.log().clockOutNote()),
             flag("done_with_time", given.log().doneWithTime()),
@@ -315,6 +321,12 @@ public final class SettingsSummary {
             given("include", given.ical().include(), STANDARD.ical().include()),
             flag("include_holidays", given.ical().includeHolidays()),
             count("dates", given.ical().dates()),
+            given(
+                "scheduled_prefix",
+                given.ical().scheduledPrefix(),
+                STANDARD.ical().scheduledPrefix()),
+            given(
+                "deadline_prefix", given.ical().deadlinePrefix(), STANDARD.ical().deadlinePrefix()),
             count("categories", given.ical().categories()),
             Fact.of("horizon_days", given.ical().horizonDays())),
         section(
@@ -369,6 +381,13 @@ public final class SettingsSummary {
             code("layout", given.ui().layout()),
             code("strip_side", given.ui().strip().side()),
             flag("strip_on_top", given.ui().strip().onTop()),
+            // What fonts the user has says something about them.
+            given("fonts_interface", given.ui().fonts().text(), STANDARD.ui().fonts().text()),
+            given(
+                "fonts_monospace",
+                given.ui().fonts().monospace(),
+                STANDARD.ui().fonts().monospace()),
+            given("fonts_editor", given.ui().fonts().editor(), STANDARD.ui().fonts().editor()),
             code("start_page", given.ui().startPage()),
             count("tabs", given.ui().tabs()),
             count("header_views", given.ui().headerViews()),
