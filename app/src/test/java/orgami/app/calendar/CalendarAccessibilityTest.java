@@ -61,6 +61,15 @@ class CalendarAccessibilityTest {
           return view;
         });
     look(
+        "month, a day open",
+        () -> {
+          MonthGridView view = new MonthGridView(messages);
+          view.show(SampleMonth.demo(YearMonth.from(SampleGrid.DEMO_TODAY), Language.ENGLISH));
+          view.goTo(SampleGrid.DEMO_TODAY);
+          view.openDay(SampleGrid.DEMO_TODAY, new SampleBand("Today"));
+          return view;
+        });
+    look(
         "timeline",
         () -> {
           TimelineView view = new TimelineView(messages);

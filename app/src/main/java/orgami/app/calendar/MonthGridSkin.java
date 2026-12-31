@@ -4,19 +4,26 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import javafx.animation.AnimationTimer;
 import javafx.collections.FXCollections;
 import javafx.event.Event;
+import javafx.geometry.Orientation;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.Node;
+import javafx.scene.TraversalDirection;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.SkinBase;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Rectangle;
 import orgami.app.calendar.DayArrangement.Place;
 import orgami.app.i18n.Messages;
 import orgami.app.write.TimeBlock;
@@ -27,10 +34,25 @@ import orgami.app.write.TimeBlock;
  *
  * <p>Texts change as soon as a model comes, so that the CSS pass of the same pulse styles them.
  * Only another size changes the number of lines during the layout.
+ *
+ * <p>The weeks are on a pane of their own, which moves up where they and the band of an open day
+ * are higher than the view. Without a band they always fit.
  */
 final class MonthGridSkin extends SkinBase<MonthGridView> {
   /** How far the pointer goes with an entry before it is a drag, in pixels. */
   private static final double DRAG_START = 4;
+
+  /** The part of the height of the weeks that a band takes at most. */
+  static final double BAND_SHARE = 0.45;
+
+  /** A week keeps this number of lines beside a band, if it has them without. */
+  private static final int LEAST_LINES = 2;
+
+  /** The height at the top and the bottom of the weeks where a drag scrolls. */
+  private static final double SCROLL_ZONE = 28;
+
+  /** The fastest that a drag scrolls, in pixels in a second. */
+  private static final double SCROLL_SPEED = 400;
 
   /** An entry under the pressed pointer, which is not dragged yet. */
   private record Press(GridItem item, LocalDate day, double x, double y) {}
@@ -41,6 +63,51 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   private final List<Label> weekNumbers = new ArrayList<>();
   private final List<MonthCell> cells = new ArrayList<>();
   private final ContextMenu menu = new ContextMenu();
+
+  /** The days, the numbers of the weeks, the band and what is moved. */
+  private final Pane weeks =
+      new Pane() {
+        /** The grid places them. */
+        @Override
+        protected void layoutChildren() {}
+      };
+
+  private final Rectangle clip = new Rectangle();
+  private final ScrollBar scrollBar = new ScrollBar();
+  private final MonthBand band;
+
+  /** The day whose band is shown. */
+  private Optional<LocalDate> opened = Optional.empty();
+
+  /** What the next layout brings in sight: the band with its week, or a day; -1 for none. */
+  private boolean bandWanted;
+
+  private int dayWanted = -1;
+
+  /** Whether the cursor moves because of the pointer, under which nothing may move away. */
+  private boolean pointing;
+
+  /**
+   * The day whose empty place the last single click was on. That click may open a day, and another
+   * place is then under the pointer when a second one follows.
+   */
+  private Optional<LocalDate> firstClick = Optional.empty();
+
+  /** Where the pointer is during a drag. */
+  private double pointerX;
+
+  private double pointerY;
+
+  /** When a drag last scrolled, in nanoseconds; 0 if it does not. */
+  private long scrolledAt;
+
+  private final AnimationTimer scroller =
+      new AnimationTimer() {
+        @Override
+        public void handle(long now) {
+          scrollAtTheEdge(now);
+        }
+      };
 
   /** What is moved, where it goes. */
   private final List<EntryChip> ghosts = new ArrayList<>();
@@ -54,7 +121,10 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   private EntryChip explained;
 
   private MonthGridModel model = MonthGridModel.EMPTY;
-  private MonthGeometry geometry = new MonthGeometry(0, 0, 1, 1);
+  private MonthGeometry geometry = new MonthGeometry(0, 0, 1, 1, -1, 0);
+
+  /** The height of the weeks that is in sight. */
+  private double viewHeight;
 
   /** Lines for entries in each cell, the one of "+N" included. */
   private int lines = 1;
@@ -66,6 +136,10 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     super(view);
     messages = view.messages();
     gestures = view.gestures();
+    band = new MonthBand(messages);
+    scrollBar.setOrientation(Orientation.VERTICAL);
+    scrollBar.setFocusTraversable(false);
+    scrollBar.setVisible(false);
     notice.setWrapText(true);
     notice.setVisible(false);
     for (int i = 0; i < 7; i++) {
@@ -77,16 +151,25 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     for (int i = 0; i < 7 * MonthGridModel.WEEKS; i++) {
       cells.add(new MonthCell(messages));
     }
-    getChildren().setAll(cells);
+    weeks.getChildren().setAll(cells);
+    weeks.getChildren().addAll(weekNumbers);
+    weeks.getChildren().add(band);
+    getChildren().setAll(weeks);
     getChildren().addAll(dayNames);
-    getChildren().addAll(weekNumbers);
-    getChildren().add(notice);
+    getChildren().addAll(scrollBar, notice);
 
     registerChangeListener(view.modelProperty(), _ -> modelChanged());
     registerChangeListener(view.selectionProperty(), _ -> cursorChanged());
     registerChangeListener(view.focusedProperty(), _ -> focusChanged());
+    registerChangeListener(view.openedDayProperty(), _ -> bandChanged());
+    registerChangeListener(view.bandProperty(), _ -> bandChanged());
+    registerChangeListener(scrollBar.valueProperty(), _ -> placeWeeks());
     registerChangeListener(gestures.noticeProperty(), _ -> gestureChanged());
     gestures.setOnChanged(this::gestureChanged);
+    view.addEventFilter(MouseEvent.MOUSE_PRESSED, this::followClick);
+    view.addEventFilter(MouseEvent.MOUSE_RELEASED, this::followClick);
+    view.addEventFilter(MouseEvent.MOUSE_CLICKED, this::followClick);
+    view.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
     view.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
     view.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
     view.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::menuRequested);
@@ -100,6 +183,9 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   @Override
   public void dispose() {
     press = null;
+    scroller.stop();
+    // The node is of the owner, who may give it to another skin.
+    band.show(null);
     gestures.cancel();
     gestures.sendAway();
     gestures.setOnChanged(() -> {});
@@ -136,6 +222,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     } else {
       count = 0;
     }
+    bandChanged();
     getSkinnable().requestLayout();
   }
 
@@ -160,15 +247,14 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     }
     gutter += 12;
     double heading = Math.round(dayNames.getFirst().getFont().getSize() * 2.2);
-    geometry =
-        new MonthGeometry(
-            x + gutter,
-            y + heading,
-            x + Math.max(gutter + 7, width),
-            y + Math.max(heading, height));
     double lineHeight = getSkinnable().laneHeight();
+    measure(x + gutter, y + heading, x, Math.max(gutter + 7, width), height - heading, lineHeight);
     // Some rows are a pixel lower than others: the lines fit in the lowest one.
     double cellHeight = Math.floor((geometry.bottom() - geometry.top()) / MonthGridModel.WEEKS);
+    if (opened.isPresent()) {
+      // The mark covers no entry.
+      cellHeight -= MonthBand.MARK;
+    }
     int room =
         (int) Math.max(1, Math.floor((cellHeight - cells.getFirst().numberHeight()) / lineHeight));
     if (room != lines) {
@@ -192,10 +278,193 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       cells.get(i).setLineHeight(lineHeight);
       cells
           .get(i)
-          .resizeRelocate(left, top, geometry.x(i % 7 + 1) - left, geometry.y(i / 7 + 1) - top);
+          .resizeRelocate(left, top, geometry.x(i % 7 + 1) - left, geometry.end(i / 7) - top);
     }
+    placeBand(x);
+    bringInSight();
+    placeWeeks();
     placeGhosts();
     placeNotice(x, y, width, height);
+  }
+
+  // --- The band of an open day -----------------------------------------------
+
+  /** Says where the weeks and the band are, and whether they are higher than the view. */
+  private void measure(
+      double left, double top, double x, double width, double height, double lineHeight) {
+    viewHeight = Math.max(0, height);
+    int week = opened.map(day -> model.indexOf(day) / 7).orElse(-1);
+    double rows = viewHeight;
+    double bandHeight = 0;
+    double barWidth = 0;
+    if (week >= 0) {
+      double least = cells.getFirst().numberHeight() + LEAST_LINES * lineHeight + MonthBand.MARK;
+      // Where the weeks are lower than that without a band, they stay as they are.
+      rows = Math.ceil(Math.min(viewHeight, MonthGridModel.WEEKS * least));
+      bandHeight = bandHeight(width);
+      if (rows + bandHeight > viewHeight) {
+        barWidth = scrollBar.prefWidth(-1);
+        bandHeight = bandHeight(width - barWidth);
+      } else {
+        rows = viewHeight - bandHeight;
+      }
+    }
+    if (bandHeight != geometry.band()) {
+      bandWanted |= week >= 0;
+    }
+    geometry = new MonthGeometry(left, top, x + width - barWidth, top + rows, week, bandHeight);
+    double overflow = Math.max(0, rows + bandHeight - viewHeight);
+    scrollBar.setMax(overflow);
+    scrollBar.setVisibleAmount(overflow * viewHeight / Math.max(1, rows + bandHeight));
+    scrollBar.setUnitIncrement(lineHeight);
+    scrollBar.setBlockIncrement(Math.max(lineHeight, viewHeight / 2));
+    scrollBar.setVisible(overflow > 0);
+    scrollBar.resizeRelocate(geometry.right(), top, barWidth, viewHeight);
+    scrollTo(scrollBar.getValue());
+  }
+
+  private double bandHeight(double width) {
+    return Math.min(Math.ceil(band.prefHeight(width)), Math.round(BAND_SHARE * viewHeight));
+  }
+
+  /** From the numbers of the weeks to the last day. Its last line is that of the week below. */
+  private void placeBand(double x) {
+    if (opened.isPresent()) {
+      int week = geometry.opened();
+      int column = model.indexOf(opened.get()) % 7;
+      band.pointTo((geometry.x(column) + 1 + geometry.x(column + 1)) / 2 - x);
+      band.resizeRelocate(
+          x,
+          geometry.end(week),
+          geometry.right() - x,
+          geometry.band() + (week < MonthGridModel.WEEKS - 1 ? 1 : 0));
+    }
+  }
+
+  private void bandChanged() {
+    MonthGridView view = getSkinnable();
+    Node content = view.bandProperty().get();
+    Optional<LocalDate> before = opened;
+    opened =
+        view.openedDayProperty().get().filter(day -> content != null && model.indexOf(day) >= 0);
+    Node next = opened.isPresent() ? content : null;
+    if (band.isFocusWithin() && band.content() != next) {
+      // Before the node goes: JavaFX would choose another one in the window.
+      takeKeyboard();
+      if (opened.isEmpty()) {
+        before.ifPresent(view::goTo);
+      }
+    }
+    boolean other = band.show(next);
+    for (MonthCell cell : cells) {
+      cell.markOpened(cell.day() != null && opened.filter(cell.day().date()::equals).isPresent());
+    }
+    opened.ifPresent(day -> band.describe(day, model.today()));
+    if (other || !opened.equals(before)) {
+      bandWanted = opened.isPresent();
+      view.requestLayout();
+    }
+  }
+
+  /** Goes from the band back to the grid, which shows its ring if what had the focus showed one. */
+  private void takeKeyboard() {
+    MonthGridView view = getSkinnable();
+    Node owner = view.getScene().getFocusOwner();
+    // The first thing before the band that takes the focus is the grid.
+    boolean visible = owner != null && owner.isFocusVisible();
+    if (!visible || !band.requestFocusTraversal(TraversalDirection.PREVIOUS) || !view.isFocused()) {
+      view.requestFocus();
+    }
+  }
+
+  private boolean isInBand(Event event) {
+    return ancestor(event, MonthBand.class) != null;
+  }
+
+  // --- Scrolling ---------------------------------------------------------------
+
+  private double scrolled() {
+    return Math.round(scrollBar.getValue());
+  }
+
+  private void scrollTo(double y) {
+    scrollBar.setValue(Math.clamp(y, 0, scrollBar.getMax()));
+  }
+
+  private void placeWeeks() {
+    double offset = scrolled();
+    boolean cut = scrollBar.isVisible();
+    clip.setX(0);
+    clip.setY(geometry.top() + offset);
+    clip.setWidth(geometry.right());
+    clip.setHeight(viewHeight);
+    weeks.setClip(cut ? clip : null);
+    weeks.resizeRelocate(
+        0, -offset, geometry.right(), geometry.end(MonthGridModel.WEEKS - 1) + geometry.band());
+  }
+
+  /** Goes no further than it must. The week comes before the end of its band. */
+  private void bringInSight() {
+    if (scrollBar.isVisible()) {
+      if (bandWanted) {
+        int week = geometry.opened();
+        bringInSight(geometry.y(week), geometry.end(week) + geometry.band());
+      } else if (dayWanted >= 0) {
+        bringInSight(geometry.y(dayWanted / 7), geometry.end(dayWanted / 7));
+      }
+    }
+    bandWanted = false;
+    dayWanted = -1;
+  }
+
+  private void bringInSight(double from, double to) {
+    double first = from - geometry.top();
+    double last = to - geometry.top() - viewHeight;
+    scrollTo(Math.min(first, Math.max(last, scrollBar.getValue())));
+  }
+
+  private void want(Optional<LocalDate> day) {
+    if (scrollBar.isVisible()) {
+      dayWanted = day.map(model::indexOf).orElse(-1);
+      getSkinnable().requestLayout();
+    }
+  }
+
+  private void scrolled(ScrollEvent event) {
+    if (event.getDeltaY() != 0 && scrollBar.isVisible()) {
+      scrollTo(scrollBar.getValue() - event.getDeltaY());
+      event.consume();
+    }
+  }
+
+  /** Returns how fast a drag scrolls, from -1 at the top to 1 at the bottom. */
+  private double scrollPace() {
+    double y = pointerY - geometry.top();
+    if (!scrollBar.isVisible()
+        || !gestures.isHolding()
+        || gestures.isHoldingWithKeys()
+        || y < 0
+        || y >= viewHeight) {
+      return 0;
+    }
+    double zone = Math.min(SCROLL_ZONE, viewHeight / 4);
+    return y < zone ? y / zone - 1 : y > viewHeight - zone ? 1 - (viewHeight - y) / zone : 0;
+  }
+
+  private void scrollAtTheEdge(long now) {
+    double pace = scrollPace();
+    if (pace == 0) {
+      scroller.stop();
+      scrolledAt = 0;
+      return;
+    }
+    double seconds = scrolledAt == 0 ? 0 : Math.min((now - scrolledAt) / 1e9, 0.05);
+    scrolledAt = now;
+    double before = scrollBar.getValue();
+    scrollTo(before + pace * SCROLL_SPEED * seconds);
+    if (scrollBar.getValue() != before) {
+      dragToPointer();
+    }
   }
 
   // --- What is moved ---------------------------------------------------------
@@ -227,8 +496,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
         chip.getStyleClass().add("chip-ghost");
         chip.setMouseTransparent(true);
         ghosts.add(chip);
-        // The notice is over it.
-        getChildren().add(getChildren().size() - 1, chip);
+        weeks.getChildren().add(chip);
       }
       EntryChip chip = ghosts.get(used++);
       chip.show(ghost.shown(), ghost.place(), false, false);
@@ -310,6 +578,9 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
 
   private void cursorChanged() {
     markCursor();
+    if (!pointing) {
+      want(cursor().day());
+    }
     getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.FOCUS_ITEM);
     getSkinnable().notifyAccessibleAttributeChanged(AccessibleAttribute.SELECTED_ITEMS);
   }
@@ -350,6 +621,15 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
   // --- Keyboard --------------------------------------------------------------
 
   private void keyPressed(KeyEvent event) {
+    if (isInBand(event)) {
+      // The other keys are of the band. What is in it had this one first.
+      if (event.getCode() == KeyCode.ESCAPE) {
+        takeKeyboard();
+        opened.ifPresent(getSkinnable()::goTo);
+        event.consume();
+      }
+      return;
+    }
     if (event.getCode() == KeyCode.ESCAPE) {
       boolean held = press != null || gestures.isHolding();
       press = null;
@@ -406,6 +686,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       return;
     }
     gestures.stepDays(step);
+    want(gestures.ghosts().stream().map(ghost -> ghost.slot().start().toLocalDate()).findFirst());
   }
 
   private boolean take(GridItem item, LocalDate day, boolean keys) {
@@ -475,6 +756,10 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       case ENTER -> {
         if (line >= 0) {
           open(cell().orElseThrow(), line);
+        } else if (view.opensDays()
+            && cursor().day().isPresent()
+            && !cursor().day().equals(opened)) {
+          view.askToOpen(cursor().day().get());
         } else if (cell().filter(cell -> cell.stops() > 0).isPresent()) {
           goToLine(0);
         } else {
@@ -482,10 +767,13 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
         }
       }
       case ESCAPE -> {
-        if (line < 0) {
+        if (line >= 0) {
+          goToLine(-1);
+        } else if (opened.isPresent()) {
+          view.askToClose();
+        } else {
           return false;
         }
-        goToLine(-1);
       }
       default -> {
         return false;
@@ -506,7 +794,37 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
 
   // --- Pointer ---------------------------------------------------------------
 
+  /**
+   * Keeps a double click for the day that its first click was on: the second one may be over
+   * another day, or over something in the band that it would change.
+   */
+  private void followClick(MouseEvent event) {
+    if (event.getClickCount() <= 1) {
+      if (event.getEventType() == MouseEvent.MOUSE_PRESSED) {
+        firstClick =
+            getSkinnable().opensDays() && event.getButton() == MouseButton.PRIMARY
+                ? emptyPlace(event)
+                : Optional.empty();
+      }
+    } else if (firstClick.isPresent() && !firstClick.equals(emptyPlace(event))) {
+      event.consume();
+      if (event.getEventType() == MouseEvent.MOUSE_CLICKED && event.getClickCount() == 2) {
+        getSkinnable().create(firstClick.get());
+      }
+    }
+  }
+
+  /** Returns the day of an event that is on no entry. */
+  private static Optional<LocalDate> emptyPlace(MouseEvent event) {
+    return ancestor(event, EntryChip.class) != null || ancestor(event, MoreMark.class) != null
+        ? Optional.empty()
+        : Optional.ofNullable(ancestor(event, MonthCell.class)).map(cell -> cell.day().date());
+  }
+
   private void pressed(MouseEvent event) {
+    if (isInBand(event)) {
+      return;
+    }
     getSkinnable().requestFocus();
     menu.hide();
     if (gestures.isHolding() && !gestures.isHoldingWithKeys()) {
@@ -523,6 +841,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
     }
     EntryChip chip = ancestor(event, EntryChip.class);
     MoreMark mark = ancestor(event, MoreMark.class);
+    pointing = true;
     getSkinnable()
         .moveTo(
             chip != null
@@ -530,6 +849,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
                 : mark != null
                     ? cell.cursorAt(cell.stops() - 1)
                     : GridCursor.on(cell.day().date()));
+    pointing = false;
     if (chip != null) {
       press = new Press(chip.item(), cell.day().date(), event.getX(), event.getY());
     }
@@ -543,9 +863,19 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       take(from.item(), from.day(), false);
     }
     if (gestures.isHolding() && !gestures.isHoldingWithKeys()) {
-      dayAt(event.getX(), event.getY())
-          .ifPresentOrElse(day -> gestures.drag(day, 0, false), gestures::dragHome);
+      pointerX = event.getX();
+      pointerY = event.getY();
+      dragToPointer();
+      if (scrollPace() != 0) {
+        scroller.start();
+      }
     }
+  }
+
+  /** Also after the weeks have moved under the pointer. */
+  private void dragToPointer() {
+    dayAt(pointerX, pointerY)
+        .ifPresentOrElse(day -> gestures.drag(day, 0, false), gestures::dragHome);
   }
 
   private void released(MouseEvent event) {
@@ -561,7 +891,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
    * What to do with an entry is chosen on its chip, which is selected first, or on the selected.
    */
   private void menuRequested(ContextMenuEvent event) {
-    if (gestures.isHolding()) {
+    if (gestures.isHolding() || isInBand(event)) {
       return;
     }
     if (!event.isKeyboardTrigger()) {
@@ -592,6 +922,17 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
         && event.getClickCount() == 2
         && ancestor(event, MonthCell.class) instanceof MonthCell cell) {
       getSkinnable().create(cell.day().date());
+    } else if (event.getClickCount() == 1) {
+      emptyPlace(event).ifPresent(this::chosen);
+    }
+  }
+
+  /** An open day that is chosen again is closed. */
+  private void chosen(LocalDate day) {
+    if (Optional.of(day).equals(opened)) {
+      getSkinnable().askToClose();
+    } else {
+      getSkinnable().askToOpen(day);
     }
   }
 
@@ -609,10 +950,9 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
         x >= geometry.left()
             && x < geometry.right()
             && y >= geometry.top()
-            && y < geometry.bottom();
-    return inside && !model.days().isEmpty()
-        ? Optional.of(model.days().get(geometry.dayAt(x, y)).date())
-        : Optional.empty();
+            && y < geometry.top() + viewHeight;
+    int day = inside && !model.days().isEmpty() ? geometry.dayAt(x, y + scrolled()) : -1;
+    return day < 0 ? Optional.empty() : Optional.of(model.days().get(day).date());
   }
 
   // --- What the user asks for ------------------------------------------------
@@ -665,6 +1005,7 @@ final class MonthGridSkin extends SkinBase<MonthGridView> {
       case FOCUS_ITEM -> node().orElse(null);
       case SELECTED_ITEMS -> FXCollections.observableArrayList(node().stream().toList());
       case MULTIPLE_SELECTION -> false;
+      case VERTICAL_SCROLLBAR -> scrollBar;
       default -> super.queryAccessibleAttribute(attribute, parameters);
     };
   }

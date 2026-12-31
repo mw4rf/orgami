@@ -7,14 +7,17 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.css.CssMetaData;
 import javafx.css.Styleable;
 import javafx.css.StyleableProperty;
 import javafx.css.StyleablePropertyFactory;
 import javafx.scene.AccessibleRole;
+import javafx.scene.Node;
 import javafx.scene.control.Control;
 import javafx.scene.control.Skin;
 import orgami.app.i18n.Messages;
@@ -42,6 +45,13 @@ import orgami.orgcore.timestamp.OrgDate;
  *
  * <p>With {@link #setOnCreate}, a double click on an empty place of a day asks for a new entry.
  *
+ * <p>A day can be open: {@link #openDay} puts a node of the owner in a band under its week, as wide
+ * as the grid, at the height that the node prefers and at most {@link MonthGridSkin#BAND_SHARE} of
+ * that of the weeks. The grid never opens a day by itself. With {@link #setOnOpenDay}, it says that
+ * the user clicks on an empty place of a day or types Enter on it; with {@link #setOnCloseDay},
+ * that the user clicks on the open day again or types Escape on a day. Enter on the open day goes
+ * to its entries, Tab goes into the band, and Escape there goes back to the day.
+ *
  * <p>The height of an entry comes from the stylesheet: {@code -og-lane-height}.
  */
 public final class MonthGridView extends Control {
@@ -60,6 +70,11 @@ public final class MonthGridView extends Control {
   private RowIntent.Handler handler = intent -> {};
   private Consumer<LocalDate> onOtherMonth = day -> {};
   private Consumer<When> onCreate = date -> {};
+  private final ObjectProperty<Optional<LocalDate>> openedDay =
+      new SimpleObjectProperty<>(this, "openedDay", Optional.empty());
+  private final ObjectProperty<Node> band = new SimpleObjectProperty<>(this, "band");
+  private Optional<Consumer<LocalDate>> onOpenDay = Optional.empty();
+  private Runnable onCloseDay = () -> {};
 
   /** A day of another month, whose model has been asked for. */
   private Optional<LocalDate> awaited = Optional.empty();
@@ -255,6 +270,54 @@ public final class MonthGridView extends Control {
 
   void create(LocalDate day) {
     onCreate.accept(When.day(OrgDate.of(day)));
+  }
+
+  /**
+   * The day under whose week the band is. It stays while another month is shown, without its band,
+   * which is there again with the day.
+   */
+  public ObjectProperty<Optional<LocalDate>> openedDayProperty() {
+    return openedDay;
+  }
+
+  /** What is in the band, null for no band. A node with more than the room there scrolls itself. */
+  public ObjectProperty<Node> bandProperty() {
+    return band;
+  }
+
+  /** Opens a day in place of the one that is open, and brings its week and the band in sight. */
+  public void openDay(LocalDate day, Node content) {
+    openedDay.set(Optional.of(day));
+    band.set(content);
+  }
+
+  /** Takes the band away. The keyboard goes back to the day if it was in the band. */
+  public void closeDay() {
+    openedDay.set(Optional.empty());
+    band.set(null);
+  }
+
+  /** Sets what is told when the user asks to open a day; before that, a click only selects. */
+  public void setOnOpenDay(Consumer<LocalDate> action) {
+    onOpenDay = Optional.of(action);
+    setAccessibleHelp(messages.text("month.band.help"));
+  }
+
+  /** Sets what is told when the user asks to close the open day. */
+  public void setOnCloseDay(Runnable action) {
+    onCloseDay = action;
+  }
+
+  boolean opensDays() {
+    return onOpenDay.isPresent();
+  }
+
+  void askToOpen(LocalDate day) {
+    onOpenDay.ifPresent(action -> action.accept(day));
+  }
+
+  void askToClose() {
+    onCloseDay.run();
   }
 
   void emit(RowIntent intent) {

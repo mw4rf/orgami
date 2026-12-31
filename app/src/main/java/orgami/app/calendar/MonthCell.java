@@ -22,6 +22,7 @@ final class MonthCell extends Region {
   private static final PseudoClass TODAY = PseudoClass.getPseudoClass("today");
   private static final PseudoClass OUTSIDE = PseudoClass.getPseudoClass("outside");
   private static final PseudoClass CURSOR = PseudoClass.getPseudoClass("cursor");
+  private static final PseudoClass OPENED = PseudoClass.getPseudoClass("opened");
   private static final double GAP = 2;
 
   private final Messages messages;
@@ -39,6 +40,11 @@ final class MonthCell extends Region {
   private int position;
 
   private boolean cursor;
+
+  /** What a screen reader says of the day, without that it is open. */
+  private String name = "";
+
+  private boolean opened;
   private int bindings;
 
   MonthCell(Messages messages) {
@@ -73,8 +79,22 @@ final class MonthCell extends Region {
     number.setText(shortNumber);
     pseudoClassStateChanged(TODAY, value.date().equals(model.today()));
     pseudoClassStateChanged(OUTSIDE, !model.isInMonth(value.date()));
-    setAccessibleText(texts.name());
+    name = texts.name();
+    describe();
     requestLayout();
+  }
+
+  /** Marks the day whose band is under its week. */
+  void markOpened(boolean value) {
+    if (opened != value) {
+      opened = value;
+      pseudoClassStateChanged(OPENED, value);
+      describe();
+    }
+  }
+
+  private void describe() {
+    setAccessibleText(opened ? messages.text("month.band.day", name) : name);
   }
 
   private record Texts(String number, String withMonth, String name) {

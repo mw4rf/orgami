@@ -227,6 +227,12 @@ class MonthGridMoveTest extends ShownView<MonthGridView> {
     on(() -> fire(MouseEvent.MOUSE_DRAGGED));
   }
 
+  private void moveTo(Node node) {
+    Bounds bounds = HeadlessFx.call(() -> node.localToScene(node.getLayoutBounds()));
+    pointer = new Point2D(bounds.getCenterX(), bounds.getCenterY());
+    on(() -> fire(MouseEvent.MOUSE_DRAGGED));
+  }
+
   private void release() {
     on(() -> fire(MouseEvent.MOUSE_RELEASED));
   }
@@ -348,6 +354,57 @@ class MonthGridMoveTest extends ShownView<MonthGridView> {
     release();
     assertEquals(WALK, files.read(file));
     assertEquals("", notice());
+  }
+
+  /** The weeks below a band are lower, and the band itself is of no day. */
+  @ParameterizedTest
+  @CsvSource({"2024-02-14, 2024-02-27", "2024-02-27, 2024-02-14"})
+  void aDragOverTheBandOfADayWritesWhatItWritesWithoutIt(LocalDate from, LocalDate to) {
+    open("* Walk\n" + SampleGrid.stamp(from, "10:00") + "\n", "");
+    on(() -> view.openDay(LocalDate.of(2024, 2, 15), new SampleBand("Thursday")));
+    press(chip("Walk"));
+    moveTo(view.lookup(".month-band"));
+    assertEquals(List.of(), chips(true));
+    assertFalse(states(chip("Walk")).contains("away"));
+    moveTo(
+        visible(MonthCell.class).stream()
+            .filter(cell -> cell.day().date().equals(to))
+            .findFirst()
+            .orElseThrow());
+    assertEquals(to, dayOf(chips(true).getFirst()));
+    release();
+    awaitFile("* Walk\n" + SampleGrid.stamp(to, "10:00") + "\n");
+    awaitSettled();
+    assertEquals(to, dayOf(chip("Walk")));
+
+    holdAlt(KeyCode.LEFT);
+    releaseAlt();
+    awaitFile("* Walk\n" + SampleGrid.stamp(to.minusDays(1), "10:00") + "\n");
+    awaitSettled();
+  }
+
+  /** The day may be out of sight when the drag starts. */
+  @Test
+  void aDragScrollsTheWeeksThatDoNotFit() {
+    open("* Walk\n<2024-01-30 Tue 10:00>\n", "");
+    on(() -> view.setMaxHeight(420));
+    on(() -> view.openDay(LocalDate.of(2024, 1, 31), new SampleBand("Wednesday")));
+    MonthCell last = visible(MonthCell.class).getLast();
+    assertTrue(bounds(last).getMinY() > 420);
+    press(chip("Walk"));
+    Bounds edge = HeadlessFx.call(() -> view.localToScene(view.getLayoutBounds()));
+    pointer = new Point2D(pointer.getX(), edge.getMaxY() - 3);
+    on(() -> fire(MouseEvent.MOUSE_DRAGGED));
+    HeadlessFx.waitUntil(
+        "the last week",
+        () ->
+            view.sceneToLocal(last.localToScene(last.getLayoutBounds())).getMaxY() <= 421
+                && view.gestures().ghosts().stream()
+                    .anyMatch(ghost ->
+                        ghost.slot().start().toLocalDate().equals(LocalDate.of(2024, 3, 5))));
+    release();
+    awaitFile("* Walk\n<2024-03-05 Tue 10:00>\n");
+    awaitSettled();
   }
 
   @Test

@@ -65,6 +65,39 @@
     -fx-background-insets: 0, 2px;
 }
 
+/* ---- A day that is open -------------------------------------------------------------------- */
+
+/* The chips in it keep the surface that they have by themselves */
+.month-cell:opened, .month-grid:focused .month-cell:opened:cursor {
+    -fx-background-color: -og-line, -og-accent;
+    -fx-background-insets: 0, 1px 0 0 1px;
+}
+
+.month-grid:focus-visible .month-cell:opened:cursor {
+    -fx-background-color: -og-focus, -og-text-on-accent, -og-accent;
+    -fx-background-insets: 0, 2px, 4px;
+}
+
+.month-cell:opened > .cell-number {
+    -fx-text-fill: -og-text-on-accent;
+}
+
+.month-cell:opened:today > .cell-number {
+    -fx-background-color: -og-text-on-accent;
+    -fx-text-fill: -og-accent;
+}
+
+.month-band {
+    -fx-background-color: -og-line-strong, -og-hover;
+    -fx-background-insets: 0, 1px 0 1px 0;
+    -fx-padding: 13px 16px 13px 16px;
+}
+
+.month-band-mark {
+    -fx-shape: "M0 8L8 0L16 8z";
+    -fx-background-color: -og-hover;
+}
+
 /* ---- Entries of a month, as in the time grid --------------------------------------------- */
 
 .month-grid .entry-chip:selected > .chip-background {
