@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
@@ -136,8 +138,14 @@ class PageChangesTest {
   }
 
   private void open(double width) {
+    open(width, 1);
+  }
+
+  private void open(double width, double scale) {
     files.preferences(
-        "[notes]\nfile_id = false\nroots = [\"notes\"]\n[workspace]\nroots = ["
+        "[ui]\nfont_scale = "
+            + scale
+            + "\n[notes]\nfile_id = false\nroots = [\"notes\"]\n[workspace]\nroots = ["
             + TestWorkspace.quoted(files.root())
             + "]\n");
     session = files.session(Optional.empty());
@@ -613,6 +621,119 @@ class PageChangesTest {
     HeadlessFx.waitUntil("marks", () -> marks().stepsProperty().get());
     run(CommandId.NEXT_CHANGE);
     assertWithin(".since-bar");
+  }
+
+  /** Nothing that the bar says of a version is cut, whatever the room: it takes another row. */
+  @ParameterizedTest
+  @CsvSource({
+    "640, ENGLISH, 1.0",
+    "640, FRENCH, 1.0",
+    "760, ENGLISH, 1.0",
+    "760, FRENCH, 1.0",
+    "640, ENGLISH, 1.3",
+    "640, FRENCH, 1.3",
+    "760, ENGLISH, 1.3",
+    "760, FRENCH, 1.3"
+  })
+  void nothingThatTheBarSaysIsCut(double width, Language language, double scale) {
+    messages = Messages.load(language);
+    open(width, scale);
+    go(2, new Against.Before());
+    assertWithin(".time-bar");
+    assertWhole(messages.text("history.origin.this-machine"));
+    Snapshots.save(
+        "changes-fit-"
+            + (int) width
+            + "-"
+            + language.name().toLowerCase(Locale.ROOT)
+            + "-"
+            + (int) (scale * 100),
+        scene);
+    HeadlessFx.run(past()::backToNow);
+    settle();
+    assertWithin(".time-bar");
+    assertWhole(messages.text("history.now.shown"));
+  }
+
+  /** Where there is no room for it beside the line of time, it is under it. */
+  @ParameterizedTest
+  @EnumSource(Language.class)
+  void aLongNameOfAnotherAuthorIsUnderTheLine(Language language) {
+    String author = "Marguerite Beauregard of the workshop by the lake";
+    files.write("notes/house.org", NOW + "Tomorrow.\n");
+    repositories.git(files.root(), "add", "notes/house.org");
+    repositories.git(
+        files.root(),
+        "commit",
+        "--quiet",
+        "--author=" + author + " <other@example.invalid>",
+        "--date=2026-12-12T18:01:00Z",
+        "-m",
+        "update");
+    messages = Messages.load(language);
+    open(640, 1.3);
+    run(CommandId.SHOW_HISTORY);
+    HeadlessFx.waitUntil("versions", () -> past().versions().size() == 5);
+    HeadlessFx.run(() ->
+        past()
+            .open(
+                house,
+                past().versions().getFirst().id(),
+                new Sight.Nothing(),
+                new Against.Before()));
+    HeadlessFx.waitUntil("changes", () -> marks().changes().isPresent());
+    settle();
+    assertWithin(".time-bar");
+    assertWhole(author);
+    Bounds line = boundsIn(fx(() -> scene.getRoot().lookup(".version-strip")));
+    Node where =
+        fx(() ->
+            scene.getRoot().lookup(".time-bar").lookupAll(".time-when").stream()
+                .filter(NoteWindow::isInSight)
+                .findFirst()
+                .orElseThrow());
+    assertTrue(boundsIn(where).getMinY() >= line.getMaxY() - 0.5, "under the line");
+    HeadlessFx.run(() -> window.stage().setWidth(1400));
+    settle();
+    assertWhole(author);
+    assertFalse(fx(() -> NoteWindow.isInSight(where)), "beside it, once there is room");
+  }
+
+  /** Says what the bar has to say of where the version comes from, and all of each part. */
+  private void assertWhole(String origin) {
+    List<Label> said =
+        fx(() ->
+            Stream.of(".time-when", ".time-name", ".time-read-only", ".time-changes")
+                .flatMap(kind -> scene.getRoot().lookup(".time-bar").lookupAll(kind).stream())
+                .filter(NoteWindow::isInSight)
+                .map(Label.class::cast)
+                .toList());
+    assertEquals(1, said.stream().filter(label -> label.getText().contains(origin)).count());
+    for (Label label : said) {
+      String drawn =
+          fx(() -> ((javafx.scene.text.Text) label.lookup(".text")).getText()).replace("\n", "");
+      assertEquals(label.getText(), drawn, "it is cut");
+      assertTrue(
+          fx(() -> label.getHeight() >= label.prefHeight(label.getWidth()) - 0.5),
+          label.getText() + " has lost a line");
+      Bounds bar = boundsIn(label.getParent());
+      Bounds own = boundsIn(label);
+      assertTrue(own.getMaxY() <= bar.getMaxY() + 0.5, label.getText() + " is over what follows");
+    }
+    for (int i = 1; i < said.size(); i++) {
+      assertFalse(
+          boundsIn(said.get(i - 1)).intersects(inner(boundsIn(said.get(i)))),
+          said.get(i).getText() + " is over another");
+    }
+  }
+
+  private static Bounds inner(Bounds of) {
+    return new javafx.geometry.BoundingBox(
+        of.getMinX() + 1, of.getMinY() + 1, of.getWidth() - 2, of.getHeight() - 2);
+  }
+
+  private static Bounds boundsIn(Node node) {
+    return fx(() -> node.localToScene(node.getLayoutBounds()));
   }
 
   private void assertWithin(String style) {

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.IntConsumer;
+import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -15,10 +16,11 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Text;
 import orgami.app.i18n.Messages;
 import orgami.app.theme.Icon;
 import orgami.engine.history.Version;
@@ -28,8 +30,8 @@ import orgami.engine.history.Version;
  * changed. It draws what {@link PastView} says, and asks it for everything; it knows no file.
  */
 final class TimeBar extends VBox {
-  /** Below this width only the origin is beside the line: the date is under it. */
-  private static final double NARROW = 640;
+  /** What the line of time keeps before anything is said beside it. */
+  private static final double LEAST_LINE = 160;
 
   /** What the bar asks for. */
   interface Owner {
@@ -54,6 +56,12 @@ final class TimeBar extends VBox {
   private final Button now;
   private final Button close;
   private final Label when = new Label();
+
+  /** Where the version comes from, if there is no room for it beside the line. */
+  private final Label whence = new Label();
+
+  /** Tells how wide the words beside the line would be. */
+  private final Text measure = new Text();
 
   /** In the place of the line of time: why there is none. */
   private final Label nothing = new Label();
@@ -99,8 +107,11 @@ final class TimeBar extends VBox {
     now.setOnAction(_ -> go(VersionStrip.NOW));
     close = icon("history.close", Icon.CLOSE, owner::close);
     when.getStyleClass().add("time-when");
-    when.setMinWidth(0);
+    // It has only what there is room for: the line of time is what gives way.
+    when.setMinWidth(USE_PREF_SIZE);
     when.setTooltip(new Tooltip());
+    whence.getStyleClass().add("time-when");
+    whence.setTooltip(when.getTooltip());
     nothing.getStyleClass().add("time-nothing");
     nothing.setWrapText(true);
     nothing.setMaxWidth(Double.MAX_VALUE);
@@ -109,30 +120,18 @@ final class TimeBar extends VBox {
     line.getStyleClass().add("time-line");
 
     name.getStyleClass().add("time-name");
-    name.setMinWidth(0);
     readOnly.getStyleClass().add("time-read-only");
-    readOnly.setMinWidth(USE_PREF_SIZE);
     changes.getStyleClass().add("time-changes");
-    changes.setMinWidth(0);
-    Tooltip whole = new Tooltip();
-    whole.textProperty().bind(changes.textProperty());
-    changes.setTooltip(whole);
     trouble.getStyleClass().add("time-trouble");
-    trouble.setMinWidth(0);
     retry = new Button(messages.text("history.try-again"));
     retry.setMinWidth(USE_PREF_SIZE);
     retry.setOnAction(_ -> owner.tryAgain());
     actions = new BarActions(messages);
-    FlowPane said = new FlowPane(8, 0, name, readOnly, changes, trouble, retry);
-    name.maxWidthProperty().bind(said.widthProperty());
-    changes.maxWidthProperty().bind(said.widthProperty());
-    trouble.maxWidthProperty().bind(said.widthProperty());
-    said.getStyleClass().add("time-below");
-    below = new TimeBelow(said, actions);
+    below = new TimeBelow(new SaidFlow(whence, name, readOnly, changes, trouble, retry), actions);
     limit.getStyleClass().add("time-limit");
     limit.setWrapText(true);
     limit.setMinHeight(USE_PREF_SIZE);
-    for (Label label : List.of(when, nothing, name, readOnly, changes, trouble, limit)) {
+    for (Label label : List.of(when, whence, nothing, name, readOnly, changes, trouble, limit)) {
       label.managedProperty().bind(label.visibleProperty());
       label.visibleProperty().bind(label.textProperty().isNotEmpty());
     }
@@ -266,16 +265,52 @@ final class TimeBar extends VBox {
     said = shortly;
     saidShorter = shorter;
     when.getTooltip().setText(whole);
-    fit();
+    fit(getWidth());
+    requestLayout();
   }
 
-  private void fit() {
-    when.setText(getWidth() > 0 && getWidth() < NARROW ? saidShorter : said);
+  /**
+   * Says beside the line what there is room for: when and whence, else whence only, as the date is
+   * under the line too. If even that would be cut, it goes there as well.
+   */
+  private void fit(double width) {
+    double room = width <= 0 ? Double.MAX_VALUE : roomBeside(width);
+    boolean beside = widthOf(saidShorter) <= room;
+    when.setText(widthOf(said) <= room ? said : beside ? saidShorter : "");
+    whence.setText(beside ? "" : saidShorter);
+  }
+
+  private double roomBeside(double width) {
+    double taken = Math.max(strip.minWidth(-1), LEAST_LINE) + line.getSpacing();
+    for (Region part : List.of(older, newer, now, close)) {
+      taken += Math.ceil(part.prefWidth(-1)) + line.getSpacing();
+    }
+    return width - snappedLeftInset() - snappedRightInset() - taken;
+  }
+
+  private double widthOf(String words) {
+    measure.setFont(when.getFont());
+    measure.setText(words);
+    return Math.ceil(measure.getLayoutBounds().getWidth());
+  }
+
+  // The height depends on where it is said: that is settled before anybody is told of it.
+
+  @Override
+  protected double computeMinHeight(double width) {
+    fit(width > 0 ? width : getWidth());
+    return super.computeMinHeight(width);
+  }
+
+  @Override
+  protected double computePrefHeight(double width) {
+    fit(width > 0 ? width : getWidth());
+    return super.computePrefHeight(width);
   }
 
   @Override
   protected void layoutChildren() {
-    fit();
+    fit(getWidth());
     super.layoutChildren();
   }
 
@@ -336,6 +371,6 @@ final class TimeBar extends VBox {
 
   /** What the bar says of the version, for the tests. */
   Optional<String> said() {
-    return Optional.of(when.getText()).filter(text -> !text.isEmpty());
+    return Stream.of(when, whence).map(Label::getText).filter(text -> !text.isEmpty()).findFirst();
   }
 }
