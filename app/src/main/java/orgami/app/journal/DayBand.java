@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -13,10 +14,12 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import orgami.app.controls.ShorterLabel;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.DayLines.EntryLine;
 import orgami.app.journal.DayLines.EventLine;
 import orgami.app.links.WorkspaceLinks;
+import orgami.app.model.DateWords;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EventRow;
@@ -98,14 +101,13 @@ public final class DayBand {
     pane.setHeightOfContent();
     note = new DayNoteText(messages, pane, owner::createNote);
     Runnable toPage = pane::focusPage;
-    String name = messages.text("day." + day.getDayOfWeek().getValue());
+    DateWords words = new DateWords(messages, day);
     lines =
         new PartList(
             title(
-                messages.text(
-                    "agenda.band.day",
-                    Character.toUpperCase(name.charAt(0)) + name.substring(1),
-                    day.getDayOfMonth())),
+                Stream.of(words.dayName(day), words.shortDayName(day))
+                    .map(name -> messages.text("agenda.band.day", name, day.getDayOfMonth()))
+                    .toList()),
             toPage);
     lines.getStyleClass().add("band-lines");
     Button cross = new Button(messages.text("agenda.band.close"), Icon.CLOSE.node());
@@ -114,7 +116,8 @@ public final class DayBand {
     cross.setAccessibleText(messages.text("agenda.band.close"));
     cross.setTooltip(new Tooltip(messages.text("agenda.band.close")));
     cross.setOnAction(_ -> owner.close());
-    Label title = title(messages.text("agenda.band.pages"));
+    Label title =
+        title(List.of(messages.text("agenda.band.pages"), messages.text("agenda.panel.pages")));
     title.setMaxWidth(Double.MAX_VALUE);
     HBox.setHgrow(title, Priority.ALWAYS);
     HBox head = new HBox(title, cross);
@@ -124,10 +127,9 @@ public final class DayBand {
     node.getStyleClass().add("day-band");
   }
 
-  private static Label title(String text) {
-    Label title = new Label(text);
-    title.getStyleClass().add("part-title");
-    title.setMinWidth(0);
+  private static Label title(List<String> forms) {
+    ShorterLabel title = new ShorterLabel("part-title");
+    title.setForms(forms);
     return title;
   }
 

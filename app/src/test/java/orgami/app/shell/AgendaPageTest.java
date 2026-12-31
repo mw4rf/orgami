@@ -65,6 +65,7 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.store.WritePolicy;
@@ -429,10 +430,17 @@ class AgendaPageTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"760, ENGLISH", "760, FRENCH", "640, ENGLISH", "640, FRENCH"})
-  void aTitleIsNeverCut(double width, Language language) {
+  @CsvSource({
+    "760, ENGLISH, SYSTEM",
+    "760, FRENCH, SYSTEM",
+    "640, ENGLISH, SYSTEM",
+    "640, FRENCH, SYSTEM",
+    "640, ENGLISH, WIDE",
+    "640, FRENCH, WIDE"
+  })
+  void aTitleIsNeverCut(double width, Language language, Typeface font) {
     messages = Messages.load(language);
-    preferences("");
+    preferences(font.in("[ui]\n"));
     open(width, 700);
     for (CommandId view :
         List.of(
