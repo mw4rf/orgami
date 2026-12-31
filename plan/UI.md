@@ -394,6 +394,19 @@ and the one above disagree, this one holds.
   the note is **Add an entry…**: a field whose text is added to the note of the day shown
   by the pattern `notes.daily.entry` (the command Add to the Note of the Day…); a keyword
   typed first makes it a task.
+  As built (M14-T10): the head is `journal.NoteHead`, held by `journal.JournalNote`; a
+  link of a period whose mode is off is plain text that says where to turn it on. On a
+  day without a note a click, or a space alone, opens the text and creates nothing; the
+  first character creates the note (with the keys of Vim the first key is a key of the
+  normal mode, as on the day page of the other layouts). A heading with a state has a
+  ring if its SCHEDULED date has a time, else a box (`controls.TaskMark`, which draws
+  the mark of the column too), in the page that is read and in the one that is written
+  (saved first); in the Agenda the note of the day in the panel has them too. Add an
+  entry… adds to the day shown and keeps the keyboard; Escape goes back to the note; an
+  entry that cannot be added comes back into the field. The command keeps its id,
+  `add-to-daily-note`: in the Journal it puts the keyboard in the field for the day
+  shown, elsewhere it opens the sheet for today. Under the field come the lists of
+  M14-T12, on a day without a note too.
   As built (M14-T11): the list is under the caret and the text keeps the keyboard; Up,
   Down, Enter, Tab and Escape are the list's while it is open; there is none in a block,
   in code, in a comment, in a property drawer or in a link that is complete. A day in
