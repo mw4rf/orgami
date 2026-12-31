@@ -95,50 +95,56 @@ class ThemeTest {
   @Test
   void theTextOfAPaletteIsReadable() {
     for (String path : Theme.PALETTES.values()) {
-      Map<String, String> tokens = new HashMap<>();
-      List<String> weak = new ArrayList<>();
-      for (String part : stylesheet(path).split("@media")) {
-        Pattern.compile("(-og-[a-z-]+): ([#a-z0-9-]+);")
-            .matcher(part)
-            .results()
-            .forEach(token -> tokens.put(token.group(1), token.group(2)));
-        for (String surface : List.of("window", "surface", "inspector", "hover", "control")) {
-          for (String ink :
-              List.of(
-                  "text",
-                  "text-secondary",
-                  "text-faint",
-                  "accent-text",
-                  "red",
-                  "orange",
-                  "yellow",
-                  "green",
-                  "teal",
-                  "blue",
-                  "purple",
-                  "pink",
-                  "brown",
-                  "gray")) {
-            weak.addAll(weaker(tokens, ink, surface, 4.5));
-          }
-          weak.addAll(weaker(tokens, "focus", surface, 3));
+      assertEquals(List.of(), weak(stylesheet(path)), path);
+    }
+  }
+
+  /** What is too faint in a palette, in one appearance or in the other. */
+  static List<String> weak(String palette) {
+    Map<String, String> tokens = new HashMap<>();
+    List<String> weak = new ArrayList<>();
+    for (String part : palette.split("@media")) {
+      Pattern.compile("(-og-[a-z-]+): ([#a-z0-9-]+);")
+          .matcher(part)
+          .results()
+          .forEach(token -> tokens.put(token.group(1), token.group(2)));
+      for (String surface : List.of("window", "surface", "inspector", "hover", "control")) {
+        for (String ink :
+            List.of(
+                "text",
+                "text-secondary",
+                "text-faint",
+                "accent-text",
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "teal",
+                "blue",
+                "purple",
+                "pink",
+                "brown",
+                "gray")) {
+          weak.addAll(weaker(tokens, ink, surface, 4.5));
         }
-        for (String surface : List.of("selected", "selected-inactive", "chip")) {
-          weak.addAll(weaker(tokens, "text", surface, 4.5));
-          weak.addAll(weaker(tokens, "text-secondary", surface, 4.5));
-          weak.addAll(weaker(tokens, "accent-text", surface, 4.5));
-        }
-        weak.addAll(weaker(tokens, "text-on-accent", "accent", 4.5));
-        weak.addAll(weaker(tokens, "text-on-accent", "accent-pressed", 4.5));
-        for (String stage : List.of("clear", "ready", "alert", "overdue")) {
-          for (String surface : List.of("surface", "hover", "selected", "selected-inactive")) {
-            weak.addAll(weaker(tokens, "habit-" + stage, surface, 3));
-            weak.addAll(weaker(tokens, "habit-" + stage + "-pale", surface, 3));
-          }
+        weak.addAll(weaker(tokens, "focus", surface, 3));
+      }
+      for (String surface : List.of("selected", "selected-inactive", "chip")) {
+        weak.addAll(weaker(tokens, "text", surface, 4.5));
+        weak.addAll(weaker(tokens, "text-secondary", surface, 4.5));
+        weak.addAll(weaker(tokens, "accent-text", surface, 4.5));
+      }
+      weak.addAll(weaker(tokens, "text-on-accent", "accent", 4.5));
+      weak.addAll(weaker(tokens, "text-on-accent", "accent-pressed", 4.5));
+      weak.addAll(weaker(tokens, "focus-on-accent", "accent", 3));
+      for (String stage : List.of("clear", "ready", "alert", "overdue")) {
+        for (String surface : List.of("surface", "hover", "selected", "selected-inactive")) {
+          weak.addAll(weaker(tokens, "habit-" + stage, surface, 3));
+          weak.addAll(weaker(tokens, "habit-" + stage + "-pale", surface, 3));
         }
       }
-      assertEquals(List.of(), weak, path);
     }
+    return weak;
   }
 
   private static List<String> weaker(
@@ -153,26 +159,22 @@ class ThemeTest {
     String garnet = Theme.PALETTES.get("garnet");
     assertEquals(Optional.of(garnet), Theme.palette(journal));
     assertEquals(Optional.empty(), Theme.palette(TestWorkspace.PANES));
-    assertEquals(Optional.of(garnet), Theme.palette(with("garnet", TestWorkspace.PANES)));
-    assertEquals(Optional.empty(), Theme.palette(with("slate", journal)));
-    assertEquals(Optional.of(garnet), Theme.palette(with("no such palette", journal)));
-    assertEquals(Optional.empty(), Theme.palette(with("no such palette", TestWorkspace.PANES)));
+    assertEquals(
+        Optional.of(garnet), Theme.palette(TestWorkspace.inPalette("garnet", TestWorkspace.PANES)));
+    assertEquals(Optional.empty(), Theme.palette(TestWorkspace.inPalette("slate", journal)));
+    assertEquals(
+        Optional.of(garnet), Theme.palette(TestWorkspace.inPalette("no such palette", journal)));
+    assertEquals(
+        Optional.empty(),
+        Theme.palette(TestWorkspace.inPalette("no such palette", TestWorkspace.PANES)));
   }
 
-  private static InterfacePreferences with(String palette, InterfacePreferences other) {
-    return new InterfacePreferences(
-        other.theme(),
-        other.userStylesheet(),
-        other.language(),
-        other.density(),
-        palette,
-        other.layout(),
-        other.fontScale(),
-        other.menuBarItem(),
-        other.notifications(),
-        other.globalCaptureShortcut(),
-        other.sidebar(),
-        other.strip());
+  @Test
+  void everyPaletteThatIsOfferedIsThere() {
+    TreeSet<String> all = new TreeSet<>(Theme.PALETTES.keySet());
+    all.add("slate");
+    assertEquals(all, new TreeSet<>(Theme.palettes()));
+    assertEquals(all.size(), Theme.palettes().size());
   }
 
   /** The palette and the face come before the stylesheet of the user, which has the last word. */

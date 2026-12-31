@@ -176,6 +176,11 @@ tasks.test {
         .withPropertyName("keyboardPage")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)
 
+    // The tokens of a palette, and the one that the page gives as an example (ColorPaletteTest).
+    inputs.file("../docs/configuration.md")
+        .withPropertyName("configurationPage")
+        .withPathSensitivity(PathSensitivity.NAME_ONLY)
+
     // Last resort: the waits of the tests have their own, shorter limits. The tests take 12
     // to 18 minutes, the latter when other builds share the machine. A slow machine may give more,
     // see .github/workflows/systems.yml.

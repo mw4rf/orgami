@@ -29,12 +29,14 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.platform.WakeUps;
 import orgami.app.session.Environment;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Ready;
+import orgami.app.theme.ColorPalette;
 import orgami.app.work.Background;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
@@ -229,6 +231,32 @@ public final class TestWorkspace implements AutoCloseable {
   /** Returns a path as a part of such a string. */
   public static String escaped(Object path) {
     return path.toString().replace("\\", "\\\\");
+  }
+
+  /** Returns what a window is built with, in other colours. */
+  public static InterfacePreferences inPalette(String palette, InterfacePreferences other) {
+    return new InterfacePreferences(
+        other.theme(),
+        other.userStylesheet(),
+        other.language(),
+        other.density(),
+        palette,
+        other.layout(),
+        other.fontScale(),
+        other.menuBarItem(),
+        other.notifications(),
+        other.globalCaptureShortcut(),
+        other.sidebar(),
+        other.strip());
+  }
+
+  /** Returns the file of a palette that gives every token the same colour. */
+  public static String palette(String color) {
+    String rule =
+        ColorPalette.tokens().stream()
+            .map(token -> token + ": " + color + ";")
+            .collect(Collectors.joining("\n", ".root {", "}"));
+    return rule + "@media (prefers-color-scheme: dark) {" + rule + "}";
   }
 
   /** Copies the demonstration file, and its preferences with the folder of this workspace. */

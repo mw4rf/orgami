@@ -427,7 +427,7 @@ Without a rule there are none.
 |---|---|---|
 | `ui.theme` | `"system"`, `"light"` or `"dark"`, `"system"` | The appearance |
 | `ui.language` | `"system"`, `"en"` or `"fr"`, `"system"` | The language of the interface, at the next start |
-| `ui.palette` | text, `""` | The colours: `"garnet"` (ink on cream paper, one dark red) or `"slate"` (grey and blue). Empty, or a name that there is no palette of, for those of the layout: `garnet` in the layout `journal`, `slate` in the others |
+| `ui.palette` | text, `""` | The colours: `"garnet"` (ink on cream paper, one dark red), `"slate"` (grey and blue), `"azure"` (deep blue on white), `"lime"` (bright lime on a blue that is nearly black), `"violet"` (violet on the blue of the night), or the name of [a palette of yours](#a-palette-of-yours). Each has a light and a dark appearance, between which `ui.theme` chooses. Empty, those of the layout: `garnet` in the layout `journal`, `slate` in the others |
 | `ui.layout` | `"journal"`, `"panes"`, `"focus"`, `"planner"` or `"strip"`, `"journal"` | How the window is arranged: one page at a time under three tabs, three panes, one column, the day with the entries to plan beside it, or a narrow window at the edge of the screen. A layout moves things; every command does the same in each. See [Layouts](using.md#layouts) |
 | `ui.density` | `"comfortable"` or `"compact"`, `"comfortable"` | The height of rows |
 | `ui.font_scale` | number above 0, `1.0` | The size of the text |
@@ -443,6 +443,126 @@ Without a rule there are none.
 | `editor.inline_images` | `"file"`, `"always"` or `"never"`, `"file"` | Whether the note editor shows the images that a text links to when it opens. `"file"`: as the line `#+STARTUP:` of the file says, with `inlineimages` or `noinlineimages`; hidden without one |
 | `diagnostics.not_keywords` | list of words, `[]` | Words in capitals that must not be reported as unknown keywords, such as acronyms |
 | `shortcuts.<ACTION>` | shortcut | The shortcut of a command. An empty text removes it. The names are in [Keyboard](keyboard.md) |
+
+### A palette of yours
+
+A palette is a CSS file in the folder `themes`, beside `preferences.toml`: `themes/moss.css` is the palette
+`moss`, and `ui.palette = "moss"` applies it. The **Preferences…** window offers every file of the folder
+beside the palettes of orgami. A file with the name of one of those, such as `garnet.css`, is not used.
+
+The file gives a colour to each token of the table, once for the light appearance and once for the dark one.
+A colour is one of CSS (`#2f6242`, `#1c241c29` where the last two digits say how opaque it is, `white`,
+`rgb(47, 98, 66)`), or the name of another token, whose colour it then has. Whatever else is in the file is
+left out: for anything but colours there is `ui.user_stylesheet`, which is read after the palette and has the
+last word.
+
+This is a whole palette, to copy and to change:
+
+```css
+.root {
+  -og-window: #f3f5ee; -og-surface: #fdfdf9; -og-inspector: #f8f9f3;
+  -og-hover: #e8ede0; -og-selected: #d5e3c6; -og-selected-inactive: #e2e6da;
+  -og-control: white; -og-control-raised: white; -og-control-pressed: #d6ddca;
+  -og-chip: #e9ede1; -og-block: #1c241c0a; -og-veil: #1c241c29;
+  -og-text: #1c241c; -og-text-secondary: #4b564b; -og-text-faint: #5b665b;
+  -og-text-disabled: #98a398; -og-text-on-accent: white;
+  -og-line: #d9dfd0; -og-line-strong: #adb8a5;
+  -og-accent: #2f6242; -og-accent-pressed: #234a32; -og-accent-text: #2f6242;
+  -og-focus: -og-accent-text; -og-focus-on-accent: #bfe3cb;
+  -og-red: #b02c22; -og-orange: #984700; -og-yellow: #6d5300; -og-green: #2a6b2f;
+  -og-teal: #0c626c; -og-blue: #2a59ad; -og-purple: #6d3fae;
+  -og-pink: #9f2f69; -og-brown: #6d4d30; -og-gray: #565f56;
+  -og-overdue: -og-red; -og-late: -og-orange; -og-soon: -og-orange;
+  -og-notice: -og-orange; -og-open: -og-accent-text; -og-done: -og-gray;
+  -og-habit-clear: -og-blue; -og-habit-ready: -og-green;
+  -og-habit-alert: -og-yellow; -og-habit-overdue: -og-red;
+  -og-habit-clear-pale: -og-blue; -og-habit-ready-pale: -og-green;
+  -og-habit-alert-pale: -og-yellow; -og-habit-overdue-pale: -og-red;
+  -og-base: #e6eadf;
+}
+@media (prefers-color-scheme: dark) {
+  .root {
+    -og-window: #161b16; -og-surface: #1b211b; -og-inspector: #161b16;
+    -og-hover: #252d25; -og-selected: #2f4a36; -og-selected-inactive: #323b32;
+    -og-control: #252d25; -og-control-raised: #4d594d; -og-control-pressed: #3c463c;
+    -og-chip: #2c352c; -og-block: #ecf2ea0f; -og-veil: #00000080;
+    -og-text: #ecf2ea; -og-text-secondary: #b7c2b5; -og-text-faint: #9eaa9c;
+    -og-text-disabled: #657064; -og-text-on-accent: #161b16;
+    -og-line: #2d362d; -og-line-strong: #4e5b4e;
+    -og-accent: #8fd3a4; -og-accent-pressed: #74b98a; -og-accent-text: #8fd3a4;
+    -og-focus: -og-accent-text; -og-focus-on-accent: #161b16;
+    -og-red: #ff8f80; -og-orange: #f2a765; -og-yellow: #dfc35f; -og-green: #9ccf7c;
+    -og-teal: #76c8ce; -og-blue: #a0bdf8; -og-purple: #cdaff4;
+    -og-pink: #f29dc4; -og-brown: #d4ae8c; -og-gray: #b0bab0;
+    -og-overdue: -og-red; -og-late: -og-orange; -og-soon: -og-orange;
+    -og-notice: -og-orange; -og-open: -og-accent-text; -og-done: -og-gray;
+    -og-habit-clear: -og-blue; -og-habit-ready: -og-green;
+    -og-habit-alert: -og-yellow; -og-habit-overdue: -og-red;
+    -og-habit-clear-pale: -og-blue; -og-habit-ready-pale: -og-green;
+    -og-habit-alert-pale: -og-yellow; -og-habit-overdue-pale: -og-red;
+    -og-base: #374237;
+  }
+}
+```
+
+It applies at once, and again a moment after each change of the file. If there is no such file, if it cannot be
+read, or if a token has no colour, orgami says so among the notices, with the name of the file and of the first
+token that lacks one, and shows the colours of the layout until that is corrected.
+
+Text should have a contrast of 4.5 to 1 with what it is on, and the ring of the focus 3 to 1. orgami does not
+check that in a palette of yours.
+
+| Token | What it colours |
+|---|---|
+| `-og-window` | The window: its bars, the sidebar |
+| `-og-surface` | What is read and written on: lists, pages, calendars |
+| `-og-inspector` | The pane of the details |
+| `-og-hover` | A row under the pointer; the band of a day opened in the month |
+| `-og-selected` | What is selected, in the part of the window that has the keyboard |
+| `-og-selected-inactive` | What is selected in another part |
+| `-og-control` | Fields and buttons |
+| `-og-control-raised` | The button that is chosen among several, such as the views |
+| `-og-control-pressed` | A button while it is pressed |
+| `-og-chip` | The ground of small labels |
+| `-og-block` | Over the surface: the ground of blocks of code and quotations. Nearly transparent |
+| `-og-veil` | Over what is behind a drawer. Half transparent |
+| `-og-text` | The text |
+| `-og-text-secondary` | Text that comes second: dates, places, hints |
+| `-og-text-faint` | Text that steps back further |
+| `-og-text-disabled` | What cannot be used now |
+| `-og-text-on-accent` | Text on the accent |
+| `-og-line` | Thin lines between things |
+| `-og-line-strong` | Lines that must be seen: frames of fields, the line under a bar |
+| `-og-accent` | The one strong colour, as a ground: today, the main button. A light tint of it is under the day of today in the calendar |
+| `-og-accent-pressed` | The same while it is pressed |
+| `-og-accent-text` | The accent as text and in icons: links, the tab that is open |
+| `-og-focus` | The ring around what has the keyboard |
+| `-og-focus-on-accent` | That ring on the accent |
+| `-og-red` | These ten are the colours of keywords, tags and categories, as text and in icons, and of the headings in the note editor |
+| `-og-orange` |  |
+| `-og-yellow` |  |
+| `-og-green` |  |
+| `-og-teal` |  |
+| `-og-blue` |  |
+| `-og-purple` |  |
+| `-og-pink` |  |
+| `-og-brown` |  |
+| `-og-gray` |  |
+| `-og-overdue` | A date that is past, with work left |
+| `-og-late` | What was planned for an earlier day |
+| `-og-soon` | A deadline that comes near |
+| `-og-notice` | A remark, a refusal |
+| `-og-open` | A keyword without a colour of its own, not done |
+| `-og-done` | The same, done |
+| `-og-habit-clear` | The graph of a habit: a day on which it was too early |
+| `-og-habit-ready` | A day on which it could be done |
+| `-og-habit-alert` | The last day for it |
+| `-og-habit-overdue` | A day on which it was late |
+| `-og-habit-clear-pale` | The same four, paler, for the days to come and for past days on which nothing had to be done |
+| `-og-habit-ready-pale` |  |
+| `-og-habit-alert-pale` |  |
+| `-og-habit-overdue-pale` |  |
+| `-og-base` | What the parts without a colour of their own are derived from, such as scroll bars |
 
 ## The Org variables they stand for
 

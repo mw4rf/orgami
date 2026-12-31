@@ -1,0 +1,120 @@
+/*
+ * The palette "violet": a light violet on the blue of the night, or a deep one on paper.
+ */
+.root {
+    -og-window: #f7f4fc;
+    -og-surface: #fdfcff;
+    -og-inspector: #faf8fe;
+    -og-hover: #ece5f8;
+    -og-selected: #dfd0f7;
+    -og-selected-inactive: #e5e2ef;
+    -og-control: #ffffff;
+    -og-control-raised: #ffffff;
+    -og-control-pressed: #dbd4ec;
+    -og-chip: #ebe6f6;
+    -og-block: #16162b0a;
+    -og-veil: #16162b29;
+
+    -og-text: #16162b;
+    -og-text-secondary: #4b4c69;
+    -og-text-faint: #5c5d7b;
+    -og-text-disabled: #9b9cb4;
+    -og-text-on-accent: #ffffff;
+    -og-line: #dcd7ea;
+    -og-line-strong: #b3abcf;
+
+    -og-accent: #6731b3;
+    -og-accent-pressed: #4f238c;
+    -og-accent-text: #6430ad;
+    -og-focus: #6731b3;
+    -og-focus-on-accent: #dcc3ff;
+
+    -og-red: #b3261e;
+    -og-orange: #994600;
+    -og-yellow: #6f5300;
+    -og-green: #27693a;
+    -og-teal: #0c626c;
+    -og-blue: #2f55b5;
+    -og-purple: #86359a;
+    -og-pink: #a12b62;
+    -og-brown: #6f4c32;
+    -og-gray: #5a5a70;
+
+    -og-overdue: -og-red;
+    -og-late: -og-orange;
+    -og-soon: -og-orange;
+    -og-notice: -og-orange;
+    -og-open: -og-accent-text;
+    -og-done: -og-gray;
+
+    -og-habit-clear: -og-blue;
+    -og-habit-ready: -og-green;
+    -og-habit-alert: -og-yellow;
+    -og-habit-overdue: -og-red;
+    -og-habit-clear-pale: #5472bb;
+    -og-habit-ready-pale: #4e825b;
+    -og-habit-alert-pale: #87702f;
+    -og-habit-overdue-pale: #bf554f;
+
+    -og-base: #e8e3f3;
+}
+
+@media (prefers-color-scheme: dark) {
+    .root {
+        -og-window: #0d1020;
+        -og-surface: #121529;
+        -og-inspector: #0d1020;
+        -og-hover: #1f2340;
+        -og-selected: #41306a;
+        -og-selected-inactive: #2d3250;
+        -og-control: #1c2039;
+        -og-control-raised: #4b5179;
+        -og-control-pressed: #393e62;
+        -og-chip: #262b48;
+        -og-block: #f5f0ff0f;
+        -og-veil: #00000080;
+
+        -og-text: #faf3ea;
+        -og-text-secondary: #bbc5eb;
+        -og-text-faint: #9fa9d2;
+        -og-text-disabled: #656d92;
+        -og-text-on-accent: #0d1020;
+        -og-line: #292e4d;
+        -og-line-strong: #50578a;
+
+        -og-accent: #cda2fb;
+        -og-accent-pressed: #b184e6;
+        -og-accent-text: #cda2fb;
+        -og-focus: #cda2fb;
+        -og-focus-on-accent: #0d1020;
+
+        -og-red: #ff8d88;
+        -og-orange: #f9ae48;
+        -og-yellow: #e0c465;
+        -og-green: #85cd95;
+        -og-teal: #72c8d4;
+        -og-blue: #a5bafc;
+        -og-purple: #dfa6ee;
+        -og-pink: #f79cc0;
+        -og-brown: #d6af90;
+        -og-gray: #b2b8cc;
+
+        -og-overdue: -og-red;
+        -og-late: -og-orange;
+        -og-soon: -og-orange;
+        -og-notice: -og-orange;
+        -og-open: -og-accent-text;
+        -og-done: -og-gray;
+
+        -og-habit-clear: -og-blue;
+        -og-habit-ready: -og-green;
+        -og-habit-alert: -og-yellow;
+        -og-habit-overdue: -og-red;
+        -og-habit-clear-pale: #7c90cd;
+        -og-habit-ready-pale: #639a72;
+        -og-habit-alert-pale: #9f8b4d;
+        -og-habit-overdue-pale: #cc757a;
+
+        -og-base: #343a5e;
+    }
+}

@@ -1,5 +1,8 @@
 package orgami.app.theme;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -52,7 +55,17 @@ public final class Theme {
 
   /** The palettes that have a file, by the names that the preferences use. */
   static final Map<String, String> PALETTES =
-      Map.of("garnet", "/orgami/app/theme/palettes/garnet.css");
+      Map.of(
+          "garnet", "/orgami/app/theme/palettes/garnet.css",
+          "azure", "/orgami/app/theme/palettes/azure.css",
+          "lime", "/orgami/app/theme/palettes/lime.css",
+          "violet", "/orgami/app/theme/palettes/violet.css");
+
+  /** All that are built in, in the order in which they are offered. */
+  private static final List<String> BUILT_IN = List.of("garnet", SLATE, "azure", "lime", "violet");
+
+  /** How the address of a stylesheet begins that is no file. */
+  private static final String SHEET = "data:text/css;base64,";
 
   /** The first one has the tokens; the others use them. */
   static final List<String> PATHS =
@@ -123,9 +136,20 @@ public final class Theme {
     }
   }
 
-  /** Returns the file of the palette; none for the colours that orgami.css has. */
+  /** Returns the names of the palettes that are built in, in the order in which to offer them. */
+  public static List<String> palettes() {
+    return BUILT_IN;
+  }
+
+  /**
+   * Returns the file of the palette, or the address of one that is the user's; none for the colours
+   * that orgami.css has.
+   */
   static Optional<String> palette(InterfacePreferences preferences) {
     String wanted = preferences.palette();
+    if (wanted.startsWith(SHEET)) {
+      return Optional.of(wanted);
+    }
     String standard = Look.of(preferences.layout()).palette();
     // A name that there is no palette of is the same as none.
     boolean known = wanted.equals(SLATE) || PALETTES.containsKey(wanted);
@@ -137,11 +161,29 @@ public final class Theme {
    */
   private static String sheetOf(String face) {
     String css = ".root { -fx-font-family: \"" + face + "\"; }";
-    return "data:text/css;base64,"
-        + Base64.getEncoder().encodeToString(css.getBytes(StandardCharsets.UTF_8));
+    return address(css.getBytes(StandardCharsets.UTF_8));
   }
 
-  /** Gives a scene the appearance that the preferences ask for. May be called again. */
+  /** Returns the address of a stylesheet that is no file. */
+  static String address(byte[] css) {
+    return SHEET + Base64.getEncoder().encodeToString(css);
+  }
+
+  /** Returns the text of the stylesheet that has the tokens. */
+  static String tokens() {
+    try (InputStream stream = Theme.class.getResourceAsStream(PATHS.getFirst())) {
+      return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /**
+   * Gives a scene the appearance that the preferences ask for. May be called again.
+   *
+   * @param preferences whose palette is the name of one that is built in, or the address that a
+   *     {@link ColorPalette} gives
+   */
   public static void apply(Scene scene, InterfacePreferences preferences) {
     boolean serif = Look.of(preferences.layout()).serif();
     List<String> sheets = new ArrayList<>();
@@ -170,6 +212,9 @@ public final class Theme {
   }
 
   private static String url(String path) {
+    if (path.startsWith(SHEET)) {
+      return path;
+    }
     URL url = Theme.class.getResource(path);
     if (url == null) {
       throw new IllegalStateException("Missing stylesheet " + path);
