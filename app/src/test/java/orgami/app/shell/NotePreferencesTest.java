@@ -566,6 +566,27 @@ class NotePreferencesTest {
     assertEquals(left, x(0, 0), 0.5);
   }
 
+  /** With less room the space at the sides goes first, and then the lines get shorter. */
+  @Test
+  void aNarrowWindowLeavesTheNumbersAndAllOfTheText() {
+    open("* a\n" + "0123456789".repeat(30) + "\n", "line_numbers = \"absolute\"");
+    double least = x(1, 0);
+    change("line_numbers = \"absolute\"\ntext_width = 40");
+    assertTrue(x(1, 0) > least + 20);
+    HeadlessFx.run(() -> {
+      note.control().setMaxWidth(200);
+      note.control().getParent().requestLayout();
+    });
+    HeadlessFx.awaitLayout(note.scene);
+    assertEquals(200, editorWidth(), 1);
+    assertEquals(least, x(1, 0), 0.5, "the numbers keep their place");
+    assertEquals(List.of("1", "2", "3"), numbers());
+    for (int column = 0; column < 300; column++) {
+      double place = x(1, column);
+      assertTrue(place >= least - 0.5 && place < 200, "in sight: " + column + " at " + place);
+    }
+  }
+
   @Test
   void theLinesOfAnEntryHaveTheNumbersOfTheFile() {
     note =
