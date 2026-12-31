@@ -10,6 +10,7 @@ import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
+import orgami.app.calendar.DayMarker;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
@@ -87,6 +88,9 @@ public final class JournalPage extends Region implements PaneHost {
     Note note(LocalDate day, SessionState state);
 
     void createNote(LocalDate day);
+
+    /** Whether an entry marks the day it was closed too, as in the calendar. */
+    boolean countsClosed();
   }
 
   /**
@@ -113,6 +117,7 @@ public final class JournalPage extends Region implements PaneHost {
   private final Owner owner;
   private final Background.Slot slot;
   private final WeekRow week;
+  private final DayMarker marker;
   private final DayColumn column;
   private final Region line = new Region();
   private final PagePane pane;
@@ -138,6 +143,9 @@ public final class JournalPage extends Region implements PaneHost {
   private boolean busy;
   private boolean failed;
 
+  /** Whether the marks of a week could not be found. */
+  private boolean unmarked;
+
   public JournalPage(
       Background background,
       Messages messages,
@@ -154,8 +162,17 @@ public final class JournalPage extends Region implements PaneHost {
             messages,
             commands.get(CommandId.GO_BACK),
             commands.get(CommandId.GO_FORWARD),
+            commands.get(CommandId.SHOW_SMALL_MONTH),
             commands.get(CommandId.GO_TODAY),
             owner::goTo);
+    marker =
+        new DayMarker(
+            background,
+            week::setMarks,
+            failure -> {
+              unmarked = true;
+              LOG.error("The marks of a week could not be found: {0}", LogValue.type(failure));
+            });
     column =
         new DayColumn(
             messages,
@@ -219,6 +236,10 @@ public final class JournalPage extends Region implements PaneHost {
     Asked wanted = new Asked(day, filter, state);
     boolean otherDay = asked == null || !asked.day().equals(day);
     week.show(day, state.today(), state.preferences().agenda().weekStart());
+    marker.mark(
+        week.range().getFirst(),
+        week.range().getLast(),
+        new DayMarker.Source(state, filter, owner.countsClosed(), DayMarker.ALL));
     column.showDay(day, state.today(), filter.names(messages));
     column.setShowsNow(state.preferences().calendar().hours().showNow());
     if (otherDay) {
@@ -441,6 +462,11 @@ public final class JournalPage extends Region implements PaneHost {
     return week.days();
   }
 
+  /** The button of the small month, which is opened beside it. */
+  public Node monthButton() {
+    return week.monthButton();
+  }
+
   /** Gives the keyboard to the lines of the day. */
   public void focusLines() {
     column.list().requestFocus();
@@ -454,12 +480,12 @@ public final class JournalPage extends Region implements PaneHost {
   /** Whether the lines and the page that were asked for are in sight. */
   @Override
   public boolean isReady() {
-    return !busy && lines != null && pane.isReady();
+    return !busy && lines != null && marker.isReady() && pane.isReady();
   }
 
   @Override
   public boolean hasFailed() {
-    return failed || pane.hasFailed();
+    return failed || unmarked || pane.hasFailed();
   }
 
   // --- Layout ----------------------------------------------------------------

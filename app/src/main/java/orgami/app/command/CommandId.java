@@ -113,6 +113,8 @@ public enum CommandId {
   RESET_ZOOM(""),
   SHOW_REMINDERS(""),
   GO_TODAY("Cmd-T"),
+  GO_TO_DATE(""),
+  SHOW_SMALL_MONTH(""),
   GO_BACK("Cmd-Alt-Left", "F7"),
   GO_FORWARD("Cmd-Alt-Right", "F8"),
   BODY_PREVIEW("Cmd-Alt-B", "Cmd-Shift-B"),

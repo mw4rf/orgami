@@ -129,6 +129,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Reset Zoom | none | `reset-zoom` |
 | Show Reminders | none | `show-reminders` |
 | Go to Today | `Cmd-T` | `go-today` |
+| Go to Date… | none | `go-to-date` |
+| Show the Small Month | none | `show-small-month` |
 | Previous | `Cmd-Alt-Left` | `go-back` |
 | Next | `Cmd-Alt-Right` | `go-forward` |
 | Open Today’s Note | none | `open-daily-note` |
@@ -310,11 +312,16 @@ day. Escape goes back to the grid, and Escape there closes the day.
 
 Tab goes from the week to the lines of the day, then to the page and to what links to it.
 
+Show the Small Month opens a month beside the week, to go to any day. Go to Date… asks for a day, on
+every page: type `tomorrow`, `fri`, `15`, `+3d` or `2026-12-02`; what is understood is told under the
+field, Enter goes there, and Escape changes nothing.
+
 | Key | Effect |
 |---|---|
 | Left, Right | In the week: another day |
 | Page Up, Page Down | In the week: the week before or after, as the commands Previous and Next |
 | Home | In the week: today |
+| Arrows, Page Up, Page Down, Home | In the small month: another day, another month, today. Enter shows the day, Escape closes the month |
 | Up, Down, Home, End | In the lines of the day: select a line, whose page is then shown |
 | Shift-F10, or the menu key | In the lines of the day: the menu of the entry |
 | Space | In the lines of the day: Mark Done. On a box of the page: check it or empty it |
