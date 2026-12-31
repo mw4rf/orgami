@@ -95,7 +95,7 @@ The status bar says why, and the log says what to do. The usual cases:
 
 | Message | What to do |
 |---|---|
-| "both sides changed the same notes" | A conflict. Your changes are committed here, nothing was merged or pushed, and your files are as they were. The log names the files. `git merge` in a terminal joins the two sides and lets you choose; then sync again |
+| "both sides changed the same notes" | A conflict. Your changes are committed here, nothing was merged or pushed, and your files are as they were. Choose Between Two Versions… (the item of the status bar opens it) shows each entry that both sides changed, and you keep yours, the other one or both. Nothing is written before you press Merge; Later leaves everything as it is |
 | "both sides changed names of files…" | The same, for files that were renamed on both sides |
 | "files are in conflict" | A merge that was begun outside orgami. The files named in the log hold both versions, between `<<<<<<<` and `>>>>>>>`. Keep what you want, then conclude in a terminal: `git status` says how |
 | "a merge or a rebase is not concluded" | It was begun outside orgami. `git status` says how to conclude it |

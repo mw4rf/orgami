@@ -966,7 +966,7 @@ public final class Workbench {
     new DiagnosticActions(window, session, background, messages, systemEvents::files);
     new CalendarActions(window, session, messages, ready);
     this.reports = new ReportActions(window, session, messages, list, listed);
-    new SyncActions(window, session, messages, ready);
+    new SyncActions(window, session, background, messages, ready);
     new ConnectionActions(window, session, messages, ready, this::checkConnection);
     new ReminderActions(window, session, messages, ready, this::goTo);
     this.clocks =
