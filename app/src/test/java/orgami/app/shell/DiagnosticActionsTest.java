@@ -137,8 +137,8 @@ class DiagnosticActionsTest {
         "capture: changed position=FIRST_CHILD asked_position=FIRST_CHILD default_template=SET"
             + " default_keyword=SET default_tags=1 suggest=RECENT recent_count=6 after=NOTICE"
             + " keep_draft=true show_preview=true templates=1",
-        "git: changed enabled=true repository=SET executable=DEFAULT environment=SHELL commit=AUTO"
-            + " commit_idle_minutes=5 sync=AUTO fetch_minutes=15 quit_seconds=8 pull=true push=true"
+        "git: changed enabled=true repository=SET executable=DEFAULT environment=SHELL commit=MANUAL"
+            + " commit_idle_minutes=5 sync=MANUAL fetch_minutes=15 quit_seconds=8 pull=true push=true"
             + " commit_message=SET",
         "history: default backups=true compare=PREVIOUS entry_versions=500 search_results=200",
         "ical: changed enabled=true output=SET include=DEFAULT include_holidays=false dates=4"

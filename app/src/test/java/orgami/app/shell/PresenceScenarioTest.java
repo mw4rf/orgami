@@ -136,7 +136,9 @@ class PresenceScenarioTest {
     files.preferences(
         files
             .read(files.preferencesFile())
-            .replaceFirst("\\[ical]\nenabled = false", "[ical]\nenabled = true"));
+            .replaceFirst("\\[ical]\nenabled = false", "[ical]\nenabled = true")
+            // The scenario is about the command; what runs by itself has tests of its own.
+            .replace("[git]\n", "[git]\ncommit = \"manual\"\nsync = \"manual\"\n"));
     repositories.git(files.root(), "add", ".");
     repositories.git(files.root(), "commit", "--quiet", "-m", "sample");
     repositories.git(files.root(), "push", "--quiet");

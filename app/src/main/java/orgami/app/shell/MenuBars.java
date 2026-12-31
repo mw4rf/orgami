@@ -45,6 +45,7 @@ final class MenuBars {
             List.of(
                 CommandId.SYNC,
                 CommandId.SHOW_SYNC_LOG,
+                CommandId.RESOLVE_CONFLICT,
                 CommandId.CHECK_CONNECTION,
                 CommandId.CREATE_REPOSITORY,
                 CommandId.EXPORT_CALENDAR),

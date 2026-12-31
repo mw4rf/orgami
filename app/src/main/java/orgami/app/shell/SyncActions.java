@@ -3,6 +3,7 @@ package orgami.app.shell;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -15,16 +16,20 @@ import orgami.app.history.GitQuestions;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.session.Session;
+import orgami.app.session.Standing;
 import orgami.app.session.SyncRecord;
 import orgami.app.session.SyncState;
 import orgami.app.views.SyncLogSheet;
 import orgami.app.views.SyncTexts;
 import orgami.engine.preferences.InterfacePreferences.StatusItem;
+import orgami.engine.sync.SyncFailure;
 
 /**
- * The synchronisation in the window: its two commands, which exist while {@code git.enabled} is
- * set, its state in the status bar, its log, what ssh asks meanwhile, and what to do about a
- * failure. Used on the JavaFX Application Thread.
+ * The synchronisation in the window: its commands, which exist while {@code git.enabled} is set,
+ * its state in the status bar, its log, what ssh asks meanwhile, and what to do about a failure. A
+ * notice comes for what the user has asked for, and once for each change that only the user can
+ * settle; never for an attempt that ran by itself, nor for a network that is away. Used on the
+ * JavaFX Application Thread.
  */
 final class SyncActions {
   private final MainWindow window;
@@ -33,6 +38,9 @@ final class SyncActions {
   private final SyncTexts texts;
   private final SyncIndicator indicator;
   private final BooleanProperty enabled = new SimpleBooleanProperty();
+
+  /** What the user was told of last, as long as it is so. */
+  private Optional<Need> told = Optional.empty();
 
   /** Null while it is closed. */
   private SyncLogSheet log;
@@ -46,19 +54,23 @@ final class SyncActions {
     this.messages = messages;
     this.texts = new SyncTexts(messages);
     Commands commands = window.commands();
-    this.indicator =
-        new SyncIndicator(
-            messages.text(CommandId.SHOW_SYNC_LOG.messageKey()),
-            commands.get(CommandId.SHOW_SYNC_LOG)::run);
+    this.indicator = new SyncIndicator();
     window.addStatus(indicator, StatusItem.SYNC);
 
     commands.presentWhile(CommandId.SYNC, enabled);
     commands.presentWhile(CommandId.SHOW_SYNC_LOG, enabled);
+    BooleanBinding conflict =
+        Bindings.createBooleanBinding(
+            () -> session.conflictProperty().get().isPresent(), session.conflictProperty());
+    commands.presentWhile(CommandId.RESOLVE_CONFLICT, conflict);
     BooleanBinding idle =
         Bindings.createBooleanBinding(() -> state().running().isEmpty(), session.syncProperty());
     commands.on(
         CommandId.SYNC,
-        session::synchronise,
+        () -> {
+          forget();
+          session.synchronise();
+        },
         Bindings.and(ready, idle),
         messages.text("palette.reason.sync"));
     commands.on(
@@ -66,6 +78,12 @@ final class SyncActions {
         this::openLog,
         window.sheets().openProperty().not(),
         messages.text("palette.reason.sheet"));
+    // Until M15-T22 the log names the files, and says what to do in a terminal.
+    commands.on(
+        CommandId.RESOLVE_CONFLICT,
+        this::openLog,
+        Bindings.and(conflict, window.sheets().openProperty().not()),
+        messages.text("sync.reason.no-conflict"));
 
     // Its sheet would wait behind that of the log, which says that git runs.
     session
@@ -77,34 +95,101 @@ final class SyncActions {
 
     session.stateProperty().subscribe(_ -> show());
     session.syncProperty().addListener((_, before, after) -> follow(before, after));
+    session.conflictProperty().addListener((_, _, _) -> show());
   }
 
   private SyncState state() {
     return session.syncProperty().get();
   }
 
+  /**
+   * Tells what became of what the user has asked for, and once for each change what only the user
+   * can settle. What runs by itself says nothing else here: the status bar and the log do.
+   */
   private void follow(SyncState before, SyncState after) {
-    if (before.running().isEmpty() && after.running().isPresent()) {
+    Optional<SyncRecord> last =
+        before.records().equals(after.records())
+            ? Optional.empty()
+            : Optional.of(after.records().getFirst());
+    Optional<Need> need = Need.of(after.standing());
+    if (last.filter(SyncActions::isAskedInVain).isPresent()) {
+      show(ofRecord(last.get()));
+    } else if (need.isPresent() && !need.equals(told)) {
+      show(ofNeed(need.get(), after.standing()));
+    } else if (need.isEmpty()
+        && (told.isPresent() || last.filter(SyncRecord::isGood).isPresent())) {
       window.banners().clear(Banner.Subject.Kind.SYNC);
     }
-    if (!before.records().equals(after.records())) {
-      SyncRecord last = after.records().getFirst();
-      if (!last.isGood()) {
-        window
-            .banners()
-            .show(
-                new Banner(
-                    Banner.Tone.REFUSAL,
-                    Banner.Subject.of(Banner.Subject.Kind.SYNC),
-                    texts.outcome(last),
-                    texts.help(last),
-                    List.of(
-                        new Banner.Action(
-                            messages.text(CommandId.SHOW_SYNC_LOG.messageKey()),
-                            window.commands().get(CommandId.SHOW_SYNC_LOG)::run))));
-      }
-    }
+    told = need;
     show();
+  }
+
+  /** What only the user can settle, without what changes from one attempt to the next. */
+  private record Need(Standing.Kind kind, Optional<SyncFailure> trouble) {
+    static Optional<Need> of(Standing standing) {
+      return standing.kind() == Standing.Kind.NEEDS_CHOICE || standing.trouble().isPresent()
+          ? Optional.of(
+              new Need(
+                  standing.trouble().isPresent() ? Standing.Kind.NOT_READY : standing.kind(),
+                  standing.trouble()))
+          : Optional.empty();
+    }
+  }
+
+  private static boolean isAskedInVain(SyncRecord record) {
+    return record.kind() != SyncRecord.Kind.BY_ITSELF && !record.isGood();
+  }
+
+  /** The user has read it, or asks for something else. */
+  private void forget() {
+    window.banners().clear(Banner.Subject.Kind.SYNC);
+  }
+
+  private void show(Banner banner) {
+    window.banners().show(banner);
+  }
+
+  private Banner ofRecord(SyncRecord record) {
+    boolean choice =
+        record.end() instanceof SyncRecord.Ran(var result) && result.needsChoice().isPresent();
+    return banner(
+        texts.outcome(record),
+        texts.help(record),
+        choice
+            ? List.of(CommandId.RESOLVE_CONFLICT, CommandId.SHOW_SYNC_LOG)
+            : List.of(CommandId.SHOW_SYNC_LOG));
+  }
+
+  private Banner ofNeed(Need need, Standing standing) {
+    if (need.kind() == Standing.Kind.NEEDS_CHOICE) {
+      return banner(
+          messages.text("sync.notice.needs-choice.title"),
+          messages.text("sync.notice.needs-choice.text"),
+          List.of(CommandId.RESOLVE_CONFLICT));
+    }
+    SyncFailure trouble = need.trouble().orElseThrow();
+    if (standing.kind() == Standing.Kind.NOT_READY) {
+      return banner(
+          messages.text("sync.notice.not-ready", texts.reason(trouble)),
+          texts.help(trouble),
+          List.of(CommandId.CHECK_CONNECTION, CommandId.SHOW_SYNC_LOG));
+    }
+    return banner(
+        messages.text("sync.notice.push", texts.reason(trouble)),
+        messages.count("sync.notice.waiting", standing.toSend()) + " " + texts.help(trouble),
+        List.of(CommandId.SHOW_SYNC_LOG));
+  }
+
+  private Banner banner(String title, String text, List<CommandId> commands) {
+    return new Banner(
+        Banner.Tone.REFUSAL,
+        Banner.Subject.of(Banner.Subject.Kind.SYNC),
+        title,
+        text,
+        commands.stream()
+            .map(id ->
+                new Banner.Action(messages.text(id.messageKey()), window.commands().get(id)::run))
+            .toList());
   }
 
   private void show() {
@@ -112,18 +197,46 @@ final class SyncActions {
     enabled.set(session.stateProperty().get().preferences().git().enabled());
     // One that runs is shown to its end, whatever the preferences say by then.
     if (enabled.get() || state.running().isPresent()) {
+      CommandId click = click(state);
       indicator.show(
-          texts.status(state, today(), zone()),
-          state.running().isPresent(),
-          state.running().isEmpty()
-              && !state.records().isEmpty()
-              && !state.records().getFirst().isGood());
+          new SyncIndicator.Shown(
+              texts.status(state, today(), zone()),
+              state.running().isPresent() ? "" : texts.whole(state.standing(), today(), zone()),
+              state.running().isPresent(),
+              isFailed(state),
+              messages.text(click.messageKey()),
+              window.commands().get(click)::run));
     } else {
       indicator.hide();
     }
     if (log != null) {
       log.show(state, today(), zone());
     }
+  }
+
+  /** What a click does: what the state asks for, else the log. */
+  private CommandId click(SyncState state) {
+    if (state.running().isPresent()) {
+      return CommandId.SHOW_SYNC_LOG;
+    }
+    if (session.conflictProperty().get().isPresent()) {
+      return CommandId.RESOLVE_CONFLICT;
+    }
+    return state.standing().kind() == Standing.Kind.NOT_READY
+        ? CommandId.CHECK_CONNECTION
+        : CommandId.SHOW_SYNC_LOG;
+  }
+
+  private static boolean isFailed(SyncState state) {
+    if (state.running().isPresent()) {
+      return false;
+    }
+    Standing standing = state.standing();
+    return switch (standing.kind()) {
+      case UNKNOWN -> !state.records().isEmpty() && !state.records().getFirst().isGood();
+      case NEEDS_CHOICE, NOT_READY -> true;
+      default -> standing.trouble().isPresent();
+    };
   }
 
   private void openLog() {

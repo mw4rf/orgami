@@ -82,7 +82,8 @@ public final class DiagnosticReport {
                   + result.failure().map(DiagnosticReport::describe).orElse("")
                   + result.lock().map(lock -> ", index.lock " + LogValue.code(lock)).orElse("");
         };
-    return end
+    return (record.kind() == SyncRecord.Kind.BY_ITSELF ? "by itself, " : "")
+        + end
         + Stream.of(SyncStep.values())
             .filter(record.durations()::containsKey)
             .map(step -> "; " + word(step) + " " + LogValue.duration(record.durations().get(step)))

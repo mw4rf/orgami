@@ -48,7 +48,9 @@ import orgami.store.LogValue;
  */
 public final class Main {
   private static final Log LOG = Log.of(Main.class);
-  private static final Duration LONGEST_END = Duration.ofSeconds(10);
+
+  /** The longest time of {@code git.quit_seconds}, and what may come before and after the send. */
+  private static final Duration LONGEST_END = Duration.ofSeconds(75);
 
   private Main() {}
 
