@@ -45,6 +45,7 @@ org-cycle-hide-drawer-startup t
 org-cycle-hide-block-startup nil
 org-src-fontify-natively t
 org-fontify-done-headline t
+org-hide-leading-stars nil
 org-startup-folded showeverything
 org-read-date-prefer-future t
 org-agenda-timegrid-use-ampm nil
