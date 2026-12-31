@@ -3,14 +3,30 @@ package orgami.app.views.preferences;
 import static orgami.app.views.preferences.Declaring.NONE;
 
 import java.util.List;
+import java.util.stream.Stream;
+import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.preferences.EmacsPreferences;
 
-/** Safety: the tables {@code [safety]} and {@code [emacs]}. */
+/** Safety: the tables {@code [safety]} and {@code [emacs]}, and which notices are shown. */
 final class SafetyPages {
   private SafetyPages() {}
 
   static List<Page> pages() {
-    return List.of(backups());
+    return List.of(backups(), diagnostics());
+  }
+
+  private static Page diagnostics() {
+    return Page.of(
+        Category.SAFETY,
+        "safety/diagnostics",
+        Block.of(
+            "kinds",
+            Field.of(
+                "diagnostics.off",
+                new Field.Checks(
+                    "diagnostic",
+                    Stream.of(Diagnostic.Kind.values()).map(Diagnostic.Kind::word).toList()),
+                List.of())));
   }
 
   private static Page backups() {
