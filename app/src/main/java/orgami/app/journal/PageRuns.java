@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import orgami.app.model.ParagraphLines;
 import orgami.app.model.TitleRun.Style;
 import orgami.orgcore.inline.Emphasis;
 import orgami.orgcore.inline.Entity;
@@ -32,9 +33,6 @@ final class PageRuns {
   /** Deeper objects are shown as written. */
   private static final int MAX_DEPTH = 8;
 
-  /** What ends a line inside a paragraph. */
-  private static final String BREAK = "\\\\";
-
   private final SourceText source;
   private final List<PageRun> runs = new ArrayList<>();
 
@@ -45,28 +43,15 @@ final class PageRuns {
   /** Returns the pieces of a span, none of them empty. */
   static List<PageRun> of(SourceText source, Span span) {
     PageRuns read = new PageRuns(source);
-    Span text = stripped(source, span);
+    Span text = ParagraphLines.stripped(source, span);
     read.add(text, InlineParser.parse(source, text), EnumSet.noneOf(Style.class), null, 0);
     return List.copyOf(read.runs);
-  }
-
-  /** Returns a span without the blanks at both ends. */
-  static Span stripped(SourceText source, Span span) {
-    int start = span.start();
-    int end = span.end();
-    while (end > start && Character.isWhitespace(source.charAt(end - 1))) {
-      end--;
-    }
-    while (start < end && Character.isWhitespace(source.charAt(start))) {
-      start++;
-    }
-    return new Span(start, end);
   }
 
   /**
    * Joins the lines of a paragraph into one text: an end of a line is a space, which is one
    * character too, so that every place stays. Two backslashes at the end of a line end it, as in
-   * Org.
+   * Org: see {@link ParagraphLines}.
    */
   static List<PageRun> joined(List<PageRun> runs) {
     return runs.stream()
@@ -77,9 +62,9 @@ final class PageRuns {
           }
           String line = text.substring(0, text.length() - 1);
           String shown =
-              line.endsWith(BREAK)
-                  ? line.substring(0, line.length() - BREAK.length()) + "\n"
-                  : line + " ";
+              ParagraphLines.isBroken(line)
+                  ? line.substring(0, line.length() - ParagraphLines.BREAK.length()) + "\n"
+                  : line + ParagraphLines.JOIN;
           return new PageRun(shown, run.styles(), run.start(), run.link());
         })
         .toList();

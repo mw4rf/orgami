@@ -9,8 +9,9 @@ import orgami.app.editor.text.TextDocument;
 import orgami.app.editor.text.TextPoint;
 
 /**
- * The selection by mouse: by character, by word after a double click, by line after a triple one.
- * Held above or below the text, the pointer scrolls it, faster as it is farther.
+ * The selection by mouse: by character, by word after a double click, by line after a triple one,
+ * which is by paragraph on a page. Held above or below the text, the pointer scrolls it, faster as
+ * it is farther.
  */
 final class MouseSelection {
   private static final long SCROLL_PERIOD = 30;
@@ -196,10 +197,13 @@ final class MouseSelection {
         yield new Selection(new TextPoint(line, word.start()), new TextPoint(line, word.end()));
       }
       case LINE -> {
-        // With its line break, but never with the lines that its fold hides.
-        boolean alone = line == document.lineCount() - 1 || document.foldOf(line).isPresent();
+        // With its line break, but never with the lines that its fold hides. On a page it is all
+        // that is drawn as one text.
+        int first = viewport.firstLineWith(line);
+        int last = viewport.lastLineWith(line);
+        boolean alone = last == document.lineCount() - 1 || document.foldOf(last).isPresent();
         yield new Selection(
-            new TextPoint(line, 0), alone ? document.endOf(line) : new TextPoint(line + 1, 0));
+            new TextPoint(first, 0), alone ? document.endOf(last) : new TextPoint(last + 1, 0));
       }
     };
   }

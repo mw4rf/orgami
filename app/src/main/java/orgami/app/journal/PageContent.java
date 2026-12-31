@@ -24,6 +24,7 @@ import orgami.app.journal.PageRow.Heading;
 import orgami.app.journal.PageRow.Rule;
 import orgami.app.journal.PageRow.Title;
 import orgami.app.model.DateMark;
+import orgami.app.model.ParagraphLines;
 import orgami.app.model.TitleRun.Style;
 import orgami.app.model.ViewRows;
 import orgami.engine.index.EntryInfo;
@@ -66,9 +67,9 @@ import orgami.orgcore.tree.Table;
  * written too.
  */
 public final class PageContent {
-  static final int PART_LINES = 40;
-  static final int PART_LENGTH = 6_000;
-  static final int MAX_INDENT = 24;
+  static final int PART_LINES = ParagraphLines.PART_LINES;
+  static final int PART_LENGTH = ParagraphLines.PART_LENGTH;
+  static final int MAX_INDENT = ParagraphLines.MAX_INDENT;
 
   /** A line between the rows of a table, as it is drawn. */
   private static final Pattern TABLE_RULE = Pattern.compile("[─┼]+");
@@ -459,7 +460,7 @@ public final class PageContent {
       Optional<String> itsMark = mark;
       Optional<Box> itsBox = box;
       List<PageRun> first = before;
-      for (Span part : parts(PageRuns.stripped(source, span))) {
+      for (Span part : ParagraphLines.parts(source, ParagraphLines.stripped(source, span))) {
         List<PageRun> runs = new ArrayList<>(first);
         List<PageRun> text = PageRuns.of(source, part);
         runs.addAll(verse || preferences.keepLineBreaks() ? text : PageRuns.joined(text));
@@ -468,37 +469,6 @@ public final class PageContent {
         itsBox = Optional.empty();
         first = List.of();
       }
-    }
-
-    /** Cuts a long text at ends of lines, or at a space if a line is too long. */
-    private List<Span> parts(Span span) {
-      List<Span> parts = new ArrayList<>();
-      int start = span.start();
-      int lines = 0;
-      int space = -1;
-      for (int at = span.start(); at < span.end(); at++) {
-        char character = source.charAt(at);
-        if (character == '\n') {
-          lines++;
-        } else if (character == ' ') {
-          space = at;
-        }
-        int cut = -1;
-        if (character == '\n' && (lines == PART_LINES || at - start > PART_LENGTH / 2)) {
-          cut = at + 1;
-        } else if (at - start >= PART_LENGTH && !Character.isHighSurrogate(character)) {
-          cut = space > start ? space + 1 : at + 1;
-        }
-        if (cut > 0 && cut < span.end()) {
-          parts.add(new Span(start, cut));
-          start = cut;
-          lines = 0;
-        }
-      }
-      if (start < span.end() || parts.isEmpty()) {
-        parts.add(new Span(start, span.end()));
-      }
-      return parts;
     }
 
     private void item(ListItem item, int indent) {
@@ -604,7 +574,7 @@ public final class PageContent {
       for (Span line : lines) {
         Span rest = new Span(Math.min(line.end(), line.start() + margin(margin)), line.end());
         // A line without an end would be laid out as one, however long.
-        for (Span part : parts(rest)) {
+        for (Span part : ParagraphLines.parts(source, rest)) {
           shown.add(
               List.of(new PageRun(source.text(part), Set.of(), part.start(), Optional.empty())));
         }

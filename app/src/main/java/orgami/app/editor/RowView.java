@@ -23,12 +23,13 @@ import orgami.app.controls.PageMeasures;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.StyledRange;
 import orgami.app.editor.text.Boundaries;
-import orgami.app.editor.text.TextLine;
+import orgami.app.editor.text.TextPoint;
 
 /**
- * The node of one line of the document, which wraps on several lines of the screen. Columns are
- * those of the document: what is being composed and the sign of a fold are not counted. Shapes and
- * points are in the coordinates of this node.
+ * The node of one line of the document, or of the lines that make a paragraph on a page, which
+ * wraps on several lines of the screen. Places are those of its {@link RowText}: what is being
+ * composed and the sign of a fold are not counted. Shapes and points are in the coordinates of this
+ * node.
  *
  * <p>Pictures are below the text and are no part of it: a click on one goes to the text above.
  */
@@ -87,9 +88,11 @@ final class RowView extends TextFlow {
   /** The height of the text alone. */
   private double textHeight;
 
-  private int line = -1;
-  private TextLine text;
-  private LineStyle style;
+  private RowText text;
+
+  /** Of each line; that of the first one says how the row stands in a page. */
+  private List<LineStyle> styles = List.of();
+
   private boolean folded;
   private int composedAt;
   private Composition composition = Composition.NONE;
@@ -118,59 +121,65 @@ final class RowView extends TextFlow {
     getStyleClass().add("line");
   }
 
+  /** The line that it shows, or the first one. */
   int line() {
-    return line;
+    return text == null ? -1 : text.firstLine();
+  }
+
+  RowText text() {
+    return text;
   }
 
   /**
-   * Shows a line; does nothing when it already shows the same one in the same way.
+   * Shows lines; does nothing when it already shows the same ones in the same way.
    *
+   * @param newStyles that of each line
    * @param newPictures what is shown below the text
    * @param room the width that the pictures may take
-   * @param newComposition what is being composed in this line, before the column {@code at}
+   * @param newComposition what is being composed in this row, before the place {@code at}
    */
   void fill(
-      int newLine,
-      TextLine newText,
-      LineStyle newStyle,
+      RowText newText,
+      List<LineStyle> newStyles,
       boolean newFolded,
       List<LinePicture> newPictures,
       double room,
       Composition newComposition,
       int at) {
-    line = newLine;
     int newAt = newComposition.isEmpty() ? 0 : at;
     if (!newPictures.equals(pictures) || room != pictureRoom && !pictures.isEmpty()) {
       showPictures(newPictures);
     }
     pictureRoom = room;
-    if (newText == text
-        && newStyle.equals(style)
+    boolean sameText = text != null && newText.isSameText(text);
+    // The numbers of the lines may be others.
+    text = newText;
+    if (sameText
+        && newStyles.equals(styles)
         && newFolded == folded
         && newAt == composedAt
         && newComposition.equals(composition)) {
       return;
     }
-    text = newText;
-    style = newStyle;
+    styles = List.copyOf(newStyles);
     folded = newFolded;
     composedAt = newAt;
     composition = newComposition;
     fills++;
     busy = true;
     try {
-      List<String> classes = new ArrayList<>(style.classes());
+      List<String> classes = new ArrayList<>(styles.getFirst().classes());
       classes.addFirst("line");
       if (!getStyleClass().equals(classes)) {
         getStyleClass().setAll(classes);
       }
       LineFrame frame = frame();
       pseudoClassStateChanged(FIRST, frame != null && frame.first());
-      pseudoClassStateChanged(LAST, frame != null && frame.last());
+      pseudoClassStateChanged(LAST, frame != null && isLast());
       pseudoClassStateChanged(CHECKED, frame != null && frame.checked());
       pseudoClassStateChanged(FOLDED, frame != null && folded);
       List<Node> before = signs.nodes();
-      if (signs.show(frame == null ? PLAIN_FRAME : frame, folded)) {
+      if (signs.show(frame == null ? PLAIN_FRAME : frame, isLast(), folded)) {
         getChildren().removeAll(before);
       }
       show(runs());
@@ -183,9 +192,14 @@ final class RowView extends TextFlow {
   private static final LineFrame PLAIN_FRAME =
       new LineFrame(0, 0, 0, LineFrame.NONE, 0, false, false, false, false, false);
 
-  /** How the line stands in a page, or null in a text editor. */
+  /** How the row stands in a page, or null in a text editor. */
   private LineFrame frame() {
-    return style == null ? null : style.frame().orElse(null);
+    return styles.isEmpty() ? null : styles.getFirst().frame().orElse(null);
+  }
+
+  /** Whether the row has the last line of its paragraph, table or block. */
+  private boolean isLast() {
+    return styles.getLast().frame().filter(LineFrame::last).isPresent();
   }
 
   /** Whether the line takes no room. */
@@ -208,19 +222,22 @@ final class RowView extends TextFlow {
   }
 
   private List<Run> textRuns() {
-    String shown = DisplayText.of(text.content());
+    String shown = text.shown();
     displayedLength = shown.length();
     List<Run> runs = new ArrayList<>();
-    int column = 0;
-    List<StyledRange> ranges = style.ranges();
-    for (StyledRange range : ranges.subList(0, Math.min(ranges.size(), MAX_STYLED))) {
-      int start = Math.clamp(range.start(), column, displayedLength);
-      int end = Math.clamp(range.end(), start, displayedLength);
-      add(runs, shown, column, start, List.of());
-      add(runs, shown, start, end, range.classes());
-      column = end;
+    int place = 0;
+    for (int i = 0; i < styles.size(); i++) {
+      int line = text.firstLine() + i;
+      int start = text.start(line);
+      if (i > 0) {
+        // The line break, with the look of the text and not of what it is beside.
+        add(runs, shown, place, start, plain());
+      }
+      place = addLine(runs, shown, start, start + text.content(line).length(), styles.get(i));
     }
-    add(runs, shown, column, displayedLength, frame() == null ? List.of() : List.of(PAGE_RUN));
+    if (styles.size() > 1) {
+      merge(runs);
+    }
     if (!composition.isEmpty() && composedAt >= displayedLength) {
       addComposition(runs);
     }
@@ -228,6 +245,38 @@ final class RowView extends TextFlow {
       runs.add(new Run("", List.of()));
     }
     return runs;
+  }
+
+  /** Makes one of the runs that follow each other with the same look, as over a line break. */
+  private static void merge(List<Run> runs) {
+    List<Run> all = List.copyOf(runs);
+    runs.clear();
+    for (Run run : all) {
+      if (!runs.isEmpty() && runs.getLast().classes().equals(run.classes())) {
+        runs.add(new Run(runs.removeLast().text() + run.text(), run.classes()));
+      } else {
+        runs.add(run);
+      }
+    }
+  }
+
+  private List<String> plain() {
+    return frame() == null ? List.of() : List.of(PAGE_RUN);
+  }
+
+  /** Adds the runs of one line and returns its end. */
+  private int addLine(List<Run> runs, String shown, int from, int to, LineStyle style) {
+    int place = from;
+    List<StyledRange> ranges = style.ranges();
+    for (StyledRange range : ranges.subList(0, Math.min(ranges.size(), MAX_STYLED))) {
+      int start = Math.clamp((long) from + range.start(), place, to);
+      int end = Math.clamp((long) from + range.end(), start, to);
+      add(runs, shown, place, start, List.of());
+      add(runs, shown, start, end, range.classes());
+      place = end;
+    }
+    add(runs, shown, place, to, plain());
+    return to;
   }
 
   /** Adds a range of the text, cut where the composition goes. */
@@ -462,23 +511,23 @@ final class RowView extends TextFlow {
    */
   private double spacingBelow() {
     LineFrame frame = frame();
-    return frame != null && (frame.last() || frame.ground()) ? 0 : getLineSpacing();
+    return frame != null && (isLast() || frame.ground()) ? 0 : getLineSpacing();
   }
 
-  // Columns and points
+  // Places and points
 
-  private int displayed(int column) {
-    return column > composedAt ? column + composition.text().length() : column;
+  private int displayed(int place) {
+    return place > composedAt ? place + composition.text().length() : place;
   }
 
-  private int column(int displayed) {
+  private int place(int displayed) {
     int length = composition.text().length();
-    int column = displayed <= composedAt ? displayed : Math.max(composedAt, displayed - length);
-    return Math.clamp(column, 0, text.content().length());
+    int place = displayed <= composedAt ? displayed : Math.max(composedAt, displayed - length);
+    return Math.clamp(place, 0, text.length());
   }
 
-  /** A place in the line, and whether it belongs to the character before it. */
-  record Hit(int column, boolean upstream) {}
+  /** A place in the row, and whether it belongs to the character before it. */
+  record Hit(int place, boolean upstream) {}
 
   Hit hit(double x, double y) {
     if (isAway()) {
@@ -486,13 +535,30 @@ final class RowView extends TextFlow {
     }
     double inside = Math.clamp(y, 0, Math.max(0, textHeight - 1));
     HitInfo hit = getHitInfo(new Point2D(x, inside));
-    int column =
-        Boundaries.snap(text.content(), column(Math.min(hit.getInsertionIndex(), displayedLength)));
-    int prefix = frame() == null ? 0 : Math.min(frame().prefix(), text.content().length());
+    TextPoint point = text.point(place(Math.min(hit.getInsertionIndex(), displayedLength)));
+    int line = point.line();
+    int start = text.start(line);
+    int column = Boundaries.snap(text.content(line), point.column());
+    int prefix = prefix(line);
+    if (line > text.firstLine() && column <= prefix) {
+      // Between the last character of a line and the first one of the next, where the text may
+      // wrap: the caret stays on the line of the screen that was clicked.
+      return visualLineOf(start + prefix, false) == visualLineAt(inside)
+          ? new Hit(start + prefix, false)
+          : new Hit(start - 1, false);
+    }
     // What is drawn in the place of these characters is not the text.
     return column < prefix
         ? new Hit(prefix, false)
-        : new Hit(column, !hit.isLeading() && column > prefix);
+        : new Hit(start + column, !hit.isLeading() && column > prefix);
+  }
+
+  private int visualLineAt(double y) {
+    int index = visualLineCount() - 1;
+    while (index > 0 && visualLine(index).bounds().getMinY() > y) {
+      index--;
+    }
+    return index;
   }
 
   boolean isOnFoldMark(double x, double y) {
@@ -513,9 +579,10 @@ final class RowView extends TextFlow {
     return sign() != null && signs.isOnMark(x, y);
   }
 
-  /** The characters at the start of the line that are drawn as something else. */
-  int prefix() {
-    return frame() == null ? 0 : frame().prefix();
+  /** The characters at the start of a line that are not shown, or drawn as something else. */
+  int prefix(int line) {
+    int prefix = styles.get(line - text.firstLine()).frame().map(LineFrame::prefix).orElse(0);
+    return Math.min(prefix, text.content(line).length());
   }
 
   /** The lines of the screen that this line takes. */
@@ -524,12 +591,12 @@ final class RowView extends TextFlow {
   }
 
   /** The line of the screen that shows the caret. */
-  int visualLineOf(int column, boolean upstream) {
+  int visualLineOf(int place, boolean upstream) {
     if (isAway()) {
       return 0;
     }
     List<TextLineInfo> lines = getLayoutInfo().getTextLines(false);
-    int at = displayed(column) - (upstream ? 1 : 0);
+    int at = displayed(place) - (upstream ? 1 : 0);
     for (int i = 0; i < lines.size() - 1; i++) {
       if (at < lines.get(i).end()) {
         return i;
@@ -538,16 +605,38 @@ final class RowView extends TextFlow {
     return lines.size() - 1;
   }
 
+  /** The height of the line of the screen that one of its lines starts on; 0 for the first. */
+  double topOf(int line) {
+    return line == text.firstLine() || isAway()
+        ? 0
+        : visualLine(visualLineOf(text.start(line) + prefix(line), false)).bounds().getMinY();
+  }
+
   private TextLineInfo visualLine(int index) {
     return getLayoutInfo().getTextLine(index, false);
   }
 
   int startOfVisualLine(int index) {
-    return column(visualLine(index).start());
+    int place = place(visualLine(index).start());
+    int line = text.lineOf(place);
+    // Not among the blanks that are not shown.
+    return line == text.firstLine() ? place : Math.max(place, text.start(line) + prefix(line));
   }
 
+  /** The end of a line of the screen; before a line break that it wraps at, never after it. */
   int endOfVisualLine(int index) {
-    return column(visualLine(index).end());
+    int place = place(visualLine(index).end());
+    int line = text.lineOf(place);
+    boolean wrapsAtBreak =
+        index < visualLineCount() - 1
+            && line > text.firstLine()
+            && place <= text.start(line) + prefix(line);
+    return wrapsAtBreak ? text.start(line) - 1 : place;
+  }
+
+  /** Whether a place is just before the end of one of the lines, inside the row. */
+  boolean isBeforeBreak(int place) {
+    return place < text.length() && text.lineOf(place + 1) != text.lineOf(place);
   }
 
   double heightOfVisualLine() {
@@ -568,11 +657,11 @@ final class RowView extends TextFlow {
    *
    * @param inComposition whether it is the caret of the input method, in the composed text
    */
-  List<Rectangle2D> caret(int column, boolean upstream, boolean inComposition) {
+  List<Rectangle2D> caret(int place, boolean upstream, boolean inComposition) {
     int at =
         inComposition && !composition.isEmpty()
             ? composedAt + composition.caret()
-            : displayed(column);
+            : displayed(place);
     boolean before = upstream && at > 0 && !(inComposition && !composition.isEmpty());
     return caretAt(before ? at - 1 : at, !before);
   }

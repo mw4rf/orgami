@@ -197,8 +197,8 @@
 
 /* ---- The page that is written (EditorControl.setPage) ------------------------------------------- */
 
-/* Each line of the text is a row; those of a paragraph make one, and are as far from each other as
- * the lines of the screen are (.page-flow). The classes of the text itself,
+/* Each line of the text is a row, but the lines of a paragraph that flows are one. Where they are
+ * rows, they are as far from each other as the lines of the screen are (.page-flow). The classes of the text itself,
  * org-*, are there too. */
 .page-line {
     -fx-background-color: transparent;
@@ -210,6 +210,10 @@
 .page-line.page-body:first:last { -fx-padding: 4px 28px 6px 28px; }
 .page-line.page-item:last { -fx-padding: 0 28px 4px 28px; }
 .page-line.page-item:first:last { -fx-padding: 4px 28px 4px 28px; }
+
+/* As the text of the page to read, which has not the class .text: its lines are of another height
+ * with the smoothing that this class has. */
+.page-line .page-run { -fx-font-smoothing-type: gray; -fx-bounds-type: logical; }
 
 /* The ground has the whole height of a row: the room that is around it is not drawn. */
 .page-line.page-fixed { -fx-padding: 0 28px 0 28px; }

@@ -2,6 +2,7 @@ package orgami.app.editor.org;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +13,7 @@ import orgami.app.editor.LineFrame.Sign;
 import orgami.app.editor.LineStyler.LineStyle;
 import orgami.app.editor.LineStyler.StyledRange;
 import orgami.app.editor.LineStyler.Touch;
+import orgami.app.model.ParagraphLines;
 import orgami.engine.preferences.EditorPreferences;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
@@ -24,12 +26,15 @@ import orgami.orgcore.tree.Container;
 import orgami.orgcore.tree.Document;
 import orgami.orgcore.tree.Drawer;
 import orgami.orgcore.tree.FixedWidth;
+import orgami.orgcore.tree.FootnoteDefinition;
 import orgami.orgcore.tree.HeadlineLine;
 import orgami.orgcore.tree.HorizontalRule;
 import orgami.orgcore.tree.KeywordLine;
 import orgami.orgcore.tree.Leaf;
 import orgami.orgcore.tree.ListItem;
+import orgami.orgcore.tree.Node;
 import orgami.orgcore.tree.Paragraph;
+import orgami.orgcore.tree.PlainList;
 import orgami.orgcore.tree.PlanningLine;
 import orgami.orgcore.tree.PropertyDrawer;
 import orgami.orgcore.tree.Table;
@@ -37,8 +42,9 @@ import orgami.orgcore.tree.Table;
 /**
  * Gives the lines of a parsed text the look that they have on the page to read, for the page that
  * is written. The text stays what it is: a mark of the syntax is a range without width, and is
- * shown, dimmed, on the line that the caret is on or that the selection has something of. The mark
- * of an item is drawn, always, and its characters are shown only while the caret is among them.
+ * shown, dimmed, in the paragraph that the caret is in or that the selection has something of. The
+ * mark of an item is drawn, always, and its characters are shown only while the caret is among
+ * them.
  *
  * <p>What the page to read leaves out takes no room here either, until the caret is there: the
  * lines {@code #+KEY: value} and those around a block, comments, clocks, folded drawers, blank
@@ -53,12 +59,94 @@ final class PageLines {
 
   private static final String RUN = "page-run";
 
+  private final Document document;
   private final SourceText source;
   private final LinePainter painter;
 
+  /** The lines that go on in the text of the one before; null until it is asked. */
+  private BitSet joined;
+
+  /** The lines that end on the screen too, by a mark that is not shown on the page to read. */
+  private final BitSet broken = new BitSet();
+
+  /** The lines that a further row of a long paragraph starts with. */
+  private final BitSet cuts = new BitSet();
+
   PageLines(Document document, Predicate<String> isDone, EditorPreferences preferences) {
+    this.document = document;
     this.source = document.source();
     this.painter = new LinePainter(document, isDone, preferences, true);
+  }
+
+  // --- The lines that make one text --------------------------------------------
+
+  /** Whether a line is shown as one text with the line before it: see {@link ParagraphLines}. */
+  boolean joins(int line) {
+    readJoins();
+    return joined.get(line);
+  }
+
+  private void readJoins() {
+    if (joined == null) {
+      joined = new BitSet();
+      join(document, 0, false);
+    }
+  }
+
+  /**
+   * @param indent how many lists, quotations and notes the node is in
+   * @param verse whether the lines of the text are kept as they are in the file
+   */
+  private void join(Node node, int indent, boolean verse) {
+    switch (node) {
+      case Paragraph paragraph -> {
+        if (!verse) {
+          join(paragraph.span());
+        }
+      }
+      case HeadlineLine _, Drawer _, PropertyDrawer _, Table _ -> {}
+      case Block block -> {
+        boolean inVerse =
+            block.name().map(source::text).filter("verse"::equalsIgnoreCase).isPresent();
+        block.elements().forEach(element -> join(element, indent + 1, inVerse));
+      }
+      case PlainList list -> list.items().forEach(item -> join(item, indent + 1, verse));
+      case ListItem item -> {
+        if (indent <= ParagraphLines.MAX_INDENT) {
+          item.elements().forEach(element -> join(element, indent, verse));
+        }
+      }
+      case FootnoteDefinition note ->
+          note.children().forEach(child -> join(child, indent + 1, verse));
+      case Container container -> container.children().forEach(child -> join(child, indent, verse));
+      default -> {}
+    }
+  }
+
+  private void join(Span paragraph) {
+    Span text = ParagraphLines.stripped(source, paragraph);
+    int first = lineOf(text.start());
+    int last = lastLine(text);
+    if (first == last) {
+      return;
+    }
+    for (int line = first + 1; line <= last; line++) {
+      int end = source.lineStart(line) - 1;
+      int content = end > 0 && source.charAt(end - 1) == '\r' ? end - 1 : end;
+      Span before = new Span(Math.min(source.lineStart(line - 1), content), content);
+      if (ParagraphLines.isBroken(source.text(before))) {
+        broken.set(line - 1);
+      } else {
+        joined.set(line);
+      }
+    }
+    for (Span part : ParagraphLines.parts(source, text)) {
+      int line = lineOf(part.start());
+      if (part.start() > text.start() && part.start() == source.lineStart(line)) {
+        joined.clear(line);
+        cuts.set(line);
+      }
+    }
   }
 
   /** What is asked of one line. */
@@ -296,8 +384,9 @@ final class PageLines {
     boolean last = true;
     boolean ofItem = own;
     if (leaf instanceof Paragraph paragraph) {
-      first |= lineOf(paragraph.span().start()) == asked.line();
-      last = lastLine(paragraph.span()) == asked.line();
+      readJoins();
+      first |= lineOf(paragraph.span().start()) == asked.line() || cuts.get(asked.line());
+      last = lastLine(paragraph.span()) == asked.line() || cuts.get(asked.line() + 1);
       ofItem |=
           item != null
               && !item.elements().isEmpty()
@@ -306,23 +395,37 @@ final class PageLines {
     boolean checked = ofItem && state.filter(CheckboxState.CHECKED::equals).isPresent();
     int signs = !own && ofItem && state.isPresent() && item.ordered(source) ? 1 : 0;
     boolean shown = asked.touch().isBefore(prefix);
-    return of(
-        asked,
-        item == null ? List.of("page-body") : List.of("page-body", "page-item"),
-        new LineFrame(
-            asked.depth(),
-            own ? indent - 1 : indent,
-            signs,
-            sign,
-            shown ? 0 : prefix,
-            false,
-            false,
-            first,
-            last,
-            checked),
-        prefix,
-        shown,
-        true);
+    LineStyle style =
+        of(
+            asked,
+            item == null ? List.of("page-body") : List.of("page-body", "page-item"),
+            new LineFrame(
+                asked.depth(),
+                own ? indent - 1 : indent,
+                signs,
+                sign,
+                shown ? 0 : prefix,
+                false,
+                false,
+                first,
+                last,
+                checked),
+            prefix,
+            shown,
+            true);
+    return broken.get(asked.line()) && text.endsWith(ParagraphLines.BREAK)
+        ? withMark(style, text.length() - ParagraphLines.BREAK.length(), text, asked.touch().any())
+        : style;
+  }
+
+  /** Makes a mark of the characters at the end of a line. */
+  private static LineStyle withMark(LineStyle style, int from, String text, boolean shown) {
+    Ranges ranges = new Ranges();
+    for (StyledRange range : style.ranges()) {
+      ranges.add(range.start(), Math.min(from, range.end()), range.classes());
+    }
+    ranges.add(from, text.length(), List.of(RUN, shown ? MARK : HIDDEN));
+    return new LineStyle(style.classes(), ranges.list(), style.frame());
   }
 
   // --- The characters ------------------------------------------------------------

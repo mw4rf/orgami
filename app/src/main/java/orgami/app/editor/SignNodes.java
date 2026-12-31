@@ -82,8 +82,13 @@ final class SignNodes {
     this.signs = signs;
   }
 
-  /** Makes the nodes for a line; returns whether they are other ones than before. */
-  boolean show(LineFrame frame, boolean folded) {
+  /**
+   * Makes the nodes for a row; returns whether they are other ones than before.
+   *
+   * @param frame of its first line
+   * @param last whether its last line is that of a table or of a block
+   */
+  boolean show(LineFrame frame, boolean last, boolean folded) {
     boolean other = !frame.sign().equals(sign) || frame.ground() != hasGround;
     if (other) {
       sign = frame.sign();
@@ -121,7 +126,7 @@ final class SignNodes {
     }
     if (ground != null) {
       ground.pseudoClassStateChanged(RowView.FIRST, frame.first());
-      ground.pseudoClassStateChanged(RowView.LAST, frame.last());
+      ground.pseudoClassStateChanged(RowView.LAST, last);
     }
     return other;
   }

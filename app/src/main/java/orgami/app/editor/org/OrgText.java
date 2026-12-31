@@ -374,16 +374,30 @@ final class OrgText implements LineStyler {
     }
     int index = partAt(line);
     Part part = parts.get(index);
+    return pageOf(part)
+        .style(
+            line - part.start,
+            document.line(line),
+            depth(index),
+            touch,
+            hidesText(line),
+            header -> document.foldOf(header + part.start).isPresent());
+  }
+
+  @Override
+  public boolean joins(TextDocument of, int line) {
+    if (!page) {
+      return false;
+    }
+    Part part = parts.get(partAt(line));
+    return pageOf(part).joins(line - part.start);
+  }
+
+  private PageLines pageOf(Part part) {
     if (part.page == null) {
       part.page = new PageLines(tree(part), keywords::isDone, preferences);
     }
-    return part.page.style(
-        line - part.start,
-        document.line(line),
-        depth(index),
-        touch,
-        hidesText(line),
-        header -> document.foldOf(header + part.start).isPresent());
+    return part.page;
   }
 
   /** How many headlines a part is under, its own included. */
