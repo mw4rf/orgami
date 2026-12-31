@@ -63,8 +63,8 @@ the screen, use `./og package`, or `./og package dmg -Porgami.training=screen`, 
 window once.
 
 What the bundle says of itself comes from `gradle.properties`: `version`, `orgami.bundleId`,
-`orgami.copyright` and `orgami.minimumSystemVersion`. An icon goes in `app/packaging/orgami.icns`;
-without that file the bundle has the default icon of `jpackage`. `app/packaging/legal/` holds the notices
+`orgami.copyright` and `orgami.minimumSystemVersion`. The icon of each system is in
+[`app/packaging/icons/`](app/packaging/icons/README.md). `app/packaging/legal/` holds the notices
 of the libraries, which `./og package link` compares with the jars that are linked.
 
 A distribution needs three more properties, on the command line of `./og package dmg` or in

@@ -102,7 +102,9 @@ val bundleId = providers.gradleProperty("orgami.bundleId")
 val copyright = providers.gradleProperty("orgami.copyright")
 val minimumSystem = providers.gradleProperty("orgami.minimumSystemVersion")
 val category = "public.app-category.productivity"
-val iconFile = file("packaging/$appName.icns")
+// jpackage wants the icon in a format of each system.
+val iconsDir = file("packaging/icons")
+val systemIcon = iconsDir.resolve("$appName.${if (onMac) "icns" else if (onWindows) "ico" else "png"}")
 val appVendor = providers.gradleProperty("orgami.vendor")
 val appDescription = providers.gradleProperty("orgami.description")
 val upgradeCode = providers.gradleProperty("orgami.windowsUpgradeCode")
@@ -311,20 +313,6 @@ val linkRuntime = tasks.register("linkRuntime") {
     }
 }
 
-// jpackage wants the icon as .png on Linux and as .ico on Windows. Both are always made: any system can
-// show that it works.
-val iconsDir = packageDir.map { it.dir("icons") }
-val systemIcon = iconsDir.map { it.file("$appName.${if (onWindows) "ico" else "png"}") }
-val iconFiles = tasks.register<JavaExec>("iconFiles") {
-    description = "Draws the icon of the application for the packages of Linux and Windows."
-    val sources = project.extensions.getByType<SourceSetContainer>()
-    classpath = sources["icons"].output + sources["main"].runtimeClasspath
-    mainClass = "orgami.app.platform.IconFiles"
-    outputs.dir(iconsDir)
-    val directory = iconsDir.map { it.asFile.path }
-    argumentProviders.add(CommandLineArgumentProvider { listOf(directory.get()) })
-}
-
 /** What jpackage writes in a launcher of Linux or Windows and in the packages of both. */
 fun packageFacts() =
     listOf("--vendor", appVendor.get(), "--description", appDescription.get()) +
@@ -334,7 +322,6 @@ fun packageFacts() =
 val linkImage = tasks.register("linkImage") {
     description = "Builds the application image without AOT cache; starts nothing."
     dependsOn(linkRuntime)
-    if (!onMac) dependsOn(iconFiles)
     doLast {
         val image = imageDir.get().asFile
         val config = image.resolve("${hostLayout.app}/$appName.cfg")
@@ -343,14 +330,14 @@ val linkImage = tasks.register("linkImage") {
         val macOptions = listOf(
             "--mac-package-identifier", bundleId.get(),
             "--mac-app-category", category.substringAfterLast('.'),
-        ) + (if (iconFile.isFile) listOf("--icon", iconFile.path) else listOf())
+        )
         // jpackage refuses a version starting with 0; the real one is put back below.
         val acceptedVersion = appVersion.replace(Regex("^0(?=\\.|$)"), "1")
         output(
             listOf(jdkTool("jpackage"), "--type", "app-image", "--name", appName) +
                 listOf("--app-version", acceptedVersion) +
                 (if (onMac) listOf("--copyright", copyright.get()) + macOptions else packageFacts()) +
-                (if (onMac) listOf() else listOf("--icon", systemIcon.get().asFile.path)) +
+                listOf("--icon", systemIcon.path) +
                 listOf("--runtime-image", runtimeDir.get().asFile.path) +
                 listOf("--module", "$mainModule/$mainClass") +
                 launcherOptions.flatMap { listOf("--java-options", it) } +
@@ -467,6 +454,7 @@ fun signImage(image: File, identity: String?) {
  * @param layout where its parts are
  * @param plist empty but for macOS: keys of Info.plist with their values
  * @param texts files of the resources with their content
+ * @param icon that of the bundle; null but for macOS
  * @param main the module and the class that the launcher starts
  * @param options those that the launcher gives to the JVM, in order; the cache is not one of them,
  *     as it is added with the cache itself
@@ -478,6 +466,7 @@ class Expected(
     val layout: ImageLayout,
     val plist: Map<String, String>,
     val texts: Map<String, String>,
+    val icon: File?,
     val main: String,
     val options: List<String>,
     val modules: Set<String>,
@@ -561,7 +550,13 @@ fun bundleProblems(expected: Expected, actual: Actual): List<String> {
     }
     expect(untold.isEmpty()) { "not the texts of Info.plist: ${untold.keys}" }
     val icon = plist["CFBundleIconFile"]
-    expect(icon != null && image.resolve("Contents/Resources/$icon").isFile) { "no icon $icon" }
+    val shown = image.resolve("Contents/Resources/$icon")
+    if (icon == null || !shown.isFile) {
+        problems += "no icon $icon"
+    } else {
+        // Without its option jpackage puts the icon of Java there.
+        expect(hash(shown) == expected.icon?.let(::hash)) { "$icon is not the icon of ${expected.icon}" }
+    }
 
     val system = expected.plist.getValue("LSMinimumSystemVersion")
     val later = actual.minimumSystems.filterValues { isLater(it, system) }
@@ -777,6 +772,7 @@ fun checkImage(image: File, classes: File): List<String> {
             layout = hostLayout,
             plist = if (onMac) imagePlist() else mapOf(),
             texts = if (onMac) plistTexts() else mapOf(),
+            icon = if (onMac) systemIcon else null,
             main = "$mainModule/$mainClass",
             options = listOf("-Djpackage.app-version=$appVersion") + launcherOptions,
             modules = (system + packed).toSet(),
@@ -1036,7 +1032,7 @@ fun unpackInstaller(type: String, installer: File, area: File): File {
     tools.files.delete { delete(area) }
     files.mkdirs()
     val path = installer.path
-    val icon = systemIcon.get().asFile
+    val icon = systemIcon
     val linuxImage = files.resolve(linuxDirectory.removePrefix("/"))
     when (type) {
         "deb" -> {
@@ -1135,7 +1131,7 @@ fun registerInstaller(type: String) =
                 delete(packageDir.get().asFileTree.matching { include("*.$type") })
             }
             fresh.mkdirs()
-            val icon = systemIcon.get().asFile
+            val icon = systemIcon
             val said = output(installerCommand(type, imageDir.get().asFile, icon, fresh))
             logger.info(said)
             // On Windows the version of WiX.
@@ -1147,7 +1143,7 @@ fun registerInstaller(type: String) =
             checkImage(application, temporaryDir.resolve("classes"))
             val launcher = application.resolve(hostLayout.launcher)
             // The largest image, as the resources of a program have it.
-            val image = iconsDir.get().file("$appName.png").asFile.readBytes()
+            val image = iconsDir.resolve("$appName.png").readBytes()
             if (onWindows && !contains(launcher, image)) {
                 throw GradleException("${launcher.name} has not the icon of $appName")
             }
@@ -1469,6 +1465,8 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         }
 
         val icon = "CFBundleIconFile" to "a.icns"
+        val drawn = temporaryDir.resolve("drawn.icns")
+        write(drawn, "icon")
         // That of the system which each turn below is about.
         var layout = macLayout
         fun launcher() = image.resolve(layout.launcher)
@@ -1503,6 +1501,7 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
                     layout = layout,
                     plist = if (layout == macLayout) plist else mapOf(),
                     texts = if (layout == macLayout) mapOf("fr.lproj/a.strings" to "why") else mapOf(),
+                    icon = if (layout == macLayout) drawn else null,
                     main = "m/p.Main",
                     options = listOf("-Xa"),
                     modules = setOf("java.base", "m"),
@@ -1551,6 +1550,7 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             write(image.resolve("Contents/Resources/fr.lproj/a.strings"), "other")
         }
         refused("no icon a.icns") { image.resolve("Contents/Resources/a.icns").delete() }
+        refused("a.icns is not the icon") { write(image.resolve("Contents/Resources/a.icns"), "java") }
         // Windows has no such permission.
         if (!onWindows) {
             refused("no launcher") { launcher().setExecutable(false) }
