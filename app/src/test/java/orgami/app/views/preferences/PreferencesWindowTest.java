@@ -461,7 +461,9 @@ class PreferencesWindowTest {
   private static String everyKey() throws IOException {
     return Files.readString(
             Path.of("../engine/src/test/resources/orgami/engine/preferences/every-key.toml"))
-        .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"');
+        .replace("\"go to today\"", '"' + CommandId.GO_TODAY.action() + '"')
+        // The field for it comes with M12-T07, which takes this line away.
+        .replace("palette = \"moss\"\n", "");
   }
 
   /**
@@ -1074,17 +1076,23 @@ class PreferencesWindowTest {
       ShortcutButton button = HeadlessFx.call(() -> section.button(id));
       HeadlessFx.run(button::fire);
       assertTrue(HeadlessFx.call(button::isWaiting));
-      // There are more commands than keys too: the rest have Ctrl in place of Shift.
-      boolean shift = next < pool.size();
+      // There are more commands than keys too: the next ones have Ctrl in place of Shift, and the
+      // rest have both.
+      int round = next / pool.size();
+      boolean shift = round != 1;
+      boolean control = round != 0;
       KeyCode key = pool.get(next++ % pool.size());
       HeadlessFx.run(() ->
           button.fireEvent(
-              new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, shift, !shift, true, false)));
+              new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, shift, control, true, false)));
       settle();
       assertEquals("", HeadlessFx.call(() -> section.message(id)), id.action());
       assertEquals(
           // The file has one name for the key of the shortcuts, on all systems.
-          (shift ? "Alt-Shift-" : HostKeys.COMMAND ? "Ctrl-Alt-" : "Cmd-Alt-") + key.getName(),
+          (control ? HostKeys.COMMAND ? "Ctrl-" : "Cmd-" : "")
+              + "Alt-"
+              + (shift ? "Shift-" : "")
+              + key.getName(),
           written().shortcuts().get(id.action()));
       chosen.add(written().shortcuts().get(id.action()));
     }

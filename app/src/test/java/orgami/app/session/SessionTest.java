@@ -62,6 +62,8 @@ class SessionTest {
   @BeforeEach
   void prepare() {
     files = new TestWorkspace(directory);
+    // There is no window here, and the preferences are compared with those of the files.
+    files.layout = Optional.empty();
   }
 
   @AfterEach
