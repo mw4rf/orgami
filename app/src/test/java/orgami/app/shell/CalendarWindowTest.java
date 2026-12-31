@@ -1192,7 +1192,13 @@ class CalendarWindowTest {
     assertEquals(
         moveFirst ? before.replace("28 Wed", "29 Thu") : before.replace("** Walk", "* Walk"),
         files.read(file));
+    // The refusal of the move is told in the grid after the banner, and what was dropped may be out
+    // of sight before. A move that was made ended before the banner of the command.
+    if (!moveFirst) {
+      HeadlessFx.waitUntil("notice", () -> !notice().isEmpty());
+    }
     HeadlessFx.waitUntil("nothing waits", () -> !fx(this::hasGhost));
+    HeadlessFx.awaitLayout(scene);
     assertEquals(moveFirst, notice().isEmpty());
 
     run(CommandId.UNDO);
