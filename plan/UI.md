@@ -1,7 +1,7 @@
 # UI — Interface
 
-Decisions: DEC-011 and DEC-044 (spacious, single window, three panes by default, other
-layouts by choice), DEC-012 (in-house calendar
+Decisions: DEC-011, DEC-044 and DEC-045 (spacious, single window, the journal layout by
+default, the three panes and other layouts by choice, palettes), DEC-012 (in-house calendar
 components), DEC-013 (third-party JavaFX libraries allowed), DEC-025 (title bar), DEC-026
 (general-purpose: every name on screen comes from the user's files and preferences),
 DEC-032 (key maps), DEC-033 (presence).
@@ -96,7 +96,7 @@ filter is said in words above the list, with Take Off, and is kept in `state.tom
 ### Layouts (DEC-044, M11)
 
 `ui.layout` chooses how the window is arranged; the drawing above is `"panes"`, the
-default. A layout moves things and changes no behaviour: every command does the same in
+default until DEC-045 made it `"journal"` (below). A layout moves things and changes no behaviour: every command does the same in
 each. The choice is in the Preferences window and in View > Layout, which writes the
 preference.
 
@@ -152,6 +152,171 @@ Focus                          Planner                        Strip
   is side by side elsewhere is one above the other; the status bar leaves out its counts
   first; every sheet fits at 300 px. Full screen and the entries beside the calendar are
   refused too. Leaving the strip gives back the wide frame, not the full screen.
+
+### The journal layout (DEC-045, M12)
+
+`ui.layout = "journal"`, the default. One window, no side pane: a top bar with three tabs,
+the page of the tab, one line at the bottom. The sidebar and the inspector are drawers
+(M11). The drawings are in words here; the owner's pictures are not in the repository.
+
+```
++------------------------------------------------------------------------------+
+| (mark) orgami           Journal   Agenda   Wiki          (search) | + Capture | (menu) |
++------------------------------------------------------------------------------+
+|                         the page of the tab                                  |
++------------------------------------------------------------------------------+
+| file of the page                                    ... status ...   ✓ Saved |
++------------------------------------------------------------------------------+
+```
+
+- **Top bar**: the mark and the name; Journal, Agenda, Wiki in the middle, the current one
+  in the accent with a line under it; at the right the search (opens the search page),
+  Capture (the capture sheet) and the menu, which opens the sidebar as a drawer from the
+  right: views, pinned, recent, files, notes, categories, tags, as in the other layouts.
+  Each is a command (Show Journal, Show Agenda, Show Wiki, in the View menu and the
+  palette). A tab is current when its page is shown; a page that belongs to none (a view,
+  the outline of a file, the notices) leaves none current. Agenda goes to the calendar
+  shown last, the week the first time.
+- **Bottom line**: the status bar of the window. At its left the name of the file of what
+  the page shows, at its right the state of the text (Saved, Modified, Not saved with its
+  reason); between them what the status bar has in every layout, the counts leaving first.
+- **Type and look**: a serif face of the system for everything (the first that is
+  installed of a short list, else the face of the system), larger titles, the palette
+  garnet: a cream window, ink that is nearly black, one accent (garnet) for what is
+  current, selected or to click; thin lines, no boxes. Dark appearance: the same accent
+  made lighter on a warm near-black.
+
+**Journal** (the home page; the first drawing):
+
+```
+|  Mon 11    Tue 12   [Wed 13]   Thu 14    Fri 15    Sat 16    Sun 17         |  the week
++---------------------------------+--------------------------------------------+
+|  13  Wednesday                  |  Journal / House on the river              |  where
+|      January 2027               |  Visit of the site                    (pen)|  title
+|  -----------------------------  |  v Observations                            |
+|  09:00 (v) Review of the plans  |    The light comes through the glass roof… |
+|  10:30 (o) Visit of the site    |    See also [[Plan of the room]]           |
+|            House on the river   |  v To check                                |
+|  -- 11:26 - - - - - - - - - - - |    [x] Access to the yard                  |
+|  14:00 ( ) Call Léa             |    [ ] Height of the rails                 |
+|  16:30 ( ) Light workshop       |  ------------------------------------------|
+|  -----------------------------  |  Links to here                             |
+|  To do                          |    (page) House on the river               |
+|  [ ] Compare the quotes         |    (page) Journal of 12 January            |
+|  [ ] Send the statement (flag) 15 Jan.                                       |
++---------------------------------+--------------------------------------------+
+```
+
+- The week: the seven days of the week of the day shown, in the order of
+  `agenda.week_start`; the day shown is filled with the accent, today is marked; a click
+  or Left and Right choose a day, Previous and Next go by a week, Go to Today comes back.
+- Left column, about a third: the number of the day, large, with the weekday and the month
+  and year; then the lines of that day in the agenda that have a time, in order: time, the
+  mark of the state (done: checked and struck; open; the one that is under way now is
+  filled), title, and under it in italics the category or the heading above. On today a
+  dashed line with the time stands between what is past and what is to come. Then **To
+  do**: the other lines of the day in the agenda (no time, late, deadlines in their warning
+  period), each with a box that marks it done and, for a deadline, a flag and its date.
+  Events of the system calendar are shown as elsewhere and are not entries.
+- A click or Up and Down select a line; the right pane then shows it. With no line
+  selected the right pane shows the note of the day (M10-T01), or the offer to create it.
+- Right pane, the **page** of the selected entry (or of the day's note): where it is (the
+  tab, then the file or the heading above; a click goes there), its title, a pencil; then
+  the text as a page: each heading below is a section that folds, paragraphs, lists, boxes
+  that can be checked, links that can be followed, tables and blocks in a fixed-width face;
+  drawers are not shown, the planning line is said in words under the title. Under a line:
+  **Links to here**, the entries and files that link to it (M8-T07). The pencil, Enter or
+  a double click puts the note editor in the place of the page, on the text of the entry
+  with its children; Escape or Close saves and shows the page again (`UI.md` §8).
+
+**Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
+the title of the period, and the choice Day, Week, Month. The year, the three days and the
+continuous list stay in the menu and the palette and are shown as in the other layouts.
+
+```
+Week                                               Month
+| <  >  11–17 January 2027      Day [Week] Month |  | <  January 2027  >      Today  Month v |
+|        08   09   10 |11   12   13   14  …  18  |  | MON  TUE  WED  THU  FRI  SAT  SUN     |
+| Mon 11      [Sketches   ]       [Budget]       |  |  4    5    6    7    8    9   10      |
+| Tue 12      [Scouting      ]                   |  | 11   12  [13]  14   15   16   17      |
+| Wed 13      [Plans][10:30 Visit ]  [Call] [Wk] |  +----------^---------------------------+|
+| Thu 14           [Model           ]            |  | Wednesday 13 | Note of the day (pen) | Linked pages (x)|
+| Fri 15                              <> Quote   |  | 09:00 Review | Keep the north wall…  |  (page) House…  |
+| Sat 16                                         |  | 10:30 Visit  | [ ] Check the access  |  (page) Plan…   |
+| Sun 17                                         |  +--------------------------------------+|
++================================================+  | 18   19   20   21   22   23   24      |
+| LINKED NOTE        | TASKS          | WIKI     |
+| Visit of the site  | [ ] Check the… | (page) … |
+| 10:30 – 12:00      | [ ] Send the … | (page) … |
+| Keep the north…    |                |          |
+```
+
+- **Week, by lines**: a line for each day and a column for each hour, from
+  `agenda.day_start_hour`, the other hours reached by scrolling; an entry is a bar from
+  its start to its end with its title (and its time on today's line), an entry without a
+  time is a small bar at the start of its line, a deadline has the sign of a deadline.
+  Today's line is tinted; the line of now crosses all the lines with its time above. A bar
+  is selected by a click or the arrows, moved and resized by the pointer and by the keys
+  of the time grid, with the same steps, the same writes and the same refusals (M6). Zoom
+  of the hours with `+`, `-`, `0` and with the buttons at the right of the bottom line.
+- **The panel under the week** (its height is the user's): for the selected entry, its
+  title, its time, and its text as a page with the pencil; the boxes and child tasks of
+  the entry, to check; the pages it links to and that link to it. With nothing selected:
+  the note of the day of the cursor.
+- **Day**: the time grid of one day (M6), with the same panel.
+- **Month**: the grid of the month (M6). Choosing a day opens it in place, in a band
+  under its week, with a mark that points to the day: the lines of the day with their
+  time, the note of the day with its pencil and its boxes, the pages linked from the day's
+  entries and note; a cross, Escape or the day again closes it. One day is open at most.
+
+**Wiki**: the notes as pages. Left column: a field that filters by name, then Pinned,
+Recent and the notes in their folders (the model of the sidebar). Right: the page of the
+file, as the right pane of the Journal, with Links to here and what mentions it; a link
+followed stays in the Wiki, and Back and Forward walk the pages. New Note and the Map of
+the Links are at the top of the column.
+
+**Search** (the fourth drawing): a page, opened by Search and by typing in it.
+
+```
+| >  [House on the river] [:expo:] [this week] |                                |
+| All   Agenda   Tasks   Notes   Links                         (mark) Save the view |
+| WED 13   [v] 09:00  Review of the plans              project-house.org        |
+|          (c) 10:30  Visit of the site                project-house.org     -> |
+| FRI 15   (f)  —     Send the quote                   project-house.org        |
+| WIKI     (p)        Plan of the room                 wiki/expo.org            |
++------------------------------------------------------------------------------+
+| journal.org / Visit of the site (pen)                 | 2 links to here       |
+| Keep the north wall free for the prints.              |  Plan of the room     |
+| [ ] Review the access [[Plan of the room]]            |  Hanging guide        |
++------------------------------------------------------------------------------+
+| (Up)(Down) Browse    (Enter) Open    (Tab) Preview    (Esc) Clear             |
+```
+
+- The field holds the query of §4. Each condition is drawn as a token once it is typed.
+  Two ways to write are added: `:tag:` for `tag:tag`, and the words of the interface for a
+  period (today, this week, next week, this month…) for `date:`. The error of a query is
+  told as in §4.
+- All, Agenda (entries with a date), Tasks (entries with a state), Notes (files and their
+  headings in the notes folder), Links (entries and
+  files that have a link whose target or words match). Save the View is Save the Search as a View (§4).
+- Results: entries with a date under their day, in order; then those without; then the
+  notes. A line has the sign of its kind, the time, the title, and its file at the right.
+- The preview under the results shows the selected result as a page, with its links to
+  here; Tab goes into it, Enter opens the result where it lives (an entry in the Journal
+  on its day, or in the outline of its file when it has no date; a note in the Wiki),
+  Escape empties the field, then leaves the page. The last line names these keys.
+
+As in every layout, every text is in English and in French, every action is a command,
+and the accessibility audit passes (§11).
+
+### Palettes (DEC-045, M12)
+
+A palette gives each colour token of §9 a value for the light and for the dark
+appearance, and nothing else. `ui.palette` names it: `"garnet"`, `"slate"`, the others
+that are built in, or the name of a file `themes/<name>.css` beside `preferences.toml`.
+Absent, it is garnet in the journal layout and slate in the others. A name that is not
+found, or a file that leaves a token out, is a notice, and the palette of the layout is
+used. The choice is in the Preferences window, under the theme.
 
 ## 4. Navigation and lists
 

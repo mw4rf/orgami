@@ -986,3 +986,47 @@ Rules out: layouts that show several pages or several editors at once (tiles, a
 continuous journal) in this milestone: they need the middle pane to hold more than one
 page, which is a change of its own; a canvas, whose positions would live outside the Org
 files.
+
+## DEC-045 — The journal layout, the default, and palettes: milestone M12
+
+Status: Accepted (owner, 2026-12-31). Details provisional (lead), marked below.
+
+The owner asked for a new interface from four drawings (not kept in the repository, at
+the owner's word): a home page that is the journal of a day, an agenda whose week is drawn
+day by line, a month that opens a day in place, and a search page with a preview. The new
+interface is the default; the interface that exists stays, as a choice of the preferences.
+Colours can be changed by themes; the default ones are those of the first drawing, and the
+other three drawings are built with its look, not with their own colours. It is milestone
+M12 (`M12.md`).
+
+1. **One more layout, and it is the default.** `ui.layout` gets the value `"journal"`,
+   which holds when the key is absent. `"panes"`, `"focus"`, `"planner"` and `"strip"` are
+   the interface as it was, unchanged. DEC-011 and DEC-044 are amended: the default is no
+   longer three panes.
+2. **The journal layout has pages of its own**: Journal, the Agenda (a day, a week by
+   lines, a month with a day opened in place), Wiki, and a search page. This amends point 3
+   of DEC-044 for this layout only. What stays: no command writes something else in another
+   layout, and no page adds a way to write an Org file. A box checked on a page is the
+   operation `ToggleCheckbox`; a text changed on a page is the note editor.
+3. **A page is read as a page and edited as Org text.** The journal layout shows an entry
+   or a file rendered (headings, paragraphs, boxes, links); a pencil, Enter or a double
+   click puts the note editor in its place, on the real text (`UI.md` §1, principle 2).
+4. **Palettes.** `ui.palette` names the colours: a palette gives every colour token of the
+   interface for the light and for the dark appearance. `"garnet"` (the first drawing) is
+   the palette of the journal layout and `"slate"` (the colours that existed) that of the
+   other layouts when the key is absent; any palette can be chosen with any layout. A user
+   adds a palette as a CSS file in the folder `themes` beside `preferences.toml`. `ui.theme`
+   still chooses between light and dark.
+5. **The owner's rule holds** (`UI.md` §1, principle 6): one accent, few borders, each
+   function one place and one name.
+
+Provisional choices of the lead: the choice is a value of `ui.layout`, not a key of its
+own, so that the Preferences window has one field for it; the type of the journal layout
+is a serif face of the system (no font is bundled: none is a dependency); the pages of the
+journal layout are refused in the other layouts with their reason, so that those stay as
+they were; a launch option `--layout` starts the window in a layout whatever the
+preferences say, which is also how the tests of the former layouts keep running on them;
+the palettes beside garnet and slate take their hues from the other three drawings.
+
+Rules out: a WYSIWYG editor of Org text; a bundled font; palettes that change anything but
+colours (a user stylesheet does that already).

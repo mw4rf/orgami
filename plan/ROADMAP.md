@@ -1,7 +1,7 @@
 # ROADMAP
 
-Twelve milestones, executed in order (DEC-027); the last two were added after version
-1.0.0 (DEC-043, DEC-044). Each has its own file with tasks, acceptance
+Thirteen milestones, executed in order (DEC-027); the last three were added after version
+1.0.0 (DEC-043, DEC-044, DEC-045). Each has its own file with tasks, acceptance
 criteria, a demo scenario and exit criteria. The first four produce no window: they build
 the engine that makes the interface safe to write.
 
@@ -19,8 +19,9 @@ the engine that makes the interface safe to write.
 | M9 | Packaging and release | App image with AOT cache, safety release criteria, documentation | 12 |
 | M10 | A notebook with a calendar | Day page, notes in folders, file operations, mentions, images, map, habits, projects, dependencies, diary dates, sparse tree, upkeep of tags and keywords | 26 |
 | M11 | Layouts | The window by choice as one column, as a planner of the day, or as a narrow strip; the owner's rule for the interface | 4 |
+| M12 | The journal layout | A new default interface: the journal of a day, an agenda by lines, a month that opens a day, a wiki, a search page; palettes of colours | 10 |
 
-Total: 154 tasks.
+Total: 164 tasks.
 
 ## Dependencies between milestones
 
@@ -33,6 +34,8 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - M4 needs M2 (settings) and M3 (gate, coordinator).
 - M6, M7 and M8 each depend on M5 only; the order between them is the owner's (DEC-027).
 - M11 depends on M5, M6 and on M10-T04 only; it may be worked while M10 goes on (DEC-044).
+- M12 depends on M11 (the arrangement of the window, the drawers) and on M10 (the page of
+  a day, the notes).
 - Packaging is exercised from M0 (spike) and at the end of every milestone from M5 on; M9
   finalises it.
 
@@ -46,6 +49,7 @@ M0 -> M1 -> M2 -> M4 -> M5 -> M6 -> M7 -> M8 -> M9 -> M10
 - End of M10: the notebook: a page for each day, notes in folders, and the agenda views
   of Org that were missing.
 - End of M11: the same window in four layouts.
+- End of M12: the journal layout, the default; the former interface by choice.
 
 ## Gates between milestones
 
