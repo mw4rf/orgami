@@ -64,12 +64,24 @@ public final class FolderChanges {
     }
 
     /**
-     * As the files are, committed or not. Their texts are those of the snapshot; which of them
-     * differ from the last commit is asked of git.
+     * As the files are, committed or not. Their texts are those given; which of them differ from
+     * the last commit is asked of git.
+     *
+     * @param files every file of the workspace by its path; it does not change
      */
-    record Now(WorkspaceSnapshot files) implements Point {
+    record Now(Map<Path, FileSnapshot> files) implements Point {
       public Now {
         Objects.requireNonNull(files);
+      }
+
+      public Now(WorkspaceSnapshot snapshot) {
+        this(snapshot.files());
+      }
+
+      /** Without the names of the files. */
+      @Override
+      public String toString() {
+        return "Now[files=" + files.size() + "]";
       }
     }
   }
@@ -194,7 +206,7 @@ public final class FolderChanges {
 
     // Until now
 
-    private List<ChangedNote> untilNow(String from, WorkspaceSnapshot snapshot)
+    private List<ChangedNote> untilNow(String from, Map<Path, FileSnapshot> snapshot)
         throws GitException {
       while (true) {
         String head = repository.head().orElseGet(this::nothing);
@@ -203,7 +215,7 @@ public final class FolderChanges {
           files.inWorkspace(change.path()).ifPresent(file -> known.put(file, change.path()));
         }
         Map<Path, String> all = new HashMap<>(known);
-        for (FileSnapshot file : snapshot.files().values()) {
+        for (FileSnapshot file : snapshot.values()) {
           name(file).ifPresent(name -> all.putIfAbsent(file.path(), name));
         }
         RepositoryState state = repository.state(all.keySet());
@@ -238,7 +250,7 @@ public final class FolderChanges {
       Finder finder,
       String from,
       String head,
-      WorkspaceSnapshot snapshot,
+      Map<Path, FileSnapshot> snapshot,
       Map<Path, String> known,
       Map<Path, String> all,
       RepositoryState state) {
@@ -295,7 +307,7 @@ public final class FolderChanges {
         return new NotePlace.InCommit(head, path);
       }
       return new NotePlace.Working(
-          file.flatMap(snapshot::file)
+          file.map(snapshot::get)
               .filter(found -> found.content() instanceof OrgText)
               .map(found -> ((OrgText) found.content()).source()));
     }

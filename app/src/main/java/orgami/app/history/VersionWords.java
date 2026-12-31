@@ -96,20 +96,25 @@ final class VersionWords {
 
   /** What changed, in counts. */
   String changes(NoteChanges.Summary summary) {
+    return changes(messages, summary);
+  }
+
+  /** What changed, in counts, wherever it is told. */
+  static String changes(Messages messages, NoteChanges.Summary summary) {
     String counts =
         Stream.of(
-                count("done", summary.tasksDone()),
-                count("added", summary.entriesAdded()),
-                count("removed", summary.entriesRemoved()),
-                count("moved", summary.entriesMoved()),
-                count("dates", summary.datesChanged()),
-                count("passages", summary.passagesChanged()))
+                count(messages, "done", summary.tasksDone()),
+                count(messages, "added", summary.entriesAdded()),
+                count(messages, "removed", summary.entriesRemoved()),
+                count(messages, "moved", summary.entriesMoved()),
+                count(messages, "dates", summary.datesChanged()),
+                count(messages, "passages", summary.passagesChanged()))
             .flatMap(List::stream)
             .collect(Collectors.joining(", "));
     return counts.isEmpty() ? messages.text("history.changes.small") : counts;
   }
 
-  private List<String> count(String what, int number) {
+  private static List<String> count(Messages messages, String what, int number) {
     return number == 0 ? List.of() : List.of(messages.count("history.changes." + what, number));
   }
 }

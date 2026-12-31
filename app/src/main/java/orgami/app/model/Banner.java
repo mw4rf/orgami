@@ -92,6 +92,7 @@ public record Banner(
       CAPTURE,
       PROBLEMS,
       SYNC,
+      CHANGES,
       CALENDAR,
       REPORT,
       REMINDERS,

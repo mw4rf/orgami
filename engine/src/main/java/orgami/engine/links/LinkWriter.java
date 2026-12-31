@@ -35,6 +35,7 @@ import orgami.orgcore.inline.InlineParser;
 import orgami.orgcore.inline.Link;
 import orgami.orgcore.text.SourceText;
 import orgami.orgcore.text.Span;
+import orgami.orgcore.tree.Entry;
 
 /**
  * Writes the text of a link to an entry or a file (plan/ORG-FORMAT.md §8). Pure: it changes
@@ -138,8 +139,16 @@ public final class LinkWriter {
 
   /** Returns the title of an entry as a description: a link in it is replaced by what it shows. */
   public static String description(EntryInfo entry) {
-    SourceText source = entry.file().document().source();
-    String title = entry.entry().headline().title().map(span -> shown(source, span)).orElse("");
+    return description(entry.file().document().source(), entry.entry());
+  }
+
+  /**
+   * The same for an entry of a text that is not in the index.
+   *
+   * @param source the text that the entry is in
+   */
+  public static String description(SourceText source, Entry entry) {
+    String title = entry.headline().title().map(span -> shown(source, span)).orElse("");
     return BLANKS.matcher(title).replaceAll(" ").strip();
   }
 

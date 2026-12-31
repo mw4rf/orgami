@@ -147,3 +147,94 @@
     -fx-text-fill: -og-text-secondary;
     -fx-padding: 6 24 6 24;
 }
+
+/* The notes that changed during a period */
+.changes-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 10;
+    -fx-padding: 12 24 8 24;
+}
+
+/* A frame that stands out from the page as much as a sign has to */
+.changes-head > .choice-button {
+    -og-line-strong: -og-text-faint;
+}
+
+.changes-count, .changes-detail {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.changes-problem {
+    -fx-text-fill: -og-red;
+    -fx-padding: 0 24 6 24;
+}
+
+.changes-line {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 12 24 12 24;
+}
+
+.changes-list {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 0 16 0;
+}
+
+.changes-row {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0 8 0 8;
+    -fx-background-radius: 6;
+    -fx-padding: 7 24 8 24;
+}
+
+.changes-row:filled:hover {
+    -fx-background-color: -og-hover;
+}
+
+.changes-row:filled:selected {
+    -fx-background-color: -og-selected;
+}
+
+.changes-list:focus-visible .changes-row:selected {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2;
+    -fx-border-insets: 0 8 0 8;
+    -fx-border-radius: 6;
+}
+
+.changes-first {
+    -fx-alignment: center-left;
+    -fx-spacing: 8;
+}
+
+.changes-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.changes-kind {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-border-color: -og-line-strong;
+    -fx-border-radius: 4;
+    -fx-padding: 0 5 1 5;
+}
+
+.changes-place {
+    -fx-font-size: 0.846em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.changes-titles {
+    -fx-text-fill: -og-text;
+}
+
+/* Another machine changed the note, which was not opened since */
+.news-mark {
+    -fx-shape: "M 5 0 L 10 5 L 5 10 L 0 5 Z";
+    -fx-background-color: -og-accent-text;
+    -fx-min-width: 8;
+    -fx-min-height: 8;
+    -fx-max-width: 8;
+    -fx-max-height: 8;
+}

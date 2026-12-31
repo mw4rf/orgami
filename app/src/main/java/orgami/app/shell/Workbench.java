@@ -58,6 +58,7 @@ import orgami.app.history.Against;
 import orgami.app.history.PastFolder;
 import orgami.app.history.PastResults;
 import orgami.app.history.PastTarget;
+import orgami.app.history.Sight;
 import orgami.app.history.TimelineSource;
 import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
@@ -139,6 +140,7 @@ import orgami.app.write.DatePicker;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.git.GitException;
+import orgami.engine.history.VersionId;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.links.Backlinks;
@@ -343,6 +345,9 @@ public final class Workbench {
   /** The files and the links between them. */
   private record Links() implements Place {}
 
+  /** What changed during a period. */
+  private record Changes() implements Place {}
+
   private final MainWindow window;
   private final Session session;
   private final Background background;
@@ -411,6 +416,7 @@ public final class Workbench {
   private final ReportActions reports;
   private final LinkActions links;
   private final BacklinkActions backlinks;
+  private final ChangesActions changes;
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
   private final SystemEventActions systemEvents;
@@ -758,6 +764,43 @@ public final class Workbench {
             },
             failure -> logFailure(Part.SIDEBAR, failure));
     sidebarActions.setNotes(wikiPage.lines(), wikiPage::showNotes);
+    this.changes =
+        new ChangesActions(
+            window,
+            session,
+            background,
+            messages,
+            List.of(sidebar, wikiPage.lines()),
+            ready,
+            new ChangesActions.Host() {
+              @Override
+              public void show() {
+                goAndFocus(new Changes());
+              }
+
+              @Override
+              public String name(Path note) {
+                return names(state.content()).name(note, Optional.empty());
+              }
+
+              @Override
+              public void open(Path note, VersionId version, Against from) {
+                notes.past().open(note, version, new Sight.Nothing(), from);
+              }
+
+              @Override
+              public OrgEditor reader() {
+                OrgEditor reader = OrgEditor.reader(messages);
+                reader.setImages(background, session.home());
+                reader.setLinks(links.onlyFollowing());
+                return reader;
+              }
+
+              @Override
+              public void refuse(String text) {
+                Workbench.this.refuse(text);
+              }
+            });
     this.monthMarker =
         new DayMarker(background, month::setMarks, failure -> logFailure(Part.MONTH, failure));
     this.dayPicker =
@@ -1823,6 +1866,7 @@ public final class Workbench {
   private boolean isWiki(Place page) {
     return page instanceof Wiki
         || page instanceof Links
+        || page instanceof Changes
         || page instanceof File(Path path) && isNote(path);
   }
 
@@ -3075,6 +3119,11 @@ public final class Workbench {
     return sidebar;
   }
 
+  /** The page of the changes, and what another machine brought. */
+  ChangesActions changes() {
+    return changes;
+  }
+
   /** What makes the sidebar. */
   SidebarActions sidebarActions() {
     return sidebarActions;
@@ -3252,6 +3301,7 @@ public final class Workbench {
     messages.setDates(after.preferences().dates());
     actions.follow(after);
     systemEvents.follow(after);
+    changes.follow(after);
     nameDays(after.preferences().calendar().daysCount());
     ready.set(after.phase() instanceof Ready);
     boolean opening = before == null || !(before.phase() instanceof Ready);
@@ -3369,6 +3419,7 @@ public final class Workbench {
                 .toList());
     sidebarActions.moved(move.from(), move.to());
     wikiPage.moved(move);
+    changes.moved(move);
     notes.moved(move);
   }
 
@@ -4063,6 +4114,8 @@ public final class Workbench {
       shownHost().get().focusContent();
     } else if (shown == linkMap.node()) {
       linkMap.focus();
+    } else if (shown == changes.page()) {
+      changes.page().focus();
     } else if (shown == foundPage.node()) {
       foundPage.focusField();
     } else if (shown == diagnostics.node()) {
@@ -4099,6 +4152,9 @@ public final class Workbench {
     if (!onCalendar) {
       calendar.cancel();
       calendarNote.show(Optional.empty(), state);
+    }
+    if (!(place instanceof Changes)) {
+      changes.page().leave();
     }
     if (!new Marks(filter, window.closedEntriesProperty().get()).equals(marks)) {
       markMonth();
@@ -4229,6 +4285,11 @@ public final class Workbench {
       case Links _ -> {
         showLinks();
         show(messages.text("map.title"), null, linkMap.node());
+      }
+      case Changes _ when !changes.isEnabled() -> go(lastPage);
+      case Changes _ -> {
+        changes.show();
+        show(messages.text("changes.title"), null, changes.page());
       }
       case Problems _ ->
           show(
@@ -4448,6 +4509,19 @@ public final class Workbench {
     }
   }
 
+  /** The files that the user reads or edits now. */
+  private Set<Path> textsInSight() {
+    if (!(state.phase() instanceof Ready)) {
+      return Set.of();
+    }
+    return switch (place) {
+      case File(Path path) -> Set.of(path);
+      case PanePlace pane -> pane.host(this).file().map(Set::of).orElse(Set.of());
+      case Editing _, DayNote _ -> notes.file().map(Set::of).orElse(Set.of());
+      default -> Set.of();
+    };
+  }
+
   private void mark() {
     Set<SidebarItem.Key> keys = new HashSet<>();
     LocalDate day = null;
@@ -4482,11 +4556,12 @@ public final class Workbench {
           day = panePlace().flatMap(pane -> pane.date(this)).orElse(null);
           notes.file().ifPresent(path -> markFile(keys, path));
         }
-        case Start _, Found _, Search _, Diagnostics _, Links _ -> {}
+        case Start _, Found _, Search _, Diagnostics _, Links _, Changes _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);
     }
+    changes.setInSight(textsInSight());
     sidebar.mark(keys, Set.copyOf(filter.tags().without()));
     wikiPage.mark(keys);
     month.setCurrent(day);

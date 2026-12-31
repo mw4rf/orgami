@@ -53,6 +53,7 @@ import orgami.app.controls.CommandPalette;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.SheetPane;
 import orgami.app.controls.ThreePanes;
+import orgami.app.history.Received;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
@@ -151,6 +152,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "refiled", List.of());
   private final ObjectProperty<Set<String>> journalParts =
       new SimpleObjectProperty<>(this, "journalParts", Set.of());
+  private final ObjectProperty<Received> received =
+      new SimpleObjectProperty<>(this, "received", Received.NONE);
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -206,6 +209,7 @@ public final class MainWindow {
     captured.set(state.captured());
     refiled.set(state.refiled());
     journalParts.set(state.journal().parts());
+    received.set(state.received());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -351,7 +355,8 @@ public final class MainWindow {
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
             refiled.get(),
-            new JournalChoices(journalParts.get()));
+            new JournalChoices(journalParts.get()),
+            received.get());
     return normal;
   }
 
@@ -371,6 +376,7 @@ public final class MainWindow {
             captured,
             refiled,
             journalParts,
+            received,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -573,6 +579,11 @@ public final class MainWindow {
   /** The parts of the day that are not as at first; the page of the Journal keeps it up to date. */
   ObjectProperty<Set<String>> journalPartsProperty() {
     return journalParts;
+  }
+
+  /** What other machines brought, as the state of the window keeps it. */
+  ObjectProperty<Received> receivedProperty() {
+    return received;
   }
 
   /** The orders of the notes and of the files in the sidebar. */

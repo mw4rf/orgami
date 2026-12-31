@@ -71,7 +71,7 @@ Everything is in one folder:
 | `backups/` | Copies of your files as they were before each change |
 | `journal/` | What was changed, with the text of the changes |
 | `trash/` | The files that you moved to the trash, whole |
-| `state.toml` | The size of the window and of its parts, the zoom of the calendar, and what was shown last. It can be deleted: the window is then as at first |
+| `state.toml` | The size of the window and of its parts, the zoom of the calendar, what was shown last, and which exchanges with another machine have notes that you have not opened yet. It can be deleted: the window is then as at first |
 | `places.toml` | The files that you pinned, and those that you opened last |
 | `logs/` | What the application did, without any text of your files |
 

@@ -19,6 +19,7 @@ import java.util.TreeMap;
 import java.util.stream.Stream;
 import orgami.engine.git.GitException;
 import orgami.engine.git.GitProcess;
+import orgami.engine.git.ProcessStarter;
 import orgami.engine.git.Repository;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.settings.SettingsReader;
@@ -269,6 +270,11 @@ public final class VersionsStory implements AutoCloseable {
 
   public static void write(Path clone, String file, String text) throws IOException {
     Repositories.write(clone, file, text);
+  }
+
+  /** Runs git for what is tested, which finds nothing of the machine. */
+  public ProcessStarter starter() {
+    return repositories::startAny;
   }
 
   /** Reads a clone; {@link #close} closes it. */
