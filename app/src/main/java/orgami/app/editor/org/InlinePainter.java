@@ -52,6 +52,10 @@ final class InlinePainter {
   private void paint(Span span, List<InlineObject> objects, List<String> base, int depth) {
     int at = span.start();
     for (InlineObject object : objects) {
+      if (page && object instanceof Entity) {
+        // Shown as it is written, as the text around it.
+        continue;
+      }
       ranges.add(at, object.span().start(), base);
       paint(object, base, depth);
       at = object.span().end();
@@ -81,6 +85,13 @@ final class InlinePainter {
       case InlineTimestamp stamp ->
           whole(object, with(base, timestamp(stamp.value()).toArray(String[]::new)));
       case StatisticsCookie _ -> whole(object, with(base, OrgStyles.COOKIE));
+      case Target target when page -> {
+        // The page to read has the name alone.
+        List<String> around = with(base, OrgStyles.MARKUP);
+        ranges.add(object.span().start(), target.name().start(), around);
+        ranges.add(target.name().start(), target.name().end(), with(base, OrgStyles.TARGET));
+        ranges.add(target.name().end(), object.span().end(), around);
+      }
       case Target _ -> whole(object, with(base, OrgStyles.TARGET));
       case FootnoteReference note -> {
         List<String> classes = with(base, OrgStyles.FOOTNOTE);

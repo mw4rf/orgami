@@ -193,12 +193,7 @@ final class NoteWindow implements AutoCloseable {
   }
 
   static boolean isInSight(Node node) {
-    for (Node one = node; one != null; one = one.getParent()) {
-      if (!one.isVisible()) {
-        return false;
-      }
-    }
-    return true;
+    return EntryWindow.isInSight(node);
   }
 
   /** Whether a text is in sight, alone or in a longer one. */

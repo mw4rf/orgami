@@ -191,6 +191,8 @@ final class ItemList implements Section {
   private Button button(Icon icon, String key, Runnable action) {
     Button button = new Button(null, icon.node());
     button.getStyleClass().add("icon-button");
+    // Else it is that of a text, which it has not, and is not the same each time.
+    button.setMinHeight(Button.USE_PREF_SIZE);
     button.setTooltip(new Tooltip(messages.text(key)));
     button.setAccessibleText(messages.text(key));
     button.setOnAction(_ -> action.run());

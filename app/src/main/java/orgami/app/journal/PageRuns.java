@@ -70,6 +70,25 @@ final class PageRuns {
         .toList();
   }
 
+  /**
+   * Whether a joined piece is the same text as the one before it, cut only by the end of a line.
+   * Both are to be laid out as one: a text wraps at another place where a piece ends at a space.
+   * Not after a margin, which is hidden there in the text that is written, and cuts it too.
+   */
+  static boolean goesOn(SourceText source, PageRun before, PageRun run) {
+    if (before.text().isEmpty()
+        || before.text().charAt(before.text().length() - 1) != ParagraphLines.JOIN
+        || !before.styles().equals(run.styles())
+        || !before.link().equals(run.link())) {
+      return false;
+    }
+    int end = before.start() + before.text().length();
+    if (source.charAt(end - 1) == '\r') {
+      end++;
+    }
+    return source.charAt(end - 1) == '\n' && end == run.start();
+  }
+
   /** Returns the text of pieces, a link by a name without its brackets. */
   static String plain(List<PageRun> runs) {
     return runs.stream().map(PageRuns::words).collect(Collectors.joining());
@@ -95,6 +114,10 @@ final class PageRuns {
   private void add(Span span, List<InlineObject> objects, Set<Style> styles, Link link, int depth) {
     int at = span.start();
     for (InlineObject object : objects) {
+      if (object instanceof Entity) {
+        // Shown as it is written, as the text around it.
+        continue;
+      }
       text(new Span(at, object.span().start()), styles, link);
       object(object, styles, link, depth);
       at = object.span().end();

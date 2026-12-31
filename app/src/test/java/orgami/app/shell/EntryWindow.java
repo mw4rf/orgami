@@ -228,7 +228,11 @@ final class EntryWindow {
             .anyMatch(node -> text.equals(((Labeled) node).getText())));
   }
 
+  /** Whether a node is in a window and nothing hides it there; false without one. */
   static boolean isInSight(Node node) {
+    if (node == null || node.getScene() == null) {
+      return false;
+    }
     for (Node one = node; one != null; one = one.getParent()) {
       if (!one.isVisible()) {
         return false;

@@ -88,10 +88,12 @@ final class EditorDriver {
   // Keys
 
   void press(KeyCode code, Modifier... modifiers) {
-    run(() -> {
-      fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, code, modifiers);
-      fire(KeyEvent.KEY_RELEASED, KeyEvent.CHAR_UNDEFINED, code, modifiers);
-    });
+    run(() -> pressNow(code, modifiers));
+  }
+
+  void pressNow(KeyCode code, Modifier... modifiers) {
+    fire(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, code, modifiers);
+    fire(KeyEvent.KEY_RELEASED, KeyEvent.CHAR_UNDEFINED, code, modifiers);
   }
 
   /** A key that writes characters: pressed, typed and released, as the platform sends it. */

@@ -66,7 +66,10 @@ public interface LineStyler {
     }
   }
 
-  /** The style classes of the characters of a line from a column to another. */
+  /**
+   * The style classes of the characters of a line from a column to another. It ends one after the
+   * last one when it goes on in the next line, in the same text.
+   */
   record StyledRange(int start, int end, List<String> classes) {
     public StyledRange {
       classes = List.copyOf(classes);

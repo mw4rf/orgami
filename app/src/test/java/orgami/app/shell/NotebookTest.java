@@ -463,7 +463,7 @@ class NotebookTest {
             .replace("\"off\"", "\"file-per-day\""));
     note.session.refresh();
     HeadlessFx.waitUntil("command", () -> isPresent(CommandId.OPEN_DAILY_NOTE));
-    HeadlessFx.waitUntil("control", () -> note.workbench.dayNote().isVisible());
+    HeadlessFx.waitUntil("control", () -> NoteWindow.isInSight(note.workbench.dayNote()));
   }
 
   private static String read(Path file) {
@@ -490,7 +490,7 @@ class NotebookTest {
     awaitEdited(file);
     note.press("note-editor.close");
     // The list of the day is there again.
-    HeadlessFx.waitUntil("list", () -> note.workbench.dayNote().isVisible());
+    HeadlessFx.waitUntil("list", () -> NoteWindow.isInSight(note.workbench.dayNote()));
     assertTrue(NoteWindow.fx(() -> note.workbench.list().list().getScene() != null));
     files.write(
         file, (files.read(file) + "\nSaw a heron.\n* Later\n").getBytes(StandardCharsets.UTF_8));

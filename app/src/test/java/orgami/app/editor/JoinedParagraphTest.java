@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -20,16 +22,22 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.Parameter;
+import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.editor.KeyStroke.Modifier;
 import orgami.app.editor.org.OrgMode;
 import orgami.app.editor.org.OrgSample;
 import orgami.app.editor.text.TextPoint;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.Typeface;
 
 /** A paragraph that is cut by hand in the file is written as one text that flows. */
 @ExtendWith(HeadlessFx.class)
+@ParameterizedClass
+@EnumSource(Typeface.class)
 class JoinedParagraphTest {
   /** Invented; cut by hand, with an item whose lines have a margin. */
   private static final String TEXT =
@@ -48,6 +56,7 @@ class JoinedParagraphTest {
 
   private static final String PARAGRAPH = TEXT.substring(0, TEXT.indexOf("\n\n"));
 
+  @Parameter private Typeface typeface;
   private EditorDriver driver;
 
   private OrgMode mode;
@@ -55,6 +64,7 @@ class JoinedParagraphTest {
   private void open(String text) {
     driver = EditorDriver.show("");
     HeadlessFx.run(() -> {
+      typeface.applyTo(driver.scene);
       mode = OrgMode.install(driver.editor, OrgSample.SETTINGS);
       driver.editor.load(text);
       driver.editor.setPage(true, null);
@@ -72,6 +82,20 @@ class JoinedParagraphTest {
     return driver.rows().stream()
         .map(row -> row.text().firstLine() + "-" + row.text().lastLine())
         .toList();
+  }
+
+  /** Those of every row, from the top to the end: the last ones may be below the window. */
+  private List<String> allLines() {
+    Set<String> all = new LinkedHashSet<>();
+    while (all.addAll(shownLines())) {
+      driver.run(() -> driver.editor.viewport().scrollBy(EditorDriver.HEIGHT / 2));
+    }
+    return List.copyOf(all);
+  }
+
+  private void resize(double width) {
+    HeadlessFx.run(() -> driver.scene.getWindow().setWidth(width));
+    HeadlessFx.awaitLayout(driver.scene);
   }
 
   private int offset() {
@@ -155,7 +179,7 @@ class JoinedParagraphTest {
             "0-1", "2-3", "4-4", "5-5", "6-6", "7-7", "8-8", "9-10", "11-11", "12-12", "13-13",
             "14-14", "15-15", "16-16", "17-17", "18-18", "19-19", "20-20", "21-21", "22-22",
             "23-23", "24-24", "25-25", "26-26", "27-27", "28-28", "29-29", "30-30"),
-        shownLines());
+        allLines());
   }
 
   @Test
@@ -197,14 +221,17 @@ class JoinedParagraphTest {
   void theCaretWalksEveryPlaceAndComesBack() {
     open(TEXT);
     moveTo(0);
-    for (int at = 0; at < TEXT.length(); at++) {
-      assertEquals(at, offset());
-      driver.press(KeyCode.RIGHT);
-    }
-    for (int at = TEXT.length(); at > 0; at--) {
-      assertEquals(at, offset());
-      driver.press(KeyCode.LEFT);
-    }
+    HeadlessFx.run(() -> {
+      EditorControl editor = driver.editor;
+      for (int at = 0; at < TEXT.length(); at++) {
+        assertEquals(at, editor.document().offsetOf(editor.selection().caret()));
+        driver.pressNow(KeyCode.RIGHT);
+      }
+      for (int at = TEXT.length(); at > 0; at--) {
+        assertEquals(at, editor.document().offsetOf(editor.selection().caret()));
+        driver.pressNow(KeyCode.LEFT);
+      }
+    });
     assertEquals(0, offset());
   }
 
@@ -270,10 +297,13 @@ class JoinedParagraphTest {
     String first = margin.isEmpty() ? "" : "- ";
     open(first + "word ".repeat(9).strip() + "\n" + margin + "incomprehensibilities of it all\n");
     int at = first.length() + 44;
-    HeadlessFx.run(() -> {
-      driver.scene.getWindow().setWidth(420);
-    });
-    HeadlessFx.awaitLayout(driver.scene);
+    // As wide as the first words are, but not with the long one after them.
+    int width = 250;
+    resize(width);
+    while (drawn(0).get(1) < at + 1 + margin.length() && width < EditorDriver.WIDTH) {
+      width += 20;
+      resize(width);
+    }
     assertEquals(at + 1 + margin.length(), drawn(0).get(1), "wraps at the break");
     moveTo(first.length() + 7);
     double y = middleOfCaret();
@@ -284,7 +314,7 @@ class JoinedParagraphTest {
     driver.lineStart();
     assertEquals(at + 1 + margin.length(), offset());
     // A click far to the right of the line stays on it, too.
-    driver.click(new Point2D(410, y), 1, false);
+    driver.click(new Point2D(width - 10, y), 1, false);
     assertEquals(at, offset());
     driver.type("!");
     assertTrue(driver.text().contains("word!\n" + margin + "incompr"), driver.text());
@@ -310,21 +340,22 @@ class JoinedParagraphTest {
   void aClickWhereTheCaretIsLeavesItThere() {
     open(TEXT);
     for (int width : new int[] {700, 520, 430}) {
-      HeadlessFx.run(() -> driver.scene.getWindow().setWidth(width));
-      HeadlessFx.awaitLayout(driver.scene);
-      for (int at = 0; at <= TEXT.length(); at++) {
-        TextPoint place = point(at);
-        boolean inMargin = (place.line() == 6 || place.line() == 7) && place.column() < 2;
-        boolean inMark = (place.line() == 5 || place.line() == 8) && place.column() < 2;
-        if (!inMargin && !inMark) {
-          moveTo(at);
-          Rectangle2D bar = driver.caretBounds();
-          double y = (bar.getMinY() + bar.getMaxY()) / 2;
-          TextPoint found =
-              HeadlessFx.call(() -> driver.editor.viewport().placeAt(bar.getMinX() + 1, y).point());
-          assertEquals(place, found, "at " + at + ", " + width + " wide");
+      resize(width);
+      HeadlessFx.run(() -> {
+        EditorControl editor = driver.editor;
+        for (int at = 0; at <= TEXT.length(); at++) {
+          TextPoint place = editor.document().pointAt(at);
+          boolean inMargin = (place.line() == 6 || place.line() == 7) && place.column() < 2;
+          boolean inMark = (place.line() == 5 || place.line() == 8) && place.column() < 2;
+          if (!inMargin && !inMark) {
+            editor.moveTo(place);
+            Rectangle2D bar = editor.viewport().caretBounds();
+            double y = (bar.getMinY() + bar.getMaxY()) / 2;
+            TextPoint found = editor.viewport().placeAt(bar.getMinX() + 1, y).point();
+            assertEquals(place, found, "at " + at + ", " + width + " wide");
+          }
         }
-      }
+      });
     }
   }
 
@@ -509,13 +540,28 @@ class JoinedParagraphTest {
             .mapToObj(
                 i -> "Line " + i + " of a paragraph that somebody has cut by hand in the file")
             .collect(Collectors.joining("\n"));
-    open(filled + "\n\n" + filled + "\n\n" + filled);
-    driver.moveTo(40, 4);
-    driver.run(() -> driver.editor.showCaretAt(100));
-    double before = driver.caretBounds().getMinY();
-    assertEquals(100, before, 1);
-    driver.replace(30, 0, 31, 0, "");
-    assertEquals(new TextPoint(39, 4), driver.caret());
-    assertEquals(before, driver.caretBounds().getMinY(), 20);
+    String text = filled + "\n\n" + filled + "\n\n" + filled;
+    open(text);
+    for (int width : new int[] {700, 610, 520, 430}) {
+      resize(width);
+      for (int from : new int[] {0, 2}) {
+        // With the end of the paragraph above, too, so that the text starts inside a line.
+        driver.run(() -> driver.editor.load(text));
+        driver.moveTo(40, 4);
+        driver.run(() -> driver.editor.showCaretAt(100));
+        assertEquals(100, driver.caretBounds().getMinY(), 1);
+        RowView before = row(31);
+        assertTrue(before.getLayoutY() < 0, "it begins above the window");
+        double y = before.getLayoutY();
+        int kept = driver.editor.document().line(29).length() - from;
+        driver.replace(29, kept, 31, 0, from == 0 ? "\n" : "");
+        TextPoint start = from == 0 ? new TextPoint(30, 0) : new TextPoint(29, kept);
+        RowView after = row(start.line());
+        assertEquals(0, after.text().firstLine());
+        assertEquals(start.line() + 9, driver.caret().line());
+        assertEquals(
+            y, after.getLayoutY() + HeadlessFx.call(() -> after.topOf(start)), 2, width + " wide");
+      }
+    }
   }
 }

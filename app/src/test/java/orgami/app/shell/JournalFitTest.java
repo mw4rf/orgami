@@ -38,6 +38,7 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.IconButtons;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
@@ -504,23 +505,11 @@ class JournalFitTest {
 
   /** A part has some buttons without a text, whose least height is the one that they prefer. */
   private void checkIconButtons(String part, int count) {
-    HeadlessFx.awaitLayout(scene);
-    List<ButtonBase> buttons =
-        fx(() ->
-            EntryWindow.all(scene.lookup("." + part))
-                .filter(EntryWindow::isInSight)
-                .filter(node -> node.getStyleClass().contains("icon-button"))
-                .map(ButtonBase.class::cast)
-                .toList());
-    assertEquals(count, buttons.size(), part);
-    for (ButtonBase button : buttons) {
-      double height =
-          fx(() ->
-              button.getGraphic().prefHeight(-1)
-                  + button.getInsets().getTop()
-                  + button.getInsets().getBottom());
-      assertEquals(height, fx(() -> button.minHeight(-1)), 0.01, part);
-      assertEquals(height, fx(() -> button.prefHeight(-1)), 0.01, part);
-    }
+    assertEquals(
+        count,
+        IconButtons.check(scene.lookup("." + part)).stream()
+            .filter(button -> button.getStyleClass().contains("icon-button"))
+            .count(),
+        part);
   }
 }
