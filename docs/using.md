@@ -97,6 +97,15 @@ In a narrow window the page is under the lines, and only Schedule and To do are 
 - Above it are the week, the month and the year of the day. Each goes to its note, if the preferences want
   such notes. The menu at the right opens the note in the Wiki, shows its Org text, or shows its file in the
   folder. Under them are the holidays and the names of the day from your diary, if it has some.
+- **The properties of the day** come next, if `notes.daily.properties` names some: a few values that you fill
+  in each day, such as how you slept, each with its name, or a dash when it has none. A click on a value, or
+  Enter, opens the field or the list that the inspector has for its type; Enter or leaving the field writes
+  it, Escape gives it up, and an empty field, or **None** in a list, removes the property. A day without a
+  note gets its note with the first value. They are Org properties: in the drawer at the top of the file of
+  the day, or in that of its heading in a date tree. **Undo** takes back one value at a time; a note that was
+  created stays. A value that the preferences protect, and an identifier, can only be read. **Edit the
+  Properties of the Day**, in the menu Entry, puts the keyboard on the first value. The line is on the page of
+  one day only, not in **All** nor in the Agenda.
 - **A day without a note** shows in pale what its note will begin with. Type, and the note is created with
   what you type below that. In a dry run nothing is created, and the line at the bottom says so.
 - **A heading with a state** has the box or the ring of the lines at the left. A click marks it done, or

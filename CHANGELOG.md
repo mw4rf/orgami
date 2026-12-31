@@ -15,6 +15,8 @@ until you change it.
 - **Tasks left in earlier notes.** Today lists the open tasks without a date of the notes of the last 30 days, and
   **Carry Over Open Tasks…** moves them to the note of today, all in one change to undo. A line of the list can
   move alone. Nothing moves by itself (`notes.daily.carry_over`).
+- **Properties of the day.** The values that you name in `notes.daily.properties` stand at the head of the note of
+  each day, and are filled in there. They are Org properties of the note.
 - **Pages.** An entry or a note is shown as a text to read, whose boxes can be checked and whose links can be
   followed. It is written where it is read: a click in the text puts the caret there, and the page saves by
   itself. What is written is the Org text, and the file keeps its lines.

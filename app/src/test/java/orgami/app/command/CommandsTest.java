@@ -41,6 +41,7 @@ class CommandsTest {
           CommandId.SET_STATE,
           CommandId.SET_PRIORITY,
           CommandId.SET_PROPERTY,
+          CommandId.EDIT_DAY_PROPERTIES,
           CommandId.REMOVE_SCHEDULED,
           CommandId.REMOVE_DEADLINE,
           CommandId.MOVE_OVERDUE_TO_TODAY,

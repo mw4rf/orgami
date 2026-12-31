@@ -73,6 +73,10 @@ public final class JournalNote {
   private final NoteHead head;
   private final TextField field = new TextField();
   private final StackPane row = new StackPane();
+
+  /** Null until {@link #setDayProperties}. */
+  private NoteProperties properties;
+
   private LocalDate day;
   private SessionState state;
 
@@ -136,6 +140,21 @@ public final class JournalNote {
     head.setProperties(node);
   }
 
+  /** Puts the properties of the day there, which then follow what is shown. */
+  public void setDayProperties(NoteProperties line) {
+    properties = line;
+    setProperties(line);
+  }
+
+  /** Whether what was asked for the head is there. */
+  boolean isReady() {
+    return properties == null || properties.isReady();
+  }
+
+  boolean hasFailed() {
+    return properties != null && properties.hasFailed();
+  }
+
   // --- What is shown ---------------------------------------------------------
 
   /** Shows the note of a day, or what is in its place. */
@@ -183,6 +202,9 @@ public final class JournalNote {
     day = wanted;
     state = now;
     head.show(wanted, note, now);
+    if (properties != null) {
+      properties.show(wanted, !(note instanceof JournalPage.Note.None), now);
+    }
     row.setVisible(
         note instanceof JournalPage.Note.There || note instanceof JournalPage.Note.Missing);
     String name = new DateWords(messages, now.today()).full(wanted);

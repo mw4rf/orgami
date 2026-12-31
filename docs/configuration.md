@@ -457,7 +457,7 @@ come first.
 | `notes.daily.preview_lines` | whole number from 1 to 20, `4` | How many lines of the note of a day are shown with the agenda of that day |
 | `notes.daily.carry_over` | `"offer"` or `"off"`, `"offer"` | The open tasks without a date that are left in the notes of earlier days: today lists them and offers to move them to its note, or they are not looked for. Nothing moves by itself |
 | `notes.daily.carry_over_days` | whole number from 1 to 3660, `30` | How many days before today have the notes in which these tasks are looked for |
-| `notes.daily.properties` | list of names, `[]` | The properties that are shown at the head of a day, in this order. Each must be a `[[property]]` |
+| `notes.daily.properties` | list of names, `[]` | The properties that are shown at the head of a day, in this order, to be filled in there: their type gives each its editor. Each must be a `[[property]]`. With none, there is no such line |
 | `notes.weekly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a week: a file, a heading in a date tree, or none |
 | `notes.weekly.directory` | folder, `"journal"` | The folder of these files |
 | `notes.weekly.file_name` | text, `"{xxxx}-W{ww}.org"` | The names of these files |
