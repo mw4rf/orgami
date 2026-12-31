@@ -276,6 +276,24 @@ Tab goes from the week to the lines of the day, then to the page and to what lin
 | Enter | In the lines of the day: edit the text of the line. On the page: follow the link, fold the section, else edit the text |
 | Escape | In the lines of the day: back to the note of the day. In the editor: save, and show the page again |
 
+## In the Wiki
+
+Tab goes from the commands above the page to the field, to the notes, then to the page, to what links to
+it and to what mentions it.
+
+| Key | Effect |
+|---|---|
+| Letters | In the field: only the notes with this name, or whose file has it |
+| Down | In the field: go to the notes |
+| Up, Down, Home, End | In the notes: another line |
+| Enter | In the field: show the first note found. In the notes: show the note, and stay in the notes. On the page: follow the link, fold the section, else edit the text |
+| Right, Left | In the notes: open and close a folder |
+| `F2`, `Cmd-Backspace` | In the notes: rename the file or the folder, move it to the trash |
+| Shift-F10, or the menu key | In the notes: the menu of the line |
+| Escape | In the field or in the notes: empty the field. In the editor: save, and show the page again |
+
+Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that you have read here.
+
 ## Elsewhere in the window
 
 | Where | Keys |

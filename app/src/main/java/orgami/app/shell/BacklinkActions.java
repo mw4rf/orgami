@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import orgami.app.i18n.Messages;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.Mentioned;
@@ -61,6 +62,7 @@ final class BacklinkActions {
   private volatile long searches;
 
   private Runnable onFound = () -> {};
+  private Consumer<Mentioned> onMentions = _ -> {};
 
   /** The index that something is sought in or was found in. */
   private WorkspaceIndex sought;
@@ -108,6 +110,14 @@ final class BacklinkActions {
   /** Sets what runs once the links of another state are found; see {@link #found}. */
   void setOnFound(Runnable action) {
     onFound = action;
+  }
+
+  /**
+   * Sets what gets the mentions of the file that is shown, whenever they are listed; none while an
+   * entry is selected.
+   */
+  void setOnMentions(Consumer<Mentioned> action) {
+    onMentions = action;
   }
 
   /** Follows the files. */
@@ -212,6 +222,7 @@ final class BacklinkActions {
         inFull,
         entry ? LinkedFrom.NONE : from,
         entry ? Mentioned.NONE : mentions);
+    onMentions.accept(entry ? Mentioned.NONE : mentions);
   }
 
   private static Listed listed(Subject subject, WorkspaceContent content, Backlinks backlinks) {

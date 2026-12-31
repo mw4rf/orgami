@@ -1,8 +1,10 @@
 package orgami.app.shell;
 
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -37,6 +39,7 @@ import orgami.app.session.WorkspaceContent;
 import orgami.app.work.Background;
 import orgami.engine.links.FileMove;
 import orgami.engine.notes.Notes;
+import orgami.engine.preferences.SidebarPreferences.Group;
 
 /**
  * Makes what the sidebar shows, and makes it again when the files or the preferences change. It
@@ -44,8 +47,13 @@ import orgami.engine.notes.Notes;
  * Application Thread.
  */
 final class SidebarActions {
-  /** What was made of a state, with what was found on the disk for it. */
-  private record Made(SessionState state, FilesOnDisk disk, SidebarModel model) {}
+  /**
+   * What was made of a state, with what was found on the disk for it.
+   *
+   * @param notes what has the notes, which the sidebar may leave out
+   */
+  private record Made(
+      SessionState state, FilesOnDisk disk, SidebarModel model, SidebarModel notes) {}
 
   private final Messages messages;
   private final SidebarView sidebar;
@@ -56,6 +64,11 @@ final class SidebarActions {
   private final Background.Slot counting;
   private final Background.Slot looking;
   private SessionState state;
+
+  /** The notes in another part of the window than the sidebar, and what shows them there. */
+  private Optional<SidebarView> noteLines = Optional.empty();
+
+  private Consumer<SidebarModel> showNotes = _ -> {};
 
   /** The files of the state; the commands depend on it. */
   private final ReadOnlyObjectWrapper<Optional<WorkspaceContent>> content =
@@ -95,7 +108,28 @@ final class SidebarActions {
     });
   }
 
+  /**
+   * Has the notes shown there too, by the same lines with the same menus. The same groups are open
+   * in both.
+   *
+   * @param show gets the notes as {@link SidebarModel#notes} has them
+   */
+  void setNotes(SidebarView lines, Consumer<SidebarModel> show) {
+    noteLines = Optional.of(lines);
+    showNotes = show;
+    lines.setMenu(this::menu);
+    sidebar.toggledProperty().subscribe(lines::setToggled);
+    lines.toggledProperty().addListener((_, _, now) -> sidebar.setToggled(now));
+  }
+
   // --- What is shown ---------------------------------------------------------
+
+  /** Returns the times of the files that the orders need. */
+  private static Set<FilesOnDisk.Time> times(SidebarOrders orders, SessionState state) {
+    Set<Group> groups = EnumSet.of(Group.NOTES);
+    groups.addAll(state.preferences().ui().sidebar().groups());
+    return orders.times(List.copyOf(groups));
+  }
 
   /**
    * Makes the sidebar of a state whose files are read.
@@ -128,7 +162,7 @@ final class SidebarActions {
     SessionState seen = state;
     SidebarOrders wanted = orders.get();
     looking.submit(
-        () -> FilesOnDisk.look(seen, wanted.times(seen.preferences().ui().sidebar().groups())),
+        () -> FilesOnDisk.look(seen, times(wanted, seen)),
         found -> {
           if (made != null && !found.equals(made.disk())) {
             count();
@@ -142,10 +176,14 @@ final class SidebarActions {
     SidebarOrders wanted = orders.get();
     counting.submit(
         () -> {
-          FilesOnDisk found =
-              FilesOnDisk.look(
-                  counted, wanted.times(counted.preferences().ui().sidebar().groups()));
-          return new Made(counted, found, SidebarModel.of(counted, found, wanted, messages));
+          FilesOnDisk found = FilesOnDisk.look(counted, times(wanted, counted));
+          SidebarModel model = SidebarModel.of(counted, found, wanted, messages);
+          boolean hasNotes = counted.preferences().ui().sidebar().groups().contains(Group.NOTES);
+          return new Made(
+              counted,
+              found,
+              model,
+              hasNotes ? model : SidebarModel.ofNotes(counted, found, wanted, messages));
         },
         value -> {
           made = value;
@@ -157,6 +195,7 @@ final class SidebarActions {
   private void show() {
     SidebarModel model = made.model().with(places.get(), made.state(), messages);
     sidebar.show(model);
+    showNotes.accept(made.notes().notes(places.get(), messages));
     onShown.accept(model);
   }
 
@@ -187,6 +226,7 @@ final class SidebarActions {
   /** Follows a file or a folder that has another path now. */
   void moved(Path from, Path to) {
     sidebar.moved(new FileMove(from, to)::follow);
+    noteLines.ifPresent(lines -> lines.moved(new FileMove(from, to)::follow));
     change(kept -> kept.moved(from, to));
   }
 

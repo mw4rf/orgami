@@ -15,10 +15,11 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.ObjectBinding;
-import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
@@ -159,7 +160,10 @@ final class FileActions {
   private final Messages messages;
   private final EntryActions actions;
   private final WorkspaceLinks links;
-  private final SidebarView sidebar;
+
+  /** The sidebar, then what else has its lines. */
+  private final List<SidebarView> sidebars;
+
   private final NotebookActions notebook;
   private final ObservableBooleanValue unsaved;
   private final ObservableValue<Optional<Path>> file;
@@ -173,12 +177,16 @@ final class FileActions {
    */
   private boolean emptyFolders;
 
-  private final BooleanProperty inSidebar = new SimpleBooleanProperty(this, "inSidebar");
+  /** The lines that have the keyboard; nothing if none do. */
+  private final ObjectProperty<Optional<SidebarView>> inLines =
+      new SimpleObjectProperty<>(this, "inLines", Optional.empty());
+
   private final ObjectBinding<Optional<Target>> target;
   private final List<FileMove> moves = new ArrayList<>();
   private FileRevealer revealer = FileRevealer.NONE;
 
   /**
+   * @param sidebars the sidebar, then what else has lines of files
    * @param unsaved whether the note editor has a text that is not in its file
    * @param file the file in sight
    */
@@ -189,7 +197,7 @@ final class FileActions {
       Messages messages,
       EntryActions actions,
       WorkspaceLinks links,
-      SidebarView sidebar,
+      List<SidebarView> sidebars,
       NotebookActions notebook,
       ObservableBooleanValue unsaved,
       ObservableValue<Optional<Path>> file,
@@ -199,7 +207,7 @@ final class FileActions {
     this.messages = messages;
     this.actions = actions;
     this.links = links;
-    this.sidebar = sidebar;
+    this.sidebars = List.copyOf(sidebars);
     this.notebook = notebook;
     this.unsaved = unsaved;
     this.file = file;
@@ -210,12 +218,13 @@ final class FileActions {
     target =
         Bindings.createObjectBinding(
             () ->
-                inSidebar.get()
-                    ? sidebar.currentProperty().get().flatMap(FileActions::target)
+                inLines.get().isPresent()
+                    ? inLines.get().get().currentProperty().get().flatMap(FileActions::target)
                     : file.getValue().map(path -> new Target(path, false, Optional.empty())),
-            inSidebar,
-            sidebar.currentProperty(),
-            file);
+            Stream.concat(
+                    Stream.of(inLines, file),
+                    this.sidebars.stream().map(SidebarView::currentProperty))
+                .toArray(Observable[]::new));
     Commands commands = window.commands();
     for (CommandId id : all()) {
       ObservableValue<Optional<String>> obstacle =
@@ -227,7 +236,7 @@ final class FileActions {
               actions.available());
       commands.on(id, () -> run(id, target.get()), obstacle);
     }
-    sidebar.setShortcuts(shortcuts(commands));
+    this.sidebars.forEach(sidebar -> sidebar.setShortcuts(shortcuts(commands)));
     session
         .writer()
         .undoableProperty()
@@ -257,8 +266,8 @@ final class FileActions {
       return;
     }
     for (Node node = owner; node != null; node = node.getParent()) {
-      if (node == sidebar) {
-        inSidebar.set(sidebar.focusWithinLinesProperty().get());
+      if (node instanceof SidebarView lines && sidebars.contains(lines)) {
+        inLines.set(Optional.of(lines).filter(one -> one.focusWithinLinesProperty().get()));
         return;
       }
       if (node == window.overlay()
@@ -267,7 +276,7 @@ final class FileActions {
         return;
       }
     }
-    inSidebar.set(false);
+    inLines.set(Optional.empty());
   }
 
   private static Optional<Target> target(SidebarItem.Key key) {
@@ -486,10 +495,12 @@ final class FileActions {
     String name = about.path().getFileName().toString();
     int stem = stem(name, about.isFolder());
     boolean inPlace =
-        sidebar.getScene() != null
-            && lines(about).stream()
-                .anyMatch(key ->
-                    sidebar.rename(key, name, stem, (typed, where) -> rename(about, typed, where)));
+        inSight()
+            .anyMatch(sidebar ->
+                lines(about).stream()
+                    .anyMatch(key ->
+                        sidebar.rename(
+                            key, name, stem, (typed, where) -> rename(about, typed, where))));
     if (!inPlace) {
       actions.<Boolean>open(
           _ -> {},
@@ -504,6 +515,25 @@ final class FileActions {
                   (typed, where) -> rename(about, typed, where),
                   answer));
     }
+  }
+
+  /** The lines that the user sees, those with the keyboard first; a drawer may be closed. */
+  private Stream<SidebarView> inSight() {
+    return Stream.concat(inLines.get().stream(), sidebars.stream())
+        .distinct()
+        .filter(FileActions::isInSight);
+  }
+
+  private static boolean isInSight(Node node) {
+    if (node.getScene() == null) {
+      return false;
+    }
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (!one.isVisible()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** The lines that a file may have, that which was chosen first. */

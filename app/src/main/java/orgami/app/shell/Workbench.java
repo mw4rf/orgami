@@ -18,6 +18,7 @@ import java.util.stream.Stream;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.binding.ObjectBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -25,6 +26,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
@@ -55,6 +57,7 @@ import orgami.app.journal.PagePane;
 import orgami.app.journal.PageRequest;
 import orgami.app.journal.PageSubject;
 import orgami.app.journal.PaneHost;
+import orgami.app.journal.WikiPage;
 import orgami.app.model.Banner;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
@@ -223,6 +226,34 @@ public final class Workbench {
     }
   }
 
+  /** The page of the tab Wiki, on a note; without one, the notes to choose from. */
+  private record Wiki(Optional<Path> note) implements PanePlace {
+    @Override
+    public PaneHost host(Workbench window) {
+      return window.wikiPage;
+    }
+
+    @Override
+    public void show(Workbench window, Optional<Node> editor) {
+      window.showWiki(note, editor);
+    }
+
+    @Override
+    public Place withoutTabs(Workbench window) {
+      return note.<Place>map(File::new).orElseGet(Links::new);
+    }
+
+    @Override
+    public void step(Workbench window, int pages) {
+      window.stepInWiki(pages);
+    }
+
+    @Override
+    public Place moved(FileMove move) {
+      return new Wiki(note.map(move::follow));
+    }
+  }
+
   /** The calendar, which keeps how much it shows and the date. */
   private record Calendar() implements Place {}
 
@@ -299,6 +330,9 @@ public final class Workbench {
   /** Whether the page has a period before and after. */
   private final BooleanProperty dated = new SimpleBooleanProperty();
 
+  /** Whether the page of the tab Wiki is in sight, whose steps are those between its pages. */
+  private final BooleanProperty inWiki = new SimpleBooleanProperty();
+
   private final ReadOnlyObjectWrapper<List<EntryInfo>> selected =
       new ReadOnlyObjectWrapper<>(this, "selected", List.of());
 
@@ -317,6 +351,7 @@ public final class Workbench {
   private final DayNotePane dayNote;
   private final SystemEventActions systemEvents;
   private final JournalPage journalPage;
+  private final WikiPage wikiPage;
   private final PageActions pageActions;
 
   /**
@@ -489,13 +524,10 @@ public final class Workbench {
             this::closeNote);
     this.links = new LinkActions(window, session, background, messages, actions, this::follow);
     notes.editor().setLinks(links);
+    MentionActions mentions =
+        new MentionActions(window, session, background, messages, actions, links, notes);
     this.backlinks =
-        new BacklinkActions(
-            background,
-            messages,
-            links.workspace(),
-            this::goTo,
-            new MentionActions(window, session, background, messages, actions, links, notes)::link);
+        new BacklinkActions(background, messages, links.workspace(), this::goTo, mentions::link);
     actions.inspector().setBacklinks(backlinks.ofEntry(), backlinks.ofFile());
     this.notebook =
         new NotebookActions(
@@ -515,7 +547,7 @@ public final class Workbench {
     WriterChanges changes = new WriterChanges(session.writer(), () -> state, messages);
     this.linkMap =
         new LinkMapPage(
-            background, messages, this::updateSelected, path -> goAndFocus(new File(path)));
+            background, messages, this::updateSelected, path -> goAndFocus(pageOf(path)));
     backlinks.setOnFound(() -> {
       if (place instanceof Links) {
         showLinks();
@@ -577,11 +609,15 @@ public final class Workbench {
             paneOwner(),
             journalOwner());
     journalPage.setEvents(systemEvents);
+    this.wikiPage =
+        new WikiPage(
+            background, messages, window.commands(), paneOwner(), this::goTo, mentions::link);
+    wikiPage.setOnChoose(this::chooseInWiki);
+    backlinks.setOnMentions(wikiPage::showMentions);
     this.hosts =
         List.of(
             // The page of the tab Agenda (M12-T08).
-            // The page of the tab Wiki (M12-T09).
-            journalPage);
+            wikiPage, journalPage);
     this.searchBox = new QueryBox(window.searchField(), window.overlay(), messages);
     this.month = new MiniMonth(messages, state.today());
     this.sidebar = new SidebarView(messages, month, window.sidebarGroupsProperty().get());
@@ -597,6 +633,7 @@ public final class Workbench {
               forgetLostFilters(model);
             },
             failure -> logFailure(Part.SIDEBAR, failure));
+    sidebarActions.setNotes(wikiPage.lines(), wikiPage::showNotes);
     this.monthSlot = background.slot();
     this.pageSlot = background.slot();
     this.looking = background.slot();
@@ -650,11 +687,11 @@ public final class Workbench {
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
     this.paletteNames =
-        paletteNames(background, session, new WorkspaceNames(), file -> goAndFocus(new File(file)));
+        paletteNames(background, session, new WorkspaceNames(), file -> goAndFocus(pageOf(file)));
     window.setPlaces(
         this::viewItems,
         paletteNames,
-        paletteNames(background, session, paletteNames.names(), this::openWhole),
+        paletteNames(background, session, paletteNames.names(), this::openText),
         ready);
     commands.on(CommandId.SHOW_LAST_LIST, () -> goAndFocus(lastList), ready, noFolder);
     commands.on(CommandId.GO_TODAY, () -> goToDay(state.today()), ready, noFolder);
@@ -779,7 +816,7 @@ public final class Workbench {
             messages,
             actions,
             links.workspace(),
-            sidebar,
+            List.of(sidebar, wikiPage.lines()),
             notebook,
             notes.editor().modifiedProperty(),
             file,
@@ -870,9 +907,14 @@ public final class Workbench {
       }
     }
     commands.refuseWhile(CommandId.TOGGLE_ENTRIES_COLUMN, window.isStrip(), inStrip);
-    String noPeriod = messages.text("palette.reason.no-period");
-    commands.on(CommandId.GO_BACK, () -> step(-1), dated, noPeriod);
-    commands.on(CommandId.GO_FORWARD, () -> step(1), dated, noPeriod);
+    commands.on(
+        CommandId.GO_BACK,
+        () -> step(-1),
+        stepping(wikiPage.canGoBackProperty(), "palette.reason.no-page-before"));
+    commands.on(
+        CommandId.GO_FORWARD,
+        () -> step(1),
+        stepping(wikiPage.canGoForwardProperty(), "palette.reason.no-page-after"));
     BooleanProperty closed = window.closedEntriesProperty();
     commands.on(
         CommandId.TOGGLE_CLOSED_ENTRIES,
@@ -901,6 +943,23 @@ public final class Workbench {
       calendar.go(Period.Kind.DAY, day);
       goAndFocus(new Calendar());
     });
+  }
+
+  /**
+   * Says what stands in the way of a step: in the Wiki the steps are those between its pages, and
+   * elsewhere those of time.
+   */
+  private ObjectBinding<Optional<String>> stepping(ObservableBooleanValue page, String noPage) {
+    return Bindings.createObjectBinding(
+        () ->
+            inWiki.get()
+                ? page.get() ? Optional.empty() : Optional.of(messages.text(noPage))
+                : dated.get()
+                    ? Optional.empty()
+                    : Optional.of(messages.text("palette.reason.no-period")),
+        inWiki,
+        page,
+        dated);
   }
 
   // --- The tabs of the journal layout ----------------------------------------
@@ -1029,7 +1088,11 @@ public final class Workbench {
   /** Goes where a link of a page leads, to read it there. */
   private void read(Resolution.Found target, String said) {
     leaveNote(() -> {
-      goTo(target.file(), target.entry());
+      if (hasPageInWiki(target.file())) {
+        openNote(target.file(), target.offset());
+      } else {
+        goTo(target.file(), target.entry());
+      }
       pageActions.tell(said);
     });
   }
@@ -1239,28 +1302,116 @@ public final class Workbench {
     return page instanceof Calendar;
   }
 
-  // The tab Wiki. M12-T09 replaces its page.
+  // The tab Wiki.
 
   private void openWiki() {
-    if (isWiki(place)) {
+    if (panePlace().filter(Wiki.class::isInstance).isPresent()) {
       focusContent();
       return;
     }
-    Optional<Path> last =
-        window.placesProperty().get().recent().stream()
-            .map(KeptPlaces.Place::file)
-            .filter(path -> isNote(path) && state.content().files().containsKey(path))
-            .findFirst();
-    leaveNote(() -> {
-      if (last.isEmpty()) {
-        linkMap.open(Optional.empty());
-      }
-      goAndFocus(last.<Place>map(File::new).orElseGet(Links::new));
-    });
+    Optional<Path> outlineOf =
+        place instanceof File(Path path) && isNote(path) ? Optional.of(path) : Optional.empty();
+    leaveNote(() ->
+        goAndFocus(
+            new Wiki(
+                outlineOf
+                    .or(wikiPage::last)
+                    .or(() ->
+                        window.placesProperty().get().recent().stream()
+                            .map(KeptPlaces.Place::file)
+                            .filter(
+                                path -> isNote(path) && state.content().files().containsKey(path))
+                            .findFirst()))));
   }
 
   private boolean isWiki(Place page) {
-    return page instanceof Links || page instanceof File(Path path) && isNote(path);
+    return page instanceof Wiki
+        || page instanceof Links
+        || page instanceof File(Path path) && isNote(path);
+  }
+
+  /** Whether a file is read in the Wiki: a note, in a window with tabs. */
+  private boolean hasPageInWiki(Path path) {
+    return window.hasTabs().get() && isNote(path);
+  }
+
+  /** Returns the place where a file is read. */
+  private Place pageOf(Path path) {
+    return hasPageInWiki(path) ? new Wiki(Optional.of(path)) : new File(path);
+  }
+
+  /**
+   * Shows the page of a note from a place in its text on. What is typed must have been left.
+   *
+   * @param offset where in the file
+   */
+  private void openNote(Path path, int offset) {
+    Place page = new Wiki(Optional.of(path));
+    go(page);
+    if (place.equals(page)) {
+      wikiPage.pane().reveal(offset);
+    }
+    focusContent();
+  }
+
+  /** Opens the text of a note on its page, which is there again when the text is closed. */
+  private void editNote(Path path, OptionalInt offset) {
+    leaveNote(() -> {
+      Place page = new Wiki(Optional.of(path));
+      go(page);
+      if (place.equals(page)) {
+        editPage(offset);
+      }
+    });
+  }
+
+  /** The keyboard stays in the column: the user may go on to the next note. */
+  private void chooseInWiki(SidebarItem.Key key) {
+    switch (key) {
+      case SidebarItem.Note(Path path) -> go(new Wiki(Optional.of(filing.now(path))));
+      case SidebarItem.Pinned(KeptPlaces.Place kept) ->
+          go(new Wiki(Optional.of(filing.now(kept.file()))));
+      case SidebarItem.Recent(KeptPlaces.Place kept) ->
+          go(new Wiki(Optional.of(filing.now(kept.file()))));
+      default -> choose(key);
+    }
+  }
+
+  private void stepInWiki(int pages) {
+    leaveNote(() ->
+        wikiPage
+            .step(pages)
+            .ifPresent(path -> {
+              go(new Wiki(Optional.of(path)));
+              wikiPage.restore();
+            }));
+  }
+
+  /**
+   * @param editor what is in the place of the page
+   */
+  private void showWiki(Optional<Path> note, Optional<Node> editor) {
+    Optional<Path> there = note.filter(state.content().files()::containsKey);
+    if (editor.isEmpty() && !there.equals(note)) {
+      place = new Wiki(Optional.empty());
+      window.banners().show(refusal(messages.text("palette.gone.file")));
+    }
+    wikiPage.show(editor.isPresent() ? note : there, state, editor);
+    show("", null, wikiPage);
+  }
+
+  /** The outline of a note becomes its page in a window that gets tabs. */
+  private Place inWiki(Place page) {
+    return switch (page) {
+      case File(Path path) -> pageOf(path);
+      case Editing(Place before) -> new Editing(inWiki(before));
+      default -> page;
+    };
+  }
+
+  /** The page of the tab Wiki. */
+  WikiPage wikiView() {
+    return wikiPage;
   }
 
   /** Whether a file is in one of the folders of the notes. */
@@ -1345,6 +1496,7 @@ public final class Workbench {
   private void arranged(Arrangement before, Arrangement now) {
     fitPages(now);
     if (before.head() != now.head()) {
+      place = inWiki(place);
       arrangeSearch();
     }
     if (!wantsColumn() && column.node().isFocusWithin()) {
@@ -1573,6 +1725,10 @@ public final class Workbench {
   /** Shows the file of an entry, with the entry selected. */
   void goTo(EntryInfo entry) {
     recentEntries.opened(entry);
+    if (hasPageInWiki(entry.file().path())) {
+      openNote(entry.file().path(), start(entry));
+      return;
+    }
     go(new File(entry.file().path()));
     outline.goTo(entry.entry().span().start());
     focusContent();
@@ -1687,7 +1843,7 @@ public final class Workbench {
             .ifPresentOrElse(
                 entry -> goTo(entry.info()),
                 () -> {
-                  openFile(file);
+                  go(pageOf(file));
                   focusContent();
                 }));
   }
@@ -1703,7 +1859,11 @@ public final class Workbench {
     return new NotebookActions.Opener() {
       @Override
       public void open(Path file) {
-        openWhole(file);
+        if (hasPageInWiki(file)) {
+          editNote(file, OptionalInt.empty());
+        } else {
+          openWhole(file);
+        }
       }
 
       @Override
@@ -1718,6 +1878,15 @@ public final class Workbench {
         openDayPage(day);
       }
     };
+  }
+
+  /** Opens a note as it is read in the Wiki, or its text in a window without tabs. */
+  private void openText(Path file) {
+    if (hasPageInWiki(file)) {
+      goAndFocus(pageOf(file));
+    } else {
+      openWhole(file);
+    }
   }
 
   /** Opens a note over the page in sight, which is there again when the note is closed. */
@@ -1736,8 +1905,12 @@ public final class Workbench {
   }
 
   private void refuse(String text) {
+    window.banners().show(refusal(text));
+  }
+
+  private static Banner refusal(String text) {
     var subject = new Banner.Subject(Banner.Subject.Kind.NOTE, Optional.empty(), text);
-    window.banners().show(new Banner(Banner.Tone.REFUSAL, subject, text, "", List.of()));
+    return new Banner(Banner.Tone.REFUSAL, subject, text, "", List.of());
   }
 
   /** The notes and the notes of days. */
@@ -1881,6 +2054,15 @@ public final class Workbench {
       if (file.isEmpty() || entry.isPresent() != target.entry().isPresent()) {
         showPage();
         refuse(messages.text("editor.link.gone"));
+        return;
+      }
+      if (hasPageInWiki(target.file())) {
+        int before = target.entry().map(Workbench::start).orElse(0);
+        int now = entry.map(one -> start(one.info())).orElse(0);
+        editNote(target.file(), OptionalInt.of(target.offset() - before + now));
+        if (!said.isEmpty()) {
+          notes.editor().tell(said);
+        }
         return;
       }
       if (entry.isPresent()) {
@@ -2297,7 +2479,7 @@ public final class Workbench {
 
       @Override
       public void show(Path file) {
-        go(new File(file));
+        go(pageOf(file));
       }
 
       @Override
@@ -2422,6 +2604,7 @@ public final class Workbench {
                 .map(one -> new CapturePlace(move.follow(one.file()), one.titles()))
                 .toList());
     sidebarActions.moved(move.from(), move.to());
+    wikiPage.moved(move);
     notes.moved(move);
   }
 
@@ -2445,6 +2628,14 @@ public final class Workbench {
       notes.close();
       place = before;
       showPage();
+    }
+    if (place instanceof Wiki(Optional<Path> note)
+        && note.filter(file -> file.startsWith(gone)).isPresent()) {
+      place = new Wiki(Optional.empty());
+      showPage();
+    }
+    if (place instanceof Wiki(Optional<Path> note) && note.isEmpty()) {
+      window.banners().clear(refusal(messages.text("palette.gone.file")).subject());
     }
   }
 
@@ -2666,7 +2857,7 @@ public final class Workbench {
 
   private void openFromSidebar(Path file) {
     window.closeSidebarDrawer();
-    openWhole(file);
+    openText(file);
   }
 
   /** The same for a day of the small month. */
@@ -2717,7 +2908,8 @@ public final class Workbench {
       keepTags();
       return;
     }
-    if (place instanceof DayNote || place instanceof PanePlace) {
+    if (place instanceof DayNote
+        || place instanceof PanePlace pane && pane.host(this).isNarrowed()) {
       showPage();
     } else {
       go(lastPage);
@@ -2751,6 +2943,8 @@ public final class Workbench {
     showPage();
     if (wanted instanceof File(Path path)) {
       sidebarActions.opened(path, KeptPlaces.Opening.OUTLINE);
+    } else if (place instanceof Wiki(Optional<Path> note)) {
+      note.ifPresent(path -> sidebarActions.opened(path, KeptPlaces.Opening.EDITOR));
     }
   }
 
@@ -3093,6 +3287,7 @@ public final class Workbench {
                 && (place instanceof DayNote
                     || shownHost().isPresent()
                         && panePlace().flatMap(pane -> pane.date(this)).isPresent()));
+    inWiki.set(isReady && shown == wikiPage);
     inCalendar.set(hasDays && place instanceof Calendar);
     besideColumn.set(inCalendar.get() && hasPlacesForEntries());
     mark();
@@ -3121,6 +3316,12 @@ public final class Workbench {
         && state.content().files().isEmpty()
         && notebook.dailyProperty().get()) {
       showJournal(day, Optional.empty());
+      return;
+    }
+    if (place instanceof Wiki(Optional<Path> note)
+        && state.content().files().isEmpty()
+        && !hasNews()) {
+      showWiki(note, Optional.empty());
       return;
     }
     if (state.content().files().isEmpty()) {
@@ -3445,6 +3646,7 @@ public final class Workbench {
       filter.tags().tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);
     }
     sidebar.mark(keys, Set.copyOf(filter.tags().without()));
+    wikiPage.mark(keys);
     month.setCurrent(day);
   }
 }
