@@ -57,7 +57,7 @@ public final class GitProcess {
   private static final Duration RETRY = Duration.ofMillis(50);
 
   /** The commands whose lock may be removed. No other one: a pull may leave more than a lock. */
-  private static final Set<String> LOCKING = Set.of("add", "commit");
+  private static final Set<GitCommand> LOCKING = Set.of(GitCommand.ADD, GitCommand.COMMIT);
 
   /** A program that git leaves behind, the master of ssh for example, may keep the pipes open. */
   private static final Duration LAST_OUTPUT = Duration.ofSeconds(2);
@@ -224,7 +224,7 @@ public final class GitProcess {
       throws GitException {
     // A lock that is there already is another git's.
     Optional<GitIndexLock> own =
-        lock.filter(one -> LOCKING.contains(arguments.getFirst()) && one.look().isEmpty());
+        lock.filter(one -> LOCKING.contains(GitCommand.of(arguments)) && one.look().isEmpty());
     Bytes answer = answer(limit, arguments, input, own);
     return new Answer(
         answer.exitCode(), new String(answer.output(), StandardCharsets.UTF_8), answer.errors());
@@ -284,7 +284,7 @@ public final class GitProcess {
         stop(process, own);
         LOG.warning(
             "git {0}: ended after {1}",
-            LogValue.key(arguments.getFirst()), LogValue.duration(limit));
+            LogValue.key(GitCommand.of(arguments).word()), LogValue.duration(limit));
         throw new GitException(GitException.Kind.TIMEOUT);
       }
       long end = System.nanoTime() + LAST_OUTPUT.toNanos();
@@ -299,7 +299,7 @@ public final class GitProcess {
     int exitCode = process.exitValue();
     LOG.debug(
         "git {0}: exit code {1}, {2}",
-        LogValue.key(arguments.getFirst()),
+        LogValue.key(GitCommand.of(arguments).word()),
         LogValue.number(exitCode),
         LogValue.duration(Duration.ofNanos(System.nanoTime() - start)));
     if (output.isCut()) {
@@ -423,7 +423,7 @@ public final class GitProcess {
           close();
           LOG.warning(
               "git {0}: ended after {1}",
-              LogValue.key(arguments.getFirst()), LogValue.duration(limit));
+              LogValue.key(GitCommand.of(arguments).word()), LogValue.duration(limit));
           throw new GitException(GitException.Kind.TIMEOUT);
         }
       } catch (InterruptedException e) {

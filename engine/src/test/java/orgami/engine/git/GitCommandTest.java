@@ -25,8 +25,15 @@ class GitCommandTest {
         "tag -d one",
         "branch -D main",
         "--no-optional-locks reset",
-        "-c core.quotePath=false reset",
+        "-c log.follow=false reset",
         "-c",
+        "-c log.follow=false",
+        "-c core.sshCommand=/elsewhere fetch",
+        "-c alias.status=!/elsewhere status",
+        "-c core.pager=/elsewhere log",
+        "-c core.fsmonitor=/elsewhere status",
+        "-c core.fsmonitor=true status",
+        "-c log.follow status",
         "-C /elsewhere status",
         "--git-dir=/elsewhere status",
         "commit --amend",
@@ -58,7 +65,20 @@ class GitCommandTest {
   @Test
   void knowsTheCommandsOfTheList() {
     assertEquals(GitCommand.STATUS, of("--no-optional-locks", "status", "-z"));
-    assertEquals(GitCommand.LOG, of("-c", "core.quotePath=false", "log", "--follow"));
+    assertEquals(GitCommand.LOG, of("-c", "log.follow=false", "log", "--follow"));
+    assertEquals(
+        GitCommand.BLAME,
+        of(
+            "--no-optional-locks",
+            "--literal-pathspecs",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "log.showSignature=false",
+            "-c",
+            "blame.ignoreRevsFile=",
+            "blame",
+            "--porcelain"));
     assertEquals(GitCommand.CONFIG, of("config", "-z", "--get-regexp", "^remote"));
     assertEquals(GitCommand.REMOTE, of("remote"));
     assertEquals(GitCommand.MERGE, of("merge", "--ff-only", "1234"));

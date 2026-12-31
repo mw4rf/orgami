@@ -64,6 +64,19 @@ public enum GitCommand {
   private static final Set<String> GLOBAL_OPTIONS =
       Set.of("--no-optional-locks", "--literal-pathspecs");
 
+  /**
+   * The settings that {@code -c} may give, whole, with their values. Each one turns off something
+   * that the settings of the user could turn on: a program to start, another form of an answer. Any
+   * other could name a program for git to start ({@code core.sshCommand}, {@code alias.*}, {@code
+   * core.pager}).
+   */
+  private static final Set<String> SETTINGS =
+      Set.of(
+          "core.fsmonitor=false",
+          "log.showSignature=false",
+          "log.follow=false",
+          "blame.ignoreRevsFile=");
+
   /** The options that throw work away or rewrite history. */
   private static final Set<String> REFUSED = Set.of("--amend", "--hard", "-D", "--mirror", "-f");
 
@@ -95,6 +108,9 @@ public enum GitCommand {
     int at = 0;
     while (at < arguments.size() && arguments.get(at).startsWith("-")) {
       if (arguments.get(at).equals("-c")) {
+        if (at + 1 >= arguments.size() || !SETTINGS.contains(arguments.get(at + 1))) {
+          throw new IllegalArgumentException("not a setting of git for orgami");
+        }
         at += 2;
       } else if (GLOBAL_OPTIONS.contains(arguments.get(at))) {
         at++;

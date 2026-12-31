@@ -36,7 +36,10 @@ class LogGuardTest {
           new Key("Incident.java", "finished.operation()", "name of an operation; a constant"),
           new Key("Incident.java", "rehearsed.operation()", "name of an operation; a constant"),
           new Key("Incident.java", "\"\"", "no operation"),
-          new Key("GitProcess.java", "arguments.getFirst()", "command or option of git"));
+          new Key(
+              "GitProcess.java",
+              "GitCommand.of(arguments).word()",
+              "word of a command of the closed list; a constant"));
 
   @TempDir private Path directory;
 
