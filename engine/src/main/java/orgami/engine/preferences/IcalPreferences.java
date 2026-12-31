@@ -14,6 +14,10 @@ import java.util.List;
  * @param categories what the categories of an event are, in this order
  * @param horizonDays how many days ahead the dates without an exact rule, and the holidays, are
  *     written one by one
+ * @param alarmMinutes as {@code org-icalendar-alarm-time}: how long before its start an event with
+ *     a time has an alarm; 0 for none
+ * @param description as {@code org-icalendar-include-body}: whether an event has the text of its
+ *     entry
  */
 public record IcalPreferences(
     boolean enabled,
@@ -24,7 +28,12 @@ public record IcalPreferences(
     String scheduledPrefix,
     String deadlinePrefix,
     List<Category> categories,
-    int horizonDays) {
+    int horizonDays,
+    int alarmMinutes,
+    boolean description) {
+  /** The largest {@code alarmMinutes}: a week. */
+  public static final int LONGEST_ALARM = 7 * 24 * 60;
+
   public static final IcalPreferences DEFAULTS =
       new IcalPreferences(
           false,
@@ -35,7 +44,9 @@ public record IcalPreferences(
           "",
           "",
           List.of(Category.TAGS),
-          366);
+          366,
+          0,
+          false);
 
   public IcalPreferences {
     dates = List.copyOf(dates);

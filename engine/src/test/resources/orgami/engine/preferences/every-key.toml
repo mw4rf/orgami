@@ -79,6 +79,9 @@ when_another_runs = "stop"
 remove_zero = true
 rounding_minutes = 5
 out_when_done = false
+in_state = "GROW"
+out_state = "SEED"
+at_quit = "ask"
 
 [format]
 day_names = "fr"
@@ -107,6 +110,7 @@ relative = false
 past_days_counted = 0
 prefer_future = false
 start_on = "tomorrow"
+shortcuts = ["weekend", "today"]
 
 [[property]]
 key = "Area"
@@ -198,6 +202,8 @@ sticky_titles = false
 group_by = "category"
 kind = "tasks"
 preview = false
+case = "smart"
+ignore_accents = true
 
 [command_palette]
 rows = 14
@@ -257,6 +263,7 @@ position = "first-child"
 show_path = "path"
 recent_count = 0
 done_headings = false
+remember_recent = true
 
 [archive]
 location = "::* Old"
@@ -338,6 +345,8 @@ sound = false
 banner = false
 missed_days = 2
 most_at_once = 5
+quiet_hours = "22:00-07:30"
+snooze = ["10min", "1d"]
 
 [menu_bar]
 show = ["scheduled", "late", "diary"]
@@ -362,6 +371,8 @@ scheduled_prefix = "To do: "
 deadline_prefix = "Due: "
 categories = ["category", "own-tags"]
 horizon_days = 90
+alarm_minutes = 15
+description = true
 
 [report]
 csv_separator = "semicolon"

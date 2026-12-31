@@ -104,7 +104,9 @@ class RehearsalTest {
   @ValueSource(
       strings = {
         "[[capture.template]]\nname = \"Other\"\nkey = \"o\"\ntarget = { ask = true }\n",
-        "[safety]\ndry_run = true\n"
+        "[safety]\ndry_run = true\n",
+        "[clock]\nin_state = \"NEXT\"\n",
+        "[clock]\nout_state = \"WAIT\"\n"
       })
   void otherPreferencesForTheFilesEndIt(String settings) {
     var before = HeadlessFx.call(() -> session.stateProperty().get().preferences());

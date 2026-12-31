@@ -22,9 +22,11 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import javafx.application.Platform;
+import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -34,6 +36,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
+import javafx.stage.WindowEvent;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +51,7 @@ import orgami.app.command.Commands;
 import orgami.app.controls.AgendaListView;
 import orgami.app.controls.ChangeSheet;
 import orgami.app.controls.ClockIndicator;
+import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.NoteSheet;
 import orgami.app.controls.RunningClockSheet;
 import orgami.app.i18n.Messages;
@@ -557,6 +561,202 @@ class ClockActionsTest {
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitNoSheet();
     assertEquals(RUNNING_B, files.read(file));
+  }
+
+  private static final String STATES =
+      """
+      [clock]
+      in_state = "DOING"
+      out_state = "WAIT"
+      when_another_runs = "stop"
+      [[todo.sequence]]
+      active = ["TODO", "DOING", "WAIT"]
+      done = ["DONE"]
+      """;
+
+  /** The state goes with the clock, in one change that is undone as one. */
+  @Test
+  void aClockGivesTheStatesOfThePreferences() {
+    open("* TODO A\n", STATES, TestWorkspace.PANES);
+    select("A");
+    run(CommandId.CLOCK_IN);
+    awaitFile(file, "* DOING A\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n");
+    awaitClock("A");
+    hand.set(15, 12);
+    select("A");
+    run(CommandId.CLOCK_OUT);
+    awaitFile(
+        file,
+        "* WAIT A\n:LOGBOOK:\n"
+            + "CLOCK: [2024-02-29 Thu 14:05]--[2024-02-29 Thu 15:12] =>  1:07\n:END:\n");
+    awaitState(ClockState.None.class);
+    run(CommandId.UNDO);
+    awaitFile(file, "* DOING A\n:LOGBOOK:\nCLOCK: [2024-02-29 Thu 14:05]\n:END:\n");
+  }
+
+  /** Each state may want its note, whether one file is written or two. */
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void theStatesOfASwitchAskForTheirNotes(boolean oneFile) {
+    String second = "* TODO B\n";
+    Path other = files.write("b.org", oneFile ? "" : second);
+    open(
+        "* DOING A\nCLOCK: [2024-02-29 Thu 13:00]\n" + (oneFile ? second : ""),
+        STATES
+            + "[todo.keyword.DOING]\nlog_enter = \"note\"\n"
+            + "[todo.keyword.WAIT]\nlog_enter = \"note\"\n",
+        TestWorkspace.PANES);
+    awaitClock("A");
+    String before = files.read(file);
+    select("B");
+    run(CommandId.CLOCK_IN);
+    NoteSheet stopping = awaitSheet(NoteSheet.class);
+    HeadlessFx.run(() -> stopping.text().setText("Why it stops."));
+    HeadlessFx.run(button(messages.text("note.save"))::fire);
+    NoteSheet starting = awaitNoteAfter(stopping);
+    assertEquals(before, files.read(file));
+    HeadlessFx.run(() -> starting.text().setText("Why it starts."));
+    HeadlessFx.run(button(messages.text("note.save"))::fire);
+    awaitClock("B");
+    awaitNoSheet();
+    String first = files.read(file);
+    String started = oneFile ? first.substring(first.indexOf("* DOING B")) : files.read(other);
+    assertTrue(first.startsWith("* WAIT A\n") && first.contains("Why it stops."), first);
+    assertTrue(started.startsWith("* DOING B\n") && started.contains("Why it starts."), started);
+    assertEquals(1, running());
+  }
+
+  // --- The end of the application --------------------------------------------
+
+  private AtomicInteger quit() {
+    AtomicInteger ended = new AtomicInteger();
+    HeadlessFx.run(() -> workbench.quit(ended::incrementAndGet));
+    return ended;
+  }
+
+  private void openAsking(String text) {
+    open(text, "clock.at_quit = \"ask\"", TestWorkspace.PANES);
+  }
+
+  @Test
+  void quittingLeavesTheClockAloneUnlessThePreferencesAsk() {
+    open(RUNNING_B);
+    awaitClock("B");
+    assertEquals(1, quit().get());
+    awaitNoSheet();
+    assertEquals(RUNNING_B, files.read(file));
+  }
+
+  @Test
+  void quittingWithAClockAsksAndMayStopIt() {
+    openAsking(RUNNING_B);
+    awaitClock("B");
+    AtomicInteger ended = quit();
+    awaitSheet(ConfirmSheet.class);
+    assertTrue(
+        texts()
+            .contains(
+                "Started: Yesterday 10:00, 28:05 so far. A clock that is kept goes on while orgami is closed."),
+        () -> "" + texts());
+    // A second wish to quit changes nothing.
+    AtomicInteger second = quit();
+    assertEquals(0, ended.get() + second.get());
+    HeadlessFx.run(button("Clock Out and Quit")::fire);
+    HeadlessFx.waitUntil("end", () -> ended.get() == 1);
+    assertEquals(
+        "* A\n* B\n:LOGBOOK:\n"
+            + "CLOCK: [2024-02-28 Wed 10:00]--[2024-02-29 Thu 14:05] => 28:05\n:END:\n",
+        files.read(file));
+    assertEquals(0, second.get());
+  }
+
+  @Test
+  void quittingWithAClockMayKeepItOrStay() {
+    openAsking(RUNNING_B);
+    awaitClock("B");
+    AtomicInteger stays = quit();
+    awaitSheet(ConfirmSheet.class);
+    HeadlessFx.type(KeyCode.ESCAPE);
+    awaitNoSheet();
+    AtomicInteger ended = quit();
+    awaitSheet(ConfirmSheet.class);
+    HeadlessFx.run(button("Keep It Running")::fire);
+    HeadlessFx.waitUntil("end", () -> ended.get() == 1);
+    awaitNoSheet();
+    assertEquals(0, stays.get());
+    assertEquals(RUNNING_B, files.read(file));
+  }
+
+  /** Each clock has its question, one after the other; one that starts later has none. */
+  @Test
+  void quittingAsksAboutEachClock() {
+    openAsking(
+        "* A\nCLOCK: [2024-02-29 Thu 13:00]\n* B\nCLOCK: [2024-02-29 Thu 12:00]\n"
+            + "* C\nCLOCK: [2024-03-29 Fri 12:00]\n");
+    awaitState(ClockState.Several.class);
+    AtomicInteger ended = quit();
+    ConfirmSheet first = awaitSheet(ConfirmSheet.class);
+    HeadlessFx.run(button("Keep It Running")::fire);
+    HeadlessFx.waitUntil(
+        "second", () -> node(ConfirmSheet.class).filter(sheet -> sheet != first).isPresent());
+    HeadlessFx.awaitLayout(scene);
+    HeadlessFx.run(button("Clock Out and Quit")::fire);
+    HeadlessFx.waitUntil("end", () -> ended.get() == 1);
+    assertEquals(
+        "* A\nCLOCK: [2024-02-29 Thu 13:00]\n* B\n"
+            + "CLOCK: [2024-02-29 Thu 12:00]--[2024-02-29 Thu 14:05] =>  2:05\n"
+            + "* C\nCLOCK: [2024-03-29 Fri 12:00]\n",
+        files.read(file));
+  }
+
+  @Test
+  void quittingWithoutAClockEndsWithoutAQuestion() {
+    openAsking("* A\n");
+    awaitState(ClockState.None.class);
+    AtomicInteger ended = quit();
+    HeadlessFx.waitUntil("end", () -> ended.get() == 1);
+    awaitNoSheet();
+  }
+
+  /** The user is told why, and the window stays. */
+  @Test
+  void aClockThatCannotStopKeepsTheWindow() {
+    files.policy =
+        _ ->
+            (path, _) ->
+                new WritePolicy.Answer.Refuse(new WritePolicy.Reason("emacs.locked", "/x/.#a.org"));
+    openAsking(RUNNING_B);
+    awaitClock("B");
+    AtomicInteger ended = quit();
+    awaitSheet(ConfirmSheet.class);
+    HeadlessFx.run(button("Clock Out and Quit")::fire);
+    HeadlessFx.waitUntil("banner", () -> !window.banners().banners().isEmpty());
+    assertEquals(0, ended.get());
+    assertEquals(RUNNING_B, files.read(file));
+    quit();
+    awaitSheet(ConfirmSheet.class);
+  }
+
+  /** The application ends with its window (DEC-033). */
+  @Test
+  void closingTheWindowAsksToo() {
+    openAsking(RUNNING_B);
+    awaitClock("B");
+    Runnable close =
+        () ->
+            HeadlessFx.run(() ->
+                Event.fireEvent(
+                    window.stage(),
+                    new WindowEvent(window.stage(), WindowEvent.WINDOW_CLOSE_REQUEST)));
+    close.run();
+    awaitSheet(ConfirmSheet.class);
+    HeadlessFx.run(button("Do Not Quit")::fire);
+    awaitNoSheet();
+    assertTrue(fx(window.stage()::isShowing));
+    run(CommandId.CLOSE_WINDOW);
+    awaitSheet(ConfirmSheet.class);
+    HeadlessFx.run(button("Keep It Running")::fire);
+    HeadlessFx.waitUntil("closed", () -> !window.stage().isShowing());
   }
 
   @Test

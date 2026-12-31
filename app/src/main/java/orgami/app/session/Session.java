@@ -63,7 +63,9 @@ import orgami.engine.preferences.PreferencesChange;
 import orgami.engine.preferences.PreferencesDocument;
 import orgami.engine.preferences.PreferencesEdit;
 import orgami.engine.preferences.PreferencesResult;
+import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.preferences.SafetyPreferences;
+import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.reminders.ReminderId;
@@ -395,6 +397,12 @@ public final class Session implements AutoCloseable {
                 answer.accept(ended);
               }));
     });
+  }
+
+  /** Takes reminders off those that are due until some time from now; no Org file is written. */
+  public void putOffReminders(Collection<ReminderId> reminders, LeadTime time) {
+    List<ReminderId> all = List.copyOf(reminders);
+    post(() -> this.reminders.putOff(all, time));
   }
 
   /** Takes reminders off those that are due, for good; no Org file is written. */
@@ -994,7 +1002,7 @@ public final class Session implements AutoCloseable {
         preferences.agenda(),
         preferences.views(),
         none.lists(),
-        none.search(),
+        ofQueries(preferences.search()),
         none.commandPalette(),
         none.edit(),
         preferences.projects(),
@@ -1039,6 +1047,13 @@ public final class Session implements AutoCloseable {
         none.keepDraft(),
         none.showPreview(),
         capture.templates());
+  }
+
+  /** What counts in a text is said of every query: of the reminders and the calendar as well. */
+  private static SearchPreferences ofQueries(SearchPreferences search) {
+    SearchPreferences none = SearchPreferences.DEFAULTS;
+    return new SearchPreferences(
+        none.groupBy(), none.kind(), none.preview(), search.letterCase(), search.ignoreAccents());
   }
 
   private boolean has(Kind kind) {

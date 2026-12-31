@@ -85,8 +85,12 @@ The file is written only when you use the command. Use it again after changes.
 
 - The scheduled dates, the deadlines and the other active dates of the entries that `include`
   finds. `include` is a [query](configuration.md#queries).
-- The title of the entry, without its links and marks, and its tags. Not its text, its notes or its
-  properties.
+- The title of the entry, without its links and marks, and its tags. Not its notes or its properties.
+- Its text only with `ical.description = true`. **What you wrote below your headings then leaves orgami**
+  with this file, and any application, service or person that receives the file can read it. The records of
+  the entry, its clock times, its comments and what stands below other headings are not in it.
+- An alarm so many minutes before each event that has a time, with `ical.alarm_minutes`. Days without a
+  time have none.
 - Finished tasks too, unless `agenda.skip_scheduled_if_done` and the like leave them out. Add
   `and not done` to the query to leave out all of them.
 - Repeating dates, as a rule or as single events for a year (`ical.horizon_days`).
@@ -100,7 +104,7 @@ The file is written only when you use the command. Use it again after changes.
 `ical.dates`, `ical.categories` and the prefixes choose what of this is written: see
 **Preferences… > Sync and export > Calendar export**.
 
-Not in it: closing dates, inactive dates, clock times, archived entries, and reminders. The computed
+Not in it: closing dates, inactive dates, clock times, archived entries, and the rules of your reminders. The computed
 dates that [orgami does not read](limitations.md#on-purpose) are left out, and counted in the message.
 
 ### What it does not overwrite
@@ -122,4 +126,5 @@ A view that adds something up can be copied as text or saved as a CSV file: see
 ## Not in this version yet
 
 - Synchronisation with an online calendar. Other applications can only read the exported file.
-- Reminders in the exported calendar. orgami shows its own [reminders](using.md#reminders) in its window.
+- The rules of your [reminders](using.md#reminders) in the exported calendar. It has one alarm for all
+  events, `ical.alarm_minutes`.

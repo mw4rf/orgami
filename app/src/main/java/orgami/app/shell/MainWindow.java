@@ -152,6 +152,8 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "places", KeptPlaces.NONE);
   private final ObjectProperty<List<CapturePlace>> captured =
       new SimpleObjectProperty<>(this, "captured", List.of());
+  private final ObjectProperty<List<CapturePlace>> refiled =
+      new SimpleObjectProperty<>(this, "refiled", List.of());
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -205,6 +207,7 @@ public final class MainWindow {
     sidebarGroups.set(state.sidebarGroups());
     shown.set(state.shown());
     captured.set(state.captured());
+    refiled.set(state.refiled());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -348,7 +351,8 @@ public final class MainWindow {
                     new StripFrame(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()))
                 : normal.strip(),
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
-            new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()));
+            new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
+            refiled.get());
     return normal;
   }
 
@@ -366,6 +370,7 @@ public final class MainWindow {
             sidebarGroups,
             shown,
             captured,
+            refiled,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -564,6 +569,11 @@ public final class MainWindow {
   /** Where the last new entries went, the latest first; the capture keeps it up to date. */
   ObjectProperty<List<CapturePlace>> capturedProperty() {
     return captured;
+  }
+
+  /** The headings that entries were moved under last, as the state of the window keeps them. */
+  ObjectProperty<List<CapturePlace>> refiledProperty() {
+    return refiled;
   }
 
   /** The orders of the notes and of the files in the sidebar. */

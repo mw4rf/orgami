@@ -195,6 +195,16 @@ menu_bar.items = 0                  | 1:18: menu_bar.items: expected a whole num
 menu_bar.items = 41                 | 1:18: menu_bar.items: expected a whole number from 1 to 40, found 41
 menu_bar.title_length = 19          | 1:25: menu_bar.title_length: expected a whole number from 20 to 200, found 19
 menu_bar.title_length = 201         | 1:25: menu_bar.title_length: expected a whole number from 20 to 200, found 201
+ical.alarm_minutes = -1             | 1:22: ical.alarm_minutes: expected a whole number from 0 to 10080, found -1
+ical.alarm_minutes = 10081          | 1:22: ical.alarm_minutes: expected a whole number from 0 to 10080, found 10081
+ical.description = "yes"            | 1:20: ical.description: expected true or false, found the text "yes"
+notifications.quiet_hours = 22      | 1:29: notifications.quiet_hours: expected a text, found 22
+notifications.snooze = ["10m"]      | 1:25: notifications.snooze[0]: expected a duration such as 30min, 2h, 1d or 1w, found the text "10m"
+clock.in_state = "A B"              | 1:18: clock.in_state: expected a word without space, parenthesis or bar, found the text "A B"
+clock.at_quit = "stop"              | 1:17: clock.at_quit: expected "keep" or "ask", found the text "stop"
+search.case = "lower"               | 1:15: search.case: expected "ignore", "smart" or "exact", found the text "lower"
+search.ignore_accents = 1           | 1:25: search.ignore_accents: expected true or false, found 1
+refile.remember_recent = 1          | 1:26: refile.remember_recent: expected true or false, found 1
 ical.horizon_days = 0               | 1:21: ical.horizon_days: expected a whole number from 1 to 3660, found 0
 ical.horizon_days = 3661            | 1:21: ical.horizon_days: expected a whole number from 1 to 3660, found 3661
 workspace.roots = ["org"]           | 1:20: workspace.roots[0]: expected an absolute path, or one that starts with ~/, found the text "org"
@@ -397,6 +407,12 @@ todo.keyword.TDOO.key = "t"         | 1:1: todo.keyword.TDOO: no sequence has th
 [[view]]/name = "V"/[[view.block]]/query = "q"/group_by = "property:K" | 5:12: view[0].block[0].group_by: no such property is declared
 [[view]]/name = "V"/[[view.block]]/query = "q"/sum = "K" | 5:7: view[0].block[0].sum: no integer, decimal or duration property has this key
 search.group_by = "property:K"      | 1:19: search.group_by: no such property is declared
+clock.in_state = "X"                | 1:18: clock.in_state: no sequence has this keyword
+clock.out_state = "X"               | 1:19: clock.out_state: no sequence has this keyword
+notifications.quiet_hours = "22-7"  | 1:29: notifications.quiet_hours: expected two different times such as 22:00-07:00, found the text "22-7", ignored
+notifications.quiet_hours = "22:00-24:00" | 1:29: notifications.quiet_hours: expected two different times such as 22:00-07:00, found the text "22:00-24:00", ignored
+notifications.quiet_hours = "09:00-09:00" | 1:29: notifications.quiet_hours: expected two different times such as 22:00-07:00, found the text "09:00-09:00", ignored
+dates.shortcuts = ["today", "monday", "today"] | 1:29: dates.shortcuts[1]: expected "today", "tomorrow", "weekend", "next-week" or "next-month", found the text "monday", ignored; 1:39: dates.shortcuts[2]: "today" is in the list already, ignored
 capture.default_keyword = "X"       | 1:27: capture.default_keyword: no sequence has this keyword
 capture.default_template = "T"      | 1:28: capture.default_template: no template has the name "T"
 [[capture.template]]/name = "T"/target = { ask = true }/keyword = "X" | 4:11: capture.template[0].keyword: no sequence has this keyword

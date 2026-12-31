@@ -42,6 +42,7 @@ import orgami.app.write.DateDraft.Shift;
 import orgami.app.write.DateDraft.Times;
 import orgami.app.write.DateDraft.Wanted;
 import orgami.engine.operations.NewEntry.PlannedDate;
+import orgami.engine.preferences.DatePreferences;
 import orgami.engine.preferences.DatePreferences.Clock;
 import orgami.orgcore.timestamp.ClockTime;
 import orgami.orgcore.timestamp.Delay;
@@ -175,6 +176,7 @@ public final class DateTimePopover extends Region {
   private final HBox timeFields = new HBox();
   private final Cookie repeat;
   private final Cookie warning;
+  private final FlowPane shortcuts = new FlowPane();
   private final Label limit = new Label();
   private final Label advice = new Label();
   private final Button set = new Button();
@@ -232,6 +234,7 @@ public final class DateTimePopover extends Region {
     month.setToday(today, weekStart);
     month.setOnDay(this::choose);
     month.setOnStep(this::choose);
+    addShortcuts(today, weekStart);
     build();
     fill(request.draft());
     listen();
@@ -265,6 +268,9 @@ public final class DateTimePopover extends Region {
     }
 
     VBox fields = new VBox(typed, reading);
+    if (!shortcuts.getChildren().isEmpty()) {
+      fields.getChildren().add(shortcuts);
+    }
     fields.getStyleClass().add("date-fields");
     GridPane.setHgrow(fields, Priority.ALWAYS);
     if (request.timed()) {
@@ -347,6 +353,18 @@ public final class DateTimePopover extends Region {
           event.consume();
         });
     addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+  }
+
+  /** Each takes its day in place of what is typed, as a day of the month does. */
+  private void addShortcuts(LocalDate today, DayOfWeek weekStart) {
+    shortcuts.getStyleClass().add("date-shortcuts");
+    for (DatePreferences.Shortcut shortcut : messages.dates().shortcuts()) {
+      LocalDate value = shortcut.day(today, weekStart);
+      Button button = new Button(messages.text("popover.date.shortcut." + shortcut.word()));
+      button.setAccessibleHelp(words.full(value));
+      button.setOnAction(_ -> choose(value));
+      shortcuts.getChildren().add(button);
+    }
   }
 
   private HBox row(String key, Node... nodes) {

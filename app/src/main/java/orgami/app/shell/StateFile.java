@@ -93,7 +93,10 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath CALENDAR_SEEN = PreferencePath.of("last", "seen");
   private static final PreferencePath CAPTURED = PreferencePath.of("capture", "recent");
 
+  private static final PreferencePath REFILED = PreferencePath.of("refile", "recent");
+
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
+  private static final PreferencePath WAITING = PreferencePath.of("reminders", "waiting");
 
   private final ApplicationFile file;
   private final Duration calm;
@@ -109,6 +112,11 @@ final class StateFile implements AutoCloseable {
   private String wantedSeen;
 
   private String writtenSeen;
+
+  /** Null as long as nothing was said about them. */
+  private List<String> wantedWaiting;
+
+  private List<String> writtenWaiting;
   private long changes;
 
   StateFile(Path dataDirectory) {
@@ -150,7 +158,7 @@ final class StateFile implements AutoCloseable {
             number(document, INSPECTOR_WIDTH).orElse(panes.inspectorWidth())),
         Set.copyOf(texts(document, GROUPS)),
         calendar(document).or(() -> shownFile).or(() -> text(document, VIEW).map(ShownView::new)),
-        texts(document, CAPTURED).stream().flatMap(text -> capturePlace(text).stream()).toList(),
+        places(document, CAPTURED),
         flag(document, CLOSED).orElse(defaults.closedEntries()),
         flag(document, EVENTS).orElse(defaults.systemEvents()),
         new SidebarOrders(
@@ -167,7 +175,12 @@ final class StateFile implements AutoCloseable {
         new CalendarSizes(
             size(document, PANEL_HEIGHT),
             size(document, HOURS_ZOOM).orElse(defaults.calendar().hours()),
-            size(document, LINES_ZOOM).orElse(defaults.calendar().lines())));
+            size(document, LINES_ZOOM).orElse(defaults.calendar().lines())),
+        places(document, REFILED));
+  }
+
+  private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
+    return texts(document, path).stream().flatMap(text -> capturePlace(text).stream()).toList();
   }
 
   /** The size that the user has given to a part, which keeps to its limits by itself. */
@@ -190,8 +203,8 @@ final class StateFile implements AutoCloseable {
   }
 
   /**
-   * Returns the place of the instant up to which reminders were shown. It is nothing but that:
-   * which ones they were is not kept.
+   * Returns the place of the instant up to which reminders were shown, and of those that wait.
+   * Which ones the others were is not kept.
    */
   Environment.LastSeen lastSeen() {
     return new Environment.LastSeen() {
@@ -214,7 +227,44 @@ final class StateFile implements AutoCloseable {
       public void save(Optional<Instant> seen) {
         saveSeen(seen.map(Instant::toString).orElse(""));
       }
+
+      @Override
+      public List<Environment.Waiting> waiting() {
+        synchronized (StateFile.this) {
+          if (wantedWaiting != null) {
+            return waiting(wantedWaiting);
+          }
+        }
+        try {
+          return waiting(texts(document(file.read()), WAITING));
+        } catch (IOException e) {
+          LOG.warning("The reminders that wait were not read: {0}", LogValue.type(e));
+          return List.of();
+        }
+      }
+
+      @Override
+      public void saveWaiting(List<Environment.Waiting> waiting) {
+        StateFile.this.saveWaiting(
+            waiting.stream()
+                .map(one -> one.reminder() + " " + one.due() + " " + one.until())
+                .toList());
+      }
+
+      private static List<Environment.Waiting> waiting(List<String> texts) {
+        return texts.stream().flatMap(text -> StateFile.waiting(text).stream()).toList();
+      }
     };
+  }
+
+  private static Optional<Environment.Waiting> waiting(String text) {
+    String[] parts = text.split(" ", -1);
+    if (parts.length != 3) {
+      return Optional.empty();
+    }
+    return instant(parts[1])
+        .flatMap(
+            due -> instant(parts[2]).map(until -> new Environment.Waiting(parts[0], due, until)));
   }
 
   private static Optional<Instant> instant(String text) {
@@ -317,6 +367,17 @@ final class StateFile implements AutoCloseable {
       return;
     }
     wantedSeen = seen;
+    writeReminders();
+  }
+
+  private synchronized void saveWaiting(List<String> waiting) {
+    if (!waiting.equals(wantedWaiting)) {
+      wantedWaiting = waiting;
+      writeReminders();
+    }
+  }
+
+  private void writeReminders() {
     if (thread.isShutdown()) {
       // The session may end after this file, and has nothing to say after that.
       write();
@@ -347,7 +408,9 @@ final class StateFile implements AutoCloseable {
   }
 
   private synchronized void write() {
-    if (Objects.equals(wanted, written) && Objects.equals(wantedSeen, writtenSeen)) {
+    if (Objects.equals(wanted, written)
+        && Objects.equals(wantedSeen, writtenSeen)
+        && Objects.equals(wantedWaiting, writtenWaiting)) {
       return;
     }
     try {
@@ -359,6 +422,7 @@ final class StateFile implements AutoCloseable {
       }
       written = wanted;
       writtenSeen = wantedSeen;
+      writtenWaiting = wantedWaiting;
     } catch (IOException e) {
       LOG.warning("The state of the window was not written: {0}", LogValue.type(e));
     }
@@ -375,9 +439,12 @@ final class StateFile implements AutoCloseable {
 
   private StateDocument changed(StateDocument before) {
     StateDocument after = wanted == null ? before : with(before, wanted);
-    return wantedSeen == null || wantedSeen.isEmpty() && after.value(SEEN).isEmpty()
+    if (wantedSeen != null && (!wantedSeen.isEmpty() || after.value(SEEN).isPresent())) {
+      after = set(after, SEEN, wantedSeen);
+    }
+    return wantedWaiting == null || wantedWaiting.isEmpty() && after.value(WAITING).isEmpty()
         ? after
-        : set(after, SEEN, wantedSeen);
+        : set(after, WAITING, wantedWaiting);
   }
 
   private static StateDocument with(StateDocument before, WindowState state) {
@@ -440,10 +507,15 @@ final class StateFile implements AutoCloseable {
     if (state.tags().any() || after.value(TAGS_MATCH).isPresent()) {
       after = set(after, TAGS_MATCH, state.tags().any() ? ANY : "all");
     }
-    if (!state.captured().isEmpty() || after.value(CAPTURED).isPresent()) {
-      after = set(after, CAPTURED, state.captured().stream().map(StateFile::text).toList());
-    }
-    return after;
+    after = withPlaces(after, CAPTURED, state.captured());
+    return withPlaces(after, REFILED, state.refiled());
+  }
+
+  private static StateDocument withPlaces(
+      StateDocument document, PreferencePath path, List<CapturePlace> places) {
+    return places.isEmpty() && document.value(path).isEmpty()
+        ? document
+        : set(document, path, places.stream().map(StateFile::text).toList());
   }
 
   private static StateDocument calendar(

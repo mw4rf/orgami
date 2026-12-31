@@ -9,6 +9,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -181,6 +182,7 @@ final class StructureActions {
     onField(CommandId.SET_PRIORITY, InspectorPane.Field.PRIORITY);
     onField(CommandId.TAGS, InspectorPane.Field.TAGS);
     onField(CommandId.SET_PROPERTY, InspectorPane.Field.PROPERTY);
+    session.stateProperty().subscribe(this::followKept);
   }
 
   /** What the inspector changes, for one entry or for several. */
@@ -586,27 +588,36 @@ final class StructureActions {
         .collect(Collectors.joining());
   }
 
+  /** Where entries can go, and the headings chosen before that are not there any more. */
+  private record Offered(RefileTargets targets, Set<CapturePlace> gone) {}
+
   private void refile(List<SelectedEntry> entries, Runnable over) {
     SessionState now = state();
+    List<CapturePlace> before = List.copyOf(recent);
     inBackground(
-        () -> RefileTargets.of(now.content(), now.preferences().refile(), entries),
+        () ->
+            new Offered(
+                RefileTargets.of(now.content(), now.preferences().refile(), entries),
+                gone(before, now)),
         over,
-        targets ->
-            actions.<Optional<Target>>open(
-                chosen -> {
-                  if (chosen.isEmpty()) {
-                    over.run();
-                  } else {
-                    refile(entries, chosen.get(), over);
-                  }
-                },
-                answer ->
-                    new RefileSheet(
-                        messages,
-                        titles(entries),
-                        targets,
-                        recent.stream().limit(now.preferences().refile().recentCount()).toList(),
-                        answer)));
+        offered -> {
+          forget(offered.gone(), now);
+          actions.<Optional<Target>>open(
+              chosen -> {
+                if (chosen.isEmpty()) {
+                  over.run();
+                } else {
+                  refile(entries, chosen.get(), over);
+                }
+              },
+              answer ->
+                  new RefileSheet(
+                      messages,
+                      titles(entries),
+                      offered.targets(),
+                      recent.stream().limit(now.preferences().refile().recentCount()).toList(),
+                      answer));
+        });
   }
 
   private void refile(List<SelectedEntry> entries, Target target, Runnable over) {
@@ -621,12 +632,52 @@ final class StructureActions {
                 heading -> askNote(now, Destination.under(heading.getFirst()), over)));
   }
 
+  /**
+   * Finds the headings of the last time again, or forgets them, as the preferences say. Without
+   * valid preferences there is no telling.
+   */
+  private void followKept(SessionState now) {
+    if (!(now.phase() instanceof SessionState.Ready) || now.hasInvalidPreferences()) {
+      return;
+    }
+    if (now.preferences().refile().rememberRecent() && recent.isEmpty()) {
+      recent.addAll(window.refiledProperty().get());
+    }
+    keepRecent(now);
+  }
+
+  /** What the state of the window keeps is never more than what the list shows first. */
+  private void keepRecent(SessionState now) {
+    RefilePreferences preferences = now.preferences().refile();
+    window
+        .refiledProperty()
+        .set(
+            preferences.rememberRecent()
+                ? recent.stream().limit(preferences.recentCount()).toList()
+                : List.of());
+  }
+
+  /** Forgets the headings that are gone, which may have been chosen long ago. */
+  private void forget(Set<CapturePlace> gone, SessionState now) {
+    if (now.preferences().refile().rememberRecent()) {
+      recent.removeAll(gone);
+      keepRecent(now);
+    }
+  }
+
+  private static Set<CapturePlace> gone(List<CapturePlace> places, SessionState now) {
+    return places.stream()
+        .filter(place -> !place.isIn(now.content().outline(place.file())))
+        .collect(Collectors.toSet());
+  }
+
   private void remember(CapturePlace place) {
     recent.remove(place);
     recent.addFirst(place);
     if (recent.size() > RefilePreferences.MOST_RECENT) {
       recent.removeLast();
     }
+    keepRecent(state());
   }
 
   /** Asks for the file whose first level the entries go to. */

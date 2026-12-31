@@ -67,7 +67,13 @@ final class WindowPages {
             Declaring.groupBy("search.group_by", ViewPreferences.NamedGroup.NONE),
             Field.choice(
                 "search.kind", "search-kind", SearchPreferences.Kind.values(), search.kind()),
-            Field.flag("search.preview", search.preview())),
+            Field.flag("search.preview", search.preview()),
+            Field.choice(
+                "search.case",
+                "search-case",
+                SearchPreferences.LetterCase.values(),
+                search.letterCase()),
+            Field.flag("search.ignore_accents", search.ignoreAccents())),
         Block.of(
             "palette",
             Field.of("command_palette.show", new Field.Order("palette-groups", groups), groups),

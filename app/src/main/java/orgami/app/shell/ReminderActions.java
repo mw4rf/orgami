@@ -1,11 +1,14 @@
 package orgami.app.shell;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -21,12 +24,14 @@ import orgami.app.session.Session;
 import orgami.app.views.ReminderSheet;
 import orgami.app.views.ReminderTexts;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.preferences.ReminderPreferences.LeadTime;
 import orgami.engine.reminders.ReminderId;
 
 /**
  * The reminders in the window. A new one opens a banner, one for all of them, which does not take
  * the keyboard, unless the preferences want none. How many there are stays in the status bar until
- * each is dismissed, and the command opens their list. Without a rule in the preferences there is
+ * each is dismissed, and the command opens their list. In the quiet hours there is no banner; the
+ * one of their end is for all that came meanwhile. Without a rule in the preferences there is
  * nothing of this. Used on the JavaFX Application Thread.
  */
 final class ReminderActions {
@@ -40,8 +45,11 @@ final class ReminderActions {
   private final Hyperlink indicator = new Hyperlink();
   private final BooleanProperty enabled = new SimpleBooleanProperty();
 
-  /** Those that were due the last time. */
-  private Set<ReminderId> known = Set.of();
+  /** A reminder at a time when it came: one that was put off comes again. */
+  private record Known(ReminderId id, LocalDateTime came) {}
+
+  /** Those that were due the last time and that a banner was wanted for. */
+  private Set<Known> known = Set.of();
 
   /** Null while it is closed. */
   private ReminderSheet sheet;
@@ -102,15 +110,20 @@ final class ReminderActions {
             : due.isEmpty() ? "" : messages.count("reminders.due", due.size()));
     indicator.pseudoClassStateChanged(WRONG, wrong);
 
-    Set<ReminderId> now = new HashSet<>();
-    due.forEach(one -> now.add(one.reminder().id()));
+    Set<Known> now = new HashSet<>();
+    due.forEach(one -> now.add(new Known(one.reminder().id(), one.came())));
     boolean fresh = !known.containsAll(now);
-    known = now;
+    if (!state.quiet()) {
+      known = now;
+    } else if (shown().isPresent()) {
+      // The user has not closed it: it comes back.
+      known = Set.of();
+    }
     if (sheet != null && enabled.get()) {
-      sheet.show(state, today());
+      sheet.show(state, today(), snooze());
     } else {
       close();
-      showBanner(due, fresh);
+      showBanner(state.quiet() ? List.of() : due, fresh);
     }
   }
 
@@ -120,12 +133,29 @@ final class ReminderActions {
       return;
     }
     String text = texts.summary(due, today());
-    Optional<Banner> shown =
-        window.banners().banners().stream()
-            .filter(banner -> banner.tone() == Banner.Tone.REMINDER)
-            .findFirst();
+    List<Banner.Action> actions = new ArrayList<>();
+    actions.add(new Banner.Action(messages.text(CommandId.SHOW_REMINDERS.messageKey()), this::run));
+    if (!snooze().isEmpty()) {
+      actions.add(
+          Banner.Action.ofChoices(
+              messages.text("reminders.again"),
+              snooze().stream()
+                  .map(time ->
+                      new Banner.Action(
+                          texts.duration(time),
+                          () -> putOff(session.remindersProperty().get().due(), time)))
+                  .toList()));
+    }
+    actions.add(
+        new Banner.Action(
+            messages.text("reminders.dismiss-all"),
+            () -> dismiss(session.remindersProperty().get().due())));
+    Optional<Banner> shown = shown();
     // One that the user has closed comes back for a new reminder only.
-    if (fresh || shown.isPresent() && !shown.get().text().equals(text)) {
+    if (fresh
+        || shown.isPresent()
+            && !(shown.get().text().equals(text)
+                && names(shown.get().actions()).equals(names(actions)))) {
       window
           .banners()
           .show(
@@ -134,13 +164,30 @@ final class ReminderActions {
                   Banner.Subject.of(Banner.Subject.Kind.REMINDERS),
                   messages.text("reminders.title"),
                   text,
-                  List.of(
-                      new Banner.Action(
-                          messages.text(CommandId.SHOW_REMINDERS.messageKey()), this::run),
-                      new Banner.Action(
-                          messages.text("reminders.dismiss-all"),
-                          () -> dismiss(session.remindersProperty().get().due())))));
+                  actions));
     }
+  }
+
+  private Optional<Banner> shown() {
+    return window.banners().banners().stream()
+        .filter(banner -> banner.tone() == Banner.Tone.REMINDER)
+        .findFirst();
+  }
+
+  /** What the buttons and their menus say. */
+  private static List<String> names(List<Banner.Action> actions) {
+    return actions.stream()
+        .flatMap(action -> Stream.concat(Stream.of(action), action.choices().stream()))
+        .map(Banner.Action::name)
+        .toList();
+  }
+
+  private List<LeadTime> snooze() {
+    return session.stateProperty().get().preferences().notifications().snooze();
+  }
+
+  private void putOff(List<Due> due, LeadTime time) {
+    session.putOffReminders(due.stream().map(one -> one.reminder().id()).toList(), time);
   }
 
   private void open() {
@@ -157,6 +204,11 @@ final class ReminderActions {
               }
 
               @Override
+              public void putOff(Due due, LeadTime time) {
+                ReminderActions.this.putOff(List.of(due), time);
+              }
+
+              @Override
               public void dismiss(List<Due> due) {
                 ReminderActions.this.dismiss(due);
               }
@@ -166,7 +218,7 @@ final class ReminderActions {
                 ReminderActions.this.close();
               }
             });
-    sheet.show(session.remindersProperty().get(), today());
+    sheet.show(session.remindersProperty().get(), today(), snooze());
     window.sheets().open(sheet);
   }
 

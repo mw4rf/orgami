@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 import javafx.animation.PauseTransition;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.geometry.Side;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -101,10 +102,16 @@ public final class BannerBar extends VBox {
         for (Banner.Action action : banner.actions()) {
           Button button = new Button(action.name());
           button.setOnAction(_ -> {
-            if (!action.stays()) {
-              remove(this);
+            if (action.choices().isEmpty()) {
+              perform(action);
+            } else {
+              ChoiceButton.menu(
+                      action.choices().stream()
+                          .map(choice ->
+                              new ChoiceButton.Choice(choice.name(), false, () -> perform(choice)))
+                          .toList())
+                  .show(button, Side.BOTTOM, 0, 0);
             }
-            action.run().run();
           });
           actions.getChildren().add(button);
         }
@@ -117,6 +124,13 @@ public final class BannerBar extends VBox {
       close.setAccessibleText(messages.text("banner.close"));
       close.setOnAction(_ -> remove(this));
       getChildren().addAll(texts, close);
+    }
+
+    private void perform(Banner.Action action) {
+      if (!action.stays()) {
+        remove(this);
+      }
+      action.run().run();
     }
 
     /** Says what there is to say of the parts that are left. */

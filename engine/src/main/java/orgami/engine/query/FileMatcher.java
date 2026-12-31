@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.DurationPreferences;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.TypedProperty;
 import orgami.engine.properties.PropertyDefinition;
 import orgami.engine.settings.OrgFile;
@@ -59,6 +60,7 @@ public final class FileMatcher implements Predicate<FileOutline> {
   private final LocalDate today;
   private final DayOfWeek weekStart;
   private final DurationPreferences durations;
+  private final SearchPreferences search;
   private final Condition condition;
 
   /** Makes a query ready; see {@link QueryMatcher}. */
@@ -68,6 +70,7 @@ public final class FileMatcher implements Predicate<FileOutline> {
     this.today = today;
     this.weekStart = preferences.agenda().weekStart();
     this.durations = preferences.durations();
+    this.search = preferences.search();
     this.condition = compile(query);
   }
 
@@ -126,14 +129,14 @@ public final class FileMatcher implements Predicate<FileOutline> {
                 .orElse(_ -> true);
         yield (file, _) -> Answer.of(file.property(key).filter(value).isPresent());
       }
-      case Query.Text(String text) ->
-          (file, words) ->
-              Answer.of(
-                  words
-                      .map(some ->
-                          some.stream()
-                              .anyMatch(one -> TextSearch.contains(one, 0, one.length(), text)))
-                      .orElseGet(() -> hasText(file.file(), text)));
+      case Query.Text(String text) -> {
+        TextSearch wanted = new TextSearch(text, search);
+        yield (file, words) ->
+            Answer.of(
+                words
+                    .map(some -> some.stream().anyMatch(wanted::isIn))
+                    .orElseGet(() -> hasText(file.file(), wanted)));
+      }
       case Query.State _,
           Query.Condition _,
           Query.Keyword _,
@@ -145,18 +148,17 @@ public final class FileMatcher implements Predicate<FileOutline> {
   }
 
   /** The lines of the settings and the properties are no text of the file. */
-  private static boolean hasText(OrgFile file, String wanted) {
+  private static boolean hasText(OrgFile file, TextSearch wanted) {
     if (Stream.concat(
             file.settings().title().stream(), Stream.of(file.path().getFileName().toString()))
-        .anyMatch(name -> TextSearch.contains(name, 0, name.length(), wanted))) {
+        .anyMatch(wanted::isIn)) {
       return true;
     }
     SourceText source = file.document().source();
     for (Element element :
         file.document().zerothSection().map(ZerothSection::elements).orElse(List.of())) {
       if (!(element instanceof KeywordLine || element instanceof PropertyDrawer)
-          && TextSearch.contains(
-              source.text(), element.span().start(), element.span().end(), wanted)) {
+          && wanted.isIn(source.text(), element.span().start(), element.span().end())) {
         return true;
       }
     }

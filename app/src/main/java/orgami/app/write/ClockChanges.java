@@ -24,12 +24,12 @@ public final class ClockChanges {
   private ClockChanges() {}
 
   /**
-   * Starts a clock on an entry.
+   * Starts a clock on an entry. The state that the preferences give it may want a note.
    *
    * @param answer what becomes of the one that runs in the same file; without it there is none
    */
   public static Change in(SelectedEntry entry, ClockIn.Answer answer) {
-    return Change.of(entry, new ClockIn(answer));
+    return new Change(entry, answers -> new ClockIn(answer, answers.note()));
   }
 
   /** Stops the clock of an entry now. */

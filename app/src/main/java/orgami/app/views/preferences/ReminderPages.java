@@ -71,7 +71,9 @@ final class ReminderPages {
         Block.of(
             "window",
             Field.flag("notifications.banner", defaults.banner()),
-            Field.whole("notifications.missed_days", defaults.missedDays())));
+            Field.whole("notifications.missed_days", defaults.missedDays()),
+            Field.words("notifications.snooze", List.of())),
+        Block.of("quiet", Field.text("notifications.quiet_hours", "")));
   }
 
   /** All of the words are the default. */

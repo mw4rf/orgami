@@ -609,6 +609,14 @@ touched.
 What fell due while orgami was closed, up to seven days back, is listed at the next start as missed.
 `notifications.missed_days` sets another number of days.
 
+With `notifications.snooze = ["10min", "1h", "1d"]`, the message and the list also have **Remind Me Again
+In…**, as has the bell of each line. The reminder leaves the list, and comes back after that time as a new
+one would, also if orgami was closed meanwhile. It does not come back if its date has changed or the entry is
+done. Nothing of this is written in your files: orgami keeps two times and a number in its own `state.toml`.
+
+With `notifications.quiet_hours = "22:00-07:00"`, no message and no notification comes in these hours. The
+status bar and the list still have what is due, and what is left of it is announced when they end.
+
 ### Notifications of the system
 
 Each reminder is also shown once as a notification of the system, unless you turn off **Show reminders as

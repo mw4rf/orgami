@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -98,8 +99,17 @@ public record Environment(
   }
 
   /**
-   * The instant up to which reminders were shown, kept between two starts. Used on the thread of
-   * the session.
+   * A reminder that waits, or that nobody was told of yet.
+   *
+   * @param reminder a digest of what makes it the same one: nothing of its entry can be read there
+   * @param due when it fell due first
+   * @param until when it comes, or came, back; {@code due} if it was never put off
+   */
+  public record Waiting(String reminder, Instant due, Instant until) {}
+
+  /**
+   * The instant up to which reminders were shown, and those that wait, kept between two starts.
+   * Used on the thread of the session.
    */
   public interface LastSeen {
     /**
@@ -111,6 +121,12 @@ public record Environment(
     /** Keeps another one, which may take a moment; nothing once there are no reminders. */
     void save(Optional<Instant> seen);
 
+    /** Returns the reminders that were saved last as {@link #save(Optional)} does the instant. */
+    List<Waiting> waiting();
+
+    /** Keeps others in their place. */
+    void saveWaiting(List<Waiting> waiting);
+
     /** Keeps nothing: what falls due while orgami is closed is never listed. */
     LastSeen NOT_KEPT =
         new LastSeen() {
@@ -121,6 +137,14 @@ public record Environment(
 
           @Override
           public void save(Optional<Instant> seen) {}
+
+          @Override
+          public List<Waiting> waiting() {
+            return List.of();
+          }
+
+          @Override
+          public void saveWaiting(List<Waiting> waiting) {}
         };
   }
 

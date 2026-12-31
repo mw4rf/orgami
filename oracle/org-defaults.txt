@@ -31,6 +31,9 @@ org-closed-keep-when-no-todo nil
 org-clock-out-remove-zero-time-clocks nil
 org-clock-rounding-minutes 0
 org-clock-out-when-done t
+org-clock-in-switch-to-state nil
+org-clock-out-switch-to-state nil
+org-clock-ask-before-exiting t
 org-property-format "%-10s %s"
 org-adapt-indentation nil
 org-blank-before-new-entry ((heading . auto) (plain-list-item . auto))

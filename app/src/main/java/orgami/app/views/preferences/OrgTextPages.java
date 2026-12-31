@@ -77,7 +77,17 @@ final class OrgTextPages {
                 ClockPreferences.WhenAnotherRuns.values(),
                 defaults.whenAnotherRuns()),
             Field.flag("clock.out_when_done", defaults.outWhenDone())
-                .withOrg("org-clock-out-when-done")),
+                .withOrg("org-clock-out-when-done"),
+            Field.choice(
+                    "clock.at_quit",
+                    "clock-at-quit",
+                    ClockPreferences.AtQuit.values(),
+                    defaults.atQuit())
+                .withOrg("org-clock-ask-before-exiting")),
+        Block.of(
+            "states",
+            Field.text("clock.in_state", "").withOrg("org-clock-in-switch-to-state"),
+            Field.text("clock.out_state", "").withOrg("org-clock-out-switch-to-state")),
         Block.of(
             "times",
             Field.whole("clock.rounding_minutes", defaults.roundingMinutes())
@@ -169,6 +179,7 @@ final class OrgTextPages {
                     refile.showPath())
                 .withOrg("org-refile-use-outline-path"),
             Field.whole("refile.recent_count", refile.recentCount()),
+            Field.flag("refile.remember_recent", refile.rememberRecent()),
             Field.flag("refile.done_headings", refile.doneHeadings())
                 .withOrg("org-refile-target-verify-function")),
         Block.of(

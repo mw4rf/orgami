@@ -10,18 +10,21 @@ import java.util.List;
  * @param showPath as {@code org-refile-use-outline-path}: what the list of headings says of each
  * @param recentCount how many of the headings chosen last come first in the list
  * @param doneHeadings whether headings that are done are in the list
+ * @param rememberRecent whether the headings chosen last are still known at the next start
  */
 public record RefilePreferences(
     List<Target> targets,
     Position position,
     ShownPath showPath,
     int recentCount,
-    boolean doneHeadings) {
+    boolean doneHeadings,
+    boolean rememberRecent) {
   /** The largest {@code recentCount}. */
   public static final int MOST_RECENT = 20;
 
   public static final RefilePreferences DEFAULTS =
-      new RefilePreferences(List.of(), Position.LAST_CHILD, ShownPath.FILE_AND_PATH, 6, true);
+      new RefilePreferences(
+          List.of(), Position.LAST_CHILD, ShownPath.FILE_AND_PATH, 6, true, false);
 
   public RefilePreferences {
     targets = List.copyOf(targets);

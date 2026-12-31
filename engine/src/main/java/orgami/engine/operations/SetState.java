@@ -85,14 +85,35 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
     }
     int offset = clock.get().stamp().start();
     PlanSequence sequence = new PlanSequence(situation);
-    sequence.add(new ClockOut(new NoteInput.Cancelled()).plan(sequence.at(target)), offset);
+    sequence.add(new ClockOut(new NoteInput.Cancelled()).stop(sequence.at(target)), offset);
     if (!sequence.isRefused()) {
       sequence.add(changed(sequence.at(target)), offset);
     }
     return sequence.isRefused() ? Optional.empty() : Optional.of(sequence.build());
   }
 
+  /**
+   * Gives an entry the state that goes with the start or the end of its clock, as {@code
+   * org-clock-in-switch-to-state} and the variable for the end do: whatever it is, no clock stops
+   * for it. An entry that repeats goes on, however far behind it is.
+   *
+   * @param situation with the clock already started or stopped, so that the record of the change
+   *     goes above its line (oracle {@code clock-in-switch-state-log-time})
+   */
+  static Outcome besideClock(String state, NoteInput note, Situation situation) {
+    return new SetState(Optional.of(state), note, Repetition.CONTINUE_FAR)
+        .changed(situation, false);
+  }
+
   private Outcome changed(Situation situation) {
+    return changed(situation, true);
+  }
+
+  /**
+   * @param stops whether a state that is done stops the clock of the entry; if not, one that runs
+   *     has just been started, and counts for nothing
+   */
+  private Outcome changed(Situation situation, boolean stops) {
     int target = situation.target();
     Document document = situation.file().document();
     SourceText source = document.source();
@@ -202,7 +223,7 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
     }
     metadata.write();
     if (repeats && !plan.isRefused()) {
-      if (rules.repeat() != LogMode.NONE || hasClock(source, entry.entry())) {
+      if (rules.repeat() != LogMode.NONE || hasClock(source, entry.entry(), stops)) {
         PropertyDrawer drawer =
             PropertyDrawer.ofEntry(plan, target, metadata, situation.preferences().format());
         drawer.set(LAST_REPEAT, now.format());
@@ -227,7 +248,7 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
       new Logbook(plan, target, metadata).add(record, rules);
     }
 
-    if (!plan.isRefused()) {
+    if (stops && !plan.isRefused()) {
       stopClock(plan, entry, target, situation, stamps);
     }
 
@@ -310,13 +331,18 @@ public record SetState(Optional<String> state, NoteInput note, Repetition repeti
                             : sequence.words().getFirst())));
   }
 
-  /** Returns whether there is a clock line, its word in capitals, as this command looks for it. */
-  private static boolean hasClock(SourceText source, Entry entry) {
+  /**
+   * Returns whether there is a clock line, its word in capitals, as this command looks for it.
+   *
+   * @param running whether one without an end counts
+   */
+  private static boolean hasClock(SourceText source, Entry entry, boolean running) {
     return entry
         .section()
         .map(section -> Trees.all(section, Clock.class))
         .orElse(List.of())
         .stream()
+        .filter(clock -> running || source.text(clock.span()).contains("--"))
         .anyMatch(clock -> source.text(clock.span()).stripLeading().startsWith("CLOCK:"));
   }
 

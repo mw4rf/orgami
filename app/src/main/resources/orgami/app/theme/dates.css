@@ -37,6 +37,12 @@
     -fx-spacing: 8px;
 }
 
+.date-shortcuts {
+    -fx-hgap: 6px;
+    -fx-pref-wrap-length: 300px;
+    -fx-vgap: 6px;
+}
+
 .date-row {
     -fx-alignment: center-left;
     -fx-spacing: 8px;

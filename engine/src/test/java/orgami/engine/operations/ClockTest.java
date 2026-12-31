@@ -3,6 +3,7 @@ package orgami.engine.operations;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -273,6 +274,74 @@ class ClockTest {
         .requests(NOW)
         .switchingClock(
             answer, other, first(session, other), session.file, first(session, session.file));
+  }
+
+  // --- The state that goes with a clock ------------------------------------------
+
+  private static final String STATES =
+      """
+      clock.in_state = "DOING"
+      clock.out_state = "WAIT"
+      log.clock_into_drawer = false
+      [[todo.sequence]]
+      active = ["TODO", "DOING", "WAIT"]
+      done = ["DONE"]
+      [todo.keyword.WAIT]
+      log_enter = "note"
+      """;
+
+  private static void asks(Outcome.Question question, Operation operation, String p, String text) {
+    assertEquals(
+        new Harness.Result.Unwritten(new Outcome.NeedsInput(question)), run(operation, p, text));
+  }
+
+  /** One note is asked for: that of the clock if the preferences want both. */
+  @Test
+  void theNoteOfTheStateIsAskedForAndWritten() {
+    String text = "* DOING a\n" + OLD;
+    String record = "- State \"WAIT\"       from \"DOING\"      [2024-02-29 Thu 14:05]";
+    asks(Outcome.Question.STATE_NOTE, STOP, STATES, text);
+    assertEquals(
+        "* WAIT a\n" + record + " \\\\\n  Rain.\n" + CLOSED, written(noted("Rain."), STATES, text));
+    assertEquals(
+        "* WAIT a\n" + CLOSED, written(new ClockOut(new NoteInput.Cancelled()), STATES, text));
+    String both = "log.clock_out_note = true\n" + STATES;
+    asks(Outcome.Question.CLOCK_NOTE, STOP, both, text);
+    assertEquals(
+        "* WAIT a\n" + record + "\n" + CLOSED + "- Rain.\n", written(noted("Rain."), both, text));
+  }
+
+  /** The note of the entry whose clock stops comes first, then that of the other one. */
+  @Test
+  void theStateOfAClockThatStartsMayWantANoteOfItsOwn() {
+    String notes = STATES + "[todo.keyword.DOING]\nlog_enter = \"note\"\n";
+    String text = "* TODO b\n* DOING a\n" + OLD;
+    asks(Outcome.Question.STATE_NOTE, new ClockIn(new Answer.Close()), notes, text);
+    Answer stop = new Answer.Close(noted("Why."));
+    asks(Outcome.Question.STATE_NOTE, new ClockIn(stop), notes, text);
+    String after = written(new ClockIn(stop, new NoteInput.Text("Go.")), notes, text);
+    assertTrue(after.startsWith("* DOING b\n- State \"DOING\""), after);
+    assertTrue(after.indexOf("Go.") < after.indexOf("* WAIT a"), after);
+    assertTrue(after.indexOf("* WAIT a") < after.indexOf("Why."), after);
+  }
+
+  /** A note that would be lost is refused. */
+  @Test
+  void aNoteThatNothingAsksForStartsNoClock() {
+    refuses(
+        Refusal.NOTE_NOT_EXPECTED,
+        0,
+        new ClockIn(new Answer.Unasked(), new NoteInput.Text("x")),
+        "* TODO a\n");
+  }
+
+  /** An entry that repeats goes on by itself, however old its date is. */
+  @Test
+  void theStateOfAClockAsksNothingAboutRepetitions() {
+    String text = "* TODO a\nSCHEDULED: <2020-01-01 Wed ++1d>\n" + OLD;
+    assertTrue(
+        written(STOP, "clock.out_state = \"DONE\"", text)
+            .startsWith("* TODO a\nSCHEDULED: <2024-03-01 Fri ++1d>\n"));
   }
 
   private static PairResult submit(Session session, OperationRequests.Pair pair) {

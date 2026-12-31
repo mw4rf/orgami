@@ -170,7 +170,14 @@ class PreferencesReaderTest {
                 true,
                 false,
                 true),
-            new ClockPreferences(ClockPreferences.WhenAnotherRuns.STOP, true, 5, false),
+            new ClockPreferences(
+                ClockPreferences.WhenAnotherRuns.STOP,
+                true,
+                5,
+                false,
+                Optional.of("GROW"),
+                Optional.of("SEED"),
+                ClockPreferences.AtQuit.ASK),
             new FormatPreferences(
                 Locale.FRENCH,
                 "%s = %s",
@@ -187,7 +194,8 @@ class PreferencesReaderTest {
                 false,
                 0,
                 false,
-                DatePreferences.StartOn.TOMORROW),
+                DatePreferences.StartOn.TOMORROW,
+                List.of(DatePreferences.Shortcut.WEEKEND, DatePreferences.Shortcut.TODAY)),
             List.of(
                 new TypedProperty(
                     "Area", "Surface", TypedProperty.Type.DECIMAL, List.of(), true, true),
@@ -261,7 +269,12 @@ class PreferencesReaderTest {
                 OptionalInt.of(5),
                 false,
                 false),
-            new SearchPreferences(NamedGroup.CATEGORY, SearchPreferences.Kind.TASKS, false),
+            new SearchPreferences(
+                NamedGroup.CATEGORY,
+                SearchPreferences.Kind.TASKS,
+                false,
+                SearchPreferences.LetterCase.SMART,
+                true),
             new CommandPalettePreferences(
                 14,
                 List.of(
@@ -300,7 +313,8 @@ class PreferencesReaderTest {
                 RefilePreferences.Position.FIRST_CHILD,
                 RefilePreferences.ShownPath.PATH,
                 0,
-                false),
+                false,
+                true),
             new ArchivePreferences(
                 "::* Old",
                 List.of(ArchivePreferences.Context.LTAGS, ArchivePreferences.Context.TIME),
@@ -364,7 +378,14 @@ class PreferencesReaderTest {
                     List.of(
                         ReminderPreferences.DateKind.DEADLINE,
                         ReminderPreferences.DateKind.TIMESTAMP))),
-            new NotificationPreferences(false, false, false, 2, 5),
+            new NotificationPreferences(
+                false,
+                false,
+                false,
+                2,
+                5,
+                Optional.of(new QuietHours(LocalTime.of(22, 0), LocalTime.of(7, 30))),
+                List.of(new LeadTime(10, Unit.MINUTE), new LeadTime(1, Unit.DAY))),
             new MenuBarPreferences(
                 List.of(
                     MenuBarPreferences.Line.SCHEDULED,
@@ -388,7 +409,9 @@ class PreferencesReaderTest {
                 "To do: ",
                 "Due: ",
                 List.of(IcalPreferences.Category.CATEGORY, IcalPreferences.Category.OWN_TAGS),
-                90),
+                90,
+                15,
+                true),
             new ReportPreferences(ReportPreferences.Separator.SEMICOLON, true),
             new CalendarPreferences(
                 true,

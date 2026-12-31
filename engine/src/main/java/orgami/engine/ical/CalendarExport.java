@@ -74,7 +74,14 @@ import orgami.engine.query.TagGroups;
  * {@link EntryIdentities} gives for the entry, then {@code @orgami}. A repeat that is an event of
  * its own has its date before the hyphen.
  *
- * <p>There is no alarm: warning periods and delays are not exported.
+ * <p><b>Alarms.</b> With {@code ical.alarm_minutes} each event with a time has one alarm so many
+ * minutes before its start, which shows its title, as {@code org-icalendar-alarm-time} gives; one
+ * of a whole day has none, as in Org. Org writes {@code -P0DT0H15M0S} where this writes the same
+ * length as {@code -PT15M}. The property {@code APPT_WARNTIME} of an entry, warning periods and
+ * delays are not exported.
+ *
+ * <p><b>Descriptions.</b> With {@code ical.description} each event has the text of its entry, as
+ * {@code org-icalendar-include-body} gives, whole, as Org has it by default: see {@link EntryText}.
  */
 public sealed interface CalendarExport {
   /**

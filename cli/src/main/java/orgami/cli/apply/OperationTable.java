@@ -666,7 +666,8 @@ final class OperationTable {
 
   /**
    * One clock runs at a time in all the files, and the operation looks at one: a clock of another
-   * file stops there first, in a change that goes with this one.
+   * file stops there first, in a change that goes with this one. The note is for the clock that
+   * stops, if one does; the state of the entry whose clock starts then has none.
    */
   private static List<Change> clockIn(Arguments a, Context c) {
     Place entry = c.files().entry(reference(a));
@@ -688,8 +689,12 @@ final class OperationTable {
                             : new ClockIn.Answer.Cancel();
                   };
         };
+    NoteInput note = a.note();
+    if (note instanceof NoteInput.Text && answer instanceof ClockIn.Answer.Close) {
+      note = new NoteInput.Cancelled();
+    }
     if (running.stream().allMatch(place -> place.path().equals(entry.path()))) {
-      return List.of(Change.of(entry, new ClockIn(answer)));
+      return List.of(Change.of(entry, new ClockIn(answer, note)));
     }
     if (running.size() > 1) {
       throw Stopped.refused("SEVERAL_RUNNING_CLOCKS: clocks run in several files");
@@ -701,7 +706,7 @@ final class OperationTable {
                 () -> Stopped.refused("needs input RUNNING_CLOCK: answer with " + RUNNING_CLOCK));
     return List.of(
         Change.of(running.getFirst(), stop),
-        Change.of(entry, new ClockIn(new ClockIn.Answer.Unasked())));
+        Change.of(entry, new ClockIn(new ClockIn.Answer.Unasked(), note)));
   }
 
   private static boolean isSameEntry(Place one, Place other) {

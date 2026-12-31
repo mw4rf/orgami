@@ -1,0 +1,6 @@
+* Trip [1/1] :x:
+** DONE Walk :y:
+CLOSED: [2024-02-29 Thu 14:05]
+:LOGBOOK:
+CLOCK: [2024-02-29 Thu 14:05]
+:END:
