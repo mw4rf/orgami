@@ -264,9 +264,35 @@ entry = "* {HH}:{mm} {text}"
 entry_under = "first-heading"
 ```
 
+**What is left open.** org-journal can move the open items of the last entry to a new day by itself. orgami
+never does. The Journal of today lists the open tasks of the notes of the last days under **Earlier notes**, and
+**Carry Over** moves them when you ask:
+
+- it looks at the notes of the last 30 days, or as many as `notes.daily.carry_over_days` says, not at the last
+  one only;
+- it takes the open tasks, whatever their keyword, but none that has a `SCHEDULED` or a `DEADLINE`: the
+  agenda has those on their days;
+- each task goes with all that is under it, as with `org-refile`, to the place where `entry_under` puts an entry;
+- one **Undo** brings them all back. The note of today, if it was made for them, stays.
+
+If you let Emacs carry over too, set `carry_over = "off"`, so that only one of the two does it.
+
 If your folder has files of both kinds, name the other kind in `also_named`, here
 `also_named = ["{yyyy}-{MM}-{dd}.org"]`. When a day has two files, orgami shows the one of `file_name`
 and tells you about the other. It never merges or renames them.
+
+### With one file and a date tree
+
+This is the tree that `org-capture` makes with a target `file+olp+datetree`: a heading for the year, one for the
+month, one for the day.
+
+```toml
+[notes.daily]
+mode = "datetree"
+datetree_file = "journal.org"
+```
+
+The note of a day is then the text under its heading. The Journal shows and changes it like a file.
 
 ### With org-roam notes
 
@@ -295,6 +321,68 @@ directory = "reference"
 file_name = "{slug}.org"
 template = [":PROPERTIES:", ":ID:       {id}", ":END:", "#+title: {title}", "#+filetags: :reference:"]
 ```
+
+## The days of the Journal, seen from Emacs
+
+All that the Journal shows is in your Org files, in forms that Emacs reads. What follows was tried with
+Org 9.8.7.
+
+### The properties of a day
+
+The values of `notes.daily.properties` are ordinary properties: in the drawer at the top of the file of the day,
+or in that of the heading of the day in a date tree.
+
+```org
+:PROPERTIES:
+:Mood:     good
+:END:
+#+title: 2027-02-03
+```
+
+`(org-entry-get (point-min) "Mood")` gives `"good"` in that file, and `(org-entry-get nil "Mood" t)` gives it
+from any heading below. In a date tree, `(org-entry-get nil "Mood")` does with the cursor in the day.
+
+### Links to a day
+
+When you choose a day after `[[`, orgami writes the first of these that it can:
+
+| What is written | When | In Emacs, `C-c C-o` |
+|---|---|---|
+| A link to the note, as **Link to Note…** makes it | The day has a note | Opens the note |
+| `[[file:days/2027-02-09.org][…]]` | It has none yet, and each day has its file | Opens an empty buffer with that name. Nothing is on the disk until you save it, and the template of orgami is not in it |
+| `[2027-02-09 Tue]` | It has none yet, in a date tree | Shows the agenda of that day |
+
+In orgami, a click on any date that is written in a text goes to that day too. `[[2027-02-09]]`, typed by
+hand, leads to the day in orgami only: Emacs looks for a heading with that name, and offers to make one.
+
+### Inactive dates in the agenda
+
+The agenda of Emacs leaves out the dates between square brackets. In orgami `agenda.inactive_timestamps = true`
+lists them. In Emacs the variable is `org-agenda-include-inactive-timestamps`, which `M-x customize` does not know:
+
+```elisp
+(setq org-agenda-include-inactive-timestamps t)
+```
+
+It can also be set for one command of `org-agenda-custom-commands`. In an agenda that is open, `v [` shows
+them until the next refresh. **Linked to this day**, under the note, has them whatever the preference says.
+
+### Diary lines and holidays
+
+orgami does not read the diary of Emacs, the file of `diary-file`, which `org-agenda-include-diary` adds to the
+agenda. Put its lines in an Org file, where both programs read them:
+
+```org
+* Birthdays
+%%(diary-anniversary 2 3 1993) Zelda is %d
+%%(diary-float t 3 1) 18:00 Reading group
+```
+
+They must start at the beginning of the line, and use one of
+[the seven functions](using.md#anniversaries-computed-dates-and-holidays) that orgami reads. In the Journal, a
+line without a time is above the note of the day, after the holidays; one with a time is in **Schedule**.
+The holidays are those of [`agenda.holiday`](configuration.md#agenda-agenda), and not those of
+`calendar-holidays`.
 
 ## Not in this version yet
 
