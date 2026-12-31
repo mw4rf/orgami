@@ -77,6 +77,7 @@ class CommandsTest {
           CommandId.LEAVE_OUT_TAG,
           CommandId.MAKE_TASK,
           CommandId.TOGGLE_ITEM,
+          CommandId.MAKE_CHECKBOX,
           CommandId.INSERT_TIME,
           CommandId.INSERT_DRAWER,
           CommandId.INSERT_PROPERTIES,

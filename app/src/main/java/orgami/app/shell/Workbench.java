@@ -603,11 +603,18 @@ public final class Workbench {
         new NotebookActions(
             window, session, background, messages, actions, links, ready, noteOpener());
     // What is offered after two brackets. Another kind of place is another source here.
-    LinkSuggestions suggestions = new LinkSuggestions(() -> session.stateProperty().get(), links);
+    LinkSuggestions suggestions =
+        new LinkSuggestions(messages, () -> session.stateProperty().get(), links);
     notes
         .editor()
         .setCompletion(
-            window.overlay(), background, List.of(suggestions.notes(), suggestions.headings()));
+            window.overlay(),
+            background,
+            List.of(
+                suggestions.days(),
+                suggestions.notes(),
+                suggestions.begunDays(),
+                suggestions.headings()));
     PeriodNotes periodNotes = new PeriodNotes(messages, notebook::openPeriod);
     this.dayNote =
         new DayNotePane(background, messages, notebook::openDay, notebook::addToDay, periodNotes);

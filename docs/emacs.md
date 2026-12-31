@@ -126,6 +126,13 @@ see its effect. These are the cases that you may meet.
   properties of the entry.
 - An entry that has an ID keeps it, even if a second, empty `:ID:` line follows.
 
+**Lists**
+
+- "Turn into List Item or Text" and "Make a Box" start an item on a blank line. Emacs does nothing
+  there (`org-toggle-item`).
+- Both leave a heading, a table, a keyword line and a block as they are. Emacs makes items of their
+  lines.
+
 **Notes and records**
 
 - A line of a note that looks like a drawer, a block, a keyword line or a clock is refused.

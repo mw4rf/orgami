@@ -443,7 +443,7 @@ class PageAidsTest {
     assertEquals(fx(() -> tool(CommandId.MAKE_TASK)), fx(scene::getFocusOwner));
     assertTrue(fx(() -> isVisible(bar())));
     type(KeyCode.TAB);
-    assertEquals(fx(() -> tool(CommandId.TOGGLE_CHECKBOX)), fx(scene::getFocusOwner));
+    assertEquals(fx(() -> tool(CommandId.MAKE_CHECKBOX)), fx(scene::getFocusOwner));
     type(KeyCode.ESCAPE);
     assertTrue(fx(() -> editor().focusedProperty().get()));
     assertTrue(fx(() -> pane().isEditor()));
@@ -502,6 +502,27 @@ class PageAidsTest {
                 && list().getItems().stream().anyMatch(one -> one.label().equals("Grey ones")));
     HeadlessFx.awaitLayout(scene);
     Snapshots.save("page-completion-headings" + end, scene);
+  }
+
+  @ParameterizedTest
+  @EnumSource(Language.class)
+  void imagesOfDays(Language language) {
+    messages = Messages.load(language);
+    String end = "-" + language.name().toLowerCase(Locale.ROOT);
+    openAtTheRails("", 1000);
+    write(language == Language.FRENCH ? " [[demain" : " [[tomorrow");
+    awaitList(1);
+    Snapshots.save("page-completion-day" + end, scene);
+  }
+
+  @Test
+  void theBoxOfTheBarMakesABoxThenChecksIt() {
+    openAtTheRails("", 1000);
+    HeadlessFx.click(scene, () -> tool(CommandId.MAKE_CHECKBOX));
+    assertTrue(fx(() -> editor().text()).contains("\n- [ ] Ask about the rails"));
+    write("!");
+    HeadlessFx.click(scene, () -> tool(CommandId.MAKE_CHECKBOX));
+    assertTrue(fx(() -> editor().text()).contains("\n- [X] Ask about the rails!"));
   }
 
   @Test

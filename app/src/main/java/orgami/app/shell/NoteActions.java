@@ -8,6 +8,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -243,6 +244,18 @@ final class NoteActions {
     this.editor = new OrgEditor(messages);
     editor.setImages(background, home);
     editor.setOnSave(this::save);
+    editor.setSaving(
+        new OrgEditor.Saving() {
+          @Override
+          public boolean isPossible() {
+            return isOpen() && maySaveByItself() && editor.isWritable();
+          }
+
+          @Override
+          public void save(BiConsumer<Boolean, String> done) {
+            saveFor(done);
+          }
+        });
     editor.setOnClose(close);
     editor.setOnEdit(this::edited);
     editor.setOnReloadCrossed(this::reloadCrossed);
@@ -308,6 +321,7 @@ final class NoteActions {
             CommandId.DELETE_COLUMN, TextCommand.DELETE_COLUMN,
             CommandId.INSERT_RULE, TextCommand.INSERT_RULE)
         .forEach((id, command) -> commands.put(id, () -> editor.run(command)));
+    commands.put(CommandId.MAKE_CHECKBOX, () -> editor.run(TextCommand.MAKE_CHECKBOX));
     commands.put(CommandId.INSERT_LINK, editor::insertLink);
     ObservableBooleanValue available = editor.takesCommands();
     String reason = messages.text("palette.reason.no-text");
@@ -736,6 +750,26 @@ final class NoteActions {
       setReason(messages.text("note-editor.page.dry-run"));
     } else if (!editor.isRefused()) {
       leaveWindow();
+    }
+  }
+
+  /** Saves for something of the editor that goes on afterwards. */
+  private void saveFor(BiConsumer<Boolean, String> done) {
+    if (isBusy()) {
+      afterwards.add(() -> saveFor(done));
+    } else if (!editor.isModified()) {
+      done.accept(true, "");
+    } else if (!maySaveByItself()) {
+      done.accept(false, messages.text("editor.link.save-first"));
+    } else {
+      String text = editor.text();
+      save(
+          Asked.LEAVING,
+          () -> {
+            boolean saved = !editor.isModified() || !editor.text().equals(text);
+            // Any other reason is told already.
+            done.accept(saved, !saved && waitsForSync ? reason : "");
+          });
     }
   }
 

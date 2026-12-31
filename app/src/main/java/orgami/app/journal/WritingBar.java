@@ -29,7 +29,7 @@ final class WritingBar extends HBox {
       new EnumMap<>(
           Map.of(
               CommandId.MAKE_TASK, Icon.CHECK,
-              CommandId.TOGGLE_CHECKBOX, Icon.BOX_CHECKED,
+              CommandId.MAKE_CHECKBOX, Icon.BOX_CHECKED,
               CommandId.TOGGLE_HEADING, Icon.HEADING,
               CommandId.TOGGLE_ITEM, Icon.LIST,
               CommandId.INSERT_LINK, Icon.LINK,
@@ -41,7 +41,7 @@ final class WritingBar extends HBox {
   /** The order in the bar. */
   private static final CommandId[] ORDER = {
     CommandId.MAKE_TASK,
-    CommandId.TOGGLE_CHECKBOX,
+    CommandId.MAKE_CHECKBOX,
     CommandId.TOGGLE_HEADING,
     CommandId.TOGGLE_ITEM,
     CommandId.INSERT_LINK,
