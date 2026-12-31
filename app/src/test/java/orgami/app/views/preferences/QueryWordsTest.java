@@ -38,7 +38,7 @@ class QueryWordsTest {
           horloge = dates.clock
           interligne = ui.fonts.page_line_spacing, ui.fonts.editor_line_spacing
           bannière = notifications.banner
-          silence = notifications.sound
+          silence = notifications.quiet_hours, notifications.sound
           séparateur = report.csv_separator
           pas du glissement = calendar.gestures.drag_step_minutes, calendar.gestures.fine_step_minutes
           couleur du calendrier = agenda.color_by
@@ -193,6 +193,29 @@ class QueryWordsTest {
           touche = todo.keyword.<name>.key
           heure = dates.clock
           clic = lists.keyword_click
+          raccourcis de date = dates.shortcuts
+          boutons de date = dates.shortcuts
+          demain = dates.start_on, dates.shortcuts
+          majuscules = editor.search_case, search.case
+          sensible à la casse = editor.search_case, search.case
+          accents = search.ignore_accents
+          diacritiques = search.ignore_accents
+          ne pas déranger = notifications.quiet_hours
+          nuit = ui.theme, notifications.quiet_hours
+          snooze = notifications.snooze
+          rappeler plus tard = notifications.snooze
+          reporter = agenda.scheduled_past_days, notifications.snooze
+          alarme = ical.alarm_minutes
+          sonnerie = ical.alarm_minutes
+          description = ical.description
+          confidentialité = notifications.show_title, ical.description
+          démarrer le chronomètre = clock.in_state
+          changer d’état = lists.keyword_click, clock.in_state, clock.out_state
+          en pause = clock.out_state
+          quitter = clock.at_quit
+          chronomètre oublié = clock.at_quit
+          mémoriser = refile.remember_recent
+          titres récents = refile.recent_count, refile.remember_recent
           """,
           Language.ENGLISH,
           """
@@ -234,7 +257,7 @@ class QueryWordsTest {
           banner = notifications.banner
           sound = notifications.sound
           mute = notifications.sound
-          silence = notifications.sound
+          silence = notifications.sound, notifications.quiet_hours
           notifications = ui.notifications
           reminder = reminder[].all_day_at, ui.notifications
           privacy = notifications.show_title
@@ -358,7 +381,7 @@ class QueryWordsTest {
           export = ical.enabled
           events = agenda.default_event_minutes
           query = view[].block[].query
-          recent = refile.recent_count, capture.recent_count
+          recent = refile.recent_count, refile.remember_recent
           mouse = calendar.gestures.drag_entries
           due date = lists.soon_days
           month = notes.monthly.mode
@@ -367,6 +390,27 @@ class QueryWordsTest {
           click = lists.keyword_click
           mentions = links.mentions_shown
           folding = editor.fold_drawers
+          date shortcuts = dates.shortcuts
+          next week = dates.shortcuts
+          tomorrow = dates.start_on, dates.shortcuts
+          capital letters = editor.search_case, search.case
+          case sensitive = editor.search_case, search.case
+          accents = search.ignore_accents
+          diacritics = search.ignore_accents
+          do not disturb = notifications.quiet_hours
+          snooze = notifications.snooze
+          remind me later = notifications.snooze
+          alarm = ical.alarm_minutes
+          ring = ical.alarm_minutes
+          description = ical.description
+          privacy = notifications.show_title, ical.description
+          switch state = clock.in_state, clock.out_state
+          start clock = clock.in_state
+          paused = clock.out_state
+          quit = clock.at_quit
+          forgotten clock = clock.at_quit
+          remember = refile.remember_recent
+          recent headings = refile.recent_count, refile.remember_recent
           """);
 
   private static final Path BUNDLES = Path.of("src", "main", "resources", "orgami", "app", "i18n");
@@ -493,6 +537,19 @@ class QueryWordsTest {
     Set<String> unknown = new TreeSet<>(french);
     everywhere().forEach(setting -> unknown.remove(setting.field().orElseThrow().wordsKey()));
     assertEquals(Set.of(), unknown);
+  }
+
+  /** All of them, without exception; the shortcut of a command is no field, and has none. */
+  @Test
+  void everyFieldHasExtraWords() throws IOException {
+    Set<String> withWords = wordsKeys(Language.ENGLISH);
+    Set<String> without = new TreeSet<>();
+    for (Setting setting : everywhere()) {
+      if (!withWords.contains(setting.field().orElseThrow().wordsKey())) {
+        without.add(setting.key());
+      }
+    }
+    assertEquals(Set.of(), without);
   }
 
   @ParameterizedTest

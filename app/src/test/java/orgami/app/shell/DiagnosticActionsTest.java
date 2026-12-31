@@ -133,13 +133,14 @@ class DiagnosticActionsTest {
             + " done_with_time=true keep_closed=false",
         "property: changed properties=1",
         "view: changed views=1",
-        "search: changed group_by=SET kind=ALL preview=true",
+        "search: changed group_by=SET kind=ALL preview=true case=IGNORE" + " ignore_accents=false",
         "capture: changed position=FIRST_CHILD asked_position=FIRST_CHILD default_template=SET"
             + " default_keyword=SET default_tags=1 suggest=RECENT recent_count=6 after=NOTICE"
             + " keep_draft=true show_preview=true templates=1",
         "git: changed enabled=true repository=SET pull=true push=true commit_message=SET",
         "ical: changed enabled=true output=SET include=DEFAULT include_holidays=false dates=4"
-            + " scheduled_prefix=SET deadline_prefix=SET categories=1 horizon_days=366",
+            + " scheduled_prefix=SET deadline_prefix=SET categories=1 horizon_days=366"
+            + " alarm_minutes=0 description=false",
         "menu_bar: changed show=6 items=15 title_length=60 view=SET",
         "reminder: changed reminders=1",
         "emacs: default lock_files=WARN",
@@ -163,7 +164,7 @@ class DiagnosticActionsTest {
         "fonts_editor_line_spacing_percent=50",
         "fonts_page_line_spacing_percent=25");
     assertSays(text, "dates", "past_days_counted=9");
-    assertSays(text, "clock", "rounding_minutes=5");
+    assertSays(text, "clock", "rounding_minutes=5", "in_state=SET", "out_state=SET");
     assertSays(text, "refile", "recent_count=4");
     long findings =
         text.lines()

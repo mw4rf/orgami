@@ -176,7 +176,7 @@ Nothing here changes how a date is written in a file: Org has one form for that.
 | `dates.past_days_counted` | whole number from 0 to 365, `30` | Up to this number of days, a past day is "3 days ago"; before, its date. With 0, only yesterday has a name |
 | `dates.prefer_future` | true or false, `true` | When you choose a date, a day typed without its month, or a month and a day without their year, is the next one from today on. `false`: that of this month, or of this year, even if it is past |
 | `dates.start_on` | `"today"` or `"tomorrow"`, `"today"` | The day on which the choice of a date opens when there is none yet |
-| `dates.shortcuts` | list of `"today"`, `"tomorrow"`, `"weekend"`, `"next-week"`, `"next-month"`, `[]` | Buttons of the choice of a date, in this order: today, tomorrow, the next Saturday, the first day of the next week (as `agenda.week_start` says), the first day of the next month. `[]` shows none |
+| `dates.shortcuts` | list of `"today"`, `"tomorrow"`, `"weekend"`, `"next-week"`, `"next-month"`, `[]` | Buttons of the choice of a date, in this order: today, tomorrow, the next day that begins a weekend (as `calendar.weekend_days` says; without such days, this one is not shown), the first day of the next week (as `agenda.week_start` says), the first day of the next month. `[]` shows none |
 
 ## Typed properties: `property`
 
@@ -947,6 +947,9 @@ These keys have a default that is not that of Org, or do not do all that the var
 | `lists.default_sort` | Each kind of list has an order of its own, by priority and other things | The entries are in the order of the files, as long as neither the view nor this key says otherwise |
 | `ical.scheduled_prefix`, `ical.deadline_prefix` | `S: ` and `DL: ` | None |
 | `ical.categories` | The tags of the title, then the category | The tags, inherited ones included |
+| `ical.alarm_minutes` | The property `APPT_WARNTIME` of an entry gives it an alarm of its own | Only the key: every event with a time has the same alarm (`TRIGGER:-PT15M` for 15). `APPT_WARNTIME` is not read |
+| `ical.description` | `org-icalendar-include-body` is `t`: the text is exported | `false`: it is not, until you ask for it, since it leaves orgami with the file |
+| `clock.in_state`, `clock.out_state` | A keyword or a Lisp function. If both the clock and the state ask for a note, that of the state is lost | A keyword only. Both notes are written. If the file does not have the keyword, no clock starts, and a clock that stops leaves the state as it is |
 | `editor.click_follows_link` | A short click follows a link | A click puts the caret there, and `Cmd` with a click follows. If the key is on, there is no delay |
 | `editor.auto_pair` | `electric-pair-mode` has rules of its own, which can be changed | Nothing is added before a letter, a digit or the same character. `[[` is closed too, for links; the marks of Org, such as `*` and `=`, are not |
 

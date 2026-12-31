@@ -209,6 +209,7 @@ public final class DateTimePopover extends Region {
 
   /**
    * @param overlay what lies over the content of the window
+   * @param weekendDays the days of the weekend, for the button that goes to the next one
    * @param answer called at most once, after the popover is closed; not if the user gives up
    */
   public DateTimePopover(
@@ -216,6 +217,7 @@ public final class DateTimePopover extends Region {
       StackPane overlay,
       LocalDate today,
       DayOfWeek weekStart,
+      List<DayOfWeek> weekendDays,
       Request request,
       Consumer<Answer> answer) {
     this.messages = messages;
@@ -234,7 +236,7 @@ public final class DateTimePopover extends Region {
     month.setToday(today, weekStart);
     month.setOnDay(this::choose);
     month.setOnStep(this::choose);
-    addShortcuts(today, weekStart);
+    addShortcuts(today, weekStart, weekendDays);
     build();
     fill(request.draft());
     listen();
@@ -356,14 +358,17 @@ public final class DateTimePopover extends Region {
   }
 
   /** Each takes its day in place of what is typed, as a day of the month does. */
-  private void addShortcuts(LocalDate today, DayOfWeek weekStart) {
+  private void addShortcuts(LocalDate today, DayOfWeek weekStart, List<DayOfWeek> weekendDays) {
     shortcuts.getStyleClass().add("date-shortcuts");
     for (DatePreferences.Shortcut shortcut : messages.dates().shortcuts()) {
-      LocalDate value = shortcut.day(today, weekStart);
-      Button button = new Button(messages.text("popover.date.shortcut." + shortcut.word()));
-      button.setAccessibleHelp(words.full(value));
-      button.setOnAction(_ -> choose(value));
-      shortcuts.getChildren().add(button);
+      shortcut
+          .day(today, weekStart, weekendDays)
+          .ifPresent(value -> {
+            Button button = new Button(messages.text("popover.date.shortcut." + shortcut.word()));
+            button.setAccessibleHelp(words.full(value));
+            button.setOnAction(_ -> choose(value));
+            shortcuts.getChildren().add(button);
+          });
     }
   }
 

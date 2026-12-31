@@ -147,6 +147,8 @@ public final class EventfulSession implements AutoCloseable {
         past_days_counted = 9
         [clock]
         rounding_minutes = 5
+        in_state = "ZQXTODO"
+        out_state = "ZQXTODO"
         [refile]
         recent_count = 4
         [search]

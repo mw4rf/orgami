@@ -318,6 +318,7 @@ final class EntryDates implements DateEditor, DatePicker {
             window.overlay(),
             now.today(),
             now.preferences().agenda().weekStart(),
+            now.preferences().calendar().weekendDays(),
             request,
             answer);
     popover.setOnClosed(() -> open.set(false));
