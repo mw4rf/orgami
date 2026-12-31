@@ -250,7 +250,17 @@ is edited (`title-comment`): the interface should warn.
   "same value" is the joined one (`KEY+` lines), and for `CATEGORY` the inherited one.
 - Refused by orgami: special properties (`TODO`, `TAGS`, `ITEM`, `PRIORITY`, the planning
   ones…) and the key `END`, with a reason that names the operation to use; a value that does
-  not match its declared type; file-level properties when the file starts with a headline.
+  not match its declared type; file-level properties when the file starts with a headline,
+  where Emacs acts on the first entry (`property-file-level-headline-first`).
+- The drawer of the file goes to the top of the file, above `#+title:` and the other keyword
+  lines; only a comment on the first lines stays above it, and the drawer is directly below
+  that comment, before any blank line (`property-file-level*`). A file without any text gets
+  the drawer alone (`property-file-level-empty-file`). The rules on order, format, change and
+  removal are those of an entry; an identifier and the properties share the drawer
+  (`property-file-level-after-id`, `-delete-one`). A missing final newline is added, and a
+  removal does not take it away again (M14-T06).
+- A property of a day that has no heading yet in a date tree is one change,
+  `create-day-with-property`: the bytes of F11 then F09 (`property-datetree-day*`).
 - Setting a property that has duplicates rewrites the first line while Org reads the last:
   known limit.
 
