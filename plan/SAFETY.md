@@ -528,3 +528,10 @@ titles).
   journal, backup or file is created. `--write` uses the coordinator, with a journal and
   backups in a directory that is named explicitly and is outside the Org files.
   `safety.dry_run = true` forbids it.
+- What the application shows before it writes is what it writes (M13). The lines that a
+  form or a sheet shows are those of a rehearsal made with the preferences "for the files"
+  and the folders of that moment. When these change while it is open, the capture form ends
+  its rehearsal and the sheet of the required properties rehearses again and shows the new
+  lines; a change whose lines were shown with others is refused (`CLOSED`) and never
+  written. A key that changes nothing in a file disturbs neither (`RehearsalTest`,
+  `RequirementsTest`, `SeveralActionsTest`).
