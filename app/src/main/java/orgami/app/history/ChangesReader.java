@@ -92,8 +92,10 @@ final class ChangesReader {
      * The note is not there any more.
      *
      * @param last its last text; empty if it is none
+     * @param again the note, if it can be made again from the history; empty if a file has its name
+     *     again, or if no commit has its deletion yet
      */
-    record Deleted(Optional<FileOutline> last) implements Target {
+    record Deleted(Optional<FileOutline> last, Optional<Path> again) implements Target {
       /** Without the text. */
       @Override
       public String toString() {
@@ -258,7 +260,9 @@ final class ChangesReader {
                       ? Optional.of(startOf(folder.today()))
                       : Optional.empty();
               if (note.kind() == ChangedNote.Kind.DELETED) {
-                return new Target.Deleted(lastText(repository, note, end));
+                return new Target.Deleted(
+                    lastText(repository, note, end),
+                    isGone(repository, note) ? Optional.of(note.file()) : Optional.empty());
               }
               String path = path(repository, note);
               String former =
@@ -271,6 +275,15 @@ final class ChangesReader {
               return (Target) new Target.InNote(note.file(), version, from);
             })
         .result();
+  }
+
+  /** Whether neither the folder nor the last commit has the note any more. */
+  private boolean isGone(Repository repository, ChangedNote note) throws GitException {
+    Optional<String> head = repository.head();
+    return head.isPresent()
+        && !folder.files().containsKey(note.file())
+        && note.before() instanceof NotePlace.InCommit(_, var path)
+        && repository.text(head.get(), path) instanceof TextContent.Absent;
   }
 
   /** The name that git has, or would have, for a note that is there. */

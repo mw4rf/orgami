@@ -466,6 +466,28 @@ class PageChangesTest {
     assertTrue(fx(() -> today().marks().isEmpty()));
   }
 
+  /** The last exchange is that of the page of the changes, whatever was sent since. */
+  @Test
+  void theLastExchangeIsTheOneThatWasReceivedLast() {
+    open(1000);
+    String second = repositories.git(files.root(), "rev-parse", "HEAD~2");
+    String third = repositories.git(files.root(), "rev-parse", "HEAD~1");
+    run(CommandId.SHOW_CHANGES_SINCE);
+    since(0, "what both machines had");
+    assertTrue(said().contains("2 changes"), said());
+    assertEquals(
+        List.of(), labels(fx(() -> today().marks()), line(today(), "The scaffold")), "sent");
+
+    HeadlessFx.run(() -> workbench.changes().news().received(second, third));
+    since(0, "what this computer had before it");
+    assertTrue(said().contains("3 changes"), said());
+
+    // That of another folder is of no use here.
+    HeadlessFx.run(() -> workbench.changes().news().received("a".repeat(40), "b".repeat(40)));
+    since(0, "what both machines had");
+    assertTrue(said().contains("2 changes"), said());
+  }
+
   @Test
   void aNoteThatWasNeverExchangedSaysIt() {
     repositories.git(files.root(), "branch", "--unset-upstream");

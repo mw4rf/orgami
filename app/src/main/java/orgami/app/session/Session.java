@@ -272,6 +272,7 @@ public final class Session implements AutoCloseable {
   private final Versions versions;
   private final ReadOnlyObjectWrapper<Optional<NeedsChoice>> conflict =
       new ReadOnlyObjectWrapper<>(this, "conflict", Optional.empty());
+  private final Arrivals arrivals = new Arrivals();
   private final Reminders reminders;
   private final ReadOnlyObjectWrapper<ReminderState> due =
       new ReadOnlyObjectWrapper<>(this, "due", ReminderState.NONE);
@@ -348,6 +349,16 @@ public final class Session implements AutoCloseable {
               }
 
               @Override
+              public void arrived(List<SyncResult.Arrival> brought) {
+                arrivals.add(brought);
+              }
+
+              @Override
+              public void tellArrivals() {
+                arrivals.tell();
+              }
+
+              @Override
               public void show(Optional<NeedsChoice> choice) {
                 if (!choice.equals(shownConflict)) {
                   shownConflict = choice;
@@ -415,6 +426,23 @@ public final class Session implements AutoCloseable {
   /** Where the synchronisations are. To be read on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<SyncState> syncProperty() {
     return synchronisation.stateProperty();
+  }
+
+  /**
+   * Has someone told what each exchange brought from another machine, whoever asked for it: once
+   * for each, in order, after the files were read again and before the state says that the run is
+   * over. A run that received nothing tells nothing. On the JavaFX Application Thread, both.
+   */
+  public void setOnArrival(Consumer<SyncResult.Arrival> receiver) {
+    arrivals.to(receiver);
+  }
+
+  /**
+   * What exchanges brought and nobody was told, because the window was gone; each is given once. To
+   * be asked when the session is {@link #closed}. From any thread.
+   */
+  public List<SyncResult.Arrival> untoldArrivals() {
+    return arrivals.take();
   }
 
   /**

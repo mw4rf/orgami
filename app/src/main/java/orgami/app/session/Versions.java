@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -55,6 +56,15 @@ final class Versions {
 
     /** Runs something later on the thread of the session; the answer takes it back. */
     Runnable later(Runnable work, Duration delay);
+
+    /**
+     * Keeps what exchanges brought, for {@link #tellArrivals}. On the thread of git, so that a run
+     * that outlives the session has told it too.
+     */
+    void arrived(List<SyncResult.Arrival> arrivals);
+
+    /** Tells the window what was kept: the files are read again. */
+    void tellArrivals();
 
     /** Shows the choice that waits for the user, or that none does. */
     void show(Optional<NeedsChoice> conflict);
@@ -281,6 +291,7 @@ final class Versions {
   // --- The thread of git ------------------------------------------------------
 
   /**
+   * @param shown the step to show at once; empty for what is due, which nobody waits for
    * @param done receives all that git did, after it was shown; nothing if there was an error
    */
   private void run(
@@ -299,7 +310,11 @@ final class Versions {
             shown,
             (SyncListener listener) -> {
               VersionTurn turn = new VersionTurn(ground, clock, changes, listener, copy);
-              return new Turned(turn, work.apply(turn));
+              try {
+                return new Turned(turn, work.apply(turn));
+              } finally {
+                host.arrived(turn.arrivals());
+              }
             },
             end -> {
               Optional<SyncResult> result = end.result().flatMap(turned -> turned.turn().result());
@@ -313,6 +328,8 @@ final class Versions {
                             end.durations(),
                             new SyncRecord.NotStarted(SyncRecord.Reason.DEFECT),
                             kind));
+              } else if (shown.isEmpty() && result.filter(Versions::isIdle).isPresent()) {
+                next = next.lookedAt(time);
               } else if (result.isPresent()) {
                 next =
                     next.after(
@@ -323,6 +340,8 @@ final class Versions {
                             end.result().get().kind()));
               }
               Place place = place();
+              // Before the end of the run, at which the window looks for what is new.
+              host.tellArrivals();
               synchronisation.publish(next.with(standing(place)));
               host.show(known.conflict());
               done.accept(result);
@@ -331,6 +350,11 @@ final class Versions {
     if (!started) {
       throw new IllegalStateException("something runs");
     }
+  }
+
+  /** Whether git did nothing but look, so that a run that was due leaves no line in the log. */
+  private static boolean isIdle(SyncResult result) {
+    return result.outcome() == SyncResult.Outcome.NOTHING_TO_DO && result.lock().isEmpty();
   }
 
   private void learn(Place.Open open, Optional<Turned> turned) {

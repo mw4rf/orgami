@@ -13,6 +13,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import orgami.app.command.CommandId;
 import orgami.app.controls.SyncIndicator;
+import orgami.app.history.ExchangeNews;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.session.Standing;
@@ -36,6 +38,8 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestRepositories;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.SyncLogSheet;
+import orgami.engine.git.GitEnvironment;
+import orgami.engine.git.GitProcess;
 import orgami.engine.sync.ConflictedFile;
 import orgami.engine.sync.FileResolution;
 import orgami.engine.sync.GitSync;
@@ -64,6 +68,8 @@ class VersionsWindowTest {
         new GitSync(
             repositories.starter(),
             new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)));
+    files.history =
+        where -> new GitProcess(repositories.starter(), where, GitEnvironment.inherited());
   }
 
   @AfterEach
@@ -193,6 +199,53 @@ class VersionsWindowTest {
     return NoteWindow.fx(() -> at.session.conflictProperty().get()).orElseThrow();
   }
 
+  private List<String> titles() {
+    return at.banners().stream().map(Banner::title).toList();
+  }
+
+  // --- What another machine brought ---------------------------------------------------
+
+  @Test
+  void whatAnExchangeBroughtIsToldOnceMarkedAndListed() {
+    openQuiet(Messages.Language.ENGLISH);
+    // Both sides go on: there is a merge, and this machine has a note of its own in it.
+    writeB();
+    repositories.pushFromThere("c.org", "* C\n");
+    repositories.pushFromThere("d.org", "* D\n");
+    pass(15);
+    HeadlessFx.waitUntil("news", () -> !at.banners().isEmpty());
+    await(Standing.Kind.UP_TO_DATE);
+    assertEquals(
+        "2",
+        String.valueOf(
+            repositories.git(files.root(), "log", "-1", "--format=%P").split(" ").length));
+    assertEquals(List.of(at.messages.count("changes.received", 2)), titles());
+    Path c = files.root().resolve("c.org");
+    Path d = files.root().resolve("d.org");
+    ExchangeNews news = NoteWindow.fx(() -> at.workbench.changes().news());
+    assertEquals(Set.of(c, d), NoteWindow.fx(() -> news.unopenedProperty().get()));
+
+    Banner.Action show = at.banners().getFirst().actions().getFirst();
+    HeadlessFx.run(show.run());
+    HeadlessFx.waitUntil("page", () -> at.workbench.changes().page().isReady());
+    assertTrue(NoteWindow.fx(() -> at.workbench.changes().page().isSinceExchange()));
+    assertEquals(List.of(c, d), NoteWindow.fx(() -> at.workbench.changes().page().files()));
+    assertEquals(List.of(), at.banners());
+
+    // Exchanges that bring nothing say nothing, whoever asks for them.
+    var last = NoteWindow.fx(news::last);
+    attemptAgain("fetch", Standing.Kind.UP_TO_DATE);
+    at.run(CommandId.SYNC);
+    HeadlessFx.waitUntil(
+        "asked",
+        () ->
+            at.session.syncProperty().get().records().stream()
+                .anyMatch(record -> record.kind() == SyncRecord.Kind.ASKED));
+    await(Standing.Kind.UP_TO_DATE);
+    assertEquals(List.of(), at.banners());
+    assertEquals(last, NoteWindow.fx(news::last));
+  }
+
   // --- The states -----------------------------------------------------------------
 
   @Test
@@ -220,6 +273,29 @@ class VersionsWindowTest {
     assertTrue(line.contains("commit"), line);
     assertFalse(log.contains("b.org"), log);
     Snapshots.save("versions-log", at.scene);
+  }
+
+  @Test
+  void runsThatHadNothingToDoHaveOneLineTogetherAtTheHeadOfTheLog() {
+    openQuiet(Messages.Language.ENGLISH);
+    writeB();
+    pass(5);
+    HeadlessFx.waitUntil("sent", () -> attempts("push") == 1);
+    await(Standing.Kind.UP_TO_DATE);
+    for (int i = 1; i <= 10; i++) {
+      long before = attempts("fetch");
+      pass(15);
+      HeadlessFx.waitUntil("fetch", () -> attempts("fetch") > before);
+      await(Standing.Kind.UP_TO_DATE);
+    }
+    HeadlessFx.run(() -> link().fire());
+    HeadlessFx.awaitLayout(at.scene);
+    String log = log();
+    assertEquals(1, log.lines().filter(line -> line.contains("by itself")).count(), log);
+    assertEquals(
+        1, log.lines().filter(line -> line.equals("Last look: 12:05, nothing new")).count(), log);
+    assertTrue(log.indexOf("Last look") < log.indexOf("by itself"), log);
+    Snapshots.save("versions-log-idle", at.scene);
   }
 
   @Test
@@ -348,7 +424,9 @@ class VersionsWindowTest {
             .collect(Collectors.toMap(ConflictedFile::path, _ -> new FileResolution.TakeTheirs()));
     HeadlessFx.run(() -> at.session.resolveConflict(now.sides(), theirs, _ -> {}));
     await(Standing.Kind.UP_TO_DATE);
-    assertEquals(List.of(), at.banners());
+    // What was chosen is what the other machine wrote.
+    HeadlessFx.waitUntil("news", () -> !at.banners().isEmpty());
+    assertEquals(List.of(at.messages.count("changes.received", 1)), titles());
     assertEquals(Optional.empty(), NoteWindow.fx(() -> at.session.conflictProperty().get()));
     assertFalse(at.isEnabled(CommandId.RESOLVE_CONFLICT));
   }

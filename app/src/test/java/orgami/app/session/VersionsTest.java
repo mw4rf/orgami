@@ -723,6 +723,134 @@ class VersionsTest {
     assertTrue(files.read(file).contains("Theirs"));
   }
 
+  // --- What an exchange brought -----------------------------------------------------
+
+  private List<SyncResult.Arrival> arrivals() {
+    List<SyncResult.Arrival> all = new CopyOnWriteArrayList<>();
+    HeadlessFx.run(() -> session.setOnArrival(all::add));
+    return all;
+  }
+
+  private String parent(String commit) {
+    return repositories.git(files.root(), "rev-parse", commit);
+  }
+
+  @Test
+  void eachExchangeThatBroughtSomethingIsToldOnce() {
+    openQuiet(AUTO);
+    List<SyncResult.Arrival> told = arrivals();
+    String start = head(files.root());
+    repositories.pushFromThere("b.org", "* Theirs\n");
+    pass(15);
+    HeadlessFx.waitUntil("told", () -> told.size() == 1);
+    String first = head(repositories.there);
+    assertEquals(List.of(new SyncResult.Arrival(start, first)), told);
+    awaitKind(Standing.Kind.UP_TO_DATE);
+
+    // Only from here: nothing is received.
+    write("c.org", "* Ours\n");
+    pass(5);
+    HeadlessFx.waitUntil("sent", () -> commits(repositories.remote) == 3);
+    pass(15);
+    settle();
+    session.synchronise();
+    await("asked", state -> state.records().getFirst().kind() == SyncRecord.Kind.ASKED);
+    assertEquals(1, told.size());
+
+    // Both sides go on, and the user asks.
+    repositories.git(repositories.there, "pull", "--quiet", "--ff-only");
+    repositories.pushFromThere("b.org", "* Theirs again\n");
+    write("c.org", "* Ours again\n");
+    session.synchronise();
+    HeadlessFx.waitUntil("told", () -> told.size() == 2);
+    assertEquals(new SyncResult.Arrival(parent("HEAD^1"), parent("HEAD")), told.getLast());
+    assertEquals(
+        "b.org",
+        repositories.git(
+            files.root(), "diff", "--name-only", told.getLast().before(), told.getLast().after()));
+  }
+
+  @Test
+  void aConflictThatEndsByEntriesTellsWhatCame() {
+    openQuiet(AUTO);
+    List<SyncResult.Arrival> told = arrivals();
+    repositories.pushFromThere("a.org", TEXT + "* Theirs\n");
+    files.edit(file, "* TODO Third\n", "* TODO Third\n* Ours\n");
+    files.refresh(session, file);
+    pass(15);
+    HeadlessFx.waitUntil("told", () -> told.size() == 1);
+    assertEquals(List.of(new SyncResult.Arrival(parent("HEAD^1"), parent("HEAD"))), told);
+  }
+
+  @Test
+  void aConflictThatTheUserEndsTellsWhatCame() {
+    NeedsChoice choice = meetConflict();
+    List<SyncResult.Arrival> told = arrivals();
+    SyncResult end = ask(done -> session.resolveConflict(choice.sides(), theirs(choice), done));
+    assertEquals(Optional.empty(), end.failure());
+    assertEquals(List.of(new SyncResult.Arrival(choice.sides().head(), head(files.root()))), told);
+    assertEquals(Optional.of(told.getFirst()), end.arrival());
+  }
+
+  /** The window may come later than the exchange. */
+  @Test
+  void whatCameBeforeAnybodyListensIsToldThen() {
+    openQuiet(AUTO);
+    repositories.pushFromThere("b.org", "* Theirs\n");
+    pass(15);
+    HeadlessFx.waitUntil("received", () -> head(files.root()).equals(head(repositories.there)));
+    awaitKind(Standing.Kind.UP_TO_DATE);
+    assertEquals(1, arrivals().size());
+    assertEquals(List.of(), arrivals());
+    assertEquals(List.of(), session.untoldArrivals());
+  }
+
+  /** The session ends while git moves the files: nobody is told, and the next start has to know. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void whatCameDuringTheQuitIsKept() {
+    openQuiet(AUTO);
+    List<SyncResult.Arrival> told = arrivals();
+    String before = head(files.root());
+    repositories.pushFromThere("b.org", "* Theirs\n");
+    holdAt("post-merge");
+    pass(15);
+    awaitHeld();
+    session.close();
+    letGo();
+    session.closed().toCompletableFuture().join();
+    HeadlessFx.run(() -> {});
+    assertEquals(List.of(), told);
+    assertEquals(
+        List.of(new SyncResult.Arrival(before, head(repositories.there))),
+        session.untoldArrivals());
+    assertEquals(List.of(), session.untoldArrivals());
+  }
+
+  // --- The log ----------------------------------------------------------------------
+
+  @Test
+  void runsThatHadNothingToDoLeaveNoRecord() {
+    openQuiet(AUTO);
+    assertEquals(List.of(), sync().records());
+    for (int i = 0; i < 10; i++) {
+      pass(15);
+      Instant now = clock.instant();
+      await("looked", state -> state.lastLook().equals(Optional.of(now)));
+      assertEquals(List.of(), sync().records());
+    }
+    session.synchronise();
+    SyncState asked = await("asked", state -> !state.records().isEmpty());
+    assertEquals(SyncResult.Outcome.NOTHING_TO_DO, result(asked.records().getFirst()).outcome());
+    assertEquals(Optional.empty(), asked.lastLook(), "the record is later");
+
+    write("b.org", "* B\n");
+    pass(5);
+    await("done", state -> state.records().size() == 2);
+    pass(15);
+    assertEquals(2, await("again", state -> state.lastLook().isPresent()).records().size());
+  }
+
   // --- The end --------------------------------------------------------------------
 
   @Test

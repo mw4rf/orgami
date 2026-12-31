@@ -19,6 +19,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -440,6 +441,66 @@ class ChangesPageTest {
     settle();
     assertFalse(fx(() -> page().lookup(".changes-deleted").isVisible()));
     assertTrue(fx(() -> list().isFocused()));
+  }
+
+  private Button toDeleted() {
+    return (Button) fx(() -> page().lookup(".changes-to-deleted"));
+  }
+
+  /** The lost note is not the last one that was deleted: it is shown because it was asked for. */
+  @Test
+  void aDeletedNoteOpensAmongTheDeletedNotesWhereItIsMadeAgain() throws IOException {
+    VersionsStory.write(folder, "notes/zz.org", "* Short\n");
+    story.commit(folder, VersionsStory.at(4, 7), "made");
+    Files.delete(folder.resolve("notes/zz.org"));
+    story.commit(folder, VersionsStory.at(4, 8), "gone");
+    open(1000, WindowState.DEFAULT);
+    show(new ChangesPeriod.Yesterday());
+    choose(folder.resolve("notes/lost.org"));
+    HeadlessFx.waitUntil("text", () -> page().lookup(".changes-deleted").isVisible());
+    settle();
+    assertTrue(fx(() -> toDeleted().isVisible()));
+    HeadlessFx.run(toDeleted()::fire);
+    HeadlessFx.waitUntil(
+        "sheet",
+        () -> {
+          Node restore = scene.lookup(".deleted-notes .primary-button");
+          return restore != null && !restore.isDisabled();
+        });
+    ListView<?> notes = (ListView<?>) fx(() -> scene.lookup(".deleted-notes .backup-list"));
+    assertEquals(
+        List.of(2, 1),
+        fx(() -> List.of(notes.getItems().size(), notes.getSelectionModel().getSelectedIndex())));
+    HeadlessFx.run(() -> ((Button) scene.lookup(".deleted-notes .primary-button")).fire());
+    HeadlessFx.waitUntil("closed", () -> scene.lookup(".deleted-notes") == null);
+    assertEquals(VersionsStory.LOST, Files.readString(folder.resolve("notes/lost.org")));
+
+    // It is there again: nothing is offered for the day on which it was deleted.
+    HeadlessFx.waitUntil(
+        "read",
+        () ->
+            session
+                .stateProperty()
+                .get()
+                .content()
+                .files()
+                .containsKey(folder.resolve("notes/lost.org")));
+    show(new ChangesPeriod.Yesterday());
+    choose(folder.resolve("notes/lost.org"));
+    HeadlessFx.waitUntil("text", () -> page().lookup(".changes-deleted").isVisible());
+    settle();
+    assertFalse(fx(() -> toDeleted().isVisible()));
+  }
+
+  @Test
+  void aDeletionThatIsInNoCommitIsNotAmongTheDeletedNotes() throws IOException {
+    Files.delete(folder.resolve("notes/garden.org"));
+    open(1000, WindowState.DEFAULT);
+    show(new ChangesPeriod.Today());
+    choose(folder.resolve("notes/garden.org"));
+    HeadlessFx.waitUntil("text", () -> page().lookup(".changes-deleted").isVisible());
+    settle();
+    assertFalse(fx(() -> toDeleted().isVisible()));
   }
 
   // --- What another machine brought ----------------------------------------------

@@ -270,6 +270,30 @@ public record WindowState(
         Received.NONE);
   }
 
+  /** Returns this with something else brought by other machines. */
+  WindowState with(Received received) {
+    return new WindowState(
+        width,
+        height,
+        position,
+        fullScreen,
+        panes,
+        sidebarGroups,
+        shown,
+        captured,
+        closedEntries,
+        systemEvents,
+        sidebarOrders,
+        entriesColumn,
+        tags,
+        strip,
+        columns,
+        calendar,
+        refiled,
+        journal,
+        received);
+  }
+
   /** The top left corner of the window, on the whole of the screens. */
   public record Position(double x, double y) {}
 

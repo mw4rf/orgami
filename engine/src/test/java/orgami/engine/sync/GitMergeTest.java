@@ -89,6 +89,7 @@ class GitMergeTest {
     assertEquals(1, result.otherChangedFiles());
     assertEquals(mine + " " + theirs, repositories.git(here, "log", "-1", "--format=%P"));
     assertEquals("Merge origin/main", repositories.git(here, "log", "-1", "--format=%B"));
+    assertEquals(Optional.of(new SyncResult.Arrival(mine, head(here))), result.arrival());
     assertEquals("", repositories.git(here, "status", "--porcelain"));
     assertEquals(Set.of("index"), indexes());
     repositories.git(there, "pull", "--quiet", "--ff-only");
@@ -108,6 +109,33 @@ class GitMergeTest {
         BASE.replace("fifth", "fifth, theirs").replace("first", "first, mine"),
         Repositories.read(here, "agenda.org"));
     assertEquals("1", repositories.git(here, "rev-list", "--count", "--merges", "HEAD"));
+  }
+
+  /** What differs between the two commits is what the other machine has changed, and no more. */
+  @Test
+  void theArrivalHasNothingOfWhatThisMachineCommits() throws IOException {
+    String before = head(here);
+    repositories.pushFromThere("theirs.org", "* Theirs\n");
+    Repositories.write(here, "mine.org", "* Mine\n");
+
+    SyncResult.Arrival arrival = sync().arrival().orElseThrow();
+
+    assertEquals(before, repositories.git(here, "rev-parse", arrival.before() + "^"));
+    assertEquals(head(here), arrival.after());
+    assertEquals(
+        "theirs.org",
+        repositories.git(here, "diff", "--name-only", arrival.before(), arrival.after()));
+
+    assertEquals(Optional.empty(), sync().arrival(), "nothing was received");
+    Repositories.write(here, "mine.org", "* Mine again\n");
+    assertEquals(Optional.empty(), sync().arrival(), "it was only sent");
+
+    before = head(here);
+    repositories.git(there, "pull", "--quiet", "--ff-only");
+    repositories.pushFromThere("theirs.org", "* Theirs again\n");
+    assertEquals(
+        Optional.of(new SyncResult.Arrival(before, head(there))),
+        git().receive(request(here), SyncListener.NONE).arrival());
   }
 
   @Test
@@ -136,6 +164,7 @@ class GitMergeTest {
     assertEquals(SyncResult.Outcome.SYNCHRONISED, result.outcome(), result::toString);
     assertEquals(List.of(fresh.resolve("agenda.org")), result.changedFiles());
     assertEquals(head(there), head(fresh));
+    assertEquals(Optional.empty(), result.arrival(), "there was no commit before");
   }
 
   // A conflict
@@ -152,6 +181,7 @@ class GitMergeTest {
     assertFailure(result, SyncStep.REHEARSE, SyncFailure.NEEDS_CHOICE);
     assertEquals(before, snapshot());
     assertEquals(remote, head(repositories.remote));
+    assertEquals(Optional.empty(), result.arrival());
     assertEquals(List.of(), result.changedFiles());
     assertEquals(List.of(here.resolve("agenda.org")), result.conflictedFiles());
     NeedsChoice choice = result.needsChoice().orElseThrow();
@@ -183,6 +213,7 @@ class GitMergeTest {
     assertEquals(List.of(here.resolve("agenda.org")), result.changedFiles());
     assertEquals(BOTH, Repositories.read(here, "agenda.org"));
     assertEquals(mine + " " + theirs, repositories.git(here, "log", "-1", "--format=%P"));
+    assertEquals(Optional.of(new SyncResult.Arrival(mine, head(here))), result.arrival());
     assertEquals("1", repositories.git(here, "rev-list", "--count", "--merges", "HEAD"));
     assertEquals("", repositories.git(here, "status", "--porcelain"));
     assertEquals(Set.of("index"), indexes());
@@ -826,6 +857,7 @@ class GitMergeTest {
   /** A hook that has no end, for example, comes after the files are in place. */
   @Test
   void aMergeThatWasMadeIsToldAlsoWhenWhatFollowsFails() throws IOException {
+    String before = head(here);
     repositories.pushFromThere("theirs.org", "* Theirs\n");
     repositories.hook(here.resolve(".git"), "post-merge", "sleep 60");
     GitSync sync =
@@ -835,6 +867,7 @@ class GitMergeTest {
     SyncResult result = sync.receive(request(here), SyncListener.NONE);
 
     assertFailure(result, SyncStep.MERGE, SyncFailure.TIMEOUT);
+    assertEquals(Optional.of(new SyncResult.Arrival(before, head(there))), result.arrival());
     assertEquals(List.of(here.resolve("theirs.org")), result.changedFiles());
     assertEquals(head(there), head(here));
     assertEquals(Set.of("index"), indexes());

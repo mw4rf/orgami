@@ -68,7 +68,7 @@ public record Received(Optional<Range> last, List<Range> unopened) {
   }
 
   /** Returns this after one more exchange. */
-  Received with(Range range) {
+  public Received with(Range range) {
     List<Range> all = new ArrayList<>(unopened);
     all.remove(range);
     all.add(range);

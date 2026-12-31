@@ -116,6 +116,11 @@ public final class SyncTexts {
     return time.toLocalDate().equals(today) ? words.time(time) : words.when(time);
   }
 
+  /** Returns when git looked last and found nothing to do. */
+  public String look(Instant at, LocalDate today, ZoneId zone) {
+    return messages.text("sync.log.last-look", when(at, today, zone));
+  }
+
   /** Returns the line of the log for one that ran by itself: when, and what each step did. */
   public String line(SyncRecord record, LocalDate today, ZoneId zone) {
     String what =

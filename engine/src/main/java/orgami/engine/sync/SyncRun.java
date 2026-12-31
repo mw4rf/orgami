@@ -54,6 +54,7 @@ final class SyncRun {
   private List<Path> conflictedFiles = List.of();
   private List<Path> blockingFiles = List.of();
   private Optional<NeedsChoice> needsChoice = Optional.empty();
+  private Optional<SyncResult.Arrival> arrival = Optional.empty();
   private int leftAlone;
 
   SyncRun(
@@ -201,7 +202,8 @@ final class SyncRun {
         leftAlone,
         process.removal(),
         inPart,
-        needsChoice);
+        needsChoice,
+        arrival);
   }
 
   private void begin(SyncStep next) {
@@ -467,7 +469,7 @@ final class SyncRun {
       }
       TreeStatus before = status();
       merging.announce(tree);
-      return withoutInterruption(() -> fastForward(target, changes, before));
+      return withoutInterruption(() -> fastForward(at, target, changes, before));
     });
   }
 
@@ -479,7 +481,14 @@ final class SyncRun {
     }
   }
 
-  private boolean fastForward(String commit, Set<String> changes, TreeStatus before)
+  /** Takes note that the branch has moved; a run that receives twice has brought both at once. */
+  private void arrived(Merging.Position from, String commit) {
+    Optional<String> before = arrival.map(SyncResult.Arrival::before).or(from::head);
+    arrival = before.map(first -> new SyncResult.Arrival(first, commit));
+  }
+
+  private boolean fastForward(
+      Merging.Position at, String commit, Set<String> changes, TreeStatus before)
       throws GitFailure {
     GitFailure failure;
     try {
@@ -489,6 +498,7 @@ final class SyncRun {
           throw new GitFailure(SyncFailure.UNREADABLE_ANSWER);
         }
         merging.forget();
+        arrived(at, commit);
         changed.addAll(changes);
         end(changes.size());
         return true;
@@ -507,6 +517,7 @@ final class SyncRun {
       if (after.commit().equals(Optional.of(commit))) {
         // It is done, and what comes after it has failed: a hook, for example.
         merging.forget();
+        arrived(at, commit);
       } else if (after.entries().equals(before.entries())) {
         // Git looks at every file before it changes one.
         touched.clear();

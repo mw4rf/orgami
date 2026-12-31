@@ -2,9 +2,10 @@ package orgami.app.history;
 
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
 import orgami.engine.history.VersionId;
 
-/** Where a version that the search found is opened. No {@code toString} shows a name or a text. */
+/** Where a version that was looked for is opened. No {@code toString} shows a name or a text. */
 public sealed interface PastTarget {
   /**
    * Among the versions of a note that is there, for {@link PastView#open}.
@@ -28,13 +29,26 @@ public sealed interface PastTarget {
 
   /** The note is no longer there: {@link DeletedNotesSheet} shows it. */
   final class Gone implements PastTarget {
-    private final FolderPast.Hit hit;
+    private final Path file;
+    private final Optional<FolderPast.Hit> hit;
 
     Gone(FolderPast.Hit hit) {
-      this.hit = Objects.requireNonNull(hit);
+      this.file = hit.found().file();
+      this.hit = Optional.of(hit);
     }
 
-    FolderPast.Hit hit() {
+    /** One that no search has found, to be shown as it last was. */
+    public Gone(Path file) {
+      this.file = Objects.requireNonNull(file);
+      this.hit = Optional.empty();
+    }
+
+    Path file() {
+      return file;
+    }
+
+    /** The version that was found; empty for the last one. */
+    Optional<FolderPast.Hit> hit() {
       return hit;
     }
   }

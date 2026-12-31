@@ -23,8 +23,8 @@ import orgami.engine.sync.SyncResult;
 
 /**
  * The log of the last synchronisations: for each its steps, what git says of a failure, and what
- * the user can do. One that ran by itself has one line, with more only if it failed. It has names
- * of files, never what is in them.
+ * the user can do. One that ran by itself has one line, with more only if it failed; those that had
+ * nothing to do have one line together, at the head. It has names of files, never what is in them.
  */
 public final class SyncLogSheet extends VBox {
   /** Of files in conflict; `git status` has the others. */
@@ -34,6 +34,7 @@ public final class SyncLogSheet extends VBox {
   private final SyncTexts texts;
   private final Button close;
   private final Label running = label("", "sheet-question");
+  private final Label look = label("", "sync-detail");
   private final VBox records = new VBox();
 
   /**
@@ -55,7 +56,8 @@ public final class SyncLogSheet extends VBox {
     FlowPane actions = new FlowPane(close);
     actions.getStyleClass().add("sheet-actions");
     getChildren()
-        .addAll(label(messages.text("sync.log.title"), "sheet-title"), running, scroll, actions);
+        .addAll(
+            label(messages.text("sync.log.title"), "sheet-title"), running, look, scroll, actions);
     addEventFilter(
         KeyEvent.KEY_PRESSED,
         event -> {
@@ -72,6 +74,9 @@ public final class SyncLogSheet extends VBox {
     running.setText(busy ? texts.status(state, today, zone) : "");
     running.setVisible(busy);
     running.setManaged(busy);
+    look.setText(state.lastLook().map(at -> texts.look(at, today, zone)).orElse(""));
+    look.setVisible(state.lastLook().isPresent());
+    look.setManaged(state.lastLook().isPresent());
     records
         .getChildren()
         .setAll(state.records().stream().map(record -> node(record, today, zone)).toList());
