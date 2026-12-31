@@ -436,6 +436,7 @@ links_here = false
 sections = "startup"
 facts = ["state", "dates"]
 keep_line_breaks = true
+text_width = 45
 
 [ui.journal]
 parts = ["to-do", "schedule"]
@@ -463,6 +464,13 @@ fade_done_headlines = false
 level_colors = false
 search_case = "exact"
 kills_to_clipboard = false
+text_width = 80
+highlight_current_line = true
+line_numbers = "relative"
+auto_pair = true
+hide_leading_stars = true
+enter_on_empty_item = "end-list"
+autosave_seconds = 30
 
 [diagnostics]
 not_keywords = ["GARDEN", "ÉTÉ"]
