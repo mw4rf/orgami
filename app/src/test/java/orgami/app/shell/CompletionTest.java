@@ -4,7 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -18,16 +21,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.editor.EditorControl;
 import orgami.app.editor.keys.KeyMode;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.model.DateWords;
 import orgami.app.note.CompletionSource.Suggestion;
 import orgami.app.note.LinkSheet;
 import orgami.app.note.Passage;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.write.SelectedEntry;
 import orgami.engine.preferences.EditorPreferences.Keymap;
 
 /** The list under a link that is typed, in the text as it is in the file. */
@@ -80,9 +87,13 @@ class CompletionTest {
 
   /** Opens a whole file in the editor; the last bar is the place of the caret. */
   private void open(String marked, String settings) {
+    open(marked, settings, Language.ENGLISH);
+  }
+
+  private void open(String marked, String settings, Language language) {
     int caret = marked.lastIndexOf('|');
     String text = marked.substring(0, caret) + marked.substring(caret + 1);
-    note = new NoteWindow(files, text, settings + NOTES);
+    note = new NoteWindow(files, text.getBytes(StandardCharsets.UTF_8), settings + NOTES, language);
     HeadlessFx.run(() -> {
       note.workbench.links().setIdentifiers(() -> NEW);
       note.workbench.edit(Passage.wholeFile(state().content().outline(note.file).orElseThrow()));
@@ -221,13 +232,113 @@ class CompletionTest {
     note.assertFile("* Two\n" + drawer + "Here.\n* One\nSee .\n");
   }
 
+  private static final String WITH_ID = "[ids]\nlink_with_id = true\n";
+  private static final String DRAWER = ":PROPERTIES:\n:ID:       " + NEW + "\n:END:\n";
+
   @Test
-  void whatIsTypedStaysIfThereCanBeNoLink() {
-    open("* Two\nHere.\n* One\nSee |.\n", "[ids]\nlink_with_id = true\n");
+  void aHeadingOfTheSameFileGetsItsIdentifierOnceTheRestIsSaved() {
+    open("* Two\nHere.\n* One\nSee |", WITH_ID);
+    String before = note.text();
     note.typeKeys("more [[*two");
     awaitLabels("Two");
     enter();
-    // As the command does over a text that is not saved.
+    String link = "[[id:" + NEW + "][Two]]";
+    HeadlessFx.waitUntil("link", () -> note.text().contains(link));
+    // The save has added the last line break; the link itself is not saved yet.
+    assertEquals("* Two\n" + DRAWER + "Here.\n* One\nSee more " + link + "\n", note.text());
+    note.assertFile("* Two\n" + DRAWER + "Here.\n* One\nSee more \n");
+    assertEquals(List.of(), note.banners());
+    assertFalse(isOpen());
+    HeadlessFx.run(note.editor()::undo);
+    assertEquals("* Two\n" + DRAWER + "Here.\n* One\nSee more \n", note.text());
+    for (int i = 0; i < 40 && !note.text().equals(before); i++) {
+      HeadlessFx.run(note.editor()::undo);
+    }
+    assertEquals(before, note.text());
+  }
+
+  /** The heading itself is another one than in the file until it is saved. */
+  @Test
+  void aHeadingThatHasChangedGetsItsIdentifierToo() {
+    open("* Two\nHere|.\n* One\nSee .\n", WITH_ID);
+    note.typeKeys(" now");
+    HeadlessFx.run(() -> note.editor().moveTo(note.editor().text().indexOf("See ") + 4));
+    note.typeKeys("[[*two");
+    awaitLabels("Two");
+    enter();
+    awaitText("* Two\n" + DRAWER + "Here now.\n* One\nSee [[id:" + NEW + "][Two]].\n");
+    note.assertFile("* Two\n" + DRAWER + "Here now.\n* One\nSee .\n");
+  }
+
+  /** Which of the two it was cannot be known: no link is better than one to the other heading. */
+  @Test
+  void aHeadingThatHasChangedAndHasANamesakeGetsNoLink() {
+    open("* Two\nHere|.\n* Two\nThere.\n* One\nSee .\n", WITH_ID);
+    note.typeKeys(" now");
+    HeadlessFx.run(() -> note.editor().moveTo(note.editor().text().indexOf("See ") + 4));
+    note.typeKeys("[[*two");
+    awaitLabels("Two", "Two");
+    enter();
+    HeadlessFx.waitUntil(
+        "told",
+        () ->
+            note.control().lookup(".editor-prompt") instanceof javafx.scene.control.Label label
+                && note.messages.text("editor.link.gone").equals(label.getText()));
+    String saved = "* Two\nHere now.\n* Two\nThere.\n* One\nSee ";
+    assertEquals(saved + "[[*two.\n", note.text());
+    note.assertFile(saved + ".\n");
+  }
+
+  @Test
+  void whatIsTypedStaysIfTheRestCannotBeSaved() throws IOException {
+    open("* Two\nHere.\n* One\nSee |.\n", WITH_ID);
+    note.typeKeys("more [[*two");
+    awaitLabels("Two");
+    // The folder takes no new file, so nothing can be written there.
+    assertTrue(files.root().toFile().setWritable(false));
+    try {
+      enter();
+      HeadlessFx.waitUntil("told", () -> !note.banners().isEmpty());
+      awaitText("* Two\nHere.\n* One\nSee more [[*two.\n");
+      settle();
+      assertFalse(isOpen());
+    } finally {
+      assertTrue(files.root().toFile().setWritable(true));
+    }
+    note.assertFile("* Two\nHere.\n* One\nSee .\n");
+  }
+
+  /** The text of one entry must not have a heading of its level: this is said beside it. */
+  @Test
+  void whatIsWrongInTheRestIsSaidAsForASave() {
+    String text = "* Two\nHere.\n* One\nSee this.\n";
+    open(text + "|", WITH_ID);
+    HeadlessFx.run(() -> {
+      var one = state().content().outline(note.file).orElseThrow().entries().get(1);
+      note.workbench.edit(Passage.section(new SelectedEntry(one)));
+    });
+    HeadlessFx.awaitLayout(note.scene);
+    HeadlessFx.run(() -> {
+      note.editor().requestFocus();
+      note.editor().moveTo(0);
+      note.control().type("* New\n");
+    });
+    note.typeKeys("[[*two");
+    awaitLabels("Two");
+    enter();
+    note.awaitSaid("note-editor.refused.title", "1");
+    HeadlessFx.waitUntil("typed", () -> note.text().equals("* New\n[[*twoSee this.\n"));
+    settle();
+    assertTrue(note.says(note.messages.text("note-editor.refused.title", "1")));
+    note.assertFile(text);
+  }
+
+  @Test
+  void aRehearsalOnlySaysThatTheTextIsToBeSavedFirst() {
+    open("* Two\nHere.\n* One\nSee |.\n", WITH_ID + "[safety]\ndry_run = true\n");
+    note.typeKeys("more [[*two");
+    awaitLabels("Two");
+    enter();
     HeadlessFx.waitUntil(
         "told",
         () ->
@@ -237,6 +348,98 @@ class CompletionTest {
     assertTrue(note.text().contains("See more [[*two"));
     assertFalse(isOpen());
     note.assertFile("* Two\nHere.\n* One\nSee .\n");
+  }
+
+  // --- Days ------------------------------------------------------------------
+
+  private static final String PLAIN = "[ids]\nlink_with_id = false\n";
+
+  /** Today is Wednesday 2 December 2026. */
+  @ParameterizedTest
+  @CsvSource({
+    "ENGLISH, today, 2026-12-02",
+    "ENGLISH, Tomorrow, 2026-12-03",
+    "ENGLISH, yesterday, 2026-12-01",
+    "ENGLISH, monday, 2026-12-07",
+    "ENGLISH, wednesday, 2026-12-09",
+    "ENGLISH, 2027-02-03, 2027-02-03",
+    "FRENCH, aujourd'hui, 2026-12-02",
+    "FRENCH, demain, 2026-12-03",
+    "FRENCH, hier, 2026-12-01",
+    "FRENCH, lundi, 2026-12-07",
+    "FRENCH, dimanche, 2026-12-06",
+    "FRENCH, today, 2026-12-02",
+    "FRENCH, 3.2.2027, 2027-02-03"
+  })
+  void aWordFindsItsDayBeforeTheNotes(Language language, String typed, LocalDate day) {
+    files.today = LocalDate.of(2026, 12, 2);
+    files.write("notes/word.org", "#+title: About " + typed + "\n");
+    open("See |.\n", PLAIN, language);
+    String date = new DateWords(note.messages, files.today).full(day);
+    // The apostrophe has no pair here.
+    note.typeKeys("[[" + typed);
+    awaitLabels(date, "About " + typed);
+    assertEquals("Journal", NoteWindow.fx(() -> list().getItems().getFirst().detail()));
+    enter();
+    HeadlessFx.waitUntil("link", () -> note.text().contains("]["));
+    assertEquals("See [[file:journal/" + day + ".org][" + date + "]].\n", note.text());
+    HeadlessFx.run(note.editor()::undo);
+    assertTrue(note.text().contains("[[" + typed), note.text());
+  }
+
+  @Test
+  void aWordThatIsBegunGivesTheNotesFirstAndTwoDaysAtMost() {
+    files.today = LocalDate.of(2026, 12, 2);
+    files.write("notes/toast.org", "#+title: Toast\n");
+    files.write("notes/thumb.org", "#+title: Thumb\n");
+    open("|\n", PLAIN);
+    DateWords words = new DateWords(note.messages, files.today);
+    note.typeKeys("[[t");
+    HeadlessFx.waitUntil("notes", () -> labels().contains("Toast"));
+    assertFalse(labels().contains(words.full(files.today)));
+    note.typeKeys("o");
+    awaitLabels("Toast", words.full(files.today), words.full(files.today.plusDays(1)));
+    note.typeKeys("m");
+    awaitLabels(words.full(files.today.plusDays(1)));
+  }
+
+  /** What {@code LinkWriter.toDay} says for each state of the notes of the days. */
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aDayWithANoteIsALinkToThisNote(boolean byId) {
+    files.today = LocalDate.of(2026, 12, 2);
+    Path day = files.write("journal/2026-12-03.org", "#+title: Frost\nCold.\n");
+    open("See |.\n", byId ? WITH_ID : PLAIN);
+    note.typeKeys("[[tomorrow");
+    awaitLabels("Thursday 3 December 2026");
+    enter();
+    awaitText(
+        byId
+            ? "See [[id:" + NEW + "][Frost]].\n"
+            : "See [[file:journal/2026-12-03.org][Frost]].\n");
+    assertEquals(byId, files.read(day).contains(NEW.toString()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[notes.daily]\nmode = \"datetree\"\ndatetree_file = \"tree.org\"\n",
+        "[notes.daily]\nmode = \"off\"\n"
+      })
+  void aDayWithoutAFileOfItsOwnIsADate(String daily) {
+    files.today = LocalDate.of(2026, 12, 2);
+    open("See |.\n", PLAIN + daily);
+    String before = note.text();
+    note.typeKeys("[[tomorrow");
+    awaitLabels("Thursday 3 December 2026");
+    enter();
+    awaitText("See [2026-12-03 Thu].\n");
+    HeadlessFx.run(note.editor()::undo);
+    assertEquals("See [[tomorrow.\n", note.text());
+    for (int i = 0; i < 20 && !note.text().equals(before); i++) {
+      HeadlessFx.run(note.editor()::undo);
+    }
+    assertEquals(before, note.text());
   }
 
   @ParameterizedTest
@@ -457,24 +660,103 @@ class CompletionTest {
     assertTrue(note.text().contains("* WAIT Call.\n"), note.text());
   }
 
+  /**
+   * The bytes are those of {@code org-toggle-item} in Org 9.8.7, asked in batch:
+   *
+   * <pre>
+   * "x" -> "- x"          "  x" -> "  - x"            "" -> ""
+   * "- x" -> "x"          "- [ ] x" -> "[ ] x"        "1. x" -> "x"
+   * "-   x" -> "x"        "  - [ ] x" -> "  [ ] x"    "- " -> ""
+   * "+ a\nx" -> "+ a\n- x"        "1. a\nx" -> "1. a\n- x"
+   * "- a\n  x" -> "- a\n  - x"    "- x\n  more" -> "x\n  more"
+   * "1. a\n2. x\n3. b" -> "1. a\nx\n3. b"
+   * </pre>
+   *
+   * <p>The last three cases are orgami's own: Emacs makes items of these lines too.
+   */
   @ParameterizedTest
   @ValueSource(
       strings = {
         "Buy mi|lk\n>- Buy mi|lk\n",
-        "|\n>- |\n",
-        "- Buy mi|lk\n>Buy mi|lk\n",
         "  Buy mi|lk\n>  - Buy mi|lk\n",
-        "+ Eggs\nBuy mi|lk\n>+ Eggs\n+ Buy mi|lk\n",
-        "2. Eggs\n|\n>2. Eggs\n3. |\n",
+        "|\n>|\n",
+        "- Buy mi|lk\n>Buy mi|lk\n",
+        "- [ ] Buy mi|lk\n>[ ] Buy mi|lk\n",
+        "1. Buy mi|lk\n>Buy mi|lk\n",
+        "-   Buy mi|lk\n>Buy mi|lk\n",
+        "  - [ ] Buy mi|lk\n>  [ ] Buy mi|lk\n",
+        "- |\n>|\n",
+        "+ Eggs\nBuy mi|lk\n>+ Eggs\n- Buy mi|lk\n",
+        "1. Eggs\nBuy mi|lk\n>1. Eggs\n- Buy mi|lk\n",
+        "- Eggs\n  si|x\n>- Eggs\n  - si|x\n",
+        "- Eg|gs\n  six\n>Eg|gs\n  six\n",
+        "1. a\n2. x|\n3. b\n>1. a\nx|\n3. b\n",
         "* Buy mi|lk\n>* Buy mi|lk\n",
+        "| a|\n>| a|\n",
         "#+begin_src sh\nl|s\n#+end_src\n>#+begin_src sh\nl|s\n#+end_src\n"
       })
   void aLineBecomesAnItemAndAnItemALine(String both) {
+    becomes(CommandId.TOGGLE_ITEM, both);
+  }
+
+  /** The text and its caret before and after. */
+  private void becomes(CommandId command, String both) {
     String wanted = both.substring(both.indexOf('>') + 1);
     open(both.substring(0, both.indexOf('>')), "");
-    note.run(CommandId.TOGGLE_ITEM);
-    assertEquals(wanted.replace("|", ""), note.text());
-    assertEquals(wanted.indexOf('|'), NoteWindow.fx(() -> note.editor().caretInFile()));
+    String before = note.text();
+    note.run(command);
+    int caret = wanted.lastIndexOf('|');
+    assertEquals(wanted.substring(0, caret) + wanted.substring(caret + 1), note.text());
+    assertEquals(caret, NoteWindow.fx(() -> note.editor().caretInFile()));
+    if (!note.text().equals(before)) {
+      HeadlessFx.run(note.editor()::undo);
+      assertEquals(before, note.text());
+    }
+  }
+
+  /**
+   * The bytes are those of Org 9.8.7, asked in batch. Of text, {@code org-toggle-item} and then
+   * {@code C-u org-toggle-checkbox}; of an item without a box, the second one only; of one with a
+   * box, {@code org-toggle-checkbox}:
+   *
+   * <pre>
+   * "x" -> "- [ ] x"      "  x" -> "  - [ ] x"        "+ a\nx" -> "+ a\n- [ ] x"
+   * "- x" -> "- [ ] x"    "-   x" -> "- [ ] x"        "1. x" -> "1. [ ] x"
+   * "- " -> "- [ ] "      "- a :: b" -> "- [ ] a :: b"
+   * "- [ ] x" -> "- [X] x"                            "- [X] x" -> "- [ ] x"
+   * "- p [1/1]\n  - [X] a\n  - b" -> "- p [1/2]\n  - [X] a\n  - [ ] b"
+   * "- [X] p\n  - [X] a\n  b" -> "- [-] p\n  - [X] a\n  - [ ] b"
+   * </pre>
+   *
+   * <p>The caret goes after the box. In Emacs a blank line stays blank; here it becomes an item to
+   * write. A heading stays, where Emacs makes an item of it.
+   */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "Buy mi|lk\n>- [ ] Buy mi|lk\n",
+        "|Buy milk\n>- [ ] |Buy milk\n",
+        "  Buy mi|lk\n>  - [ ] Buy mi|lk\n",
+        "+ Eggs\nBuy mi|lk\n>+ Eggs\n- [ ] Buy mi|lk\n",
+        "- Buy mi|lk\n>- [ ] Buy mi|lk\n",
+        "|- Buy milk\n>- [ ] |Buy milk\n",
+        "-   Buy mi|lk\n>- [ ] Buy mi|lk\n",
+        "1. Buy mi|lk\n>1. [ ] Buy mi|lk\n",
+        "- |\n>- [ ] |\n",
+        "- a :: b|\n>- [ ] a :: b|\n",
+        "- [ ] Buy mi|lk\n>- [X] Buy mi|lk\n",
+        "- [X] Buy mi|lk\n>- [ ] Buy mi|lk\n",
+        "- p [1/1]\n  - [X] a\n  - b|\n>- p [1/2]\n  - [X] a\n  - [ ] b|\n",
+        "- [X] p\n  - [X] a\n  b|\n>- [-] p\n  - [X] a\n  - [ ] b|\n",
+        "|\n>- [ ] |\n",
+        "Words.\n\n|>Words.\n\n- [ ] |",
+        "* Buy mi|lk\n>* Buy mi|lk\n",
+        "* Buy mi|lk\n- [ ] One\n>* Buy mi|lk\n- [ ] One\n",
+        "| a|\n>| a|\n",
+        "#+begin_src sh\nl|s\n#+end_src\n>#+begin_src sh\nl|s\n#+end_src\n"
+      })
+  void aLineGetsABoxOrItsBoxIsChecked(String both) {
+    becomes(CommandId.MAKE_CHECKBOX, both);
   }
 
   @Test

@@ -90,6 +90,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Command | Shortcut | Name in `[shortcuts]` |
 |---|---|---|
 | Turn into List Item or Text | none | `toggle-item` |
+| Make a Box | none | `make-checkbox` |
 | Check or Uncheck Item | `Cmd-Shift-U` | `toggle-checkbox` |
 | Turn into Heading or Text | `Cmd-Shift-H` | `toggle-heading` |
 | Turn into Task | none | `make-task` |

@@ -93,6 +93,7 @@ final class MenuBars {
             "menu.format",
             List.of(
                 CommandId.TOGGLE_ITEM,
+                CommandId.MAKE_CHECKBOX,
                 CommandId.TOGGLE_CHECKBOX,
                 CommandId.TOGGLE_HEADING,
                 CommandId.MAKE_TASK,

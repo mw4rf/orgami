@@ -73,6 +73,7 @@ public enum CommandId {
   CYCLE_STATE("Cmd-Shift-K"),
   MAKE_TASK(""),
   TOGGLE_ITEM(""),
+  MAKE_CHECKBOX(""),
   INSERT_TIMESTAMP("Cmd-;"),
   INSERT_TIME(""),
   INSERT_DRAWER(""),

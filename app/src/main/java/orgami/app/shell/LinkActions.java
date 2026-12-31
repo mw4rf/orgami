@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import orgami.app.editor.org.LinkText;
 import orgami.app.i18n.Messages;
@@ -24,6 +25,7 @@ import orgami.app.links.LinkedFiles;
 import orgami.app.links.PlaceNames;
 import orgami.app.links.WebAddress;
 import orgami.app.links.WorkspaceLinks;
+import orgami.app.model.DateWords;
 import orgami.app.model.FileNames;
 import orgami.app.note.LinkCommands;
 import orgami.app.note.LinkSheet;
@@ -38,6 +40,7 @@ import orgami.app.write.Concern;
 import orgami.app.write.Outcome;
 import orgami.app.write.SelectedEntry;
 import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
 import orgami.engine.index.NewIdentifiers;
 import orgami.engine.links.LinkCompletion;
 import orgami.engine.links.LinkCompletion.Candidate;
@@ -581,15 +584,73 @@ final class LinkActions implements LinkCommands {
       return;
     }
     String text = shown.isBlank() ? PlaceNames.name(file, entry, content) : shown;
+    write(
+        passage,
+        unsaved,
+        content,
+        resolver -> written(resolver, now.preferences(), passage.path(), file, entry, text),
+        place,
+        saved -> write(saved, unsaved, file, entry.map(this::afterSave), shown, place));
+  }
+
+  /**
+   * Finds an entry of the text that was saved. Its own text may be what has changed: it is then the
+   * only one of its name, before and after, or it is not found.
+   */
+  private EntryInfo afterSave(EntryInfo entry) {
+    WorkspaceContent content = state().content();
+    if (CaptureForm.follow(new SelectedEntry(entry), content).isPresent()) {
+      return entry;
+    }
+    List<EntryInfo> now =
+        content
+            .outline(entry.file().path())
+            .map(outline -> namesakes(entry, outline.entries()))
+            .orElseGet(List::of);
+    return now.size() == 1 && namesakes(entry, FileOutline.of(entry.file()).entries()).size() == 1
+        ? now.getFirst()
+        : entry;
+  }
+
+  private static List<EntryInfo> namesakes(EntryInfo entry, List<EntryInfo> all) {
+    return all.stream()
+        .filter(one ->
+            one.title().equals(entry.title()) && one.outlinePath().equals(entry.outlinePath()))
+        .toList();
+  }
+
+  /** Writes a link to a day as {@link LinkWriter#toDay} does, with the date in words. */
+  void write(Passage passage, BooleanSupplier unsaved, LocalDate day, Place place) {
+    SessionState now = state();
+    String date = new DateWords(messages, now.today()).full(day);
+    write(
+        passage,
+        unsaved,
+        now.content(),
+        resolver -> writer(resolver, now.preferences()).toDay(passage.path(), day, "", date),
+        place,
+        saved -> write(saved, unsaved, day, place));
+  }
+
+  /**
+   * @param again does all of it once more, with what is open as it was saved
+   */
+  private void write(
+      Passage passage,
+      BooleanSupplier unsaved,
+      WorkspaceContent content,
+      Function<LinkResolver, Written> work,
+      Place place,
+      Consumer<Passage> again) {
     links.ask(
         writing,
         content,
-        resolver -> written(resolver, now.preferences(), passage.path(), file, entry, text),
+        work,
         link -> {
           switch (link) {
             case Written.Ready(String ready) -> insert(ready, place);
             case Written.Impossible _ -> place.leave(messages.text("editor.link.impossible"));
-            case Written.AfterIdentifier first -> identify(passage, unsaved, first, place);
+            case Written.AfterIdentifier first -> identify(passage, unsaved, first, place, again);
           }
         },
         failed(place::leave));
@@ -634,7 +695,11 @@ final class LinkActions implements LinkCommands {
   }
 
   private void identify(
-      Passage passage, BooleanSupplier unsaved, Written.AfterIdentifier link, Place place) {
+      Passage passage,
+      BooleanSupplier unsaved,
+      Written.AfterIdentifier link,
+      Place place,
+      Consumer<Passage> again) {
     Optional<String> obstacle = place.obstacle(link.text());
     if (obstacle.isPresent()) {
       place.leave(obstacle.get());
@@ -642,7 +707,9 @@ final class LinkActions implements LinkCommands {
     }
     if (link.file().equals(passage.path()) && unsaved.getAsBoolean()) {
       // The file would change under the text that is typed.
-      place.leave(messages.text("editor.link.save-first"));
+      if (!place.save(again)) {
+        place.leave(messages.text("editor.link.save-first"));
+      }
       return;
     }
     var writer = session.writer();

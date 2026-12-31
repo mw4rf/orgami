@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -167,6 +168,20 @@ public final class OrgEditor {
   /** Null unless a new task of the note of a day is to be scheduled. */
   private DayNotes dayNotes;
 
+  /** What saves the text for something else that needs it in the file. */
+  public interface Saving {
+    /** Whether nothing has to be decided by the user first. */
+    boolean isPossible();
+
+    /**
+     * Saves the text as it is, as when it is left.
+     *
+     * @param done gets whether it is in the file, and what is still to be told if it is not
+     */
+    void save(BiConsumer<Boolean, String> done);
+  }
+
+  private Saving saving;
   private Runnable onSave = () -> {};
   private Runnable onClose = () -> {};
   private Runnable onEdit = () -> {};
@@ -422,6 +437,11 @@ public final class OrgEditor {
   /** Sets what saves the text, for the button and for the key maps that have a key for it. */
   public void setOnSave(Runnable action) {
     onSave = action;
+  }
+
+  /** Sets what saves the text before a link is written that needs it in the file. */
+  public void setSaving(Saving value) {
+    saving = value;
   }
 
   /** Sets what leaves the page, for the button and for Escape. */
@@ -1178,16 +1198,20 @@ public final class OrgEditor {
   /**
    * The place of a link of which a part is typed. If this part is all that is not saved, it is
    * taken away meanwhile: an identifier may have to be written in this file first, which is refused
-   * while the file has another text than the editor. It comes back if there is no link.
+   * while the file has another text than the editor. If more is not saved, it is taken away and the
+   * rest saved only once a link needs that. It comes back if there is no link.
    */
   private final class TypedPlace implements LinkCommands.Place {
     private final int asked = opening;
-    private final Selection typed;
     private final String text;
-    private final LinkPlace place;
+    private Selection typed;
+    private LinkPlace place;
 
     /** The revision of the text without what was typed; negative if it was not taken away. */
-    private final long without;
+    private long without = -1;
+
+    /** Whether the text was saved for it: once is enough. */
+    private boolean saved;
 
     TypedPlace(Selection typed) {
       this.typed = typed;
@@ -1198,19 +1222,55 @@ public final class OrgEditor {
       String all = document.text();
       boolean alone =
           isModified() && (all.substring(0, start) + all.substring(end)).equals(passage.text());
-      if (alone && removed()) {
-        without = document.revision();
-        place = new LinkPlace(Selection.at(typed.start()));
-      } else {
-        without = -1;
-        place = new LinkPlace(typed);
+      place = new LinkPlace(typed);
+      if (alone) {
+        remove();
       }
     }
 
-    private boolean removed() {
+    /** Takes away what was typed, unless the editor does not let it go. */
+    private boolean remove() {
       boolean[] made = new boolean[1];
       control.document().asOneStep(() -> made[0] = control.replace(typed.start(), typed.end(), ""));
+      if (made[0]) {
+        without = control.document().revision();
+        place.release();
+        place = new LinkPlace(Selection.at(typed.start()));
+      }
       return made[0];
+    }
+
+    @Override
+    public boolean save(Consumer<Passage> then) {
+      Optional<Selection> now = place.place();
+      if (saved || asked != opening || !isReady() || now.isEmpty() || !saving.isPossible()) {
+        return false;
+      }
+      if (without < 0) {
+        typed = now.get();
+        if (!remove()) {
+          return false;
+        }
+      }
+      saved = true;
+      saving.save((written, why) -> {
+        if (asked != opening) {
+          return;
+        }
+        if (written) {
+          // The save may have added lines, and what is written next may add others.
+          place
+              .place()
+              .ifPresent(at -> {
+                place.release();
+                place = new LinkPlace(at);
+              });
+          then.accept(passage);
+        } else {
+          leave(why);
+        }
+      });
+      return true;
     }
 
     /** Whether nothing has changed since what was typed was taken away. */
