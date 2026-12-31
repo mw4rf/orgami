@@ -126,6 +126,8 @@ class CommitSummaryTest {
     "set-title, 1 note edited",
     "restore-backup, 1 restored",
     "restore-version, 1 restored",
+    "restore-entry, 1 restored",
+    "restore-deleted-file, 1 restored",
     "create-day, 1 file operation",
     "trash-file, 1 file operation",
     "undo, 1 other change",

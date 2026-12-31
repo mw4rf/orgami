@@ -70,6 +70,7 @@ public final class CommitSummary {
             "restore-version",
             "restore-entry",
             "restore-file",
+            "restore-deleted-file",
             "restore-folder" ->
             RESTORED;
         case "create-file",
