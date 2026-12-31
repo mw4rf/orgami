@@ -118,16 +118,25 @@ final class PropertyDrawer {
 
   /**
    * Returns the drawer of the file, which is at its top or below the comments there (oracle {@code
-   * property-file-level*}). The plan is refused if there is no text before the first headline,
-   * where the commands of Emacs would act on the first entry; or if the drawer that Org reads is
-   * not where its commands look for it, after a blank line, where they would add a second one
-   * (oracle {@code property-file-level-blank-before-drawer}).
+   * property-file-level*}); a file without any text gets one (oracle {@code
+   * property-file-level-empty-file}). The plan is refused if the file starts with a headline, where
+   * the commands of Emacs act on the first entry (oracle {@code
+   * property-file-level-headline-first}); or if the drawer that Org reads is not where its commands
+   * look for it, after a blank line, where they would add a second one (oracle {@code
+   * property-file-level-blank-before-drawer}).
    */
   static PropertyDrawer ofFile(PlanBuilder plan, FormatPreferences format) {
     Optional<ZerothSection> section = plan.document().zerothSection();
     if (section.isEmpty()) {
-      plan.refuse(Refusal.NO_TEXT_BEFORE_HEADLINES, 0);
-      return new PropertyDrawer(plan, Scope.Place.ZEROTH_SECTION, Optional.empty(), 0, 0, format);
+      int start = 0;
+      if (plan.document().allEntries().isEmpty()) {
+        // Nothing, or a byte order mark alone.
+        start = plan.document().source().length();
+      } else {
+        plan.refuse(Refusal.NO_TEXT_BEFORE_HEADLINES, 0);
+      }
+      return new PropertyDrawer(
+          plan, Scope.Place.ZEROTH_SECTION, Optional.empty(), start, 0, format);
     }
     SourceText source = plan.document().source();
     int place = section.get().span().start();

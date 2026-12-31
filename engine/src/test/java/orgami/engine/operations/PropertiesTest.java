@@ -179,6 +179,16 @@ class PropertiesTest {
     refuses(Refusal.NO_TEXT_BEFORE_HEADLINES, new SetProperty(FILE, "A", "1"), "\uFEFF* a\n");
   }
 
+  /** oracle property-file-level-empty-file */
+  @Test
+  void aFileWithoutTextGetsADrawer() {
+    String drawer = ":PROPERTIES:\n:A:        1\n:END:\n";
+    assertEquals(drawer, after(new SetProperty(FILE, "A", "1"), "", "", -1));
+    assertEquals("\uFEFF" + drawer, after(new SetProperty(FILE, "A", "1"), "", "\uFEFF", -1));
+    assertEquals("", after(new DeleteProperty(FILE, "A"), "", drawer, -1));
+    assertEquals("", after(new DeleteProperty(FILE, "A"), "", "", -1));
+  }
+
   @Test
   void refusesADrawerOfTheFileBelowAnIndentedComment() {
     refuses(Refusal.UNUSUAL_PROPERTY_DRAWER, new SetProperty(FILE, "A", "1"), "  # c\n* a\n");

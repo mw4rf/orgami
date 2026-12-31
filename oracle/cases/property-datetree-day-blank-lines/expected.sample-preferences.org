@@ -1,0 +1,11 @@
+* 2024
+
+** 2024-02 February
+
+*** 2024-02-28 Wednesday
+
+Text
+*** 2024-02-29 Thursday
+:PROPERTIES:
+:A:        1
+:END:
