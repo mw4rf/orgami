@@ -85,7 +85,7 @@ writing are read as filters too: a tag as Org writes it, `:garden:`, and a perio
 search for the words. A filter that is understood is marked in the field.
 
 The results are in the order of the days, then come those without a date, then the notes. **All**,
-**Agenda**, **Tasks**, **Notes** and **Links** choose which are listed. Beside them is the text of the
+**Agenda**, **Tasks**, **Notes** and **Links** choose which are listed. Under them is the text of the
 result that is selected, with its links.
 
 - **Enter** opens the result: an entry with a date in the Journal on its day, a note in the Wiki, another
