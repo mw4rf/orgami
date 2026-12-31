@@ -1,0 +1,410 @@
+package orgami.app.shell;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static orgami.app.shell.EntryWindow.fx;
+
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.Region;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
+import javafx.stage.StageStyle;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import orgami.app.command.CommandId;
+import orgami.app.command.Commands;
+import orgami.app.i18n.Messages;
+import orgami.app.i18n.Messages.Language;
+import orgami.app.session.Session;
+import orgami.app.session.SessionState.Ready;
+import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.SettableClock;
+import orgami.app.testing.Snapshots;
+import orgami.app.testing.TestWorkspace;
+import orgami.app.testing.Typeface;
+import orgami.engine.preferences.InterfacePreferences;
+
+/**
+ * Every page of the journal layout in a narrow window, with the face of the system and with a wider
+ * one, as other systems have: nothing is cut without saying so, no control is cut at all, nothing
+ * is outside its place, and no text is over another.
+ */
+@ExtendWith(HeadlessFx.class)
+class JournalFitTest {
+  /** The longest name of a day, of a month and of a number in both languages, or nearly. */
+  private static final LocalDate TODAY = LocalDate.of(2026, 9, 23);
+
+  /** Invented. */
+  private static final String HOUSE =
+      """
+      #+title: House by the lake
+      * House by the lake
+      ** DONE Review of the drawings
+      CLOSED: [2026-09-23 Wed 08:20] SCHEDULED: <2026-09-23 Wed 08:30-09:15>
+      ** TODO Visit of the building site
+      SCHEDULED: <2026-09-23 Wed 09:30-11:00>
+      :PROPERTIES:
+      :CUSTOM_ID: visit
+      :END:
+      The scaffold is up on the south side, and the first beams of the roof
+      are there. See also [[*Choose the tiles][the tiles]] and [[file:notes/roof.org][the roof]].
+      - [X] Way to the yard
+      - [ ] Height of the rails
+      *** TODO Measure the kitchen
+      ** TODO Choose the tiles
+      * Work
+      ** TODO Call the carpenter
+      SCHEDULED: <2026-09-23 Wed 14:00>
+      ** Reading group
+      <2026-09-24 Thu 18:30-20:00>
+      ** TODO Compare the quotes of the painters
+      SCHEDULED: <2026-09-23 Wed>
+      ** TODO Send the statement of the account
+      DEADLINE: <2026-09-25 Fri -5d>
+      """;
+
+  private static final String NOTE =
+      """
+      #+title: 2026-09-23
+      The ground was frozen this morning. More on [[file:../notes/garden/hedges.org][the hedges]].
+      - [ ] Ask who lends a small digger
+      """;
+
+  private static final String ROOF =
+      """
+      #+title: The roof
+      Beams of larch, and slates from the old barn, as for [[file:../house.org::#visit][the visit]].
+      * To do before the winter
+      - [ ] Clean the gutter
+      """;
+
+  /**
+   * The names that the user gives may be cut, by an ellipsis, and the line that says whose note it
+   * is; no other words of the interface.
+   */
+  private static final Set<String> CONTENT =
+      Set.of(
+          "chip-title", "sidebar-name", "found-title", "found-file", "status-file", "agenda-when");
+
+  @TempDir private Path directory;
+  private Messages messages;
+  private TestWorkspace files;
+  private Session session;
+  private MainWindow window;
+  private Workbench workbench;
+  private Scene scene;
+
+  /** How the names of the images begin; empty for none. */
+  private String images;
+
+  private final List<String> problems = new ArrayList<>();
+
+  @BeforeEach
+  void prepare() {
+    files = new TestWorkspace(directory);
+    files.layout = Optional.empty();
+    files.today = TODAY;
+    files.clock = new SettableClock("2026-09-23T09:40:00", ZoneOffset.UTC);
+    files.write("house.org", HOUSE);
+    files.write("days/2026-09-23.org", NOTE);
+    files.write("notes/roof.org", ROOF);
+    files.write("notes/plan.org", "#+title: Plan of the lake room\nIt depends on The roof.\n");
+    files.write("notes/garden/hedges.org", "#+title: The hedges\nHornbeam and yew.\n");
+  }
+
+  @AfterEach
+  void close() {
+    if (window != null) {
+      HeadlessFx.run(window.stage()::hide);
+    }
+    files.close();
+  }
+
+  // --- Support ---------------------------------------------------------------
+
+  private void open(double width, Language language, double scale, Typeface font) {
+    messages = Messages.load(language);
+    images =
+        font == Typeface.SYSTEM
+            ? ""
+            : "journal-fit-%d-%s-%d-"
+                .formatted(
+                    (int) width, language.name().toLowerCase(Locale.ROOT), (int) (scale * 100));
+    files.preferences(
+        font.in(
+            "[ui]\nfont_scale = "
+                + scale
+                + "\n[notes]\nfile_id = false\nroots = [\"notes\"]\n"
+                + "[notes.daily]\ndirectory = \"days\"\n"
+                + "[workspace]\nroots = ["
+                + TestWorkspace.quoted(files.root())
+                + "]"
+                + EntryWindow.ALL));
+    session = files.session(Optional.empty());
+    HeadlessFx.run(() -> {
+      window =
+          new MainWindow(
+              StageStyle.EXTENDED,
+              () -> false,
+              InterfacePreferences.DEFAULTS,
+              messages,
+              new Commands(messages, Map.of()),
+              WindowState.DEFAULT);
+      workbench =
+          new Workbench(window, session, TestWorkspace.background(), messages, (_, _, _, _) -> {});
+    });
+    HeadlessFx.show(window.stage(), width, 760);
+    scene = fx(() -> window.stage().getScene());
+    session.start();
+    TestWorkspace.await(session, one -> one.phase() instanceof Ready);
+    awaitPage();
+  }
+
+  private void awaitPage() {
+    for (int i = 0; i < 2; i++) {
+      HeadlessFx.waitUntil("page", workbench::isComplete);
+      HeadlessFx.awaitLayout(scene);
+    }
+  }
+
+  private void run(CommandId id) {
+    HeadlessFx.waitUntil(id + " enabled", () -> !window.commands().get(id).disabled().get());
+    HeadlessFx.run(window.commands().get(id)::run);
+    awaitPage();
+  }
+
+  private void search(String text) {
+    HeadlessFx.run(() -> workbench.foundPage().field().setText(text));
+    HeadlessFx.waitUntil("results", workbench.foundPage()::isReady);
+    HeadlessFx.awaitLayout(scene);
+  }
+
+  // --- The rules -------------------------------------------------------------
+
+  /** What is drawn of a text, and where: what is scrolled out of sight is left out. */
+  private record Drawn(Node node, Bounds bounds) {}
+
+  private void check(String page) {
+    HeadlessFx.awaitLayout(scene);
+    if (!images.isEmpty()) {
+      Snapshots.save(images + page, scene);
+    }
+    HeadlessFx.run(() -> {
+      List<Drawn> texts = new ArrayList<>();
+      EntryWindow.all(scene.getRoot())
+          .filter(EntryWindow::isInSight)
+          .forEach(node -> {
+            if (node instanceof Labeled label) {
+              checkCut(page, label);
+            }
+            if (node instanceof TextFlow flow && isOpaque(flow)) {
+              // Its words are laid out by itself, in its width.
+              place(page, flow).ifPresent(bounds -> texts.add(new Drawn(flow, bounds)));
+            }
+            if (node instanceof ButtonBase || node instanceof TextField) {
+              place(page, node).ifPresent(bounds -> texts.add(new Drawn(node, bounds)));
+            }
+            if (node instanceof Text text
+                && !(text.getParent() instanceof TextFlow)
+                && !text.getText().isBlank()
+                && isOpaque(text)) {
+              place(page, text).ifPresent(bounds -> texts.add(new Drawn(text, bounds)));
+            }
+          });
+      for (int i = 0; i < texts.size(); i++) {
+        for (Drawn other : texts.subList(i + 1, texts.size())) {
+          Bounds one = texts.get(i).bounds();
+          double wide =
+              Math.min(one.getMaxX(), other.bounds().getMaxX())
+                  - Math.max(one.getMinX(), other.bounds().getMinX());
+          double high =
+              Math.min(one.getMaxY(), other.bounds().getMaxY())
+                  - Math.max(one.getMinY(), other.bounds().getMinY());
+          if (wide > 1
+              && high > 3
+              && !isIn(other.node(), texts.get(i).node())
+              && !isIn(texts.get(i).node(), other.node())) {
+            tell(page, "is over " + name(other.node()), texts.get(i).node());
+          }
+        }
+      }
+    });
+  }
+
+  private void checkCut(String page, Labeled label) {
+    if (label.getText() == null
+        || label.getText().isBlank()
+        || CONTENT.stream().anyMatch(label.getStyleClass()::contains)) {
+      return;
+    }
+    label.getChildrenUnmodifiable().stream()
+        .filter(node -> node instanceof Text && node.isVisible())
+        .map(node -> ((Text) node).getText())
+        .filter(drawn -> !drawn.equals(label.getText()))
+        .forEach(drawn -> tell(page, "is cut to " + drawn, label));
+  }
+
+  private static boolean isIn(Node node, Node other) {
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (one == other) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean isOpaque(Node node) {
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (one.getOpacity() == 0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Returns where a text is in the window, and tells if a side of it is outside its place. */
+  private Optional<Bounds> place(String page, Node node) {
+    Bounds bounds = node.localToScene(node.getLayoutBounds());
+    Bounds seen = bounds;
+    boolean out = false;
+    if (isLeftOut(node)) {
+      return Optional.empty();
+    }
+    for (Parent parent = node.getParent(); parent != null; parent = parent.getParent()) {
+      if (!(parent instanceof Region) && parent.getClip() == null) {
+        continue;
+      }
+      Bounds in =
+          parent.localToScene(
+              parent.getClip() == null
+                  ? parent.getLayoutBounds()
+                  : parent.getClip().getBoundsInParent());
+      out |= bounds.getMinX() < in.getMinX() - 1 || bounds.getMaxX() > in.getMaxX() + 1;
+      if (parent.getClip() != null) {
+        double left = Math.max(seen.getMinX(), in.getMinX());
+        double top = Math.max(seen.getMinY(), in.getMinY());
+        double wide = Math.min(seen.getMaxX(), in.getMaxX()) - left;
+        double high = Math.min(seen.getMaxY(), in.getMaxY()) - top;
+        if (wide <= 0 || high <= 0) {
+          return Optional.empty();
+        }
+        seen = new BoundingBox(left, top, wide, high);
+      }
+    }
+    if (out) {
+      tell(page, "is outside its place", node);
+    }
+    return Optional.of(seen);
+  }
+
+  /**
+   * The hours are scrolled, and end anywhere; what is wrong with a query is told over the page, as
+   * long as it is wrong.
+   */
+  private static boolean isLeftOut(Node node) {
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (one.getStyleClass().stream()
+          .anyMatch(Set.of("line-scale", "grid-viewport", "query-problem")::contains)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void tell(String page, String what, Node node) {
+    problems.add(page + ": " + name(node) + " " + what);
+  }
+
+  private static String name(Node node) {
+    String text = node instanceof Text one ? one.getText() : ((Labeled) node).getText();
+    StringBuilder path = new StringBuilder();
+    int steps = 0;
+    for (Node one = node; one != null && steps < 5; one = one.getParent(), steps++) {
+      path.insert(0, "/" + String.join(".", one.getStyleClass()));
+    }
+    return "'" + text + "' (" + path + ")";
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "640, ENGLISH, 1.0, SYSTEM",
+    "640, FRENCH, 1.0, SYSTEM",
+    "760, ENGLISH, 1.3, SYSTEM",
+    "760, FRENCH, 1.3, SYSTEM",
+    "640, ENGLISH, 1.0, WIDE",
+    "640, FRENCH, 1.0, WIDE",
+    "760, ENGLISH, 1.0, WIDE",
+    "760, FRENCH, 1.0, WIDE",
+    "760, ENGLISH, 1.3, WIDE",
+    "760, FRENCH, 1.3, WIDE",
+  })
+  void everyPageHasRoomForItsTexts(double width, Language language, double scale, Typeface font) {
+    open(width, language, scale, font);
+    check("journal");
+    HeadlessFx.click(scene, () -> scene.lookup(".journal-row-title"));
+    awaitPage();
+    check("journal-line");
+    run(CommandId.SHOW_AGENDA);
+    check("week");
+    HeadlessFx.run(
+        () -> workbench.calendar().lines().select(row -> row.plainTitle().startsWith("Visit")));
+    awaitPage();
+    check("week-entry");
+    run(CommandId.SHOW_DAY);
+    check("day");
+    run(CommandId.SHOW_MONTH);
+    check("month");
+    HeadlessFx.run(() -> {
+      workbench.calendar().month().goTo(TODAY);
+      workbench.calendar().requestFocus();
+    });
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil(
+        "open",
+        () -> workbench.calendar().month().openedDayProperty().get().equals(Optional.of(TODAY)));
+    awaitPage();
+    check("month-day");
+    run(CommandId.SHOW_WIKI);
+    check("wiki");
+    HeadlessFx.run(() -> {
+      workbench.wikiView().field().requestFocus();
+      workbench.wikiView().field().setText("roof");
+    });
+    HeadlessFx.type(KeyCode.ENTER);
+    HeadlessFx.waitUntil("note", () -> workbench.wikiView().file().isPresent());
+    HeadlessFx.run(workbench.wikiView().field()::clear);
+    awaitPage();
+    check("wiki-note");
+    HeadlessFx.run(window.commands().get(CommandId.SEARCH)::run);
+    check("search-empty");
+    search("roof or todo:any");
+    check("search");
+    HeadlessFx.type(KeyCode.TAB);
+    HeadlessFx.awaitLayout(scene);
+    check("search-preview");
+    HeadlessFx.type(KeyCode.ESCAPE);
+    search("roof or todo:any and (");
+    check("search-wrong");
+    assertEquals("", String.join("\n", problems));
+  }
+}
