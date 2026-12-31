@@ -576,6 +576,10 @@ public final class NoteWriter {
             .collect(Collectors.joining());
     OrgFile without = read(file, text);
     if (preferences.notes().fileId() && FileIndex.of(without).ids().isEmpty()) {
+      if (text.isEmpty()) {
+        // Org would write the drawer alone; an empty template is refused (plan/CONFIG.md §10).
+        return new Text.Refused(Refusal.NO_TEXT_BEFORE_HEADLINES);
+      }
       switch (new EnsureId(PropertyHolder.FILE, ids.get()).plan(situation(without))) {
         case Outcome.Planned(EditPlan plan) ->
             text = plan.apply(without.document().source()).text().text();

@@ -168,7 +168,7 @@ class NoteWriterTest {
     }
   }
 
-  /** No oracle case shows the drawer of a file above a headline, or in a file without text. */
+  /** plan/CONFIG.md §10, although Org writes a drawer in a file without text. */
   @Test
   void aTemplateWithoutTextBeforeItsHeadlineHasNoPlaceForAnIdentifier() {
     for (String template : List.of("[\"* {title}\"]", "[]")) {
