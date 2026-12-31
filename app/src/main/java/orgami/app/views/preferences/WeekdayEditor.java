@@ -9,7 +9,7 @@ import java.util.stream.LongStream;
 import java.util.stream.Stream;
 import javafx.scene.Node;
 import javafx.scene.control.Control;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 import orgami.app.i18n.Messages;
 
 /**
@@ -22,7 +22,7 @@ final class WeekdayEditor extends FieldEditor {
   private final ChoiceEditor rank;
   private final ChoiceEditor weekday;
   private final ChoiceEditor month;
-  private final HBox box = new HBox();
+  private final FlowPane box = new FlowPane();
 
   WeekdayEditor(Messages messages) {
     rank = choice("rank", RANKS, messages);
@@ -34,7 +34,7 @@ final class WeekdayEditor extends FieldEditor {
     month = choice("month", LongStream.rangeClosed(1, 12).boxed().toList(), messages);
     weekday.control().setAccessibleText(messages.text("preferences.field.holiday.float.weekday"));
     month.control().setAccessibleText(messages.text("preferences.field.holiday.float.month"));
-    box.getStyleClass().add("preference-choice");
+    box.getStyleClass().add("preference-weekday");
     box.getChildren().setAll(rank.node(), weekday.node(), month.node());
   }
 
@@ -79,6 +79,16 @@ final class WeekdayEditor extends FieldEditor {
   @Override
   Control control() {
     return rank.control();
+  }
+
+  @Override
+  double leastWidth() {
+    return Stream.of(rank, weekday, month).mapToDouble(ChoiceEditor::leastWidth).max().orElse(0);
+  }
+
+  @Override
+  void setHelp(String text) {
+    Stream.of(rank, weekday, month).forEach(part -> part.setHelp(text));
   }
 
   @Override

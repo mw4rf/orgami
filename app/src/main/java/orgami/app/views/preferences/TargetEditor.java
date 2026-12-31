@@ -47,6 +47,11 @@ final class TargetEditor extends FieldEditor {
     box.getChildren().setAll(kind.node(), fileLabel, file.node(), outlineLabel, outline.node());
   }
 
+  /** Returns the names of the kinds of places. */
+  static Stream<String> names(Messages messages) {
+    return KINDS.stream().map(kind -> messages.text("preferences.choice.target." + kind));
+  }
+
   private static Label label(String key, TextEditor editor, Messages messages) {
     Label label = new Label(messages.text(key));
     label.getStyleClass().add("preference-hint");
@@ -136,6 +141,17 @@ final class TargetEditor extends FieldEditor {
   @Override
   Control control() {
     return kind.control();
+  }
+
+  @Override
+  double leastWidth() {
+    return kind.leastWidth();
+  }
+
+  @Override
+  void setHelp(String text) {
+    Stream.of(kind.control(), file.input(), outline.input())
+        .forEach(control -> control.setAccessibleHelp(text));
   }
 
   @Override

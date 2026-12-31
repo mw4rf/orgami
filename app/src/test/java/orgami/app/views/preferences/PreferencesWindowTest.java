@@ -115,7 +115,7 @@ class PreferencesWindowTest {
                 () -> place,
                 system));
     HeadlessFx.run(window::show);
-    HeadlessFx.show(window.stage(), 860, 700);
+    HeadlessFx.show(window.stage(), PreferencesWindow.WIDTH, PreferencesWindow.HEIGHT);
     scene = HeadlessFx.call(window.stage()::getScene);
   }
 
@@ -226,7 +226,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(key)))
+                .filter(check -> messages.text(key).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertTrue(HeadlessFx.call(box::isSelected));
@@ -250,7 +250,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(watch)))
+                .filter(check -> messages.text(watch).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertEquals(disabled, HeadlessFx.call(box::isDisabled));
@@ -279,7 +279,7 @@ class PreferencesWindowTest {
         HeadlessFx.call(() ->
             scene.getRoot().lookupAll(".check-box").stream()
                 .map(CheckBox.class::cast)
-                .filter(check -> check.getText().equals(messages.text(item + name)))
+                .filter(check -> messages.text(item + name).equals(check.getAccessibleText()))
                 .findFirst()
                 .orElseThrow());
     assertFalse(HeadlessFx.call(box::isDisabled));

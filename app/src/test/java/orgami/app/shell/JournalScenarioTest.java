@@ -59,6 +59,7 @@ import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.DecodedPng;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.PreferencePages;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.engine.index.EntryInfo;
@@ -508,18 +509,14 @@ class JournalScenarioTest {
             .findFirst());
   }
 
-  private void chooseInThePreferences(String key, String choice) {
+  private void chooseInThePreferences(String page, String key, String choice) {
     HeadlessFx.run(window.commands().get(CommandId.PREFERENCES)::run);
     HeadlessFx.waitUntil("preferences", () -> preferences().isPresent());
     Scene shown = fx(() -> preferences().orElseThrow().getScene());
     HeadlessFx.awaitLayout(shown);
-    ListView<?> panes = fx(() -> (ListView<?>) shown.lookup(".preference-navigation"));
     String name = messages.text(key);
-    for (int i = 0; i < panes.getItems().size() && field(shown, name).isEmpty(); i++) {
-      int index = i;
-      HeadlessFx.run(() -> panes.getSelectionModel().select(index));
-      HeadlessFx.awaitLayout(shown);
-    }
+    HeadlessFx.run(() -> PreferencePages.show(shown, page));
+    HeadlessFx.awaitLayout(shown);
     HeadlessFx.run(() -> choose(field(shown, name).orElseThrow(), choice));
   }
 
@@ -766,7 +763,7 @@ class JournalScenarioTest {
 
   private void otherColoursAndPanes() throws IOException {
     final Paint garnet = background();
-    chooseInThePreferences("preferences.field.ui.palette", "Slate");
+    chooseInThePreferences("appearance/theme", "preferences.field.ui.palette", "Slate");
     TestWorkspace.await(session, state -> state.preferences().ui().palette().equals("slate"));
     awaitPage();
     assertPreferences("palette = \"slate\"");
@@ -774,7 +771,7 @@ class JournalScenarioTest {
     assertNotEquals(garnet, slate);
     assertTrue(isThere("top-bar"), "the layout stays");
 
-    chooseInThePreferences("preferences.field.ui.layout", "Three panes");
+    chooseInThePreferences("appearance/layout", "preferences.field.ui.layout", "Three panes");
     TestWorkspace.await(session, state -> state.preferences().ui().layout() == Layout.PANES);
     HeadlessFx.run(() -> preferences().orElseThrow().hide());
     awaitPage();

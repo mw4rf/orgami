@@ -6,15 +6,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.css.PseudoClass;
-import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.ColumnConstraints;
-import javafx.scene.layout.GridPane;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
@@ -40,6 +38,10 @@ final class Form implements Section {
     private final FieldEditor editor;
     private final Label message = new Label();
     private final Button reset = new Button(null, Icon.RESET.node());
+    private final SettingRow node;
+
+    /** What a screen reader says after the name of the control. */
+    private final String help;
 
     /** What the user wants and the file does not have; null for nothing. */
     private Object wanted;
@@ -53,10 +55,63 @@ final class Form implements Section {
       message.managedProperty().bind(message.visibleProperty());
       message.visibleProperty().bind(message.textProperty().isNotEmpty());
       reset.getStyleClass().add("icon-button");
-      reset.setTooltip(new Tooltip(messages.text("preferences.reset")));
+      reset.setTooltip(
+          new Tooltip(
+              field
+                  .fallbackName(messages)
+                  .map(value -> messages.text("preferences.reset.value", value))
+                  .orElseGet(() -> messages.text("preferences.reset"))));
       reset.setAccessibleText(messages.text("preferences.reset.field", label(field)));
       reset.setOnAction(_ -> reset(this));
       editor.setOnCommit(value -> commit(this, value));
+      editor.node().setDisable(!field.available());
+
+      Label title = new Label(label(field));
+      title.getStyleClass().add("preference-name");
+      title.setWrapText(true);
+      title.setLabelFor(editor.control());
+      title.setTooltip(tooltip());
+      title.setOnMouseClicked(_ -> {
+        editor.control().requestFocus();
+        if (editor instanceof ChecksEditor box) {
+          box.toggle();
+        }
+      });
+      List<String> said =
+          Stream.of(
+                  messages.find(field.hintKey()),
+                  Optional.of(messages.text("preferences.next-start"))
+                      .filter(_ -> field.nextStart()))
+              .flatMap(Optional::stream)
+              .toList();
+      help = String.join(" ", said);
+      VBox words = new VBox(title);
+      words.getStyleClass().add("preference-words");
+      for (String text : said) {
+        Label line = new Label(text);
+        line.getStyleClass().add("preference-hint");
+        line.setWrapText(true);
+        words.getChildren().add(line);
+      }
+      words.getChildren().add(message);
+      node = new SettingRow(title, words, new VBox(editor.node()), reset, editor::leastWidth);
+    }
+
+    /** The key as the file writes it and the Org variables. */
+    private Tooltip tooltip() {
+      Optional<Setting> setting = context.setting().apply(place.path());
+      List<String> org = setting.map(Setting::org).orElseGet(() -> place.field().org());
+      String key = setting.map(Setting::key).orElseGet(this::key);
+      return new Tooltip(
+          messages.text("preferences.key", key)
+              + (org.isEmpty()
+                  ? ""
+                  : "\n" + messages.text("preferences.org", String.join(", ", org))));
+    }
+
+    /** Whether it stays in sight when only what the file sets does. */
+    boolean isChanged() {
+      return wanted != null || context.store().isSet(place.path());
     }
 
     String key() {
@@ -87,7 +142,10 @@ final class Form implements Section {
               .or(() -> warning)
               .orElse(""));
       message.pseudoClassStateChanged(ERROR, error.isPresent());
-      editor.control().setAccessibleHelp(message.getText());
+      editor.setHelp(
+          Stream.of(help, message.getText())
+              .filter(text -> !text.isEmpty())
+              .collect(Collectors.joining(" ")));
     }
   }
 
@@ -102,13 +160,14 @@ final class Form implements Section {
   private final Map<Row, String> errors = new HashMap<>();
 
   private boolean closed;
+  private boolean changedOnly;
 
   Form(Context context, List<Place> places) {
     this.context = context;
     this.messages = context.messages();
     this.rows = places.stream().map(Row::new).toList();
     box.getStyleClass().add("preference-form");
-    box.getChildren().setAll(grid());
+    rows.forEach(row -> box.getChildren().add(row.node));
     refresh();
   }
 
@@ -120,7 +179,7 @@ final class Form implements Section {
     Field.Kind kind = field.kind() instanceof Field.Alternative one ? one.kind() : field.kind();
     FieldEditor editor =
         switch (kind) {
-          case Field.Flag _ -> ChecksEditor.flag(label(field));
+          case Field.Flag _ -> ChecksEditor.flag();
           case Field.Checks checks -> ChecksEditor.list(checks, messages);
           case Field.Order order -> new OrderEditor(order, messages);
           case Field.Choice choice ->
@@ -131,51 +190,8 @@ final class Form implements Section {
           case Field.Weekday _ -> new WeekdayEditor(messages);
           default -> TextEditor.of(kind, messages);
         };
-    if (!(field.kind() instanceof Field.Flag
-        || field.kind() instanceof Field.Checks
-        || field.kind() instanceof Field.Order)) {
-      editor.control().setAccessibleText(label(field));
-    }
+    editor.setName(label(field));
     return editor;
-  }
-
-  private GridPane grid() {
-    GridPane grid = new GridPane();
-    grid.getStyleClass().add("preference-grid");
-    ColumnConstraints names = new ColumnConstraints();
-    names.setPercentWidth(30);
-    ColumnConstraints values = new ColumnConstraints();
-    values.setHgrow(Priority.ALWAYS);
-    grid.getColumnConstraints().setAll(names, values, new ColumnConstraints());
-    int line = 0;
-    for (Row row : rows) {
-      Field field = row.place.field();
-      if (!(field.kind() instanceof Field.Flag)) {
-        Label name = new Label(label(field));
-        name.getStyleClass().add("preference-name");
-        name.setWrapText(true);
-        name.setLabelFor(row.editor.control());
-        GridPane.setValignment(name, VPos.TOP);
-        grid.add(name, 0, line);
-      }
-      VBox value = new VBox(row.editor.node());
-      row.editor.node().setDisable(!field.available());
-      value.getStyleClass().add("preference-value");
-      messages
-          .find(field.hintKey())
-          .ifPresent(text -> {
-            Label hint = new Label(text);
-            hint.getStyleClass().add("preference-hint");
-            hint.setWrapText(true);
-            value.getChildren().add(hint);
-          });
-      value.getChildren().add(row.message);
-      grid.add(value, 1, line);
-      GridPane.setValignment(row.reset, VPos.TOP);
-      grid.add(row.reset, 2, line);
-      line++;
-    }
-    return grid;
   }
 
   @Override
@@ -195,6 +211,35 @@ final class Form implements Section {
               .map(problem -> Phrases.text(problem, messages))
               .findFirst());
     }
+    arrange();
+  }
+
+  /** Shows the rows that are to be seen, each but the first below a line. */
+  private boolean arrange() {
+    boolean first = true;
+    for (Row row : rows) {
+      boolean shown = !changedOnly || row.isChanged();
+      row.node.setShown(shown);
+      row.node.setFirst(shown && first);
+      first &= !shown;
+    }
+    return !first;
+  }
+
+  @Override
+  public boolean filter(boolean changedOnly) {
+    this.changedOnly = changedOnly;
+    boolean any = arrange();
+    Section.show(box, any);
+    return any;
+  }
+
+  @Override
+  public Optional<Spot> spot(Setting setting) {
+    return rows.stream()
+        .filter(row -> setting.isAt(row.place.path()))
+        .findFirst()
+        .map(row -> new Spot(row.node, row.editor.control()));
   }
 
   @Override
@@ -246,6 +291,10 @@ final class Form implements Section {
   private void reset(Row row) {
     row.wanted = null;
     errors.remove(row);
+    if (row.reset.isFocused()) {
+      // The button goes with the value.
+      row.editor.control().requestFocus();
+    }
     context
         .store()
         .submit(

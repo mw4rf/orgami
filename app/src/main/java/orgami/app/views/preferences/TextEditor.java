@@ -87,15 +87,16 @@ final class TextEditor extends FieldEditor {
 
   static TextEditor of(Field.Kind kind, Messages messages) {
     return switch (kind) {
-      case Field.Whole _ -> field(Object::toString, text -> whole(text.strip()));
+      case Field.Whole _ -> number(field(Object::toString, text -> whole(text.strip())));
       case Field.Decimal _ ->
-          field(
-              value ->
-                  messages.decimal(
-                      value.toString().endsWith(".0")
-                          ? value.toString().replace(".0", "")
-                          : value.toString()),
-              text -> decimal(text.strip().replace(',', '.')));
+          number(
+              field(
+                  value ->
+                      messages.decimal(
+                          value.toString().endsWith(".0")
+                              ? value.toString().replace(".0", "")
+                              : value.toString()),
+                  text -> decimal(text.strip().replace(',', '.'))));
       case Field.Text _ -> field(Object::toString, text -> text);
       case Field.Body _ ->
           area(3, new Notation(Object::toString, text -> text, value -> !has(value, "\r")));
@@ -126,6 +127,12 @@ final class TextEditor extends FieldEditor {
                   value -> !has(List.copyOf(((Map<?, ?>) value).values()), "\n", "\r")));
       default -> throw new IllegalArgumentException("not written as text: " + kind);
     };
+  }
+
+  /** A number needs no more room than its digits; the stylesheet gives it. */
+  private static TextEditor number(TextEditor editor) {
+    editor.control.getStyleClass().add("number-field");
+    return editor;
   }
 
   static TextEditor field(Function<Object, String> text, Function<String, Object> value) {
