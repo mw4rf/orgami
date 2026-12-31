@@ -141,6 +141,10 @@ public enum CommandId {
   SHOW_CHANGES_SINCE(""),
   NEXT_CHANGE(""),
   PREVIOUS_CHANGE(""),
+  // What brings something back from the version that is shown
+  RESTORE_VERSION(""),
+  RESTORE_ENTRY(""),
+  TAKE_BACK_PASSAGE(""),
   NEW_NOTE_HERE(""),
   NEW_FOLDER(""),
   RENAME_FILE(""),
@@ -231,15 +235,29 @@ public enum CommandId {
   }
 
   /**
+   * Returns whether the command brings something back from the version of the past that is shown.
+   * It changes the note as it is now, and exists for that alone: it is the one kind that {@link
+   * #mayWrite may write} and is not refused while a version is shown.
+   */
+  public boolean isFromThePast() {
+    return switch (this) {
+      case RESTORE_VERSION, RESTORE_ENTRY, TAKE_BACK_PASSAGE -> true;
+      default -> false;
+    };
+  }
+
+  /**
    * Returns whether the command changes a note, or leads to something that does: it is refused
-   * while a version of the past is shown. Every command is named, so that a new one has to say it
-   * too.
+   * while a version of the past is shown, unless it {@link #isFromThePast is made for that}. Every
+   * command is named, so that a new one has to say it too.
    */
   public boolean mayWrite() {
     return switch (this) {
       case CAPTURE, SAVE, UNDO, REDO, RENAME_TAG, MERGE_TAG, REMOVE_TAG, RENAME_KEYWORD -> true;
       // It makes a repository in the folder and commits its files: not while the past is shown.
       case CREATE_REPOSITORY -> true;
+      // The first two write the file, the last one the text of today.
+      case RESTORE_VERSION, RESTORE_ENTRY, TAKE_BACK_PASSAGE -> true;
       case MARK_DONE,
           MARK_DONE_STOP_REPEATING,
           SCHEDULE,

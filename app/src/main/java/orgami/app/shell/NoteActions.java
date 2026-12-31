@@ -8,12 +8,15 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
@@ -21,8 +24,10 @@ import javafx.scene.Node;
 import javafx.util.Duration;
 import orgami.app.command.CommandId;
 import orgami.app.controls.DateTimePopover;
+import orgami.app.editor.EditorControl;
 import orgami.app.history.ChangeMarks;
 import orgami.app.history.PastView;
+import orgami.app.history.RestoreGestures;
 import orgami.app.history.VersionSource;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
@@ -52,6 +57,7 @@ import orgami.store.FileSnapshot;
 import orgami.store.OrgText;
 import orgami.store.Preview;
 import orgami.store.Refusal;
+import orgami.store.WriteRequest;
 import orgami.store.WriteResult;
 
 /**
@@ -152,6 +158,9 @@ final class NoteActions {
 
   private final ChangeMarks marks;
 
+  /** What brings something back from a version. */
+  private final RestoreGestures restoring;
+
   private final Runnable close;
   private SessionState state;
 
@@ -198,6 +207,9 @@ final class NoteActions {
 
   /** What takes the place of the editor as soon as it may be left; null if nothing does. */
   private Runnable next;
+
+  /** Whether the note stays open for that, and only what is typed must be saved or given up. */
+  private boolean stays;
 
   private final PauseTransition quiet = new PauseTransition(QUIET);
   private final PauseTransition patience = new PauseTransition(FOR_THE_FILE);
@@ -297,8 +309,13 @@ final class NoteActions {
             });
     past.reader().setImages(background, home);
     this.marks = new ChangeMarks(past, editor, versions, background, messages, clock, changes);
+    this.restoring =
+        new RestoreGestures(
+            past, marks, editor, messages, actions.banners(), background, clock, new RestoreHost());
+    editor.control().setOuterSteps(new Restorations());
     keepThePast();
     implementTextCommands();
+    implementRestoring();
     editor
         .focusedProperty()
         .addListener((_, _, focused) -> {
@@ -369,7 +386,7 @@ final class NoteActions {
   private void keepThePast() {
     ObservableBooleanValue shown = past.pastProperty();
     for (CommandId id : CommandId.values()) {
-      if (id.mayWrite()) {
+      if (id.mayWrite() && !id.isFromThePast()) {
         window.commands().refuseWhile(id, shown, () -> past.readOnlyReason().orElse(""));
       }
     }
@@ -394,6 +411,137 @@ final class NoteActions {
   /** What changed, marked in the text in sight. */
   ChangeMarks marks() {
     return marks;
+  }
+
+  /** What brings something back from the version that is shown. */
+  RestoreGestures restoring() {
+    return restoring;
+  }
+
+  private void implementRestoring() {
+    String asked = messages.text("palette.reason.sheet");
+    restore(
+        CommandId.RESTORE_VERSION,
+        restoring::restoreVersion,
+        restoring.versionObstacleProperty(),
+        asked);
+    restore(
+        CommandId.RESTORE_ENTRY, restoring::restoreEntry, restoring.entryObstacleProperty(), asked);
+    restore(
+        CommandId.TAKE_BACK_PASSAGE,
+        restoring::takeBack,
+        restoring.passageObstacleProperty(),
+        asked);
+  }
+
+  private void restore(
+      CommandId id,
+      Runnable action,
+      ReadOnlyObjectProperty<Optional<String>> obstacle,
+      String asked) {
+    ReadOnlyBooleanProperty sheet = window.sheets().openProperty();
+    window
+        .commands()
+        .on(
+            id,
+            action,
+            Bindings.createObjectBinding(
+                () -> sheet.get() ? Optional.of(asked) : obstacle.get(), sheet, obstacle));
+  }
+
+  /** What the gestures of the past need of this editor and of the window. */
+  private final class RestoreHost implements RestoreGestures.Host {
+    @Override
+    public Optional<Outcome.Obstacle> obstacle() {
+      return state.hasInvalidPreferences()
+          ? Optional.of(Outcome.Obstacle.INVALID_PREFERENCES)
+          : sync.get().running().isPresent()
+              ? Optional.of(Outcome.Obstacle.SYNCHRONISING)
+              : Optional.empty();
+    }
+
+    @Override
+    public void settle(Runnable then) {
+      NoteActions.this.settle(then);
+    }
+
+    @Override
+    public <T> void open(Consumer<T> answer, Function<Consumer<T>, Node> maker) {
+      actions.open(answer, maker);
+    }
+
+    @Override
+    public void restore(Path file, WriteRequest request, Consumer<Outcome> done) {
+      writer.restore(file, request, done);
+    }
+
+    @Override
+    public void rehearse(Passage passage, String text) {
+      writer.save(
+          passage.path(),
+          requests -> passage.request(requests, text),
+          (outcome, _) -> actions.tell(outcome));
+    }
+
+    @Override
+    public void tell(Outcome outcome) {
+      actions.tell(outcome);
+    }
+
+    @Override
+    public void tell(Banner banner) {
+      window.banners().show(banner);
+    }
+
+    @Override
+    public String name(Path file) {
+      String name = FileNames.of(state.content().roots(), file);
+      return name.isEmpty() ? file.getFileName().toString() : name;
+    }
+  }
+
+  /**
+   * A version or an entry that was restored in the note that is open is undone in the file, as long
+   * as nothing was written or typed since: the text has it from there, as from another program.
+   */
+  private final class Restorations implements EditorControl.OuterSteps {
+    private static final Set<String> NAMES = Set.of("restore-version", "restore-entry");
+
+    private boolean isOfNote(Optional<String> operation, Optional<Path> file) {
+      return operation.filter(NAMES::contains).isPresent()
+          && isOpen()
+          && !editor.isModified()
+          && !past.pastProperty().get()
+          && file.equals(file());
+    }
+
+    @Override
+    public boolean canUndo() {
+      return isOfNote(writer.undoableProperty().get(), writer.fileToUndo());
+    }
+
+    @Override
+    public boolean canRedo() {
+      return isOfNote(writer.redoableProperty().get(), writer.fileToRedo());
+    }
+
+    @Override
+    public boolean undo() {
+      boolean can = canUndo();
+      if (can) {
+        writer.undo();
+      }
+      return can;
+    }
+
+    @Override
+    public boolean redo() {
+      boolean can = canRedo();
+      if (can) {
+        writer.redo();
+      }
+      return can;
+    }
   }
 
   /** The commands of the menu that change the text, while it has the keyboard. */
@@ -701,6 +849,7 @@ final class NoteActions {
   void follow(SessionState now) {
     followFile(now);
     past.follow(file());
+    restoring.follow();
   }
 
   private void followFile(SessionState now) {
@@ -1160,10 +1309,27 @@ final class NoteActions {
    * the last one counts.
    */
   void leave(Runnable then) {
+    leave(then, false);
+  }
+
+  /**
+   * Runs something that changes the note in its file, once what is typed is saved or given up, as
+   * for {@link #leave}; but the note stays open. Nothing is lost in a dry run, and nothing asked.
+   */
+  private void settle(Runnable then) {
+    if (!editor.isModified() || state.preferences().safety().dryRun()) {
+      then.run();
+    } else {
+      leave(then, true);
+    }
+  }
+
+  private void leave(Runnable then, boolean staying) {
     // What is left is the text of today, whichever is shown.
     past.backToNow();
     boolean waiting = next != null;
     next = then;
+    stays = staying;
     if (!waiting) {
       goOn();
     }
@@ -1173,7 +1339,9 @@ final class NoteActions {
     if (!isOpen() || !editor.isModified()) {
       Runnable then = next;
       next = null;
-      forget();
+      if (!stays) {
+        forget();
+      }
       then.run();
     } else if (isBusy()) {
       afterwards.add(this::goOn);
@@ -1196,6 +1364,23 @@ final class NoteActions {
     }
   }
 
+  /** Gives up what is typed for what the file has; false if the file does not have the text. */
+  private boolean takeFile() {
+    Passage inFile;
+    switch (disk) {
+      case Known _ -> inFile = editor.passage().orElseThrow();
+      case Changed(Passage found, _) -> inFile = found;
+      case Gone _, Missing _ -> {
+        return false;
+      }
+    }
+    setDisk(new Known());
+    editor.clearNotice();
+    setReason("");
+    editor.take(inFile, inFile.text());
+    return true;
+  }
+
   private void ask() {
     String why =
         switch (disk) {
@@ -1213,7 +1398,9 @@ final class NoteActions {
           Runnable then = next;
           next = null;
           if (discard) {
-            forget();
+            if (!stays || !takeFile()) {
+              forget();
+            }
             then.run();
           } else if (disk instanceof Known || disk instanceof Missing) {
             editor.goToRefusal();

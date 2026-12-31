@@ -94,6 +94,7 @@ final class MenuBars {
             List.of(CommandId.CLOCK_IN, CommandId.CLOCK_OUT, CommandId.CLOCK_CANCEL),
             StructureActions.FILING,
             StructureActions.PLACE,
+            List.of(CommandId.RESTORE_ENTRY),
             StructureActions.REMOVAL),
         menus.menu(
             "menu.format",
@@ -162,6 +163,7 @@ final class MenuBars {
                 CommandId.SHOW_CHANGES_SINCE,
                 CommandId.NEXT_CHANGE,
                 CommandId.PREVIOUS_CHANGE),
+            List.of(CommandId.RESTORE_VERSION, CommandId.TAKE_BACK_PASSAGE),
             List.of(CommandId.PIN, CommandId.UNPIN, CommandId.MOVE_PIN_UP, CommandId.MOVE_PIN_DOWN),
             TagFilterActions.ALL,
             Stream.concat(

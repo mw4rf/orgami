@@ -288,7 +288,12 @@ class NoteHistoryTest {
   void noCommandThatWritesRunsInThePast() {
     type(Keymap.MACOS);
     note.replace("long", "short");
-    List<CommandId> writing = Stream.of(CommandId.values()).filter(CommandId::mayWrite).toList();
+    List<CommandId> writing =
+        Stream.of(CommandId.values())
+            .filter(CommandId::mayWrite)
+            // They change the note as it is now, and are for nothing else than the past.
+            .filter(id -> !id.isFromThePast())
+            .toList();
     List<CommandId> before = writing.stream().filter(note::isEnabled).toList();
     assertTrue(
         before.containsAll(

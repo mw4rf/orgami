@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -110,6 +111,9 @@ class CommandsTest {
           CommandId.SHOW_CHANGES_SINCE,
           CommandId.NEXT_CHANGE,
           CommandId.PREVIOUS_CHANGE,
+          CommandId.RESTORE_VERSION,
+          CommandId.RESTORE_ENTRY,
+          CommandId.TAKE_BACK_PASSAGE,
           CommandId.TOGGLE_CLOSED_ENTRIES,
           CommandId.TOGGLE_ENTRIES_COLUMN,
           CommandId.TOGGLE_IMAGES,
@@ -313,5 +317,14 @@ class CommandsTest {
   @ValueSource(strings = {"", "-", "Cmd-", "-S", "Cmd-Cmd-S", "Cmd-Foo", "F99", "é", "Cmd S"})
   void otherTextsAreNoShortcut(String text) {
     assertEquals(Optional.empty(), Shortcuts.parse(text));
+  }
+
+  @Test
+  void onlyWhatBringsSomethingBackIsForThePastAndItWrites() {
+    List<CommandId> past = Stream.of(CommandId.values()).filter(CommandId::isFromThePast).toList();
+    assertEquals(
+        List.of(CommandId.RESTORE_VERSION, CommandId.RESTORE_ENTRY, CommandId.TAKE_BACK_PASSAGE),
+        past);
+    assertTrue(past.stream().allMatch(CommandId::mayWrite));
   }
 }

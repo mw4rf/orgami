@@ -87,6 +87,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Move Down | none | `move-down` |
 | Promote | none | `promote` |
 | Demote | none | `demote` |
+| Restore This Entry | none | `restore-entry` |
 | Delete Entry… | none | `delete-entry` |
 
 **Format**, in the note editor and in a page that is being written
@@ -162,6 +163,8 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Show Changes Since… | none | `show-changes-since` |
 | Next Change | none | `next-change` |
 | Previous Change | none | `previous-change` |
+| Restore This Version… | none | `restore-version` |
+| Take Back This Passage | none | `take-back-passage` |
 | Pin in the Sidebar | none | `pin` |
 | Unpin from the Sidebar | none | `unpin` |
 | Move Pinned Up | none | `move-pin-up` |
