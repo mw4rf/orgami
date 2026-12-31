@@ -158,6 +158,16 @@ public final class LinkResolver {
         : Optional.empty();
   }
 
+  /**
+   * Returns the notes that a link by a name can mean, once its own file has nothing of this name;
+   * in the order of {@link NoteName}.
+   *
+   * @param from the file that has the link
+   */
+  public List<Path> notesNamed(Path from, String name) {
+    return noteName(from, name).notes();
+  }
+
   private NoteName noteName(Path from, String text) {
     List<Path> notes = index.named(text).stream().filter(isNote).toList();
     Path folder = from.getParent();

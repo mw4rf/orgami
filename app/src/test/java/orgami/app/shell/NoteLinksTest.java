@@ -342,7 +342,6 @@ class NoteLinksTest {
     "[[id:nobody]], editor.link.no-such-id, ",
     "[[#nobody]], editor.link.no-such-custom-id, ",
     "[[*Nobody]], editor.link.no-such-heading, ",
-    "[[nobody]], editor.link.no-such-target, ",
     "[[file:sub/b.org::/x/]], editor.link.unsupported-search, ",
   })
   void whatOrgamiDoesNotOpenIsRefusedWithItsReason(String link, String key, String type) {
@@ -355,6 +354,15 @@ class NoteLinksTest {
     awaitTold(key, "//host/path".equals(type) ? Path.of(type) : type);
     assertTrue(opened.isEmpty());
     assertEquals(note.file, passage().orElseThrow().path());
+  }
+
+  /** With a folder for notes the note is offered: NotebookTest. */
+  @Test
+  void withoutAFolderForNotesANameIsOneOfTheFile() {
+    open("* One\nSee [[nobody]] now.\n", "[notes]\nroots = []\n");
+    caretAt("[[nobody]]", 3);
+    note.run(CommandId.FOLLOW_LINK);
+    awaitTold("editor.link.no-such-target");
   }
 
   /** The sentence sends the user to the list of problems, which has them. */
