@@ -1,0 +1,21 @@
+# Written by ./og oracle --update. Do not edit.
+source: planned-twice-diary.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-13
+days: 4
+setting: org-agenda-skip-scheduled-if-deadline-is-shown t
+
+day: 2024-02-13
+item: deadline entry=9 line=10 date=2024-02-13 keyword=TODO state=active
+
+day: 2024-02-14
+item: deadline-overdue entry=9 line=10 date=2024-02-13 days=1 keyword=TODO state=active
+item: deadline entry=3 line=4 date=2024-02-14 keyword=TODO state=active
+item: deadline entry=7 line=8 date=2024-02-14 keyword=TODO state=active diary=yes
+item: deadline-warning entry=5 line=6 date=2024-02-16 days=2 keyword=TODO state=active
+
+day: 2024-02-16
+item: deadline entry=5 line=6 date=2024-02-16 keyword=TODO state=active

@@ -179,7 +179,7 @@ final class EngineInventory {
     String unread = "expressions of the diary, not read";
     agenda.with(read, unread);
     for (FileOutline outline : outlines) {
-      AgendaFile file = AgendaFile.of(outline);
+      AgendaFile file = AgendaFile.of(outline, preferences.agenda());
       int others = file.unreadDiaryExpressions(preferences.agenda().diaryDateStyle()).size();
       for (int i = 0; i < file.diaryExpressions(); i++) {
         agenda.add(i < others ? unread : read);

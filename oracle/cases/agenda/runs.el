@@ -211,4 +211,146 @@
  (:source "habits-listed.org" :name "skip-done" :profile org-defaults
   :settings "agenda.skip_scheduled_if_done = true"
   :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+
+ ;; The choices of the agenda (M13-T10)
+ (:source "scheduled.org" :name "past-0" :profile org-defaults
+  :settings "agenda.scheduled_past_days = 0"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 14)
+ (:source "scheduled.org" :name "past-2" :profile org-defaults
+  :settings "agenda.scheduled_past_days = 2"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 14)
+ (:source "deadlines.org" :name "past-0" :profile org-defaults
+  :settings "agenda.deadline_past_days = 0"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 8)
+ (:source "deadlines.org" :name "past-2" :profile org-defaults
+  :settings "agenda.deadline_past_days = 2"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 8)
+ (:source "repeaters.org" :name "past-7" :profile org-defaults
+  :settings "agenda.scheduled_past_days = 7\nagenda.deadline_past_days = 7"
+  :now "2024-02-14 10:00" :first "2024-01-29" :days 42)
+ (:source "habits-listed.org" :name "past-2" :profile org-defaults
+  :settings "agenda.scheduled_past_days = 2"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "habits-listed.org" :name "habit-past-2" :profile org-defaults
+  :settings "agenda.habit.past_days = 2"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "habits-listed.org" :name "habit-past-0-every-day" :profile org-defaults
+  :settings "agenda.scheduled_past_days = 3\nagenda.habit.past_days = 0\nagenda.habit.only_for_today = false"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "habits-listed.org" :name "habit-past-0-all-today" :profile org-defaults
+  :settings "agenda.habit.past_days = 0\nagenda.habit.show_all_today = true"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "repeaters.org" :name "next" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2024-02-14 10:00" :first "2024-01-29" :days 42)
+ (:source "repeaters-hours.org" :name "next" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2024-02-17 10:00" :first "2024-02-13" :days 14)
+ (:source "repeaters-month-ends.org" :name "next" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2023-01-31 10:00" :first "2023-01-28" :days 160)
+ (:source "repeaters-past-midnight.org" :name "next" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2024-02-16 10:00" :first "2024-02-12" :days 21)
+ (:source "repeaters-ranges.org" :name "next" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2024-02-14 10:00" :first "2024-02-05" :days 28)
+ (:source "calendar-edges.org" :name "next" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2024-01-30 10:00" :first "2024-01-30" :days 400)
+ (:source "habits-listed.org" :name "next" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\"\nagenda.habit.only_for_today = false"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "repeaters.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.future_repeats = false"
+  :now "2024-02-14 10:00" :first "2024-01-29" :days 42)
+ (:source "repeaters-hours.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.future_repeats = false"
+  :now "2024-02-17 10:00" :first "2024-02-13" :days 14)
+ (:source "repeaters-month-ends.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.future_repeats = false"
+  :now "2023-01-31 10:00" :first "2023-01-28" :days 160)
+ (:source "repeaters-past-midnight.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.future_repeats = false"
+  :now "2024-02-16 10:00" :first "2024-02-12" :days 21)
+ (:source "repeaters-ranges.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.future_repeats = false"
+  :now "2024-02-14 10:00" :first "2024-02-05" :days 28)
+ (:source "calendar-edges.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.future_repeats = false"
+  :now "2024-01-30 10:00" :first "2024-01-30" :days 400)
+ (:source "habits-listed.org" :name "no-repeats" :profile org-defaults
+  :settings "agenda.future_repeats = false\nagenda.habit.only_for_today = false"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "repeaters.org" :name "next-later" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2024-02-14 10:00" :first "2024-02-17" :days 30)
+ (:source "repeaters-past-midnight.org" :name "next-future" :profile org-defaults
+  :settings "agenda.future_repeats = \"next\""
+  :now "2024-02-10 10:00" :first "2024-02-12" :days 21)
+ (:source "repeaters-past-midnight.org" :name "no-repeats-future" :profile org-defaults
+  :settings "agenda.future_repeats = false"
+  :now "2024-02-10 10:00" :first "2024-02-12" :days 21)
+ (:source "planned-twice.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-11" :days 16)
+ (:source "planned-twice.org" :name "one-line" :profile org-defaults
+  :settings "agenda.skip_scheduled_if_deadline_is_shown = true"
+  :now "2024-02-14 10:00" :first "2024-02-11" :days 16)
+ (:source "planned-twice.org" :name "one-line-not-today" :profile org-defaults
+  :settings "agenda.skip_scheduled_if_deadline_is_shown = \"not-today\""
+  :now "2024-02-14 10:00" :first "2024-02-11" :days 16)
+ (:source "planned-twice.org" :name "no-warning" :profile org-defaults
+  :settings "agenda.skip_deadline_warning_if_scheduled = true"
+  :now "2024-02-14 10:00" :first "2024-02-11" :days 16)
+ (:source "planned-twice.org" :name "warning-pre-scheduled" :profile org-defaults
+  :settings "agenda.skip_deadline_warning_if_scheduled = \"pre-scheduled\""
+  :now "2024-02-14 10:00" :first "2024-02-11" :days 16)
+ (:source "planned-twice.org" :name "warning-pre-scheduled-negative" :profile org-defaults
+  :settings "agenda.skip_deadline_warning_if_scheduled = \"pre-scheduled\"\nagenda.deadline_warning_days = -5"
+  :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
+ (:source "planned-twice.org" :name "warning-3" :profile org-defaults
+  :settings "agenda.skip_deadline_warning_if_scheduled = 3"
+  :now "2024-02-14 10:00" :first "2024-02-11" :days 16)
+ (:source "planned-twice.org" :name "warning-0" :profile org-defaults
+  :settings "agenda.skip_deadline_warning_if_scheduled = 0"
+  :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
+ (:source "planned-twice.org" :name "no-warning-one-line" :profile org-defaults
+  :settings "agenda.skip_deadline_warning_if_scheduled = true\nagenda.skip_scheduled_if_deadline_is_shown = true"
+  :now "2024-02-14 10:00" :first "2024-02-14" :days 1)
+ (:source "planned-twice-diary.org" :profile org-defaults
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 4)
+ (:source "planned-twice-diary.org" :name "one-line" :profile org-defaults
+  :settings "agenda.skip_scheduled_if_deadline_is_shown = true"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 4)
+ (:source "planned-twice-diary.org" :name "one-line-not-today" :profile org-defaults
+  :settings "agenda.skip_scheduled_if_deadline_is_shown = \"not-today\""
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 4)
+ ;; None with "pre-scheduled": Org gives an error for a scheduled date of the diary.
+ (:source "planned-twice-diary.org" :name "no-warning" :profile org-defaults
+  :settings "agenda.skip_deadline_warning_if_scheduled = true"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 4)
+ (:source "sorting.org" :name "untimed-first" :profile org-defaults :log (closed)
+  :settings "agenda.untimed_last = false"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 4)
+ (:source "title-times.org" :name "untimed-first" :profile org-defaults
+  :settings "agenda.untimed_last = false"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "habits-listed.org" :name "untimed-first" :profile org-defaults
+  :settings "agenda.untimed_last = false"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "title-times.org" :name "headline-ignored" :profile org-defaults
+  :settings "agenda.time_in_headline = false"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "habits-listed.org" :name "headline-ignored" :profile org-defaults
+  :settings "agenda.time_in_headline = false"
+  :now "2024-02-14 10:00" :first "2024-02-10" :days 12)
+ (:source "diary-places.org" :name "headline-ignored" :profile org-defaults
+  :settings "agenda.time_in_headline = false"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
+ (:source "diary-texts.org" :name "headline-ignored" :profile org-defaults
+  :settings "agenda.time_in_headline = false"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 9)
+ (:source "log-records.org" :name "headline-ignored" :profile org-defaults :log (closed clock state)
+  :settings "agenda.time_in_headline = false"
+  :now "2024-02-14 10:00" :first "2024-02-13" :days 3)
 )

@@ -39,7 +39,6 @@ import orgami.store.LogValue;
  */
 public final class DayNotePane extends HBox {
   private static final Log LOG = Log.of(DayNotePane.class);
-  private static final int LINES = 4;
 
   /** In one line, how much of the text is worth more than a second link, in heights of the text. */
   private static final double TEXT_ROOM = 6;
@@ -339,6 +338,7 @@ public final class DayNotePane extends HBox {
         new NoteWriter(state.preferences(), () -> "none")
             .daily(state.content().index(), state.content().roots(), day)
             .orElseThrow();
+    int count = state.preferences().notes().daily().previewLines();
     return switch (note) {
       case DailyNote.InFile(Path path) ->
           state
@@ -346,14 +346,14 @@ public final class DayNotePane extends HBox {
               .outline(path)
               .map(file ->
                   PageContent.of(file, "", state.preferences(), messages, state.today())
-                      .firstLines(LINES));
+                      .firstLines(count));
       case DailyNote.AtHeading(EntryInfo entry) ->
           state
               .content()
               .outline(entry.file().path())
               .map(file ->
                   PageContent.of(file, entry, state.preferences(), messages, state.today())
-                      .firstLines(LINES));
+                      .firstLines(count));
       case DailyNote.Missing _, DailyNote.Refused _ -> Optional.empty();
     };
   }

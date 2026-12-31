@@ -66,7 +66,7 @@ agenda.default_span = "x"           | 1:23: agenda.default_span: expected "day",
 view = [{ name = "V", block = [{ query = "q", group_by = "x" }] }] | 1:58: view[0].block[0].group_by: expected "day", "month", "category", "keyword", "tag", "parent", "file", "none" or "property:KEY", found the text "x"
 view = [{ name = "V", block = [{ query = "q", group_by = "property:" }] }] | 1:58: view[0].block[0].group_by: expected "day", "month", "category", "keyword", "tag", "parent", "file", "none" or "property:KEY", found the text "property:"
 view = [{ name = "V", block = [{ agenda = "x" }] }] | 1:43: view[0].block[0].agenda: expected "day", "week", "fortnight", "month" or "year", found the text "x"
-agenda.color_by = "x"               | 1:19: agenda.color_by: expected "category", "keyword" or "tag", found the text "x"
+agenda.color_by = "x"               | 1:19: agenda.color_by: expected "category", "keyword", "tag", "priority", "file" or "none", found the text "x"
 agenda.log_mode = ["clock", "x"]    | 1:29: agenda.log_mode[1]: expected "closed", "clock" or "state", found the text "x"
 capture.position = "x"              | 1:20: capture.position: expected "first-child", "last-child", "by-date-desc" or "ask", found the text "x"
 notes.daily.mode = "x"              | 1:20: notes.daily.mode: expected "file-per-day", "datetree" or "off", found the text "x"
@@ -207,6 +207,18 @@ agenda.diary_date_style = "french"  | 1:27: agenda.diary_date_style: expected "a
 [[agenda.holiday]]/name = "H"/float = { month = 1, rank = 1 } | 3:9: agenda.holiday[0].float.weekday: missing, expected "monday", "tuesday", "wednesday", "thursday", "friday", "saturday" or "sunday"
 agenda.day_start_hour = 24          | 1:25: agenda.day_start_hour: expected a whole number from 0 to 23, found 24
 agenda.day_end_hour = 25            | 1:23: agenda.day_end_hour: expected a whole number from 1 to 24, found 25
+agenda.scheduled_past_days = -1      | 1:30: agenda.scheduled_past_days: expected a whole number from 0 to 10000, found -1
+agenda.deadline_past_days = 10001    | 1:29: agenda.deadline_past_days: expected a whole number from 0 to 10000, found 10001
+agenda.habit.past_days = -1          | 1:26: agenda.habit.past_days: expected a whole number from 0 to 10000, found -1
+agenda.future_repeats = "all"        | 1:25: agenda.future_repeats: expected true, false or "next", found the text "all"
+agenda.skip_scheduled_if_deadline_is_shown = "x" | 1:46: agenda.skip_scheduled_if_deadline_is_shown: expected true, false or "not-today", found the text "x"
+agenda.skip_deadline_warning_if_scheduled = "x" | 1:45: agenda.skip_deadline_warning_if_scheduled: expected true, false, "pre-scheduled" or a number of days, found the text "x"
+agenda.skip_deadline_warning_if_scheduled = -1 | 1:45: agenda.skip_deadline_warning_if_scheduled: expected a whole number from 0 to 10000, found -1
+agenda.untimed_last = 1              | 1:23: agenda.untimed_last: expected true or false, found 1
+agenda.time_in_headline = "x"        | 1:27: agenda.time_in_headline: expected true or false, found the text "x"
+agenda.under_way_minutes = 0         | 1:28: agenda.under_way_minutes: expected a whole number from 1 to 1440, found 0
+agenda.category_color.garden = ""    | 1:32: agenda.category_color.garden: expected a text that is not empty, found the text ""
+notes.daily.preview_lines = 21       | 1:29: notes.daily.preview_lines: expected a whole number from 1 to 20, found 21
 agenda.default_event_minutes = 0    | 1:32: agenda.default_event_minutes: expected a whole number from 1 to 1440, found 0
 archive.location = "old.org"        | 1:20: archive.location: expected a file and a heading separated by ::, found the text "old.org"
 reminder = [{ query = "q", before = ["1x"] }] | 1:38: reminder[0].before[0]: expected a duration such as 30min, 2h, 1d or 1w, found the text "1x"

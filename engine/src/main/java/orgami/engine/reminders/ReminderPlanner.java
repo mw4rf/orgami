@@ -41,7 +41,10 @@ import orgami.orgcore.timestamp.ClockTime;
  * -3d} keeps out of the agenda is not announced, nor are the warnings of deadlines, log records and
  * holidays. A date that an expression of the diary gives is announced on each of its days when it
  * is a timestamp; a line {@code %%(…)} is not, as {@code org-agenda-to-appt} leaves it out too. A
- * repeat counts even if an earlier one was never marked as done, as in the agenda of a day to come.
+ * repeat counts even if an earlier one was never marked as done, as in the agenda of a day to come,
+ * and even if {@code agenda.future_repeats} keeps it out of the lists until its day. An entry that
+ * is scheduled for the day of its deadline is announced for both dates, whatever {@code
+ * agenda.skip_scheduled_if_deadline_is_shown} says.
  *
  * <p><b>When.</b> A date with a time is due before it by each lead time of the rule, or at that
  * time if the rule has none. The time is the one of the agenda, which also reads it in the
@@ -78,8 +81,9 @@ public final class ReminderPlanner {
    */
   public ReminderPlanner(Preferences preferences, AgendaSource agenda) {
     this.preferences = preferences;
-    // A list may leave out the habits of the days to come; they are due all the same.
-    this.agenda = agenda.withHabitsOnEveryDay();
+    // A list may leave out the habits and the repeats of the days to come, and the scheduled date
+    // of an entry that it has for its deadline; they are due all the same.
+    this.agenda = agenda.withHabitsOnEveryDay().withEveryRepeat().withScheduledBesideDeadline();
     List<ReminderPreferences> written = preferences.reminders();
     for (int i = 0; i < written.size(); i++) {
       switch (QueryParser.parse(written.get(i).query(), preferences.properties())) {

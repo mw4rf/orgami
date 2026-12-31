@@ -21,8 +21,9 @@ import orgami.engine.view.AgendaSource;
 /**
  * An agenda with the tasks of the notes of the days: {@code notes.daily.tasks = "show"}, which Org
  * does not have. An open entry of the note of a day that is not planned is listed on this day, as
- * an {@link AgendaItem.Kind#NOTE} after what the other agenda has for it, unless this one has the
- * entry there already for a timestamp. Nothing is written.
+ * an {@link AgendaItem.Kind#NOTE} after what the other agenda has for it, or before what has a time
+ * if this is where the preferences want what has none, unless this agenda has the entry there
+ * already for a timestamp. Nothing is written.
  *
  * <p>Immutable. It keeps the tasks of each file, so that after a change only the files that changed
  * are examined again.
@@ -30,20 +31,26 @@ import orgami.engine.view.AgendaSource;
 public final class DayNoteAgenda implements AgendaSource {
   private final AgendaSource others;
   private final DayNotes notes;
+  private final boolean untimedLast;
   private final Map<Path, Known> files;
 
   /** What is known of a file as it was at a moment. */
   private record Known(FileOutline file, List<DayNotes.Task> tasks) {}
 
-  private DayNoteAgenda(AgendaSource others, DayNotes notes, Map<Path, Known> files) {
+  private DayNoteAgenda(
+      AgendaSource others, DayNotes notes, boolean untimedLast, Map<Path, Known> files) {
     this.others = Objects.requireNonNull(others);
     this.notes = Objects.requireNonNull(notes);
+    this.untimedLast = untimedLast;
     this.files = files;
   }
 
+  /**
+   * @param untimedLast as {@link orgami.engine.preferences.AgendaPreferences#untimedLast}
+   */
   public static DayNoteAgenda of(
-      AgendaSource others, DayNotes notes, Collection<FileOutline> files) {
-    return new DayNoteAgenda(others, notes, Map.of()).update(others, files);
+      AgendaSource others, DayNotes notes, boolean untimedLast, Collection<FileOutline> files) {
+    return new DayNoteAgenda(others, notes, untimedLast, Map.of()).update(others, files);
   }
 
   /** Returns the agenda of another state of the files, examining only the outlines that are new. */
@@ -51,7 +58,7 @@ public final class DayNoteAgenda implements AgendaSource {
     Map<Path, Known> updated = new HashMap<>();
     outlines.forEach(
         outline -> updated.put(outline.file().path(), new Known(outline, tasks(outline))));
-    return new DayNoteAgenda(another, notes, updated);
+    return new DayNoteAgenda(another, notes, untimedLast, updated);
   }
 
   private List<DayNotes.Task> tasks(FileOutline outline) {
@@ -89,14 +96,28 @@ public final class DayNoteAgenda implements AgendaSource {
           .filter(item ->
               item.kind() == AgendaItem.Kind.TIMESTAMP || item.kind() == AgendaItem.Kind.RANGE)
           .forEach(item -> dated.add(item.entry()));
-      entries.stream()
-          .filter(entry -> !dated.contains(entry))
-          .forEach(entry -> there.add(item(entry, day)));
+      there.addAll(
+          untimedLast ? there.size() : timed(there),
+          entries.stream()
+              .filter(entry -> !dated.contains(entry))
+              .map(entry -> item(entry, day))
+              .toList());
     });
     List<AgendaItem> all = new ArrayList<>();
     days.values().forEach(all::addAll);
     all.addAll(without);
     return all;
+  }
+
+  /** Returns the place of the first item with a time, or of the habits, which are always last. */
+  private static int timed(List<AgendaItem> items) {
+    int place = 0;
+    while (place < items.size()
+        && items.get(place).time().isEmpty()
+        && items.get(place).habit().isEmpty()) {
+      place++;
+    }
+    return place;
   }
 
   private static AgendaItem item(EntryInfo entry, LocalDate day) {
@@ -118,13 +139,25 @@ public final class DayNoteAgenda implements AgendaSource {
   /** {@inheritDoc} No file is examined again. */
   @Override
   public DayNoteAgenda withLog(Set<LogRecordKind> kinds) {
-    return new DayNoteAgenda(others.withLog(kinds), notes, files);
+    return new DayNoteAgenda(others.withLog(kinds), notes, untimedLast, files);
   }
 
   /** {@inheritDoc} No file is examined again. */
   @Override
   public DayNoteAgenda withHabitsOnEveryDay() {
-    return new DayNoteAgenda(others.withHabitsOnEveryDay(), notes, files);
+    return new DayNoteAgenda(others.withHabitsOnEveryDay(), notes, untimedLast, files);
+  }
+
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public DayNoteAgenda withEveryRepeat() {
+    return new DayNoteAgenda(others.withEveryRepeat(), notes, untimedLast, files);
+  }
+
+  /** {@inheritDoc} No file is examined again. */
+  @Override
+  public DayNoteAgenda withScheduledBesideDeadline() {
+    return new DayNoteAgenda(others.withScheduledBesideDeadline(), notes, untimedLast, files);
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */

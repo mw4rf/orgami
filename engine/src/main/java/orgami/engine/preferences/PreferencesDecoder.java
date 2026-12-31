@@ -22,7 +22,12 @@ import java.util.stream.Stream;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
 import orgami.engine.preferences.AgendaPreferences.DimBlocked;
+import orgami.engine.preferences.AgendaPreferences.FutureRepeats;
+import orgami.engine.preferences.AgendaPreferences.LastDays;
 import orgami.engine.preferences.AgendaPreferences.NamedSpan;
+import orgami.engine.preferences.AgendaPreferences.NamedWarning;
+import orgami.engine.preferences.AgendaPreferences.ScheduledBesideDeadline;
+import orgami.engine.preferences.AgendaPreferences.WarningIfScheduled;
 import orgami.engine.preferences.CapturePreferences.DateChoice;
 import orgami.engine.preferences.CapturePreferences.Position;
 import orgami.engine.preferences.CapturePreferences.Target;
@@ -491,14 +496,52 @@ final class PreferencesDecoder {
             in.flag("skip_scheduled_if_done", defaults.skipScheduledIfDone()),
             in.flag("skip_deadline_if_done", defaults.skipDeadlineIfDone()),
             in.flag("skip_timestamp_if_done", defaults.skipTimestampIfDone()),
+            in.whole(
+                "scheduled_past_days",
+                defaults.scheduledPastDays(),
+                0,
+                AgendaPreferences.MOST_PAST_DAYS),
+            in.whole(
+                "deadline_past_days",
+                defaults.deadlinePastDays(),
+                0,
+                AgendaPreferences.MOST_PAST_DAYS),
+            flagOr(
+                in,
+                "future_repeats",
+                FutureRepeats.ALL,
+                FutureRepeats.NONE,
+                FutureRepeats.NEXT_WORD,
+                FutureRepeats.NEXT,
+                defaults.futureRepeats()),
+            flagOr(
+                in,
+                "skip_scheduled_if_deadline_is_shown",
+                ScheduledBesideDeadline.HIDDEN,
+                ScheduledBesideDeadline.SHOWN,
+                ScheduledBesideDeadline.HIDDEN_IF_PAST_WORD,
+                ScheduledBesideDeadline.HIDDEN_IF_PAST,
+                defaults.scheduledBesideDeadline()),
+            warningIfScheduled(in),
+            in.flag("untimed_last", defaults.untimedLast()),
+            in.flag("time_in_headline", defaults.timeInHeadline()),
             weekStart(in),
             span(in, "default_span").orElse(defaults.defaultSpan()),
             in.whole("day_start_hour", defaults.dayStartHour(), 0, 23),
             in.whole("day_end_hour", defaults.dayEndHour(), 1, 24),
             in.whole("default_event_minutes", defaults.defaultEventMinutes(), 1, 1440),
+            in.whole("under_way_minutes", defaults.underWayMinutes(), 1, 1440),
             Set.copyOf(in.words("log_mode", LogRecordKind.values())),
             in.word("color_by", defaults.colorBy(), AgendaPreferences.ColorBy.values()),
-            dimBlocked(in),
+            in.textByKey("category_color", TextRule.NOT_BLANK, TextRule.NOT_BLANK),
+            flagOr(
+                in,
+                "dim_blocked",
+                DimBlocked.DIM,
+                DimBlocked.NO,
+                DimBlocked.HIDE_WORD,
+                DimBlocked.HIDE,
+                defaults.dimBlocked()),
             in.word(
                 "diary_date_style",
                 defaults.diaryDateStyle(),
@@ -513,16 +556,37 @@ final class PreferencesDecoder {
     return read;
   }
 
-  private static DimBlocked dimBlocked(TableReader in) {
-    String key = "dim_blocked";
-    if (!in.has(key) || in.isFlag(key)) {
-      return in.flag(key, true) ? DimBlocked.DIM : DimBlocked.NO;
+  /** Reads a key that takes true, false or one word. */
+  private static <T> T flagOr(
+      TableReader in, String key, T ifTrue, T ifFalse, String word, T ifWord, T fallback) {
+    if (!in.has(key)) {
+      return fallback;
     }
+    if (in.isFlag(key)) {
+      return in.flag(key, true) ? ifTrue : ifFalse;
+    }
+    TextRule rule = new TextRule(Phrase.of(Kind.TRUE_FALSE_OR, '"' + word + '"'), word::equals);
+    return in.text(key, rule).map(_ -> ifWord).orElse(fallback);
+  }
+
+  private static WarningIfScheduled warningIfScheduled(TableReader in) {
+    String key = "skip_deadline_warning_if_scheduled";
+    WarningIfScheduled fallback = AgendaPreferences.DEFAULTS.warningIfScheduled();
+    if (!in.has(key)) {
+      return fallback;
+    }
+    if (in.isFlag(key)) {
+      return in.flag(key, true) ? NamedWarning.NONE : NamedWarning.FULL;
+    }
+    if (in.isNumber(key)) {
+      return new LastDays(in.whole(key, 0, 0, AgendaPreferences.MOST_PAST_DAYS));
+    }
+    String word = NamedWarning.FROM_SCHEDULED_WORD;
     TextRule rule =
-        new TextRule(
-            Phrase.of(Kind.TRUE_FALSE_OR, '"' + DimBlocked.HIDE_WORD + '"'),
-            DimBlocked.HIDE_WORD::equals);
-    return in.text(key, rule).map(_ -> DimBlocked.HIDE).orElse(DimBlocked.DIM);
+        new TextRule(Phrase.of(Kind.TRUE_FALSE_WORD_OR_DAYS, '"' + word + '"'), word::equals);
+    return in.text(key, rule)
+        .<WarningIfScheduled>map(_ -> NamedWarning.FROM_SCHEDULED)
+        .orElse(fallback);
   }
 
   /** The value given for a key with an error is never used: an error sets the file aside. */
@@ -568,7 +632,10 @@ final class PreferencesDecoder {
         in.whole("preceding_days", defaults.precedingDays(), 0, HabitPreferences.MOST_DAYS),
         in.whole("following_days", defaults.followingDays(), 0, HabitPreferences.MOST_DAYS),
         in.flag("only_for_today", defaults.onlyForToday()),
-        in.flag("show_all_today", defaults.showAllToday()));
+        in.flag("show_all_today", defaults.showAllToday()),
+        in.has("past_days")
+            ? OptionalInt.of(in.whole("past_days", 0, 0, AgendaPreferences.MOST_PAST_DAYS))
+            : defaults.pastDays());
   }
 
   private static DayOfWeek weekStart(TableReader in) {
@@ -896,7 +963,8 @@ final class PreferencesDecoder {
             daily.texts("also_named", day.alsoNamed(), TextRule.DAY_FILE),
             daily.text("entry", day.entry(), TextRule.NOTE_ENTRY),
             daily.word("entry_under", day.entryUnder(), NotePreferences.EntryUnder.values()),
-            daily.word("tasks", day.tasks(), NotePreferences.DayTasks.values())),
+            daily.word("tasks", day.tasks(), NotePreferences.DayTasks.values()),
+            daily.whole("preview_lines", day.previewLines(), 1, 20)),
         periodic(in, NotePeriod.WEEK, TextRule.WEEK_FILE, TextRule.WEEK_LINE),
         periodic(in, NotePeriod.MONTH, TextRule.DAY_FILE, TextRule.DAY_LINE),
         periodic(in, NotePeriod.YEAR, TextRule.DAY_FILE, TextRule.DAY_LINE));

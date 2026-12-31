@@ -2,8 +2,13 @@ package orgami.engine.agenda;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.LongConsumer;
 import java.util.stream.IntStream;
 import orgami.engine.agenda.DateSource.Diary;
@@ -11,7 +16,11 @@ import orgami.engine.agenda.DateSource.Log;
 import orgami.engine.agenda.DateSource.Plain;
 import orgami.engine.agenda.DateSource.Planned;
 import orgami.engine.agenda.DateSource.Range;
+import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.AgendaPreferences;
+import orgami.engine.preferences.AgendaPreferences.LastDays;
+import orgami.engine.preferences.AgendaPreferences.NamedWarning;
+import orgami.engine.preferences.AgendaPreferences.ScheduledBesideDeadline;
 import orgami.engine.preferences.HabitPreferences;
 import orgami.engine.preferences.LogRecordKind;
 import orgami.orgcore.diary.DiaryRule;
@@ -28,9 +37,6 @@ import orgami.orgcore.diary.DiaryRule;
  *     that only Emacs knows
  */
 public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
-  /** Emacs stops reminding after that many days ({@code org-scheduled-past-days} and the like). */
-  private static final long PAST_DAYS = 10_000;
-
   /** An entry that waits is more urgent than its priority, by this and the days since its date. */
   private static final long SCHEDULED_URGENCY = 99;
 
@@ -45,7 +51,8 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
    * Returns the agenda of some files. A pure function: the present is an argument, and there is no
    * time zone.
    *
-   * @param files in the order in which occurrences that are equal otherwise are listed
+   * @param files made with the same preferences, in the order in which occurrences that are equal
+   *     otherwise are listed
    * @param today the only day with reminders and warnings; repeats of planned dates come after it
    */
   public static Agenda of(
@@ -64,6 +71,10 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
     private final long today;
     private final AgendaPreferences preferences;
     private final List<List<Occurrence>> days;
+
+    /** The days of the period with a deadline of each entry; filled only if they are asked for. */
+    private final Map<EntryInfo, Set<Long>> deadlineDays = new IdentityHashMap<>();
+
     private final List<UnevaluatedDate> unevaluated = new ArrayList<>();
 
     private Builder(AgendaPeriod period, LocalDate today, AgendaPreferences preferences) {
@@ -81,7 +92,7 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
     private List<AgendaDay> days() {
       List<AgendaDay> found = new ArrayList<>();
       for (List<Occurrence> occurrences : days) {
-        occurrences.sort(Occurrence.EMACS_ORDER);
+        occurrences.sort(Occurrence.emacsOrder(preferences.untimedLast()));
         found.add(new AgendaDay(first.plusDays(found.size()), occurrences));
       }
       return found;
@@ -128,22 +139,44 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
       if (isInPeriod(today) && day < today) {
         addScheduled(planned, today, OccurrenceKind.SCHEDULED_REMINDER);
       }
-      forEachRepeat(
+      forEachRepeatToCome(
           planned.repetition(),
+          day,
           Math.max(today, day) + 1,
           repeat -> addScheduled(planned, repeat, OccurrenceKind.SCHEDULED));
     }
 
     private void addScheduled(Planned planned, long day, OccurrenceKind kind) {
-      if (isListed(planned, day)) {
+      if (isListed(planned, day) && !isHiddenByDeadline(planned, day, planned.day())) {
         long waited = day - planned.day();
         putPlanned(planned, day, kind, planned.entry().priority() + SCHEDULED_URGENCY + waited);
       }
     }
 
-    private static boolean isListed(Planned planned, long day) {
+    private boolean isListed(Planned planned, long day) {
       long waited = day - planned.day();
-      return waited >= planned.cookie().orElse(0) && waited <= PAST_DAYS;
+      int past = preferences.scheduledPastDays();
+      if (planned.habit().isPresent()) {
+        past = preferences.habit().pastDays().orElse(past);
+      }
+      return waited >= planned.cookie().orElse(0) && waited <= past;
+    }
+
+    /**
+     * Whether an entry is on a day for its deadline only (oracle {@code
+     * agenda/planned-twice.org.one-line*}). The deadlines of a file come before its scheduled
+     * dates.
+     *
+     * @param scheduled the scheduled date, of which the day may be a repeat
+     */
+    private boolean isHiddenByDeadline(DateSource source, long day, long scheduled) {
+      boolean may =
+          switch (preferences.scheduledBesideDeadline()) {
+            case SHOWN -> false;
+            case HIDDEN -> true;
+            case HIDDEN_IF_PAST -> scheduled < today;
+          };
+      return may && deadlineDays.getOrDefault(source.entry().info(), Set.of()).contains(day);
     }
 
     /**
@@ -182,8 +215,9 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         if (isInPeriod(day) && day != today && isListed(planned, day)) {
           put.accept(day);
         }
-        forEachRepeat(
+        forEachRepeatToCome(
             planned.repetition(),
+            day,
             Math.max(today, day) + 1,
             repeat -> {
               if (isListed(planned, repeat)) {
@@ -205,30 +239,50 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         putPlanned(planned, day, OccurrenceKind.DEADLINE, deadlineUrgency(planned, day));
       }
       long left = day - today;
-      if (isInPeriod(today) && left != 0 && left <= warningDays(planned) && -left <= PAST_DAYS) {
+      if (isInPeriod(today)
+          && left != 0
+          && (left > 0 ? left <= warningDays(planned) : -left <= preferences.deadlinePastDays())) {
         OccurrenceKind kind =
             left > 0 ? OccurrenceKind.DEADLINE_WARNING : OccurrenceKind.DEADLINE_OVERDUE;
         putPlanned(planned, today, kind, deadlineUrgency(planned, today));
       }
-      forEachRepeat(
+      forEachRepeatToCome(
           planned.repetition(),
+          day,
           today + 1,
-          repeat -> {
-            if (repeat != day) {
+          repeat ->
               putPlanned(
-                  planned, repeat, OccurrenceKind.DEADLINE, deadlineUrgency(planned, repeat));
-            }
-          });
+                  planned, repeat, OccurrenceKind.DEADLINE, deadlineUrgency(planned, repeat)));
     }
 
     private long deadlineUrgency(Planned planned, long day) {
       return planned.entry().priority() + (day == today ? today - planned.day() : 0);
     }
 
-    /** A period that is not positive replaces the one of the timestamp, too. */
+    /**
+     * A period that is not positive replaces the one of the timestamp, too. A scheduled date may
+     * make the period shorter, never longer (oracle {@code agenda/planned-twice.org.warning-*}).
+     * Org gives an error for a scheduled date of the diary with {@code pre-scheduled}; here the
+     * deadline is then announced as usual.
+     */
     private long warningDays(Planned planned) {
       int standard = preferences.deadlineWarningDays();
-      return standard <= 0 ? -(long) standard : planned.cookie().orElse(standard);
+      long days = standard <= 0 ? -(long) standard : planned.cookie().orElse(standard);
+      if (planned.beside().isEmpty()) {
+        return days;
+      }
+      return switch (preferences.warningIfScheduled()) {
+        case NamedWarning.FULL -> days;
+        case NamedWarning.NONE -> 0;
+        case NamedWarning.FROM_SCHEDULED -> {
+          OptionalLong scheduled = planned.beside().get().day();
+          yield scheduled.isEmpty()
+              ? days
+              // The number of the preferences as written: a negative one leaves no warning.
+              : Math.min(days, Math.min(planned.day() - scheduled.getAsLong(), standard));
+        }
+        case LastDays(int count) -> Math.min(days, count);
+      };
     }
 
     private void putPlanned(Planned planned, long day, OccurrenceKind kind, long urgency) {
@@ -253,6 +307,43 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           : Optional.empty();
     }
 
+    /**
+     * Calls an action with each repeat of a planned date that is listed from a day on, which is
+     * after today, and never with the date itself. A deadline with an hour of the next day has a
+     * repeat before its date (oracle {@code agenda/repeaters-past-midnight.org.future}).
+     */
+    private void forEachRepeatToCome(
+        Optional<Repetition> repetition, long date, long from, LongConsumer action) {
+      forEachRepeat(
+          repetition,
+          from,
+          repeat -> {
+            if (repeat != date && isListedRepeat(repetition.get(), date, repeat)) {
+              action.accept(repeat);
+            }
+          });
+    }
+
+    /** Whether the preferences want a repeat (oracle {@code agenda/*.next}, {@code no-repeats}). */
+    private boolean isListedRepeat(Repetition repetition, long date, long repeat) {
+      return repeat <= today
+          || repeat == date
+          || switch (preferences.futureRepeats()) {
+            case ALL -> true;
+            case NEXT -> isFirstToCome(repetition, repeat);
+            case NONE -> false;
+          };
+    }
+
+    private boolean isFirstToCome(Repetition repetition, long repeat) {
+      for (long day = today + 1; day < repeat; day++) {
+        if (repetition.occursOn(day)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
     /** Unlike a planned date, it has its repeats before today too, and for done entries. */
     private void addPlain(Plain plain) {
       if (isSkipped(plain)) {
@@ -266,7 +357,8 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
           plain.repetition(),
           start,
           repeat -> {
-            if (plain.written().filter(date -> date.toEpochDay() == repeat).isEmpty()) {
+            if (plain.written().filter(date -> date.toEpochDay() == repeat).isEmpty()
+                && isListedRepeat(plain.repetition().get(), plain.day(), repeat)) {
               putPlain(plain, repeat, LocalDate.ofEpochDay(plain.day()));
             }
           });
@@ -331,8 +423,11 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         }
         long priority = diary.entry().priority();
         switch (diary.place()) {
-          case SCHEDULED ->
+          case SCHEDULED -> {
+            if (!isHiddenByDeadline(diary, day, day)) {
               putDiary(diary, day, OccurrenceKind.SCHEDULED, priority + SCHEDULED_URGENCY);
+            }
+          }
           case DEADLINE -> putDiary(diary, day, OccurrenceKind.DEADLINE, priority);
           case TIMESTAMP -> putDiary(diary, day, OccurrenceKind.TIMESTAMP, priority);
           case LINE -> {
@@ -345,7 +440,9 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                           OccurrenceKind.SEXP,
                           diary.span(),
                           Optional.empty(),
-                          TimeText.find("", DatedEntry.withoutTimestamps(text)),
+                          preferences.timeInHeadline()
+                              ? TimeText.find("", DatedEntry.withoutTimestamps(text))
+                              : Optional.empty(),
                           0,
                           Optional.empty(),
                           Optional.empty(),
@@ -408,6 +505,10 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
         Optional<DueRepeat> due,
         Optional<HabitGraph> habit,
         long urgency) {
+      if (preferences.scheduledBesideDeadline() != ScheduledBesideDeadline.SHOWN
+          && isDeadline(kind)) {
+        deadlineDays.computeIfAbsent(source.entry().info(), _ -> new HashSet<>()).add(day);
+      }
       int distance = kind.isReminder() ? (int) Math.abs(day - date.orElseThrow().toEpochDay()) : 0;
       days.get((int) (day - start))
           .add(
@@ -424,6 +525,13 @@ public record Agenda(List<AgendaDay> days, List<UnevaluatedDate> unevaluated) {
                   Optional.empty(),
                   habit,
                   urgency));
+    }
+
+    private static boolean isDeadline(OccurrenceKind kind) {
+      return switch (kind) {
+        case DEADLINE, DEADLINE_WARNING, DEADLINE_OVERDUE -> true;
+        default -> false;
+      };
     }
 
     private static OccurrenceKind kind(LogRecordKind kind) {

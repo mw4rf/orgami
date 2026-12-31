@@ -1,0 +1,48 @@
+#+TITLE: Entries with a scheduled date and a deadline
+#+CATEGORY: twice
+
+* TODO Scheduled today, deadline in two days
+DEADLINE: <2024-02-16 Fri> SCHEDULED: <2024-02-14 Wed>
+* TODO Scheduled yesterday, deadline in two days
+SCHEDULED: <2024-02-13 Tue> DEADLINE: <2024-02-16 Fri>
+* TODO Scheduled tomorrow, deadline in three days
+SCHEDULED: <2024-02-15 Thu> DEADLINE: <2024-02-17 Sat>
+* TODO Scheduled in eight days, deadline in ten
+SCHEDULED: <2024-02-22 Thu> DEADLINE: <2024-02-24 Sat>
+* TODO Scheduled twenty days ago, deadline in twenty with a long warning
+SCHEDULED: <2024-01-25 Thu> DEADLINE: <2024-03-05 Tue -30d>
+* TODO Scheduled twenty days ago, deadline in ten with a short warning
+SCHEDULED: <2024-01-25 Thu> DEADLINE: <2024-02-24 Sat -3d>
+* TODO Scheduled yesterday, deadline in five days
+SCHEDULED: <2024-02-13 Tue> DEADLINE: <2024-02-19 Mon>
+* TODO Scheduled after its deadline
+SCHEDULED: <2024-02-18 Sun> DEADLINE: <2024-02-16 Fri>
+* TODO Scheduled with an inactive date
+SCHEDULED: [2024-02-13 Tue] DEADLINE: <2024-02-16 Fri>
+* TODO Scheduled at an hour of the next day
+SCHEDULED: <2024-02-13 Tue 25:00> DEADLINE: <2024-02-16 Fri>
+* TODO Scheduled for some days
+SCHEDULED: <2024-02-13 Tue>--<2024-02-15 Thu> DEADLINE: <2024-02-16 Fri>
+* TODO Both today
+SCHEDULED: <2024-02-14 Wed 09:00> DEADLINE: <2024-02-14 Wed 17:00>
+* TODO Both on the same day to come
+SCHEDULED: <2024-02-20 Tue> DEADLINE: <2024-02-20 Tue>
+* TODO Both on the same day that has passed
+SCHEDULED: <2024-02-12 Mon> DEADLINE: <2024-02-12 Mon>
+* TODO Scheduled today, deadline two days ago
+SCHEDULED: <2024-02-14 Wed> DEADLINE: <2024-02-12 Mon>
+* TODO Both repeated on the same days
+SCHEDULED: <2024-02-06 Tue +1w> DEADLINE: <2024-02-06 Tue +1w>
+* TODO Both repeated, from a day to come
+SCHEDULED: <2024-02-16 Fri +1w> DEADLINE: <2024-02-16 Fri +1w>
+* TODO Scheduled each day, deadline on a day to come
+SCHEDULED: <2024-02-13 Tue +1d> DEADLINE: <2024-02-21 Wed -0d>
+* DONE Both today, done
+SCHEDULED: <2024-02-14 Wed> DEADLINE: <2024-02-14 Wed>
+* TODO Habit with a deadline today
+SCHEDULED: <2024-02-14 Wed .+2d/4d> DEADLINE: <2024-02-14 Wed>
+:PROPERTIES:
+:STYLE: habit
+:END:
+* TODO Deadline alone
+DEADLINE: <2024-02-16 Fri>

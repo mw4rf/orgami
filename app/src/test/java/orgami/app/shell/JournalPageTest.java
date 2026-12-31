@@ -416,6 +416,17 @@ class JournalPageTest {
         .place();
   }
 
+  /** {@code agenda.under_way_minutes}: 14:00 has no end, and it is 14:10. */
+  @ParameterizedTest
+  @CsvSource({"11, true", "10, false", "1, false", "1440, true"})
+  void anEntryWithoutEndIsUnderWayAsLongAsThePreferencesSay(int minutes, boolean underWay) {
+    clock.set("2026-12-02T14:10:00");
+    preferences("agenda.under_way_minutes = " + minutes + "\n", "");
+    open(1000, 700);
+    assertEquals(
+        underWay, fx(() -> line("Call the carpenter").getAccessibleText()).contains("under way"));
+  }
+
   /** {@code ui.journal.line_detail}: what is written under a title. */
   @Test
   void aLineSaysUnderItsTitleWhatThePreferencesWant() {

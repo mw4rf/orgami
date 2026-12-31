@@ -1,0 +1,32 @@
+# Written by ./og oracle --update. Do not edit.
+source: scheduled.org
+profile: org-defaults
+now: 2024-02-14 10:00
+zone: UTC
+offsets: +0000 +0000
+first: 2024-02-10
+days: 14
+setting: org-scheduled-past-days 0
+
+day: 2024-02-12
+item: scheduled entry=3 line=4 date=2024-02-12 time=09:00 keyword=TODO state=active
+item: scheduled entry=1 line=2 date=2024-02-12 keyword=TODO state=active
+item: scheduled entry=21 line=22 date=2024-02-12
+item: scheduled entry=23 line=24 date=2024-02-12 keyword=DONE state=done
+item: scheduled entry=35 line=36 date=2024-02-12 keyword=TODO state=active
+item: scheduled entry=37 line=38 date=2024-02-12 keyword=TODO state=active
+
+day: 2024-02-14
+item: scheduled entry=7 line=8 date=2024-02-14 time=14:00 minutes=90 keyword=TODO state=active
+item: scheduled entry=5 line=6 date=2024-02-14 keyword=TODO state=active
+item: scheduled entry=25 line=26 date=2024-02-14 keyword=DONE state=done
+item: deadline entry=35 line=36 date=2024-02-14 keyword=TODO state=active
+item: deadline-warning entry=37 line=38 date=2024-02-16 days=2 keyword=TODO state=active
+
+day: 2024-02-16
+item: scheduled entry=9 line=10 date=2024-02-16 keyword=TODO state=active
+item: scheduled entry=27 line=28 date=2024-02-16 keyword=DONE state=done
+item: deadline entry=37 line=38 date=2024-02-16 keyword=TODO state=active
+
+day: 2024-02-17
+item: scheduled entry=39 line=40 date=2024-02-17 keyword=TODO state=active

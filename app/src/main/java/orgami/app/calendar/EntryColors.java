@@ -12,14 +12,20 @@ import orgami.engine.settings.TodoKeywords;
 /** Chooses the colour in which a calendar draws an entry. */
 @FunctionalInterface
 public interface EntryColors {
+  /** The hues of the priorities, the highest first. */
+  List<String> PRIORITIES = List.of("red", "orange", "blue", "teal");
+
   Tint of(EntryInfo entry);
 
   /** Returns the colours that the preferences ask for. */
   static EntryColors of(Preferences preferences) {
     return switch (preferences.agenda().colorBy()) {
-      case CATEGORY -> byCategory();
+      case CATEGORY -> byCategory(preferences.agenda().categoryColors());
       case KEYWORD -> byKeyword();
       case TAG -> byTag(preferences.tags().colors());
+      case PRIORITY -> byPriority();
+      case FILE -> byFile();
+      case NONE -> _ -> Tint.NEUTRAL;
     };
   }
 
@@ -28,11 +34,50 @@ public interface EntryColors {
    * share a hue. Gray is left out, as it is the colour of what is done.
    */
   static EntryColors byCategory() {
-    List<String> hues = Tint.hues().stream().filter(hue -> !hue.equals("gray")).toList();
+    return byCategory(Map.of());
+  }
+
+  /**
+   * The same, but the categories of the preferences have the colours given there, unless the text
+   * is no colour.
+   */
+  static EntryColors byCategory(Map<String, String> colors) {
     return entry ->
-        Tint.of(
-            Optional.of(hues.get(Math.floorMod(entry.category().hashCode(), hues.size()))),
-            Tint.NEUTRAL);
+        Tint.of(Optional.ofNullable(colors.get(entry.category())), hue(entry.category()));
+  }
+
+  private static Tint hue(String name) {
+    List<String> hues = Tint.hues().stream().filter(hue -> !hue.equals("gray")).toList();
+    return Tint.of(
+        Optional.of(hues.get(Math.floorMod(name.hashCode(), hues.size()))), Tint.NEUTRAL);
+  }
+
+  /**
+   * Gives each file one of the hues, by its name without the extension: that of the category that
+   * its entries have when the file states none.
+   */
+  static EntryColors byFile() {
+    return entry -> {
+      String name = entry.file().path().getFileName().toString();
+      int end = name.lastIndexOf('.');
+      return hue(end > 0 ? name.substring(0, end) : name);
+    };
+  }
+
+  /**
+   * Gives an entry the colour of the priority written in its title: red for the highest, then
+   * {@link #PRIORITIES} in turn, and the last one for all those below. The others have none.
+   */
+  static EntryColors byPriority() {
+    return entry ->
+        entry
+            .priority()
+            .map(priority -> {
+              int rank = priority - entry.file().settings().priorities().highest();
+              int place = Math.clamp(rank, 0, PRIORITIES.size() - 1);
+              return Tint.of(Optional.of(PRIORITIES.get(place)), Tint.NEUTRAL);
+            })
+            .orElse(Tint.NEUTRAL);
   }
 
   /** Gives an entry the colour that its state has in the lists. */

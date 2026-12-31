@@ -44,14 +44,19 @@ public record Occurrence(
     long urgency) {
 
   /**
-   * The order of Emacs in a day, {@code org-agenda-sorting-strategy} by default: the habits last,
-   * then by time of day, the occurrences without a time last, then the most urgent first. Equal
-   * occurrences stay in the order in which they were found, so it must be used with a stable sort.
+   * Returns the order of Emacs in a day, {@code org-agenda-sorting-strategy} by default: the habits
+   * last, then by time of day, then the most urgent first. Equal occurrences stay in the order in
+   * which they were found, so it must be used with a stable sort.
+   *
+   * @param untimedLast whether the occurrences without a time come after the others, and not before
    */
-  public static final Comparator<Occurrence> EMACS_ORDER =
-      Comparator.comparing((Occurrence occurrence) -> occurrence.habit().isPresent())
-          .thenComparingInt(Occurrence::startMinutes)
-          .thenComparing(Comparator.comparingLong(Occurrence::urgency).reversed());
+  public static Comparator<Occurrence> emacsOrder(boolean untimedLast) {
+    int untimed = untimedLast ? Integer.MAX_VALUE : -1;
+    return Comparator.comparing((Occurrence occurrence) -> occurrence.habit().isPresent())
+        .thenComparingInt(
+            occurrence -> occurrence.time().map(found -> found.start().toMinutes()).orElse(untimed))
+        .thenComparing(Comparator.comparingLong(Occurrence::urgency).reversed());
+  }
 
   /** Returns the file of the entry. With {@link #line} it names the entry from outside. */
   public Path path() {
@@ -68,10 +73,6 @@ public record Occurrence(
     return !kind.isReminder()
         && date.filter(written -> habit.isPresent() ? written.isBefore(day) : !written.equals(day))
             .isPresent();
-  }
-
-  private int startMinutes() {
-    return time.map(found -> found.start().toMinutes()).orElse(Integer.MAX_VALUE);
   }
 
   /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */

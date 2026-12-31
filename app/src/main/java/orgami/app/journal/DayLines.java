@@ -40,9 +40,6 @@ import orgami.engine.view.ViewResult;
 public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, List<Part> parts) {
   private static final int DAY = 24 * 60;
 
-  /** How long an entry without an end is under way. */
-  private static final int ASSUMED = 30;
-
   /** A line of the day. */
   public sealed interface Line {
     /** The minute of the day that it starts at; nothing if it has no time on this day. */
@@ -53,6 +50,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
    * An entry.
    *
    * @param end the minute that it ends at, which may be on the next day
+   * @param assumed for how many minutes it is under way if it has no end
    * @param time what is shown of its time; empty if it has none
    * @param place what is shown under the title: the heading above or else the category, the
    *     category, or nothing
@@ -62,6 +60,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
       EntryRow row,
       OptionalInt start,
       OptionalInt end,
+      int assumed,
       String time,
       String place,
       Optional<DateMark> deadline)
@@ -74,7 +73,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
     boolean isUnderWay(int minute) {
       return start.isPresent()
           && start.getAsInt() <= minute
-          && minute < end.orElse(start.getAsInt() + ASSUMED);
+          && minute < end.orElse(start.getAsInt() + assumed);
     }
 
     @Override
@@ -163,7 +162,14 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
       }
     }
     for (int i = 0; i < rows.size(); i++) {
-      EntryLine line = line(rows.get(i), found.get(i).item(), words, dates, shown.lineDetail());
+      EntryLine line =
+          line(
+              rows.get(i),
+              found.get(i).item(),
+              request.preferences().agenda().underWayMinutes(),
+              words,
+              dates,
+              shown.lineDetail());
       if (line.start().isPresent()) {
         timed.add(line);
       } else {
@@ -185,7 +191,12 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
   }
 
   private static EntryLine line(
-      EntryRow row, Optional<AgendaItem> item, ViewRows words, DateWords dates, LineDetail detail) {
+      EntryRow row,
+      Optional<AgendaItem> item,
+      int assumed,
+      ViewRows words,
+      DateWords dates,
+      LineDetail detail) {
     Optional<TimeOfDay> time = item.flatMap(AgendaItem::time);
     // An hour of 24 or more is on the next day, on which the agenda has it already.
     OptionalInt start =
@@ -200,6 +211,7 @@ public record DayLines(LocalDate day, List<Line> timed, List<EntryLine> others, 
         row,
         start,
         end,
+        assumed,
         time.map(when -> dates.time(when.start(), Optional.empty())).orElse(""),
         switch (detail) {
           case PLACE -> above.isEmpty() ? row.entry().category() : above.getLast();

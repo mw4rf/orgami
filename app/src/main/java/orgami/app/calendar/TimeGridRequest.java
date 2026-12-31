@@ -147,7 +147,8 @@ public record TimeGridRequest(
 
     List<GridDay> days() {
       List<GridDay> found = new ArrayList<>();
-      Comparator<GridItem> order = Comparator.comparing(GridItem::reason, CalendarItems.ORDER);
+      Comparator<GridItem> order =
+          Comparator.comparing(GridItem::reason, CalendarItems.order(preferences));
       for (int i = 0; i < days; i++) {
         allDay.get(i).sort(order);
         deadlines.get(i).sort(order);

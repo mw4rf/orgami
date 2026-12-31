@@ -132,9 +132,14 @@ class CatalogTest {
                 "org-agenda-dim-blocked-tasks",
                 "org-agenda-files",
                 "org-agenda-log-mode-items",
+                "org-agenda-search-headline-for-time",
+                "org-agenda-show-future-repeats",
                 "org-agenda-skip-deadline-if-done",
+                "org-agenda-skip-deadline-prewarning-if-scheduled",
+                "org-agenda-skip-scheduled-if-deadline-is-shown",
                 "org-agenda-skip-scheduled-if-done",
                 "org-agenda-skip-timestamp-if-done",
+                "org-agenda-sort-notime-is-late",
                 "org-agenda-span",
                 "org-agenda-start-on-weekday",
                 "org-archive-location",
@@ -142,6 +147,7 @@ class CatalogTest {
                 "org-blank-before-new-entry",
                 "org-capture-templates",
                 "org-clock-into-drawer",
+                "org-deadline-past-days",
                 "org-deadline-warning-days",
                 "org-directory",
                 "org-enforce-todo-checkbox-dependencies",
@@ -150,6 +156,7 @@ class CatalogTest {
                 "org-group-tags",
                 "org-habit-following-days",
                 "org-habit-preceding-days",
+                "org-habit-scheduled-past-days",
                 "org-habit-show-all-today",
                 "org-habit-show-habits-only-for-today",
                 "org-id-link-to-org-use-id",
@@ -167,6 +174,7 @@ class CatalogTest {
                 "org-refile-targets",
                 "org-roam-dailies-directory",
                 "org-roam-directory",
+                "org-scheduled-past-days",
                 "org-startup-folded",
                 "org-startup-with-inline-images",
                 "org-startup-with-link-previews",
@@ -236,7 +244,8 @@ class CatalogTest {
     if (known.contains(key)) {
       found.add(key);
     } else if (value instanceof Map<?, ?> table) {
-      boolean named = Set.of("todo.keyword", "tags.key", "tags.color").contains(key);
+      boolean named =
+          Set.of("todo.keyword", "tags.key", "tags.color", "agenda.category_color").contains(key);
       table.forEach((name, part) ->
           look(
               (key.isEmpty() ? "" : key + ".") + (named ? "<name>" : name),

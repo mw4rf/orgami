@@ -3,12 +3,14 @@ package orgami.engine.agenda;
 import java.util.List;
 import orgami.engine.agenda.DateSource.Diary;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.AgendaPreferences.DiaryDateStyle;
 import orgami.orgcore.text.Span;
 
 /**
  * The dates of one file, found once and used for any period: what the agenda needs of a file.
- * Immutable, and a pure function of the outline, so that only the files that change are read again.
+ * Immutable, and a pure function of the outline and the preferences, so that only the files that
+ * change are read again.
  *
  * <p>Entries that lists leave out ({@link orgami.engine.index.EntryInfo#hidden}) have none, and
  * nothing before the first headline counts.
@@ -22,8 +24,11 @@ public final class AgendaFile {
     this.sources = dates.sources();
   }
 
-  public static AgendaFile of(FileOutline outline) {
-    return new AgendaFile(outline, new DateFinder(outline));
+  /**
+   * @param preferences those of the agendas made of it; they say whether a title may give a time
+   */
+  public static AgendaFile of(FileOutline outline, AgendaPreferences preferences) {
+    return new AgendaFile(outline, new DateFinder(outline, preferences.timeInHeadline()));
   }
 
   public FileOutline outline() {

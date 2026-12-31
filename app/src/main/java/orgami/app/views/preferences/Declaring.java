@@ -83,7 +83,7 @@ final class Declaring {
             key -> PROPERTY + key.strip());
   }
 
-  private static Object number(String text) {
+  static Object number(String text) {
     try {
       return Long.valueOf(text.strip());
     } catch (NumberFormatException e) {

@@ -100,7 +100,7 @@ public record MonthGridRequest(
     }
     List<MonthDay> days = new ArrayList<>();
     for (int i = 0; i < count; i++) {
-      items.get(i).sort(Comparator.comparing(GridItem::reason, CalendarItems.ORDER));
+      items.get(i).sort(Comparator.comparing(GridItem::reason, CalendarItems.order(preferences)));
       days.add(new MonthDay(first.plusDays(i), items.get(i)));
     }
     return new MonthGridModel(month, days, list, today, look);
