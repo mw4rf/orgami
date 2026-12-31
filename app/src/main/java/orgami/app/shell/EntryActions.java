@@ -801,6 +801,11 @@ final class EntryActions {
         .ifPresent(window.banners()::show);
   }
 
+  /** What says why something was not done. */
+  WriteBanners banners() {
+    return banners;
+  }
+
   /** Returns why something was not done, in words. */
   String reason(Outcome outcome) {
     return banners.of(outcome).map(Banner::text).orElse("");

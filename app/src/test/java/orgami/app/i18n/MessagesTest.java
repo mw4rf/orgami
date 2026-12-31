@@ -195,6 +195,8 @@ class MessagesTest {
     assertExist("operation.entry-", names(EntryRef.Resolution.Failure.values()));
     assertExist("write.unconfirmed.step.", names(WriteResult.Step.values()));
     assertExist("write.unconfirmed.holds.", names(WriteResult.Holds.values()));
+    // The reasons of PassagePlace.
+    assertExist("restore.passage.", "moved", "changed");
     for (SessionProblem.Kind kind : SessionProblem.Kind.values()) {
       assertExist("session.problem.", kind.key() + ".title", kind.key() + ".text");
     }

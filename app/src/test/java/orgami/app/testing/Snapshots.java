@@ -92,6 +92,35 @@ public final class Snapshots {
     return save(name, HeadlessFx.call(node::getScene), () -> visibleArea(node));
   }
 
+  /**
+   * Saves a menu over a window in both appearances. A menu that is open takes new colours too late
+   * for its image: it is opened once in each.
+   *
+   * @param window the scene that the menu belongs to
+   * @param open closes the menu if it is open, opens it, and returns its scene
+   */
+  public static Images saveMenu(String name, Scene window, Supplier<Scene> open) {
+    try {
+      Path[] files = new Path[2];
+      for (ColorScheme scheme : new ColorScheme[] {ColorScheme.LIGHT, ColorScheme.DARK}) {
+        HeadlessFx.run(() -> window.getPreferences().setColorScheme(scheme));
+        HeadlessFx.awaitLayout(window);
+        Scene menu = open.get();
+        HeadlessFx.run(() -> menu.getPreferences().setColorScheme(scheme));
+        for (int i = 0; i < 2; i++) {
+          HeadlessFx.run(() -> menu.getRoot().applyCss());
+          HeadlessFx.awaitLayout(menu);
+        }
+        files[scheme == ColorScheme.LIGHT ? 0 : 1] =
+            render(
+                name, menu, () -> new Rectangle2D(0, 0, menu.getWidth(), menu.getHeight()), scheme);
+      }
+      return new Images(files[0], files[1]);
+    } finally {
+      HeadlessFx.run(() -> window.getPreferences().setColorScheme(null));
+    }
+  }
+
   private static Images save(String name, Scene scene, Supplier<Rectangle2D> area) {
     if (!name.matches("[a-z0-9]+(-[a-z0-9]+)*")) {
       throw new IllegalArgumentException("Not a snapshot name: " + name);

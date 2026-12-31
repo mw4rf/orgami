@@ -270,3 +270,13 @@
     -fx-background-insets: 0, 1.5px;
     -fx-font-weight: bold;
 }
+
+/* What the restoration of a version changes, in counts */
+.restore-counts {
+    -fx-spacing: 2;
+    -fx-padding: 0 0 0 12;
+}
+
+.restore-counts > .sheet-text {
+    -fx-text-fill: -og-text;
+}
