@@ -129,8 +129,6 @@ public final class DayNotePane extends HBox {
       title.setMinWidth(USE_PREF_SIZE);
       text.setMinWidth(0);
       setMinWidth(0);
-      // In a short window the calendar gives way, and not the buttons.
-      setMinHeight(USE_PREF_SIZE);
     }
     about.setMinWidth(0);
     setHgrow(about, Priority.ALWAYS);
