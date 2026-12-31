@@ -124,7 +124,10 @@ class DiagnosticActionsTest {
         "todo: changed sequences=1 keywords=2",
         "property: changed properties=1",
         "view: changed views=1",
-        "capture: changed position=FIRST_CHILD templates=1",
+        "search: changed group_by=SET kind=ALL preview=true",
+        "capture: changed position=FIRST_CHILD asked_position=FIRST_CHILD default_template=SET"
+            + " default_keyword=SET default_tags=1 suggest=RECENT recent_count=6 after=NOTICE"
+            + " keep_draft=true show_preview=true templates=1",
         "git: changed enabled=true repository=SET commit_message=SET",
         "emacs: default lock_files=WARN",
         "attach: default directory=DEFAULT open_extensions=0",
