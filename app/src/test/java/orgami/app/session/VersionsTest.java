@@ -498,6 +498,25 @@ class VersionsTest {
     assertFalse(ran("commit"));
   }
 
+  /** As the checks of a start do, on a demonstration whose preferences turn git on. */
+  @Test
+  void aRunWithoutGitStartsNeitherGitNorAShell() {
+    List<GitEnvironment.Source> shells = new CopyOnWriteArrayList<>();
+    files.gitPlaces =
+        (source, _) -> {
+          shells.add(source);
+          return GitEnvironment.inherited();
+        };
+    files.withoutGit = true;
+    files.write("b.org", "* B\n");
+    open(AUTO);
+    SyncState state = awaitKind(Standing.Kind.NOT_READY);
+    assertEquals(Optional.of(SyncFailure.GIT_NOT_FOUND), state.standing().trouble());
+    files.close();
+    assertEquals(List.of(), repositories.commands);
+    assertEquals(List.of(), shells);
+  }
+
   // --- The merge ----------------------------------------------------------------
 
   @Test

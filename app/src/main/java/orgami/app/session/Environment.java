@@ -1,5 +1,6 @@
 package orgami.app.session;
 
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.file.InvalidPathException;
@@ -209,6 +210,32 @@ public record Environment(
         writing,
         git,
         gitPlaces,
+        lastSeen,
+        globalShortcut,
+        hostName,
+        wakeUps,
+        layout);
+  }
+
+  /**
+   * Returns this environment without any git, nor the shell that would tell where it is: for a run
+   * that no user has asked for, whose preferences may let versions be made by themselves.
+   */
+  public Environment withoutGit() {
+    return new Environment(
+        dataDirectory,
+        home,
+        workspace,
+        today,
+        loader,
+        timing,
+        writing,
+        new GitSync(
+            _ -> {
+              throw new IOException("no git in this run");
+            },
+            GitSync.Limits.DEFAULT),
+        (_, _) -> GitEnvironment.inherited(),
         lastSeen,
         globalShortcut,
         hostName,

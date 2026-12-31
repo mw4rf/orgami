@@ -163,7 +163,9 @@ public final class Main {
     Runtime.getRuntime()
         .addShutdownHook(
             Thread.ofPlatform().name("orgami-places-end").unstarted(placesFile::close));
-    Session session = new Session(environment.keeping(stateFile.lastSeen()));
+    // The checks and the training open preferences with git, and nobody is there to want a version.
+    Environment wanted = nativeParts.isPresent() ? environment : environment.withoutGit();
+    Session session = new Session(wanted.keeping(stateFile.lastSeen()));
     Runtime.getRuntime()
         .addShutdownHook(
             Thread.ofPlatform()
