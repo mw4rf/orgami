@@ -289,6 +289,14 @@ file, as the right pane of the Journal, with Links to here and what mentions it;
 followed stays in the Wiki, and Back and Forward walk the pages. New Note and the Map of
 the Links are at the top of the column.
 
+- As built (M12-T09): a row above the page has New Note and Map of the Links at the left,
+  Back and Forward at the right. With tabs a note opens here from a link of any page or
+  of the editor, the map, the search, the palette and the sidebar's Notes, Pinned and
+  Recent; its outline stays in the group Files of the sidebar. The tab opens on the page
+  read last, else on the most recent note, else on the offer to choose one. The map takes
+  the whole width and is no step of Back. While the field filters, only Notes is shown.
+  In a narrow window the page goes under the column.
+
 **Search** (the fourth drawing): a page, opened by Search and by typing in it.
 
 ```
