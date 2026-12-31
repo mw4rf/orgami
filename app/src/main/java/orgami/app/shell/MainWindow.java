@@ -151,6 +151,7 @@ public final class MainWindow {
       new SimpleObjectProperty<>(this, "refiled", List.of());
   private final ObjectProperty<Set<String>> journalParts =
       new SimpleObjectProperty<>(this, "journalParts", Set.of());
+  private final BooleanProperty journalHours = new SimpleBooleanProperty(this, "journalHours");
   private final ObjectProperty<String> journalLevel =
       new SimpleObjectProperty<>(this, "journalLevel", "");
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
@@ -208,6 +209,7 @@ public final class MainWindow {
     captured.set(state.captured());
     refiled.set(state.refiled());
     journalParts.set(state.journal().parts());
+    journalHours.set(state.journal().hours());
     journalLevel.set(state.journal().level());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
@@ -354,7 +356,7 @@ public final class MainWindow {
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
             refiled.get(),
-            new JournalChoices(journalParts.get(), journalLevel.get()));
+            new JournalChoices(journalParts.get(), journalLevel.get(), journalHours.get()));
     return normal;
   }
 
@@ -374,6 +376,7 @@ public final class MainWindow {
             captured,
             refiled,
             journalParts,
+            journalHours,
             journalLevel,
             closedEntries,
             systemEvents,
@@ -577,6 +580,11 @@ public final class MainWindow {
   /** The parts of the day that are not as at first; the page of the Journal keeps it up to date. */
   ObjectProperty<Set<String>> journalPartsProperty() {
     return journalParts;
+  }
+
+  /** Whether the Journal shows the part Schedule of its day as hours. */
+  BooleanProperty journalHoursProperty() {
+    return journalHours;
   }
 
   /** The level of the Journal that the user has chosen, by its word; empty for none. */

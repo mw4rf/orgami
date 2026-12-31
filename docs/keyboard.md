@@ -64,6 +64,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Remove Scheduled Date | none | `remove-scheduled` |
 | Remove Deadline | none | `remove-deadline` |
 | Move Overdue to Today… | none | `move-overdue-to-today` |
+| Carry Over Open Tasks… | none | `carry-over-open-tasks` |
 | Change State… | none | `set-state` |
 | Change Priority… | none | `set-priority` |
 | Edit Tags… | `Cmd-Shift-T` | `tags` |
@@ -128,6 +129,7 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Go to… | `Cmd-P` | `go-to-name` |
 | Go to View… | `Cmd-Shift-G` | `go-to-view` |
 | Closed Entries in the Calendar | none | `toggle-closed-entries` |
+| Show the Hours of the Day | none | `toggle-journal-hours` |
 | Show Entries Beside the Calendar | none | `toggle-entries-column` |
 | Show System Events | none | `toggle-system-events` |
 | Zoom In | none | `zoom-in` |
@@ -342,6 +344,13 @@ field, Enter goes there, and Escape changes nothing.
 Back and Forward go through the days that you have seen here, however you came to them. With **All**, below,
 they come back to the days one under another where you left them; to scroll is no step. They have no
 shortcut at first. You can give them one in the preferences, or run them from the command palette.
+
+Show the Hours of the Day shows the part Schedule as hours, and again as a list. Right on the name of the part,
+or Tab from the lines, goes into the hours; there the keys are [those of the calendar](#in-the-calendar). Tab
+goes on to what is after them, Enter opens the page of the entry, and Escape goes back as in the lines.
+
+To give a time to a line without the pointer, select it, run Schedule…, type the day with the time, such as
+`2026-12-02 14:00-15:00`, and press Enter. **A Date…**, under **Schedule** of a line that is open, does the same.
 
 | Key | Effect |
 |---|---|

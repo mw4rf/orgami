@@ -74,7 +74,8 @@ final class MenuBars {
                 CommandId.DEADLINE,
                 CommandId.REMOVE_SCHEDULED,
                 CommandId.REMOVE_DEADLINE,
-                CommandId.MOVE_OVERDUE_TO_TODAY),
+                CommandId.MOVE_OVERDUE_TO_TODAY,
+                CommandId.CARRY_OVER_OPEN_TASKS),
             List.of(
                 CommandId.SET_STATE,
                 CommandId.SET_PRIORITY,
@@ -129,7 +130,8 @@ final class MenuBars {
             List.of(
                 CommandId.TOGGLE_CLOSED_ENTRIES,
                 CommandId.TOGGLE_ENTRIES_COLUMN,
-                CommandId.TOGGLE_SYSTEM_EVENTS),
+                CommandId.TOGGLE_SYSTEM_EVENTS,
+                CommandId.TOGGLE_JOURNAL_HOURS),
             List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
             List.of(CommandId.SHOW_REMINDERS),
             List.of(

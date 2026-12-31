@@ -16,6 +16,9 @@ until you change it.
   week or month that leads to it, the totals of the properties of its days, and its note, which is written in
   place, over the notes of its days. They are chosen at the left of the row, or with Show the Journal by Week, by
   Month and by Year.
+- **Tasks left in earlier notes.** Today lists the open tasks without a date of the notes of the last 30 days, and
+  **Carry Over Open Tasks…** moves them to the note of today, all in one change to undo. A line of the list can
+  move alone. Nothing moves by itself (`notes.daily.carry_over`).
 - **Pages.** An entry or a note is shown as a text to read, whose boxes can be checked and whose links can be
   followed. It is written where it is read: a click in the text puts the caret there, and the page saves by
   itself. What is written is the Org text, and the file keeps its lines.

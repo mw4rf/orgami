@@ -48,7 +48,6 @@ import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.session.SessionState;
-import orgami.app.theme.Tint;
 import orgami.app.work.Background;
 import orgami.app.write.TimeBlock;
 import orgami.engine.index.FileOutline;
@@ -174,13 +173,7 @@ public final class CalendarPage {
     if (state == null) {
       return;
     }
-    ComingEntries entries =
-        new ComingEntries(
-            rows,
-            rows.size() == 1
-                ? EntryColors.of(state.preferences()).of(rows.getFirst().entry())
-                : Tint.NEUTRAL,
-            TimeBlock.addedMinutes(state.preferences()));
+    ComingEntries entries = ComingEntries.of(rows, state.preferences());
     Optional<HoursView> hours = hoursInSight();
     if (hours.isPresent()) {
       Point2D at = node(hours.get()).sceneToLocal(sceneX, sceneY);

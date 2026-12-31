@@ -48,6 +48,7 @@ public enum CommandId {
   REMOVE_SCHEDULED(""),
   REMOVE_DEADLINE(""),
   MOVE_OVERDUE_TO_TODAY(""),
+  CARRY_OVER_OPEN_TASKS(""),
   ADD_NOTE(""),
   CAPTURE_HERE("Cmd-Shift-N"),
   CLOCK_IN(""),
@@ -121,6 +122,7 @@ public enum CommandId {
   GO_TODAY("Cmd-T"),
   GO_TO_DATE(""),
   SHOW_SMALL_MONTH(""),
+  TOGGLE_JOURNAL_HOURS(""),
   // The levels of the Journal
   SHOW_JOURNAL_DAY(""),
   SHOW_JOURNAL_WEEK(""),
@@ -224,6 +226,7 @@ public enum CommandId {
     return switch (this) {
       case TOGGLE_IMAGES, TOGGLE_CLOSED_ENTRIES, TOGGLE_ENTRIES_COLUMN, TOGGLE_SYSTEM_EVENTS ->
           true;
+      case TOGGLE_JOURNAL_HOURS -> true;
       case LAYOUT_JOURNAL, LAYOUT_PANES, LAYOUT_FOCUS, LAYOUT_PLANNER, LAYOUT_STRIP -> true;
       default -> false;
     };

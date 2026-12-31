@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.write.SelectedEntry;
+import orgami.engine.view.AgendaItem;
 
 /**
  * Where the user is in a time grid.
@@ -33,6 +34,11 @@ public record GridCursor(Optional<LocalDate> day, Optional<GridItem> item, boole
    */
   public Optional<EntryRow> row() {
     return more ? Optional.empty() : item.flatMap(GridItem::entry);
+  }
+
+  /** Returns the line of the agenda that the entry is there for; an event has none. */
+  public Optional<AgendaItem> reason() {
+    return item.filter(on -> on.event().isEmpty()).map(GridItem::reason);
   }
 
   /**

@@ -117,7 +117,6 @@ class AgendaDayTest {
               (_, _, _, _) -> {},
               calendar,
               Optional.empty());
-      workbench.journalView().setEarlier(JournalDays::earlier);
     });
     HeadlessFx.show(window.stage(), width, height);
     scene = call(() -> window.stage().getScene());

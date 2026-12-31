@@ -49,6 +49,7 @@ import orgami.app.write.Outcome;
 import orgami.app.write.PairOutcome;
 import orgami.app.write.Part;
 import orgami.app.write.PartsOutcome;
+import orgami.app.write.Prompt;
 import orgami.app.write.SelectedEntry;
 import orgami.app.write.StructureChanges;
 import orgami.app.write.StructureChanges.Destination;
@@ -58,6 +59,7 @@ import orgami.app.write.Writer;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
 import orgami.engine.index.WorkspaceIndex;
+import orgami.engine.journal.CarryOver;
 import orgami.engine.operations.Demote;
 import orgami.engine.operations.MoveSubtree;
 import orgami.engine.operations.NoteInput;
@@ -816,6 +818,31 @@ final class StructureActions {
       NoteInput note,
       PartsOutcome outcome,
       Runnable over) {
+    return keepNote(
+        entries,
+        note,
+        outcome,
+        over,
+        again ->
+            look(
+                entries,
+                over,
+                now ->
+                    again(
+                        destination,
+                        over,
+                        to -> refile(now, to, again.note(), again.overriding(), over))));
+  }
+
+  /**
+   * @param next makes the change again with what the user has answered, and sees to {@code over}
+   */
+  private boolean keepNote(
+      List<SelectedEntry> entries,
+      NoteInput note,
+      PartsOutcome outcome,
+      Runnable over,
+      Consumer<Prompt.Again> next) {
     if (!(outcome instanceof PartsOutcome.NotMade(List<Outcome> causes, _))
         || !causes.stream().allMatch(Outcome::isRefusal)
         || !(note instanceof NoteInput.Text typed)
@@ -834,20 +861,7 @@ final class StructureActions {
         titles(entries),
         typed,
         refused,
-        again -> {
-          if (again.isEmpty()) {
-            over.run();
-            return;
-          }
-          look(
-              entries,
-              over,
-              now ->
-                  again(
-                      destination,
-                      over,
-                      to -> refile(now, to, again.get().note(), again.get().overriding(), over)));
-        });
+        again -> again.ifPresentOrElse(next, over));
     return true;
   }
 
@@ -867,6 +881,93 @@ final class StructureActions {
               .map(outline -> Destination.topOf(outline.file()))
               .orElse(destination));
     }
+  }
+
+  // --- To the note of today --------------------------------------------------
+
+  /**
+   * Moves tasks of earlier notes to the note of today, once every other change has ended, and says
+   * what came of it.
+   *
+   * @param entries the tasks as they were shown
+   * @param plan makes the command with the note that the file of today wants of what comes to it;
+   *     not on the JavaFX Application Thread
+   */
+  void carryOver(List<SelectedEntry> entries, Function<NoteInput, CarryOver.Planned> plan) {
+    if (busy.get()) {
+      return;
+    }
+    busy.set(true);
+    writer.alone(release -> {
+      Runnable over =
+          () -> {
+            release.run();
+            busy.set(false);
+          };
+      NoteInput unasked = new NoteInput.Unasked();
+      OperationRequests requests = new OperationRequests(state().preferences(), session.clock());
+      inBackground(
+          () ->
+              plan.apply(unasked) instanceof CarryOver.Planned.Ready(CarryOver command)
+                  ? command.question(requests)
+                  : Optional.<Question>empty(),
+          over,
+          question -> {
+            if (question.isEmpty()) {
+              carryOver(entries, plan, unasked, false, over);
+              return;
+            }
+            actions.askNote(
+                question.get(),
+                titles(entries),
+                note ->
+                    note.ifPresentOrElse(
+                        given -> carryOver(entries, plan, given, false, over), over));
+          });
+    });
+  }
+
+  private void carryOver(
+      List<SelectedEntry> entries,
+      Function<NoteInput, CarryOver.Planned> plan,
+      NoteInput note,
+      boolean overriding,
+      Runnable over) {
+    inBackground(
+        () -> plan.apply(note),
+        over,
+        planned ->
+            writer.concerning(
+                "refile-entry",
+                entries,
+                concern -> {
+                  switch (planned) {
+                    case CarryOver.Planned.Ready(CarryOver command) ->
+                        leave(
+                            concern,
+                            entries,
+                            StructureChanges.carryOver(command),
+                            overriding,
+                            outcome ->
+                                keepNote(
+                                    entries,
+                                    note,
+                                    outcome,
+                                    over,
+                                    again ->
+                                        carryOver(
+                                            entries, plan, again.note(), again.overriding(), over)),
+                            over);
+                    case CarryOver.Planned.Refused(var reason) -> {
+                      say(
+                          Banner.Tone.REFUSAL,
+                          messages.text("write.none.title"),
+                          messages.text(reason.key()),
+                          concern);
+                      over.run();
+                    }
+                  }
+                }));
   }
 
   // --- The tags --------------------------------------------------------------

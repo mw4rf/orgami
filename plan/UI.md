@@ -324,6 +324,19 @@ and the one above disagree, this one holds.
   - **Schedule**: what has a time, and the events, with the line of now on today. Its
     action shows it as **hours**: the time grid of one day (M6), where a line of the other
     parts is dropped to get a time and stretched to get a length (the writes of M10-T04).
+    As built (M14-T14): a toggle with a clock at the head of the part, and the command
+    `toggle-journal-hours` (View), show it as the time grid of the calendar for the day
+    shown (`journal.DayHours`, one `TimeGridView` with `amongLines`), limited to the
+    entries of the part; at the level Day only, while the band and the panel of the
+    Agenda always list. What the grid does not draw (the state changes and the clocks
+    of `agenda.log_mode`) stays as lines under it, in their order, and the count in the
+    head is that of the list. The grid takes 62 % of the height of the lines, from 10
+    to 44 em; it opens with now in sight, or at the first entry on another day. A line
+    of another part dropped on it gets that time (the bytes of the same drop on the
+    calendar of a day); bars move and stretch as on the calendar. A click selects, a
+    double click or Enter opens the page. An empty day has its hours too. By the
+    keyboard a task gets a time with Schedule… and a date with a time. The choice is
+    kept in `state.toml`, `[journal] hours`.
   - **To do**: what has its date on this day and no time: scheduled, due, a plain date,
     and, with `notes.daily.tasks = "show"`, the open tasks of the note of this day.
   - **Late** (today only): what was scheduled before today and is still open, with the

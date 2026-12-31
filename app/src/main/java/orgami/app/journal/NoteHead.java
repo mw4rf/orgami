@@ -48,6 +48,7 @@ final class NoteHead extends VBox {
   private final MenuButton menu;
   private final MenuItem inWiki;
   private final MenuItem source;
+  private final MenuItem carryOver;
   private BiConsumer<NotePeriod, LocalDate> onPeriod = (_, _) -> {};
   private Shown shown;
   private Optional<PageSubject> note = Optional.empty();
@@ -70,7 +71,13 @@ final class NoteHead extends VBox {
     menu.setMinSize(USE_PREF_SIZE, USE_PREF_SIZE);
     inWiki = item("journal.menu.wiki", owner::openInWiki);
     source = item("journal.menu.source", owner::showSource);
-    menu.getItems().addAll(inWiki, source, item(commands.get(CommandId.REVEAL_FILE)));
+    Command command = commands.get(CommandId.CARRY_OVER_OPEN_TASKS);
+    carryOver = item(command);
+    carryOver.setOnAction(_ -> owner.carryOver());
+    // The reason can change while the command stays disabled.
+    command.disabled().subscribe(_ -> sayCarryOver(command));
+    menu.setOnShowing(_ -> sayCarryOver(command));
+    menu.getItems().addAll(inWiki, source, item(commands.get(CommandId.REVEAL_FILE)), carryOver);
     HBox first = new HBox(periods, menu);
     first.getStyleClass().add("journal-head-first");
     HBox.setHgrow(periods, Priority.ALWAYS);
@@ -93,6 +100,12 @@ final class NoteHead extends VBox {
     item.disableProperty().bind(command.disabled());
     item.setOnAction(_ -> command.run());
     return item;
+  }
+
+  /** Says under the name of the command why it does nothing, if so. */
+  private void sayCarryOver(Command command) {
+    carryOver.setText(
+        command.title() + command.disabledReason().map(reason -> "\n" + reason).orElse(""));
   }
 
   void align(double side) {
@@ -134,6 +147,7 @@ final class NoteHead extends VBox {
     source.setDisable(note.isEmpty());
     boolean any = !(of instanceof JournalPage.Note.None);
     menu.setVisible(any);
+    carryOver.setVisible(day.equals(state.today()));
     Shown wanted = new Shown(day, state.preferences().agenda().weekStart());
     // The links that are there keep the keyboard.
     if (!wanted.equals(shown)) {

@@ -46,9 +46,9 @@ import orgami.orgcore.tree.PlanningKeyword;
 
 /**
  * What can be done with a line of the Journal in its place: the row of actions of the line that is
- * open, the button that moves what is late to today, the drag onto a day of the week, and the link
- * to the note of the day. All of it asks what does the same elsewhere, and writes nothing itself.
- * Used on the JavaFX Application Thread.
+ * open, the buttons that move what is late to today and what is left in earlier notes to the note
+ * of today, the drag onto a day of the week, and the link to the note of the day. All of it asks
+ * what does the same elsewhere, and writes nothing itself. Used on the JavaFX Application Thread.
  */
 final class JournalLines {
   /** What does the work. */
@@ -58,6 +58,7 @@ final class JournalLines {
       NotebookActions notebook,
       ClockActions clocks,
       OverdueActions overdue,
+      EarlierActions earlier,
       WriterChanges changes) {}
 
   /**
@@ -87,6 +88,9 @@ final class JournalLines {
   /** Whether some line of the part Late can be moved to today. */
   private final BooleanProperty late = new SimpleBooleanProperty(this, "late");
 
+  /** Whether some line of the part Earlier notes can be moved to the note of today. */
+  private final BooleanProperty left = new SimpleBooleanProperty(this, "left");
+
   JournalLines(
       JournalPage page,
       Background background,
@@ -110,6 +114,16 @@ final class JournalLines {
     addPlace(new DayDrops(page, actions.changes(), actions.entries(), messages));
     page.setPartAction(NamedPart.LATE, toToday());
     page.dayProperty().subscribe(_ -> late.set(canMoveLate()));
+    page.setPartAction(NamedPart.EARLIER_NOTES, carryOver());
+    addActions(NamedPart.EARLIER_NOTES, this::toNoteOfToday);
+    page.dayProperty().subscribe(_ -> left.set(canCarryOver()));
+    actions
+        .earlier()
+        .obstacleProperty()
+        .subscribe(_ -> {
+          left.set(canCarryOver());
+          open.showActions();
+        });
 
     commands.presentWhile(CommandId.LINK_TO_DAY_NOTE, actions.notebook().dailyProperty());
     BooleanBinding onLine =
@@ -386,5 +400,42 @@ final class JournalLines {
 
   private boolean canMoveLate() {
     return !isDryRun() && OverdueActions.isAny(lateEntries(), state.get());
+  }
+
+  // --- What is left in earlier notes -----------------------------------------
+
+  private Button carryOver() {
+    Button button = new Button(messages.text("journal.earlier.carry-over"));
+    button.setAccessibleText(messages.text("journal.earlier.carry-over.spoken"));
+    button.getStyleClass().add("line-action");
+    button.setMinWidth(Button.USE_PREF_SIZE);
+    button.disableProperty().bind(left.not());
+    button.setOnAction(_ -> around.leave().accept(() -> actions.earlier().ask(earlierEntries())));
+    return button;
+  }
+
+  private List<OpenLine.Action> toNoteOfToday(EntryLine line) {
+    return List.of(
+        action(
+            "to-note",
+            messages.text("journal.earlier.to-note"),
+            messages.text("journal.earlier.to-note.spoken"),
+            canCarryOver(line.entry()),
+            (shown, _) -> actions.earlier().move(now(shown.entry()))));
+  }
+
+  private List<EntryInfo> earlierEntries() {
+    return page.day().flatMap(day -> day.part(NamedPart.EARLIER_NOTES)).stream()
+        .flatMap(part -> part.entries().stream())
+        .map(EntryLine::entry)
+        .toList();
+  }
+
+  private boolean canCarryOver() {
+    return earlierEntries().stream().anyMatch(this::canCarryOver);
+  }
+
+  private boolean canCarryOver(EntryInfo entry) {
+    return isWritable(entry) && actions.earlier().obstacleProperty().get().isEmpty();
   }
 }
