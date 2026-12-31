@@ -1,6 +1,7 @@
 package orgami.app.shell;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -18,10 +19,12 @@ import javafx.beans.value.ObservableValue;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.ClockIndicator;
+import orgami.app.controls.ConfirmSheet;
 import orgami.app.controls.RunningClockSheet;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
 import orgami.app.model.ClockState;
+import orgami.app.model.ClockWords;
 import orgami.app.model.FileNames;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
@@ -42,6 +45,7 @@ import orgami.engine.operations.ClockIn;
 import orgami.engine.operations.ClockOut;
 import orgami.engine.operations.NoteInput;
 import orgami.engine.operations.Outcome.Question;
+import orgami.engine.preferences.ClockPreferences;
 import orgami.engine.report.DurationStyle;
 import orgami.engine.write.OperationRequests;
 import orgami.store.Log;
@@ -107,9 +111,13 @@ final class ClockActions {
   private final ClockIndicator indicator;
   private final Background.Slot watching;
   private final Background.Slot looking;
+  private final Background.Slot ending;
 
   /** Whether a clock is being started or stopped: another one waits for the end of it. */
   private final BooleanProperty busy = new SimpleBooleanProperty();
+
+  /** Whether the end of the application waits for an answer about a clock. */
+  private boolean asking;
 
   private WorkspaceIndex watched;
 
@@ -133,6 +141,7 @@ final class ClockActions {
     this.selected = selected;
     this.watching = background.slot();
     this.looking = background.slot();
+    this.ending = background.slot();
     this.indicator =
         new ClockIndicator(
             messages,
@@ -217,6 +226,106 @@ final class ClockActions {
 
   private void stop(EntryInfo entry) {
     change(entry, ClockChanges::out);
+  }
+
+  // --- The end of the application --------------------------------------------
+
+  /** What becomes of a clock that runs when the application ends. */
+  private enum AtQuit {
+    STOP,
+    KEEP,
+    STAY
+  }
+
+  /** Whether the preferences want a question before the application ends with a clock that runs. */
+  boolean asksAtQuit() {
+    SessionState state = session.stateProperty().get();
+    return state.phase() instanceof SessionState.Ready
+        && state.preferences().clock().atQuit() == ClockPreferences.AtQuit.ASK;
+  }
+
+  /**
+   * Asks about each clock that runs, if the preferences want it, once every change that is on its
+   * way has ended. While a question is open another call does nothing.
+   *
+   * @param end runs unless the user stays, or a clock that was to stop still runs
+   */
+  void beforeQuit(Runnable end) {
+    if (!asksAtQuit()) {
+      end.run();
+      return;
+    }
+    if (asking) {
+      return;
+    }
+    asking = true;
+    writer.alone(release -> {
+      WorkspaceIndex index = session.stateProperty().get().content().index();
+      ending.submit(
+          () -> RunningClocks.of(index),
+          running -> {
+            release.run();
+            LocalDateTime now = now();
+            // One that starts later cannot stop yet.
+            askAtQuit(running.stream().filter(clock -> !clock.start().isAfter(now)).toList(), end);
+          },
+          failure -> {
+            LOG.error("The clocks at the end could not be found: {0}", LogValue.type(failure));
+            release.run();
+            askAtQuit(List.of(), end);
+          });
+    });
+  }
+
+  private void askAtQuit(List<RunningClock> running, Runnable end) {
+    if (running.isEmpty()) {
+      asking = false;
+      end.run();
+      return;
+    }
+    RunningClock clock = running.getFirst();
+    Runnable next = () -> askAtQuit(running.subList(1, running.size()), end);
+    actions.<AtQuit>open(
+        answer -> {
+          switch (answer) {
+            case STAY -> asking = false;
+            case KEEP -> next.run();
+            case STOP ->
+                begin(
+                    clock.entry(),
+                    (found, over) ->
+                        actions.submit(
+                            ClockChanges.out(found.entry()),
+                            outcome -> {
+                              over.run();
+                              if (outcome instanceof Outcome.Finished && outcome.goesOn()) {
+                                next.run();
+                              } else {
+                                // The window says why it runs on, or what a dry run would do.
+                                asking = false;
+                              }
+                            }));
+          }
+        },
+        given -> atQuit(clock, given));
+  }
+
+  private ConfirmSheet atQuit(RunningClock clock, Consumer<AtQuit> given) {
+    LocalDateTime now = now();
+    ConfirmSheet sheet =
+        new ConfirmSheet(
+            messages.text("clock.at-quit.title"),
+            title(clock),
+            messages.text(
+                "clock.at-quit.text",
+                new ClockWords(messages, now.toLocalDate()).when(clock.start()),
+                ClockWords.duration(
+                    messages, style(), Duration.between(clock.start(), now).toMinutes())),
+            messages.text("clock.at-quit.stop"),
+            messages.text("clock.at-quit.stay"),
+            stop -> given.accept(stop ? AtQuit.STOP : AtQuit.STAY));
+    sheet.setOther(messages.text("clock.at-quit.keep"), () -> given.accept(AtQuit.KEEP));
+    return sheet;
   }
 
   private void change(EntryInfo shown, Function<SelectedEntry, Change> maker) {

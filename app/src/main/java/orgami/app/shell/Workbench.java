@@ -508,6 +508,7 @@ public final class Workbench {
   private boolean begun;
 
   private boolean quitting;
+  private final ClockActions clocks;
 
   /** Null on a system that has no place for it. */
   private PresenceActions presence;
@@ -868,8 +869,15 @@ public final class Workbench {
     this.reports = new ReportActions(window, session, messages, list, listed);
     new SyncActions(window, session, messages, ready);
     new ReminderActions(window, session, messages, ready, this::goTo);
-    new ClockActions(
-        window, session, background, messages, actions, selected.getReadOnlyProperty(), this::goTo);
+    this.clocks =
+        new ClockActions(
+            window,
+            session,
+            background,
+            messages,
+            actions,
+            selected.getReadOnlyProperty(),
+            this::goTo);
     StructureActions structure =
         new StructureActions(
             window,
@@ -2437,7 +2445,7 @@ public final class Workbench {
     window
         .stage()
         .setOnCloseRequest(request -> {
-          if (notes.isUnsaved()) {
+          if (notes.isUnsaved() || clocks.asksAtQuit()) {
             request.consume();
             closeWindow();
           }
@@ -2514,7 +2522,7 @@ public final class Workbench {
   }
 
   private void closeWindow() {
-    leaveNote(window.stage()::close);
+    leaveNote(() -> clocks.beforeQuit(window.stage()::close));
   }
 
   /** Opens a part of a file in the place of what is shown. */
@@ -3294,11 +3302,16 @@ public final class Workbench {
   }
 
   /**
-   * Ends the application when the note editor may be left, and the window of the preferences has
+   * Ends the application when the note editor may be left, the user has said what becomes of a
+   * clock that runs, if the preferences want the question, and the window of the preferences has
    * written what is typed in it. Asked for twice, it waits no longer for that window.
    */
   void quit(Runnable exit) {
-    leaveNote(() -> endPreferences(exit));
+    if (quitting) {
+      leaveNote(() -> endPreferences(exit));
+    } else {
+      leaveNote(() -> clocks.beforeQuit(() -> endPreferences(exit)));
+    }
   }
 
   private void endPreferences(Runnable exit) {
