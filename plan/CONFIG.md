@@ -704,3 +704,378 @@ in the TOML, not a diagnostic of a file. Diagnostics never modify files.
 - `color` is red, orange, yellow, green, teal, blue, purple, pink, brown or gray (synonyms:
   grey, gold, amber, cyan, turquoise, violet, magenta), which follow the light and dark
   appearance, or any CSS colour, which does not. Anything else gives the default.
+
+## 15. Keys added by M13 (DEC-046)
+
+Every key below has its default equal to what orgami did before M13, a field in the
+Preferences window with an explanation in English and French, a line in
+`every-key.toml` and a row in `docs/configuration.md`. A wrong value follows §14: an error
+if it cannot be represented, else a warning and the default. In a list of words, an unknown
+word or a word named twice is a warning and is ignored; the rest applies.
+
+### 15.1 Dates and type (M13-T05)
+
+```toml
+[dates]                       # how dates are shown and typed; never how they are written
+format = "text"               # "text" | "iso" | "numeric" (day first)
+clock = "24h"                 # "24h" | "12h"; org-agenda-timegrid-use-ampm, for every shown hour
+relative = true               # Today, Tomorrow, Friday, 3 days ago
+past_days_counted = 30        # 0 to 365; before, the date
+prefer_future = true          # org-read-date-prefer-future (its value `time` has no equivalent)
+start_on = "today"            # "today" | "tomorrow": first day proposed without a date
+
+[ui.fonts]
+interface = ""                # "" the layout's | "system" | "serif" | a family
+monospace = ""                # "" built in | a family: code, tables, changes, git messages
+editor = ""                   # "" built in | a family
+editor_scale = 1.0            # 0.5 to 3, relative to the window
+editor_line_spacing = 0       # 0 to 2 em; line-spacing
+page_line_spacing = 0.25      # 0 to 2 em
+```
+
+- No key of `[dates]` changes a byte of an Org file. With `iso` and `numeric` the name of
+  the day stays in full titles; titles of months and weeks stay in words. A time from 24:00
+  on is always shown on 24 hours; the date typed in the capture sheet and the end of a clock
+  keep the 24-hour notation.
+- A family that is missing, or that JavaFX cannot draw, gives a warning at its key and the
+  built-in face. The case of its name does not matter. The user's stylesheet is read after
+  the fonts. A proportional face in the editor is allowed: tables and tags no longer line up.
+
+### 15.2 Lists, search, commands, capture (M13-T06)
+
+```toml
+[lists]
+tags = "own"                    # own | all | none      org-agenda-show-inherited-tags
+show_category = true
+show_priority = true
+dates = ["scheduled", "deadline", "closed"]
+done_style = "dim"              # dim | strike | plain
+keyword_click = "menu"          # menu | next
+open_in = "editor"              # editor | outline | inspector
+open_with = "double-click"      # double-click | click
+default_sort = []               # words of view.block.sort   org-agenda-sorting-strategy
+# soon_days = 14                # 0-365; absent: agenda.deadline_warning_days
+habit_graph = true
+sticky_titles = true
+
+[search]
+group_by = "none"               # as view.block.group_by
+kind = "all"                    # all | agenda | tasks | notes | links
+preview = true
+
+[command_palette]
+rows = 10                       # 4-30
+show = ["actions", "views", "files", "entries"]   # in this order
+
+[edit]
+undo_levels = 200               # 20-10000
+confirm_delete = "always"       # always | with-children | never
+
+[capture]
+default_template = ""           # name of a template
+default_keyword = ""
+default_tags = []
+suggest = "recent"              # recent | current-file | first-file
+recent_count = 6                # 0-20
+asked_position = "first-child"  # first-child | last-child | by-date-desc
+after = "notice"                # notice | show | nothing
+keep_draft = true
+show_preview = true
+```
+
+- `lists.default_sort` applies to a block that names no `sort` and is not an agenda block,
+  and to search results. The calendar and the pages of the journal keep their own look. In
+  an outline a double click always opens the entry in the editor.
+- `search.kind` and `search.preview` matter in the layout `journal` only.
+- `command_palette.show` may not be empty or name a group twice. "Go to View…" and "Go to
+  File…" ignore it. A change counts the next time the palette opens.
+- A lower `edit.undo_levels` forgets the oldest steps at once; the store's journal and
+  backups are untouched.
+- An unknown `capture.default_template` is a warning, and the form is blank. A
+  `capture.default_keyword` unknown to the target file is refused, as for a template.
+  `capture.after` never hides a problem. The state file keeps 20 recent places, whatever
+  `capture.recent_count` is.
+
+### 15.3 Window, sidebar, inspector (M13-T07)
+
+```toml
+[ui]
+start_page = "layout"          # "layout" | "last" | "journal" | "calendar" | "first-view"; at the next start
+tabs = ["journal", "agenda", "wiki"]   # of the layout "journal", in this order; at least one
+header_views = ["day", "week", "month", "year", "list", "day-note"]   # buttons above the page
+status_items = ["file", "counts", "clock", "sync", "text-state", "zoom"]   # line under the page
+focus_width = 760              # 400 to 2000 pixels, for a text of the usual size
+notices_seconds = 8            # 0 to 120; 0: until closed
+
+[ui.sidebar]
+show_counts = true
+recent_count = 10              # 0 to 50; fewer in sight forgets none
+categories_order = "name"      # "name" | "count"; of the tags too
+side = "layout"                # "layout" | "left" | "right"
+month_marks = ["entries", "notes"]
+
+[ui.inspector]
+sections = ["state", "priority", "tags", "dates", "properties", "clock", "links", "log", "place", "source"]
+show_source = false
+
+[ui.outline]
+show_text = false
+body_lines = 3                 # 1 to 20
+```
+
+- An empty list shows nothing, except `tabs = []`, which is an error; if `tabs` has only
+  unknown words, the default applies. `header_views` can only take away buttons that the
+  layout has there. Pages without a tab or a button stay in the menus, the shortcuts and the
+  palette.
+- What the status bar says of safety, of the preferences and of notices is not an item: it
+  always shows. So do a text that could not be saved, and "loading" or "no workspace".
+- `start_page = "last"` applies in every layout, and only then are the pages of the tabs
+  Journal and Wiki remembered as the last page. `start_page = "calendar"` opens the view
+  shown last, else that of `calendar.default_view` if the file has it, else the span of the
+  agenda.
+- `focus_width` is multiplied by `font_scale`. `notices_seconds` concerns information only;
+  warnings, refusals and reminders wait.
+- With `side = "right"` and three panes, the inspector goes to the left. As a drawer it
+  always comes from the right.
+- A command that needs a part of the inspector that is left out (such as Set State) shows it
+  for that entry only. The title and the remarks always show. The command that shows the
+  texts of an outline wins until the preference changes. The empty palette keeps its own
+  limit of 10 recent files.
+
+### 15.4 Org text: archive, refile, logging, clock (M13-T08)
+
+```toml
+[todo]
+repeat_to_state = ""                # org-todo-repeat-to-state: "" = first of the sequence, "previous", or a keyword
+
+[log]
+clock_into_drawer = true            # also a whole number: the drawer only from that many clock lines
+refile = "none"                     # org-log-refile: "none" | "time" | "note"
+clock_out_note = false              # org-log-note-clock-out
+done_with_time = true               # org-log-done-with-time
+keep_closed = false                 # org-closed-keep-when-no-todo
+
+[clock]
+when_another_runs = "ask"           # "ask" | "stop" | "discard"
+remove_zero = false                 # org-clock-out-remove-zero-time-clocks
+rounding_minutes = 0                # org-clock-rounding-minutes, 0 to 60
+out_when_done = true                # org-clock-out-when-done
+
+[checkboxes]
+hierarchical = true                 # org-checkbox-hierarchical-statistics
+
+[refile]
+position = "last-child"             # org-reverse-note-order: "last-child" | "first-child"
+show_path = "file-and-path"         # org-refile-use-outline-path: or "path" | "title"
+recent_count = 6                    # 0 to 20
+done_headings = true                # org-refile-target-verify-function, for that condition only
+
+[archive]
+context = ["time", "file", "olpath", "category", "todo", "itags"]  # org-archive-save-context-info; also "olid", "ltags"
+mark_done = false                   # org-archive-mark-done
+inherited_tags = "same-file"        # org-archive-subtree-add-inherited-tags: "never" | "same-file" | "always"
+newest_first = false                # org-archive-reversed-order
+file_header = true                  # org-archive-file-header-format
+```
+
+- The property `REPEAT_TO_STATE` wins over `repeat_to_state`. A file without that keyword
+  uses the first state of its sequence; an unknown keyword is a warning.
+- `#+STARTUP:` wins over `log.refile` and `log.clock_out_note`.
+- `newest_first` with a heading or a date tree in the location refuses to archive.
+  `mark_done` refuses a repeating entry, and an archive file that has other keywords.
+- Entries refiled together keep their order. A start is rounded down and an end to the
+  nearest multiple; a start already on a multiple goes back one step, as in Emacs.
+- `clock.when_another_runs = "discard"` loses the counted time of the other clock without a
+  question; Undo restores it.
+- Every key of this section that changes bytes is compared with Emacs by oracle cases
+  (`archive-*`, `refile-*`, `clock-*`, `todo-*`, `repeat-to-state-*`, `checkbox-*`); the two
+  known deviations are in `FIDELITY.md`.
+
+### 15.5 Calendar (M13-T09)
+
+```toml
+[calendar]
+default_view = "week"        # day | days | week | month | year | list
+reopen_at = "same-day"       # same-day | today | last
+days_count = 3               # 2 to 6: the view "days"
+events_in_lists = true
+plan_query = "todo:active and sched:none"
+note_line = true
+hidden_calendars = []        # names; wins over system_calendars
+all_day_events = true
+
+[calendar.entries]
+done_look = "dim"            # dim | strike | normal
+show = ["time", "keyword"]
+
+[calendar.hours]
+open_at = "day-start"        # day-start | now
+shade_outside = true
+show_now = true
+lane_lines = 4               # 1 to 20, days as columns only
+deadlines = "lane"           # lane | with-all-day
+max_columns = 8              # 1 to 8
+
+[calendar.week]
+style = "layout"             # layout | columns | lines
+starts_on = "week-start"     # week-start | today
+
+[calendar.month]
+week_numbers = true
+weeks = "six"                # six | needed
+show_end_time = false
+other_months = "pale"        # pale | hidden
+click_opens_day = true       # journal layout
+
+[calendar.list]
+empty_days = false
+days = 60                    # 7 to 365, on each side
+
+[calendar.year]
+steps = [1, 2, 4, 7]         # four rising whole numbers
+click_opens = "day"          # day | week | month
+
+[calendar.gestures]
+drag_step_minutes = 15       # 5 | 10 | 15 | 20 | 30 | 60
+fine_step_minutes = 5        # 1 | 5 | 10 | 15, mouse with Alt
+drag_entries = true
+open_with = "double-click"   # double-click | click
+double_click_creates = true
+new_entry_with_end = false
+drop_adds_end = true
+```
+
+- `calendar.default_view` in the file wins over `agenda.default_span` for a panes window
+  without a past; in the layout `journal` it is the first view of the tab Agenda; the
+  layout `planner` always opens on today by day. `calendar.reopen_at` concerns the panes
+  layout only.
+- `calendar.gestures.*` choose which date a command is given, never how it is written. Ends
+  added by a gesture last `agenda.default_event_minutes`. With `drag_entries = false`,
+  Alt+arrows and dropping from the side column still work; with
+  `double_click_creates = false`, drawing a time and Shift+arrows still create an entry.
+- `calendar.events_in_lists = false` also takes the days of `agenda.holiday` out of the
+  lists. A week in lines always puts deadlines with the whole days. `lane_lines` counts the
+  "+N" line. `entries.show` does not concern the list view's own time column, the "+N" menu
+  nor what screen readers say.
+
+### 15.6 Editor, pages, links (M13-T11)
+
+```toml
+[editor]
+wrap = true                         # truncate-lines, the other way round
+save_on_focus_loss = true
+image_width = 0                     # 0-4000; 0: their own (org-image-actual-width)
+fold_drawers = true                 # org-cycle-hide-drawer-startup
+fold_blocks = false                 # org-cycle-hide-block-startup
+continue_lists = true
+tab_indents_lists = true
+tab_writes = "tab"                  # "tab" | "spaces" (indent-tabs-mode)
+return_follows_link = false         # org-return-follows-link
+click_follows_link = false          # org-mouse-1-follows-link
+click_checks_boxes = true
+paste_address_as_link = true
+caret = "bar"                       # "bar" | "block" (cursor-type)
+caret_blink = true                  # blink-cursor-mode
+highlight_code = true               # org-src-fontify-natively
+fade_done_headlines = true          # org-fontify-done-headline
+level_colors = true
+search_case = "smart"               # "smart" | "ignore" | "exact" (case-fold-search)
+kills_to_clipboard = true           # select-enable-clipboard
+
+[links]
+file_paths = "relative"             # "relative" | "absolute" (org-link-file-path-type)
+mentions = true
+mentions_shown = 20                 # 1-200
+shown = 50                          # 1-500
+
+[ui.page]
+links_here = true
+sections = "open"                   # "open" | "startup" (#+STARTUP:, else startup.folded)
+facts = ["state", "priority", "tags", "dates"]
+keep_line_breaks = false
+
+[ui.journal]
+parts = ["schedule", "to-do"]       # in this order, each once, at least one
+line_detail = "place"               # "place" | "category" | "none"
+```
+
+- `save_on_focus_loss = false` only removes the save when another window takes the
+  keyboard. Save and the leaving of a note keep all their checks.
+- In a table, Enter and Tab do what they do there whatever the values. The modes of the Vim
+  keys keep their own carets. Folding applies when a text is opened; the `#+STARTUP:` words
+  `hidedrawers`, `hideblocks` and their opposites are not read.
+- `links.file_paths` is for new links only; links that orgami rewrites after a move keep
+  their own style. Org's `adaptive` has no value; the default is `relative` (a known
+  difference). `tab_writes = "spaces"` goes to the next multiple of eight columns.
+- A width written with an image in the file comes before `image_width`, and an image is
+  never wider than the text. `return_follows_link`: Enter at the very end of a link breaks
+  the line, as in Org. `ui.page.sections = "startup"` applies once per page while orgami
+  runs. `ui.journal.*` concerns the column of the Journal, not the day band of the Agenda.
+
+### 15.7 Notifications, menu bar, Git, iCalendar, diagnostics, reports (M13-T12)
+
+```toml
+[workspace]
+poll_seconds = 2                    # 1-60: between two looks for changed files
+verify_minutes = 5                  # 1-60: between two complete comparisons
+
+[format]
+duration_display = "h:mm"           # "h:mm" | "d h:mm" | "decimal": totals shown, never written
+
+[durations]                         # how d and w are read in a duration
+hours_per_day = 24                  # 1-24
+days_per_week = 7                   # 1-7
+
+[[reminder]]
+whole_days = true                   # dates without a time too
+dates = ["scheduled", "deadline", "timestamp"]
+
+[notifications]
+show_title = true                   # false: "something is due", no title, date or file name
+sound = true                        # macOS only
+banner = true                       # the message in the window
+missed_days = 7                     # 0-30
+most_at_once = 3                    # 1-10; more are one notification
+
+[menu_bar]
+show = ["scheduled", "late", "deadline", "warning", "timestamp", "diary"]
+items = 15                          # 1-40
+title_length = 60                   # 20-200
+view = ""                           # name of a view instead of today
+
+[git]
+pull = true
+push = true
+commit_message = "update"           # {yyyy} {MM} {dd} {HH} {mm} {count} {host}; {{ }} are braces
+
+[ical]
+dates = ["scheduled", "deadline", "timestamp", "diary"]
+scheduled_prefix = ""
+deadline_prefix = ""
+categories = ["tags"]               # "tags" | "own-tags" | "category" | "keyword", in this order
+horizon_days = 366                  # 1-3660
+
+[report]
+csv_separator = "comma"             # "comma" | "semicolon" | "tab"
+csv_byte_order_mark = false
+
+[diagnostics]
+off = []                            # kinds by their stable names, e.g. "unknown-tag"
+```
+
+- `ui.notifications` turns the notifications of the system on or off; `[notifications]`
+  says what they and the window's message do.
+- The periods of `[workspace]` apply to Org files only. The preferences file and calendar
+  files are still looked at every two seconds. A write always reads the file again first.
+- `m` and `y` keep Org's length (30 days, 365.25 days of 24 hours) whatever `[durations]`
+  says. With other units than Org's, `2d` typed in a property is written as `2d`. Cells of
+  a list keep `h:mm`; only totals follow `format.duration_display` (Org's own default turns
+  hours into days: a known difference).
+- `git.pull = false` or `git.push = false` skips that step only. No step is forced, and
+  refusals stay; the status then says that steps were left out.
+- An unknown view in `menu_bar.view` and an unknown kind in `diagnostics.off` are warnings.
+  With `menu_bar.view`, `menu_bar.show` does not count. `diagnostics.off` never hides
+  problems of the preferences or refusals of the store.
+- The iCalendar keys were established with one batch run of Emacs; no oracle case is
+  committed for them (`ox-icalendar` is not loaded by the oracle). Org's own defaults differ:
+  prefixes `S: ` and `DL: `, categories `(local-tags category)`.
