@@ -2,6 +2,7 @@ package orgami.engine.links;
 
 import java.nio.file.Path;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,9 @@ public final class LinkIndex {
   /** By their path without what {@link #alike} does not look at. */
   private final Map<String, List<Path>> paths;
 
+  /** By each name that {@link #named} looks for. */
+  private final Map<String, List<Path>> names = new HashMap<>();
+
   private LinkIndex(WorkspaceIndex workspace, Map<FileIndex, FileTargets> targets) {
     this.workspace = workspace;
     this.targets = targets;
@@ -37,6 +41,11 @@ public final class LinkIndex {
         workspace.files().stream()
             .map(file -> file.outline().file().path())
             .collect(Collectors.groupingBy(LinkIndex::plain));
+    for (FileIndex file : workspace.files()) {
+      for (String name : targets.get(file).noteNames()) {
+        names.computeIfAbsent(name, _ -> new ArrayList<>(1)).add(file.outline().file().path());
+      }
+    }
   }
 
   public static LinkIndex of(WorkspaceIndex workspace) {
@@ -64,6 +73,15 @@ public final class LinkIndex {
    */
   List<Path> alike(Path file) {
     return paths.getOrDefault(plain(file), List.of());
+  }
+
+  /**
+   * Returns the files that have a text as their title or as their name without {@code .org}, in the
+   * order of the paths. Letter case, the blanks between the words and the composition of accents do
+   * not matter.
+   */
+  List<Path> named(String name) {
+    return names.getOrDefault(FileTargets.nameKey(name), List.of());
   }
 
   private static String plain(Path file) {
