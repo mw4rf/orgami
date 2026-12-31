@@ -23,9 +23,9 @@ final class MarkedText extends Region {
   }
 
   /** Shows a text with the words that it has. */
-  void show(FoldedText shown, List<String> words) {
+  void show(FoldedText shown, QueryWords words) {
     text.setText(shown.text());
-    ranges = shown.ranges(words);
+    ranges = words.ranges(shown);
     requestLayout();
   }
 

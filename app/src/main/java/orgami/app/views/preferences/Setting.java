@@ -33,6 +33,17 @@ record Setting(Page page, Block block, Part.Entry entry) {
     return messages.find(entry.hintKey());
   }
 
+  /**
+   * Returns the words by which people look for it that its title does not have; none for the
+   * shortcut of a command. The bundles write them with commas between them.
+   */
+  List<String> words(Messages messages) {
+    return field().flatMap(field -> messages.find(field.wordsKey())).stream()
+        .flatMap(words -> Stream.of(words.split(",", -1)))
+        .map(String::strip)
+        .toList();
+  }
+
   /** Returns the Org variables that it stands for. */
   List<String> org() {
     return entry.org();

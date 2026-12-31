@@ -351,8 +351,10 @@ class PreferencesScenarioTest {
     assertEquals(LocalDate.of(2027, 1, 11), firstDay());
 
     // The first day of the week, and the calendar beside.
-    Node week = openBySearch("semaine", "agenda.week_start");
-    change(week, "Dimanche");
+    search("semaine");
+    Snapshots.save("m13-week-search", preferences());
+    HeadlessFx.type(KeyCode.ENTER);
+    change(control("agenda.week_start"), "Dimanche");
     HeadlessFx.waitUntil("Sunday", () -> firstDay().equals(LocalDate.of(2027, 1, 10)));
     awaitCalendar();
     Snapshots.save("m13-week", at.scene);

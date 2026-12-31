@@ -2,7 +2,6 @@ package orgami.app.views.preferences;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 import orgami.app.model.TypeAhead;
 
 /**
@@ -32,38 +31,26 @@ record FoldedText(String text, String folded, List<Integer> places) {
     return new FoldedText(text, folded.toString(), List.copyOf(places));
   }
 
-  /** Returns the words of what is typed, as they are looked for. */
-  static List<String> words(String typed) {
-    return Stream.of(fold(typed).split("[\\s\\u00a0\\u202f]+"))
-        .filter(word -> !word.isEmpty())
-        .distinct()
-        .toList();
-  }
-
   private static String fold(String text) {
     return TypeAhead.folded(text.replace('’', '\'').replace("œ", "oe").replace("Œ", "oe"));
   }
 
-  boolean has(String word) {
-    return folded.contains(word);
+  /** Whether a folded letter comes from one with an accent. */
+  boolean isAccented(int at) {
+    int place = places.get(at);
+    return text.charAt(place) != folded.charAt(at)
+        && Character.toLowerCase(text.charAt(place)) != folded.charAt(at);
   }
 
-  boolean hasAll(List<String> words) {
-    return words.stream().allMatch(this::has);
-  }
-
-  /** Returns where the words are, in order; those that touch are one part. */
-  List<Range> ranges(List<String> words) {
+  /** Returns parts of the folded text as parts of the text, in order; those that touch are one. */
+  List<Range> ranges(List<Range> parts) {
     boolean[] found = new boolean[text.length()];
-    for (String word : words) {
-      for (int at = folded.indexOf(word); at >= 0; at = folded.indexOf(word, at + 1)) {
-        int end = at + word.length();
-        int last = end < places.size() ? places.get(end) : text.length();
-        // The end of a letter that is folded into two, such as œ.
-        last = Math.max(last, places.get(end - 1) + 1);
-        for (int i = places.get(at); i < last; i++) {
-          found[i] = true;
-        }
+    for (Range part : parts) {
+      int last = part.end() < places.size() ? places.get(part.end()) : text.length();
+      // The end of a letter that is folded into two, such as œ.
+      last = Math.max(last, places.get(part.end() - 1) + 1);
+      for (int i = places.get(part.start()); i < last; i++) {
+        found[i] = true;
       }
     }
     List<Range> ranges = new ArrayList<>();
@@ -79,20 +66,11 @@ record FoldedText(String text, String folded, List<Integer> places) {
     return ranges;
   }
 
-  /**
-   * Returns a part of about a size with the first of the words in it, with dots where it is cut.
-   */
-  String around(List<String> words, int size) {
+  /** Returns a part of about a size with a place of the text in it, with dots where it is cut. */
+  String around(int first, int size) {
     if (text.length() <= size) {
       return text;
     }
-    int first =
-        words.stream()
-            .mapToInt(folded::indexOf)
-            .filter(at -> at >= 0)
-            .map(places::get)
-            .min()
-            .orElse(0);
     int start = Math.clamp(first - size / 3, 0, text.length() - size);
     int end = start + size;
     if (start > 0) {

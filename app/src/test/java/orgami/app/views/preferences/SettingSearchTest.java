@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -74,24 +73,63 @@ class SettingSearchTest {
     assertEquals(List.of(), keys(Language.ENGLISH, "  "));
   }
 
-  @Test
-  void theTitleAndTheKeyComeFirstThenTheOrderOfTheCatalogue() {
-    Messages messages = Messages.load(Language.ENGLISH);
-    List<Hit> hits = find(Language.ENGLISH, "day");
-    List<Boolean> named =
-        hits.stream()
-            .map(hit ->
-                (hit.setting().title(messages) + "\n" + hit.setting().key())
-                    .toLowerCase(Locale.ROOT)
-                    .contains("day"))
-            .toList();
-    int others = named.indexOf(false);
-    assertTrue(others > 0);
-    assertFalse(named.subList(others, named.size()).contains(true));
-    for (List<Hit> part : List.of(hits.subList(0, others), hits.subList(others, hits.size()))) {
-      List<Integer> places = part.stream().map(hit -> SETTINGS.indexOf(hit.setting())).toList();
-      assertEquals(places.stream().sorted().toList(), places);
+  /** The texts that have the word, in the order in which they count. */
+  private static int rank(Setting setting, Messages messages, QueryWords word) {
+    List<List<String>> texts =
+        List.of(
+            List.of(setting.title(messages)),
+            setting.words(messages),
+            setting.path(messages),
+            setting.field().stream().flatMap(field -> field.choiceNames(messages)).toList(),
+            setting.explanation(messages).stream().toList(),
+            Stream.concat(Stream.of(setting.key()), setting.org().stream()).toList());
+    for (int i = 0; i < texts.size(); i++) {
+      if (texts.get(i).stream()
+          .anyMatch(text -> word.in(FoldedText.of(text), word.all().getFirst()).isFound())) {
+        return i;
+      }
     }
+    throw new AssertionError(setting.key());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"ENGLISH, day", "ENGLISH, note", "FRENCH, jour", "FRENCH, titre"})
+  void theTitleComesFirstAndTheKeyLast(Language language, String typed) {
+    Messages messages = Messages.load(language);
+    QueryWords word = QueryWords.of(typed, language);
+    List<Integer> ranks =
+        find(language, typed).stream()
+            .map(Hit::setting)
+            .filter(setting -> setting.field().isPresent())
+            .map(setting -> rank(setting, messages, word))
+            .toList();
+    assertEquals(ranks.stream().sorted().toList(), ranks);
+    assertTrue(ranks.stream().distinct().count() >= 4, ranks.toString());
+  }
+
+  @Test
+  void theWholeTitleThenItsBeginningThenTheOrderOfTheCatalogue() {
+    List<String> found = keys(Language.ENGLISH, "colour");
+    assertEquals(
+        List.of("ui.palette", "todo.keyword.<name>.color", "tags.color.<name>"),
+        found.subList(0, 3));
+    // A title that has the word further on comes after.
+    assertTrue(found.indexOf("editor.level_colors") > found.indexOf("agenda.color_by"));
+  }
+
+  @Test
+  void aKeyAndAnOrgVariableAreFoundFirst() {
+    assertEquals("log.done", keys(Language.ENGLISH, "log.done").getFirst());
+    assertEquals("log.done", keys(Language.ENGLISH, "org-log-done").getFirst());
+    assertEquals("agenda.week_start", keys(Language.FRENCH, "week_start").getFirst());
+  }
+
+  /** Who looks for what a command does wants its settings before its shortcut. */
+  @Test
+  void aShortcutComesAfterTheSettings() {
+    List<String> found = keys(Language.FRENCH, "synchroniser");
+    assertEquals("git.enabled", found.getFirst());
+    assertTrue(found.contains("shortcuts.sync"));
   }
 
   @Test
