@@ -391,6 +391,13 @@ and the one above disagree, this one holds.
   with the sum or the mean of the numbers; at the right the note of the period, written
   in place (with `mode = "off"` for that period, a line says so and leads to its setting),
   and under it its days in a row.
+  As built in the engine (M14-T07): a week runs from `agenda.week_start`; its note is that
+  of the ISO week that has most of its days, and when both differ the page says which. In
+  a month, a week at its edge counts only the days of the month, so that the rows add up
+  to the total; the page of that week counts its seven days. A task listed on several
+  days counts on each. The mean of a property is over the days that have a value, also
+  for a year. The dots and the corners of a year are those of the small month
+  (`DayMarker`).
 - **All**: the days in a row. Every day that has a note, one under another, the newest
   first (`ui.journal.stream_order`), each with its date in words, its count and the note
   as a page to read: boxes are checked and links followed there; a click in a text, Enter
