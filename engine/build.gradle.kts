@@ -6,6 +6,9 @@ dependencies {
 }
 
 tasks.test {
+    // A program of the user for the questions of ssh takes the place of ours, and would be started.
+    environment.keys.removeAll(setOf("SSH_ASKPASS", "GIT_ASKPASS"))
+
     // The dumps of Emacs that the semantics are compared with (oracle/README.md, "Agenda family").
     val agendaCases = rootProject.layout.projectDirectory.dir("oracle/cases/agenda")
     systemProperty("orgami.agenda.directory", agendaCases.asFile.path)

@@ -111,6 +111,7 @@ public final class GitEnvironment {
   private final Optional<Path> executable;
   private final Optional<String> shell;
   private final Duration limit;
+  private final Optional<Questions> questions;
 
   /** Null until the shell was asked. */
   private Reading reading;
@@ -137,15 +138,51 @@ public final class GitEnvironment {
 
   /** For the tests, which never start the shell of the user. */
   GitEnvironment(Source source, Optional<Path> executable, Optional<String> shell, Duration limit) {
+    this(source, executable, shell, limit, Optional.empty());
+  }
+
+  private GitEnvironment(
+      Source source,
+      Optional<Path> executable,
+      Optional<String> shell,
+      Duration limit,
+      Optional<Questions> questions) {
     this.source = Objects.requireNonNull(source);
     this.executable = Objects.requireNonNull(executable);
     this.shell = Objects.requireNonNull(shell);
     this.limit = Objects.requireNonNull(limit);
+    this.questions = Objects.requireNonNull(questions);
   }
 
   /** Everything as orgami got it. */
   public static GitEnvironment inherited() {
     return new GitEnvironment(Source.INHERIT, Optional.empty());
+  }
+
+  /**
+   * The same, where ssh and git can ask the user something during a run. To be made before the
+   * first use: the shell is asked again.
+   */
+  public GitEnvironment with(Questions questions) {
+    return new GitEnvironment(source, executable, shell, limit, Optional.of(questions));
+  }
+
+  /** What asks the user, if something does. */
+  public Optional<Questions> questions() {
+    return questions;
+  }
+
+  /**
+   * Opens the questions of one run of git, which the caller closes; empty if there are none, or if
+   * the environment in force has a program of the user's own for them.
+   */
+  Optional<QuestionRun> asking() {
+    if (questions.isEmpty()
+        || Questions.hasOwn(System.getenv())
+        || Questions.hasOwn(reading().variables())) {
+      return Optional.empty();
+    }
+    return questions.get().begin();
   }
 
   /**

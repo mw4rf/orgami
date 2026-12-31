@@ -115,6 +115,9 @@ registerSpike(
 
 // UI tests run on the headless platform of JavaFX: no window, no display needed (M0-T06).
 tasks.test {
+    // A program of the user for the questions of ssh takes the place of ours, and would be started.
+    environment.keys.removeAll(setOf("SSH_ASKPASS", "GIT_ASKPASS"))
+
     // The module orgami.app itself stays on the class path with its tests, as in the other modules.
     val testClasspath = classpath
     val javafxJars = testClasspath.filter(::isJavafxJar)

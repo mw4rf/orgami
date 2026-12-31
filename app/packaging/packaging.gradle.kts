@@ -30,6 +30,25 @@ val appName = "orgami"
 val cacheName = "$appName.aot"
 
 /**
+ * The second launcher: what ssh starts to ask the user something (orgami.engine.askpass.Main, M15-T03). The
+ * application looks for this name beside its own launcher.
+ */
+val helperName = "$appName-askpass"
+val helperMain = "orgami.engine/orgami.engine.askpass.Main"
+
+/**
+ * The helper shows nothing: without the module java.desktop there is neither a window nor a Dock icon.
+ * Small and quick besides, as ssh waits for it.
+ */
+val helperOptions = listOf(
+    "--limit-modules=${helperMain.substringBefore('/')}",
+    "-Djava.awt.headless=true",
+    "-XX:+UseSerialGC",
+    "-XX:TieredStopAtLevel=1",
+    "-Xmx32m",
+)
+
+/**
  * Where jpackage puts the parts of an application image, which each system wants elsewhere. The paths
  * start at the image, but for [libraries].
  *
@@ -44,7 +63,11 @@ data class ImageLayout(
     val legal: String,
     val libraries: String,
     val extension: String,
-)
+) {
+    /** The second launcher, beside the first. */
+    val helper = launcher.removeSuffix(launcher.substringAfterLast('/')) +
+        launcher.substringAfterLast('/').replaceFirst(appName, helperName)
+}
 
 val macLayout = ImageLayout(
     image = "$appName.app",
@@ -333,6 +356,13 @@ val linkImage = tasks.register("linkImage") {
         )
         // jpackage refuses a version starting with 0; the real one is put back below.
         val acceptedVersion = appVersion.replace(Regex("^0(?=\\.|$)"), "1")
+        // The options are said here, or the helper would have those of the application.
+        val helper = temporaryDir.resolve("$helperName.properties")
+        helper.writeText(
+            "module=$helperMain\njava-options=${helperOptions.joinToString(" ")}\n" +
+                // Those of Linux and Windows are not entries of a menu.
+                "linux-shortcut=false\nwin-menu=false\nwin-shortcut=false\n",
+        )
         output(
             listOf(jdkTool("jpackage"), "--type", "app-image", "--name", appName) +
                 listOf("--app-version", acceptedVersion) +
@@ -341,11 +371,14 @@ val linkImage = tasks.register("linkImage") {
                 listOf("--runtime-image", runtimeDir.get().asFile.path) +
                 listOf("--module", "$mainModule/$mainClass") +
                 launcherOptions.flatMap { listOf("--java-options", it) } +
+                listOf("--add-launcher", "$helperName=${helper.path}") +
                 listOf("--dest", packageDir.get().asFile.path),
         )
-        val options = config.readText().trimEnd()
-            .replace("app-version=$acceptedVersion", "app-version=$appVersion")
-        config.writeText("$options\n")
+        for (file in listOf(config, config.resolveSibling("$helperName.cfg"))) {
+            val options = file.readText().trimEnd()
+                .replace("app-version=$acceptedVersion", "app-version=$appVersion")
+            file.writeText("$options\n")
+        }
         tools.files.copy { from(legalDir); into(image.resolve(hostLayout.legal)) }
         if (!onMac) {
             // The notice says where the licence of the runtime is.
@@ -458,6 +491,8 @@ fun signImage(image: File, identity: String?) {
  * @param main the module and the class that the launcher starts
  * @param options those that the launcher gives to the JVM, in order; the cache is not one of them,
  *     as it is added with the cache itself
+ * @param helper as [main], for the second launcher
+ * @param helperOptions as [options], for the second launcher
  * @param notices jars that the legal notices must name
  * @param otherClasses top-level classes that are not of the application: tests and prototypes
  * @param forbidden files that may not be in the image, by the hash of their content
@@ -469,6 +504,8 @@ class Expected(
     val icon: File?,
     val main: String,
     val options: List<String>,
+    val helper: String,
+    val helperOptions: List<String>,
     val modules: Set<String>,
     val libraries: Set<String>,
     val notices: Set<String>,
@@ -580,18 +617,26 @@ fun imageProblems(expected: Expected, actual: Actual): List<String> {
     expect(expected.otherClasses.isNotEmpty() && expected.forbidden.isNotEmpty()) {
         "no test classes or no examples are known"
     }
-    val launcher = image.resolve(layout.launcher)
-    expect(launcher.isFile && launcher.canExecute()) { "no launcher" }
-    val config = image.resolve(layout.app).listFiles().orEmpty()
-        .singleOrNull { it.extension == "cfg" }?.readLines().orEmpty()
-    fun values(key: String) =
-        config.filter { it.startsWith("$key=") }.map { it.substringAfter('=') }
-    expect(values("app.mainmodule") == listOf(expected.main)) {
-        "the launcher starts ${values("app.mainmodule")}, not ${expected.main}"
+    val configs = image.resolve(layout.app).listFiles().orEmpty().filter { it.extension == "cfg" }.sorted()
+    fun checkLauncher(name: String, path: String, config: File?, main: String, options: List<String>) {
+        val launcher = image.resolve(path)
+        expect(launcher.isFile && launcher.canExecute()) { "no $name" }
+        val lines = config?.readLines().orEmpty()
+        fun values(key: String) =
+            lines.filter { it.startsWith("$key=") }.map { it.substringAfter('=') }
+        expect(values("app.mainmodule") == listOf(main)) {
+            "the $name starts ${values("app.mainmodule")}, not $main"
+        }
+        expect(values("java-options") == options) {
+            "the $name has the options ${values("java-options")}, not $options"
+        }
     }
-    expect(values("java-options") == expected.options) {
-        "the launcher has the options ${values("java-options")}, not ${expected.options}"
-    }
+    val (ofHelper, others) = configs.partition { it.nameWithoutExtension == helperName }
+    expect(others.size < 2) { "more launchers than two: ${others.map { it.name }}" }
+    checkLauncher("launcher", layout.launcher, others.firstOrNull(), expected.main, expected.options)
+    checkLauncher(
+        "helper", layout.helper, ofHelper.singleOrNull(), expected.helper, expected.helperOptions,
+    )
 
     val missing = expected.modules - actual.modules
     val unexpected = actual.modules - expected.modules
@@ -600,10 +645,11 @@ fun imageProblems(expected: Expected, actual: Actual): List<String> {
 
     val content = filesOf(actual.classes).toList()
     val paths = content.map { it.relativeTo(actual.classes).invariantSeparatorsPath }
-    // In the module directory: orgami.app/orgami/app/shell/Main.class
-    val mainFile = "${expected.main.replaceAfter('/', "")}" +
-        "${expected.main.substringAfter('/').replace('.', '/')}.class"
-    expect(mainFile in paths) { "no class $mainFile" }
+    for (main in listOf(expected.main, expected.helper)) {
+        // In the module directory: orgami.app/orgami/app/shell/Main.class
+        val mainFile = "${main.replaceAfter('/', "")}${main.substringAfter('/').replace('.', '/')}.class"
+        expect(mainFile in paths) { "no class $mainFile" }
+    }
     // orgami.app/orgami/app/shell/Main$Opening.class is of orgami/app/shell/Main.
     val unwanted = paths.filter { path ->
         path.substringAfter('/').removeSuffix(".class").substringBefore('$') in expected.otherClasses
@@ -775,6 +821,8 @@ fun checkImage(image: File, classes: File): List<String> {
             icon = if (onMac) systemIcon else null,
             main = "$mainModule/$mainClass",
             options = listOf("-Djpackage.app-version=$appVersion") + launcherOptions,
+            helper = helperMain,
+            helperOptions = listOf("-Djpackage.app-version=$appVersion") + helperOptions,
             modules = (system + packed).toSet(),
             libraries = javafxJars.flatMap { jar ->
                 zipTree(jar).matching { include(nativeLibraries) }.map { it.name }
@@ -810,6 +858,7 @@ tasks.register("packageLink") {
 
         fun megabytes(directory: File) =
             directory.walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1_000_000
+        logger.quiet("Launchers: ${hostLayout.launcher}, ${hostLayout.helper}")
         logger.quiet("Modules (${modules.size}): ${modules.joinToString(" ")}")
         logger.quiet("JDK: ${javaHome.get().asFile.path}")
         val foreign = if (onMac) foreignLibraries(image) else mapOf()
@@ -982,8 +1031,9 @@ fun installerCommand(type: String, image: File, icon: File, target: File): List<
 /** Returns which main parts of the application the list of files of a package does not name. */
 fun unlisted(listing: String, layout: ImageLayout, directory: String): List<String> {
     val paths = listing.lines().map { line -> line.trim().substringAfterLast(' ').removePrefix(".") }
-    return listOf(layout.launcher, "${layout.app}/$appName.cfg", "${layout.runtime}/lib/modules")
-        .map { "$directory/$it" }.filter { it !in paths }
+    val parts = listOf(layout.launcher, layout.helper, "${layout.app}/$appName.cfg") +
+        listOf("${layout.app}/$helperName.cfg", "${layout.runtime}/lib/modules")
+    return parts.map { "$directory/$it" }.filter { it !in paths }
 }
 
 /**
@@ -1471,6 +1521,8 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         var layout = macLayout
         fun launcher() = image.resolve(layout.launcher)
         fun config() = image.resolve("${layout.app}/a.cfg")
+        fun helper() = image.resolve(layout.helper)
+        fun helperConfig() = image.resolve("${layout.app}/$helperName.cfg")
         fun home() = image.resolve(layout.runtime)
         fun library() = home().resolve("${layout.libraries}/libfx.${layout.extension}")
         fun legal() = image.resolve(layout.legal)
@@ -1484,6 +1536,10 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             write(launcher(), "launcher")
             launcher().setExecutable(true)
             write(config(), "[Application]\napp.mainmodule=m/p.Main\n[JavaOptions]\njava-options=-Xa\n")
+            write(helper(), "helper")
+            helper().setExecutable(true)
+            write(helperConfig(), "app.mainmodule=m/p.Helper\njava-options=-Xh\n")
+            write(classes.resolve("m/p/Helper.class"), "helper")
             write(library(), "library")
             write(home().resolve("legal/java.base/LICENSE"), "licence")
             write(legal().resolve("NOTICE.txt"), "Library\n  lib-1.0\n  Its licence: Its.txt\n")
@@ -1504,6 +1560,8 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
                     icon = if (layout == macLayout) drawn else null,
                     main = "m/p.Main",
                     options = listOf("-Xa"),
+                    helper = "m/p.Helper",
+                    helperOptions = listOf("-Xh"),
                     modules = setOf("java.base", "m"),
                     libraries = setOf(library().name),
                     notices = setOf("lib-1.0.jar"),
@@ -1529,6 +1587,11 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             refused("no launcher") { launcher().delete() }
             refused("the launcher has the options []") {
                 write(config(), "app.mainmodule=m/p.Main\n")
+            }
+            refused("no helper") { helper().delete() }
+            // It would load the toolkits with those of the application.
+            refused("the helper has the options [-Xa]") {
+                write(helperConfig(), "app.mainmodule=m/p.Helper\njava-options=-Xa\n")
             }
             refused("libraries: [${library().name}]") { library().delete() }
             refused("missing licences: [Its.txt]") { legal().resolve("Its.txt").delete() }
@@ -1561,6 +1624,11 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         refused("the launcher has the options [-Xa, -Xb]") { config().appendText("java-options=-Xb\n") }
         refused("missing modules: [m]", { problems(modules = setOf("java.base")) }) {}
         refused("nothing needs: [x]", { problems(modules = setOf("java.base", "m", "x")) }) {}
+        refused("the helper starts [m/p.Main]") {
+            write(helperConfig(), helperConfig().readText().replace("p.Helper", "p.Main"))
+        }
+        refused("more launchers than two: [a.cfg, b.cfg]") { write(config().resolveSibling("b.cfg"), "") }
+        refused("no class m/p/Helper.class") { classes.resolve("m/p/Helper.class").delete() }
         refused("no class m/p/Main.class") { classes.resolve("m/p/Main.class").delete() }
         refused("prototypes: [m/p/spike/A.class]") { write(classes.resolve("m/p/spike/A.class"), "a") }
         refused("prototypes: [m/p/ATest\$B.class]") { write(classes.resolve("m/p/ATest\$B.class"), "a") }
@@ -1590,11 +1658,11 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
         val signed = signingCommands(image, "Someone")
         expect(signed.all { "Someone" in it && "--timestamp" in it && "runtime" in it }, "$signed")
         // From the inside outwards: a seal covers what is under it.
-        val order = listOf(home().resolve("bin/java"), library()) +
+        val order = listOf(helper(), home().resolve("bin/java"), library()) +
             listOf(image.resolve("Contents/runtime"), image)
         expect(signed.map { it.last() } == order.map { it.path }, "order of the signatures: $signed")
         val entitled = signed.filter { "--entitlements" in it }.map { it.last() }
-        expect(entitled == listOf(order.first().path, image.path), "entitlements on $entitled")
+        expect(entitled == listOf(order[0].path, order[1].path, image.path), "entitlements on $entitled")
 
         val dmg = temporaryDir.resolve("a.dmg")
         expect(releaseCommands(dmg, null, null).isEmpty(), "something is done without properties")
@@ -1648,9 +1716,10 @@ val checkInstallerRules = tasks.register("checkInstallerRules") {
 
         val listing = "drwxr-xr-x root/root 0 2026-01-01 00:00 ./opt/orgami/\n" +
             "-rwxr-xr-x root/root 9 2026-01-01 00:00 ./opt/orgami/bin/orgami\n" +
-            "/opt/orgami/lib/app/orgami.cfg\n"
+            "/opt/orgami/lib/app/orgami.cfg\n/opt/orgami/lib/app/orgami-askpass.cfg\n"
         val absent = unlisted(listing, linuxLayout, linuxDirectory)
-        expect(absent == listOf("/opt/orgami/lib/runtime/lib/modules"), "list of a package: $absent")
+        val missing = listOf("/opt/orgami/bin/orgami-askpass", "/opt/orgami/lib/runtime/lib/modules")
+        expect(absent == missing, "list of a package: $absent")
 
         val menu = temporaryDir.resolve("menu")
         val lines = "[Desktop Entry]\nName=orgami\nExec=/opt/orgami/bin/orgami\n" +

@@ -45,6 +45,7 @@ import orgami.app.session.WorkspaceContent.Places;
 import orgami.app.write.Outcome;
 import orgami.app.write.Writer;
 import orgami.engine.diagnostics.WorkspaceDiagnostics;
+import orgami.engine.git.Questions;
 import orgami.engine.ical.CalendarExport;
 import orgami.engine.ical.CalendarFile;
 import orgami.engine.index.FileIndex;
@@ -354,6 +355,11 @@ public final class Session implements AutoCloseable {
   /** Where the synchronisations are. To be read on the JavaFX Application Thread. */
   public ReadOnlyObjectProperty<SyncState> syncProperty() {
     return synchronisation.stateProperty();
+  }
+
+  /** What asks the user for ssh while git runs; empty if nothing does. */
+  public Optional<Questions> questions() {
+    return environment.git().questions();
   }
 
   /** The reminders that are due. To be read on the JavaFX Application Thread. */
@@ -674,6 +680,8 @@ public final class Session implements AutoCloseable {
   public void close() {
     post(() -> {
       reminders.close();
+      // Nobody is there to answer, and git would wait.
+      questions().ifPresent(Questions::close);
       leave();
       CompletableFuture.allOf(released, synchronisation.close().toCompletableFuture())
           .whenComplete((_, _) -> {
