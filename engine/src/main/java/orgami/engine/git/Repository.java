@@ -119,7 +119,8 @@ public final class Repository implements AutoCloseable {
           "-z",
           LogReader.FORMAT,
           "--encoding=UTF-8",
-          "--name-status",
+          "--raw",
+          "--no-abbrev",
           "-c",
           "-M",
           "--root",
@@ -262,7 +263,10 @@ public final class Repository implements AutoCloseable {
     return format;
   }
 
-  /** The identifier that this repository gives to a content. Runs nothing. */
+  /**
+   * The identifier that this repository gives to a content, taken as the bytes that it would store:
+   * where git converts line ends or applies a filter, those of the file are others. Runs nothing.
+   */
   public String blobId(byte[] content) {
     return format.blobId(content);
   }
@@ -376,7 +380,7 @@ public final class Repository implements AutoCloseable {
   /**
    * The commits that changed a file, newest first, through its renames. A merge is one of them if
    * its file is that of none of its parents. A file that was deleted and made again keeps the
-   * versions from before.
+   * versions from before. Each has the identifier of its content, which this method does not read.
    *
    * <p>Git follows one name at a time: what another branch did under the former name, after the
    * rename, is not found.
@@ -387,8 +391,8 @@ public final class Repository implements AutoCloseable {
             following("HEAD", name(file)),
             true,
             commit ->
-                commit.changes().stream()
-                    .map(change -> new FileVersion(commit.commit(), change))
+                commit.files().stream()
+                    .map(one -> new FileVersion(commit.commit(), one.change(), one.blob()))
                     .toList());
     return versions.correctedBy(this::withoutCopy);
   }
@@ -404,20 +408,20 @@ public final class Repository implements AutoCloseable {
    * of the template that a note was made from. They are not the note's own. What goes on is the
    * file that was renamed in this commit, if there is one, or else the same name.
    */
-  private Listing.Turn withoutCopy(CommitChanges read) throws GitException {
+  private Listing.Turn withoutCopy(LogReader.CommitFiles read) throws GitException {
     Commit commit = read.commit();
-    String path = read.changes().getFirst().path();
-    Change change =
-        changed(commit.id()).stream()
-            .filter(one -> one.path().equals(path))
+    String path = read.files().getFirst().change().path();
+    LogReader.ChangedFile file =
+        files(commit.id()).stream()
+            .filter(one -> one.change().path().equals(path))
             .findFirst()
             .orElseThrow(Repository::unreadable);
     Optional<GitProcess.Running> before = Optional.empty();
     if (!commit.parents().isEmpty()) {
-      String name = change.formerPath().orElse(path);
+      String name = file.change().formerPath().orElse(path);
       before = Optional.of(start(following(commit.parents().getFirst(), name)));
     }
-    return new Listing.Turn(new CommitChanges(commit, List.of(change)), before);
+    return new Listing.Turn(new LogReader.CommitFiles(commit, List.of(file)), before);
   }
 
   /** The bytes of a file in a commit. */
@@ -479,10 +483,14 @@ public final class Repository implements AutoCloseable {
 
   /** The files that a commit changed; see {@link CommitChanges} for a merge. */
   public List<Change> changed(String commit) throws GitException {
+    return files(commit).stream().map(LogReader.ChangedFile::change).toList();
+  }
+
+  private List<LogReader.ChangedFile> files(String commit) throws GitException {
     List<String> arguments = new ArrayList<>(FILES);
     arguments.addAll(List.of("--no-walk", known(commit), "--"));
-    try (Listing<CommitChanges> one = log(arguments, false, List::of)) {
-      return one.next().orElseThrow(Repository::unreadable).changes();
+    try (Listing<LogReader.CommitFiles> one = log(arguments, false, List::of)) {
+      return one.next().orElseThrow(Repository::unreadable).files();
     }
   }
 
@@ -498,7 +506,8 @@ public final class Repository implements AutoCloseable {
                     limits.walk(),
                     command(
                         "diff",
-                        "--name-status",
+                        "--raw",
+                        "--no-abbrev",
                         "-z",
                         "-M",
                         "--no-ext-diff",
@@ -536,7 +545,10 @@ public final class Repository implements AutoCloseable {
       Optional.of(place(under.get())).filter(name -> !name.isEmpty()).ifPresent(arguments::add);
     }
     Listing<CommitChanges> found =
-        log(arguments, true, commit -> commit.changes().isEmpty() ? List.of() : List.of(commit));
+        log(
+            arguments,
+            true,
+            commit -> commit.files().isEmpty() ? List.of() : List.of(commit.changes()));
     return found.within(count, limit);
   }
 
@@ -564,8 +576,8 @@ public final class Repository implements AutoCloseable {
         arguments,
         false,
         commit ->
-            commit.changes().stream()
-                .map(Change::path)
+            commit.files().stream()
+                .map(file -> file.change().path())
                 .filter(path -> names.stream().anyMatch(name -> isBelow(path, name)))
                 .map(path ->
                     new DeletedFile(commit.commit(), path, commit.commit().parents().getFirst()))
@@ -592,7 +604,9 @@ public final class Repository implements AutoCloseable {
         false,
         commit -> {
           Instant written = commit.commit().instant();
-          return written.isBefore(from) || !written.isBefore(to) ? List.of() : List.of(commit);
+          return written.isBefore(from) || !written.isBefore(to)
+              ? List.of()
+              : List.of(commit.changes());
         });
   }
 

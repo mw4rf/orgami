@@ -12,7 +12,9 @@ import orgami.store.Fingerprint;
  *     backup that no write on record made, when it was last seen, just before it was replaced; for
  *     the file as it is, when the timeline looked
  * @param name the words that the user gave to it; empty if none
- * @param content identifies the bytes; empty if there are too many of them to be read
+ * @param content identifies the bytes, if they are known without git: those of a backup and of the
+ *     file as it is. Empty for a commit, whose bytes are not read for the list: {@link
+ *     Timeline#content} reads them.
  */
 public record Version(
     VersionId id,
@@ -61,11 +63,6 @@ public record Version(
     Objects.requireNonNull(origin);
     Objects.requireNonNull(name);
     Objects.requireNonNull(content);
-  }
-
-  /** Whether both are known to have the same bytes. */
-  boolean isLike(Version other) {
-    return content.isPresent() && content.equals(other.content);
   }
 
   /** Without the texts of the user. */

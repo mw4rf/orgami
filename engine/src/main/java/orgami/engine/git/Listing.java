@@ -24,7 +24,7 @@ public final class Listing<T> implements AutoCloseable {
   /** What a commit gives to the list: nothing, one or several. */
   @FunctionalInterface
   interface Finder<T> {
-    List<T> in(CommitChanges commit);
+    List<T> in(LogReader.CommitFiles commit);
   }
 
   /** Whether a git that failed without a word had nothing to look at. */
@@ -39,12 +39,12 @@ public final class Listing<T> implements AutoCloseable {
    * @param commit in place of the one that was read
    * @param git the one to read from now on; none if there is nothing more
    */
-  record Turn(CommitChanges commit, Optional<GitProcess.Running> git) {}
+  record Turn(LogReader.CommitFiles commit, Optional<GitProcess.Running> git) {}
 
   /** Corrects a commit with a file that git takes for the copy of another one. */
   @FunctionalInterface
   interface Correction {
-    Turn of(CommitChanges commit) throws GitException;
+    Turn of(LogReader.CommitFiles commit) throws GitException;
   }
 
   private volatile Optional<GitProcess.Running> git;
@@ -121,7 +121,7 @@ public final class Listing<T> implements AutoCloseable {
       finish(Optional.of(Stop.COUNT));
     }
     while (!done && found.isEmpty()) {
-      Optional<CommitChanges> commit;
+      Optional<LogReader.CommitFiles> commit;
       try {
         commit = read();
       } catch (GitException e) {
@@ -165,11 +165,11 @@ public final class Listing<T> implements AutoCloseable {
     return stopped;
   }
 
-  private Optional<CommitChanges> read() throws GitException {
+  private Optional<LogReader.CommitFiles> read() throws GitException {
     if (git.isEmpty()) {
       return Optional.empty();
     }
-    Optional<CommitChanges> commit = readFrom(git.get());
+    Optional<LogReader.CommitFiles> commit = readFrom(git.get());
     if (commit.isEmpty() || correction.isEmpty() || !reader.orElseThrow().sawCopy()) {
       return commit;
     }
@@ -184,9 +184,9 @@ public final class Listing<T> implements AutoCloseable {
     return Optional.of(turn.commit());
   }
 
-  private Optional<CommitChanges> readFrom(GitProcess.Running running) throws GitException {
+  private Optional<LogReader.CommitFiles> readFrom(GitProcess.Running running) throws GitException {
     try (Alarm late = new Alarm(patience, running::close)) {
-      Optional<CommitChanges> commit;
+      Optional<LogReader.CommitFiles> commit;
       boolean whole = true;
       try {
         commit = reader.orElseThrow().next();

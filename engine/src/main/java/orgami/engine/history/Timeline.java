@@ -37,7 +37,11 @@ import orgami.store.StoredBackup;
  * <ul>
  *   <li>The commits are in the order of git; a backup is before the first of them that is older.
  *   <li>A backup whose bytes are those of the file in one of these commits, wherever it is in the
- *       list, is not there. To know this of a backup, all the older commits have to be read.
+ *       list, is not there. To know this of a backup, all the older commits have to be found, but
+ *       no content of a commit is read: git says the identifier of each.
+ *   <li>That identifier is of the bytes that git stores. Where it converts line ends or applies a
+ *       filter, those of the file are others: a backup is then listed beside the commit that holds
+ *       it. So is a backup that is gone or damaged, whose bytes nobody knows.
  *   <li>Two versions next to each other never have the same bytes. The older one stays, which is
  *       where they came from, unless only the newer one has a name.
  *   <li>A commit that deleted the file is no version.
@@ -88,6 +92,22 @@ public final class Timeline implements AutoCloseable {
   private final BackupReader vault;
   private final Settings settings;
 
+  /**
+   * A version, and what git calls its bytes.
+   *
+   * @param blob empty without a repository, and if the bytes cannot be read
+   */
+  private record Found(Version version, Optional<String> blob) {
+    /** Whether both are known to have the same bytes. */
+    boolean isLike(Found other) {
+      return isSame(blob, other.blob) || isSame(version.content(), other.version.content());
+    }
+
+    private static <T> boolean isSame(Optional<T> one, Optional<T> other) {
+      return one.isPresent() && one.equals(other);
+    }
+  }
+
   private boolean started;
   private volatile boolean closed;
   private volatile Optional<Listing<FileVersion>> listing = Optional.empty();
@@ -95,19 +115,19 @@ public final class Timeline implements AutoCloseable {
   private volatile boolean backupsUnreadable;
 
   /** The file as it is, until it is given. */
-  private Optional<Version> present = Optional.empty();
+  private Optional<Found> present = Optional.empty();
 
   /** Those that were read and not yet given. */
-  private final Deque<Version> commits = new ArrayDeque<>();
+  private final Deque<Found> commits = new ArrayDeque<>();
 
   /** Those that were not yet looked for among the commits. */
   private final Deque<Version> backups = new ArrayDeque<>();
 
-  /** What the file held in the commits that were read. */
-  private final Set<Fingerprint> committed = new HashSet<>();
+  /** The blobs of the file in the commits that were read. */
+  private final Set<String> committed = new HashSet<>();
 
   /** Found, but the next one may have the same bytes. */
-  private Optional<Version> held = Optional.empty();
+  private Optional<Found> held = Optional.empty();
 
   private Timeline(
       Path file, Optional<Repository> repository, BackupReader vault, Settings settings) {
@@ -161,29 +181,29 @@ public final class Timeline implements AutoCloseable {
     }
     List<Version> found = new ArrayList<>();
     while (found.size() < count) {
-      Optional<Version> one = held.isPresent() ? held : find();
+      Optional<Found> one = held.isPresent() ? held : find();
       held = Optional.empty();
       if (one.isEmpty()) {
         break;
       }
-      Version version = one.get();
-      Optional<Version> older = find();
+      Found version = one.get();
+      Optional<Found> older = find();
       while (older.isPresent() && version.isLike(older.get())) {
         version = one(version, older.get());
         older = find();
       }
       held = older;
-      found.add(version);
+      found.add(version.version());
     }
     return found;
   }
 
   /** Which of two neighbours with the same bytes stays. */
-  private static Version one(Version newer, Version older) {
+  private static Found one(Found newer, Found older) {
     boolean stays =
-        newer.id() instanceof VersionId.Now
-            ? older.id() instanceof VersionId.Backup
-            : newer.name().isPresent() && older.name().isEmpty();
+        newer.version().id() instanceof VersionId.Now
+            ? older.version().id() instanceof VersionId.Backup
+            : newer.version().name().isPresent() && older.version().name().isEmpty();
     return stays ? newer : older;
   }
 
@@ -210,12 +230,14 @@ public final class Timeline implements AutoCloseable {
       now = vault.read(file);
       present =
           now.map(bytes ->
-              new Version(
-                  new VersionId.Now(),
-                  settings.clock().instant(),
-                  new Version.Origin.Now(),
-                  Optional.empty(),
-                  Optional.of(Fingerprint.of(bytes))));
+              new Found(
+                  new Version(
+                      new VersionId.Now(),
+                      settings.clock().instant(),
+                      new Version.Origin.Now(),
+                      Optional.empty(),
+                      Optional.of(Fingerprint.of(bytes))),
+                  blob(bytes)));
     }
     if (last.isPresent()) {
       read(last.get());
@@ -235,9 +257,9 @@ public final class Timeline implements AutoCloseable {
   }
 
   /** The next one in order, though it may be like the one before. */
-  private Optional<Version> find() throws GitException {
+  private Optional<Found> find() throws GitException {
     if (present.isPresent()) {
-      Optional<Version> version = present;
+      Optional<Found> version = present;
       present = Optional.empty();
       return version;
     }
@@ -246,12 +268,13 @@ public final class Timeline implements AutoCloseable {
     }
     while (!backups.isEmpty()) {
       Version backup = backups.peek();
-      if (!commits.isEmpty() && !isBefore(commits.peek(), backup)) {
+      if (!commits.isEmpty() && !isBefore(commits.peek().version(), backup)) {
         break;
       }
       backups.remove();
-      if (!isCommitted(backup)) {
-        return Optional.of(backup);
+      Optional<String> blob = blob(backup);
+      if (blob.isEmpty() || !isCommitted(blob.get())) {
+        return Optional.of(new Found(backup, blob));
       }
     }
     return Optional.ofNullable(commits.poll());
@@ -263,13 +286,22 @@ public final class Timeline implements AutoCloseable {
     return commit.instant().isBefore(second);
   }
 
-  private boolean isCommitted(Version backup) throws GitException {
-    Fingerprint content = backup.content().orElseThrow();
+  private Optional<String> blob(byte[] bytes) {
+    return repository.map(git -> git.blobId(bytes));
+  }
+
+  private Optional<String> blob(Version backup) {
+    return repository.isPresent() && backup.id() instanceof VersionId.Backup(StoredBackup stored)
+        ? vault.read(stored).flatMap(this::blob)
+        : Optional.empty();
+  }
+
+  private boolean isCommitted(String blob) throws GitException {
     boolean more = true;
-    while (more && !committed.contains(content)) {
+    while (more && !committed.contains(blob)) {
       more = readCommit();
     }
-    return committed.contains(content);
+    return committed.contains(blob);
   }
 
   /** Reads one more commit that has the file; false if there is none. */
@@ -288,29 +320,23 @@ public final class Timeline implements AutoCloseable {
 
   private boolean read(FileVersion one) throws GitException {
     requireOpen();
-    if (!one.exists()) {
+    if (one.blob().isEmpty()) {
+      // Deleted, or another repository has this place.
       return false;
     }
-    Optional<Fingerprint> content;
-    switch (repository.orElseThrow().content(one.commit().id(), one.path())) {
-      case Content.Found found -> content = Optional.of(Fingerprint.of(found.bytes()));
-      case Content.TooLarge _ -> content = Optional.empty();
-      case Content.Absent _ -> {
-        // Another repository has this place.
-        return false;
-      }
-    }
-    content.ifPresent(committed::add);
+    committed.add(one.blob().get());
     String author = one.commit().author();
     commits.add(
-        new Version(
-            new VersionId.Commit(one.commit().id(), one.path()),
-            one.commit().instant(),
-            settings.isMine().test(author)
-                ? new Version.Origin.ThisMachine()
-                : new Version.Origin.OtherAuthor(author),
-            Optional.of(one.commit().subject()).filter(settings.isNamed()),
-            content));
+        new Found(
+            new Version(
+                new VersionId.Commit(one.commit().id(), one.path()),
+                one.commit().instant(),
+                settings.isMine().test(author)
+                    ? new Version.Origin.ThisMachine()
+                    : new Version.Origin.OtherAuthor(author),
+                Optional.of(one.commit().subject()).filter(settings.isNamed()),
+                Optional.empty()),
+            one.blob()));
     return true;
   }
 
@@ -327,6 +353,22 @@ public final class Timeline implements AutoCloseable {
       case VersionId.Backup(StoredBackup stored) -> text(vault.read(stored));
       case VersionId.Now _ -> text(now);
     };
+  }
+
+  /**
+   * Identifies the bytes of a version of this timeline. Reads them from git if it is a commit;
+   * empty if there are too many of them to be read.
+   */
+  public Optional<Fingerprint> content(Version version) throws GitException {
+    if (version.id() instanceof VersionId.Commit(String id, String path)) {
+      Repository git =
+          repository.orElseThrow(
+              () -> new IllegalArgumentException("a version of another timeline"));
+      return git.content(id, path) instanceof Content.Found(byte[] bytes)
+          ? Optional.of(Fingerprint.of(bytes))
+          : Optional.empty();
+    }
+    return version.content();
   }
 
   private static TextContent text(Optional<byte[]> content) {
