@@ -132,7 +132,9 @@ public final class Repositories {
             "GIT_MERGE_AUTOEDIT",
             "GIT_EDITOR",
             "GIT_SEQUENCE_EDITOR",
-            "GIT_INDEX_FILE")) {
+            "GIT_INDEX_FILE",
+            "GIT_AUTHOR_DATE",
+            "GIT_COMMITTER_DATE")) {
       Optional.ofNullable(builder.environment().get(variable))
           .ifPresent(value -> own.put(variable, value));
     }
