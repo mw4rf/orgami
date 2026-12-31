@@ -326,6 +326,16 @@ Absent, it is garnet in the journal layout and slate in the others. A name that 
 found, or a file that leaves a token out, is a notice, and the palette of the layout is
 used. The choice is in the Preferences window, under the theme.
 
+As built (M12-T07): the palettes built in are `garnet`, `slate`, `azure` (a blue on
+white), `lime` (a lime on deep blue) and `violet` (a violet on deep blue), each for both
+appearances; a name built in wins over a file of the same name. Of a user's file only the
+tokens are read (a value is a colour or another token), and the sheet that is applied is
+written again from them; a file that cannot be read is a notice too, which names the first
+token that is missing and its appearance. The file is followed: a change shows at once,
+and while `preferences.toml` has errors the last palette stays. The contrast of a user's
+palette is not checked. The field is Colours, under Appearance: Of the layout, the five,
+then those of the folder.
+
 ## 4. Navigation and lists
 
 - **Views** are named pages made of blocks, each a query with grouping, sorting, columns
