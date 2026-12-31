@@ -167,10 +167,11 @@ public final class SettingsSummary {
             flag("untimed_last", given.agenda().untimedLast()),
             flag("time_in_headline", given.agenda().timeInHeadline()),
             Fact.of("under_way_minutes", given.agenda().underWayMinutes()),
-            code("color_by", given.agenda().colorBy()),
+            // Its words are words of Org that a file can have: only whether it was chosen.
+            given("color_by", given.agenda().colorBy(), STANDARD.agenda().colorBy()),
             Fact.of("category_color", given.agenda().categoryColors().size()),
             given(
-                "habit.past_days",
+                "habit_past_days",
                 given.agenda().habit().pastDays(),
                 STANDARD.agenda().habit().pastDays())),
         section("view", given.views(), STANDARD.views(), count("views", given.views())),

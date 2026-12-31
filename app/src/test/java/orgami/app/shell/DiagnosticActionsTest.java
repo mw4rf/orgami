@@ -149,7 +149,9 @@ class DiagnosticActionsTest {
             + " tab_indents_lists=true return_follows_link=false click_follows_link=false"
             + " click_checks_boxes=true paste_address_as_link=true tab_writes=TAB caret_blink=true"
             + " caret=BAR highlight_code=true fade_done_headlines=true level_colors=true"
-            + " search_case=SMART kills_to_clipboard=true");
+            + " search_case=SMART kills_to_clipboard=true text_width=0"
+            + " highlight_current_line=false line_numbers=OFF auto_pair=false"
+            + " hide_leading_stars=false enter_on_empty_item=NEWLINE autosave_seconds=0");
     // Of these sections, what the user has written.
     assertSays(text, "lists", "default_sort=1");
     assertSays(text, "calendar", "plan_query=SET", "hidden_calendars=1");
