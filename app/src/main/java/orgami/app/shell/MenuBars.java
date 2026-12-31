@@ -53,6 +53,12 @@ final class MenuBars {
             "menu.edit",
             List.of(CommandId.UNDO, CommandId.REDO),
             List.of(CommandId.SEARCH, CommandId.SAVE_SEARCH, CommandId.PALETTE),
+            List.of(
+                CommandId.SEARCH_ALL,
+                CommandId.SEARCH_AGENDA,
+                CommandId.SEARCH_TASKS,
+                CommandId.SEARCH_NOTES,
+                CommandId.SEARCH_LINKS),
             TagActions.ALL,
             List.of(CommandId.RENAME_KEYWORD));
     edit.getItems().addAll(2, menus.textItems(scene));

@@ -31,6 +31,11 @@ class CommandsTest {
   /** Those to which plan/UI.md §12 gives none. */
   private static final Set<CommandId> WITHOUT_SHORTCUT =
       Set.of(
+          CommandId.SEARCH_ALL,
+          CommandId.SEARCH_AGENDA,
+          CommandId.SEARCH_TASKS,
+          CommandId.SEARCH_NOTES,
+          CommandId.SEARCH_LINKS,
           CommandId.MARK_DONE_STOP_REPEATING,
           CommandId.SET_STATE,
           CommandId.SET_PRIORITY,

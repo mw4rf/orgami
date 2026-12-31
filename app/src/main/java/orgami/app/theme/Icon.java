@@ -25,6 +25,12 @@ public enum Icon {
   RESET("M4 5.5a4.8 4.8 0 1 1-.6 4 M3.5 2.8v3h3"),
   PENCIL("M3 13l.7-3.2l6.9-6.9l2.5 2.5l-6.9 6.9z M9 4.5l2.5 2.5"),
   MENU("M2.5 4h11 M2.5 8h11 M2.5 12h11"),
+  /** A sheet with a turned corner: a file. */
+  PAGE("M4 2.5h5l3 3v8h-8z M9 2.5v3h3"),
+  BOX("M3 3h10v10h-10z"),
+  BOX_CHECKED("M3 3h10v10h-10z M5.3 8.1l2 2l3.6-4.2"),
+  HEADING("M3 4.5h10 M5 8h8 M5 11.5h5"),
+  BOOKMARK("M4.5 2.5h7v11l-3.5-3l-3.5 3z"),
   /** The mark of the application: a bird folded in paper. */
   BIRD(
       "M1.5 2.5L8.8 5.6L7.2 10.4z M8.8 5.6L11.4 3.2L14.8 4.8L12.2 5.3L10.6 10.6L7.2 10.4"

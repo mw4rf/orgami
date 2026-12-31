@@ -42,6 +42,11 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Search | `Cmd-F` | `search` |
 | Save Search… | `Cmd-Alt-F` | `save-search` |
 | Command Palette | `Cmd-K` | `palette` |
+| Results: All | none | `search-all` |
+| Results: Agenda | none | `search-agenda` |
+| Results: Tasks | none | `search-tasks` |
+| Results: Notes | none | `search-notes` |
+| Results: Links | none | `search-links` |
 | Rename Tag… | none | `rename-tag` |
 | Merge Tag… | none | `merge-tag` |
 | Remove Tag… | none | `remove-tag` |
@@ -281,6 +286,7 @@ Tab goes from the week to the lines of the day, then to the page and to what lin
 | Map of the links | The arrows go to the nearest file, with Shift they move the map, Enter opens the file, `Cmd` with `+`, `-` and `0` makes it larger, smaller or whole |
 | Small month | The arrows change the day, Page Up and Page Down the month, Home goes to today, Enter or Space shows the day |
 | Search field | Enter or Down goes to the results, Escape leaves the search |
+| Search page of the Journal layout | The keyboard stays in the field. Up, Down, Page Up and Page Down choose a result, Enter opens it, Tab goes to its preview and then to the kinds of results. Escape goes back from the preview to the field, empties the field, then leaves the page |
 | Filter of an outline | Enter or Down goes to the first entry found, Escape shows the whole outline again, also from its rows |
 | New entry | `Cmd-Enter` adds the entry, Escape closes the sheet. In the list of templates, type the key of a template |
 | Note | `Cmd-Enter` saves the note, Escape cancels |

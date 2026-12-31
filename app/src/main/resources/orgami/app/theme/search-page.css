@@ -1,0 +1,253 @@
+/*
+ * The search page of the journal layout. All its classes are its own; colours are the tokens of
+ * orgami.css. An em is the size of the text of the root.
+ */
+
+.found-page {
+    -fx-background-color: -og-surface;
+}
+
+/* ---- The query --------------------------------------------------------------------------- */
+
+.found-query {
+    -fx-alignment: center-left;
+    -fx-spacing: 10px;
+    -fx-padding: 14px 24px 10px 24px;
+    -fx-background-color: -og-accent-text, -og-surface;
+    -fx-background-insets: 0 24px 0 24px, 0 24px 2px 24px;
+    -og-icon: -og-accent-text;
+}
+
+.found-query > .icon {
+    -fx-scale-x: 1.25;
+    -fx-scale-y: 1.25;
+}
+
+.found-query .found-field, .found-query .found-field:focused {
+    -fx-font-size: 1.467em;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-text-fill: -og-text;
+    -fx-prompt-text-fill: -og-text-faint;
+    -fx-padding: 4px 6px 4px 8px;
+}
+
+.found-token {
+    -fx-background-color: -og-selected;
+    -fx-background-radius: 6px;
+}
+
+/* ---- The kinds of results ---------------------------------------------------------------- */
+
+.found-choices {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+    -fx-padding: 6px 24px 0 14px;
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0 24px 0 24px, 0 0 1px 0;
+}
+
+.found-kinds {
+    -fx-alignment: bottom-left;
+    -fx-spacing: 6px;
+}
+
+/* The line is under the word alone, and the word is in line with the rest of the page. */
+.found-kinds > .toggle-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 0;
+    -fx-text-fill: -og-text;
+    -fx-padding: 6px 0 6px 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2px 0;
+    -fx-border-insets: 0 10px 0 10px;
+    -fx-border-radius: 0;
+}
+
+.found-kinds > .toggle-button:hover {
+    -fx-text-fill: -og-accent-text;
+}
+
+.found-kinds > .toggle-button:selected {
+    -fx-text-fill: -og-accent-text;
+    -fx-border-color: transparent transparent -og-accent-text transparent;
+}
+
+.found-kinds > .toggle-button:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0;
+    -fx-padding: 4px 8px 4px 8px;
+}
+
+/* The row that asks for the name of the view, in place of the kinds. */
+.found-page .search-bar {
+    -fx-padding: 6px 24px 8px 24px;
+}
+
+.found-page .save-problem {
+    -fx-padding: 0 24px 8px 24px;
+}
+
+/* ---- The results ------------------------------------------------------------------------- */
+
+.found-list {
+    -fx-background-color: -og-surface;
+    -fx-background-insets: 0;
+    -fx-padding: 6px 0 0 0;
+    -fx-fixed-cell-size: 2.267em;
+}
+
+.found-list:stale {
+    -fx-opacity: 0.55;
+}
+
+.found-row {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0 24px 0 24px;
+}
+
+.found-row:first-of-group {
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0 24px 0 24px, 1px 0 0 0;
+}
+
+.found-line, .found-result {
+    -fx-alignment: center-left;
+}
+
+.found-group {
+    -fx-pref-width: 8.4em;
+    -fx-min-width: 8.4em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-font-weight: bold;
+}
+
+.found-result {
+    -fx-spacing: 10px;
+    -fx-padding: 4px 10px 4px 10px;
+    -fx-background-radius: 6px;
+}
+
+.found-row:filled:hover > .found-line > .found-result {
+    -fx-background-color: -og-hover;
+}
+
+.found-row:filled:selected > .found-line > .found-result {
+    -fx-background-color: -og-selected;
+}
+
+.found-sign {
+    -fx-min-width: 18px;
+    -og-icon: -og-text-secondary;
+}
+
+.found-row:deadline .found-sign {
+    -og-icon: -og-late;
+}
+
+.found-time {
+    -fx-pref-width: 3.2em;
+    -fx-min-width: 3.2em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.found-title {
+    -fx-text-fill: -og-text;
+}
+
+.found-row:done .found-title {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.found-file {
+    -fx-max-width: 18em;
+    -fx-font-size: 0.923em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+}
+
+/* ---- The preview ------------------------------------------------------------------------- */
+
+.found-preview {
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0 24px 0 24px, 1px 0 0 0;
+    -fx-padding: 1px 24px 0 24px;
+}
+
+.found-preview .page-row {
+    -fx-padding: 0 20px 0 0;
+}
+
+.found-preview .page-head {
+    -fx-padding: 10px 20px 4px 0;
+}
+
+.found-preview .page-title .page-run {
+    -fx-font-size: 1.3em;
+}
+
+.found-links {
+    -fx-min-width: 14em;
+    -fx-pref-width: 14em;
+    -fx-max-width: 14em;
+    -fx-spacing: 4px;
+    -fx-padding: 12px 0 8px 14px;
+    -fx-border-color: transparent transparent transparent -og-line;
+    -fx-border-width: 0 0 0 1px;
+}
+
+.found-links-title {
+    -fx-text-fill: -og-text;
+}
+
+.found-links-more {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.found-links > .hyperlink {
+    -fx-text-fill: -og-accent-text;
+    -fx-padding: 1px 3px 1px 3px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+}
+
+.found-links > .hyperlink:focus-visible {
+    -fx-border-color: -og-focus;
+}
+
+/* ---- The keys ----------------------------------------------------------------------------- */
+
+.found-keys {
+    -fx-alignment: center-left;
+    -fx-spacing: 6px;
+    -fx-padding: 7px 24px 7px 24px;
+    -fx-background-color: -og-line, -og-surface;
+    -fx-background-insets: 0 24px 0 24px, 1px 0 0 0;
+}
+
+.found-key {
+    -fx-alignment: center;
+    -fx-font-size: 0.867em;
+    -fx-text-fill: -og-text;
+    -fx-background-color: -og-line-strong, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-padding: 1px 6px 1px 6px;
+    -og-icon: -og-text;
+}
+
+.found-key-word {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 10px 0 0;
+}
+
+.found-count {
+    -fx-alignment: center-right;
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}

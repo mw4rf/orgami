@@ -27,6 +27,12 @@ public enum CommandId {
   REDO("Cmd-Shift-Z"),
   SEARCH("Cmd-F"),
   SAVE_SEARCH("Cmd-Alt-F", "Cmd-Shift-F"),
+  // What the search page of the journal layout shows
+  SEARCH_ALL(""),
+  SEARCH_AGENDA(""),
+  SEARCH_TASKS(""),
+  SEARCH_NOTES(""),
+  SEARCH_LINKS(""),
   PALETTE("Cmd-K"),
   RENAME_TAG(""),
   MERGE_TAG(""),

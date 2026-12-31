@@ -1,0 +1,305 @@
+package orgami.app.journal;
+
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import orgami.app.i18n.Messages;
+import orgami.app.journal.FoundRow.Day;
+import orgami.app.journal.FoundRow.Group;
+import orgami.app.journal.FoundRow.Sign;
+import orgami.app.model.Filter;
+import orgami.app.model.ListItem.Notice;
+import orgami.app.model.ViewRows;
+import orgami.app.session.SessionState;
+import orgami.engine.index.EntryInfo;
+import orgami.engine.index.FileOutline;
+import orgami.engine.links.FoundLink;
+import orgami.engine.notes.Notes;
+import orgami.engine.preferences.ViewPreferences;
+import orgami.engine.preferences.ViewPreferences.NamedGroup;
+import orgami.engine.query.DateField;
+import orgami.engine.query.Days;
+import orgami.engine.query.FileMatcher;
+import orgami.engine.query.GroupKey;
+import orgami.engine.query.LinkMatcher;
+import orgami.engine.query.ParsedQuery;
+import orgami.engine.query.Query;
+import orgami.engine.query.QueryParser;
+import orgami.engine.query.TagGroups;
+import orgami.engine.view.ViewEvaluator;
+import orgami.engine.view.ViewResult;
+import orgami.orgcore.text.SourceText;
+import orgami.orgcore.text.Span;
+import orgami.orgcore.timestamp.ClockTime;
+import orgami.orgcore.timestamp.DateRange;
+import orgami.orgcore.timestamp.DateStamp;
+import orgami.orgcore.timestamp.OrgTimestamp;
+
+/**
+ * Everything that a query finds for the search page, in the order of the page: the entries with a
+ * date by day and time, those without one in the order of the files, then the notes, each file
+ * before its headings. The entries are those that the same query finds in a view: {@link
+ * ViewEvaluator} finds them. Files are found too, by {@link FileMatcher}: those in the folders of
+ * the notes, and for {@link SearchKind#LINKS} alone the others that have a link that matches before
+ * their first headline. Immutable.
+ *
+ * @param text the query, in the search language
+ * @param problems why a query that is valid cannot be answered, such as one about projects while
+ *     the preferences do not say what they are
+ * @param links those of each file, kept for the next query of the same files
+ */
+record FoundRows(
+    String text,
+    List<FoundRow> rows,
+    List<String> problems,
+    Map<FileOutline, List<FoundLink>> links) {
+  static final FoundRows NONE = new FoundRows("", List.of(), List.of(), Map.of());
+
+  FoundRows {
+    rows = List.copyOf(rows);
+    problems = List.copyOf(problems);
+  }
+
+  /** Returns the rows of a kind. */
+  List<FoundRow> of(SearchKind kind) {
+    return rows.stream().filter(row -> row.kinds().contains(kind)).toList();
+  }
+
+  /** Returns the view of a query, grouped by day as this page is. */
+  static ViewPreferences view(String query) {
+    return new ViewPreferences(
+        "",
+        Optional.empty(),
+        List.of(
+            new ViewPreferences.Block(
+                "",
+                query,
+                Optional.empty(),
+                NamedGroup.DAY,
+                List.of(),
+                List.of(),
+                Optional.empty())));
+  }
+
+  /**
+   * Finds what a valid query asks for. Not on the JavaFX Application Thread: the text of every file
+   * is read.
+   *
+   * @param text a query of the search language
+   * @param before what was found last
+   */
+  static FoundRows find(
+      String text, Filter filter, SessionState state, Messages messages, FoundRows before) {
+    ViewPreferences view = filter.in(view(text), state.preferences());
+    List<FileOutline> files = state.content().listedFiles();
+    ViewResult result =
+        new ViewEvaluator(state.preferences(), state.content().agenda())
+            .evaluate(view, files, state.today());
+    if (!(QueryParser.parse(view.blocks().getFirst().query(), state.preferences().properties())
+        instanceof ParsedQuery.Valid(Query query))) {
+      return new FoundRows(text, List.of(), List.of(), before.links());
+    }
+    // Their words are those of a view. Without one there is no need for the rows of a view.
+    List<String> problems =
+        result.blocks().getFirst().problems().isEmpty()
+            ? List.of()
+            : new ViewRows(state.preferences(), messages, state.today())
+                .of(result).items().stream()
+                    .filter(Notice.class::isInstance)
+                    .map(Notice.class::cast)
+                    .filter(notice -> notice.kind() == Notice.Kind.PROBLEM)
+                    .map(Notice::text)
+                    .toList();
+    Map<FileOutline, List<FoundLink>> links = new IdentityHashMap<>();
+    for (FileOutline file : files) {
+      List<FoundLink> known = before.links().get(file);
+      links.put(file, known == null ? FoundLink.all(file) : known);
+    }
+    return new FoundRows(
+        text,
+        problems.isEmpty() ? new Finder(query, state, links).rows(result, files) : List.of(),
+        problems,
+        links);
+  }
+
+  /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
+  @Override
+  public String toString() {
+    return "FoundRows[rows=" + rows.size() + "]";
+  }
+
+  private static final class Finder {
+    /** What may give an entry its day, if the query does not ask for another date. */
+    private static final List<DateField> FIELDS =
+        List.of(DateField.SCHEDULED, DateField.DEADLINE, DateField.ACTIVE, DateField.CLOSED);
+
+    private final FileMatcher files;
+    private final LinkMatcher links;
+    private final List<Path> notes;
+    private final Map<FileOutline, List<FoundLink>> known;
+
+    Finder(Query query, SessionState state, Map<FileOutline, List<FoundLink>> known) {
+      this.known = known;
+      List<FileOutline> listed = state.content().listedFiles();
+      TagGroups groups = TagGroups.of(listed, state.preferences());
+      this.files = new FileMatcher(query, state.preferences(), groups, state.today());
+      this.links = new LinkMatcher(query, state.preferences(), groups, state.today());
+      this.notes = Notes.folders(state.content().roots(), state.preferences().notes());
+    }
+
+    List<FoundRow> rows(ViewResult result, List<FileOutline> listed) {
+      Map<EntryInfo, Group> found = new IdentityHashMap<>();
+      List<EntryInfo> entries = new ArrayList<>();
+      for (ViewResult.Group group : result.blocks().getFirst().groups()) {
+        Group under =
+            group.key() instanceof GroupKey.Day(LocalDate date)
+                ? new Day(date)
+                : new FoundRow.Undated();
+        for (ViewResult.Row row : group.rows()) {
+          found.put(row.entry(), under);
+          entries.add(row.entry());
+        }
+      }
+      Map<Path, FileOutline> outlines =
+          listed.stream().collect(Collectors.toMap(this::path, Function.identity(), (a, _) -> a));
+      Set<EntryInfo> linked = Collections.newSetFromMap(new IdentityHashMap<>());
+      List<FoundRow> dated = new ArrayList<>();
+      List<FoundRow> undated = new ArrayList<>();
+      List<FoundRow> ofFiles = new ArrayList<>();
+      for (FileOutline file : listed) {
+        boolean note = isNote(path(file));
+        boolean linkedFile = false;
+        SourceText source = file.file().document().source();
+        for (FoundLink link : known.get(file)) {
+          List<String> words = words(link, source);
+          if (link.entry().isEmpty()) {
+            linkedFile = linkedFile || files.test(file, words);
+          } else if (found.containsKey(link.entry().get())
+              && !linked.contains(link.entry().get())
+              && links.test(link.entry().get(), words)) {
+            linked.add(link.entry().get());
+          }
+        }
+        boolean matches = note && files.test(file);
+        if (matches || linkedFile) {
+          Set<SearchKind> kinds = EnumSet.noneOf(SearchKind.class);
+          if (note) {
+            kinds.addAll(Set.of(SearchKind.ALL, SearchKind.NOTES));
+          }
+          if (linkedFile) {
+            kinds.add(SearchKind.LINKS);
+          }
+          ofFiles.add(
+              new FoundRow(
+                  file,
+                  Optional.empty(),
+                  new FoundRow.Notes(),
+                  Optional.empty(),
+                  Sign.FILE,
+                  kinds));
+        }
+        if (note) {
+          for (EntryInfo entry : file.entries()) {
+            if (found.get(entry) instanceof FoundRow.Undated) {
+              ofFiles.add(row(entry, file, new FoundRow.Notes(), linked.contains(entry), true));
+            }
+          }
+        }
+      }
+      for (EntryInfo entry : entries) {
+        FileOutline file = outlines.get(entry.file().path());
+        boolean note = isNote(entry.file().path());
+        Group group = found.get(entry);
+        if (group instanceof Day) {
+          dated.add(row(entry, file, group, linked.contains(entry), note));
+        } else if (!note) {
+          undated.add(row(entry, file, group, linked.contains(entry), false));
+        }
+      }
+      // Stable: the entries of one time stay in the order of the files.
+      dated.sort(
+          Comparator.comparing((FoundRow row) -> row.day().orElseThrow())
+              .thenComparing(
+                  row -> row.time().map(time -> time.hour() * 60 + time.minute()).orElse(24 * 60)));
+      return Stream.of(dated, undated, ofFiles).flatMap(List::stream).toList();
+    }
+
+    private Path path(FileOutline file) {
+      return file.file().path();
+    }
+
+    private boolean isNote(Path path) {
+      return notes.stream().anyMatch(path::startsWith);
+    }
+
+    private static List<String> words(FoundLink link, SourceText source) {
+      List<String> words = new ArrayList<>();
+      for (Span span :
+          Stream.concat(Stream.of(link.link().target()), link.link().description().stream())
+              .toList()) {
+        words.add(source.text(span));
+      }
+      return words;
+    }
+
+    private static FoundRow row(
+        EntryInfo entry, FileOutline file, Group group, boolean linked, boolean note) {
+      Set<SearchKind> kinds = EnumSet.of(SearchKind.ALL);
+      if (group instanceof Day) {
+        kinds.add(SearchKind.AGENDA);
+      }
+      if (entry.keyword().isPresent()) {
+        kinds.add(SearchKind.TASKS);
+      }
+      if (note) {
+        kinds.add(SearchKind.NOTES);
+      }
+      if (linked) {
+        kinds.add(SearchKind.LINKS);
+      }
+      Optional<ClockTime> time = Optional.empty();
+      boolean deadline = false;
+      if (group instanceof Day(LocalDate day)) {
+        search:
+        for (DateField field : FIELDS) {
+          for (OrgTimestamp stamp : field.stamps(entry)) {
+            if (Days.of(stamp).filter(days -> days.first().equals(day)).isPresent()) {
+              time = time(stamp);
+              deadline = field == DateField.DEADLINE;
+              break search;
+            }
+          }
+        }
+      }
+      boolean done = entry.state().filter(EntryInfo.State.DONE::equals).isPresent();
+      Sign sign =
+          done
+              ? Sign.TASK_DONE
+              : deadline
+                  ? Sign.DEADLINE
+                  : entry.keyword().isPresent()
+                      ? Sign.TASK
+                      : group instanceof Day ? Sign.DATE : Sign.HEADING;
+      return new FoundRow(file, Optional.of(entry), group, time, sign, kinds);
+    }
+
+    private static Optional<ClockTime> time(OrgTimestamp stamp) {
+      return switch (stamp) {
+        case DateStamp one -> one.start();
+        case DateRange range -> range.start().start();
+        default -> Optional.empty();
+      };
+    }
+  }
+}
