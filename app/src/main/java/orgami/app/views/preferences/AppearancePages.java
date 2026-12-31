@@ -5,18 +5,23 @@ import static orgami.app.views.preferences.Declaring.NONE;
 
 import java.util.List;
 import java.util.stream.Stream;
+import orgami.app.theme.Faces;
 import orgami.app.theme.Theme;
+import orgami.engine.preferences.DatePreferences;
+import orgami.engine.preferences.FontPreferences;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.SidebarPreferences;
 import orgami.engine.preferences.StripPreferences;
 
 /**
- * Appearance: the keys of the table {@code [ui]} on the look of the window, {@code [ui.sidebar]}
- * and {@code [ui.strip]}.
+ * Appearance: the keys of the table {@code [ui]} on the look of the window, {@code [ui.fonts]},
+ * {@code [ui.sidebar]} and {@code [ui.strip]}, and those of {@code [dates]}.
  */
 final class AppearancePages {
   private static final InterfacePreferences UI = NONE.ui();
+  private static final FontPreferences FONTS = UI.fonts();
+  private static final DatePreferences DATES = NONE.dates();
 
   private AppearancePages() {}
 
@@ -72,7 +77,38 @@ final class AppearancePages {
     return Page.of(
         Category.APPEARANCE,
         "appearance/text",
-        Block.of("size", Field.of("ui.font_scale", new Field.Decimal(), UI.fontScale())));
+        Block.of(
+            "size",
+            Field.of("ui.font_scale", new Field.Decimal(), UI.fontScale()),
+            Field.of("ui.fonts.editor_scale", new Field.Decimal(), FONTS.editorScale())),
+        Block.of(
+            "faces",
+            face(
+                "interface",
+                "font-text",
+                List.of(ABSENT, FontPreferences.SYSTEM, FontPreferences.SERIF)),
+            face("monospace", "font", List.of(ABSENT)),
+            face("editor", "font", List.of(ABSENT))),
+        Block.of(
+            "spacing",
+            Field.of("ui.fonts.page_line_spacing", new Field.Decimal(), FONTS.pageLineSpacing()),
+            Field.of("ui.fonts.editor_line_spacing", new Field.Decimal(), FONTS.editorLineSpacing())
+                .withOrg("line-spacing")));
+  }
+
+  /** Offers the families of this system after some words. */
+  private static Field face(String key, String set, List<String> words) {
+    return Field.choice("ui.fonts." + key, set, words, ABSENT)
+        .orNamed(context ->
+            Stream.concat(
+                    Faces.families().stream(),
+                    // One that is not there is still what the file says.
+                    context.store().value(PreferencePath.of("ui", "fonts", key)).stream()
+                        .filter(String.class::isInstance)
+                        .map(String.class::cast))
+                .filter(name -> !words.contains(name))
+                .distinct()
+                .toList());
   }
 
   private static Page language() {
@@ -86,7 +122,21 @@ final class AppearancePages {
                     "language",
                     InterfacePreferences.Language.values(),
                     UI.language())
-                .atNextStart()));
+                .atNextStart()),
+        Block.of(
+            "dates",
+            Field.choice(
+                "dates.format", "date-format", DatePreferences.Format.values(), DATES.format()),
+            Field.choice("dates.clock", "clock", DatePreferences.Clock.values(), DATES.clock())
+                .withOrg("org-agenda-timegrid-use-ampm"),
+            Field.flag("dates.relative", DATES.relative()),
+            Field.whole("dates.past_days_counted", DATES.pastDaysCounted())),
+        Block.of(
+            "typed",
+            Field.flag("dates.prefer_future", DATES.preferFuture())
+                .withOrg("org-read-date-prefer-future"),
+            Field.choice(
+                "dates.start_on", "start-on", DatePreferences.StartOn.values(), DATES.startOn())));
   }
 
   private static Page sidebar() {
