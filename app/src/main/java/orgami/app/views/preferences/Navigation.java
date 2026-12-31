@@ -75,7 +75,7 @@ final class Navigation {
   }
 
   /** The glass, the insets and a little air. */
-  private static final double AROUND_PROMPT = 40;
+  private static final double AROUND_PROMPT = 48;
 
   /** That of every {@link Icon}. */
   private static final double ICON_WIDTH = 16;
