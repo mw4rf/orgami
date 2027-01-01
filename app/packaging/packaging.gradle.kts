@@ -404,9 +404,10 @@ val linkImage = tasks.register("linkImage") {
 
 /**
  * macOS shows their text when it asks the user, and ends an application that asks without it: the
- * first from macOS 14 on, the second before.
+ * first of each two from macOS 14 on, the second before.
  */
 val calendarKeys = listOf("NSCalendarsFullAccessUsageDescription", "NSCalendarsUsageDescription")
+val reminderKeys = listOf("NSRemindersFullAccessUsageDescription", "NSRemindersUsageDescription")
 
 /** Said by macOS when it asks whether orgami may read the calendars (DEC-040). */
 val calendarsUsage =
@@ -418,15 +419,29 @@ val frenchCalendarsUsage =
     "orgami affiche les événements de vos calendriers à côté de vos entrées. " +
         "Il les lit seulement et ne les enregistre nulle part."
 
+/** Said by macOS when it asks whether orgami may read the reminders (DEC-052). */
+val remindersUsage =
+    "orgami shows your reminders beside your entries. " +
+        "It only reads them, and writes them nowhere."
+
+val frenchRemindersUsage =
+    "orgami affiche vos rappels à côté de vos entrées. " +
+        "Il les lit seulement et ne les enregistre nulle part."
+
+fun usages(calendars: String, reminders: String) =
+    calendarKeys.associateWith { calendars } + reminderKeys.associateWith { reminders }
+
 /**
  * The sentences of Info.plist by language, as files of the resources. English has its own, or the
  * system could take the French one for a language that has none.
  */
-fun plistTexts() = mapOf("en" to calendarsUsage, "fr" to frenchCalendarsUsage).entries
-    .associate { (language, usage) ->
-        "$language.lproj/InfoPlist.strings" to
-            calendarKeys.joinToString("") { "\"$it\" = \"$usage\";\n" }
-    }
+fun plistTexts() = mapOf(
+    "en" to usages(calendarsUsage, remindersUsage),
+    "fr" to usages(frenchCalendarsUsage, frenchRemindersUsage),
+).entries.associate { (language, texts) ->
+    "$language.lproj/InfoPlist.strings" to
+        texts.entries.joinToString("") { (key, usage) -> "\"$key\" = \"$usage\";\n" }
+}
 
 /** What Info.plist must say, whatever jpackage writes by itself. */
 fun imagePlist() = mapOf(
@@ -438,7 +453,7 @@ fun imagePlist() = mapOf(
     "NSHumanReadableCopyright" to copyright.get(),
     "LSApplicationCategoryType" to category,
     "LSMinimumSystemVersion" to minimumSystem.get(),
-) + calendarKeys.associateWith { calendarsUsage }
+) + usages(calendarsUsage, remindersUsage)
 
 // --- Signature --------------------------------------------------------------
 
@@ -1578,6 +1593,18 @@ val checkPackagingRules = tasks.register("checkPackagingRules") {
             val found = find()
             expect(found.size == 1 && problem in found.single(), "'$problem' expected, found $found")
         }
+
+        // By name: the others here are taken from the lists that they check.
+        expect(
+            imagePlist().keys.filter { it.endsWith("UsageDescription") }.toSet() ==
+                setOf(
+                    "NSCalendarsFullAccessUsageDescription",
+                    "NSCalendarsUsageDescription",
+                    "NSRemindersFullAccessUsageDescription",
+                    "NSRemindersUsageDescription",
+                ),
+            "the usage keys of the image",
+        )
 
         // What every system must have, then below what is the same code for all or for macOS only.
         for (each in listOf(linuxLayout, windowsLayout, macLayout)) {

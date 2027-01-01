@@ -36,10 +36,13 @@ class EventKitNamesTest {
   void theNumbersStay() {
     assertEquals(100, EventKitNames.STORE_NEW.number());
     assertEquals(107, EventKitNames.STORE_EVENTS.number());
+    assertEquals(109, EventKitNames.STORE_REMINDERS.number());
     assertEquals(207, EventKitNames.EVENT_ADDRESS.number());
     assertEquals(302, EventKitNames.CALENDAR_SOURCE.number());
     assertEquals(400, EventKitNames.SOURCE_TITLE.number());
+    assertEquals(507, EventKitNames.REMINDER_PRIORITY.number());
     assertEquals(652, EventKitNames.CENTER_FORGET.number());
+    assertEquals(664, EventKitNames.PARTS_MINUTE.number());
     assertEquals(710, EventKitNames.COLOR_SPACE.number());
   }
 

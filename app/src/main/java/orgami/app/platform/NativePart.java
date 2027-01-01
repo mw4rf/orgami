@@ -7,6 +7,7 @@ public enum NativePart {
   TRAY("tray"),
   CAPTURE_SHORTCUT("capture-shortcut"),
   SYSTEM_CALENDAR("system-calendar"),
+  SYSTEM_REMINDERS("system-reminders"),
   NOTIFICATIONS("notifications"),
   /** The notifications of changes in files. */
   FILE_EVENTS("file-events");
