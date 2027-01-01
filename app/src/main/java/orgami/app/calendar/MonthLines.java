@@ -150,7 +150,7 @@ record MonthLines(List<Day> days, List<Bar> bars) {
 
   /** Returns the day of an entry of several days that an item is about; nothing for one day. */
   private static Optional<RangePart> part(GridItem item) {
-    return item.event().isEmpty()
+    return !item.isForeign()
         ? item.reason().part()
         : item.event()
             .map(event -> {
@@ -163,7 +163,7 @@ record MonthLines(List<Day> days, List<Bar> bars) {
   }
 
   private static boolean isSame(GridItem one, GridItem other) {
-    return one.event().isPresent() || other.event().isPresent()
+    return one.isForeign() || other.isForeign()
         ? one.rank() == other.rank()
         : one.reason().entry() == other.reason().entry()
             && one.reason().span().equals(other.reason().span());

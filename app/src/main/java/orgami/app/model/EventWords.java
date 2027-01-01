@@ -68,12 +68,20 @@ public final class EventWords {
   }
 
   public static String count(int entries, int events, Messages messages) {
-    if (events + entries == 0) {
+    return count(entries, events, 0, messages);
+  }
+
+  /**
+   * @param reminders those of the system
+   */
+  public static String count(int entries, int events, int reminders, Messages messages) {
+    if (events + entries + reminders == 0) {
       return messages.text("calendar.day.empty");
     }
     return Stream.of(
             entries == 0 ? "" : messages.count("count.entries", entries),
-            events == 0 ? "" : messages.count("calendar.system-events", events))
+            events == 0 ? "" : messages.count("calendar.system-events", events),
+            reminders == 0 ? "" : messages.count("calendar.system-reminders", reminders))
         .filter(text -> !text.isEmpty())
         .collect(Collectors.joining(", "));
   }

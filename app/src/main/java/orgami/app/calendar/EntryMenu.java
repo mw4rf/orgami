@@ -28,7 +28,7 @@ final class EntryMenu {
 
   /** There is room for the end of a time here. */
   private static String time(GridItem item, Messages messages) {
-    if (item.event().isPresent()) {
+    if (item.isForeign()) {
       return item.time();
     }
     Optional<TimeOfDay> range =
@@ -53,7 +53,11 @@ final class EntryMenu {
                 ? messages.text("months.menu.deadline")
                 : item.isOfNote()
                     ? messages.text("date.note.short")
-                    : item.event().isPresent() ? messages.text("calendar.item.event") : "";
+                    : item.event().isPresent()
+                        ? messages.text("calendar.item.event")
+                        : item.reminder().isPresent()
+                            ? messages.text("calendar.item.reminder")
+                            : "";
     MenuItem line =
         new MenuItem(
             Stream.of(

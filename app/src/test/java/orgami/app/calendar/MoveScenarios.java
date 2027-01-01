@@ -58,16 +58,20 @@ import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
 import orgami.app.model.AgendaList;
+import orgami.app.model.DayReminders;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
+import orgami.app.platform.SystemReminder;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState;
+import orgami.app.testing.FakeEventSource;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.views.WriterChanges;
 import orgami.app.write.Change;
+import orgami.engine.preferences.CalendarEntries;
 import orgami.store.WritePolicy;
 
 /**
@@ -140,6 +144,9 @@ abstract class MoveScenarios {
 
   private LocalDate first = WEEK;
 
+  /** The reminders of the system; none unless a case has some before it opens. */
+  private final FakeEventSource others = new FakeEventSource();
+
   @BeforeEach
   void prepare() {
     files = new TestWorkspace(directory);
@@ -187,9 +194,18 @@ abstract class MoveScenarios {
     }
     background.execute(() -> {
       TimeGridModel model =
-          TimeGridRequest.of(first, 7, Filter.NONE, state)
-              .withClosed(closed)
-              .evaluate(messages, EntryColors.byCategory());
+          new SystemReminderItems(
+                  others,
+                  first,
+                  first.plusDays(6),
+                  THURSDAY,
+                  DayReminders.Rule.DEFAULT,
+                  messages,
+                  CalendarEntries.DEFAULTS)
+              .in(
+                  TimeGridRequest.of(first, 7, Filter.NONE, state)
+                      .withClosed(closed)
+                      .evaluate(messages, EntryColors.byCategory()));
       EntryMatches matches = EntryMatches.between(rows, state.content().listedFiles());
       rows = model.rows();
       Platform.runLater(() -> shown.show(model, matches));
@@ -224,7 +240,7 @@ abstract class MoveScenarios {
   private List<EntryChip> chips(String title) {
     return HeadlessFx.call(() ->
         visibleChips(false)
-            .filter(chip -> chip.item().row().plainTitle().equals(title))
+            .filter(chip -> chip.item().title().equals(title))
             .sorted((a, b) ->
                 Double.compare(across(a.getBoundsInParent()), across(b.getBoundsInParent())))
             .toList());
@@ -485,6 +501,22 @@ abstract class MoveScenarios {
     assertEquals("", notice());
     // The user is still on the entry, where it is now.
     assertEquals("Walk", HeadlessFx.call(() -> shown.cursor().row().orElseThrow().plainTitle()));
+  }
+
+  /** A reminder of the system at the place where an entry is dropped is as if it were not there. */
+  @Test
+  void anEntryIsDroppedOnTheHoursUnderAReminder() {
+    others.with(SystemReminder.at("Call", THURSDAY.atTime(13, 0), "Errands"));
+    open("* Walk\n<2024-02-29 Thu 10:00-11:00>\n");
+    on(() -> bar().setValue(8 * shown.hour()));
+    assertTrue(bounds(chip("Call")).getWidth() > 0);
+
+    drag(chip("Walk"), At.MIDDLE, 0, 2.5);
+    awaitFile("* Walk\n<2024-02-29 Thu 12:30-13:30>\n");
+    awaitSettled();
+    assertEquals("", notice());
+    assertEquals("Walk", HeadlessFx.call(() -> shown.cursor().row().orElseThrow().plainTitle()));
+    assertEquals("13:00", chip("Call").item().time());
   }
 
   /** Several steps are one change, with one record. */

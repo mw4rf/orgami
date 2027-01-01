@@ -52,10 +52,13 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.DayReminders;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
+import orgami.app.testing.FakeEventSource;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SampleAgenda;
 import orgami.app.testing.Snapshots;
@@ -67,6 +70,7 @@ import orgami.app.write.SelectedEntry;
 import orgami.app.write.TimeBlock;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.CalendarEntries;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.view.WorkspaceAgenda;
 import orgami.orgcore.timestamp.OrgDate;
@@ -872,6 +876,43 @@ class WeekLineViewTest extends ShownView<WeekLineView> {
     Label notice = (Label) HeadlessFx.call(() -> view.lookup(".grid-notice"));
     assertTrue(HeadlessFx.call(notice::isVisible));
     assertTrue(HeadlessFx.call(notice::getText).startsWith("This is an event"));
+  }
+
+  @Test
+  void aReminderIsAFlagAtItsTimeAndInTheLaneWithoutOne() {
+    TimeGridModel entries = model(entry("a", MONDAY, "11:30-13:00"), MONDAY, 7);
+    FakeEventSource source =
+        new FakeEventSource()
+            .with(
+                SystemReminder.at("Call", MONDAY.atTime(11, 0), "Errands"),
+                SystemReminder.at("Lock up", MONDAY.plusDays(3).atTime(14, 0), "Errands"),
+                SystemReminder.onDay("Bread", MONDAY, "Errands"));
+    show(
+        new SystemReminderItems(
+                source,
+                MONDAY,
+                MONDAY.plusDays(6),
+                entries.today(),
+                DayReminders.Rule.DEFAULT,
+                Messages.load(Language.ENGLISH),
+                CalendarEntries.DEFAULTS)
+            .in(entries));
+
+    Bounds call = bounds(chip("Call"));
+    assertEquals(x(11 * 60) + 1, call.getMinX(), 1);
+    assertOnLine(0, chip("Call"));
+    // Beside what its title overlaps.
+    Bounds entry = bounds(chip("a"));
+    assertTrue(call.getMaxX() > entry.getMinX());
+    assertTrue(call.getMaxY() <= entry.getMinY() || entry.getMaxY() <= call.getMinY());
+    assertTrue(bounds(chip("Lock up")).getHeight() < 26, "one line");
+    assertOnLine(3, chip("Lock up"));
+    assertOnLine(0, chip("Bread"));
+    assertTrue(bounds(chip("Bread")).getMaxX() < bounds(".grid-viewport").getMinX());
+    assertEquals(0, handles());
+    click(chip("Lock up"));
+    assertTrue(intents.getFirst() instanceof RowIntent.ShowReminder);
+    assertEquals("none", selected());
   }
 
   // --- A new entry ------------------------------------------------------------------------------

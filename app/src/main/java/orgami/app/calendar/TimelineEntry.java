@@ -1,9 +1,16 @@
 package orgami.app.calendar;
 
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.scene.AccessibleRole;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.SystemReminder;
 
-/** An entry in a timeline: its time in a column, then the chip of the other calendar views. */
+/**
+ * An entry in a timeline: its time in a column, then the chip of the other calendar views. That of
+ * a reminder of the system has the name of its list too, and how late it is.
+ */
 final class TimelineEntry extends TimelineLine {
   private static final double GAP = 1;
 
@@ -33,13 +40,23 @@ final class TimelineEntry extends TimelineLine {
 
   void show(GridItem value) {
     item = value;
-    time.setText(value.time().isEmpty() ? wholeDay(value) : value.time());
+    Optional<SystemReminder> reminder = value.reminder();
+    time.setText(
+        value.isLate() || value.time().isEmpty() && reminder.isPresent()
+            ? ""
+            : value.time().isEmpty() ? wholeDay(value) : value.time());
     DayArrangement.Place place =
         value.isDeadline() ? DayArrangement.Place.DEADLINES : DayArrangement.Place.ALL_DAY;
-    chip.show(value.at(""), place);
+    chip.show(value.at(reminder.map(one -> beside(value, one)).orElse("")), place);
     setAccessibleText(value.description());
     setAccessibleRoleDescription(chip.getAccessibleRoleDescription());
     requestLayout();
+  }
+
+  private static String beside(GridItem value, SystemReminder reminder) {
+    return Stream.of(value.isLate() ? value.time() : "", reminder.calendar())
+        .filter(text -> !text.isEmpty())
+        .collect(Collectors.joining(" · "));
   }
 
   /** What stands in the column of the times of an entry without one. */

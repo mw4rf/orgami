@@ -45,13 +45,12 @@ public record TimeGridModel(
   }
 
   /**
-   * Returns the same days with some of the entries only. The events of the system are not asked
-   * for.
+   * Returns the same days with some of the entries only. What is of other calendars stays.
    *
    * @param wanted by the line of the agenda that an entry is there for
    */
   public TimeGridModel only(Predicate<AgendaItem> wanted) {
-    Predicate<GridItem> stays = item -> item.event().isPresent() || wanted.test(item.reason());
+    Predicate<GridItem> stays = item -> item.isForeign() || wanted.test(item.reason());
     return new TimeGridModel(
         days.stream()
             .map(day ->
@@ -71,7 +70,7 @@ public record TimeGridModel(
   public List<AgendaItem> reasons() {
     return days.stream()
         .flatMap(GridDay::items)
-        .filter(item -> item.event().isEmpty())
+        .filter(item -> !item.isForeign())
         .map(GridItem::reason)
         .toList();
   }

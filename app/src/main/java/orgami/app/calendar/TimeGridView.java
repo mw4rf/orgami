@@ -206,7 +206,7 @@ public final class TimeGridView extends Control implements HoursView {
     Optional<GridCursor> found =
         model.get().days().stream()
             .flatMap(day ->
-                find(day, item -> item.event().isEmpty() && condition.test(item.reason()), null)
+                find(day, item -> !item.isForeign() && condition.test(item.reason()), null)
                     .stream())
             .findFirst();
     found.ifPresent(cursor::set);
