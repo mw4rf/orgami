@@ -1705,8 +1705,11 @@ or for orgami's own reminders (§13). "Other calendars" for all the sources toge
   hours at its time.
 - Hours (day, days, week): with a time, a flag one line high at its time, with the circle,
   beside what overlaps it; without a time, in the strip above, after the events of whole
-  days. Week by lines and continuous list: as the lists. Month: a line with the circle
-  after the events, counted in "+N". Year: not counted.
+  days. Week by lines: the same flag at its time, and those without a time and the late
+  ones in the lane at the left. Continuous list: together after the entries and the events
+  of the day, each with its time, its circle, its title and, at the right, its lateness
+  and the name of its list. Month: a line with the circle after the events, counted in
+  "+N". Year: not counted. In a narrow column the lateness goes before the title does.
 - Never selected for a command, dragged, resized or opened in the editor. A click or
   Enter opens the popover. A screen reader hears "reminder of the system, list <name>,
   not in your files". The title of a day counts entries, events and reminders apart.
