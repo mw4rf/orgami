@@ -75,6 +75,31 @@ class ArchitectureTest {
     assertTrue(reachable(List.of("orgami.store.Workspace")).contains("orgami.store.RealFileOps"));
   }
 
+  /** A11 names methods and classes of orgami, which a change of name would leave idle. */
+  @Test
+  void theRuleOfTheSettingsFileNamesWhatExists() {
+    ClassRule everywhere =
+        new ClassRule(
+            "A11",
+            "without its exemptions",
+            Set.of(ProductionModule.ENGINE),
+            Set.of(),
+            ArchitectureRules.A11_STYLE_SHEETS.forbidden(),
+            List.of());
+
+    assertEquals(
+        Set.of("palette", "stylesheet"),
+        ProductionModule.ENGINE.classes().stream()
+            .flatMap(type -> everywhere.check(ProductionModule.ENGINE, type).stream())
+            .map(violation -> violation.offence().replaceAll(".*ApplicationFile\\.|\\(.*", ""))
+            .collect(Collectors.toSet()));
+    Set<String> engine =
+        ProductionModule.ENGINE.classes().stream()
+            .map(type -> ProductionModule.ENGINE.moduleName + "/" + type.className())
+            .collect(Collectors.toSet());
+    assertTrue(engine.containsAll(ArchitectureRules.SETTINGS_FILE_PURE));
+  }
+
   /** Returns the production classes that some classes name, directly or through others. */
   private static Set<String> reachable(List<String> from) {
     Map<String, ClassReferences> production =
