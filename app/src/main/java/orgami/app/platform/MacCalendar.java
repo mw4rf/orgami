@@ -111,6 +111,12 @@ final class MacCalendar implements SystemCalendar {
     return events;
   }
 
+  /** None yet: M16-T06 gives them. */
+  @Override
+  public List<CalendarInfo> calendars() {
+    return List.of();
+  }
+
   @Override
   public void setOnChange(Runnable action) {
     onChange = action;

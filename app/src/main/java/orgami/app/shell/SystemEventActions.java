@@ -22,6 +22,7 @@ import orgami.app.command.CommandId;
 import orgami.app.controls.EventPopover;
 import orgami.app.i18n.Messages;
 import orgami.app.model.Banner;
+import orgami.app.model.CalendarNames;
 import orgami.app.model.EventSource;
 import orgami.app.platform.FileCalendar;
 import orgami.app.platform.NativePart;
@@ -83,8 +84,7 @@ final class SystemEventActions implements EventSource {
   /** Tells an answer of the trials that nobody waits for any more. */
   private int request;
 
-  private List<String> calendars = List.of();
-  private List<String> hiddenCalendars = List.of();
+  private CalendarNames names = CalendarNames.ALL;
   private boolean allDayEvents = true;
 
   /** Those of the preferences, which are shown whether or not the events are. */
@@ -192,8 +192,7 @@ final class SystemEventActions implements EventSource {
     boolean turnedOn = started && wish.systemEvents() && !wished;
     started = true;
     wished = wish.systemEvents();
-    calendars = wish.systemCalendars();
-    hiddenCalendars = wish.hiddenCalendars();
+    names = new CalendarNames(wish.systemCalendars(), wish.hiddenCalendars());
     allDayEvents = wish.allDayEvents();
     // A dry run writes nothing, and without the record of a trial the system is not called.
     boolean on = wished && !after.preferences().safety().dryRun();
@@ -398,11 +397,7 @@ final class SystemEventActions implements EventSource {
     if (state.get() == State.ALLOWED) {
       events.addAll(reading.between(first, last));
     }
-    if (!calendars.isEmpty()) {
-      events.removeIf(event -> !calendars.contains(event.calendar()));
-    }
-    events.removeIf(
-        event -> hiddenCalendars.contains(event.calendar()) || event.allDay() && !allDayEvents);
+    events.removeIf(event -> !names.shows(event) || event.allDay() && !allDayEvents);
     return events;
   }
 

@@ -190,6 +190,12 @@ public final class FileCalendar implements SystemCalendar {
     return events;
   }
 
+  /** None yet: M16-T08 gives them. */
+  @Override
+  public List<CalendarInfo> calendars() {
+    return List.of();
+  }
+
   @Override
   public void setOnChange(Runnable action) {
     onChange = action;

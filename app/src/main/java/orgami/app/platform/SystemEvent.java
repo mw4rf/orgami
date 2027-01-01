@@ -21,6 +21,8 @@ import java.util.Optional;
  * @param place where it takes place
  * @param holiday whether the preferences have it, and no calendar; {@code calendar} is then the
  *     word for holidays
+ * @param account that of the system which has the calendar
+ * @param address as it is written: nothing says that it is one, or that it is safe to open
  */
 public record SystemEvent(
     String title,
@@ -30,17 +32,52 @@ public record SystemEvent(
     String calendar,
     Optional<String> color,
     Optional<String> place,
-    boolean holiday) {
+    boolean holiday,
+    Optional<String> account,
+    Optional<String> notes,
+    Optional<String> address) {
   public SystemEvent {
     title = title.strip();
     start = start.truncatedTo(ChronoUnit.MINUTES);
     end = end.truncatedTo(ChronoUnit.MINUTES);
     Objects.requireNonNull(calendar);
     Objects.requireNonNull(color);
-    place = place.map(String::strip).filter(text -> !text.isEmpty());
+    place = usable(place);
+    account = usable(account);
+    notes = usable(notes);
+    address = usable(address);
     if (end.isBefore(start)) {
       end = start;
     }
+  }
+
+  /** Makes an event without an account, notes or an address. */
+  public SystemEvent(
+      String title,
+      LocalDateTime start,
+      LocalDateTime end,
+      boolean allDay,
+      String calendar,
+      Optional<String> color,
+      Optional<String> place,
+      boolean holiday) {
+    this(
+        title,
+        start,
+        end,
+        allDay,
+        calendar,
+        color,
+        place,
+        holiday,
+        Optional.empty(),
+        Optional.empty(),
+        Optional.empty());
+  }
+
+  /** Returns a text without the spaces around it, or nothing if there is no more to it. */
+  static Optional<String> usable(Optional<String> text) {
+    return text.map(String::strip).filter(rest -> !rest.isEmpty());
   }
 
   /** Makes an event with times. */
@@ -88,6 +125,21 @@ public record SystemEvent(
         Optional.empty(),
         Optional.empty(),
         true);
+  }
+
+  public SystemEvent withAccount(Optional<String> other) {
+    return new SystemEvent(
+        title, start, end, allDay, calendar, color, place, holiday, other, notes, address);
+  }
+
+  public SystemEvent withNotes(Optional<String> other) {
+    return new SystemEvent(
+        title, start, end, allDay, calendar, color, place, holiday, account, other, address);
+  }
+
+  public SystemEvent withAddress(Optional<String> other) {
+    return new SystemEvent(
+        title, start, end, allDay, calendar, color, place, holiday, account, notes, other);
   }
 
   public LocalDate firstDay() {
