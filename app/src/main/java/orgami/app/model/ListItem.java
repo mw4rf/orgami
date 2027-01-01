@@ -270,6 +270,31 @@ public sealed interface ListItem {
     }
   }
 
+  /**
+   * The start of a group of {@link ReminderRow}s: a list, or those that are done. {@link
+   * ReminderGroups} makes it.
+   *
+   * @param tint that of the list; nothing for a group of several
+   * @param count how many reminders the group has
+   * @param description the whole of it, for a screen reader
+   */
+  record ReminderTitle(
+      Optional<Tint> tint, String name, String count, Fold fold, String description)
+      implements ListItem {
+    /** Whether the reminders of the group are in the list. */
+    public enum Fold {
+      /** They always are. */
+      NONE,
+      OPEN,
+      CLOSED
+    }
+
+    @Override
+    public String toString() {
+      return "ReminderTitle[" + fold + "]";
+    }
+  }
+
   /** Something to say of a block: a mistake in its definition, or that it is empty. */
   record Notice(int block, Kind kind, String text) implements ListItem {
     /** Whether something is wrong. */

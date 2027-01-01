@@ -10,7 +10,7 @@ final class ListGeometry {
     double of(ListItem item) {
       return switch (item) {
         case ListItem.BlockTitle _ -> block;
-        case ListItem.GroupTitle _ -> group;
+        case ListItem.GroupTitle _, ListItem.ReminderTitle _ -> group;
         case ListItem.TotalRow _, ListItem.FileText _ -> group;
         case ListItem.BodyLine _ -> body;
         case ListItem.EntryRow _, ListItem.EventRow _, ListItem.ReminderRow _, ListItem.Notice _ ->

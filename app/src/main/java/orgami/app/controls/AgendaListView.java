@@ -40,6 +40,9 @@ import orgami.engine.preferences.ListPreferences;
  * Shift they extend the selection; Command-A selects everything; Enter opens; letters go to the
  * next title that starts with them.
  *
+ * <p>A list that has no entry to select, such as one of the reminders of the system, is scrolled by
+ * the same keys; Right and Left unfold and fold the group of reminders that can be.
+ *
  * <p>With {@link #setRowDrag}, the selected rows can be dragged out of the list with the pointer;
  * Escape gives them up.
  *
@@ -85,6 +88,7 @@ public final class AgendaListView extends Control {
   private String emptyText;
   private Branches branches;
   private RowDrag rowDrag;
+  private boolean sortable = true;
   private RowIntent.Handler handler = intent -> {};
   private EntryMatches matches = EntryMatches.SAME_FILES;
   private boolean moving;
@@ -244,6 +248,17 @@ public final class AgendaListView extends Control {
 
   String emptyText() {
     return emptyText;
+  }
+
+  /**
+   * Says whether the list can be given another order, by its menu. To be called before it is shown.
+   */
+  public void setSortable(boolean value) {
+    sortable = value;
+  }
+
+  boolean isSortable() {
+    return sortable;
   }
 
   /** Makes the rows those of a tree, whose order is that of the file. */

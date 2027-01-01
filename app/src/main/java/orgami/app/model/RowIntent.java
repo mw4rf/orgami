@@ -52,6 +52,9 @@ public sealed interface RowIntent {
   /** The same for a reminder of the system. */
   record ShowReminder(SystemReminder reminder) implements RowIntent {}
 
+  /** Folds the group of reminders of the system that can be, or unfolds it. */
+  record FoldReminders(boolean open) implements RowIntent {}
+
   /** Receives the intents, on the JavaFX Application Thread. */
   @FunctionalInterface
   interface Handler {

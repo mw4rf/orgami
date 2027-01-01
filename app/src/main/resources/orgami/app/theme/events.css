@@ -118,6 +118,12 @@
     -fx-text-fill: -og-late;
 }
 
+/* The colour of a list beside its name: not round, as the circles are signs of reminders. */
+.list-color {
+  -fx-background-color: -og-tint;
+  -fx-background-radius: 3px;
+}
+
 .system-reminder-line:done > .system-reminder-title > .text,
 .system-reminder-line:done .day-event-title {
     -fx-strikethrough: true;

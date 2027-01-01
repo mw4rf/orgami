@@ -119,6 +119,7 @@ import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
+import orgami.app.platform.SystemReminder;
 import orgami.app.platform.SystemReminders;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.HistoryAccess;
@@ -144,6 +145,7 @@ import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
 import orgami.app.views.PeriodNotes;
 import orgami.app.views.SearchPage;
+import orgami.app.views.SystemRemindersPage;
 import orgami.app.views.WriterChanges;
 import orgami.app.views.preferences.PreferencesWindow;
 import orgami.app.work.Background;
@@ -197,6 +199,8 @@ public final class Workbench {
   private static final double LARGEST_COLUMN = 1.0 / 3;
 
   private static final PreferencePath DEFAULT_VIEW = PreferencePath.of("calendar", "default_view");
+  private static final PreferencePath SYSTEM_REMINDERS =
+      PreferencePath.of("calendar", "system_reminders");
   private static final PreferencePath SPAN = PreferencePath.of("agenda", "default_span");
 
   /** What is made in the background, for the log. */
@@ -369,6 +373,9 @@ public final class Workbench {
   /** The files and the links between them. */
   private record Links() implements Place {}
 
+  /** The reminders of the system that are to do. */
+  private record Reminders() implements Place {}
+
   /** What changed during a period. */
   private record Changes() implements Place {}
 
@@ -445,6 +452,7 @@ public final class Workbench {
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
   private final OtherCalendars otherCalendars;
+  private final SystemReminderActions systemReminders;
   private final JournalPage journalPage;
   private final JournalNote journalNote;
   private final WikiPage wikiPage;
@@ -790,6 +798,18 @@ public final class Workbench {
     calendar.setEvents(otherCalendars);
     column.setEvents(otherCalendars);
     dayPage.setEvents(otherCalendars);
+    this.systemReminders =
+        new SystemReminderActions(
+            window,
+            background,
+            messages,
+            otherCalendars,
+            ready,
+            () -> goAndFocus(new Reminders()),
+            () -> {
+              showPreferences();
+              preferences.show(SYSTEM_REMINDERS);
+            });
     this.pageActions =
         new PageActions(
             session.writer(), actions, links, window.banners(), () -> state, this::read);
@@ -1885,6 +1905,11 @@ public final class Workbench {
       }
 
       @Override
+      public void showReminder(SystemReminder reminder, Node beside) {
+        otherCalendars.show(reminder, beside);
+      }
+
+      @Override
       public JournalPage.Note note(LocalDate day, SessionState now) {
         return noteOf(day, now);
       }
@@ -2237,6 +2262,11 @@ public final class Workbench {
       }
 
       @Override
+      public void showReminder(SystemReminder reminder, Node beside) {
+        otherCalendars.show(reminder, beside);
+      }
+
+      @Override
       public void openWiki(List<LinkedFrom.Row> pages) {
         Optional<LinkedFrom.Row> note =
             pages.stream().filter(page -> isNote(page.file())).findFirst();
@@ -2320,6 +2350,11 @@ public final class Workbench {
       @Override
       public void showEvent(SystemEvent event, Node beside) {
         otherCalendars.show(event, beside);
+      }
+
+      @Override
+      public void showReminder(SystemReminder reminder, Node beside) {
+        otherCalendars.show(reminder, beside);
       }
 
       @Override
@@ -2995,16 +3030,21 @@ public final class Workbench {
         open(row.entry());
       }
     } else if (intent instanceof RowIntent.ShowEvent(SystemEvent event)) {
-      otherCalendars.show(
-          event,
-          isOnCalendar()
-              ? calendar.selectedNode()
-              : shownList().intentSource().orElse(shownList()));
+      otherCalendars.show(event, intentSource());
+    } else if (intent instanceof RowIntent.ShowReminder(SystemReminder reminder)) {
+      otherCalendars.show(reminder, intentSource());
     } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && isOnCalendar()) {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
     }
+  }
+
+  /** What the intent that is handled comes from. */
+  private Node intentSource() {
+    return isOnCalendar()
+        ? calendar.selectedNode()
+        : shownList().intentSource().orElse(shownList());
   }
 
   /** Only a list has a choice: in an outline and in a calendar, an entry opens in the editor. */
@@ -3053,6 +3093,8 @@ public final class Workbench {
       }
     } else if (shown == dayPage.node()) {
       dayPage.agenda().showEvents();
+    } else if (shown == systemReminders.node()) {
+      systemReminders.refresh();
     } else {
       shownHost().ifPresent(PaneHost::showEvents);
     }
@@ -3682,6 +3724,11 @@ public final class Workbench {
     return otherCalendars;
   }
 
+  /** The page of the reminders of the system. */
+  SystemRemindersPage systemRemindersPage() {
+    return systemReminders.page();
+  }
+
   /** The entries beside the calendar. */
   EntriesColumn column() {
     return column;
@@ -3727,6 +3774,7 @@ public final class Workbench {
             || isDaysPage()
             || shown != calendarPage && shownHost().isPresent()
             || onFoundPage.get()
+            || shown == systemReminders.node()
         ? Optional.empty()
         : Optional.of(shownList());
   }
@@ -3817,6 +3865,7 @@ public final class Workbench {
                 && (!column.node().isVisible()
                     || column.page().list().statusProperty().get() == AgendaListView.Status.READY)
             || shown == foundPage.node() && foundPage.isReady()
+            || shown == systemReminders.node() && systemReminders.page().isReady()
             || shown == outline.node()
                 && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
   }
@@ -3828,6 +3877,7 @@ public final class Workbench {
         || band != null && band.hasFailed()
         || calendar.statusProperty().get() == CalendarPage.Status.FAILED
         || foundPage.hasFailed()
+        || systemReminders.page().hasFailed()
         || Stream.of(
                 list.list(),
                 outline.outline().list(),
@@ -3883,6 +3933,7 @@ public final class Workbench {
   /** Sets what opens the links that lead to the web or to a mail address. */
   public void setLinkOpener(LinkOpener opener) {
     links.setOpener(opener);
+    otherCalendars.setLinkOpener(opener);
   }
 
   /** The links of the text that is edited. */
@@ -4833,6 +4884,8 @@ public final class Workbench {
       linkMap.focus();
     } else if (shown == changes.page()) {
       changes.page().focus();
+    } else if (shown == systemReminders.node()) {
+      systemReminders.page().focus();
     } else if (shown == foundPage.node()) {
       foundPage.focusField();
     } else if (shown == diagnostics.node()) {
@@ -5001,6 +5054,10 @@ public final class Workbench {
       case Links _ -> {
         showLinks();
         show(messages.text("map.title"), null, linkMap.node());
+      }
+      case Reminders _ -> {
+        systemReminders.show(state.today());
+        show(messages.text("system-reminders.title"), null, systemReminders.node());
       }
       case Changes _ when !changes.isEnabled() -> go(lastPage);
       case Changes _ -> {
@@ -5305,7 +5362,7 @@ public final class Workbench {
           day = panePlace().flatMap(pane -> pane.date(this)).orElse(null);
           notes.file().ifPresent(path -> markFile(keys, path));
         }
-        case Start _, Found _, Search _, Diagnostics _, Links _, Changes _ -> {}
+        case Start _, Found _, Search _, Diagnostics _, Links _, Reminders _, Changes _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);

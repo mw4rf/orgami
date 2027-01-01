@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.OptionalInt;
 import javafx.css.PseudoClass;
 import javafx.scene.control.Label;
+import javafx.scene.layout.Region;
 import orgami.app.model.ListItem;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.BodyLine;
@@ -14,6 +15,7 @@ import orgami.app.model.ListItem.EventRow;
 import orgami.app.model.ListItem.FileText;
 import orgami.app.model.ListItem.GroupTitle;
 import orgami.app.model.ListItem.Notice;
+import orgami.app.model.ListItem.ReminderTitle;
 import orgami.app.model.ListItem.TotalRow;
 
 /** The node of a line that is not an entry: title of a block or of a group, total, notice. */
@@ -23,6 +25,10 @@ final class TitleLine extends ListLine {
   private static final PseudoClass STICKY = PseudoClass.getPseudoClass("sticky");
   private static final PseudoClass NUMBER = PseudoClass.getPseudoClass("number");
   private static final double COUNT_GAP = 10;
+
+  /** Where the name of a list of reminders starts: as the titles in it that have no date. */
+  private static final double LIST_NAME_X =
+      ReminderLine.MARK_X + ReminderMark.SIZE + ReminderLine.GAP;
 
   /** The name of a column, which sorts by it when it is clicked. */
   static final class ColumnLabel extends Label {
@@ -68,6 +74,13 @@ final class TitleLine extends ListLine {
   private final Label detail = new Label();
   private final Label value = new Label();
   private final List<ColumnLabel> columns = new ArrayList<>();
+
+  /** The colour of a list of reminders; null before there is one. */
+  private Region color;
+
+  /** The arrow of a group of reminders that folds; null before there is one. */
+  private Disclosure arrow;
+
   private ListItem item;
   private RowLayout layout;
   private int columnCount;
@@ -103,6 +116,7 @@ final class TitleLine extends ListLine {
     this.item = item;
     this.layout = layout;
     period.show(item);
+    showSigns(item);
     pseudoClassStateChanged(STICKY, sticky);
     int block = 0;
     added =
@@ -122,6 +136,10 @@ final class TitleLine extends ListLine {
       case GroupTitle title -> {
         block = title.block();
         show("group-title", title.name(), title.count(), title.total().orElse(""));
+      }
+      case ReminderTitle title -> {
+        show("group-title", title.name(), title.count(), "");
+        setAccessibleText(title.description());
       }
       case TotalRow total -> show("total-row", total.label(), total.notice(), total.value());
       case Notice notice ->
@@ -148,6 +166,34 @@ final class TitleLine extends ListLine {
       label.pseudoClassStateChanged(NUMBER, labels.get(i).number());
     }
     requestLayout();
+  }
+
+  /** Most lists have none of these signs: they are made for the first title that has one. */
+  private void showSigns(ListItem item) {
+    boolean colored = item instanceof ReminderTitle list && list.tint().isPresent();
+    if (colored && color == null) {
+      color = new Region();
+      color.getStyleClass().add("list-color");
+      color.setMouseTransparent(true);
+      getChildren().add(color);
+    }
+    if (color != null) {
+      color.setVisible(colored);
+      if (item instanceof ReminderTitle list) {
+        list.tint().ifPresent(tint -> tint.apply(color));
+      }
+    }
+    boolean folds = item instanceof ReminderTitle group && group.fold() != ReminderTitle.Fold.NONE;
+    if (folds && arrow == null) {
+      arrow = new Disclosure();
+      getChildren().add(arrow);
+    }
+    if (arrow != null) {
+      arrow.setVisible(folds);
+      if (item instanceof ReminderTitle group) {
+        arrow.show(group.fold() == ReminderTitle.Fold.OPEN, group.description());
+      }
+    }
   }
 
   private void show(String kind, String nameText, String detailText, String valueText) {
@@ -185,6 +231,18 @@ final class TitleLine extends ListLine {
       // Under the values that it adds up, which end on the right of their column.
       int column = added.getAsInt();
       right = layout.cells().get(column) + layout.cellWidths().get(column);
+    }
+    if (item instanceof ReminderTitle) {
+      left = LIST_NAME_X;
+      double middle = ReminderLine.MARK_X + ReminderMark.SIZE / 2;
+      if (color != null) {
+        double size = ReminderMark.SIZE;
+        color.resizeRelocate(ReminderLine.MARK_X, Math.round((height - size) / 2), size, size);
+      }
+      if (arrow != null) {
+        double size = RowLayout.DISCLOSURE_WIDTH;
+        arrow.resizeRelocate(middle - size / 2, 0, size, height);
+      }
     }
     double valueWidth = value.getText().isEmpty() ? 0 : Math.ceil(value.prefWidth(-1));
     // A line has one of them at most.

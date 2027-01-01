@@ -12,7 +12,11 @@ import orgami.app.model.ListItem.ReminderRow;
  */
 final class ReminderLine extends ListLine {
   private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
-  private static final double GAP = 10;
+  static final double GAP = 10;
+
+  /** Where the circle is. */
+  static final double MARK_X = RowLayout.PADDING + GAP;
+
   private static final double INSET = 2;
 
   /** Behind the texts, so that the stylesheet can make the colour pale. */
@@ -89,7 +93,7 @@ final class ReminderLine extends ListLine {
     boolean withCalendar =
         (late == 0 || withLateness) && left + titleWidth + late + GAP + calendarWidth <= right;
     calendar.place(right, height, withCalendar);
-    if (withCalendar) {
+    if (withCalendar && calendarWidth > 0) {
       end -= calendarWidth + GAP;
     }
     lateness.setVisible(withLateness);

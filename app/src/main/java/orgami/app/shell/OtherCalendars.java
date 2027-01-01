@@ -34,6 +34,7 @@ import orgami.app.model.SameItems;
 import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.CalendarInfo;
 import orgami.app.platform.FileCalendar;
+import orgami.app.platform.LinkOpener;
 import orgami.app.platform.NativeTrials;
 import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
@@ -96,6 +97,9 @@ final class OtherCalendars implements EventSource {
 
   /** Null before the first one. */
   private EventPopover popover;
+
+  /** Opens the address of an event or of a reminder. */
+  private LinkOpener opener = LinkOpener.NONE;
 
   /**
    * @param events those of the system
@@ -456,12 +460,28 @@ final class OtherCalendars implements EventSource {
     changed.run();
   }
 
-  // --- One event ---------------------------------------------------------------
+  // --- One event or reminder ---------------------------------------------------
+
+  /** Sets what opens the address that one of them has. */
+  void setLinkOpener(LinkOpener value) {
+    opener = value;
+  }
 
   /** Shows what there is to know of an event, beside where it is. */
   void show(SystemEvent event, Node beside) {
+    show(new EventPopover(messages, window.overlay(), event, today), beside);
+  }
+
+  /** Shows what there is to know of a reminder, beside where it is. */
+  void show(SystemReminder reminder, Node beside) {
+    show(new EventPopover(messages, window.overlay(), reminder, today), beside);
+  }
+
+  /** In the place of the one before: there is one at a time. */
+  private void show(EventPopover next, Node beside) {
     closePopover();
-    popover = new EventPopover(messages, window.overlay(), event, today);
+    next.setLinkOpener(opener);
+    popover = next;
     popover.show(beside);
   }
 
