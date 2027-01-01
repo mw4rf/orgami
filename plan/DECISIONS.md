@@ -1325,8 +1325,8 @@ the system in the title bar nor a system menu bar.
 
 ## DEC-052 — Other calendars: the reminders of the system, calendars by address: milestone M16
 
-Status: Accepted (owner, 2027-01-01). Details provisional (lead), marked below. One point
-is Pending.
+Status: Accepted (owner, 2027-01-01). Details provisional (lead), marked below. The point
+that was Pending was answered by the owner on 2027-01-01: yes (at the end).
 
 The owner asked for a milestone that connects orgami with other calendars and shows them:
 at the least the events of the macOS calendars (macOS keeps them in step itself), if
@@ -1386,13 +1386,18 @@ passwords (point 3); notices of orgami before an event of another calendar (the 
 gives its own); events of other calendars in the search, in the views by query and in
 the export (they are not entries); reading when orgami is closed (DEC-033).
 
-**Pending (owner).** Whether an agent may run, headless, the one part of the macOS side
-that asks nothing and reads nothing: loading EventKit, asking the Objective-C runtime
-whether each name of the table exists, and reading the state of the permission (a number).
-It shows nothing and touches no calendar, and it would let the lead find a wrong name
-before the owner does; but `SAFETY.md` §10 says that no agent runs native code, and that
-rule is the owner's. Until the owner says yes, no agent runs it, and nothing waits for
-the answer: the check of point 6 does the same work inside the application.
+**Asked of the owner, and answered yes (2027-01-01).** Whether an agent may run, headless,
+the one part of the macOS side that asks nothing and reads nothing: loading EventKit,
+asking the Objective-C runtime whether each name of the table exists, and reading the
+state of the permission (a number). It shows nothing and touches no calendar, and it lets
+the lead find a wrong name before the owner does. `SAFETY.md` §10 said that no agent runs
+native code, and that rule is the owner's: the yes is an exception to it for this part
+and for nothing more (`SAFETY.md` §10, `M16.md` T19). What stays forbidden to an agent,
+as before: making a store of EventKit, asking for the permission, reading a calendar, a
+list, an event or a reminder, watching for changes, and every other native part of
+`orgami.app.platform`. The state that is read is that of the program that runs the
+command, not that of the packaged application: the owner's first launch stays the first
+run of everything else.
 
 ## DEC-053 — An item that several calendars hold is shown once
 

@@ -530,7 +530,8 @@ Second wave:
   shown in the window and never logged. (Before M16 nothing was fetched from a network
   address; see below.)
 - Native code (`java.lang.foreign`) and AWT are named in `orgami.app.platform` only
-  (TESTING.md §7, A8 and A9), and no agent runs them.
+  (TESTING.md §7, A8 and A9), and no agent runs them, with one exception that the owner
+  gave (DEC-052, 2027-01-01; below).
 
 Other calendars (M16, DEC-052):
 
@@ -559,6 +560,14 @@ Other calendars (M16, DEC-052):
 - Agents and tests use fakes, invented files and a server on the loopback interface. No
   agent runs EventKit; no agent names an address outside the loopback interface and the
   reserved names (`M16.md`, rules).
+- **The one native part that an agent may run** (owner, DEC-052, 2027-01-01): off the
+  screen, loading EventKit as orgami loads it, asking the Objective-C runtime whether
+  each class and each selector of `EventKitNames` exists, and reading the state of the
+  permission for events and for reminders, a number each. It is one test, which runs only
+  when it is asked for by name with its own property and never with `./og check`. It makes
+  no store of EventKit, asks no permission, reads no calendar, list, event or reminder,
+  and watches nothing; it reports numbers only (rows of the table, the two states). A
+  guard of `checks` holds the list of what it may call.
 
 **Files handed to the system (M10-T15, lead's decision).** Following an `attachment:` link
 may hand a file to another program, which orgami does not control. The rule is a list of

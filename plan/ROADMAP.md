@@ -23,10 +23,10 @@ the engine that makes the interface safe to write.
 | M13 | Preferences | Every aspect a preference, each explained; the Preferences window with a search field, a tree of categories and titled sections | 16 |
 | M14 | The journal of a day | The Journal as a daily journal: the note of the day at the heart, the day in parts beside it, links to a day, carrying over, properties of a day, hours, the days in a row, pages for the week, the month and the year | 20 |
 | M15 | Versions | git as the memory of the notes: the bar of time in the page, changes marked in the note, restoring a version, an entry or a passage, the history of an entry, the changes of the folder, deleted notes, a search in the past; versions and exchanges by themselves, a rehearsed merge and a choice for each note | 24 |
-| M16 | Other calendars | The events and the reminders of the system, calendars by address, all only read; a panel that lists the calendars with their colours, a page for the reminders of the system, a check that reports in numbers; an item of several calendars shown once | 19 |
+| M16 | Other calendars | The events and the reminders of the system, calendars by address, all only read; a panel that lists the calendars with their colours, a page for the reminders of the system, a check that reports in numbers; an item of several calendars shown once | 20 |
 | M17 | The settings file | Every setting in one TOML file: exported, looked at before it is imported on another computer, folders pointed to their place there, and an import that can be taken back | 7 |
 
-Total: 255 tasks.
+Total: 256 tasks.
 
 ## Dependencies between milestones
 
