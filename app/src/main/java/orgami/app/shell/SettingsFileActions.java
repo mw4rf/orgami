@@ -298,8 +298,9 @@ final class SettingsFileActions {
     String title = texts.imported(outcome, restore);
     switch (outcome) {
       case SettingsOutcome.Imported done ->
+          // An import stays until it is closed: Undo is on it. A restore goes by itself.
           show(
-              Banner.Tone.INFORMATION,
+              restore ? Banner.Tone.INFORMATION : Banner.Tone.WARNING,
               title,
               texts.atNextStart(done.atNextStart()),
               restore ? List.of() : List.of(undo));
