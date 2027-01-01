@@ -643,7 +643,8 @@ too; the year does not, as it counts your entries.
 
 They are hatched and have an outline: they are not entries. A click shows the title, the time, the
 place and the calendar. They cannot be selected in a list, moved, changed or opened in the editor, and no
-command applies to them. **View > Show System Events** hides them for a while, and is remembered.
+command applies to them. **View > Show Other Calendars** hides them for a while, and is remembered;
+**View > Refresh Calendars** reads them again.
 
 The first time, turn the preference on in the packaged application. macOS then asks whether orgami may
 have full access to your calendars: that is its name for reading them, and orgami changes nothing in
@@ -661,7 +662,6 @@ in the format iCalendar (`.ics`), for example those that a synchronisation tool 
 
 ```toml
 [calendar]
-system_events = true
 ics = ["~/calendars/home", "~/work.ics"]
 ```
 
@@ -671,7 +671,7 @@ ics = ["~/calendars/home", "~/work.ics"]
 - A calendar has the name that its file gives, else that of the file. In a folder with one file for each
   event, it has the name of the folder. `calendar.system_calendars` selects by these names.
 - The file of **Export Calendar** is left out: its events are your entries.
-- The same calendar in the system and in a file is shown twice. Choose one, or select by name.
+- An event that the system and a file both have is shown once, unless `calendar.merge_duplicates` is false.
 - A notice names the files that cannot be read. Under the preference, a line counts the events whose
   repeats or time zone orgami does not understand: see [Limitations](limitations.md).
 

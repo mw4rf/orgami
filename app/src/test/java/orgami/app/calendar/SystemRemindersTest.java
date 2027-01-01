@@ -426,7 +426,7 @@ class SystemRemindersTest {
     assertFalse(intents.getFirst().toString().contains("Secretword"));
   }
 
-  /** As with {@code View > Show System Events} off, where the source gives nothing. */
+  /** As with {@code View > Show Other Calendars} off, where the source gives nothing. */
   @ParameterizedTest
   @ValueSource(strings = {"day", "week", "lines", "month", "list"})
   void withoutAnyTheViewsAreAsBefore(String view) {

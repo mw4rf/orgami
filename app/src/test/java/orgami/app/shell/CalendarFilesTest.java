@@ -288,18 +288,18 @@ class CalendarFilesTest {
     assertTrue(isDrawn("parade"));
   }
 
-  /** A refusal is said when there is nothing else to show. */
+  /** The files are not there because of the refusal: it is said beside them too. */
   @Test
-  void aRefusalOfTheSystemIsSaidOnlyWithoutFiles() {
+  void aRefusalOfTheSystemIsSaidAndLeavesTheFiles() {
     FakeSystemCalendar system = new FakeSystemCalendar();
     system.state = State.REFUSED;
     open(on("~/calendars"), system);
     awaitEvents(2);
-    assertEquals(List.of(), banners(Kind.SYSTEM_CALENDAR));
+    HeadlessFx.waitUntil("notice", () -> shown(Kind.SYSTEM_CALENDAR).size() == 1);
 
     change(on());
-    HeadlessFx.waitUntil("notice", () -> !shown(Kind.SYSTEM_CALENDAR).isEmpty());
     awaitEvents(0);
+    assertEquals(1, banners(Kind.SYSTEM_CALENDAR).size());
   }
 
   @Test

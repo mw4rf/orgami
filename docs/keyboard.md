@@ -144,7 +144,8 @@ writes and goes on, and Escape gives the change up.
 | Closed Entries in the Calendar | none | `toggle-closed-entries` |
 | Show the Hours of the Day | none | `toggle-journal-hours` |
 | Show Entries Beside the Calendar | none | `toggle-entries-column` |
-| Show System Events | none | `toggle-system-events` |
+| Show Other Calendars | none | `toggle-system-events` |
+| Refresh Calendars | none | `refresh-calendars` |
 | Zoom In | none | `zoom-in` |
 | Zoom Out | none | `zoom-out` |
 | Reset Zoom | none | `reset-zoom` |
@@ -218,8 +219,8 @@ writes and goes on, and Escape gives the change up.
 Some commands are there only while the preferences ask for them: Sync, Show Sync Log and
 Check the Connection with `git.enabled = true`, Choose Between Two Versions… while both sides have
 changed the same notes, Create a Repository Here once that check has found the
-folder in no repository, Export Calendar with `ical.enabled = true`, Show System Events
-with `calendar.system_events = true`, Show Reminders with a reminder rule, the
+folder in no repository, Export Calendar with `ical.enabled = true`, Show Other Calendars
+and Refresh Calendars with a calendar of the system or a calendar file, Show Reminders with a reminder rule, the
 two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in
 the menu of the application; elsewhere it is **File > Exit**. The Edit menu also has Cut, Copy, Paste and Select All, with their usual
 keys.
