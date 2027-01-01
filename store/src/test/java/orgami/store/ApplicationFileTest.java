@@ -2,6 +2,7 @@ package orgami.store;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,6 +15,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -116,6 +118,86 @@ class ApplicationFileTest {
           IllegalArgumentException.class, () -> new ApplicationFile(directory.resolve(name)));
     }
     assertThrows(IllegalArgumentException.class, () -> new ApplicationFile(Path.of("a.toml")));
+  }
+
+  @Test
+  void aPaletteAndAStylesheetAreWrittenReadAndRemoved() throws IOException {
+    Path data = directory.resolve("new/data");
+    ApplicationFile palette = ApplicationFile.palette(data, "mine");
+    ApplicationFile stylesheet = ApplicationFile.stylesheet(data, "own.css");
+    assertEquals(data.resolve("themes/mine.css"), palette.path());
+    assertEquals(data.resolve("own.css"), stylesheet.path());
+
+    for (ApplicationFile style : List.of(palette, stylesheet)) {
+      assertEquals(Optional.empty(), style.read());
+      style.write(bytes(".a {}\n"), Optional.empty());
+      style.write(bytes(".b {}\n"), style.read());
+      assertArrayEquals(bytes(".b {}\n"), Files.readAllBytes(style.path()));
+      assertThrows(IOException.class, () -> style.write(bytes("c"), Optional.empty()));
+      style.remove();
+      assertFalse(Files.exists(style.path()));
+    }
+  }
+
+  @Test
+  void noConstructorTakesAStylesheet() {
+    for (String name : List.of("x.css", "themes/mine.css", "own.css")) {
+      assertThrows(
+          IllegalArgumentException.class, () -> new ApplicationFile(directory.resolve(name)));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        ".",
+        "..",
+        "a/b",
+        "../x",
+        ".x",
+        "a\\b",
+        "..\\x",
+        "C:x",
+        "x:y",
+        "/x",
+        "a\u0000b",
+        "a\nb",
+        "a\u0085b",
+        "con",
+        "LPT1",
+        "a*",
+        "marked?",
+        "marked\ud800"
+      })
+  void aNameThatIsNotPlainIsRefusedAndNotRepeated(String name) {
+    for (Executable make :
+        List.<Executable>of(
+            () -> ApplicationFile.palette(directory, name),
+            () -> ApplicationFile.stylesheet(directory, name + ".css"))) {
+      String message = assertThrows(IllegalArgumentException.class, make).getMessage();
+      assertFalse(message.contains("marked"), message);
+    }
+  }
+
+  @Test
+  void aNameHasAtMost100CharactersAndAStylesheetItsEnding() {
+    ApplicationFile.palette(directory, "é".repeat(100));
+    ApplicationFile.stylesheet(directory, "a".repeat(96) + ".css");
+    for (Executable make :
+        List.<Executable>of(
+            () -> ApplicationFile.palette(directory, "a".repeat(101)),
+            // More than 255 bytes, which is all that Linux takes.
+            () -> ApplicationFile.palette(directory, "\u65e5".repeat(85)),
+            () -> ApplicationFile.palette(directory, "blank at the end "),
+            () -> ApplicationFile.stylesheet(directory, "a".repeat(97) + ".css"),
+            () -> ApplicationFile.stylesheet(directory, "own"),
+            () -> ApplicationFile.stylesheet(directory, "own.toml"),
+            () -> ApplicationFile.stylesheet(directory, "notes.org"),
+            () -> ApplicationFile.palette(Path.of("data"), "mine"),
+            () -> ApplicationFile.stylesheet(Path.of("data"), "own.css"))) {
+      assertThrows(IllegalArgumentException.class, make);
+    }
   }
 
   private List<String> names() throws IOException {
