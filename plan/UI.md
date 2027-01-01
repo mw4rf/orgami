@@ -1682,7 +1682,7 @@ States to design explicitly: a note without versions; a folder without a reposit
 version that cannot be read as text; the list of versions still loading; no network; an
 old git; a restore refused; the past shown while the file changes on disk.
 
-## 16. Other calendars (DEC-052, M16)
+## 16. Other calendars (DEC-052, DEC-053, M16)
 
 What §5 says of the events of the system calendar and of calendar files holds; this
 section adds the reminders of the system, the calendars by address, and the places where
@@ -1720,6 +1720,22 @@ Read only, as today. An event: title, times, place, calendar and account, then i
 (twelve lines, then "…") and its address as a link (http and https only; anything else is
 plain text). A reminder: title, when it is due, list and account, priority in a word,
 notes, address, and "Done on …" if it is.
+
+### One item in several calendars (DEC-053)
+
+With `calendar.merge_duplicates` (on by default), an event or a reminder that several of
+the calendars shown hold is one item, in the colour of the first of them.
+
+- The popover names every calendar it is found in, one line each: the colour, the name,
+  the account. The line of the first is as for any item.
+- A row that names the calendar of an item names the first, then "+1", "+2"…, muted;
+  its tooltip names them all.
+- A screen reader hears the names of all the calendars.
+- It is counted once in the title of a day and in "+N".
+- Hiding one of its calendars in the panel leaves the item, in the colour of the next
+  calendar that holds it; hiding all of them removes it.
+- The switch **Show once what several calendars hold** is on the page Other calendars,
+  in the card What is shown.
 
 ### The page System Reminders
 
@@ -1765,7 +1781,7 @@ Access, its calendars with their boxes), **Reminders of the system** (the same, 
 colour, rhythm, `allow_http`; under it, read at an instant with how many events and
 reminders, or not reached since an instant and why; the address is masked after its host
 while its field has no focus), **Calendar files** (as today), **What is shown** (only
-these, never these, whole days, in the lists). Then **Check the Calendars**: one line for
+these, never these, whole days, in the lists, once what several calendars hold). Then **Check the Calendars**: one line for
 each step, a mark and numbers, never a name, a title or an address; Copy the Report.
 
 ### Notices

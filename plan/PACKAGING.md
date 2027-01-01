@@ -86,6 +86,9 @@ packaged uses a script of the build in the data directory instead.
   `java.xml`, the three JavaFX modules and the four orgami modules; runtime 90 MB, cache
   24 MB, application image 115 MB. `jdk.localedata` and `java.logging` are not included;
   they are added when a feature needs them.
+- Since M16-T03 the image also holds `java.net.http` (calendars by address), found by
+  `jdeps` because `orgami.engine` requires it. The image check compares the modules with
+  what `jdeps` reports, so it has no list to extend.
 - **Open (owner, before any distribution)**: the JDK used for packaging. The Homebrew JDK
   links four of its libraries (`libfontmanager`, `libjavajpeg`, `liblcms`,
   `libsplashscreen`) against Homebrew libraries under `/opt/homebrew`, so an image built
@@ -219,8 +222,10 @@ are written before the signature and compared by the image check.
 
 M16 (DEC-052): Info.plist gains `NSRemindersFullAccessUsageDescription` and
 `NSRemindersUsageDescription` with their sentences in both `lproj` folders, and the image
-check requires the four usage keys and refuses any other (M16-T07, which also settles
-whether the hardened runtime needs an entitlement for reminders). The runtime image gains
+check requires the four usage keys and refuses any other (M16-T07: built). No
+entitlement was added for reminders: Apple documents none, and the owner's first run
+with the key on tells whether the hardened runtime wants one. The launcher sets
+`java.net.useSystemProxies` (M16-T08), so that the JDK reads the proxies of the system. The runtime image gains
 the module `java.net.http` (M16-T03). An application signed ad hoc is another
 application for macOS after each build: the system may ask for the permissions again.
 
