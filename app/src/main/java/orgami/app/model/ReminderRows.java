@@ -40,6 +40,30 @@ public final class ReminderRows {
     return row(reminder, "", words.lateness(reminder));
   }
 
+  /**
+   * Returns the row under the title of its list, which it does not name again: its date, or since
+   * when it is late. One that other lists have too names the first and how many there are.
+   */
+  public ReminderRow inList(SystemReminder reminder) {
+    ReminderRow row = words.lateness(reminder).isEmpty() ? dated(reminder) : late(reminder);
+    return reminder.also().isEmpty()
+        ? new ReminderRow(
+            reminder,
+            row.time(),
+            row.title(),
+            row.lateness(),
+            new CalendarsShort("", ""),
+            "",
+            row.tint(),
+            row.description())
+        : row;
+  }
+
+  /** Returns the row of one that is done, with the day it was. */
+  public ReminderRow done(SystemReminder reminder) {
+    return row(reminder, reminder.doneOn().map(dates::date).orElse(""), "");
+  }
+
   private String date(SystemReminder reminder) {
     Optional<String> date = reminder.due().map(dates::date);
     String time = words.time(reminder);

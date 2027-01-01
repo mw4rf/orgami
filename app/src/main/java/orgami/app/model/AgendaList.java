@@ -72,6 +72,7 @@ public final class AgendaList {
           title = i;
           group.total().ifPresent(total -> widen(lengths, group.column(), total));
         }
+        case ListItem.ReminderTitle _ -> title = i;
         case EntryRow row -> {
           rowCount++;
           category = Math.max(category, row.category().map(String::length).orElse(0));
@@ -183,6 +184,17 @@ public final class AgendaList {
       }
     }
     return found;
+  }
+
+  /** Returns the index of the title whose reminders can be folded, or -1. */
+  public int foldingTitle() {
+    for (int i = 0; i < items.size(); i++) {
+      if (items.get(i) instanceof ListItem.ReminderTitle title
+          && title.fold() != ListItem.ReminderTitle.Fold.NONE) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   /** Returns the index of the title that stays in sight above an item, or -1. */

@@ -122,6 +122,7 @@ public enum CommandId {
   TOGGLE_ENTRIES_COLUMN(""),
   TOGGLE_SYSTEM_EVENTS(""),
   REFRESH_CALENDARS(""),
+  SHOW_SYSTEM_REMINDERS(""),
   // The hours of the calendar, which has the usual keys for them itself
   ZOOM_IN(""),
   ZOOM_OUT(""),
@@ -241,7 +242,7 @@ public enum CommandId {
       case RESOLVE_CONFLICT, CHECK_CONNECTION, CREATE_REPOSITORY -> true;
       case MARK_VERSION -> true;
       case SHOW_CHANGES -> true;
-      case TOGGLE_SYSTEM_EVENTS, REFRESH_CALENDARS -> true;
+      case TOGGLE_SYSTEM_EVENTS, REFRESH_CALENDARS, SHOW_SYSTEM_REMINDERS -> true;
       case LINK_TO_DAY_NOTE -> true;
       case LINK_TO_NOTE, NEW_NOTE, SHOW_DAY_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
       default -> false;
@@ -404,6 +405,7 @@ public enum CommandId {
           TOGGLE_ENTRIES_COLUMN,
           TOGGLE_SYSTEM_EVENTS,
           REFRESH_CALENDARS,
+          SHOW_SYSTEM_REMINDERS,
           ZOOM_IN,
           ZOOM_OUT,
           RESET_ZOOM,

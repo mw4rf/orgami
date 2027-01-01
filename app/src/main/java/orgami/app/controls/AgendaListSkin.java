@@ -449,6 +449,21 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
         }
       }
     }
+    return reminderAnchor(next, last);
+  }
+
+  /** The same for a reminder, in a list without an entry in sight. */
+  private Anchor reminderAnchor(AgendaList next, int last) {
+    for (int i = Math.max(0, geometry.at(top())); i <= last; i++) {
+      if (list.items().get(i) instanceof ListItem.ReminderRow row) {
+        for (int k = 0; k < next.size(); k++) {
+          if (next.items().get(k) instanceof ListItem.ReminderRow other
+              && other.reminder().equals(row.reminder())) {
+            return new Anchor(k, geometry.top(i) - top());
+          }
+        }
+      }
+    }
     return null;
   }
 
@@ -632,6 +647,13 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       menu.show(period, Side.BOTTOM, 0, 0);
       return;
     }
+    if (ancestor(event, TitleLine.class) instanceof TitleLine title
+        && title.item() instanceof ListItem.ReminderTitle group) {
+      if (group.fold() != ListItem.ReminderTitle.Fold.NONE) {
+        fold(group.fold() == ListItem.ReminderTitle.Fold.CLOSED);
+      }
+      return;
+    }
     EventLine shownEvent = ancestor(event, EventLine.class);
     if (shownEvent != null) {
       if (event.getClickCount() == 1) {
@@ -723,7 +745,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       event.consume();
       return;
     }
-    if (getSkinnable().branches().isPresent()) {
+    if (getSkinnable().branches().isPresent() || !getSkinnable().isSortable()) {
       return;
     }
     if (!event.isKeyboardTrigger() && !(titleAt(event) instanceof TitleLine)) {
@@ -804,6 +826,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
         return;
       }
     }
+    if (!extend && !event.isAltDown() && list.rows() == 0 && scrollOrFold(event.getCode(), ends)) {
+      event.consume();
+      return;
+    }
     switch (event.getCode()) {
       case UP -> move(ends ? first() : lead < 0 ? last() : list.nextRow(lead - 1, -1), extend);
       case DOWN -> move(ends ? last() : list.nextRow(lead + 1, 1), extend);
@@ -827,7 +853,8 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
         // Without Alt, it is the menu of the selected entry.
         if (!event.isAltDown()
             || event.getCode() == KeyCode.F10 && !extend
-            || getSkinnable().branches().isPresent()) {
+            || getSkinnable().branches().isPresent()
+            || !getSkinnable().isSortable()) {
           return;
         }
         Point2D corner = getSkinnable().localToScreen(0, 0);
@@ -844,6 +871,40 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       }
     }
     event.consume();
+  }
+
+  /** What the keys do where there is no row to go to. Returns whether the key is one of them. */
+  private boolean scrollOrFold(KeyCode key, boolean ends) {
+    double page = Math.max(heights == null ? 0 : heights.row(), height - heightOfTitles());
+    switch (key) {
+      case UP -> scrollTo(ends ? 0 : scrollBar.getValue() - scrollBar.getUnitIncrement());
+      case DOWN ->
+          scrollTo(ends ? scrollBar.getMax() : scrollBar.getValue() + scrollBar.getUnitIncrement());
+      case HOME -> scrollTo(0);
+      case END -> scrollTo(scrollBar.getMax());
+      case PAGE_UP -> scrollTo(scrollBar.getValue() - page);
+      case PAGE_DOWN -> scrollTo(scrollBar.getValue() + page);
+      case LEFT, RIGHT -> {
+        int title = list.foldingTitle();
+        if (ends || title < 0) {
+          return false;
+        }
+        bringIntoView(title);
+        fold(key == KeyCode.RIGHT);
+      }
+      default -> {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private double heightOfTitles() {
+    return heights == null ? 0 : heights.group();
+  }
+
+  private void fold(boolean open) {
+    getSkinnable().emit(new RowIntent.FoldReminders(open));
   }
 
   private static boolean isClosed(EntryRow row) {
