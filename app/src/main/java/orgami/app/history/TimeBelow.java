@@ -1,7 +1,6 @@
 package orgami.app.history;
 
 import javafx.geometry.Orientation;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Region;
 
 /**
@@ -11,15 +10,12 @@ import javafx.scene.layout.Region;
 final class TimeBelow extends Region {
   private static final double GAP = 8;
 
-  private final FlowPane said;
+  private final SaidFlow said;
   private final BarActions actions;
 
-  TimeBelow(FlowPane said, BarActions actions) {
+  TimeBelow(SaidFlow said, BarActions actions) {
     this.said = said;
     this.actions = actions;
-    // All in one row, if it is asked how much it would like.
-    said.setPrefWrapLength(Double.MAX_VALUE);
-    said.setMinWidth(0);
     getChildren().addAll(said, actions);
   }
 

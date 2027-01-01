@@ -66,6 +66,8 @@ frame .text-field.text-input.time-field in .date-row | dark 1.96:1
 frame .text-field.text-input.time-field in .date-row | light 1.55:1
 frame .toggle-button in .since-row | dark 2.14:1
 frame .toggle-button in .since-row | light 1.95:1
+frame .toggle-button in .time-actions | dark 2.14:1
+frame .toggle-button in .time-actions | light 1.95:1
 frame .toggle-button in .view-switcher | dark 1.23:1
 frame .toggle-button in .view-switcher | light 1.07:1
 frame .toggle-button:selected in .view-switcher | dark 1.73:1

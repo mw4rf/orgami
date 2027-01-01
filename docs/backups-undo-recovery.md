@@ -1,7 +1,8 @@
 # Backups, undo and recovery
 
-There are three ways back, from the quickest to the surest: undo, the backups of orgami, and your
-own copies. A file that you put away is in [the trash](#the-trash).
+There are four ways back: undo, the [versions of a note](versions.md), the backups of orgami, and your
+own copies. The history of a note shows its backups and its versions in git together, and is the easiest way to an
+entry or a passage. A file that you put away is in [the trash](#the-trash).
 
 ## Undo
 
@@ -159,4 +160,5 @@ notes it, so this is not possible during a dry run.
 ## Not in this version yet
 
 - Undo after a restart. Use the backups.
-- Making a file again that is missing, from the window. Do it by hand, as above.
+- Making a file again that is missing, from the window, if git does not have it. Do it by hand, as above. What git has
+  comes back with [Deleted Notes…](versions.md#deleted-notes).

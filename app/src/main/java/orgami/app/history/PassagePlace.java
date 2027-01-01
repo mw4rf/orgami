@@ -1,14 +1,17 @@
 package orgami.app.history;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.regex.Pattern;
+import orgami.app.session.SessionState;
 import orgami.engine.history.NoteChanges;
 import orgami.engine.history.NoteChanges.Added;
 import orgami.engine.history.NoteChanges.Removed;
+import orgami.engine.index.IdHolder;
 import orgami.engine.settings.OrgFile;
 import orgami.orgcore.edit.TextEdit;
 import orgami.orgcore.text.SourceText;
@@ -97,6 +100,21 @@ final class PassagePlace {
   /** The identifiers of the entries, or of the note, that a text brings with it. */
   static List<String> identifiers(String text) {
     return IDENTIFIER.matcher(text).results().map(found -> found.group(1)).distinct().toList();
+  }
+
+  /** The first other note that has one of some identifiers now. */
+  static Optional<Path> holder(SessionState state, Iterable<String> identifiers, Path file) {
+    for (String id : identifiers) {
+      Optional<Path> found =
+          state.content().index().withId(id).stream()
+              .map(IdHolder::file)
+              .filter(other -> !other.equals(file))
+              .findFirst();
+      if (found.isPresent()) {
+        return found;
+      }
+    }
+    return Optional.empty();
   }
 
   private List<Same> same(NoteChanges changes) {

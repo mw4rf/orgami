@@ -376,6 +376,20 @@ it and to what mentions it.
 
 Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that you have read here.
 
+## In the history of a note
+
+These are the keys of the line of time, after **Show History**. See [Versions](versions.md#the-history-of-a-note).
+
+| Key | Effect |
+|---|---|
+| Left, Right | An older or a newer version |
+| Home, End | The oldest version, now |
+| `N`, `P` | The next or the previous change |
+| `C` | Hide or show the changes |
+| `F` | Fold the lines without a change, or show them all |
+| `O` | Open or close the removed entry at the caret |
+| Escape | Back to now, then hide the history. In the text too |
+
 ## Elsewhere in the window
 
 | Where | Keys |
@@ -391,6 +405,8 @@ Previous (`Cmd-Alt-Left`) and Next (`Cmd-Alt-Right`) go through the notes that y
 | Filter of an outline | Enter or Down goes to the first entry found, Escape shows the whole outline again, also from its rows |
 | New entry | `Cmd-Enter` adds the entry, Escape closes the sheet. In the list of templates, type the key of a template |
 | Note | `Cmd-Enter` saves the note, Escape cancels |
+| Changes | Up and Down choose a note, Enter or Space opens it |
+| Choice between two versions | `M`, `T` and `B` keep mine, theirs or both, `K` and `D` keep or delete a note. Escape is Later |
 | Reminders | Enter goes to the entry, Delete dismisses the reminder |
 | Values asked for by a state | Enter goes to the next value, `Cmd-Enter` changes the state, Escape gives up |
 | Palette | Up, Down, Page Up and Page Down move, Enter runs, Escape closes |

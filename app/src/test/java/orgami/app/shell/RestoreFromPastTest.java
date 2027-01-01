@@ -466,6 +466,21 @@ class RestoreFromPastTest {
     undoAndRedo(NOW, FIRST);
   }
 
+  /** It is said and not refused: only the user knows which of the two is the copy. */
+  @Test
+  void anIdentifierThatAnotherNoteHasByNowIsSaidBeforeTheVersionIsRestored() {
+    String moved = "* Another\n:PROPERTIES:\n:ID: old-plan\n:END:\n";
+    files.write("notes/other.org", moved);
+    open(1000);
+    go(2);
+    String said = texts(ask());
+    assertTrue(
+        said.contains(messages.text("restore.identifier-elsewhere", "notes/other.org")), said);
+    HeadlessFx.run(() -> button("restore.sheet.restore").fire());
+    awaitFile(FIRST);
+    assertEquals(moved, files.read(other));
+  }
+
   @Test
   void aVersionInTheMiddleIsTheOneThatIsRestored() {
     open(1000);

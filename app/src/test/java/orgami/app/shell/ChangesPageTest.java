@@ -399,13 +399,12 @@ class ChangesPageTest {
     open(1000, WindowState.DEFAULT);
     show(new ChangesPeriod.Today());
     choose(folder.resolve("agenda.org"));
-    HeadlessFx.waitUntil("open", () -> past().isShowing());
+    // As it is now, with what changed since the start of the period beside its lines.
+    HeadlessFx.waitUntil(
+        "marks", () -> !workbench.notes().editor().control().marks().changes().isEmpty());
     settle();
-    assertTrue(fx(() -> past().shownProperty().get().isEmpty()), "as it is now");
-    // Before today came the merge of the day before.
-    assertEquals(
-        new Against.Given(new VersionId.Commit(story.id(10), "agenda.org")),
-        fx(() -> past().againstProperty().get()));
+    assertFalse(fx(() -> past().pastProperty().get()));
+    assertTrue(fx(() -> workbench.notes().marks().isSinceShown()));
     HeadlessFx.run(window.commands().get(CommandId.SHOW_CHANGES)::run);
     assertEquals(
         List.of(0, 2),

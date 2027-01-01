@@ -35,7 +35,6 @@ import orgami.engine.history.NoteChanges;
 import orgami.engine.history.Version;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileOutline;
-import orgami.engine.index.IdHolder;
 import orgami.engine.operations.ReplaceBody.Extent;
 import orgami.engine.operations.RestoreEntry;
 import orgami.engine.settings.OrgFile;
@@ -340,7 +339,7 @@ public final class RestoreGestures {
           RestoreSheet made =
               new RestoreSheet(
                   file,
-                  host.name(file),
+                  host::name,
                   version,
                   text,
                   new VersionWords(messages, state.today(), clock.getZone()),
@@ -457,19 +456,8 @@ public final class RestoreGestures {
     });
   }
 
-  /** The first other note that has one of some identifiers. */
   private Optional<Path> holder(Iterable<String> identifiers, Path file) {
-    for (String id : identifiers) {
-      Optional<Path> found =
-          past.host().state().content().index().withId(id).stream()
-              .map(IdHolder::file)
-              .filter(other -> !other.equals(file))
-              .findFirst();
-      if (found.isPresent()) {
-        return found;
-      }
-    }
-    return Optional.empty();
+    return PassagePlace.holder(past.host().state(), identifiers, file);
   }
 
   // --- A passage ---------------------------------------------------------------

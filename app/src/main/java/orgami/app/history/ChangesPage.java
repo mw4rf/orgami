@@ -77,6 +77,9 @@ public final class ChangesPage extends VBox {
     /** Opens a note at a version, with its changes since another one. */
     void open(Path note, VersionId version, Against from);
 
+    /** Opens a note as it is now, with its changes since a time marked. */
+    void openNow(Path note, ChangeMarks.Since since);
+
     /** Makes an editor that changes no text, for the last text of a deleted note. */
     OrgEditor reader();
 
@@ -546,15 +549,18 @@ public final class ChangesPage extends VBox {
     opening.submit(
         () -> new ChangesReader(of.folder()).target(row.note, of.period(), of.exchange()),
         target ->
-            target.ifPresentOrElse(this::go, () -> host.refuse(messages.text("changes.gone"))),
+            target.ifPresentOrElse(
+                one -> go(one, of), () -> host.refuse(messages.text("changes.gone"))),
         failure -> {
           tell(failure);
           host.refuse(messages.text("changes.gone"));
         });
   }
 
-  private void go(ChangesReader.Target target) {
+  private void go(ChangesReader.Target target, Shown of) {
     switch (target) {
+      case ChangesReader.Target.InNote(var file, VersionId.Now _, _) ->
+          host.openNow(file, since(of.period(), of.folder().today()));
       case ChangesReader.Target.InNote(var file, var version, var from) ->
           host.open(file, version, new Against.Given(from));
       case ChangesReader.Target.Deleted(var last, var note) ->
@@ -562,6 +568,17 @@ public final class ChangesPage extends VBox {
               text -> showDeleted(text, note),
               () -> host.refuse(messages.text("history.not-text")));
     }
+  }
+
+  /** The start of a period that has not ended. */
+  private static ChangeMarks.Since since(ChangesPeriod period, LocalDate today) {
+    return switch (period) {
+      case ChangesPeriod.SinceExchange _ -> new ChangeMarks.Since.LastExchange();
+      case ChangesPeriod.Today _ -> new ChangeMarks.Since.Day(today);
+      case ChangesPeriod.Yesterday _ -> new ChangeMarks.Since.Yesterday();
+      case ChangesPeriod.SevenDays _ -> new ChangeMarks.Since.Day(today.minusDays(6));
+      case ChangesPeriod.Since(LocalDate day) -> new ChangeMarks.Since.Day(day);
+    };
   }
 
   private void showDeleted(FileOutline text, Optional<Path> note) {

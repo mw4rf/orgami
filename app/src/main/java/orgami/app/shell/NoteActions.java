@@ -23,7 +23,9 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
+import javafx.scene.control.ToggleButton;
 import javafx.util.Duration;
+import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.DateTimePopover;
@@ -167,6 +169,9 @@ final class NoteActions {
   private final RestoreGestures restoring;
 
   private final AgeMargin ages;
+
+  /** After the named versions, at the end of the bar of time. */
+  private static final int AGE_IN_BAR = 40;
 
   private final Runnable close;
   private SessionState state;
@@ -587,6 +592,21 @@ final class NoteActions {
     BooleanProperty shown = window.textAgeProperty();
     commands.on(CommandId.TOGGLE_TEXT_AGE, () -> shown.set(!shown.get()), ages.obstacleProperty());
     commands.checkedWhile(CommandId.TOGGLE_TEXT_AGE, shown);
+    Command command = commands.get(CommandId.TOGGLE_TEXT_AGE);
+    ToggleButton button =
+        past.addToggle(
+            AGE_IN_BAR,
+            command.title(),
+            command::run,
+            Bindings.not(command.disabled()),
+            command.checked());
+    button
+        .accessibleHelpProperty()
+        .bind(
+            Bindings.createStringBinding(
+                () -> command.disabledReason().orElse(null),
+                command.disabled(),
+                ages.obstacleProperty()));
   }
 
   /** The commands of the menu that change the text, while it has the keyboard. */

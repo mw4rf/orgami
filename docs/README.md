@@ -29,6 +29,7 @@ these pages use the English names. Pictures are to come.
 | [Living with Emacs](emacs.md) | Emacs and orgami on the same files, and where the two differ |
 | [Safety](safety.md) | What is checked before a file is written, and what a refusal means |
 | [Backups, undo and recovery](backups-undo-recovery.md) | How to get an earlier text or a file back |
+| [Versions](versions.md) | The history of a note, what changed, bringing something back, two computers |
 | [Git and calendar export](git-and-export.md) | The commands Sync and Export Calendar |
 | [Keyboard](keyboard.md) | Commands, shortcuts, and the keys of lists, calendar and editor |
 | [Command line](command-line.md) | What a source checkout offers in a terminal |

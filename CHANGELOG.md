@@ -5,8 +5,20 @@
 orgami has a new window: a journal, an agenda and a wiki under three tabs. The former window stays, as the
 layout Three Panes. No command writes anything else in your files than before.
 
+It also shows the history of your notes and, with git, exchanges your files between two computers by itself.
+**If you already have `git.enabled = true`, something changes with this update:** orgami now makes versions by
+itself, and receives and sends them by itself. Before, it did so only when you used Sync. To keep that, set:
+
+```toml
+[git]
+commit = "manual"
+sync = "manual"
+```
+
+With `git.enabled = false`, the default, no version is made and nothing is exchanged, as before.
+
 There are also about 200 new settings, and a new window to find them. Each of them keeps what orgami did before
-until you change it.
+until you change it, but for `git.commit` and `git.sync`, which are `"auto"` at first.
 
 ### What is new
 
@@ -28,6 +40,23 @@ until you change it.
 - **Search page.** The results by day with a preview, whose pencil opens the result ready to be written, and five
   kinds of results. A tag can be typed as `:garden:`
   and a period in words, such as `next week`.
+- **Versions by themselves.** With `git.enabled`, a version is made when your files have been quiet for five minutes,
+  at the start and when you quit. Versions are received and sent at the start, every fifteen minutes and after each
+  new one. The status bar says where they stand. See [Versions](docs/versions.md).
+- **The history of a note.** Show History (`Cmd-Y`) shows a note as it was, from git and from the backups, with what
+  was added, removed and changed marked. A whole note, an entry or a passage can be brought back, and undone. Without
+  git it has the backups.
+- **The history of an entry**, in the inspector, and the age of the text, in the margin.
+- **Changes.** A page with the notes that changed since the last exchange, today or in another period; a mark on
+  those that another computer changed; and a list of what changed on a day, in the Journal (`ui.journal.linked`).
+- **Deleted Notes…** makes a note again that git still has. The search page has the kind **Past**, for words in old
+  versions.
+- **Mark This Version…** gives a name to the folder as it is now.
+- **Two computers that changed the same note.** Their versions are joined entry by entry. Only where both changed
+  the same entry do you choose: mine, theirs or both. No mark of a conflict is written in a file.
+- **Git that is easier to set up.** Check the Connection says what an exchange lacks, and Create a Repository Here…
+  makes a first repository. orgami finds git and the agent of ssh as your terminal does, and the questions of ssh come
+  in the window. Nothing that you type there is kept.
 - **Colours.** Five palettes, each light and dark, and those that you write yourself in the folder `themes`
   (`ui.palette`).
 - **An icon.** A bird of folded paper: in the Finder and the Dock on macOS, and on Windows and Linux in the menu of
@@ -72,6 +101,10 @@ New settings, by area. [Configuration](docs/configuration.md) has all of them:
 - The window opens on the journal of today, in the Journal layout. **View > Layout > Three Panes**, or
   `ui.layout = "panes"`, brings the former window back, with its colours and its note editor.
 - On Windows and Linux, the row of the menus has the colours and the letters of the window.
+- With `git.enabled`, versions are made and exchanged by themselves, unless `git.commit` and `git.sync` are
+  `"manual"`.
+- Quitting makes a last version and can take up to eight seconds longer, while it is sent (`git.quit_seconds`). `0`
+  sends nothing when you quit.
 - A link by name that led nowhere can now lead to a note, in every layout, and counts among the links to it.
 - A change of your own style sheet (`ui.user_stylesheet`) shows at once, without a restart.
 - **View > Zoom In**, **Zoom Out** and **Reset Zoom** change the size of the hours of the calendar, in every

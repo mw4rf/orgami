@@ -52,7 +52,7 @@ Wiki.
 - Nothing is sorted, aligned or tidied outside the entry that you change.
 - No Org file is renamed, moved or put away. When you ask for it, a file that you put away goes to a
   [trash](backups-undo-recovery.md#the-trash) that orgami never empties: orgami deletes no Org file.
-- No network is used by orgami itself. With `git.enabled`, orgami starts git, by itself and by Sync, and a web or mail link that you open goes to
+- No network is used by orgami itself. With `git.enabled`, orgami starts git, by itself and by Sync (see [Versions](versions.md)), and a web or mail link that you open goes to
   your browser or mail program.
 
 ## Where orgami keeps its own files
