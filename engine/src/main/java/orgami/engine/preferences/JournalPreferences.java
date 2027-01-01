@@ -83,7 +83,7 @@ public record JournalPreferences(
     /** What was closed, clocked, changed or noted on the day, see {@link #done}. */
     DONE("done"),
     /** The reminders of the system of the day; not in the default list. They are no entries. */
-    REMINDERS("reminders");
+    SYSTEM_REMINDERS("system_reminders");
 
     private final String word;
 

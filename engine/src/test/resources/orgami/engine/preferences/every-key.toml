@@ -532,7 +532,7 @@ keep_line_breaks = true
 text_width = 45
 
 [ui.journal]
-parts = ["to-do", "reminders", "schedule", "Phone"]
+parts = ["to-do", "system_reminders", "schedule", "Phone"]
 line_detail = "category"
 under_way = "todo:GROW"
 scheduled_before_deadline = "late"

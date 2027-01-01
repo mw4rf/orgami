@@ -32,14 +32,18 @@ import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.DayColumn.EventNode;
+import orgami.app.journal.DayColumn.ReminderNode;
+import orgami.app.journal.DayColumn.SystemNode;
 import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.journal.JournalDay.EventLine;
 import orgami.app.journal.JournalDay.Group;
 import orgami.app.journal.JournalDay.Line;
+import orgami.app.journal.JournalDay.ReminderLine;
 import orgami.app.model.DateWords;
 import orgami.app.model.Filter;
 import orgami.app.model.SignWords;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.EntryInfo;
@@ -71,6 +75,9 @@ final class DayGlance extends VBox {
     void toggle(EntryInfo entry);
 
     void showEvent(SystemEvent event, Node place);
+
+    /** Shows what there is to know of a reminder of the system, as of an event. */
+    default void showReminder(SystemReminder reminder, Node place) {}
   }
 
   /** What the lines are made of. */
@@ -205,7 +212,7 @@ final class DayGlance extends VBox {
     load();
   }
 
-  /** The events of the calendar of the system have changed. */
+  /** The events or the reminders of the system have changed. */
   void showEvents() {
     if (asked != null) {
       load();
@@ -293,6 +300,12 @@ final class DayGlance extends VBox {
               rows.add(
                   new EventNode(
                       event, messages, (row, beside) -> owner.showEvent(row.event(), beside)));
+          case ReminderLine reminder ->
+              rows.add(
+                  new ReminderNode(
+                      reminder,
+                      messages,
+                      (row, beside) -> owner.showReminder(row.reminder(), beside)));
         }
       }
       DayPartNode part =
@@ -494,7 +507,7 @@ final class DayGlance extends VBox {
           });
     }
 
-    /** The lines that are in sight, those of events included. */
+    /** The lines that are in sight, those of other calendars included. */
     List<Node> rows() {
       return parts.stream()
           .filter(DayPartNode::isOpen)
@@ -635,15 +648,15 @@ final class DayGlance extends VBox {
         case SPACE -> {
           if (current instanceof DayLineNode line) {
             lineOwner.toggle(line.line());
-          } else if (current instanceof EventNode event) {
-            event.act();
+          } else if (current instanceof SystemNode shownOnly) {
+            shownOnly.act();
           }
         }
         case ENTER -> {
           if (current instanceof DayLineNode line) {
             lineOwner.select(line);
-          } else if (current instanceof EventNode event) {
-            event.act();
+          } else if (current instanceof SystemNode shownOnly) {
+            shownOnly.act();
           }
         }
         default -> {

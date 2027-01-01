@@ -527,7 +527,7 @@ class PreferencesReaderTest {
                 new JournalPreferences(
                     List.of(
                         JournalPreferences.NamedPart.TO_DO,
-                        JournalPreferences.NamedPart.REMINDERS,
+                        JournalPreferences.NamedPart.SYSTEM_REMINDERS,
                         JournalPreferences.NamedPart.SCHEDULE,
                         new JournalPreferences.Section(
                             "Phone", "tag:phone", JournalPreferences.On.EVERY_DAY)),
@@ -848,6 +848,29 @@ class PreferencesReaderTest {
         List.of(waiting, phone), all.parts().subList(all.parts().size() - 2, all.parts().size()));
     assertEquals(
         JournalPreferences.DEFAULTS.parts(), all.parts().subList(0, all.parts().size() - 2));
+  }
+
+  /** The part of orgami has another word, so that a user's own of this name is what it was. */
+  @Test
+  void aPartOfTheUserMayBeCalledReminders() {
+    var own = new JournalPreferences.Section("reminders", "tag:phone", JournalPreferences.On.TODAY);
+    assertEquals(
+        List.of(own, JournalPreferences.NamedPart.SYSTEM_REMINDERS),
+        journal(
+                """
+                ui.journal.parts = ["reminders", "system_reminders"]
+                [[ui.journal.section]]
+                name = "reminders"
+                query = "tag:phone"
+                """)
+            .parts());
+    // Without such a part the word says nothing any more, and the new one is taken.
+    for (String wrong :
+        List.of(
+            "ui.journal.parts = [\"reminders\"]",
+            "[[ui.journal.section]]\nname = \"system_reminders\"\nquery = \"tag:phone\"")) {
+      assertEquals(1, new PreferencesReader().read(wrong + "\n").problems().size(), wrong);
+    }
   }
 
   @Test

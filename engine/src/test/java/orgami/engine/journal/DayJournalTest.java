@@ -372,7 +372,7 @@ class DayJournalTest {
   @Test
   void thePartOfTheRemindersOfTheSystemHasNoEntry() {
     String[] parts = {"schedule", "to-do", "late"};
-    String[] more = {"reminders", "schedule", "to-do", "late"};
+    String[] more = {"system_reminders", "schedule", "to-do", "late"};
     assertEquals(
         titles(new Workspace(KEYWORDS + parts(parts), EVERYTHING).on(TODAY)),
         titles(new Workspace(KEYWORDS + parts(more), EVERYTHING).on(TODAY)));

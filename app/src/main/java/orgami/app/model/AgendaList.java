@@ -92,7 +92,7 @@ public final class AgendaList {
           widen(lengths, total.column(), total.value());
         }
         // Under the title of its day or of the block, if there is one.
-        case ListItem.EventRow _ -> {}
+        case ListItem.EventRow _, ListItem.ReminderRow _ -> {}
         case ListItem.Notice _, ListItem.FileText _, ListItem.BodyLine _ -> title = -1;
       }
       titles[i] = title;

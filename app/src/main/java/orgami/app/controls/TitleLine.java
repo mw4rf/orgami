@@ -131,7 +131,7 @@ final class TitleLine extends ListLine {
               "",
               "");
       case FileText text -> show("group-title", text.title(), "", "");
-      case EntryRow _, EventRow _, BodyLine _ ->
+      case EntryRow _, EventRow _, ListItem.ReminderRow _, BodyLine _ ->
           throw new IllegalArgumentException("this line has another node");
     }
     columnCount = labels.size();

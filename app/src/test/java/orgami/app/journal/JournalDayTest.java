@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -25,10 +27,12 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.journal.JournalDay.EventLine;
 import orgami.app.journal.JournalDay.Group;
+import orgami.app.journal.JournalDay.ReminderLine;
 import orgami.app.model.Filter;
 import orgami.app.model.LineSign;
 import orgami.app.model.SignWords;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.JournalDays;
@@ -46,6 +50,7 @@ class JournalDayTest {
   private Messages messages = Messages.load(Language.ENGLISH);
   private Filter filter = Filter.NONE;
   private List<SystemEvent> events = List.of();
+  private List<SystemReminder> reminders = List.of();
 
   @BeforeEach
   void prepare() {
@@ -69,7 +74,8 @@ class JournalDayTest {
             state,
             LocalDateTime.parse(JournalDays.NOW),
             () -> JournalDays.earlier(day, state),
-            events);
+            events,
+            reminders);
     return CompletableFuture.supplyAsync(() -> JournalDay.of(request, messages)).join();
   }
 
@@ -182,6 +188,77 @@ class JournalDayTest {
     return group.lines().stream()
         .map(line -> line instanceof EventLine event ? event.row().title() : "E")
         .toList();
+  }
+
+  // --- The reminders of the system ---------------------------------------------
+
+  private static final List<SystemReminder> REMINDERS =
+      List.of(
+          SystemReminder.at("Call", TODAY.atTime(14, 0), "House"),
+          SystemReminder.onDay("Seeds", TODAY, "Errands"),
+          SystemReminder.at("Book", TODAY.minusDays(2).atTime(8, 0), "Errands"));
+
+  @Test
+  void theRemindersOfTheSystemHaveAPartAfterToDo() {
+    List<String> before = names(today());
+    reminders = REMINDERS;
+    JournalDay day = today();
+    List<String> wanted = new ArrayList<>(before);
+    wanted.add(wanted.indexOf("To do") + 1, "Reminders of the system");
+    assertEquals(wanted, names(day));
+    Group part = day.part(NamedPart.SYSTEM_REMINDERS).orElseThrow();
+    assertEquals(List.of(), part.entries(), "they are no entries");
+    assertEquals(
+        List.of(
+            "14:00|Call||OptionalInt[840]",
+            "|Seeds||" + OptionalInt.empty(),
+            "|Book|2 days ago|" + OptionalInt.empty()),
+        part.lines().stream()
+            .map(line -> (ReminderLine) line)
+            .map(line ->
+                String.join(
+                    "|",
+                    line.row().time(),
+                    line.row().title(),
+                    line.row().lateness(),
+                    line.start().toString()))
+            .toList());
+  }
+
+  @Test
+  void thePartOfTheRemindersIsWhereThePreferencesPutIt() {
+    reminders = REMINDERS;
+    String all = JournalDays.preferences(files, "");
+    String section = "[ui.journal]\n";
+    assertEquals(
+        List.of("Reminders of the system", "To do", "Schedule", "Bench"),
+        names(
+            day(
+                TODAY,
+                all.replace(
+                    section,
+                    section + "parts = [\"system_reminders\", \"to-do\", \"schedule\"]\n"))));
+    // Without To do it is the last.
+    assertEquals(
+        List.of("Schedule", "Late", "Bench", "Reminders of the system"),
+        names(day(TODAY, all.replace(section, section + "parts = [\"schedule\", \"late\"]\n"))));
+    // The lists have no reminder, and the day is one of them.
+    assertEquals(
+        Optional.empty(),
+        day(TODAY, JournalDays.preferences(files, "[calendar]\nevents_in_lists = false\n"))
+            .part(NamedPart.SYSTEM_REMINDERS));
+  }
+
+  /** As the other parts, it is there only with a line, which is enough for it. */
+  @Test
+  void aDayWithRemindersOnlyHasTheirPartAlone() {
+    LocalDate other = LocalDate.of(2031, 7, 4);
+    reminders = List.of(SystemReminder.onDay("Boat", other, "House"));
+    JournalDay day = day(other, JournalDays.preferences(files, ""));
+    assertEquals(List.of("Reminders of the system"), names(day));
+    assertEquals(
+        List.of("Schedule", "Reminders of the system"),
+        day.groupsWith(NamedPart.SCHEDULE, messages).stream().map(Group::name).toList());
   }
 
   @Test

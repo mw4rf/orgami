@@ -13,7 +13,8 @@ final class ListGeometry {
         case ListItem.GroupTitle _ -> group;
         case ListItem.TotalRow _, ListItem.FileText _ -> group;
         case ListItem.BodyLine _ -> body;
-        case ListItem.EntryRow _, ListItem.EventRow _, ListItem.Notice _ -> row;
+        case ListItem.EntryRow _, ListItem.EventRow _, ListItem.ReminderRow _, ListItem.Notice _ ->
+            row;
       };
     }
   }

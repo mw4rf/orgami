@@ -25,6 +25,7 @@ import orgami.app.journal.JournalDay.Group;
 import orgami.app.journal.JournalDay.Line;
 import orgami.app.model.Filter;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.session.SessionState;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.JournalDays;
@@ -121,7 +122,8 @@ class DayHoursTest {
                     messages))
             .join();
     TimeGridModel hours =
-        CompletableFuture.supplyAsync(() -> DayHours.model(day, state, events, messages)).join();
+        CompletableFuture.supplyAsync(() -> DayHours.model(day, state, events, List.of(), messages))
+            .join();
 
     Group schedule = day.part(NamedPart.SCHEDULE).orElseThrow();
     List<Line> under = DayHours.left(day, hours);
@@ -172,6 +174,57 @@ class DayHoursTest {
 
   private static String log(String modes) {
     return "[agenda]\nlog_mode = [" + modes + "]\n";
+  }
+
+  /** One without a time, or that is late, has no place among the hours: its part has it. */
+  @Test
+  void aReminderWithATimeIsInTheHoursAtItsTime() {
+    files.preferences(JournalDays.preferences(files, ""));
+    SessionState state = files.open().stateProperty().get();
+    SystemReminder call = SystemReminder.at("Call", TODAY.atTime(14, 0), "House");
+    SystemReminder done =
+        SystemReminder.at("Water", TODAY.atTime(9, 0), "House").withDone(Optional.of(TODAY));
+    List<SystemReminder> reminders =
+        List.of(
+            done,
+            call,
+            SystemReminder.onDay("Seeds", TODAY, "House"),
+            SystemReminder.at("Book", TODAY.minusDays(1).atTime(8, 0), "House"));
+    JournalDay day =
+        CompletableFuture.supplyAsync(() ->
+                JournalDay.of(
+                    new JournalDay.Request(
+                        TODAY,
+                        Filter.NONE,
+                        state,
+                        LocalDateTime.parse(JournalDays.NOW),
+                        List::of,
+                        List.of(),
+                        reminders),
+                    messages))
+            .join();
+    TimeGridModel without =
+        CompletableFuture.supplyAsync(
+                () -> DayHours.model(day, state, List.of(), List.of(), messages))
+            .join();
+    TimeGridModel hours =
+        CompletableFuture.supplyAsync(
+                () -> DayHours.model(day, state, List.of(), reminders, messages))
+            .join();
+    assertEquals(
+        List.of(done, call),
+        hours.days().getFirst().timed().stream()
+            .flatMap(shown -> shown.key().reminder().stream())
+            .toList());
+    assertEquals(without.days().getFirst().allDay(), hours.days().getFirst().allDay());
+    assertEquals(without.reasons(), hours.reasons());
+    assertEquals(DayHours.left(day, without), DayHours.left(day, hours));
+    assertEquals(
+        List.of(TODAY.atTime(9, 0), TODAY.atTime(14, 0)),
+        hours.days().getFirst().timed().stream()
+            .filter(shown -> shown.key().reminder().isPresent())
+            .map(shown -> shown.start())
+            .toList());
   }
 
   @Test

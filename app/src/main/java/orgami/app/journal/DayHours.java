@@ -1,5 +1,6 @@
 package orgami.app.journal;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -21,6 +22,7 @@ import orgami.app.calendar.ComingEntries;
 import orgami.app.calendar.EntryColors;
 import orgami.app.calendar.GridCursor;
 import orgami.app.calendar.SystemEventItems;
+import orgami.app.calendar.SystemReminderItems;
 import orgami.app.calendar.TimeGridModel;
 import orgami.app.calendar.TimeGridRequest;
 import orgami.app.calendar.TimeGridView;
@@ -29,17 +31,22 @@ import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.journal.JournalDay.EventLine;
 import orgami.app.journal.JournalDay.Group;
 import orgami.app.journal.JournalDay.Line;
+import orgami.app.journal.JournalDay.ReminderLine;
 import orgami.app.model.AgendaList;
+import orgami.app.model.DayReminders;
 import orgami.app.model.EntryMatches;
+import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.app.write.TimeBlock;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.CalendarEntries;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.view.AgendaItem;
 import orgami.store.Log;
@@ -63,6 +70,9 @@ public final class DayHours extends StackPane {
    */
   private static final double SHARE = 0.62;
 
+  /** The day has chosen those it shows: here they are all drawn, and no other is looked for. */
+  private static final DayReminders.Rule TIMED = new DayReminders.Rule(true, 0);
+
   /** What the grid asks of the page. */
   interface Owner {
     /** The line that is selected, if it stands in the hours. */
@@ -78,10 +88,16 @@ public final class DayHours extends StackPane {
     void showMenu(EntryInfo entry, Node place);
 
     void showEvent(SystemEvent event, Node place);
+
+    void showReminder(SystemReminder reminder, Node place);
   }
 
   /** What the grid is made of. */
-  private record Asked(JournalDay day, SessionState state, List<SystemEvent> events) {
+  private record Asked(
+      JournalDay day,
+      SessionState state,
+      List<SystemEvent> events,
+      List<SystemReminder> reminders) {
     @Override
     public String toString() {
       return "Asked[" + day.day() + "]";
@@ -204,10 +220,16 @@ public final class DayHours extends StackPane {
    * then shows them. Without hours, or if they are there already, it goes on at once.
    *
    * @param events those of the calendar of the system on the day
+   * @param reminders those of the system that the day shows; only one with a time is in the hours
    * @param then what is done once they are made, or cannot be
    */
-  void prepare(JournalDay day, SessionState state, List<SystemEvent> events, Runnable then) {
-    Asked wanted = new Asked(day, state, events);
+  void prepare(
+      JournalDay day,
+      SessionState state,
+      List<SystemEvent> events,
+      List<SystemReminder> reminders,
+      Runnable then) {
+    Asked wanted = new Asked(day, state, events, reminders);
     if (!on.get() || made.filter(one -> one.asked().equals(wanted)).isPresent()) {
       failed = false;
       then.run();
@@ -259,7 +281,8 @@ public final class DayHours extends StackPane {
   }
 
   private Made make(Asked wanted, AgendaList before) {
-    TimeGridModel model = model(wanted.day(), wanted.state(), wanted.events(), messages);
+    TimeGridModel model =
+        model(wanted.day(), wanted.state(), wanted.events(), wanted.reminders(), messages);
     return new Made(
         wanted,
         model,
@@ -269,15 +292,43 @@ public final class DayHours extends StackPane {
 
   /** Makes the hours of a day with the entries that its part Schedule has. */
   static TimeGridModel model(
-      JournalDay day, SessionState state, List<SystemEvent> events, Messages messages) {
+      JournalDay day,
+      SessionState state,
+      List<SystemEvent> events,
+      List<SystemReminder> reminders,
+      Messages messages) {
     List<AgendaItem> listed =
         lines(day).stream().flatMap(line -> line.line().item().stream()).toList();
     TimeGridModel all =
         TimeGridRequest.of(day.day(), 1, Filter.NONE, state)
             .withClosed(true)
             .evaluate(messages, EntryColors.of(state.preferences()));
-    return new SystemEventItems(events, messages, state.preferences().calendar().entries())
-        .in(all.only(reason -> listed.stream().anyMatch(item -> isSame(item, reason))));
+    CalendarEntries look = state.preferences().calendar().entries();
+    TimeGridModel withEvents =
+        new SystemEventItems(events, messages, look)
+            .in(all.only(reason -> listed.stream().anyMatch(item -> isSame(item, reason))));
+    return new SystemReminderItems(
+            timed(reminders, day.day()), day.day(), day.day(), state.today(), TIMED, messages, look)
+        .in(withEvents);
+  }
+
+  /** The others have no place among hours: they stay in their part, which has all of them. */
+  private static EventSource timed(List<SystemReminder> reminders, LocalDate day) {
+    List<SystemReminder> timed =
+        reminders.stream()
+            .filter(reminder -> reminder.isOn(day) && reminder.time().isPresent())
+            .toList();
+    return new EventSource() {
+      @Override
+      public List<SystemEvent> between(LocalDate first, LocalDate last) {
+        return List.of();
+      }
+
+      @Override
+      public List<SystemReminder> reminders(LocalDate first, LocalDate last) {
+        return timed;
+      }
+    };
   }
 
   /**
@@ -295,6 +346,8 @@ public final class DayHours extends StackPane {
                   entry.line().item().stream()
                       .noneMatch(item -> drawn.stream().anyMatch(one -> isSame(item, one)));
               case EventLine event -> !events.contains(event.row().event());
+              // They are in a part of their own.
+              case ReminderLine _ -> true;
             })
         .toList();
   }
@@ -394,6 +447,8 @@ public final class DayHours extends StackPane {
       case RowIntent.Open(EntryRow row) -> owner.open(row.entry());
       case RowIntent.ShowMenu(EntryRow row) -> owner.showMenu(row.entry(), selectedNode());
       case RowIntent.ShowEvent(SystemEvent event) -> owner.showEvent(event, selectedNode());
+      case RowIntent.ShowReminder(SystemReminder reminder) ->
+          owner.showReminder(reminder, selectedNode());
       default -> {}
     }
   }

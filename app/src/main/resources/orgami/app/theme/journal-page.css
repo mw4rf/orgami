@@ -635,6 +635,17 @@
     -fx-fill: -og-text;
 }
 
+/* As high as the first line of the title, so that the circle stands in its middle. */
+.day-reminder-mark {
+    -fx-min-height: 1.4em;
+    -fx-max-height: 1.4em;
+}
+
+.day-reminder-under {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 6px;
+}
+
 /* ---- Links to here ------------------------------------------------------------------------- */
 
 .page-links {

@@ -14,6 +14,7 @@ import orgami.app.controls.AgendaListView;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
 import orgami.app.model.BlockReport;
+import orgami.app.model.DayReminders;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.EventRows;
 import orgami.app.model.EventSource;
@@ -26,10 +27,12 @@ import orgami.app.platform.SystemEvent;
 import orgami.app.session.SessionState;
 import orgami.app.work.Background;
 import orgami.engine.index.FileOutline;
+import orgami.engine.preferences.CalendarPreferences;
 import orgami.engine.preferences.ListPreferences;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.preferences.ViewPreferences;
 import orgami.engine.query.DateTest;
+import orgami.engine.query.Days;
 import orgami.engine.view.AgendaSource;
 import orgami.engine.view.ViewEvaluator;
 import orgami.engine.view.ViewPeriod;
@@ -151,12 +154,14 @@ public final class ListPage {
     onChooseDays = value;
   }
 
-  /** Sets where the events of the calendar of the system come from. */
+  /** Sets where the events and the reminders of the system come from. */
   public void setEvents(EventSource value) {
     events = value;
   }
 
-  /** The events have changed: shows them if the view has the agenda of some days. */
+  /**
+   * The events or the reminders have changed: shows them if the view has the agenda of some days.
+   */
   public void showEvents() {
     if (request != null && EventRows.concerns(request.view())) {
       load();
@@ -254,12 +259,19 @@ public final class ListPage {
     AgendaList before = list.listProperty().get();
     EventRows eventRows =
         new EventRows(view, wanted.preferences().agenda(), wanted.day(), messages, wanted.today());
+    CalendarPreferences calendar = wanted.preferences().calendar();
+    Optional<Days> days = eventRows.days().filter(_ -> calendar.eventsInLists());
     List<SystemEvent> shownEvents =
-        eventRows
-            .days()
-            .filter(_ -> wanted.preferences().calendar().eventsInLists())
-            .map(days -> events.between(days.first(), days.last()))
-            .orElse(List.of());
+        days.map(some -> events.between(some.first(), some.last())).orElse(List.of());
+    DayReminders.Known shownReminders =
+        days.map(some ->
+                DayReminders.Known.of(
+                    events,
+                    some.first(),
+                    some.last(),
+                    wanted.today(),
+                    DayReminders.Rule.of(calendar.reminders())))
+            .orElse(DayReminders.Known.NONE);
     list.statusProperty().set(AgendaListView.Status.LOADING);
     slot.submit(
         () -> {
@@ -272,7 +284,7 @@ public final class ListPage {
           AgendaList entries =
               new ViewRows(wanted.preferences(), messages, wanted.today()).of(result);
           return new Shown(
-              eventRows.in(entries, shownEvents),
+              eventRows.in(entries, shownEvents, shownReminders),
               EntryMatches.between(before, wanted.files()),
               BlockReport.of(result, wanted.preferences(), messages));
         },

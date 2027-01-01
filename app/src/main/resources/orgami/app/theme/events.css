@@ -85,8 +85,83 @@
     -fx-font-size: 0.923em;
 }
 
+/* How many calendars more: pale by its opacity, as the secondary colour cannot be read there. On a
+   reminder both are of that colour, and paler they could not be read. */
+.event-calendar.more-calendars {
+    -fx-opacity: 0.72;
+}
+
+/* A reminder as a line of a list. The insets are those of the class ReminderLine. */
+.system-reminder-surface {
+    -fx-background-color: -og-tint;
+    -fx-background-radius: 12px;
+    -fx-opacity: 0.11;
+}
+
+.system-reminder-line:hover > .system-reminder-surface {
+    -fx-opacity: 0.2;
+}
+
+.system-reminder-time, .system-reminder-title {
+    -fx-text-fill: -og-text;
+}
+
+.system-reminder-time, .system-reminder-lateness, .system-reminder-calendar {
+    -fx-font-size: 0.923em;
+}
+
+.system-reminder-calendar {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.system-reminder-lateness {
+    -fx-text-fill: -og-late;
+}
+
+.system-reminder-line:done > .system-reminder-title > .text,
+.system-reminder-line:done .day-event-title {
+    -fx-strikethrough: true;
+}
+
+.system-reminder-line:done > .system-reminder-title, .system-reminder-line:done .system-reminder-time {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.system-reminder-line:done .day-event-title {
+    -fx-fill: -og-text-secondary;
+}
+
 .event-detail {
     -fx-text-fill: -og-text;
+}
+
+/* One of several calendars that have the same item. */
+.calendar-of-item {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.calendar-dot {
+    -fx-min-width: 10px;
+    -fx-min-height: 10px;
+    -fx-max-width: 10px;
+    -fx-max-height: 10px;
+    -fx-background-color: -og-tint;
+    -fx-background-radius: 5px;
+}
+
+.event-popover .hyperlink {
+    -fx-text-fill: -og-accent-text;
+    -fx-padding: 2px 0;
+    -fx-border-width: 0;
+}
+
+.event-popover .hyperlink:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-style: solid;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 4px;
 }
 
 .event-popover .button {

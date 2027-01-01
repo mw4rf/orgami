@@ -18,9 +18,12 @@ import orgami.app.model.ListItem;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.model.ListItem.Notice;
+import orgami.app.model.ListItem.ReminderRow;
+import orgami.app.model.ReminderRows;
 import orgami.app.model.SignWords;
 import orgami.app.model.ViewRows;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.session.SessionState;
 import orgami.app.views.DayView;
 import orgami.app.views.ListPage;
@@ -45,7 +48,8 @@ import orgami.orgcore.timestamp.ClockTime;
 
 /**
  * A day of the Journal as it is shown: the {@link DayJournal} of the engine in words, with the
- * events of the calendar of the system in Schedule. Immutable.
+ * events of the calendar of the system in Schedule and the reminders of the system in their part.
+ * Immutable.
  *
  * @param journal what it is made from
  * @param groups the parts that have a line, in their order
@@ -62,7 +66,7 @@ public record JournalDay(DayJournal journal, List<Group> groups, List<String> pr
       lines = List.copyOf(lines);
     }
 
-    /** The entries, without the events. */
+    /** The entries, without what is of other calendars. */
     public List<EntryLine> entries() {
       return lines.stream().filter(EntryLine.class::isInstance).map(EntryLine.class::cast).toList();
     }
@@ -147,12 +151,16 @@ public record JournalDay(DayJournal journal, List<Group> groups, List<String> pr
   /** An event of the calendar of the system, to be read only. */
   public record EventLine(EventRow row, OptionalInt start) implements Line {}
 
+  /** A reminder of the system, to be read only. One that is late has no time on this day. */
+  public record ReminderLine(ReminderRow row, OptionalInt start) implements Line {}
+
   /**
    * What a day is made from.
    *
    * @param now the time of the clocks that run
    * @param earlier gives the tasks of the notes of earlier days; asked in the background
    * @param events those of the day, left out if the preferences want none in lists
+   * @param reminders those of the system that the day shows, in their order; likewise
    */
   public record Request(
       LocalDate day,
@@ -160,7 +168,24 @@ public record JournalDay(DayJournal journal, List<Group> groups, List<String> pr
       SessionState state,
       LocalDateTime now,
       Supplier<List<EarlierTask>> earlier,
-      List<SystemEvent> events) {
+      List<SystemEvent> events,
+      List<SystemReminder> reminders) {
+    public Request {
+      events = List.copyOf(events);
+      reminders = List.copyOf(reminders);
+    }
+
+    /** Makes one of a day without reminders of the system. */
+    public Request(
+        LocalDate day,
+        Filter filter,
+        SessionState state,
+        LocalDateTime now,
+        Supplier<List<EarlierTask>> earlier,
+        List<SystemEvent> events) {
+      this(day, filter, state, now, earlier, events, List.of());
+    }
+
     @Override
     public String toString() {
       return "Request[" + day + "]";
@@ -205,6 +230,35 @@ public record JournalDay(DayJournal journal, List<Group> groups, List<String> pr
     return groups.stream().filter(group -> group.part().equals(wanted)).findFirst();
   }
 
+  /**
+   * Returns the parts with one of them in its place even if it has no line, provided that the
+   * preferences list it.
+   */
+  List<Group> groupsWith(Part wanted, Messages messages) {
+    return order(journal).stream()
+        .flatMap(part ->
+            part(part)
+                .or(() ->
+                    part.equals(wanted)
+                        ? Optional.of(new Group(part, name(part, messages), List.of()))
+                        : Optional.empty())
+                .stream())
+        .toList();
+  }
+
+  /**
+   * Returns every part in its place. The reminders of the system come after To do if the
+   * preferences do not say where they are, or last if To do is not there either.
+   */
+  private static List<Part> order(DayJournal journal) {
+    List<Part> all = new ArrayList<>(journal.listed());
+    if (!all.contains(NamedPart.SYSTEM_REMINDERS)) {
+      int toDo = all.indexOf(NamedPart.TO_DO);
+      all.add(toDo < 0 ? all.size() : toDo + 1, NamedPart.SYSTEM_REMINDERS);
+    }
+    return all;
+  }
+
   static int minute(LocalTime time) {
     return time.getHour() * 60 + time.getMinute();
   }
@@ -246,13 +300,15 @@ public record JournalDay(DayJournal journal, List<Group> groups, List<String> pr
     JournalDay make(DayJournal journal) {
       List<Group> groups = new ArrayList<>();
       List<EventLine> events = events();
-      for (DayPart part : journal.partsWith(NamedPart.SCHEDULE)) {
-        List<Line> lines = lines(part);
-        if (part.part() == NamedPart.SCHEDULE) {
+      for (Part part : order(journal)) {
+        List<Line> lines = journal.part(part).map(this::lines).orElseGet(ArrayList::new);
+        if (part == NamedPart.SCHEDULE) {
           insert(events, lines);
+        } else if (part == NamedPart.SYSTEM_REMINDERS) {
+          lines.addAll(reminders());
         }
         if (!lines.isEmpty()) {
-          groups.add(new Group(part.part(), name(part.part(), messages), lines));
+          groups.add(new Group(part, name(part, messages), lines));
         }
       }
       return new JournalDay(journal, groups, journal.problems().stream().map(this::words).toList());
@@ -331,7 +387,7 @@ public record JournalDay(DayJournal journal, List<Group> groups, List<String> pr
       return dates.time(new ClockTime(minute / 60, minute % 60), Optional.empty());
     }
 
-    // --- Events ----------------------------------------------------------------
+    // --- What is of other calendars ---------------------------------------------
 
     private List<EventLine> events() {
       if (!preferences.calendar().eventsInLists() || request.events().isEmpty()) {
@@ -351,6 +407,23 @@ public record JournalDay(DayJournal journal, List<Group> groups, List<String> pr
       return event.allDay() || event.firstDay().isBefore(request.day())
           ? OptionalInt.empty()
           : OptionalInt.of(minute(event.start().toLocalTime()));
+    }
+
+    private List<ReminderLine> reminders() {
+      if (!preferences.calendar().eventsInLists()) {
+        return List.of();
+      }
+      ReminderRows made = new ReminderRows(messages, state.today());
+      return request.reminders().stream()
+          .map(reminder ->
+              new ReminderLine(
+                  made.on(reminder, request.day()),
+                  reminder
+                      .time()
+                      .filter(_ -> reminder.isOn(request.day()))
+                      .map(time -> OptionalInt.of(minute(time)))
+                      .orElse(OptionalInt.empty())))
+          .toList();
     }
 
     /** Puts the events without a time first, and each other one before what starts with it. */

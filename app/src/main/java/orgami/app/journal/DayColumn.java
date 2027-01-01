@@ -40,6 +40,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import orgami.app.controls.CalendarLabels;
+import orgami.app.controls.ReminderMark;
 import orgami.app.controls.RowDrag;
 import orgami.app.controls.ShorterLabel;
 import orgami.app.i18n.Messages;
@@ -47,12 +49,13 @@ import orgami.app.journal.JournalDay.EntryLine;
 import orgami.app.journal.JournalDay.EventLine;
 import orgami.app.journal.JournalDay.Group;
 import orgami.app.journal.JournalDay.Line;
+import orgami.app.journal.JournalDay.ReminderLine;
 import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
+import orgami.app.model.ListItem.ReminderRow;
 import orgami.app.model.SignWords;
-import orgami.engine.journal.DayPart;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.engine.preferences.Preferences;
@@ -101,6 +104,8 @@ final class DayColumn extends VBox {
     void menu(EntryLine line, Node place);
 
     void show(EventRow event, Node place);
+
+    void show(ReminderRow reminder, Node place);
   }
 
   private final Messages messages;
@@ -333,6 +338,8 @@ final class DayColumn extends VBox {
             inPart.add(node);
           }
           case EventLine event -> inPart.add(new EventNode(event, messages, requests::show));
+          case ReminderLine reminder ->
+              inPart.add(new ReminderNode(reminder, messages, requests::show));
         }
         if (!hours.has(line)) {
           under.add(inPart.getLast());
@@ -374,17 +381,7 @@ final class DayColumn extends VBox {
     if (!hours.isShown()) {
       return value.groups();
     }
-    return value.journal().partsWith(NamedPart.SCHEDULE).stream()
-        .map(DayPart::part)
-        .flatMap(part ->
-            value
-                .part(part)
-                .or(() ->
-                    isHours(part)
-                        ? Optional.of(new Group(part, JournalDay.name(part, messages), List.of()))
-                        : Optional.empty())
-                .stream())
-        .toList();
+    return value.groupsWith(NamedPart.SCHEDULE, messages);
   }
 
   /** Whether a part has hours above its lines. */
@@ -1067,27 +1064,18 @@ final class DayColumn extends VBox {
     return flow;
   }
 
-  /** An event of the calendar of the system, on the surface that such events have everywhere. */
-  static final class EventNode extends StackPane {
+  /** What is of another calendar: it is read, and a click shows what there is to know of it. */
+  abstract static sealed class SystemNode extends StackPane {
     private final Runnable act;
 
-    EventNode(EventLine line, Messages messages, BiConsumer<EventRow, Node> show) {
-      EventRow row = line.row();
-      getStyleClass().addAll("event-line", "day-event");
-      row.tint().apply(this);
+    /**
+     * @param show is given this node
+     */
+    SystemNode(String role, String description, Consumer<Node> show) {
       setAccessibleRole(AccessibleRole.BUTTON);
-      setAccessibleRoleDescription(messages.text("calendar.item.event"));
-      setAccessibleText(row.description());
-      Region surface = new Region();
-      surface.getStyleClass().add("event-surface");
-      Label time = new Label(row.time());
-      time.getStyleClass().add("event-time");
-      time.setMinWidth(USE_PREF_SIZE);
-      HBox texts = new HBox(time, words(row.title(), "day-event-title"));
-      HBox.setHgrow(texts.getChildren().getLast(), Priority.ALWAYS);
-      texts.getStyleClass().add("day-event-texts");
-      getChildren().addAll(surface, texts);
-      act = () -> show.accept(row, this);
+      setAccessibleRoleDescription(role);
+      setAccessibleText(description);
+      act = () -> show.accept(this);
       setOnMouseClicked(event -> {
         if (event.getButton() == MouseButton.PRIMARY) {
           act.run();
@@ -1095,7 +1083,7 @@ final class DayColumn extends VBox {
       });
     }
 
-    /** Shows what there is to know of the event. */
+    /** Shows what there is to know of it. */
     void act() {
       act.run();
     }
@@ -1107,6 +1095,78 @@ final class DayColumn extends VBox {
       } else {
         super.executeAccessibleAction(action, parameters);
       }
+    }
+  }
+
+  /** An event of the calendar of the system, on the surface that such events have everywhere. */
+  static final class EventNode extends SystemNode {
+    EventNode(EventLine line, Messages messages, BiConsumer<EventRow, Node> show) {
+      super(
+          messages.text("calendar.item.event"),
+          line.row().description(),
+          place -> show.accept(line.row(), place));
+      EventRow row = line.row();
+      getStyleClass().addAll("event-line", "day-event");
+      row.tint().apply(this);
+      Region surface = new Region();
+      surface.getStyleClass().add("event-surface");
+      Label time = new Label(row.time());
+      time.getStyleClass().add("event-time");
+      time.setMinWidth(USE_PREF_SIZE);
+      HBox texts = new HBox(time, words(row.title(), "day-event-title"));
+      HBox.setHgrow(texts.getChildren().getLast(), Priority.ALWAYS);
+      texts.getStyleClass().add("day-event-texts");
+      getChildren().addAll(surface, texts);
+    }
+  }
+
+  /**
+   * A reminder of the system, with its circle, which is no box. Since when it is late and the name
+   * of its list are under its title, where the line of an entry says its place.
+   */
+  static final class ReminderNode extends SystemNode {
+    private static final PseudoClass DONE = PseudoClass.getPseudoClass("done");
+
+    ReminderNode(ReminderLine line, Messages messages, BiConsumer<ReminderRow, Node> show) {
+      super(
+          messages.text("calendar.item.reminder"),
+          line.row().description(),
+          place -> show.accept(line.row(), place));
+      ReminderRow row = line.row();
+      getStyleClass().addAll("system-reminder-line", "day-event", "day-reminder");
+      pseudoClassStateChanged(DONE, row.reminder().done());
+      row.tint().apply(this);
+      Region surface = new Region();
+      surface.getStyleClass().add("system-reminder-surface");
+      ReminderMark mark = new ReminderMark();
+      mark.show(row.reminder());
+      StackPane place = new StackPane(mark);
+      place.getStyleClass().add("day-reminder-mark");
+      place.setMinWidth(USE_PREF_SIZE);
+      HBox texts = new HBox(place);
+      if (!row.time().isEmpty()) {
+        Label time = new Label(row.time());
+        time.getStyleClass().add("system-reminder-time");
+        time.setMinWidth(USE_PREF_SIZE);
+        texts.getChildren().add(time);
+      }
+      HBox under = new HBox();
+      under.getStyleClass().add("day-reminder-under");
+      if (!row.lateness().isEmpty()) {
+        Label lateness = new Label(row.lateness());
+        lateness.getStyleClass().add("system-reminder-lateness");
+        lateness.setMinWidth(USE_PREF_SIZE);
+        under.getChildren().add(lateness);
+      }
+      CalendarLabels calendar = new CalendarLabels("system-reminder-calendar");
+      calendar.show(row.calendar(), row.calendars());
+      under.getChildren().addAll(calendar.name(), calendar.more());
+      VBox words = new VBox(words(row.title(), "day-event-title"), under);
+      words.setMinWidth(0);
+      HBox.setHgrow(words, Priority.ALWAYS);
+      texts.getChildren().add(words);
+      texts.getStyleClass().add("day-event-texts");
+      getChildren().addAll(surface, texts);
     }
   }
 }
