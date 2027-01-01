@@ -740,9 +740,19 @@ final class NoteActions {
     }
     // It may be there since, and have waited for the end of a composed text.
     follow(state);
+    if (disk instanceof Missing) {
+      tellDryRun();
+    }
     if (disk instanceof Missing && editor.isModified() && mayCreateByItself()) {
       tried = true;
       create(() -> {});
+    }
+  }
+
+  /** Nothing that is typed on a page is written while nothing is to be. */
+  private void tellDryRun() {
+    if (editor.isOnPage() && editor.isModified() && state.preferences().safety().dryRun()) {
+      setReason(messages.text("note-editor.page.dry-run"));
     }
   }
 
@@ -1105,11 +1115,22 @@ final class NoteActions {
       quiet.playFromStart();
     } else if (isBusy()) {
       afterwards.add(quiet::playFromStart);
-    } else if (disk instanceof Known && state.preferences().safety().dryRun()) {
-      setReason(messages.text("note-editor.page.dry-run"));
+    } else if (!(disk instanceof Changed || disk instanceof Gone)
+        && state.preferences().safety().dryRun()) {
+      tellDryRun();
     } else if (!editor.isRefused()) {
       leaveWindow();
     }
+  }
+
+  /**
+   * Has what is typed in its file before something else is written there. The text stays open.
+   *
+   * @param done runs once, at once if there is nothing to save; it gets whether the text is in the
+   *     file, and what is still to be told if it is not
+   */
+  void saveBefore(BiConsumer<Boolean, String> done) {
+    saveFor(done);
   }
 
   /** Saves for something of the editor that goes on afterwards. */
@@ -1422,7 +1443,9 @@ final class NoteActions {
   }
 
   private void goOn() {
-    if (!isOpen() || !editor.isModified()) {
+    if (editor.isWritingLink()) {
+      editor.afterLinks(this::goOn);
+    } else if (!isOpen() || !editor.isModified()) {
       Runnable then = next;
       next = null;
       if (!stays) {

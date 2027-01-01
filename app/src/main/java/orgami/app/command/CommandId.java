@@ -39,6 +39,7 @@ public enum CommandId {
   SEARCH_TASKS(""),
   SEARCH_NOTES(""),
   SEARCH_LINKS(""),
+  SEARCH_JOURNAL(""),
   PALETTE("Cmd-K"),
   RENAME_TAG(""),
   MERGE_TAG(""),
@@ -53,6 +54,7 @@ public enum CommandId {
   REMOVE_SCHEDULED(""),
   REMOVE_DEADLINE(""),
   MOVE_OVERDUE_TO_TODAY(""),
+  CARRY_OVER_OPEN_TASKS(""),
   ADD_NOTE(""),
   CAPTURE_HERE("Cmd-Shift-N"),
   CLOCK_IN(""),
@@ -87,6 +89,8 @@ public enum CommandId {
   FOLLOW_LINK("Cmd-Shift-O"),
   TOGGLE_IMAGES(""),
   LINK_TO_NOTE(""),
+  LINK_TO_DAY_NOTE(""),
+  EDIT_DAY_PROPERTIES(""),
   NEW_NOTE(""),
   OPEN_DAILY_NOTE(""),
   ADD_TO_DAILY_NOTE(""),
@@ -125,8 +129,19 @@ public enum CommandId {
   GO_TODAY("Cmd-T"),
   GO_TO_DATE(""),
   SHOW_SMALL_MONTH(""),
+  TOGGLE_JOURNAL_HOURS(""),
+  // The levels of the Journal
+  SHOW_JOURNAL_DAY(""),
+  SHOW_JOURNAL_WEEK(""),
+  SHOW_JOURNAL_MONTH(""),
+  SHOW_JOURNAL_YEAR(""),
+  SHOW_JOURNAL_ALL(""),
   GO_BACK("Cmd-Alt-Left", "F7"),
   GO_FORWARD("Cmd-Alt-Right", "F8"),
+  // Between the places that were shown. Cmd-[ and Cmd-] would take Control-[, which is Escape in
+  // the keys of Vim, where Control is Cmd
+  PLACE_BACK(""),
+  PLACE_FORWARD(""),
   BODY_PREVIEW("Cmd-Alt-B", "Cmd-Shift-B"),
   FOLD_ALL("Cmd-Alt-Up", "Shift-F7"),
   UNFOLD_ALL("Cmd-Alt-Down", "Shift-F8"),
@@ -226,6 +241,7 @@ public enum CommandId {
       case MARK_VERSION -> true;
       case SHOW_CHANGES -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
+      case LINK_TO_DAY_NOTE -> true;
       case LINK_TO_NOTE, NEW_NOTE, SHOW_DAY_NOTE, OPEN_DAILY_NOTE, ADD_TO_DAILY_NOTE -> true;
       default -> false;
     };
@@ -237,6 +253,7 @@ public enum CommandId {
       case TOGGLE_IMAGES, TOGGLE_CLOSED_ENTRIES, TOGGLE_ENTRIES_COLUMN, TOGGLE_SYSTEM_EVENTS ->
           true;
       case TOGGLE_TEXT_AGE -> true;
+      case TOGGLE_JOURNAL_HOURS -> true;
       case LAYOUT_JOURNAL, LAYOUT_PANES, LAYOUT_FOCUS, LAYOUT_PLANNER, LAYOUT_STRIP -> true;
       default -> false;
     };
@@ -271,6 +288,19 @@ public enum CommandId {
       case RESOLVE_CONFLICT -> true;
       // The first two write the file, the last one the text of today.
       case RESTORE_VERSION, RESTORE_ENTRY, TAKE_BACK_PASSAGE -> true;
+      // Of the Journal (M14): the first moves entries, the two others change the note of a day.
+      case CARRY_OVER_OPEN_TASKS, LINK_TO_DAY_NOTE, EDIT_DAY_PROPERTIES -> true;
+      // They show something else, or show it otherwise.
+      case SEARCH_JOURNAL,
+          TOGGLE_JOURNAL_HOURS,
+          SHOW_JOURNAL_DAY,
+          SHOW_JOURNAL_WEEK,
+          SHOW_JOURNAL_MONTH,
+          SHOW_JOURNAL_YEAR,
+          SHOW_JOURNAL_ALL,
+          PLACE_BACK,
+          PLACE_FORWARD ->
+          false;
       case MARK_DONE,
           MARK_DONE_STOP_REPEATING,
           SCHEDULE,

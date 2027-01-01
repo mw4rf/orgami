@@ -107,6 +107,37 @@ public final class DateWords {
     return messages.text("date.short-year", day.getDayOfMonth(), shortMonth(day), year(day));
   }
 
+  /**
+   * Returns the days from one to another as a part of a sentence, such as {@code 30 November to 6
+   * December 2026}, then a shorter form. What both have in common is said once.
+   */
+  public List<String> ranges(LocalDate first, LocalDate last) {
+    if (asked.format() != DatePreferences.Format.TEXT) {
+      return List.of(
+          messages.text("date.from-to", dayMonthAndYear(first), dayMonthAndYear(last)),
+          messages.text("calendar.window.days", dayAndMonth(first), dayAndMonth(last)));
+    }
+    return Stream.of("month.", "month.short.")
+        .map(months -> {
+          String month = messages.text(months + first.getMonthValue());
+          String start =
+              first.getYear() != last.getYear()
+                  ? messages.text("date.short-year", number(first), month, year(first))
+                  : first.getMonth() != last.getMonth()
+                      ? messages.text("date.short", number(first), month)
+                      : number(first);
+          return messages.text(
+              "date.from-to",
+              start,
+              messages.text(
+                  "date.short-year",
+                  number(last),
+                  messages.text(months + last.getMonthValue()),
+                  year(last)));
+        })
+        .toList();
+  }
+
   /** Names the note of a day: with the month in full, and the year if it is not the present one. */
   public String journal(LocalDate day) {
     if (asked.format() != DatePreferences.Format.TEXT) {
@@ -130,6 +161,35 @@ public final class DateWords {
   /** Returns shorter forms of the title of a day, the longest first. All of them have its date. */
   public List<String> shorterTitles(LocalDate day) {
     return forms(day, full(day), dayMonthAndYear(day));
+  }
+
+  /**
+   * Returns the title of a day and its shorter forms, the longest first, for days that are read one
+   * under another. Each of them loses the same at each step: the year if it is known without it,
+   * then the length of the name of the day, that of the month, then the day of the week. {@code
+   * Today} is never lost.
+   */
+  public List<String> headings(LocalDate day) {
+    boolean near = asked.relative() && Math.abs(ChronoUnit.DAYS.between(today, day)) <= 1;
+    boolean known = near || day.getYear() == today.getYear();
+    String date = known ? dayAndMonth(day) : dayMonthAndYear(day);
+    String weekday = messages.text("day." + day.getDayOfWeek().getValue());
+    String shorter = messages.text("calendar.day." + day.getDayOfWeek().getValue());
+    String month =
+        asked.format() == DatePreferences.Format.TEXT
+            ? messages.text(
+                "date.short", number(day), messages.text("month." + day.getMonthValue()))
+            : date;
+    String longer = known ? month : date;
+    return Stream.of(
+            full(day),
+            known ? messages.text("calendar.day.heading", weekday, month) : full(day),
+            messages.text("calendar.day.heading", shorter, longer),
+            messages.text("calendar.day.heading", shorter, date),
+            date)
+        .map(form -> near ? messages.text("date.title", relative(day), form) : capital(form))
+        .distinct()
+        .toList();
   }
 
   private List<String> forms(LocalDate day, String full, String date) {
@@ -227,6 +287,13 @@ public final class DateWords {
     LocalDate first = month.atDay(1);
     String name = shortMonth(first);
     return List.of(capital(messages.text("date.month", name, year(first))), capital(name));
+  }
+
+  /** Returns the shortest form of a month that has its year, in two figures. */
+  public String shortestMonthWithYear(YearMonth month) {
+    LocalDate first = month.atDay(1);
+    return capital(
+        messages.text("date.month.shortest", shortMonth(first), twoDigits(first.getYear() % 100)));
   }
 
   /** Returns the name of a day of the week alone, as a title. */

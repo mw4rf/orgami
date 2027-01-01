@@ -1327,6 +1327,15 @@ inactive_timestamps = false         # org-agenda-include-inactive-timestamps
   added entry.
 - `properties` names typed properties; a name that §6 does not declare is an error. The
   value of a day is in the drawer of its file, or of its heading in a date tree.
+  As built (M14-T16): a property is shown with the `label` of its `[[property]]`;
+  `read_only` and the type uuid are shown without an editor.
+- `ui.journal.stream_order` also orders the notes found under the search kind Journal
+  (M14-T20).
+- `./og apply … carry-over` is an explicit command and does not read `carry_over`; it
+  creates no folder (M14-T20).
+- As built (M14-T15): `carry_over = "off"` removes the part and disables the command.
+  A missing folder of today's note under a notes root that exists is created with the
+  note; without the root, neither the part nor the command is offered.
 - New placeholders of `notes.daily.template`, `notes.daily.entry` and the templates of
   the periods: `{EEEE}` (the name of the weekday), `{MMMM}` (the name of the month),
   `{d}` (the day without a zero) and `{ww}` with `{xxxx}` (the ISO week). The names are
@@ -1351,6 +1360,8 @@ inactive_timestamps = false         # org-agenda-include-inactive-timestamps
 
 As built (M14-T01):
 
+- A keyword of the file typed first in an entry, with text after it, is the keyword of
+  the entry and takes the place of that of the pattern `notes.daily.entry` (M14-T10).
 - `notes.daily.entry` does not take `{id}`. The names of `{EEEE}` and `{MMMM}` are written
   as within a sentence (in French without a capital).
 - In `done` and `linked` an unknown or repeated word is a warning and is left out, as in

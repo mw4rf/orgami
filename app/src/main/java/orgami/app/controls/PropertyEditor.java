@@ -1,5 +1,6 @@
 package orgami.app.controls;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -32,6 +33,9 @@ public final class PropertyEditor extends HBox {
   private boolean isNew;
   private Optional<String> prompt = Optional.empty();
 
+  /** What an empty value does in place of being looked at; null if it is one like the others. */
+  private Runnable onEmptied;
+
   /**
    * @param commit receives the text that the file is to have
    */
@@ -56,8 +60,8 @@ public final class PropertyEditor extends HBox {
           new DraftField(
               messages,
               property.label(),
-              text -> this.input.problem(this.property, text),
-              text -> commit.accept(this.input.read(this.property, text).orElseThrow()));
+              text -> isEmptied(text) ? Optional.empty() : this.input.problem(this.property, text),
+              this::commitTyped);
       field.field().setPromptText(input.example(property));
       HBox.setHgrow(field, Priority.ALWAYS);
       getChildren().add(field);
@@ -69,6 +73,18 @@ public final class PropertyEditor extends HBox {
     }
   }
 
+  private boolean isEmptied(String text) {
+    return onEmptied != null && text.isBlank();
+  }
+
+  private void commitTyped(String text) {
+    if (isEmptied(text)) {
+      onEmptied.run();
+    } else {
+      commit.accept(input.read(property, text).orElseThrow());
+    }
+  }
+
   private static boolean isClosed(Property property) {
     return property.definition().type() == TypedProperty.Type.ENUM && !property.definition().open();
   }
@@ -76,6 +92,14 @@ public final class PropertyEditor extends HBox {
   /** Sets what is said in the place of a value, from the next time that it is shown. */
   public void setPrompt(Optional<String> text) {
     prompt = text;
+  }
+
+  /**
+   * Sets what is done when the value is emptied. A list of values then has a line for that, from
+   * the next time that the value is shown.
+   */
+  public void setOnEmptied(Runnable action) {
+    onEmptied = action;
   }
 
   /** Whether this editor is the one that another state of the property needs. */
@@ -100,11 +124,15 @@ public final class PropertyEditor extends HBox {
       field.show(now.value(), enabled);
       field.field().setPromptText(prompt.orElseGet(() -> input.example(now)));
     }
-    List<Choice> choices =
-        now.definition().values().stream()
-            .map(value ->
-                new Choice(value, !isNew && value.equals(now.value()), () -> choose(value)))
-            .toList();
+    List<Choice> choices = new ArrayList<>();
+    if (field == null && onEmptied != null) {
+      choices.add(new Choice(messages.text("inspector.none"), isNew, onEmptied));
+    }
+    now.definition()
+        .values()
+        .forEach(value ->
+            choices.add(
+                new Choice(value, !isNew && value.equals(now.value()), () -> choose(value))));
     choice.show(
         field != null
             ? ""
@@ -119,6 +147,28 @@ public final class PropertyEditor extends HBox {
   private void choose(String value) {
     choice.pseudoClassStateChanged(WAITING, true);
     commit.accept(value);
+  }
+
+  /** Whether the value is typed in a field, and not only chosen. */
+  public boolean isField() {
+    return field != null;
+  }
+
+  /** Whether something is typed that is not committed. */
+  public boolean isDraft() {
+    return field != null && field.isDraft();
+  }
+
+  /**
+   * Opens the list where a value can only be chosen; does nothing for a field.
+   *
+   * @param closed is run once the list is closed, whether a value was chosen or not
+   */
+  public void openChoices(Runnable closed) {
+    if (field == null) {
+      choice.setOnHidden(_ -> closed.run());
+      choice.show();
+    }
   }
 
   /** Commits what is typed, if it can be. */

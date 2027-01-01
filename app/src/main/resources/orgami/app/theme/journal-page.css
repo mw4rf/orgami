@@ -51,6 +51,15 @@
     -fx-background-color: -og-accent;
 }
 
+/* A line of the day would be dropped there. */
+.week-day:target {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0 2px 0 2px;
+    -fx-border-radius: 6px;
+    -fx-padding: 3px 2px 4px 2px;
+}
+
 .week-day:selected > .week-day-name {
     -fx-text-fill: -og-text-on-accent;
     -fx-font-weight: bold;
@@ -190,7 +199,7 @@
     -fx-fill: -og-text-secondary;
 }
 
-.journal-row:done .journal-row-title, .band-line:done .journal-row-title {
+.journal-row:done .journal-row-title {
     -fx-strikethrough: true;
     -fx-fill: -og-text-secondary;
 }
@@ -206,24 +215,6 @@
 .journal-row:under-way .journal-row-title {
     -fx-font-weight: bold;
     -fx-fill: -og-accent-text;
-}
-
-.journal-row-deadline {
-    -og-icon: -og-text-secondary;
-    -fx-font-style: italic;
-    -fx-font-size: 0.933em;
-    -fx-text-fill: -og-text-secondary;
-    -fx-graphic-text-gap: 3px;
-}
-
-.journal-row-deadline:soon {
-    -og-icon: -og-soon;
-    -fx-text-fill: -og-soon;
-}
-
-.journal-row-deadline:overdue {
-    -og-icon: -og-overdue;
-    -fx-text-fill: -og-overdue;
 }
 
 /* Why a line is there, at its end. */
@@ -344,6 +335,75 @@
     -fx-border-style: segments(5px, 4px);
 }
 
+/* ---- The line that is open ----------------------------------------------------------------- */
+
+.open-line {
+    -fx-spacing: 8px;
+    -fx-padding: 8px 0 4px 0;
+    -fx-cursor: default;
+}
+
+.open-line-text {
+    -fx-text-fill: -og-text;
+    -fx-line-spacing: 0.15em;
+}
+
+.open-line .part-title {
+    -fx-font-size: 1em;
+    -fx-padding: 0 4px 2px 0;
+}
+
+.open-line .part-list-rows {
+    -fx-padding: 2px 2px 2px 0;
+}
+
+/* On the colour of the selected line, the accent alone is too close to it. */
+.open-line .task-box:selected > .box {
+    -fx-background-color: -og-text-secondary, -og-accent;
+    -fx-background-insets: 0, 1.2px;
+}
+
+.open-line .task-box:selected:focus-visible > .box {
+    -fx-background-color: -og-focus, -og-surface, -og-text-secondary, -og-accent;
+    -fx-background-insets: -3px, -1px, 0, 1.2px;
+}
+
+.open-line-actions {
+    -fx-hgap: 6px;
+    -fx-vgap: 6px;
+}
+
+.line-action {
+    -fx-background-color: -og-text-secondary, -og-surface;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+    -fx-text-fill: -og-accent-text;
+    -fx-font-size: 0.933em;
+    -fx-padding: 3px 9px 4px 9px;
+    -fx-cursor: hand;
+}
+
+/* Beside the name of a part, which stays on one line in the narrowest column. */
+.day-part-action .line-action {
+    -fx-font-size: 0.867em;
+    -fx-padding: 3px 5px 4px 5px;
+}
+
+.line-action:hover, .line-action:showing {
+    -fx-background-color: -og-text-secondary, -og-hover;
+}
+
+.line-action:armed {
+    -fx-background-color: -og-text-secondary, -og-control-pressed;
+}
+
+.line-action:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
+}
+
 /* ---- A part of the day ------------------------------------------------------------------- */
 
 .day-part-head {
@@ -405,10 +465,153 @@
     -fx-alignment: center-left;
 }
 
+.journal-head-lines {
+    -fx-padding: 14px 28px 0 28px;
+    -fx-spacing: 4px;
+}
+
+.journal-head-first {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+}
+
+.journal-periods {
+    -fx-hgap: 7px;
+    -fx-vgap: 2px;
+    -fx-row-valignment: center;
+}
+
+.journal-period, .journal-period-between {
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0;
+    -fx-border-width: 0;
+}
+
+.journal-period {
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: false;
+}
+
+.journal-period:hover {
+    -fx-underline: true;
+}
+
+.journal-period:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-style: solid;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 4px;
+}
+
+.journal-note-menu > .arrow-button, .journal-note-menu > .arrow-button > .arrow {
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+}
+
+.journal-note-menu:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
+}
+
+.journal-note-menu > .label {
+    -fx-padding: 0;
+}
+
 .journal-dates {
     -fx-font-style: italic;
     -fx-text-fill: -og-text-secondary;
-    -fx-padding: 10px 28px 0 28px;
+}
+
+/* The properties of the day: words until one is changed. */
+.journal-properties {
+    -fx-hgap: 12px;
+    -fx-vgap: 0;
+    -fx-row-valignment: baseline;
+}
+
+.journal-property {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 4px;
+}
+
+.journal-property-place {
+    -fx-alignment: baseline-left;
+}
+
+.journal-property-name {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.journal-property-value {
+    -fx-alignment: baseline-left;
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5px;
+    -fx-text-fill: -og-text;
+    -fx-padding: 2px 5px 2px 4px;
+}
+
+.journal-property-value:missing {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.journal-property-value:invalid {
+    -fx-text-fill: -og-notice;
+}
+
+.journal-property-value:waiting {
+    -fx-opacity: 0.6;
+}
+
+.button.journal-property-value:hover {
+    -fx-background-color: -og-hover;
+}
+
+.button.journal-property-value:disabled {
+    -fx-opacity: 1;
+}
+
+.button.journal-property-value:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -1px;
+    -fx-border-radius: 6px;
+}
+
+.journal-property-place > .property-editor {
+    -fx-alignment: baseline-left;
+    -fx-pref-width: 11em;
+    -fx-padding: 2px;
+}
+
+.journal-property-place > .property-editor:long {
+    -fx-pref-width: 24em;
+}
+
+/* The row is a line of the note until it has the keyboard. */
+.journal-add-row {
+    -fx-padding: 6px 20px 14px 20px;
+}
+
+.journal-add {
+    -fx-background-color: -og-text-secondary, -og-surface;
+    -fx-background-insets: 0 8px 0 8px, 0 8px 1px 8px;
+    -fx-background-radius: 0;
+    -fx-prompt-text-fill: -og-text-secondary;
+    /* The field draws its text a pixel further, beside its caret. */
+    -fx-padding: 6px 8px 6px 7px;
+}
+
+.journal-add:focused {
+    -fx-background-color: -og-focus, -og-control;
+    -fx-background-insets: -1px, 1px;
+    -fx-background-radius: 7px, 5px;
 }
 
 .day-column-nothing {
@@ -475,7 +678,8 @@
 
 /* ---- Changed that day ---------------------------------------------------------------------- */
 
-.page-links > .changed-day {
+/* In the place under the note, below the lists of M14. */
+.page-links .changed-day {
     -fx-padding: 10px 0 0 0;
 }
 
@@ -498,4 +702,327 @@
     -fx-min-height: 10px;
     -fx-pref-height: 10px;
     -fx-max-height: 10px;
+}
+
+/* ---- The days one under another (DayStream) ------------------------------------------------ */
+
+.day-stream {
+    -fx-background-color: -og-surface;
+}
+
+/* The padding begins inside the line, which is 28 px from the sides. */
+.stream-day {
+    -fx-padding: 19px 0 6px 0;
+    -fx-border-color: -og-line-strong transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-border-insets: 14px 28px 0 28px;
+}
+
+.stream-day:first {
+    -fx-border-color: transparent;
+    -fx-padding: 2px 0 6px 0;
+}
+
+.stream-day-date {
+    -fx-font-size: 1.6em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+    -fx-cursor: hand;
+}
+
+.stream-day:today > .stream-day-date {
+    -fx-text-fill: -og-accent-text;
+}
+
+.stream-day-date:hover {
+    -fx-underline: true;
+}
+
+.stream-day-count {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.stream-day-title {
+    -fx-font-size: 1.154em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.stream-line {
+    -fx-font-size: 1.154em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 4px 28px 6px 28px;
+    -fx-cursor: hand;
+}
+
+.day-stream-none {
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 24px 28px 0 28px;
+}
+
+/* ---- Under the note of a day ---------------------------------------------------------------- */
+
+.under-note {
+    -fx-spacing: 2px;
+}
+
+.under-note-part, .under-note-list {
+    -fx-spacing: 2px;
+}
+
+/* The room before the next head: a list that is folded needs none. */
+.under-note-list {
+    -fx-padding: 0 0 12px 0;
+}
+
+.under-note-head {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 8px;
+}
+
+.under-note-count, .under-note-kind {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+/* Where the title over it and the names under it are. */
+.under-note-kind {
+    -fx-padding: 6px 0 0 24px;
+}
+
+/* Its content is where the title starts, and not its ground. */
+.row-button {
+    -fx-alignment: top-left;
+    -fx-background-insets: 0 -8px 0 -8px;
+    -fx-padding: 3px 0 3px 0;
+    -og-icon: -og-accent-text;
+}
+
+.row-button-content {
+    -fx-alignment: top-left;
+    -fx-spacing: 8px;
+}
+
+.row-button:focus-visible, .under-note-all:focus-visible {
+    -fx-border-insets: -2px -8px -2px -8px;
+}
+
+/* Beside the first line, which is higher. */
+.row-button-content > .icon {
+    -fx-translate-y: 3px;
+}
+
+.fold-head {
+    -og-icon: -og-text-faint;
+}
+
+.fold-head:hover {
+    -og-icon: -og-text;
+}
+
+.fold-head > .row-button-content {
+    -fx-alignment: center-left;
+}
+
+.fold-head > .row-button-content > .icon {
+    -fx-translate-y: 0;
+}
+
+.fold-head .page-links-title {
+    -fx-padding: 0;
+}
+
+.under-note-name {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: true;
+}
+
+.under-note-place {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 0 0 8px;
+}
+
+.under-note-text {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.under-note-named {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.under-note-all {
+    -fx-text-fill: -og-accent-text;
+    -fx-background-insets: 0 -8px 0 -8px;
+    -fx-padding: 4px 0 4px 0;
+}
+
+/* ---- A week, a month, a year ------------------------------------------------------------------ */
+
+.period-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 10px;
+    -fx-padding: 14px 14px 6px 20px;
+}
+
+.period-name {
+    -fx-font-size: 2.133em;
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+}
+
+.period-detail {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-note-week {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 14px 8px 20px;
+}
+
+/* The note is under the rows: the head is a row. */
+.period-column:stacked > .period-head {
+    -fx-alignment: baseline-left;
+    -fx-padding: 4px 14px 4px 20px;
+}
+
+.period-column:stacked .period-name {
+    -fx-font-size: 1.6em;
+}
+
+.period-column:stacked .day-column-summary {
+    -fx-padding: 0;
+}
+
+.period-content {
+    -fx-background-color: -og-surface;
+    -fx-spacing: 14px;
+    -fx-padding: 8px 8px 16px 8px;
+}
+
+.period-rows {
+    -fx-spacing: 1px;
+}
+
+.period-row {
+    -fx-padding: 4px 10px 4px 10px;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.period-row:hover {
+    -fx-background-color: -og-hover;
+}
+
+.period-rows:focus-visible > .period-row:selected {
+    -fx-border-color: -og-focus;
+}
+
+.period-row-name {
+    -fx-font-size: 1.067em;
+    -fx-text-fill: -og-text;
+}
+
+.period-row:today > .period-row-name {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+}
+
+.period-row-names {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 0 2px 0;
+}
+
+.period-row-figure {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+/* The number of a day, with room for its marks: that of a day of a week by its name, and those of
+   the days of a week in a row under it. */
+.period-day {
+    -fx-pref-width: 2.133em;
+    -fx-padding: 3px 0 6px 0;
+}
+
+.period-day-number {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-day:today > .period-day-number {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-accent-text;
+    -fx-underline: true;
+}
+
+.period-table {
+    -fx-hgap: 10px;
+    -fx-vgap: 4px;
+    -fx-padding: 0 12px 0 12px;
+}
+
+.period-table-head {
+    -fx-font-size: 0.933em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-table-name, .period-table-figure {
+    -fx-text-fill: -og-text;
+}
+
+.period-table-days {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.period-table-out {
+    -fx-font-size: 0.933em;
+    -fx-font-style: italic;
+    -fx-text-fill: -og-notice;
+}
+
+/* The days are under it as wide as their own page: the line is that of the title. */
+.period-days-title {
+    -fx-border-color: -og-line-strong transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+    -fx-border-insets: 8px 28px 0 28px;
+    -fx-padding: 10px 0 2px 0;
+}
+
+/* ---- Schedule as hours -------------------------------------------------------------------- */
+
+/* As high as the action of another part. */
+.day-part-action .hours-toggle {
+    -fx-padding: 3px;
+}
+
+/* On: with a frame, as its surface alone is hardly seen. */
+.hours-toggle:selected {
+    -fx-background-color: -og-text-secondary, -og-control-pressed;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 6px, 5px;
+}
+
+.hours-toggle:focus-visible {
+    -fx-border-color: -og-focus;
+    -fx-border-width: 2px;
+    -fx-border-insets: -2px;
+    -fx-border-radius: 8px;
+}
+
+/* ---- The end of a text that goes on under what is after it ------------------------------------ */
+
+.page-edge {
+    -fx-background-color: -og-line-strong;
 }

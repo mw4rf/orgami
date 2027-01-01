@@ -1,6 +1,7 @@
 package orgami.app.shell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
@@ -21,6 +22,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Region;
@@ -30,6 +32,7 @@ import javafx.scene.text.TextFlow;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -104,7 +107,15 @@ class JournalFitTest {
 
   /** The names that the user gives may be cut, by an ellipsis; no words of the interface. */
   private static final Set<String> CONTENT =
-      Set.of("chip-title", "sidebar-name", "found-title", "found-file", "status-file");
+      Set.of(
+          // Around the words that matter, under a note, it gives way to them.
+          "under-note-place",
+          "under-note-text",
+          "chip-title",
+          "sidebar-name",
+          "found-title",
+          "found-file",
+          "status-file");
 
   @TempDir private Path directory;
   private Messages messages;
@@ -113,6 +124,11 @@ class JournalFitTest {
   private MainWindow window;
   private Workbench workbench;
   private Scene scene;
+
+  /** What the preferences have besides, before and among those of the notes of the days. */
+  private String more = "";
+
+  private String daily = "";
 
   /** How the names of the images begin; empty for none. */
   private String images;
@@ -152,10 +168,12 @@ class JournalFitTest {
                     (int) width, language.name().toLowerCase(Locale.ROOT), (int) (scale * 100));
     files.preferences(
         font.in(
-            "[ui]\nfont_scale = "
+            more
+                + "[ui]\nfont_scale = "
                 + scale
                 + "\n[notes]\nfile_id = false\nroots = [\"notes\"]\n"
                 + "[notes.daily]\ndirectory = \"days\"\n"
+                + daily
                 + "[workspace]\nroots = ["
                 + TestWorkspace.quoted(files.root())
                 + "]"
@@ -285,6 +303,27 @@ class JournalFitTest {
         }
       }
     });
+  }
+
+  private void checkFolded() {
+    files.write("days/2025-09-23.org", "#+title: 2025-09-23\nThe first leaves are down.\n");
+    files.write("ladder.org", "* The ladder\nIt was lent on [2026-09-23 Wed] to the neighbours.\n");
+    session.refresh();
+    HeadlessFx.waitUntil("lists", () -> workbench.journalView().under().heads().size() == 2);
+    awaitPage();
+    check("journal-under");
+    HeadlessFx.run(
+        () -> workbench.journalView().under().setFolded(Set.of("linked", "on-this-day")));
+    HeadlessFx.awaitLayout(scene);
+    check("journal-under-folded");
+    HeadlessFx.run(() -> {
+      Bounds lists = inScene(there(".page-links-scroll"));
+      for (Node head : workbench.journalView().under().heads()) {
+        assertTrue(inScene(head).getMaxY() <= lists.getMaxY() + 1, "the head is whole");
+      }
+      workbench.journalView().under().setFolded(Set.of());
+    });
+    HeadlessFx.awaitLayout(scene);
   }
 
   /** The days of the week have their marks, which leave the names free. */
@@ -433,6 +472,7 @@ class JournalFitTest {
     open(width, language, scale, font);
     check("journal");
     checkMarks("journal");
+    checkFolded();
     run(CommandId.SHOW_SMALL_MONTH);
     checkSmallMonth("small-month");
     HeadlessFx.type(KeyCode.ESCAPE);
@@ -455,6 +495,16 @@ class JournalFitTest {
     check("journal-written");
     HeadlessFx.type(KeyCode.ESCAPE);
     awaitPage();
+    // Without a note of the period, whose mode is off.
+    run(CommandId.SHOW_JOURNAL_WEEK);
+    check("journal-of-week");
+    run(CommandId.SHOW_JOURNAL_MONTH);
+    check("journal-of-month");
+    run(CommandId.SHOW_JOURNAL_YEAR);
+    check("journal-of-year");
+    run(CommandId.SHOW_JOURNAL_ALL);
+    check("journal-all");
+    run(CommandId.SHOW_JOURNAL_DAY);
     run(CommandId.SHOW_AGENDA);
     check("week");
     HeadlessFx.run(
@@ -535,7 +585,171 @@ class JournalFitTest {
     HeadlessFx.type(KeyCode.ENTER);
     awaitPage();
     check("journal-narrow-line", page);
+    for (CommandId level :
+        List.of(
+            CommandId.SHOW_JOURNAL_WEEK,
+            CommandId.SHOW_JOURNAL_MONTH,
+            CommandId.SHOW_JOURNAL_YEAR)) {
+      run(level);
+      check("narrow-" + level.name().toLowerCase(Locale.ROOT).replace('_', '-'), page);
+      assertTrue(
+          fx(() -> {
+            Node scroll = page.lookup(".period-column .day-column-scroll");
+            Node row = page.lookup(".period-row:selected");
+            Bounds place = scroll.sceneToLocal(row.localToScene(row.getLayoutBounds()));
+            return place.getMinY() >= -1
+                && place.getMaxY() <= scroll.getLayoutBounds().getMaxY() + 1;
+          }),
+          "the row of today is in sight: " + level);
+    }
     assertEquals("", String.join("\n", problems));
+  }
+
+  /** Everything that a day and a period can have, with the longest words of it. */
+  private void writeAll() {
+    more =
+        """
+        [[todo.sequence]]
+        active = ["TODO", "ONGOING"]
+        done = ["DONE"]
+        [[property]]
+        key = "Mood"
+        type = "enum"
+        values = ["good", "low"]
+        [[property]]
+        key = "Sleep"
+        type = "duration"
+        [[property]]
+        key = "Weather"
+        [[agenda.holiday]]
+        name = "Feast of the lamps"
+        date = "09-23"
+        """;
+    daily = "properties = [\"Mood\", \"Sleep\", \"Weather\"]\n";
+    for (String period : List.of("weekly", "monthly", "yearly")) {
+      daily += "[notes." + period + "]\nmode = \"file\"\ndirectory = \"periods\"\n";
+    }
+    daily +=
+        "[ui.journal]\nunder_way = \"todo:ONGOING\"\n[[ui.journal.section]]\nname = \"Bench\"\n"
+            + "query = \"tag:bench\"\non = \"today\"\n";
+    files.write(
+        "house.org",
+        HOUSE
+            + """
+            ** TODO Remind the notary of the letter
+            SCHEDULED: <2026-09-08 Tue>
+            ** TODO Pay the insurance of the building site
+            DEADLINE: <2026-09-20 Sun>
+            ** ONGOING Write the report of the survey
+            :LOGBOOK:
+            CLOCK: [2026-09-23 Wed 09:05]
+            :END:
+            ** TODO Sand the bench :bench:
+            ** Walk along the coast
+            <2026-09-21 Mon>--<2026-09-30 Wed>
+            ** TODO Water the plants of the hall
+            SCHEDULED: <2026-09-23 Wed .+2d/4d>
+            :PROPERTIES:
+            :STYLE: habit
+            :END:
+            - State "DONE"       from "TODO"       [2026-09-21 Mon 18:00]
+            """);
+    files.write(
+        "days/2026-09-23.org",
+        ":PROPERTIES:\n:Mood: good\n:Sleep: 7:30\n:Weather: rain, then a long clear evening\n:END:\n"
+            + NOTE
+            + "* TODO Order the bulbs\n");
+    files.write(
+        "days/2026-09-21.org",
+        ":PROPERTIES:\n:Sleep: 6:45\n:END:\n#+title: 2026-09-21\nRain.\n"
+            + "* TODO Ask who lends a small digger for the hedges\n");
+    files.write("days/2025-09-23.org", "#+title: 2025-09-23\nThe first leaves are down.\n");
+    files.write(
+        "notes/pond.org",
+        "#+title: The pond behind the house\nAs [[file:../days/2026-09-23.org][the note of that"
+            + " morning]] says.\n* Depth\nMeasured on [2026-09-23 Wed 10:00], and noted.\n");
+    files.write("periods/2026-W39.org", "#+title: 2026-W39\nThe week of the roof.\n");
+    files.write("periods/2026-09.org", "#+title: 2026-09\nA quiet month.\n");
+  }
+
+  /** The levels of the Journal with all that each can show. */
+  @ParameterizedTest
+  @CsvSource({
+    "640, ENGLISH, 1.0, SYSTEM",
+    "640, FRENCH, 1.0, SYSTEM",
+    "760, ENGLISH, 1.0, SYSTEM",
+    "760, FRENCH, 1.0, SYSTEM",
+    "640, ENGLISH, 1.0, WIDE",
+    "640, FRENCH, 1.0, WIDE",
+    "760, ENGLISH, 1.0, WIDE",
+    "760, FRENCH, 1.0, WIDE",
+  })
+  void everyLevelOfTheJournalHasRoomForAllThatItShows(
+      double width, Language language, double scale, Typeface font) {
+    writeAll();
+    open(width, language, scale, font);
+    walkTheLevels("full", workbench.journalView());
+    assertEquals("", String.join("\n", problems));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"ENGLISH, SYSTEM", "FRENCH, SYSTEM", "ENGLISH, WIDE", "FRENCH, WIDE"})
+  void everyLevelOfANarrowPageHasRoomForAllThatItShows(Language language, Typeface font) {
+    writeAll();
+    open(1000, language, 1.0, font);
+    HeadlessFx.run(() -> {
+      window.stage().setMinWidth(0);
+      window.stage().setWidth(560);
+    });
+    awaitPage();
+    walkTheLevels("stacked", workbench.journalView());
+    assertEquals("", String.join("\n", problems));
+  }
+
+  private void walkTheLevels(String name, Node part) {
+    check(name + "-day", part);
+    assertTrue(isThere(".journal-property-value") && isThere(".journal-add"), name);
+    // Every part open, and the column from its top to its end.
+    HeadlessFx.run(() -> workbench.journalView().focusLines());
+    HeadlessFx.type(KeyCode.HOME);
+    HeadlessFx.type(KeyCode.RIGHT);
+    HeadlessFx.waitUntil("open line", () -> isThere(".open-line"));
+    awaitPage();
+    check(name + "-day-open-line", part);
+    HeadlessFx.type(KeyCode.END);
+    awaitPage();
+    check(name + "-day-end", part);
+    // What is under the note.
+    HeadlessFx.run(() -> {
+      ScrollPane under = (ScrollPane) workbench.journalView().pane().lookup(".page-links-scroll");
+      assertTrue(under.isVisible());
+      under.setVvalue(1);
+    });
+    awaitPage();
+    check(name + "-day-under", part);
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    HeadlessFx.waitUntil("hours", () -> isThere(".grid-viewport"));
+    check(name + "-day-hours", part);
+    run(CommandId.TOGGLE_JOURNAL_HOURS);
+    HeadlessFx.run(() -> workbench.journalView().days().requestFocus());
+    HeadlessFx.type(KeyCode.RIGHT);
+    awaitPage();
+    HeadlessFx.waitUntil("pale", () -> workbench.journalView().pane().isDraft());
+    check(name + "-day-pale", part);
+    for (CommandId level :
+        List.of(
+            CommandId.SHOW_JOURNAL_WEEK,
+            CommandId.SHOW_JOURNAL_MONTH,
+            CommandId.SHOW_JOURNAL_YEAR,
+            CommandId.SHOW_JOURNAL_ALL)) {
+      run(level);
+      run(CommandId.GO_TODAY);
+      check(name + "-" + level.name().toLowerCase(Locale.ROOT).replace('_', '-'), part);
+    }
+  }
+
+  private boolean isThere(String selector) {
+    return fx(() -> scene.getRoot().lookupAll(selector).stream().anyMatch(EntryWindow::isInSight));
   }
 
   /**
@@ -589,5 +803,139 @@ class JournalFitTest {
             .filter(button -> button.getStyleClass().contains("icon-button"))
             .count(),
         part);
+  }
+
+  // --- The note, the field and the lists ---------------------------------------
+
+  private static final double PIXEL = 1;
+
+  private Bounds inScene(Node node) {
+    return node.localToScene(node.getLayoutBounds());
+  }
+
+  private Node there(String selector) {
+    return workbench.journalView().pane().lookup(selector);
+  }
+
+  private boolean hasEdge() {
+    return fx(() -> there(".page-edge").isVisible());
+  }
+
+  private Node topEdge() {
+    return workbench.journalView().pane().lookupAll(".page-edge").stream()
+        .filter(node -> node != there(".page-edge"))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private boolean hasTopEdge() {
+    return fx(() -> topEdge().isVisible());
+  }
+
+  /** The right end of the line that is drawn of a node, inside its bounds. */
+  private double endOfLine(String selector) {
+    Region node = (Region) there(selector);
+    double inset =
+        node.getBorder() != null && !node.getBorder().getStrokes().isEmpty()
+            ? node.getBorder().getStrokes().getFirst().getInsets().getRight()
+            : node.getBackground().getFills().getFirst().getInsets().getRight();
+    return inScene(node).getMaxX() - inset;
+  }
+
+  /**
+   * The lists under a note leave it its first lines, down to their own first line, and what is
+   * hidden of the text is so under an edge; the lines around the field end where the text does.
+   */
+  @ParameterizedTest
+  @CsvSource({
+    "1280, 800, ENGLISH",
+    "1280, 800, FRENCH",
+    "1000, 700, ENGLISH",
+    "1000, 700, FRENCH",
+    "560, 760, ENGLISH",
+    "560, 760, FRENCH"
+  })
+  void theNoteKeepsItsLinesAndIsCutAtAnEdge(double width, double height, Language language) {
+    writeAll();
+    files.write(
+        "days/2026-09-23.org",
+        "#+title: 2026-09-23\n" + "One line of the day.\n\n".repeat(30) + "The last one.\n");
+    open(1000, language, 1.0, Typeface.SYSTEM);
+    HeadlessFx.run(() -> {
+      window.stage().setMinWidth(0);
+      window.stage().setWidth(width);
+      window.stage().setHeight(height);
+    });
+    awaitPage();
+    HeadlessFx.waitUntil("lists", () -> isThere(".row-button"));
+    HeadlessFx.awaitLayout(scene);
+
+    HeadlessFx.run(() -> {
+      Bounds text = inScene(workbench.journalView().pane().page());
+      Bounds lists = inScene(there(".page-links-scroll"));
+      double title = inScene(there(".page-pencil")).getMaxY() - text.getMinY();
+      double lines = (text.getHeight() - title) / (1.5 * 17);
+      double first = inScene(workbench.journalView().under().stops().getFirst()).getMaxY();
+      boolean least = Math.abs(first - lists.getMaxY()) <= 2;
+      if (width > 560) {
+        assertTrue(first <= lists.getMaxY() + PIXEL, "the first line of the lists is whole");
+        assertTrue(lines >= 8 || least, lines + " lines");
+      }
+      assertTrue(
+          lists.getHeight() <= 0.34 * (text.getHeight() + lists.getHeight()) + PIXEL, "the lists");
+      Bounds edge = inScene(there(".page-edge"));
+      assertEquals(text.getMaxY(), edge.getMaxY(), PIXEL);
+      assertEquals(endOfLine(".journal-add"), edge.getMaxX(), 0.01);
+      assertEquals(endOfLine(".journal-add"), endOfLine(".page-links"), 0.01);
+    });
+    assertTrue(hasEdge(), "at the start");
+    assertFalse(hasTopEdge(), "at the start");
+    HeadlessFx.run(() -> {
+      Bounds top = inScene(topEdge());
+      Bounds text = inScene(workbench.journalView().pane().page());
+      assertEquals(text.getMinY(), top.getMinY(), PIXEL);
+      assertEquals(inScene(there(".page-edge")).getMinX(), top.getMinX());
+      assertEquals(inScene(there(".page-edge")).getMaxX(), top.getMaxX());
+      Bounds prompt = inScene(there(".journal-add").lookup(".text"));
+      assertEquals(top.getMinX(), prompt.getMinX(), 0.01, "the prompt");
+    });
+    HeadlessFx.run(() -> workbench.journalView().pane().page().requestFocus());
+    HeadlessFx.type(KeyCode.END);
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(hasEdge(), "at the end");
+    assertTrue(hasTopEdge(), "at the end");
+    HeadlessFx.type(KeyCode.HOME);
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(hasEdge(), "at the start again");
+    assertFalse(hasTopEdge(), "at the start again");
+
+    HeadlessFx.click(scene, () -> there(".page-pencil"));
+    HeadlessFx.waitUntil("editor", () -> workbench.journalView().pane().isEditor());
+    HeadlessFx.run(() -> workbench.notes().editor().moveTo(0));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(hasEdge(), "written");
+    assertFalse(hasTopEdge(), "written");
+    HeadlessFx.run(workbench.notes().editor()::moveToEnd);
+    HeadlessFx.awaitLayout(scene);
+    assertFalse(hasEdge(), "written, at the end");
+    assertTrue(hasTopEdge(), "written, at the end");
+  }
+
+  @Test
+  void aTextThatIsWholeHasNoEdgeAndAShortListTheSameLine() {
+    open(1000, Language.ENGLISH, 1.0, Typeface.SYSTEM);
+    HeadlessFx.waitUntil("page", () -> isThere(".page-view"));
+    assertFalse(hasEdge());
+    files.write("days/2025-09-23.org", "#+title: 2025-09-23\nThe first leaves are down.\n");
+    session.refresh();
+    HeadlessFx.waitUntil("list", () -> isThere(".row-button"));
+    awaitPage();
+    HeadlessFx.run(() -> {
+      ScrollPane under = (ScrollPane) there(".page-links-scroll");
+      assertTrue(
+          under.lookupAll(".scroll-bar").stream().noneMatch(Node::isVisible), "no scroll bar");
+      assertEquals(endOfLine(".journal-add"), endOfLine(".page-links"), 0.01);
+    });
+    assertFalse(hasEdge());
   }
 }

@@ -28,6 +28,29 @@ Before anything is written:
 Then the temporary file takes the place of the original in one step. A crash leaves the old file or
 the new one, never a half of each. The file is read again to confirm the result.
 
+## The Journal and the notes of the days
+
+- **Looking creates nothing.** A day without a note shows what its note would begin with, and nothing is on the
+  disk. A click in it, or a space alone, makes nothing either.
+- **The note is made by the first character** that you type, by an entry that you add, by a first property, or by
+  a task that you move there. It is made from its template, then changed like any file.
+- **Its folder too**, if it is missing in a folder of notes that exists. orgami asks first; the sheet of **Carry
+  Over** says it.
+- **Undo leaves both.** It takes back what was written after the note was made. The note itself stays, and so does the
+  folder, as orgami deletes no Org file. If the change is refused after the folder was made, an empty folder is
+  left.
+- **Nothing moves when a day begins.** Open tasks of earlier notes move only when you choose **Carry Over** or
+  **To the Note of Today**.
+
+**Carry Over** changes several files: for each note, the tasks are first written in the note of today, then removed
+from the old one. All is checked before the first write, and one task that cannot be moved stops the whole. If
+the disk or a crash stops it in between, the tasks of one note may be in both files, never in none; those of the
+notes that follow have not moved. orgami tells it at the next start: see
+[After a crash](backups-undo-recovery.md#after-a-crash).
+
+`./og apply … carry-over`, on the [command line](command-line.md), makes the note of today but no folder: if
+that is missing, the command is refused and nothing is written.
+
 ## Files that are renamed, moved or put away
 
 This is the only other thing that orgami does to an Org file, and only when you ask for it. Not one byte of

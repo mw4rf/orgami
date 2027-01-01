@@ -14,6 +14,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -326,14 +327,67 @@ class DayJournalTest {
     return text.toString();
   }
 
+  /**
+   * Where the lines go of a part that {@code ui.journal.parts} does not name: to Schedule or To do,
+   * as the list of the day has them, or nowhere if that list has none. The others stay as they are.
+   */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "-",
+      value = {
+        "schedule | - | Review, Planned, Quote",
+        "to-do | Planned | -",
+        "late | Planned | Late twice, Gate, Review, Late twice, Quote",
+        "deadlines | Planned | Review, Quote, Statement",
+        "under-way | Planned | Review, Report, Quote",
+        "earlier-notes | Planned | Review, Quote",
+        "habits | Planned | Review, Quote, Walk",
+        "done | Planned | Review, Quote",
+      })
+  void aPartThatIsNotNamedIsNotThere(String left, String schedule, String toDo) {
+    List<String> others =
+        Stream.of(NamedPart.values())
+            .map(NamedPart::word)
+            .filter(word -> !word.equals(left))
+            .toList();
+    Workspace workspace =
+        new Workspace(KEYWORDS + parts(others.toArray(String[]::new)), EVERYTHING);
+    workspace.earlier =
+        workspace.files.getFirst().entries().stream()
+            .filter(entry -> entry.title().equals("Answer"))
+            .map(entry -> new EarlierTask(entry, TODAY.minusDays(1)))
+            .toList();
+
+    DayJournal journal = workspace.on(TODAY);
+
+    assertEquals(others, journal.parts().stream().map(part -> part.part().word()).toList());
+    String all = "\n" + titles(journal);
+    assertEquals(schedule != null, all.contains("\nschedule: " + schedule + "\n"), all);
+    assertEquals(toDo != null, all.contains("\nto-do: " + toDo + "\n"), all);
+  }
+
   // --- Under way ----------------------------------------------------------------
 
-  @Test
-  void lateIsWhereThePreferencesPutIt() {
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {"late | late DaysLate[days=2]", "under-way | under-way DaysLeft[days=3]"})
+  void anEntryBetweenItsDatesIsWhereThePreferencesPutIt(String word, String expected) {
     String entry = "* TODO E\nSCHEDULED: <2027-02-01 Mon> DEADLINE: <2027-02-06 Sat>\n";
-    String late = "[ui.journal]\nscheduled_before_deadline = \"late\"\n";
+    String preferences = "[ui.journal]\nscheduled_before_deadline = \"" + word + "\"\n";
 
-    assertEquals("late DaysLate[days=2]", shown(new Workspace(late, entry).on(TODAY)));
+    assertEquals(expected, shown(new Workspace(preferences, entry).on(TODAY)));
+  }
+
+  /** Org has no state for work in progress. */
+  @ParameterizedTest
+  @ValueSource(strings = {"", "[ui.journal]\nunder_way = \"\"\n"})
+  void withoutAQueryNoKeywordIsUnderWay(String preferences) {
+    String text = "* STARTED Shed\n* STARTED Fair\n<2027-02-02 Tue>--<2027-02-04 Thu>\n";
+
+    assertEquals(
+        "under-way: Fair\n", titles(new Workspace(KEYWORDS + preferences, text).on(TODAY)));
   }
 
   /** The agenda may list the deadline alone: the entry is between its dates all the same. */
@@ -820,6 +874,7 @@ class DayJournalTest {
       value = {
         "closed clock state note | Closed Clocked WAITING>TODO NoteTaken",
         "state | WAITING>TODO TODO>DONE",
+        "closed | Closed",
         "closed state | Closed WAITING>TODO",
         "note | NoteTaken",
         "clock | Clocked",

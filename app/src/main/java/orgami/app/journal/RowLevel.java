@@ -24,7 +24,7 @@ interface RowLevel {
     }
   }
 
-  /** Returns the cells around the day that is shown, in the order of time, always as many. */
+  /** Returns the cells around the day that is shown, in the order of time: as many for each day. */
   List<Cell> cells(LocalDate shown, LocalDate today);
 
   /** Returns the number of forms that a name has. */
@@ -41,6 +41,21 @@ interface RowLevel {
 
   /** Returns the day that is some rows further. */
   LocalDate page(LocalDate from, int rows);
+
+  /** Whether the cells have the marks of their days. */
+  default boolean isMarked() {
+    return true;
+  }
+
+  /** Whether the first and the last cell may be left out where even the shortest names are cut. */
+  default boolean isTrimmed() {
+    return false;
+  }
+
+  /** Whether what is said of a cell is shown at the pointer too, as its name does not say it. */
+  default boolean isExplained() {
+    return false;
+  }
 
   /** What the keys do, for a screen reader. */
   String help();

@@ -100,6 +100,28 @@ class CarryOverCommandTest {
     assertTrue(files.out.contains("nothing was written"), files.out);
   }
 
+  /** The application asks before it makes one; here nobody is asked. */
+  @Test
+  void aMissingFolderIsNotMade() throws IOException {
+    preferences("file_name = \"{MM}/{yyyy}-{MM}-{dd}.org\"\n");
+    Files.createDirectory(files.org.resolve("01"));
+    files.write("01/2024-01-31.org", "* TODO Last month\n");
+    Map<String, String> before = files.texts();
+    assertEquals(1, write());
+    assertTrue(files.out.contains("tasks to carry over: 1\n"), files.out);
+    assertTrue(files.out.contains("nothing was written"), files.out);
+    assertEquals(before, files.texts());
+    assertFalse(Files.exists(files.org.resolve("02")));
+  }
+
+  /** The preference is about what the window offers. */
+  @Test
+  void theCommandIsRunEvenIfTheOfferIsOff() throws IOException {
+    preferences("carry_over = \"off\"\n");
+    assertEquals(0, write());
+    assertEquals("", files.read("2024-02-10.org"));
+  }
+
   @Test
   void aFileThatEmacsHoldsStopsAll() throws IOException {
     Files.writeString(

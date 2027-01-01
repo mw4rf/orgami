@@ -1,6 +1,7 @@
 package orgami.engine.links;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import java.util.stream.Stream;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.index.FileIndex;
 import orgami.engine.links.Resolution.Found;
+import orgami.orgcore.inline.Link;
 
 /**
  * What links to each entry and each file of a workspace. Immutable, and a pure function of the
@@ -45,7 +47,7 @@ public final class Backlinks {
     }
   }
 
-  public static final Backlinks EMPTY = new Backlinks(Map.of(), Map.of(), Map.of());
+  public static final Backlinks EMPTY = new Backlinks(Map.of(), Map.of(), Map.of(), Map.of());
 
   /** By the index of the file, which has no equality but identity. */
   private final Map<FileIndex, List<FoundLink>> links;
@@ -53,13 +55,18 @@ public final class Backlinks {
   private final Map<EntryInfo, List<Backlink>> toEntries;
   private final Map<Path, List<Backlink>> toFiles;
 
+  /** Those that name a day, whether it has a note or not. */
+  private final Map<LocalDate, List<FoundLink>> toDays;
+
   private Backlinks(
       Map<FileIndex, List<FoundLink>> links,
       Map<EntryInfo, List<Backlink>> toEntries,
-      Map<Path, List<Backlink>> toFiles) {
+      Map<Path, List<Backlink>> toFiles,
+      Map<LocalDate, List<FoundLink>> toDays) {
     this.links = links;
     this.toEntries = toEntries;
     this.toFiles = toFiles;
+    this.toDays = toDays;
   }
 
   public static Backlinks of(LinkResolver resolver) {
@@ -71,6 +78,7 @@ public final class Backlinks {
     Map<FileIndex, List<FoundLink>> all = new IdentityHashMap<>();
     Map<EntryInfo, List<Backlink>> entries = new IdentityHashMap<>();
     Map<Path, List<Backlink>> files = new HashMap<>();
+    Map<LocalDate, List<FoundLink>> days = new HashMap<>();
     for (FileIndex file : resolver.index().workspace().files()) {
       List<FoundLink> known = links.get(file);
       List<FoundLink> found = known == null ? FoundLink.all(file.outline()) : known;
@@ -84,9 +92,15 @@ public final class Backlinks {
                   : files.computeIfAbsent(destination.file(), _ -> new ArrayList<>(1));
           others.add(new Backlink(link, destination));
         }
+        if (link.link().kind() != Link.Kind.EXTERNAL || link.link().form() == Link.Form.BRACKET) {
+          // One between brackets may be an abbreviation.
+          resolver
+              .day(link)
+              .ifPresent(day -> days.computeIfAbsent(day, _ -> new ArrayList<>(1)).add(link));
+        }
       }
     }
-    return new Backlinks(all, entries, files);
+    return new Backlinks(all, entries, files, days);
   }
 
   /**
@@ -105,6 +119,14 @@ public final class Backlinks {
    */
   public List<Backlink> to(Path file) {
     return Collections.unmodifiableList(toFiles.getOrDefault(file, List.of()));
+  }
+
+  /**
+   * Returns the links that lead to a day as {@link LinkResolver#day} says: by its name, by the file
+   * of its note or by its heading in a date tree, whether the day has a note or not.
+   */
+  public List<FoundLink> toDay(LocalDate day) {
+    return Collections.unmodifiableList(toDays.getOrDefault(day, List.of()));
   }
 
   /** Returns all links that lead somewhere, each once, in no order. */

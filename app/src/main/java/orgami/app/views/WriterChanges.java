@@ -45,7 +45,11 @@ public final class WriterChanges implements CalendarChanges {
 
   /** Returns why a file cannot be written, in words for the user. */
   public Optional<String> obstacle(Path file) {
-    SessionState now = state.get();
+    return obstacle(file, state.get(), messages);
+  }
+
+  /** Does the same in some state, on any thread. */
+  public static Optional<String> obstacle(Path file, SessionState now, Messages messages) {
     if (now.hasInvalidPreferences()) {
       return Optional.of(messages.text("write.blocked.invalid-preferences"));
     }

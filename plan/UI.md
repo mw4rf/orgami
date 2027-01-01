@@ -301,7 +301,13 @@ and the one above disagree, this one holds.
   entries its dot, today its mark. The button of the small month opens the month in a
   popover, with the same marks, to go to any day; Go to Date… asks for a day in words or
   figures. A line of the column dragged onto a cell is given that day (the write of
-  Schedule). Back and Forward (Previous and Next Place) walk the days that were shown.
+  Schedule). Previous and Next (`go-back`, `go-forward`) are the period before and after,
+  a week for the days, as since M12; Back and Forward (`place-back`, `place-forward`, in
+  the View menu, M14-T12) walk the places that were shown in the Journal, however one
+  came to them: at most 200, for the window, not saved; a place gone to after Back drops
+  those ahead. In the Wiki they do what Previous and Next do there; elsewhere they are
+  disabled. They have no default shortcut: Cmd-[ is Control-[ on Windows and Linux,
+  which is Escape in the keys of Vim.
   As built (M14-T13): the marks of the row and of the popover follow the filter and the
   choice of counting closed entries, as those of the sidebar do; `ui.sidebar.month_marks`
   governs the month of the sidebar only. There is no mark of a note when daily notes are
@@ -318,6 +324,19 @@ and the one above disagree, this one holds.
   - **Schedule**: what has a time, and the events, with the line of now on today. Its
     action shows it as **hours**: the time grid of one day (M6), where a line of the other
     parts is dropped to get a time and stretched to get a length (the writes of M10-T04).
+    As built (M14-T14): a toggle with a clock at the head of the part, and the command
+    `toggle-journal-hours` (View), show it as the time grid of the calendar for the day
+    shown (`journal.DayHours`, one `TimeGridView` with `amongLines`), limited to the
+    entries of the part; at the level Day only, while the band and the panel of the
+    Agenda always list. What the grid does not draw (the state changes and the clocks
+    of `agenda.log_mode`) stays as lines under it, in their order, and the count in the
+    head is that of the list. The grid takes 62 % of the height of the lines, from 10
+    to 44 em; it opens with now in sight, or at the first entry on another day. A line
+    of another part dropped on it gets that time (the bytes of the same drop on the
+    calendar of a day); bars move and stretch as on the calendar. A click selects, a
+    double click or Enter opens the page. An empty day has its hours too. By the
+    keyboard a task gets a time with Schedule… and a date with a time. The choice is
+    kept in `state.toml`, `[journal] hours`.
   - **To do**: what has its date on this day and no time: scheduled, due, a plain date,
     and, with `notes.daily.tasks = "show"`, the open tasks of the note of this day.
   - **Late** (today only): what was scheduled before today and is still open, with the
@@ -333,6 +352,17 @@ and the one above disagree, this one holds.
   - **Earlier notes** (today only): the open tasks without a date left in the notes of
     earlier days. Its action, Carry Over, moves them to the note of today (a refile; one
     step for Undo); a line has the same action for itself.
+    As built (M14-T15): each line has the day of its note; it is a line like any other
+    (a box marks it done in its own note; scheduled, it leaves the part). Carry Over at
+    the head moves the tasks listed, after a sheet that names them and says from how
+    many days they come; To the Note of Today on the open line moves one, with what it
+    contains, at once. The command Carry Over Open Tasks… (`carry-over-open-tasks`,
+    menu Entry, and the menu of the note on today) takes every task of the earlier
+    notes; disabled, it says why. Tasks in files that cannot be written stay, and the
+    sheet names those files. A folder of the note that is missing under a root that
+    exists (a new month) is created first, as for a new note, and stays; a missing root
+    hides the part. The band and the panel of the Agenda list the part too. The action
+    of a part goes under its name when both do not fit on one line.
   - **Habits**: the habits of the day with their graph (M10-T17).
   - **Done**: what was closed that day, what was clocked that day with its length, the
     changes of state and the notes taken that day (`ui.journal.done`). On a past day it
@@ -358,6 +388,18 @@ and the one above disagree, this one holds.
   menu of an entry). Left closes it; one line is open at most. Enter, a double click or
   Open show its whole page in the place of the note, written where it is read as before;
   a line "Note of the day" above it, or Escape, comes back to the note.
+  As built (M14-T09): one line is open at most; a second click, Left or Escape closes it.
+  It survives a refresh and closes when its entry leaves the day. Its actions: State,
+  Schedule (Today, Tomorrow, Next Week, a date, No Date; the three first behave as a
+  drop: times and repetition stay), Clock In or Out, Open, Add a Link to the Note
+  (`link-to-day-note`, which creates the note if the day has none), and the menu of the
+  entry. Tab walks its boxes and actions, then goes to the next line. A file that cannot
+  be written, or a dry run, disables what writes. To Today (in French Replanifier) moves
+  the scheduled lines of Late only, after the sheet of Move Late Tasks to Today, which
+  says their number; deadlines are left alone. A line dragged onto a day of the row is
+  scheduled on that day. The head of the column says "3 tasks" until one is done.
+  The first four lines of the text are shown with the ends of lines of the page: the
+  lines of a paragraph are joined, unless the preferences keep them (M14-T20).
 - **The head of the note**, at the right. First line: the week, the month and the year
   of the day, each a link to its page in the Journal; at the right the writing bar, the
   pencil and the menu of the note (Open in the Wiki, Show the Org Text, Carry Over, Show
@@ -367,6 +409,16 @@ and the one above disagree, this one holds.
   line, the **properties of the day**: each name of
   `notes.daily.properties` with its value, or a dash; a click opens the editor of its type
   (§6 of `CONFIG.md`), and the value is written as a property of the note.
+  As built (M14-T16): the line is `journal.NoteProperties`; each value is one Tab stop,
+  after the links and the menu of the head and before the text; a click, Enter or Space
+  opens the editor of the inspector (`controls.PropertyEditor`) in its place. Enter or
+  leaving the field writes, Escape gives up, an empty field or None in a list removes
+  the property. A `read_only` property and a uuid are text only; a dry run or a file
+  that cannot be written disables the values with the reason. The text being written is
+  saved and left first. The line wraps, is absent when the list is empty or the daily
+  notes are off, and is on the level Day only: neither All nor the Agenda has it. Edit
+  the Properties of the Day (`edit-day-properties`, menu Entry) puts the keyboard on
+  the first value that can be changed.
 - **The note**, written where it is read (DEC-048). A day without a note shows its
   template, pale, and the caret: looking creates nothing; the first character typed, a
   first entry added or a first property set creates the file from the template, as the day
@@ -378,6 +430,36 @@ and the one above disagree, this one holds.
   the note is **Add an entry…**: a field whose text is added to the note of the day shown
   by the pattern `notes.daily.entry` (the command Add to the Note of the Day…); a keyword
   typed first makes it a task.
+  As built (M14-T10): the head is `journal.NoteHead`, held by `journal.JournalNote`; a
+  link of a period leads to its level in the Journal, whatever the mode of its note
+  (M14-T18). On a
+  day without a note a click, or a space alone, opens the text and creates nothing; the
+  first character creates the note; a pale page that has the keyboard has the focus
+  ring around the line of its caret (with the keys of Vim the first key is a key of the
+  normal mode, as on the day page of the other layouts). A heading with a state has a
+  ring if its SCHEDULED date has a time, else a box (`controls.TaskMark`, which draws
+  the mark of the column too), in the page that is read and in the one that is written
+  (saved first); in the Agenda the note of the day in the panel has them too. Add an
+  entry… adds to the day shown and keeps the keyboard; Escape goes back to the note; an
+  entry that cannot be added comes back into the field. The command keeps its id,
+  `add-to-daily-note`: in the Journal it puts the keyboard in the field for the day
+  shown, elsewhere it opens the sheet for today. Under the field come the lists of
+  M14-T12, on a day without a note too.
+  As built (M14-T20, the finishing touches): the note keeps its title and eight lines,
+  or all of it, before the lists under it; these yield down to their head and first
+  row, and take at most 34 %. A hairline above the field says that text is hidden. The
+  hours open at the whole hour before the first entry, or before now if that is earlier
+  today; when they come, the head of Schedule is in sight; the wheel scrolls them, then
+  the column. In All, a month of another year than the month in sight says its year.
+  Under the search kind Journal the days are in `ui.journal.stream_order`, then the
+  weeks, months and years. In the Journal layout the period links of the calendar are
+  named for where they lead.
+  As built (M14-T12, after the images at 1000×700): the heads of the two lists fold
+  them, with a click or the keys of a part (Enter, Space, Left, Right); a folded list is
+  its head with its count, and lists that are all folded take only their heads, so that
+  the note has the room. It is kept for the window (`state.toml`, `[journal] under`). A
+  hairline is at the top of the text when some of it is scrolled up under the head, and
+  at its end when some is hidden there.
   As built (M14-T11): the list is under the caret and the text keeps the keyboard; Up,
   Down, Enter, Tab and Escape are the list's while it is open; there is none in a block,
   in code, in a comment, in a property drawer or in a link that is complete. A day in
@@ -402,6 +484,13 @@ and the one above disagree, this one holds.
   record, `LAST_REPEAT`. The text of a note in a logbook counts, and so does `CREATED`.
   What the note of the day holds itself is never listed. On this day has the notes of
   leap years only on 29 February.
+  As built (M14-T12): the two lists replace Links to here for the note of the day, and
+  are there for a day without a note too, which has links and dates but no mentions. The
+  kinds have a small head when more than one has rows; ten rows of each, then Show all
+  (N), and `links.shown` at most. The date or the link stays whole in a line that is
+  shortened around it. An entry with a date opens on its day, one without in its file,
+  what is in the note of a day on that day, a note in the Wiki. The years are counted
+  from today. The page of an entry keeps Links to here.
 - **A link to a day.** A link by name whose name is a date, or the name that the file of
   a day has, leads to the Journal on that day, in both modes of the daily notes, whether
   the note exists or not; it never offers to create a note of the Wiki. A click on a date
@@ -425,16 +514,60 @@ and the one above disagree, this one holds.
   days counts on each. The mean of a property is over the days that have a value, also
   for a year. The dots and the corners of a year are those of the small month
   (`DayMarker`).
+  As built (M14-T18): the levels are `JournalLevel` `WEEK`, `MONTH`, `YEAR`, between
+  Day and All, each a command (`show-journal-week`, `-month`, `-year`) and kept in
+  `state.toml`. The row has seven cells centred on the period shown (`PeriodCells`); the
+  dates of a week are in its tooltip and said. The column (`PeriodColumn`) has the
+  head, the totals, a row for each day, week or month, and the table of the properties
+  (total and mean; a property that cannot be summed says on how many days it has a
+  value); the rows are one Tab stop, and Enter, Space or a click goes one level down, a
+  step of the history. At the right the note of the period: without a file the page is
+  pale and typing creates it, by the creation of M12; with its mode off the page keeps
+  its figures and says where to turn the note on. Under the note stand the days of the
+  period that have a note, and today (`DayStream`, bounded); the note takes at most
+  55 % of the height. Where the row has no room for the five levels they are one menu.
+  The links above the note of a day always lead to the level, whatever the mode of the
+  note. A year with 365 notes is shown in 15 to 65 ms.
 - **All**: the days in a row. Every day that has a note, one under another, the newest
   first (`ui.journal.stream_order`), each with its date in words, its count and the note
   as a page to read: boxes are checked and links followed there; a click in a text, Enter
   or the pencil goes to that day with the caret at that place. Days are read from the
   files as they come in sight. The search page has one more kind, Journal: the notes of
   days and periods only.
+  As built (M14-T17): All (`journal.DayStream`) has every day with a note, and today
+  without one, strictly in the order of the dates, newest or oldest first
+  (`ui.journal.stream_order`); each has its date, its count (`DaySummary`) and its note
+  to be read. Boxes and links work in place; a text is written on the page of its day (a
+  click on a date goes to the day; Enter on a date, and the pencil, write at the end of
+  the note). One flat virtual list of lines: with 2,000 notes 98 nodes are alive at
+  most, and a frame of scrolling takes under 2 ms at p95. The row has the months with
+  notes (`journal.MonthCells`), Previous and Next go by such a month, Today scrolls to
+  today. Tab walks what is in sight, then leaves; Control-Tab leaves at once. The level
+  is kept for the window (`[journal] level` in `state.toml`, written once chosen). Back
+  and Forward keep the level with the date: in All, scrolling moves the current place,
+  and going to a day is a step. The search kind Journal (`SearchKind.JOURNAL`, the
+  command Search the Journal, `search-journal`) covers the notes of days and periods
+  wherever they are, date trees and areas out of the agenda included; a result of a day
+  opens the level Day on it, one of a period the level of the period, with its note. The commands of the notes of
+  this week, month and year and the period links of the calendar go there too; the
+  other layouts open the note by itself. The heads of days one under another are
+  shortened by one rule (`DateWords.headings`): the year if it is known without it, the
+  name of the day, the month, then the day of the week; Today, Yesterday and Tomorrow
+  are never dropped. Images in the
+  text are not drawn in the days, as in no page that is read.
 - **Narrow window**: under 40 times the size of the text the column goes above the note,
   its parts folded but Schedule and To do.
 - The other layouts keep their day page as it is. The band of the month and the panel of
   the Agenda list a day by the same parts, in their own size.
+  As built (M14-T19): one list, `journal.DayGlance`, for the band of a day of the month
+  and for the panel of the Agenda with nothing selected (This Day; with an entry selected
+  the middle part is its Tasks, as before): the parts of `ui.journal.parts`, the marks
+  and the signs of the column, the count over them, the names of the day under the
+  title; no action of a part, no line opened in its place, no line of now. A box does
+  what it does in the Journal; a line, or Enter, goes to the Journal on that day. The
+  parts fold in the panel, with the folds of the Journal (`journal.PartFolds`); they do
+  not fold in the band, where Done is open. The words of the count are
+  `journal.DaySummary`, for the column, the band and the panel.
 
 **Agenda** (the second and third drawings): a row under the top bar has Previous, Next,
 the title of the period, and the choice Day, Week, Month. The year, the three days and the

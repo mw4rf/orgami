@@ -87,6 +87,12 @@ final class MouseSelection {
       origin = null;
       return;
     }
+    int task = viewport.taskAt(event.getX(), event.getY());
+    if (task >= 0) {
+      origin = null;
+      editor.takeMark(task);
+      return;
+    }
     int sign = viewport.signAt(event.getX(), event.getY());
     if (sign >= 0) {
       origin = null;

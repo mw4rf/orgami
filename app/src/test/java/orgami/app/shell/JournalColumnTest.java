@@ -445,18 +445,20 @@ class JournalColumnTest {
     files.write("more.org", "* TODO Post the letter\nSCHEDULED: <2027-02-01 Mon>\n");
     session.refresh();
     HeadlessFx.waitUntil("read again", () -> titles().contains("Post the letter"));
-    assertSame(head("Late"), fx(() -> action.getParent().getParent()));
+    assertSame(head("Late"), fx(() -> action.getParent().getParent().getParent()));
     HeadlessFx.run(() -> page().setPartAction(NamedPart.LATE, null));
     assertEquals(null, fx(action::getParent));
   }
 
   @Test
-  void theSelectedLineHasRoomForMoreAndTheNoteForAHead() {
+  void theOpenLineHasRoomForMoreAndTheNoteForAHead() {
     open();
     HeadlessFx.run(() ->
         page().setUnderLine(line -> Optional.of(new Label("Beneath " + line.entry().title()))));
     HeadlessFx.run(() -> page().focusLines());
     type(KeyCode.HOME, KeyCode.DOWN);
+    assertEquals(0, count("Beneath "), "a line that is only selected shows nothing more");
+    type(KeyCode.RIGHT);
     assertEquals(1, count("Beneath "));
     assertEquals(
         1,

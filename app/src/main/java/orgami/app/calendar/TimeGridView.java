@@ -29,6 +29,7 @@ import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.RowIntent;
 import orgami.app.write.TimeBlock;
 import orgami.engine.operations.When;
+import orgami.engine.view.AgendaItem;
 
 /**
  * One to seven days side by side (plan/UI.md §5): the hours, and above them a lane for whole days
@@ -80,6 +81,7 @@ public final class TimeGridView extends Control implements HoursView {
       };
   private final BooleanProperty dayNamedAbove =
       new SimpleBooleanProperty(this, "dayNamedAbove", false);
+  private final BooleanProperty amongLines = new SimpleBooleanProperty(this, "amongLines", false);
   private final StyleableProperty<Number> hourHeight =
       FACTORY.createStyleableNumberProperty(
           this, "hourHeight", "-og-hour-height", view -> view.hourHeight, 56);
@@ -199,6 +201,18 @@ public final class TimeGridView extends Control implements HoursView {
     return found.isPresent();
   }
 
+  /** The same by the line of the agenda that an entry is there for. */
+  public boolean selectReason(Predicate<AgendaItem> condition) {
+    Optional<GridCursor> found =
+        model.get().days().stream()
+            .flatMap(day ->
+                find(day, item -> item.event().isEmpty() && condition.test(item.reason()), null)
+                    .stream())
+            .findFirst();
+    found.ifPresent(cursor::set);
+    return found.isPresent();
+  }
+
   /** Goes to a day, without an entry. Does nothing if it is not shown. */
   @Override
   public void goTo(LocalDate day) {
@@ -218,6 +232,16 @@ public final class TimeGridView extends Control implements HoursView {
    */
   public BooleanProperty dayNamedAboveProperty() {
     return dayNamedAbove;
+  }
+
+  /**
+   * Whether the view is a part of a page that has its day, and what has no time, in other parts. A
+   * lone day then has neither a name nor a place for what has no time as long as there is nothing
+   * in it. The hours open at the whole hour before the first entry, or before now on today if that
+   * is earlier, and again on each other day. At their two ends the wheel is left to the page.
+   */
+  public BooleanProperty amongLinesProperty() {
+    return amongLines;
   }
 
   /** How many times higher than usual the hours are, within the limits. */

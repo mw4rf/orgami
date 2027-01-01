@@ -590,6 +590,9 @@ class JournalScenarioTest {
     HeadlessFx.click(scene, () -> part(line(VISIT), "journal-row-title"));
     awaitPage();
     assertEquals("2027-02-03.org", shown(workbench.journalView()), "the note stays");
+    assertTrue(isThere("open-line"), "the line is open in its place");
+    type(KeyCode.LEFT);
+    assertFalse(isThere("open-line"));
     type(KeyCode.ENTER);
     awaitShown(workbench.journalView(), VISIT);
     assertEquals("house.org", text("status-file"));
@@ -683,7 +686,11 @@ class JournalScenarioTest {
     HeadlessFx.waitUntil("the day", () -> opened().equals(Optional.of(TODAY)));
     awaitPage();
     assertTrue(
-        fx(() -> inSight("band-line").map(node -> ((Labeled) node).getText()).toList())
+        fx(() ->
+                inSight("day-glance")
+                    .flatMap(node -> node.lookupAll(".journal-row-title").stream())
+                    .map(node -> ((Text) node).getText())
+                    .toList())
             .contains(BENCH));
     assertEquals(
         "2027-02-02.org",
@@ -692,7 +699,7 @@ class JournalScenarioTest {
     HeadlessFx.click(scene, () -> inSight("band-close").findFirst().orElseThrow());
     HeadlessFx.awaitLayout(scene);
     assertEquals(Optional.empty(), opened());
-    assertFalse(isThere("band-line"));
+    assertFalse(isThere("day-glance"));
     assertNothingElse("the month");
   }
 

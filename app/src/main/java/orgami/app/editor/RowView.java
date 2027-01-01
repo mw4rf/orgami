@@ -627,6 +627,15 @@ final class RowView extends TextFlow {
     return isAway() ? null : signs.mark();
   }
 
+  /** The state of the title that the line is, or null. */
+  Node task() {
+    return isAway() ? null : signs.task();
+  }
+
+  boolean isOnTask(double x, double y) {
+    return task() != null && signs.isOnTask(x, y);
+  }
+
   boolean isOnSign(double x, double y) {
     return sign() != null && signs.isOnMark(x, y);
   }

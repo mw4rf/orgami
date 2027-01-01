@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -34,6 +37,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.calendar.Period;
 import orgami.app.command.Command;
 import orgami.app.command.CommandId;
@@ -45,6 +49,8 @@ import orgami.app.i18n.Messages.Language;
 import orgami.app.session.Session;
 import orgami.app.session.SessionState.Ready;
 import orgami.app.testing.HeadlessFx;
+import orgami.app.testing.JournalDays;
+import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.testing.Typeface;
@@ -397,6 +403,108 @@ class JournalLayoutTest {
     assertEquals("tag:garden", fx(() -> window.searchField().getText()));
     // The sidebar is at its place again.
     assertEquals(0, boundsOf(scene.lookup(".sidebar-pane")).getMinX());
+  }
+
+  /** What the page of the Journal is made of, and nothing else of the window. */
+  private static final Pattern OF_JOURNAL =
+      Pattern.compile(
+          "journal-.*|stream-.*|period-(?!label).*|under-note.*|day-part.*|day-column.*|open-line.*|line-action"
+              + "|writing-bar|hours-toggle|level-choice|page-head");
+
+  /** Every key of the journal of a day with another value than the one at first. */
+  private static final String JOURNAL_KEYS =
+      """
+      [ui.journal]
+      parts = ["Bench", "late", "done"]
+      under_way = "todo:TODO"
+      scheduled_before_deadline = "late"
+      done = ["note"]
+      linked = []
+      on_this_day = false
+      stream_order = "oldest-first"
+      [[ui.journal.section]]
+      name = "Bench"
+      query = "tag:bench"
+      on = "every-day"
+      [[property]]
+      key = "Mood"
+      """;
+
+  /** The day has its page of before, whatever the preferences say of the one of the Journal. */
+  @ParameterizedTest
+  @EnumSource(names = "JOURNAL", mode = EnumSource.Mode.EXCLUDE)
+  void theOtherLayoutsHaveNothingOfTheJournalOfADay(Layout layout) throws IOException {
+    files.today = JournalDays.TODAY;
+    files.clock = new SettableClock(JournalDays.NOW, ZoneOffset.UTC);
+    JournalDays.write(files);
+    String plain =
+        "[ui]\nlayout = \""
+            + layout.word()
+            + "\"\n[notes]\nfile_id = false\n[notes.daily]\ndirectory = \"days\"\n"
+            + "[workspace]\nroots = ["
+            + TestWorkspace.quoted(files.root())
+            + "]"
+            + EntryWindow.ALL;
+    files.preferences(plain);
+    boolean strip = layout == Layout.STRIP;
+    open(WindowState.DEFAULT, strip ? 360 : 1000, 700);
+    Snapshots.Images before = dayNote(layout + "-plain");
+
+    files.preferences(
+        JOURNAL_KEYS
+            + plain.replace(
+                "directory = \"days\"\n",
+                "directory = \"days\"\ncarry_over = \"off\"\ncarry_over_days = 1\n"
+                    + "properties = [\"Mood\"]\n"));
+    HeadlessFx.run(session::refresh);
+    TestWorkspace.await(session, state -> !state.preferences().ui().journal().onThisDay());
+    assertEquals(0, fx(() -> session.stateProperty().get().preferenceProblemCount()));
+    Snapshots.Images after = dayNote(layout + "-keys");
+    assertEquals(-1, Files.mismatch(before.light(), after.light()));
+    assertEquals(-1, Files.mismatch(before.dark(), after.dark()));
+
+    Map<String, List<CommandId>> refused =
+        Map.of(
+            "In the Journal layout only",
+            List.of(
+                CommandId.SHOW_JOURNAL_DAY,
+                CommandId.SHOW_JOURNAL_WEEK,
+                CommandId.SHOW_JOURNAL_MONTH,
+                CommandId.SHOW_JOURNAL_YEAR,
+                CommandId.SHOW_JOURNAL_ALL,
+                CommandId.SEARCH_JOURNAL),
+            "On the Journal page only",
+            List.of(
+                CommandId.SHOW_SMALL_MONTH,
+                CommandId.EDIT_DAY_PROPERTIES,
+                CommandId.LINK_TO_DAY_NOTE),
+            "On the Journal page, with the part Schedule",
+            List.of(CommandId.TOGGLE_JOURNAL_HOURS),
+            "On the Journal and Wiki pages only",
+            List.of(CommandId.PLACE_BACK, CommandId.PLACE_FORWARD));
+    refused.forEach((reason, ids) ->
+        ids.forEach(id -> {
+          assertTrue(fx(() -> command(id).disabled().get()), id.toString());
+          assertEquals(Optional.of(reason), fx(() -> command(id).disabledReason()), id.toString());
+        }));
+  }
+
+  /** Shows the note of today with the list of its day, and nothing of the Journal around it. */
+  private Snapshots.Images dayNote(String name) {
+    run(CommandId.SHOW_DAY_NOTE);
+    HeadlessFx.waitUntil("note", () -> isInSight(workbench.notes().node()));
+    awaitList(workbench.dayPage().agenda().list());
+    assertTrue(fx(() -> isInSight(workbench.dayPage().node())));
+    assertEquals(null, fx(() -> workbench.journalView().getScene()));
+    assertEquals(
+        List.of(),
+        fx(() ->
+            EntryWindow.all(scene.getRoot())
+                .flatMap(node -> node.getStyleClass().stream())
+                .filter(style -> OF_JOURNAL.matcher(style).matches())
+                .distinct()
+                .toList()));
+    return Snapshots.save("other-layout-" + name.toLowerCase(Locale.ROOT), scene);
   }
 
   // --- A layout that is given at the start ------------------------------------------

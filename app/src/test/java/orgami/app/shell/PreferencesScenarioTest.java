@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static orgami.app.shell.EntryWindow.fx;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -601,6 +602,20 @@ class PreferencesScenarioTest {
 
   private String export(Path report) {
     assertFalse(Files.exists(report));
+    // What is exported is the report in sight, which follows the preferences a moment after them.
+    boolean semicolons =
+        at.session.stateProperty().get().preferences().report().csvSeparator()
+            != Preferences.DEFAULTS.report().csvSeparator();
+    HeadlessFx.waitUntil(
+        "the report follows",
+        () ->
+            fx(() ->
+                at.workbench
+                    .list()
+                    .report()
+                    .map(shown -> new String(shown.csv(), StandardCharsets.UTF_8))
+                    .filter(text -> text.contains(";") == semicolons)
+                    .isPresent()));
     at.run(CommandId.EXPORT_REPORT);
     HeadlessFx.waitUntil(
         "exported",

@@ -370,7 +370,13 @@ having been copied (M4-T12, rule of the test package's `README.md`).
   endings into a file that has become homogeneous is refused by G5. Redo is the undo of the
   undo. A step of several writes that first creates a note (Carry Over to a day that
   has no note; a property given to a day that has none) leaves the creation out of what
-  Undo takes back: the note stays, as its template made it (M14-T05, M14-T06).
+  Undo takes back: the note stays, as its template made it (M14-T05, M14-T06). So does a
+  folder that was created for it, with what is in it: a folder is no write of an Org file and
+  no step of Undo, and orgami does not delete it. It is created and flushed before the first
+  write (§10, `WorkspaceFolder`), and only once the user has agreed. If the write is then
+  refused or the application stops in between, an empty folder stays, of which the journal
+  says nothing as nothing is half-done: the next attempt finds it and flushes it again
+  (M14-T15).
 - **Recovery at startup**: for each `begin` without `commit`, compare the file with the
   recorded fingerprints. Equal to "before": the write did not happen; record `abort`. Equal to
   the intended "after": record `commit`. Anything else: an external change intervened; report

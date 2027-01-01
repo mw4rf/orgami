@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.value.ObservableBooleanValue;
@@ -29,6 +30,7 @@ import orgami.orgcore.timestamp.DateRange;
 import orgami.orgcore.timestamp.DateStamp;
 import orgami.orgcore.timestamp.OrgTimestamp;
 import orgami.orgcore.tree.PlanningKeyword;
+import orgami.store.FileSnapshot;
 
 /**
  * Moves the unfinished entries of past days to today (plan/DECISIONS.md, DEC-040): those with an
@@ -42,6 +44,8 @@ final class OverdueActions {
   private final EntryActions actions;
   private final Supplier<Optional<AgendaListView>> rows;
   private final BooleanProperty any = new SimpleBooleanProperty(this, "any");
+
+  private final BooleanBinding mayAsk;
 
   /** What {@link #any} was found in. */
   private WorkspaceContent content;
@@ -70,12 +74,13 @@ final class OverdueActions {
     this.messages = messages;
     this.actions = actions;
     this.rows = rows;
+    this.mayAsk = actions.available().and(Bindings.not(editing));
     window
         .commands()
         .on(
             CommandId.MOVE_OVERDUE_TO_TODAY,
             this::ask,
-            actions.available().and(any).and(Bindings.not(editing)),
+            mayAsk.and(any),
             messages.text("palette.reason.no-overdue"));
     session.stateProperty().subscribe(this::look);
   }
@@ -141,7 +146,42 @@ final class OverdueActions {
 
   private void ask() {
     SessionState state = session.stateProperty().get();
-    Overdue overdue = find(state);
+    ask(find(state), state);
+  }
+
+  /** Does the same for some entries only, of any state of the files. */
+  void ask(List<EntryInfo> among) {
+    SessionState state = session.stateProperty().get();
+    if (mayAsk.get()) {
+      ask(find(among, state), state);
+    }
+  }
+
+  /** Whether some of these entries can be moved, in a state of the files. */
+  static boolean isAny(List<EntryInfo> among, SessionState state) {
+    return !find(among, state).movable().isEmpty();
+  }
+
+  private static Overdue find(List<EntryInfo> among, SessionState state) {
+    WorkspaceContent content = state.content();
+    List<EntryInfo> movable = new ArrayList<>();
+    int staying = 0;
+    for (EntryInfo shown : among) {
+      EntryInfo entry = SelectedEntry.now(shown, content);
+      FileSnapshot file = content.files().get(entry.file().path());
+      if (file == null || !isOverdue(entry, state.today()) || movable.contains(entry)) {
+        continue;
+      }
+      if (file.readOnlyReasons().isEmpty()) {
+        movable.add(entry);
+      } else {
+        staying++;
+      }
+    }
+    return new Overdue(movable, staying);
+  }
+
+  private void ask(Overdue overdue, SessionState state) {
     List<EntryInfo> entries = overdue.movable();
     if (entries.isEmpty()) {
       return;

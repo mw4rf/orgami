@@ -22,6 +22,7 @@ import orgami.engine.index.WorkspaceIndex;
 import orgami.engine.operations.CreateDay;
 import orgami.engine.operations.CreateFile;
 import orgami.engine.operations.CreatePeriod;
+import orgami.engine.operations.NewEntry;
 import orgami.engine.operations.Refusal;
 import orgami.engine.preferences.DateNames;
 import orgami.engine.preferences.NotePeriod;
@@ -285,16 +286,30 @@ class NoteWriterTest {
             + "[notes.daily]\n"
             + "template = [\"#+title: {EEEE} {d} {MMMM} {yyyy}\", \"{xxxx}-W{ww}\"]\n"
             + "entry = \"* {EEEE} {d} {MMMM} (W{ww}) {HH}:{mm} {text}\"\n"
-            + "[notes.weekly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, W{ww}\"]\n";
+            + "[notes.weekly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, {xxxx}-W{ww}\"]\n"
+            + "[notes.monthly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, {xxxx}-W{ww}\"]\n"
+            + "[notes.yearly]\nmode = \"file\"\ntemplate = [\"{EEEE} {d} {MMMM}, {xxxx}-W{ww}\"]\n";
     DateNames others =
         new DateNames(
             List.of("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
             IntStream.rangeClosed(1, 12).mapToObj(month -> "mois " + month).toList());
-    assertNames(preferences, DateNames.ENGLISH, "Friday 9 February", "Monday 5 February");
-    assertNames(preferences, others, "vendredi 9 mois 2", "lundi 5 mois 2");
+    assertNames(
+        preferences,
+        DateNames.ENGLISH,
+        "Friday 9 February",
+        "Monday 5 February, 2024-W06",
+        "Thursday 1 February, 2024-W05",
+        "Monday 1 January, 2024-W01");
+    assertNames(
+        preferences,
+        others,
+        "vendredi 9 mois 2",
+        "lundi 5 mois 2, 2024-W06",
+        "jeudi 1 mois 2, 2024-W05",
+        "lundi 1 mois 1, 2024-W01");
   }
 
-  private static void assertNames(String text, DateNames names, String day, String monday) {
+  private static void assertNames(String text, DateNames names, String day, String... periods) {
     NoteWriter writer = new NoteWriter(Files.preferences(text), () -> ID, DAY.atTime(14, 5), names);
     assertEquals(
         new CreateFile("#+title: " + day + " 2024\n2024-W06\n"),
@@ -302,14 +317,17 @@ class NoteWriterTest {
                 DailyNote.Missing.class,
                 writer.daily(WorkspaceIndex.EMPTY, List.of(ROOT), DAY).orElseThrow())
             .operation());
-    assertEquals(
-        new CreateFile(monday + ", W06\n"),
-        assertInstanceOf(
-                DailyNote.Missing.class,
-                writer
-                    .periodic(NotePeriod.WEEK, WorkspaceIndex.EMPTY, List.of(ROOT), DAY)
-                    .orElseThrow())
-            .operation());
+    List<NotePeriod> kinds = List.of(NotePeriod.WEEK, NotePeriod.MONTH, NotePeriod.YEAR);
+    for (int i = 0; i < kinds.size(); i++) {
+      assertEquals(
+          new CreateFile(periods[i] + "\n"),
+          assertInstanceOf(
+                  DailyNote.Missing.class,
+                  writer
+                      .periodic(kinds.get(i), WorkspaceIndex.EMPTY, List.of(ROOT), DAY)
+                      .orElseThrow())
+              .operation());
+    }
     assertEquals(day + " (W06) 14:05 Rain", writer.entry("Rain", DAY).entry().title());
   }
 
@@ -368,6 +386,70 @@ class NoteWriterTest {
     assertEquals(
         new DailyNote.Refused(Refusal.NOT_AN_ORG_NAME),
         daily(TREE + "notes.daily.datetree_file = \"journal.txt\"", WorkspaceIndex.EMPTY));
+  }
+
+  /** What is typed says more of the entry than the pattern does. */
+  @Test
+  void aKeywordTypedFirstMakesATask() {
+    NewEntry task = writer("").entry("TODO  call the plumber", DAY).entry();
+    assertEquals(Optional.of("TODO"), task.keyword());
+    assertEquals("00:00 call the plumber", task.title());
+    assertEquals(Optional.empty(), task.scheduled());
+
+    String scheduled = "[notes.daily]\ntasks = \"schedule\"\nentry = \"* TODO {text}\"\n";
+    NewEntry done = writer(scheduled).entry("DONE paid", DAY).entry();
+    assertEquals(Optional.of("DONE"), done.keyword());
+    assertEquals("paid", done.title());
+    assertEquals(Optional.empty(), done.scheduled());
+    NewEntry open = writer(scheduled).entry("Rain", DAY).entry();
+    assertEquals(Optional.of("TODO"), open.keyword());
+    assertTrue(open.scheduled().isPresent());
+
+    // A word alone is a text, and so is one that is no keyword of the file.
+    for (String text : List.of("TODO", "TODOS are many", "todo call")) {
+      NewEntry plain = writer("").entry(text, DAY).entry();
+      assertEquals(Optional.empty(), plain.keyword());
+      assertEquals("00:00 " + text, plain.title());
+    }
+  }
+
+  @Test
+  void theFileOfAMissingNoteAsItWouldBe() {
+    assertEquals(
+        DRAWER + "#+title: 2024-02-09\n",
+        writer("")
+            .with(missing("", WorkspaceIndex.EMPTY), WorkspaceIndex.EMPTY)
+            .document()
+            .source()
+            .text());
+    String text = "* 2024\n** 2024-02 February\n*** 2024-02-08 Thursday\n";
+    WorkspaceIndex index = index(OTHER, Map.of("journal.org", text));
+    DailyNote.Missing next =
+        assertInstanceOf(
+            DailyNote.Missing.class,
+            writer(TREE).daily(index, List.of(ROOT, OTHER), DAY).orElseThrow());
+    assertEquals(
+        text + "*** 2024-02-09 Friday\n",
+        writer(TREE).with(next, index).document().source().text());
+  }
+
+  @Test
+  void theFileOfAMissingNoteOfAPeriodAsItWouldBe() {
+    assertEquals(
+        DRAWER + "#+title: 2024-W06\n",
+        writer(WEEKLY)
+            .with(
+                assertInstanceOf(
+                    DailyNote.Missing.class, week(WEEKLY, WorkspaceIndex.EMPTY, "2024-02-09")),
+                WorkspaceIndex.EMPTY)
+            .document()
+            .source()
+            .text());
+    String tree = "[notes.yearly]\nmode = \"datetree\"\n";
+    WorkspaceIndex index = index(OTHER, Map.of("journal.org", "* 2023\n"));
+    DailyNote.Missing year =
+        assertInstanceOf(DailyNote.Missing.class, period(tree, NotePeriod.YEAR, index));
+    assertEquals("* 2023\n* 2024\n", writer(tree).with(year, index).document().source().text());
   }
 
   private static final String WEEKLY = "notes.weekly.mode = \"file\"\n";

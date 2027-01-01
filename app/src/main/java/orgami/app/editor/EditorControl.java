@@ -133,6 +133,8 @@ public final class EditorControl extends Region {
   private KeyTable keys = KeyTable.of(OperatingSystem.current());
   private Composition composition = Composition.NONE;
 
+  private Runnable onComposed = () -> {};
+
   /** Whether an input method has committed the start of what it still composes. */
   private boolean clauseCommitted;
 
@@ -165,6 +167,9 @@ public final class EditorControl extends Region {
 
   /** Told of a click on the box or on the triangle of a line. */
   private IntConsumer signTaker = _ -> {};
+
+  /** Told of a click on the state of a title. */
+  private IntConsumer markTaker = _ -> {};
 
   /**
    * The selection that the lines have their marks shown for: the one there is, but the former one
@@ -295,6 +300,11 @@ public final class EditorControl extends Region {
     }
 
     @Override
+    public void mark(int line) {
+      markTaker.accept(line);
+    }
+
+    @Override
     public void open(int line) {
       unfold(line);
     }
@@ -398,6 +408,11 @@ public final class EditorControl extends Region {
               document.foldOf(line).isPresent() ? "page.heading.folded" : "page.heading.unfolded",
               text.substring(text.indexOf(' ') + 1).strip(),
               level);
+      case LineFrame.Task(boolean done, _, _) ->
+          messages.text(
+              done ? "page.task.unmark" : "page.task.mark",
+              // After the stars and the keyword.
+              text.replaceFirst("^\\S+\\s+\\S+\\s*", ""));
       default -> "";
     };
   }
@@ -644,6 +659,15 @@ public final class EditorControl extends Region {
 
   void takeSign(int line) {
     signTaker.accept(line);
+  }
+
+  /** Sets what is told of a click on the state of a title, by the number of its line. */
+  public void setMarkTaker(IntConsumer taker) {
+    markTaker = taker;
+  }
+
+  void takeMark(int line) {
+    markTaker.accept(line);
   }
 
   /** Has the line of the caret at a height of this node, as far as the text can be scrolled. */
@@ -1414,9 +1438,15 @@ public final class EditorControl extends Region {
         document.seal();
       }
       clauseCommitted = false;
+      onComposed.run();
     }
     showOrHideCaret();
     viewport.followCaret();
+  }
+
+  /** Sets what runs when an input method has finished, or given up, what it composed. */
+  public void setOnComposed(Runnable action) {
+    onComposed = action;
   }
 
   private static boolean isLong(String text) {
@@ -1424,8 +1454,13 @@ public final class EditorControl extends Region {
   }
 
   private void forgetComposition() {
+    boolean composing = isComposing();
     composition = Composition.NONE;
     clauseCommitted = false;
+    if (composing) {
+      // Not now: the text may be about to be replaced.
+      Platform.runLater(() -> onComposed.run());
+    }
   }
 
   /** Whether an input method has a text that is not committed yet. */

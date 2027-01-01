@@ -101,6 +101,9 @@ final class StateFile implements AutoCloseable {
   // Identifiers of commits, and nothing else about what they have
   private static final PreferencePath EXCHANGE = PreferencePath.of("changes", "last_exchange");
   private static final PreferencePath UNOPENED = PreferencePath.of("changes", "unopened");
+  private static final PreferencePath JOURNAL_HOURS = PreferencePath.of("journal", "hours");
+  private static final PreferencePath JOURNAL_UNDER = PreferencePath.of("journal", "under");
+  private static final PreferencePath JOURNAL_LEVEL = PreferencePath.of("journal", "level");
 
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
   private static final PreferencePath WAITING = PreferencePath.of("reminders", "waiting");
@@ -184,7 +187,11 @@ final class StateFile implements AutoCloseable {
             size(document, HOURS_ZOOM).orElse(defaults.calendar().hours()),
             size(document, LINES_ZOOM).orElse(defaults.calendar().lines())),
         places(document, REFILED),
-        new JournalChoices(Set.copyOf(texts(document, JOURNAL_PARTS))),
+        new JournalChoices(
+            Set.copyOf(texts(document, JOURNAL_PARTS)),
+            text(document, JOURNAL_LEVEL).orElse(""),
+            flag(document, JOURNAL_HOURS).orElse(false),
+            Set.copyOf(texts(document, JOURNAL_UNDER))),
         new Received(
             text(document, EXCHANGE).flatMap(Received.Range::read),
             texts(document, UNOPENED).stream()
@@ -544,6 +551,13 @@ final class StateFile implements AutoCloseable {
     }
     after = withPlaces(after, CAPTURED, state.captured());
     after = withPlaces(after, REFILED, state.refiled());
+    if (!state.journal().level().isEmpty()) {
+      after = set(after, JOURNAL_LEVEL, state.journal().level());
+    }
+    if (state.journal().hours() || after.value(JOURNAL_HOURS).isPresent()) {
+      after = set(after, JOURNAL_HOURS, state.journal().hours());
+    }
+    after = withTexts(after, JOURNAL_UNDER, state.journal().under().stream().sorted().toList());
     return withReceived(
         withTexts(after, JOURNAL_PARTS, state.journal().parts().stream().sorted().toList()),
         state.received());

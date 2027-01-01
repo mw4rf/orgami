@@ -6,14 +6,17 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import orgami.app.calendar.layout.HourSpan;
 import orgami.app.model.AgendaList;
+import orgami.app.platform.SystemEvent;
 import orgami.app.write.TimeBlock;
 import orgami.engine.operations.When;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.CalendarGestures;
 import orgami.engine.preferences.CalendarHours;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.view.AgendaItem;
 import orgami.orgcore.timestamp.ClockTime;
 
 /**
@@ -39,6 +42,47 @@ public record TimeGridModel(
   /** A grid whose days have no shade. */
   public TimeGridModel(List<GridDay> days, AgendaList rows, Hours hours, LocalDate today) {
     this(days, rows, hours, today, Set.of());
+  }
+
+  /**
+   * Returns the same days with some of the entries only. The events of the system are not asked
+   * for.
+   *
+   * @param wanted by the line of the agenda that an entry is there for
+   */
+  public TimeGridModel only(Predicate<AgendaItem> wanted) {
+    Predicate<GridItem> stays = item -> item.event().isPresent() || wanted.test(item.reason());
+    return new TimeGridModel(
+        days.stream()
+            .map(day ->
+                new GridDay(
+                    day.date(),
+                    day.timed().stream().filter(shown -> stays.test(shown.key())).toList(),
+                    day.allDay().stream().filter(stays).toList(),
+                    day.deadlines().stream().filter(stays).toList()))
+            .toList(),
+        rows,
+        hours,
+        today,
+        shaded);
+  }
+
+  /** Returns the lines of the agenda that the entries of the days are there for. */
+  public List<AgendaItem> reasons() {
+    return days.stream()
+        .flatMap(GridDay::items)
+        .filter(item -> item.event().isEmpty())
+        .map(GridItem::reason)
+        .toList();
+  }
+
+  /** Returns the events of the calendar of the system that are on the days. */
+  public List<SystemEvent> events() {
+    return days.stream()
+        .flatMap(GridDay::items)
+        .flatMap(item -> item.event().stream())
+        .distinct()
+        .toList();
   }
 
   /** Whether a day has a shade. */

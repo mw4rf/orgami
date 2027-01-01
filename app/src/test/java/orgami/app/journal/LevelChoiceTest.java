@@ -13,6 +13,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import orgami.app.controls.ChoiceButton;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
 
@@ -25,6 +26,7 @@ class LevelChoiceTest {
   private List<String> selected() {
     return HeadlessFx.call(() ->
         choice.getChildren().stream()
+            .filter(ToggleButton.class::isInstance)
             .map(ToggleButton.class::cast)
             .filter(ToggleButton::isSelected)
             .map(ToggleButton::getText)
@@ -62,5 +64,22 @@ class LevelChoiceTest {
     HeadlessFx.run(() -> choice.getChildren().get(2).requestFocus());
     HeadlessFx.type(KeyCode.SPACE);
     assertEquals(List.of("Week", "Month"), asked);
+  }
+
+  @Test
+  void withoutRoomTheLevelsAreInAMenu() {
+    Scene scene = Snapshots.show(HeadlessFx.call(() -> new HBox(choice)), 400, 60);
+    HeadlessFx.run(() -> choice.show(List.of("Day", "Week", "Month"), "Week"));
+    HeadlessFx.awaitLayout(scene);
+    double words = HeadlessFx.call(() -> choice.prefWidth(-1));
+    assertEquals(words, HeadlessFx.call(choice::widthOfWords));
+    HeadlessFx.run(() -> choice.setCompact(true));
+    HeadlessFx.awaitLayout(scene);
+    assertTrue(HeadlessFx.call(() -> choice.prefWidth(-1)) < words);
+    assertEquals(words, HeadlessFx.call(choice::widthOfWords), "in sight or not");
+    ChoiceButton menu = HeadlessFx.call(() -> (ChoiceButton) choice.getChildren().getLast());
+    assertEquals("Week", HeadlessFx.call(menu::getText));
+    HeadlessFx.run(() -> menu.getItems().get(2).fire());
+    assertEquals(List.of("Month"), asked);
   }
 }

@@ -6,7 +6,10 @@ import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import orgami.engine.preferences.FormatPreferences;
@@ -33,6 +36,12 @@ import orgami.orgcore.tree.ZerothSection;
  */
 record DateTree(int entry, List<Heading> missing, int before, int level) {
   private static final String PROPERTY = "DATE_TREE";
+  private static final Pattern YEAR = Pattern.compile("([12][0-9]{3})");
+  private static final Pattern WEEK = Pattern.compile("([12][0-9]{3}-W[0-5][0-9])");
+  private static final Pattern MONTH =
+      Pattern.compile("([12][0-9]{3}-[01][0-9]) [\\p{L}\\p{M}\\p{N}]");
+  private static final Pattern DAY =
+      Pattern.compile("([12][0-9]{3}-[01][0-9]-[0123][0-9]) [\\p{L}\\p{M}\\p{N}]");
   private static final BodyOutline EMPTY =
       new BodyOutline(List.of(), List.of(), List.of(), List.of(), List.of());
 
@@ -108,6 +117,60 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
     return find(document, levels, base.orElseGet(() -> holder(document)), steps(day, language));
   }
 
+  /**
+   * Finds every day that {@link #find} finds at once, by the number of its heading: such as {@code
+   * 2026-12-02}, which may be that of no day.
+   *
+   * @return the headings, as their places in {@code Document.allEntries}
+   */
+  static SortedMap<String, Integer> all(Document document) {
+    return all(document, holder(document), List.of(YEAR, MONTH, DAY));
+  }
+
+  /** Does the same for the weeks, the months or the years. */
+  static SortedMap<String, Integer> all(Document document, NotePeriod period) {
+    return switch (period) {
+      case WEEK -> all(document, -1, List.of(YEAR, WEEK));
+      case MONTH -> all(document, holder(document), List.of(YEAR, MONTH));
+      case YEAR -> all(document, -1, List.of(YEAR));
+    };
+  }
+
+  private static SortedMap<String, Integer> all(
+      Document document, int holder, List<Pattern> patterns) {
+    List<Entry> entries = document.allEntries();
+    HeadingLevels levels = HeadingLevels.of(document);
+    int level = holder < 0 ? 1 : levels.below(entries.get(holder).level());
+    SortedMap<String, Integer> found = new TreeMap<>();
+    found.put("", holder);
+    for (int i = 0; i < patterns.size(); i++) {
+      SortedMap<String, Integer> below = new TreeMap<>();
+      for (Map.Entry<String, Integer> above : found.entrySet()) {
+        int end =
+            above.getValue() < 0
+                ? entries.size()
+                : OutlinePaths.subtreeEnd(entries, above.getValue());
+        // The first heading that is not before the one that is sought ends the search: so what is
+        // found is what is after all that was there.
+        String last = "";
+        for (int at = above.getValue() + 1; at < end; at++) {
+          if (entries.get(at).level() == levels.stars(level + i)) {
+            Matcher number =
+                patterns.get(i).matcher(OutlinePaths.title(document.source(), entries.get(at)));
+            if (number.find() && number.group(1).compareTo(last) > 0) {
+              last = number.group(1);
+              if (last.startsWith(above.getKey())) {
+                below.put(last, at);
+              }
+            }
+          }
+        }
+      }
+      found = below;
+    }
+    return found;
+  }
+
   /** Finds the heading of a week, a month or a year, which has only its year above it. */
   static DateTree find(
       Document document, HeadingLevels levels, NotePeriod period, LocalDate day, Locale language) {
@@ -123,7 +186,7 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
     int year = day.get(IsoFields.WEEK_BASED_YEAR);
     int number = day.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR);
     String week = String.format(Locale.ROOT, "%04d-W%02d", year, number);
-    return List.of(year(year), new Step(week, week, Pattern.compile("([12][0-9]{3}-W[0-5][0-9])")));
+    return List.of(year(year), new Step(week, week, WEEK));
   }
 
   /**
@@ -169,19 +232,13 @@ record DateTree(int entry, List<Heading> missing, int before, int level) {
     List<String> titles = titles(day, language);
     return List.of(
         year(day.getYear()),
-        new Step(
-            number(titles.get(1)),
-            titles.get(1),
-            Pattern.compile("([12][0-9]{3}-[01][0-9]) [\\p{L}\\p{M}\\p{N}]")),
-        new Step(
-            number(titles.get(2)),
-            titles.get(2),
-            Pattern.compile("([12][0-9]{3}-[01][0-9]-[0123][0-9]) [\\p{L}\\p{M}\\p{N}]")));
+        new Step(number(titles.get(1)), titles.get(1), MONTH),
+        new Step(number(titles.get(2)), titles.get(2), DAY));
   }
 
   private static Step year(int number) {
     String year = String.format(Locale.ROOT, "%04d", number);
-    return new Step(year, year, Pattern.compile("([12][0-9]{3})"));
+    return new Step(year, year, YEAR);
   }
 
   private static String number(String title) {

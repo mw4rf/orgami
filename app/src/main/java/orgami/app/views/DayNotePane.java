@@ -73,6 +73,9 @@ public final class DayNotePane extends HBox {
   /** Whether the text is that of a note, and not that there is none. */
   private boolean hasLines;
 
+  /** The notes that the links lead to. */
+  private List<PeriodNote> shownPeriods = List.of();
+
   /** Whether there are links, seen or not. */
   private boolean periodic;
 
@@ -193,7 +196,7 @@ public final class DayNotePane extends HBox {
       open.setDisable(true);
       if (!inOneLine) {
         // In one line they say themselves what they open, and most often stay the same.
-        links.getChildren().clear();
+        show(List.of());
       }
     }
     day = Optional.of(asked);
@@ -246,8 +249,14 @@ public final class DayNotePane extends HBox {
     }
   }
 
+  /** Names the links again: where they lead has changed. */
+  public void namesChanged() {
+    show(shownPeriods);
+  }
+
   /** The links that are there stay, so that the focus does too. */
   private void show(List<PeriodNote> found) {
+    shownPeriods = found;
     while (links.getChildren().size() > found.size()) {
       links.getChildren().removeLast();
     }
@@ -259,8 +268,7 @@ public final class DayNotePane extends HBox {
       Hyperlink link = (Hyperlink) links.getChildren().get(i);
       link.setText(note.title());
       link.setVisited(false);
-      String said =
-          messages.text(note.exists() ? "notes.period.open" : "notes.period.create", note.title());
+      String said = periods.said(note);
       link.setAccessibleText(said);
       if (inOneLine) {
         link.setTooltip(new Tooltip(said));

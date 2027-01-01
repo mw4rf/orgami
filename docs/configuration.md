@@ -220,7 +220,7 @@ being declared. A property with a list `NAME_ALL` in the file is an `"enum"`.
 | `agenda.time_in_headline` | true or false, `true` | Take the time in the title for a date without a time, in the lists of days, the calendar and the reminders. With `false`, the lines of `%%(…)` dates have no time either |
 | `agenda.under_way_minutes` | whole number from 1 to 1440, `30` | How long after its start an entry without an end is marked as under way in the agenda of the day of the layouts `"journal"` and `"planner"` |
 | `agenda.diary_date_style` | `"american"`, `"european"` or `"iso"`, `"american"` | The order of day, month and year in the dates that Emacs computes, such as `%%(diary-cyclic 14 1 31 2026)`: month first, day first or year first. `org-anniversary` and `org-class` always have the year first |
-| `agenda.inactive_timestamps` | true or false, `false` | List an entry on the days of its inactive dates too, such as `[2026-12-02 Wed]`, in the lists of days and in the calendar |
+| `agenda.inactive_timestamps` | true or false, `false` | List an entry on the days of its inactive dates too, such as `[2026-12-02 Wed]`, in the lists of days, in the calendar and in the Journal. What is [linked to a day](using.md#journal) has these dates in any case |
 | `agenda.skip_scheduled_if_done` | true or false, `false` | Hide the scheduled date of finished tasks |
 | `agenda.skip_deadline_if_done` | true or false, `false` | Hide the deadline of finished tasks |
 | `agenda.skip_timestamp_if_done` | true or false, `false` | Hide the other dates of finished tasks |
@@ -451,13 +451,13 @@ come first.
 | `notes.daily.template` | list of lines, `["#+title: {yyyy}-{MM}-{dd}"]` | Their first lines |
 | `notes.daily.datetree_file` | file, `"journal.org"` | The file, for `"datetree"` |
 | `notes.daily.also_named` | list of texts, `[]` | Other names that a file which is there may have. A new file never gets one |
-| `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to Today’s Note… makes. `{text}` is what you type; its level is that of its place |
+| `notes.daily.entry` | text, `"* {HH}:{mm} {text}"` | The heading that Add to the Note of the Day… and the field under the note make. `{text}` is what you type; its level is that of its place. A keyword of the file that you type first, as in `TODO Call back`, is the keyword of the heading |
 | `notes.daily.entry_under` | `"file"` or `"first-heading"`, `"file"` | Where it goes: at the end of the file, or last under the first heading |
 | `notes.daily.tasks` | `"off"`, `"schedule"` or `"show"`, `"off"` | The day of an open task without a date in the note of a day: none, as in Emacs; the day of the note, for which it is scheduled when a command gives it its keyword; the day of the note, on which orgami lists it without writing anything |
 | `notes.daily.preview_lines` | whole number from 1 to 20, `4` | How many lines of the note of a day are shown with the agenda of that day |
 | `notes.daily.carry_over` | `"offer"` or `"off"`, `"offer"` | The open tasks without a date that are left in the notes of earlier days: today lists them and offers to move them to its note, or they are not looked for. Nothing moves by itself |
 | `notes.daily.carry_over_days` | whole number from 1 to 3660, `30` | How many days before today have the notes in which these tasks are looked for |
-| `notes.daily.properties` | list of names, `[]` | The properties that are shown at the head of a day, in this order. Each must be a `[[property]]` |
+| `notes.daily.properties` | list of names, `[]` | The properties that are shown at the head of a day, in this order, to be filled in there: their type gives each its editor. Each must be a `[[property]]`. With none, there is no such line |
 | `notes.weekly.mode` | `"file"`, `"datetree"` or `"off"`, `"off"` | The note of a week: a file, a heading in a date tree, or none |
 | `notes.weekly.directory` | folder, `"journal"` | The folder of these files |
 | `notes.weekly.file_name` | text, `"{xxxx}-W{ww}.org"` | The names of these files |
@@ -677,17 +677,53 @@ Without a rule there are none.
 | `ui.page.facts` | list among `"state"`, `"priority"`, `"tags"` and `"dates"`, `["state", "priority", "tags", "dates"]` | What a page says of an entry with its title. One that is left out is not shown; their order does not change |
 | `ui.page.keep_line_breaks` | true or false, `false` | End the lines of a paragraph where they end in the file. Without it a paragraph goes on to the edge of the page |
 | `ui.page.text_width` | whole number from 0 to 200, `0` | How wide the text of a page is at most, in the middle, in ems: the size of its letters. `0`: all the width |
-| `ui.journal.parts` | list among `"schedule"`, `"to-do"`, `"late"`, `"deadlines"`, `"under-way"`, `"earlier-notes"`, `"habits"`, `"done"` and the names of your own parts, each at most once and at least one, `["schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done"]` | What a day of the Journal lists, in this order. One that is left out is not shown, but a part of your own is then the last. An entry is in the first part that takes it |
+| `ui.journal.parts` | list among `"schedule"`, `"to-do"`, `"late"`, `"deadlines"`, `"under-way"`, `"earlier-notes"`, `"habits"`, `"done"` and the names of your own parts, each at most once and at least one, `["schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done"]` | What a day of the Journal lists, in this order. An entry is in the first part that takes it. Without `"done"` or `"earlier-notes"` nothing of these is listed; the entries of any other part that is left out go back to `"schedule"` if they have a time, else to `"to-do"`, and are not listed if that one is left out too. A part of your own that is left out is the last |
 | `ui.journal.line_detail` | `"place"`, `"category"` or `"none"`, `"place"` | What is under the title of a line that has a time: the heading above the entry, or its category if there is none; always the category; or nothing |
 | `ui.journal.under_way` | a query, `""` | The entries that are under way on today, whatever their dates, such as `"todo:STARTED"`. Without it these are what lasts several days and the entry whose clock runs |
 | `ui.journal.scheduled_before_deadline` | `"under-way"` or `"late"`, `"under-way"` | Where an open entry is whose scheduled date is past and whose deadline is to come. The lists of days show it as late in both cases, as Org does |
 | `ui.journal.done` | list among `"closed"`, `"clock"`, `"state"` and `"note"`, `["closed", "clock", "state", "note"]` | What the part `"done"` lists of a day: what was closed, what was clocked, the changes of state, the notes of a logbook. `[]`: no such part |
 | `ui.journal.linked` | list among `"links"`, `"dates"`, `"mentions"` and `"changes"`, `["links", "dates", "mentions"]` | What is listed under the note as linked to the day: the links to the note, the inactive dates of the day, what names the note without a link. `"changes"` adds a list of its own, Changed that day: the notes changed and the entries done on that day, from the commits of the git repository that your files are in; a day without a commit has no such list. `[]`: neither list |
 | `ui.journal.on_this_day` | true or false, `true` | List the notes of the same day of earlier years under the note |
-| `ui.journal.stream_order` | `"newest-first"` or `"oldest-first"`, `"newest-first"` | The order of the days when their notes are read in a row |
+| `ui.journal.stream_order` | `"newest-first"` or `"oldest-first"`, `"newest-first"` | The order of the days when their notes are read in a row, and of the notes that the search of the Journal finds |
 | `ui.journal.section[].name` | text, required | A part of your own in the day. It is not the word of a part of orgami, and no two have the same |
 | `ui.journal.section[].query` | a query, required | The entries that it lists |
 | `ui.journal.section[].on` | `"today"` or `"every-day"`, `"today"` | The days that have this part |
+
+This is a whole set-up of the Journal. It has two properties to fill in each day, a part for what you wait
+for, which is there on every day, and the tasks that were left in the notes of the last two weeks:
+
+```toml
+[[property]]
+key = "Mood"
+type = "enum"
+values = ["good", "fair", "poor"]
+
+[[property]]
+key = "Sleep"
+type = "decimal"
+label = "Hours of sleep"
+
+[ui.journal]
+parts = ["schedule", "to-do", "Waiting", "late", "deadlines", "under-way", "earlier-notes", "done"]
+under_way = "todo:STARTED"
+done = ["closed", "note"]
+stream_order = "oldest-first"
+
+[[ui.journal.section]]
+name = "Waiting"
+query = "todo:WAITING"
+on = "every-day"
+
+[notes.daily]
+template = ["#+title: {EEEE} {d} {MMMM} {yyyy}"]
+properties = ["Mood", "Sleep"]
+carry_over = "offer"
+carry_over_days = 14
+```
+
+`"habits"` is left out: the habits of the day are then in `"schedule"` or `"to-do"`. `STARTED` and `WAITING`
+are keywords of this example: take those of your files. The values of a day are in the
+[drawer of its note](emacs.md#the-properties-of-a-day).
 
 A font that this computer does not have, or that orgami cannot draw, gives a warning, and the built-in one is
 used in its place. The case of its name does not matter. Your own style sheet is read after these fonts and has

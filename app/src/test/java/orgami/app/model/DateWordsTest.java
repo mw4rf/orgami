@@ -121,6 +121,27 @@ class DateWordsTest {
     assertEquals("Journal du 12/01/2025", numeric.journal(far));
   }
 
+  /** Each day loses the same at each step, and the days that have a name keep it. */
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "text | 2026-12-02 | Aujourd’hui, mercredi 2 décembre 2026; Aujourd’hui, mercredi 2 décembre;"
+            + " Aujourd’hui, mer. 2 décembre; Aujourd’hui, mer. 2 déc.; Aujourd’hui, 2 déc.",
+        "text | 2026-12-01 | Hier, mardi 1er décembre 2026; Hier, mardi 1er décembre;"
+            + " Hier, mar. 1er décembre; Hier, mar. 1 déc.; Hier, 1 déc.",
+        "text | 2026-11-30 | Lundi 30 novembre 2026; Lundi 30 novembre; Lun. 30 novembre; Lun. 30 nov.; 30 nov.",
+        "text | 2025-11-30 | Dimanche 30 novembre 2025; Dim. 30 nov. 2025; 30 nov. 2025",
+        "iso | 2026-12-02 | Aujourd’hui, mercredi 2026-12-02; Aujourd’hui, mer. 2026-12-02;"
+            + " Aujourd’hui, 2026-12-02",
+        "numeric | 2026-11-30 | Lundi 30/11/2026; Lundi 30/11; Lun. 30/11; 30/11",
+      })
+  void theHeadsOfDaysAreShortenedByOneRule(String format, LocalDate day, String forms) {
+    DateWords words = asked(Language.FRENCH, "format = \"" + format + "\"");
+    assertEquals(forms, String.join("; ", words.headings(day)));
+    assertEquals(words.title(day), words.headings(day).getFirst());
+  }
+
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',

@@ -6,28 +6,28 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyObjectProperty;
-import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.AccessibleAction;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
+import javafx.scene.TraversalDirection;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
@@ -40,6 +40,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextFlow;
+import orgami.app.controls.RowDrag;
 import orgami.app.controls.ShorterLabel;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.JournalDay.EntryLine;
@@ -48,9 +49,10 @@ import orgami.app.journal.JournalDay.Group;
 import orgami.app.journal.JournalDay.Line;
 import orgami.app.model.ClockWords;
 import orgami.app.model.DateWords;
+import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.model.SignWords;
-import orgami.engine.journal.DayJournal.Summary;
+import orgami.engine.journal.DayPart;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
 import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.engine.preferences.Preferences;
@@ -64,24 +66,28 @@ import orgami.engine.preferences.Preferences;
  * the part, and pass over the folded ones; Left goes to the head of the part. On a head, Up and
  * Down go to the other heads, Right unfolds the part or goes into it, Left folds it and Space does
  * either. On a line, Space marks it done or open again, Enter opens its page, Escape goes back.
+ *
+ * <p>The selected line can be open, with something under it: Right opens it, then goes into what is
+ * there, as Tab does; Left closes it before it goes to the head.
  */
 final class DayColumn extends VBox {
   private static final PseudoClass STACKED = PseudoClass.getPseudoClass("stacked");
   private static final PseudoClass NONE_SELECTED = PseudoClass.getPseudoClass("none-selected");
-
-  /** What is said to be folded of a part of a day that is not today, where it is another thing. */
-  private static final String PAST = "/past";
 
   /** What the user asks for. */
   interface Requests {
     /** Selects a line, by its place among the entries of the day. */
     void select(int line);
 
+    /** Selects a line and shows what is under it, or takes that away. */
+    void unfold(int line, boolean open);
+
     /** Shows the page of an entry. */
     void open(EntryLine line);
 
     /**
-     * Goes back a step: from the page of an entry, else from the selected line.
+     * Goes back a step: closes the line that is open, else leaves the page of an entry, else the
+     * selected line.
      *
      * @return whether there was one
      */
@@ -128,15 +134,22 @@ final class DayColumn extends VBox {
   private boolean showsNow = true;
   private int selected = -1;
 
+  /** Whether the selected line is open. */
+  private boolean unfolded;
+
+  /** What had the keyboard in the lines while they are made again; null for nothing. */
+  private Node keeper;
+
+  /** Whether that was seen. */
+  private boolean showsFocus;
+
   /** The part whose head has the keyboard; null if it is a line, or nothing. */
   private Part head;
 
   /** Where the selected line was among those in sight, for one that is gone. */
   private int place = -1;
 
-  /** The parts that the user has folded, or unfolded if they are folded at first. */
-  private final ReadOnlyObjectWrapper<Set<String>> toggled =
-      new ReadOnlyObjectWrapper<>(this, "toggled", Set.of());
+  private final PartFolds folds;
 
   /** Whether some parts are open now against what is kept; not kept. */
   private final Map<Part, Boolean> forNow = new HashMap<>();
@@ -146,19 +159,38 @@ final class DayColumn extends VBox {
 
   private Function<EntryLine, Optional<Node>> underLine = _ -> Optional.empty();
 
+  private final LineDrag drag = new LineDrag();
+
+  /** Schedule as hours, in the place of its lines while that is wanted. */
+  private final DayHours hours;
+
+  /** Whether the hours have just come, and are to be in sight with the head of their part. */
+  private boolean hoursCame;
+
+  /** Whether they came with another day, and not to the day that was there. */
+  private boolean dayCame;
+
+  /** Whether they were there before the lines were made again, for the same day. */
+  private boolean hoursStay;
+
   /** Whether the next minute is waited for. */
   private boolean waiting;
 
   /**
    * @param clock the time of the line of now
-   * @param folds what {@link #toggledProperty} had
+   * @param hours what Schedule is shown as while they are on
    */
   DayColumn(
-      Messages messages, Supplier<LocalDateTime> clock, Set<String> folds, Requests requests) {
+      Messages messages,
+      Supplier<LocalDateTime> clock,
+      PartFolds folds,
+      DayHours hours,
+      Requests requests) {
+    this.hours = hours;
     this.messages = messages;
     this.clock = clock;
     this.requests = requests;
-    toggled.set(Set.copyOf(folds));
+    this.folds = folds;
     this.list = new Lines();
     this.scroll = new ScrollPane(list);
     getStyleClass().add("day-column");
@@ -182,9 +214,25 @@ final class DayColumn extends VBox {
             list.requestFocus();
           }
         });
+    scroll
+        .viewportBoundsProperty()
+        .subscribe(view -> {
+          hours.setRoom(view.getHeight());
+          if (hoursCame && view.getHeight() > 0) {
+            // They came before the lines had a height.
+            Platform.runLater(this::revealNewHours);
+          }
+        });
     VBox.setVgrow(scroll, Priority.ALWAYS);
     getChildren().addAll(top, rule(), scroll);
     placeHead();
+    // They may be changed where the day is listed elsewhere.
+    folds
+        .toggledProperty()
+        .subscribe(_ -> {
+          openParts();
+          showCurrent();
+        });
     sceneProperty()
         .subscribe(scene -> {
           if (scene != null) {
@@ -237,6 +285,12 @@ final class DayColumn extends VBox {
 
   /** Shows no lines until there are others. */
   void clear() {
+    drag.cancel();
+    if (hours.grid().isFocused()) {
+      // They are not there for a moment, and the lines are.
+      list.requestFocus();
+    }
+    hours.clear();
     day = null;
     selected = -1;
     head = null;
@@ -244,35 +298,52 @@ final class DayColumn extends VBox {
     forNow.clear();
     nodes = List.of();
     parts = List.of();
-    showSummary("", "");
+    DaySummary.NONE.showIn(summary);
     list.getChildren().clear();
     scroll.setVvalue(0);
   }
 
   /** Shows the lines of the day, with none selected. The head that has the keyboard keeps it. */
   void show(JournalDay value, Preferences preferences) {
+    drag.cancel();
+    Node owner = getScene() == null ? null : getScene().getFocusOwner();
+    keeper = owner != list && isInLines(owner) ? owner : null;
+    showsFocus = keeper != null && keeper.isFocusVisible();
+    boolean had = day != null && hours.getParent() != null;
+    hoursStay = had && hours.isShown() && selected >= 0;
+    dayCame = day == null || dayCame && hoursCame;
+    hoursCame = hours.isShown() && (!had || hoursCame);
     day = value;
     selected = -1;
     SignWords words = new SignWords(messages, preferences, today);
-    showSummary(value.journal().summary(), words);
+    DaySummary.of(value.journal().summary(), words, messages).showIn(summary);
     List<DayLineNode> all = new ArrayList<>();
     List<DayPartNode> shown = new ArrayList<>();
-    for (Group group : value.groups()) {
+    for (Group group : groups(value)) {
       List<Node> inPart = new ArrayList<>();
+      List<Node> under = new ArrayList<>();
       List<DayLineNode> entries = new ArrayList<>();
       for (Line line : group.lines()) {
         switch (line) {
           case EntryLine entry -> {
             DayLineNode node = new DayLineNode(entry, all.size(), messages, words, lineOwner);
+            drag.follow(node);
             all.add(node);
             entries.add(node);
             inPart.add(node);
           }
-          case EventLine event -> inPart.add(new EventNode(event));
+          case EventLine event -> inPart.add(new EventNode(event, messages, requests::show));
+        }
+        if (!hours.has(line)) {
+          under.add(inPart.getLast());
         }
       }
       DayPartNode part = known.computeIfAbsent(group.part(), this::part);
-      part.show(group.name(), inPart, entries);
+      if (isHours(group.part())) {
+        part.showInstead(group.name(), inPart.size(), hours, under, entries);
+      } else {
+        part.show(group.name(), inPart, entries);
+      }
       shown.add(part);
     }
     nodes = List.copyOf(all);
@@ -298,36 +369,38 @@ final class DayColumn extends VBox {
     tick();
   }
 
+  /** The parts with a line, and Schedule without one if it is shown as hours. */
+  private List<Group> groups(JournalDay value) {
+    if (!hours.isShown()) {
+      return value.groups();
+    }
+    return value.journal().partsWith(NamedPart.SCHEDULE).stream()
+        .map(DayPart::part)
+        .flatMap(part ->
+            value
+                .part(part)
+                .or(() ->
+                    isHours(part)
+                        ? Optional.of(new Group(part, JournalDay.name(part, messages), List.of()))
+                        : Optional.empty())
+                .stream())
+        .toList();
+  }
+
+  /** Whether a part has hours above its lines. */
+  private boolean isHours(Part part) {
+    return part == NamedPart.SCHEDULE && hours.isShown();
+  }
+
+  /** Whether an entry stands in the hours, where the keys of the lines do not go. */
+  private boolean isInHours(DayLineNode node) {
+    return isHours(node.line().part()) && hours.has(node.line());
+  }
+
   private DayPartNode part(Part part) {
     DayPartNode node = new DayPartNode(part, messages, partOwner);
     node.setAction(Optional.ofNullable(actions.get(part)));
     return node;
-  }
-
-  private void showSummary(Summary value, SignWords words) {
-    List<String> shown = new ArrayList<>();
-    List<String> said = new ArrayList<>();
-    if (value.tasks() > 0) {
-      String done =
-          messages.text(
-              "journal.summary.done", messages.whole(value.done()), messages.whole(value.tasks()));
-      shown.add(done);
-      said.add(done);
-    }
-    if (value.clockedMinutes() > 0) {
-      shown.add(messages.text("journal.summary.clocked", words.duration(value.clockedMinutes())));
-      said.add(
-          messages.text(
-              "journal.summary.clocked", ClockWords.spoken(messages, value.clockedMinutes())));
-    }
-    showSummary(String.join(" · ", shown), String.join(", ", said));
-  }
-
-  private void showSummary(String text, String said) {
-    summary.setText(text);
-    summary.setAccessibleText(said);
-    summary.setVisible(!text.isEmpty());
-    summary.setManaged(!text.isEmpty());
   }
 
   /** Puts the action of a part at the right of its head; null for none. */
@@ -343,8 +416,8 @@ final class DayColumn extends VBox {
   }
 
   /**
-   * Sets what gives the node under the selected line. It is asked when a line is selected and when
-   * the lines are made again.
+   * Sets what gives the node under the line that is open. It is asked when a line is opened and
+   * when the lines are made again.
    */
   void setUnderLine(Function<EntryLine, Optional<Node>> value) {
     underLine = value;
@@ -353,14 +426,77 @@ final class DayColumn extends VBox {
 
   void showUnderLine() {
     for (DayLineNode node : nodes) {
-      node.setUnder(node.index() == selected ? underLine.apply(node.line()) : Optional.empty());
+      boolean open = node.index() == selected && unfolded;
+      node.setOpen(open);
+      node.setUnder(open ? underLine.apply(node.line()) : Optional.empty());
+    }
+  }
+
+  /** Sets where the lines can be dragged to: see {@link JournalPage#setRowDrag}. */
+  void setRowDrag(RowDrag places, Function<EntryLine, Optional<String>> stays) {
+    drag.set(places, stays);
+  }
+
+  private boolean isInLines(Node node) {
+    for (Node one = node; one != null; one = one.getParent()) {
+      if (one == list) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** What had the keyboard has it again, or the lines if it is gone. */
+  private void giveBack() {
+    Node before = keeper;
+    keeper = null;
+    if (before == null) {
+      return;
+    }
+    if (!isInLines(before) || before.isDisabled()) {
+      focusLines();
+    } else if (!before.isFocused() && (!showsFocus || !isUnderLine(before))) {
+      before.requestFocus();
+    }
+  }
+
+  /** Whether it was under the open line, where it has the keyboard again as the keys give it. */
+  private boolean isUnderLine(Node control) {
+    return selected >= 0
+        && nodes
+            .get(selected)
+            .under()
+            .filter(OpenLine.class::isInstance)
+            .filter(under -> ((OpenLine) under).focus(control))
+            .isPresent();
+  }
+
+  /** Gives the lines the keyboard as the Tab key does, so that the frame is there. */
+  void focusLines() {
+    top.requestFocusTraversal(TraversalDirection.NEXT);
+    if (!list.isFocused()) {
+      list.requestFocus();
     }
   }
 
   // --- The selected line -----------------------------------------------------
 
-  /** Marks the line that is selected. */
-  void select(OptionalInt wanted) {
+  /**
+   * Marks the line that is selected.
+   *
+   * @param open whether it is open
+   */
+  void select(OptionalInt wanted, boolean open) {
+    boolean came = day != null && hoursCame;
+    mark(wanted, open);
+    hoursStay = false;
+    if (came) {
+      revealNewHours();
+    }
+    giveBack();
+  }
+
+  private void mark(OptionalInt wanted, boolean open) {
     int value = wanted.orElse(-1);
     if (value >= 0) {
       head = null;
@@ -369,8 +505,9 @@ final class DayColumn extends VBox {
       showCurrent();
       return;
     }
-    boolean other = value != selected;
+    boolean other = value != selected || open != unfolded;
     selected = value;
+    unfolded = open;
     showCurrent();
     if (other) {
       showUnderLine();
@@ -378,6 +515,13 @@ final class DayColumn extends VBox {
     if (selected >= 0) {
       place = inSight().indexOf(nodes.get(selected));
       DayLineNode node = nodes.get(selected);
+      if (isInHours(node)) {
+        // Where the user has scrolled to since they came is not left for them.
+        if (!hours.grid().isFocused() && !hoursStay) {
+          revealHours();
+        }
+        return;
+      }
       if (isInSight(selected) && partOf(node).lines().getFirst() == node) {
         reveal(partOf(node).head());
       }
@@ -398,7 +542,7 @@ final class DayColumn extends VBox {
     Optional<DayPartNode> part = partOfHead();
     return part.isPresent()
         ? part.get().head()
-        : selected >= 0 && isInSight(selected) ? nodes.get(selected) : null;
+        : selected >= 0 && isLine(selected) ? nodes.get(selected) : null;
   }
 
   private Optional<DayPartNode> partOfHead() {
@@ -414,16 +558,22 @@ final class DayColumn extends VBox {
     reveal(part.head());
   }
 
-  /** The entries whose part is open. */
+  /** The lines whose part is open. */
   private List<DayLineNode> inSight() {
     return parts.stream()
         .filter(DayPartNode::isOpen)
         .flatMap(part -> part.lines().stream())
+        .filter(node -> !isInHours(node))
         .toList();
   }
 
-  /** Whether the part of a line is open. */
+  /** Whether the part of an entry is open. */
   boolean isInSight(int line) {
+    return partOf(nodes.get(line)).isOpen();
+  }
+
+  /** Whether an entry is a line in sight, and not in the hours. */
+  private boolean isLine(int line) {
     return inSight().contains(nodes.get(line));
   }
 
@@ -431,8 +581,36 @@ final class DayColumn extends VBox {
     return parts.stream().filter(part -> part.lines().contains(line)).findFirst().orElseThrow();
   }
 
-  private void reveal(Node node) {
-    if (getScene() == null) {
+  /** Has the hours in sight with the head of their part, once they are there and have a height. */
+  private void revealNewHours() {
+    if (hoursCame && scroll.getViewportBounds().getHeight() > 0) {
+      hoursCame = false;
+      if (hours.isShown()) {
+        revealHours();
+        if (dayCame && selected >= 0 && isLine(selected)) {
+          // Whoever goes to a line of another day wants to see it.
+          reveal(nodes.get(selected));
+        }
+      }
+    }
+  }
+
+  /** The head is what is in sight if there is no room for both. */
+  private void revealHours() {
+    parts.stream()
+        .filter(part -> isHours(part.part()))
+        .findFirst()
+        .ifPresent(part -> {
+          if (part.isOpen()) {
+            reveal(hours);
+          }
+          reveal(part.head());
+        });
+  }
+
+  /** Has a line, a head or something in them in sight. */
+  void reveal(Node node) {
+    if (getScene() == null || !isInLines(node)) {
       return;
     }
     list.applyCss();
@@ -447,25 +625,58 @@ final class DayColumn extends VBox {
     if (bounds.getMinY() < top) {
       scroll.setVvalue(Math.max(0, bounds.getMinY()) / most);
     } else if (bounds.getMaxY() > top + view) {
-      scroll.setVvalue(Math.min(most, bounds.getMaxY() - view) / most);
+      // The top of one that is higher than the view.
+      double wanted = Math.min(bounds.getMinY(), bounds.getMaxY() - view);
+      scroll.setVvalue(Math.min(most, wanted) / most);
     }
+  }
+
+  /**
+   * Leaves what is under the open line for the next line in sight.
+   *
+   * @return whether there is one
+   */
+  boolean goToNextLine() {
+    List<DayLineNode> all = inSight();
+    int next = selected < 0 ? -1 : all.indexOf(nodes.get(selected)) + 1;
+    if (next <= 0 || next >= all.size()) {
+      return false;
+    }
+    focusLines();
+    requests.select(all.get(next).index());
+    return true;
   }
 
   /** The node of the selected line, or the lines if there is none in sight. */
   Node selectedNode() {
-    return selected >= 0 && isInSight(selected) ? nodes.get(selected) : list;
+    return selected < 0 || !isInSight(selected)
+        ? list
+        : isLine(selected) ? nodes.get(selected) : hours.selectedNode();
   }
 
   Node list() {
     return list;
   }
 
-  // --- Folds -----------------------------------------------------------------
-
-  /** The parts that the user has folded, or unfolded if they are folded at first: to be kept. */
-  ReadOnlyObjectProperty<Set<String>> toggledProperty() {
-    return toggled.getReadOnlyProperty();
+  /**
+   * Shows where rows would be in the hours if the user let go of them now. Only what is in sight of
+   * the hours is a place. At the edge of the lines, the hours come into sight.
+   */
+  void bringToHours(List<EntryRow> rows, double sceneX, double sceneY, boolean fine) {
+    Point2D at = scroll.sceneToLocal(sceneX, sceneY);
+    if (!hours.isShown() || !isInLines(hours) || !scroll.contains(at)) {
+      hours.sendAway();
+      return;
+    }
+    double edge = 1.5 * summary.getFont().getSize();
+    if (at.getY() < edge || at.getY() > scroll.getHeight() - edge) {
+      reveal(hours);
+      scroll.layout();
+    }
+    hours.bring(rows, sceneX, sceneY, fine);
   }
+
+  // --- Folds -----------------------------------------------------------------
 
   /** Has only the two first parts of orgami open at first, and keeps nothing of what follows. */
   void setStacked(boolean value) {
@@ -507,21 +718,11 @@ final class DayColumn extends VBox {
     }
     return stacked
         ? part == NamedPart.SCHEDULE || part == NamedPart.TO_DO
-        : toggled.get().contains(key(part)) == isFoldedAtFirst(part);
-  }
-
-  /** What was done stays out of the way of what is to do; a past day has nothing else. */
-  private boolean isFoldedAtFirst(Part part) {
-    return part == NamedPart.DONE && !isPast();
+        : folds.isOpen(part, isPast());
   }
 
   private boolean isPast() {
     return day != null && day.day().isBefore(today);
-  }
-
-  /** What is kept of the parts of a past day is about them only. */
-  private String key(Part part) {
-    return part == NamedPart.DONE && isPast() ? part.word() + PAST : part.word();
   }
 
   private void fold(DayPartNode part) {
@@ -530,12 +731,7 @@ final class DayColumn extends VBox {
     if (stacked) {
       forNow.put(part.part(), open);
     } else if (isOpen(part.part()) != open) {
-      Set<String> all = new HashSet<>(toggled.get());
-      String key = key(part.part());
-      if (!all.remove(key)) {
-        all.add(key);
-      }
-      toggled.set(Set.copyOf(all));
+      folds.toggle(part.part(), isPast());
     }
     boolean hides = !open && selected >= 0 && part.lines().contains(nodes.get(selected));
     openParts();
@@ -564,7 +760,9 @@ final class DayColumn extends VBox {
     LocalDateTime time = clock.get();
     boolean isToday = day.day().equals(time.toLocalDate());
     nodes.forEach(node -> node.at(time, isToday));
-    Optional<Group> schedule = day.part(NamedPart.SCHEDULE).filter(_ -> isToday && showsNow);
+    hours.tick();
+    Optional<Group> schedule =
+        day.part(NamedPart.SCHEDULE).filter(part -> isToday && showsNow && !isHours(part.part()));
     if (schedule.isEmpty()) {
       if (now.getParent() instanceof VBox body) {
         body.getChildren().remove(now);
@@ -655,6 +853,11 @@ final class DayColumn extends VBox {
     }
 
     @Override
+    public void unfold(DayLineNode line, boolean open) {
+      requests.unfold(line.index(), open);
+    }
+
+    @Override
     public void menu(DayLineNode line) {
       requests.menu(line.line(), line);
     }
@@ -699,19 +902,27 @@ final class DayColumn extends VBox {
       for (DayPartNode part : parts) {
         all.add(part.head());
         if (part.isOpen()) {
-          all.addAll(part.lines());
+          all.addAll(part.lines().stream().filter(node -> !isInHours(node)).toList());
         }
       }
       return all;
     }
 
     private void pressed(KeyEvent event) {
+      if (event.getCode() == KeyCode.ESCAPE && drag.cancel()) {
+        event.consume();
+        return;
+      }
+      if (event.getTarget() != this && event.getCode() != KeyCode.ESCAPE) {
+        // It is for what is under a line, or at the head of a part.
+        return;
+      }
       if (event.isShortcutDown() || event.isAltDown() || event.isControlDown()) {
         return;
       }
       Optional<DayPartNode> atHead = partOfHead();
       Optional<DayLineNode> line =
-          atHead.isEmpty() && selected >= 0 && isInSight(selected)
+          atHead.isEmpty() && selected >= 0 && isLine(selected)
               ? Optional.of(nodes.get(selected))
               : Optional.empty();
       if (event.getCode() == KeyCode.CONTEXT_MENU
@@ -752,6 +963,8 @@ final class DayColumn extends VBox {
         case RIGHT -> {
           if (!part.isOpen()) {
             fold(part);
+          } else if (isHours(part.part())) {
+            hours.enter();
           } else if (!part.lines().isEmpty()) {
             requests.select(part.lines().getFirst().index());
           }
@@ -779,7 +992,25 @@ final class DayColumn extends VBox {
         case DOWN -> goToLine(at >= 0 ? at + 1 : Math.max(0, place));
         case HOME -> goToLine(0);
         case END -> goToLine(Integer.MAX_VALUE);
-        case LEFT -> line.ifPresent(node -> goToHead(partOf(node)));
+        case LEFT ->
+            line.ifPresent(node -> {
+              if (unfolded) {
+                requests.unfold(node.index(), false);
+              } else {
+                goToHead(partOf(node));
+              }
+            });
+        case RIGHT ->
+            line.ifPresent(node -> {
+              if (unfolded) {
+                goUnder(node);
+              } else {
+                requests.unfold(node.index(), true);
+              }
+            });
+        case TAB -> {
+          return unfolded && line.filter(this::goUnder).isPresent();
+        }
         case SPACE -> line.ifPresent(node -> requests.toggle(node.line()));
         case ENTER -> line.ifPresent(node -> requests.open(node.line()));
         default -> {
@@ -787,6 +1018,12 @@ final class DayColumn extends VBox {
         }
       }
       return true;
+    }
+
+    /** Gives the keyboard to the first control under the open line, if there is one. */
+    private boolean goUnder(DayLineNode node) {
+      return node.under().filter(OpenLine.class::isInstance).isPresent()
+          && ((OpenLine) node.under().get()).focusFirst();
     }
 
     /** Selects one of the lines in sight, the nearest one to a place; a head if there is none. */
@@ -831,8 +1068,10 @@ final class DayColumn extends VBox {
   }
 
   /** An event of the calendar of the system, on the surface that such events have everywhere. */
-  private final class EventNode extends StackPane {
-    EventNode(EventLine line) {
+  static final class EventNode extends StackPane {
+    private final Runnable act;
+
+    EventNode(EventLine line, Messages messages, BiConsumer<EventRow, Node> show) {
       EventRow row = line.row();
       getStyleClass().addAll("event-line", "day-event");
       row.tint().apply(this);
@@ -848,11 +1087,26 @@ final class DayColumn extends VBox {
       HBox.setHgrow(texts.getChildren().getLast(), Priority.ALWAYS);
       texts.getStyleClass().add("day-event-texts");
       getChildren().addAll(surface, texts);
+      act = () -> show.accept(row, this);
       setOnMouseClicked(event -> {
         if (event.getButton() == MouseButton.PRIMARY) {
-          requests.show(row, this);
+          act.run();
         }
       });
+    }
+
+    /** Shows what there is to know of the event. */
+    void act() {
+      act.run();
+    }
+
+    @Override
+    public void executeAccessibleAction(AccessibleAction action, Object... parameters) {
+      if (action == AccessibleAction.FIRE) {
+        act.run();
+      } else {
+        super.executeAccessibleAction(action, parameters);
+      }
     }
   }
 }

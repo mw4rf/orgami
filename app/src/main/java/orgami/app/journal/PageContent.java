@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -213,8 +214,38 @@ public final class PageContent {
    * @param count how many lines at most
    */
   public List<String> firstLines(int count) {
-    List<String> lines = new ArrayList<>();
+    return lines(count, _ -> true).stream().map(Line::text).toList();
+  }
+
+  /**
+   * Returns the same lines of some of the rows as one text, which has the ends of lines that the
+   * page has: those of a paragraph are joined as they are there.
+   */
+  String firstText(int count, Predicate<PageRow> wanted) {
+    return lines(count, wanted).stream()
+        .map(line -> line.text() + (line.goesOn() ? ParagraphLines.JOIN : '\n'))
+        .collect(Collectors.joining())
+        .strip();
+  }
+
+  /**
+   * A line of the file in plain words.
+   *
+   * @param goesOn whether the page joins the next one to it
+   */
+  private record Line(String text, boolean goesOn) {
+    @Override
+    public String toString() {
+      return "Line[goesOn=" + goesOn + "]";
+    }
+  }
+
+  private List<Line> lines(int count, Predicate<PageRow> wanted) {
+    List<Line> lines = new ArrayList<>();
     for (PageRow row : rows) {
+      if (!wanted.test(row)) {
+        continue;
+      }
       Map<Integer, StringBuilder> words = new LinkedHashMap<>();
       Link last = null;
       for (PageRun run : row.runs()) {
@@ -229,7 +260,9 @@ public final class PageContent {
             .computeIfAbsent(source.positionAt(run.start()).line(), _ -> new StringBuilder())
             .append(text);
       }
+      int left = words.size();
       for (StringBuilder line : words.values()) {
+        left--;
         String text = line.toString().strip();
         if (text.isEmpty() || TABLE_RULE.matcher(text).matches()) {
           continue;
@@ -237,7 +270,8 @@ public final class PageContent {
         if (lines.size() == count) {
           return lines;
         }
-        lines.add(text);
+        lines.add(
+            new Line(text, left > 0 && line.charAt(line.length() - 1) == ParagraphLines.JOIN));
       }
     }
     return lines;

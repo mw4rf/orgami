@@ -355,10 +355,14 @@ public final class AccessibilityAudit {
 
   /** The Tab key is a character here. Control-Tab leaves, and that must be said. */
   private void stays(String page, Node node) {
-    String help = HeadlessFx.call(node::getAccessibleHelp);
-    if (help == null || !help.contains("Control-Tab")) {
+    if (!saysControlTab(node)) {
       keys.add(page + " | " + nameOf(node) + " | nothing says that Control-Tab leaves it");
     }
+  }
+
+  private static boolean saysControlTab(Node node) {
+    String help = HeadlessFx.call(node::getAccessibleHelp);
+    return help != null && help.contains("Control-Tab");
   }
 
   /** What a screen reader says of a node by itself. */
@@ -706,6 +710,11 @@ public final class AccessibilityAudit {
       if (now == from && now instanceof TextArea area) {
         stays(page, now);
         HeadlessFx.run(area::undo);
+        leaveText();
+        HeadlessFx.awaitLayout(scene);
+        now = HeadlessFx.call(scene::getFocusOwner);
+      } else if (now == from && saysControlTab(now)) {
+        // The Tab key walks the parts of the control first.
         leaveText();
         HeadlessFx.awaitLayout(scene);
         now = HeadlessFx.call(scene::getFocusOwner);

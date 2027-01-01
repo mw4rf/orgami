@@ -48,6 +48,8 @@ public enum Icon {
   CLOCK("M8 2.5a5.5 5.5 0 1 1 0 11a5.5 5.5 0 1 1 0-11z M8 5v3.2l2.3 1.4"),
   /** A sheet with lines: a note. */
   NOTE("M3.5 2.5h9v11h-9z M6 5.5h4 M6 8h4 M6 10.5h2"),
+  /** Two marks of a quotation: words that name something. */
+  QUOTE("M7 8.5h-3.5v-3.5h3.5v3.5c0 1.6-.9 2.6-2.5 3 M13 8.5h-3.5v-3.5h3.5v3.5c0 1.6-.9 2.6-2.5 3"),
   /** An arrow that goes down into a tray: what is captured. */
   TRAY("M8 2.5v6 M5.3 6l2.7 2.7l2.7-2.7 M2.5 9.5v4h11v-4"),
   /** The mark of a heading of Org. */
@@ -60,6 +62,9 @@ public enum Icon {
   WINDOW("M2.5 3h11v10h-11z M2.5 6h11"),
   KEYBOARD("M1.8 4.5h12.4v7.5h-12.4z M4.4 7h.2 M6.8 7h.2 M9.2 7h.2 M11.5 7h.2 M5.2 9.6h5.6"),
   FILTER("M2.5 3.5h11l-4.2 5.2v4.3l-2.6-1.4v-2.9z"),
+  MORE(
+      "M3.5 7.5a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z M8 7.5a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z"
+          + " M12.5 7.5a.5 .5 0 1 1 0 1a.5 .5 0 1 1 0-1z"),
   /** The mark of the application: a bird folded in paper. */
   BIRD(
       "M1.5 2.5L8.8 5.6L7.2 10.4z M8.8 5.6L11.4 3.2L14.8 4.8L12.2 5.3L10.6 10.6L7.2 10.4"

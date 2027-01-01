@@ -11,6 +11,8 @@ public enum SearchKind {
   NOTES,
   /** The entries and the files that have a link that matches. */
   LINKS,
+  /** The notes of the days and of the periods, and what is in them. */
+  JOURNAL,
   /**
    * The versions of the notes in which the words came or went. Git finds them, not the query: the
    * words are taken as they are typed.

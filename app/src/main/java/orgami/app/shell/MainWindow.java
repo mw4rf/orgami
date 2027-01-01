@@ -155,6 +155,11 @@ public final class MainWindow {
   private final ObjectProperty<Received> received =
       new SimpleObjectProperty<>(this, "received", Received.NONE);
   private final BooleanProperty textAge = new SimpleBooleanProperty(this, "textAge");
+  private final ObjectProperty<Set<String>> journalUnder =
+      new SimpleObjectProperty<>(this, "journalUnder", Set.of());
+  private final BooleanProperty journalHours = new SimpleBooleanProperty(this, "journalHours");
+  private final ObjectProperty<String> journalLevel =
+      new SimpleObjectProperty<>(this, "journalLevel", "");
   private final BooleanProperty closedEntries = new SimpleBooleanProperty(this, "closedEntries");
   private final BooleanProperty systemEvents = new SimpleBooleanProperty(this, "systemEvents");
   private final BooleanProperty entriesColumn = new SimpleBooleanProperty(this, "entriesColumn");
@@ -212,6 +217,9 @@ public final class MainWindow {
     journalParts.set(state.journal().parts());
     received.set(state.received());
     textAge.set(state.textAge());
+    journalHours.set(state.journal().hours());
+    journalUnder.set(state.journal().under());
+    journalLevel.set(state.journal().level());
     closedEntries.set(state.closedEntries());
     systemEvents.set(state.systemEvents());
     sidebarOrders.set(state.sidebarOrders());
@@ -357,7 +365,8 @@ public final class MainWindow {
             new ColumnWidths(entriesWidth.get(), dayListWidth.get()),
             new CalendarSizes(panelHeight.get(), hoursZoom.get(), linesZoom.get()),
             refiled.get(),
-            new JournalChoices(journalParts.get()),
+            new JournalChoices(
+                journalParts.get(), journalLevel.get(), journalHours.get(), journalUnder.get()),
             received.get(),
             textAge.get());
     return normal;
@@ -381,6 +390,9 @@ public final class MainWindow {
             journalParts,
             received,
             textAge,
+            journalHours,
+            journalUnder,
+            journalLevel,
             closedEntries,
             systemEvents,
             sidebarOrders,
@@ -588,6 +600,21 @@ public final class MainWindow {
   /** What other machines brought, as the state of the window keeps it. */
   ObjectProperty<Received> receivedProperty() {
     return received;
+  }
+
+  /** The lists under the note that are folded; the page of the Journal keeps it up to date. */
+  ObjectProperty<Set<String>> journalUnderProperty() {
+    return journalUnder;
+  }
+
+  /** Whether the Journal shows the part Schedule of its day as hours. */
+  BooleanProperty journalHoursProperty() {
+    return journalHours;
+  }
+
+  /** The level of the Journal that the user has chosen, by its word; empty for none. */
+  ObjectProperty<String> journalLevelProperty() {
+    return journalLevel;
   }
 
   /** The orders of the notes and of the files in the sidebar. */

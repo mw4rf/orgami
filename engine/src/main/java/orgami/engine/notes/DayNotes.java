@@ -35,12 +35,19 @@ public final class DayNotes {
   /** Where a title has a date, as the headings of a date tree. */
   private static final Pattern DATE = Pattern.compile("([12][0-9]{3})-([01][0-9])-([0-3][0-9]) ");
 
-  /** The paths of the files, with the words for a day. */
-  private final List<String> names;
+  /**
+   * The path of a file for each day.
+   *
+   * @param path with the words for a day
+   * @param pattern what every such path has: a file is asked for its day after that only
+   */
+  private record Name(String path, Pattern pattern) {}
+
+  private final List<Name> names;
 
   private final List<Path> trees;
 
-  private DayNotes(List<String> names, List<Path> trees) {
+  private DayNotes(List<Name> names, List<Path> trees) {
     this.names = names;
     this.trees = trees;
   }
@@ -58,6 +65,7 @@ public final class DayNotes {
                   .flatMap(name ->
                       roots.stream().flatMap(root -> path(root, daily.directory(), name).stream()))
                   .distinct()
+                  .map(path -> new Name(path, Placeholders.pattern(path)))
                   .toList(),
               List.of());
       case DATETREE ->
@@ -70,7 +78,7 @@ public final class DayNotes {
   /**
    * The braces of the folders are no words: they are doubled, which changes no name into another.
    */
-  private static Optional<String> path(Path root, String directory, String name) {
+  static Optional<String> path(Path root, String directory, String name) {
     try {
       String folder = root.resolve(directory).toString().replace("{", "{{").replace("}", "}}");
       Path path = root.getFileSystem().getPath(folder).resolve(name).normalize();
@@ -80,7 +88,7 @@ public final class DayNotes {
     }
   }
 
-  private static Optional<Path> tree(Path root, String name) {
+  static Optional<Path> tree(Path root, String name) {
     try {
       return Optional.of(root.resolve(name).normalize());
     } catch (InvalidPathException e) {
@@ -124,7 +132,10 @@ public final class DayNotes {
       return Optional.empty();
     }
     String path = WrittenPath.of(file);
-    return names.stream().flatMap(name -> Placeholders.dayOf(name, path).stream()).findFirst();
+    return names.stream()
+        .filter(name -> name.pattern().matcher(path).matches())
+        .flatMap(name -> Placeholders.dayOf(name.path(), path).stream())
+        .findFirst();
   }
 
   private static Optional<LocalDate> above(OrgFile file, int entry, boolean itself) {

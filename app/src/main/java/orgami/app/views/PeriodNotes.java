@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.app.model.DateWords;
@@ -34,6 +35,7 @@ public final class PeriodNotes {
 
   private final Messages messages;
   private final BiConsumer<NotePeriod, LocalDate> open;
+  private BooleanSupplier inJournal = () -> false;
 
   /**
    * @param open opens the note of the period that a day is in, and creates it first if there is
@@ -42,6 +44,24 @@ public final class PeriodNotes {
   public PeriodNotes(Messages messages, BiConsumer<NotePeriod, LocalDate> open) {
     this.messages = Objects.requireNonNull(messages);
     this.open = Objects.requireNonNull(open);
+  }
+
+  /**
+   * Sets what says whether the notes are opened at their level of the Journal, where nothing is
+   * created by going there: what the links are called follows.
+   */
+  public void setInJournal(BooleanSupplier value) {
+    inJournal = Objects.requireNonNull(value);
+  }
+
+  /** Says what a link to a note does. On the JavaFX Application Thread. */
+  String said(PeriodNote note) {
+    return inJournal.getAsBoolean()
+        ? messages.text(
+            "notes.period.show",
+            note.title(),
+            messages.text("journal.period.open." + note.period().word()))
+        : messages.text(note.exists() ? "notes.period.open" : "notes.period.create", note.title());
   }
 
   /** Returns the note of the ISO week of a day; nothing if the preferences want none. */

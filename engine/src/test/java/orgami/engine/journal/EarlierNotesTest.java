@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import orgami.engine.Files;
 import orgami.engine.index.FileOutline;
 import orgami.engine.preferences.NotePreferences;
@@ -82,6 +84,26 @@ class EarlierNotesTest {
     assertEquals(List.of("26 a", "27 b", "28 c"), tasks("", 3660, files));
     assertEquals(List.of(), tasks("mode = \"off\"", 30, files));
     assertThrows(IllegalArgumentException.class, () -> tasks("", 0, files));
+  }
+
+  /** {@code notes.daily.carry_over_days}: the least, what applies without the key, and the most. */
+  @ParameterizedTest
+  @CsvSource({"1, 1", ", 30", "3660, 3660"})
+  void theFirstDayThatCounts(String written, int days) {
+    int read =
+        Files.preferences(written == null ? "" : "notes.daily.carry_over_days = " + written + "\n")
+            .notes()
+            .daily()
+            .carryOverDays();
+    LocalDate first = TODAY.minusDays(days);
+
+    assertEquals(
+        List.of(first.getDayOfMonth() + " in"),
+        tasks(
+            "",
+            read,
+            file("journal/" + first.minusDays(1) + ".org", "* TODO out\n"),
+            file("journal/" + first + ".org", "* TODO in\n")));
   }
 
   /** The note is what is under the heading of the day; the heading is none of its tasks. */

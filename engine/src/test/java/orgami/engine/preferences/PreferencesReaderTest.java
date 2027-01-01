@@ -49,8 +49,10 @@ class PreferencesReaderTest {
 
   @Test
   void sampleIsRead() {
-    Preferences sample = reader.read(Texts.bytes(Texts.SAMPLE)).preferences();
+    PreferencesResult read = reader.read(Texts.bytes(Texts.SAMPLE));
+    Preferences sample = read.preferences();
 
+    assertEquals(List.of(), read.problems());
     assertEquals(7, sample.todo().sequences().getFirst().active().size());
     assertEquals(4, sample.todo().sequences().getFirst().done().size());
     assertEquals(9, sample.todo().keywords().size());
