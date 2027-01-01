@@ -19,6 +19,9 @@ edits. This page assumes that you use the default settings of Org; if you do not
 
 The folder is remembered. The next start opens it at once.
 
+If you already use orgami on another computer, you need not set everything again: see
+[Moving to another computer](#moving-to-another-computer).
+
 ## What is read
 
 - Every file whose name ends in `.org`, in the folder and in the folders inside it.
@@ -73,6 +76,8 @@ Everything is in one folder:
 | `trash/` | The files that you moved to the trash, whole |
 | `state.toml` | The size of the window and of its parts, the zoom of the calendar, what was shown last, and which exchanges with another machine have notes that you have not opened yet. It can be deleted: the window is then as at first |
 | `places.toml` | The files that you pinned, and those that you opened last |
+| `themes/` | The palettes that you wrote, if there are any |
+| `imports/` | Your settings as they were before each of the last five imports, if there were any |
 | `logs/` | What the application did, without any text of your files |
 
 `backups/`, `journal/` and `trash/` hold text of your files. Treat them as you treat the files.
@@ -83,6 +88,13 @@ the rest at once.
 
 If the file has an error, orgami does not touch it and says on which line the error is. Until it is
 corrected, the Org files are read-only.
+
+## Moving to another computer
+
+Copy your Org folder, or clone its git repository. Then carry your settings in one file: **File > Export
+Settings…** on the first computer, **File > Import Settings…** on the second, where the first start offers it
+too. Before anything changes, orgami shows what would, and asks where a folder is if it is not at the same
+place. The steps are in [The settings file](settings-file.md#moving-to-another-computer).
 
 ## How to go back
 

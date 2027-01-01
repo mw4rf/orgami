@@ -190,6 +190,7 @@ names the rule, the module, the class and the reference, never file content.
 | A8 Native code confined | all | `java.lang.foreign` and `System.load*` are named only in `orgami.app.platform` (DEC-033, DEC-041). |
 | A9 AWT confined | all | `java.awt.*` and `javax.swing.*` are named only in `orgami.app.platform`; A1 lets `app` require `java.desktop`. |
 | A10 Network confined (M16-T03) | all | `java.net.http`, `java.net.Socket`, `java.net.ServerSocket`, `java.net.URLConnection` and its kinds, `URL.openConnection` and `URL.openStream` are named only in `orgami.engine.calendars` (DEC-052); A1 lets `engine` require `java.net.http`. The Unix-domain channels of M15-T03 (`java.nio.channels`) are not concerned. |
+| A11 The settings file (M17-T07) | all | `ApplicationFile.palette` and `ApplicationFile.stylesheet` of `store`, the only ways to write a `.css`, are named only in `orgami.engine.settings.file` (and in `ApplicationFile` itself). In that package `ImportPlan`, `Rebasing`, `SettingsChange`, `SettingsFile`, `SettingsNames`, `SettingsReader` and `SettingsWriter`, with their nested types, name nothing of `java.io`, `java.net`, `java.nio.file` and `java.nio.channels`: what is asked of the computer comes through a predicate (DEC-054). A test fails if one of these names no longer exists. Not seen: a copy written to `imports/`, which is a `.toml` like the others. |
 
 Known limits: a forbidden member called through a subclass, what a child process or native
 code writes, and a property name built by concatenation are not seen. In `org-core`, a

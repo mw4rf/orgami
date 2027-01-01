@@ -42,11 +42,12 @@ Usage: ./og <command>
                    read-only list of the versions of a file, from git and from the backups in DIR:
                    instants, hashes and counts of what changed; prints no content
   settings check <FILE>
-  settings export --data DIR <FILE> [--replace]
-  settings import <FILE> --data DIR [--only PART,...] [--root 'OLD=NEW']... [--write]
+  settings export --data DIR <FILE> [--home HOME] [--replace]
+  settings import <FILE> --data DIR [--home HOME] [--only PART,...] [--root 'OLD=NEW']... [--write]
                    check a settings file, export the settings of the application directory DIR, or
                    import a file into it; an import writes nothing without --write, and must not be
-                   run while orgami runs on DIR; prints no content
+                   run while orgami runs on DIR; HOME is what ~ stands for in the settings, your own
+                   home if it is not given; prints no content
 EOF
 }
 

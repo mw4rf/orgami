@@ -134,7 +134,7 @@ Open questions / proposed plan edits
   | `./og dist` | the macOS application in `dist/` (ignored by Git), replaced at each run; built, trained and checked off the screen, so it needs no display (DEC-047) |
   | `./og corpus <dir> [--keywords 'A,B\|C,D'] [--preferences file.toml] [--today YYYY-MM-DD]` | read-only report on a directory of Org files: integrity, and counts of what the engine finds; never content |
   | `./og apply <dir> <operation> <FILE:LINE \| id:ID \| FILE> [arguments] [--preferences FILE] [--now YYYY-MM-DDTHH:MM] [--write --data DIR] [--despite-lock] [--diff]` | what an operation would change in a directory of Org files; writes nothing without `--write`, prints no content without `--diff`, which is never used on real data in a transcript; `./og apply --help` lists the operations |
-  | `./og settings check\|export\|import <FILE> [--data DIR] [--only PARTS] [--root 'OLD=NEW'] [--replace] [--write]` | checks a settings file, exports the settings of an application directory, or imports a file into one (nothing is written without `--write`; never on a directory where orgami runs): counts, places and orgami's own file names, never content |
+  | `./og settings check\|export\|import <FILE> [--data DIR] [--home DIR] [--only PARTS] [--root 'OLD=NEW'] [--replace] [--write]` | checks a settings file, exports the settings of an application directory, or imports a file into one (nothing is written without `--write`; never on a directory where orgami runs): counts, places and orgami's own file names, never content |
   | `./og format` | apply the formatter to all Java sources |
   | `./og hooks install` | install the pre-push hook, once per clone |
 

@@ -170,6 +170,71 @@ class SettingsCommandTest {
   }
 
   @Test
+  void theHomeIsTheOneThatIsGiven() throws IOException {
+    Path other = Files.createDirectories(base.resolve("given-" + MARK));
+    Files.createDirectories(other.resolve("org"));
+    write(
+        settings("[workspace]\nroots = [\"~/org\", \"~/work\"]\n")
+            + "[places]\npinned = [\"editor ~/org/a.org\"]\n");
+
+    assertEquals(0, run("import", "in.toml", "--data", "data"), this::shown);
+    assertTrue(lines().contains("root 1: not here"), this::shown);
+    String given = other.getFileName().toString();
+    assertEquals(0, run("import", "in.toml", "--data", "data", "--home", given), this::shown);
+    assertFalse(shown().contains("root 1:"), this::shown);
+    assertTrue(lines().contains("root 2: not here"), this::shown);
+
+    assertEquals(
+        0,
+        run(
+            "import",
+            "in.toml",
+            "--data",
+            "data",
+            "--home",
+            other.toString(),
+            "--root",
+            "~/work=" + other.resolve("org"),
+            "--write"),
+        this::shown);
+    assertEquals(
+        "[workspace]\nroots = [\"~/org\", \"~/org\"]\n",
+        Files.readString(data.resolve("preferences.toml")));
+    assertEquals(
+        List.of("editor " + other.resolve("org/a.org")),
+        StateDocument.parse(Files.readString(data.resolve("places.toml")))
+            .orElseThrow()
+            .value(PreferencePath.of("sidebar", "pinned"))
+            .orElseThrow());
+  }
+
+  @Test
+  void anExportWritesTheGivenHomeAsATilde() throws IOException {
+    Path other = Files.createDirectories(base.resolve("given-" + MARK));
+    Files.writeString(
+        data.resolve("preferences.toml"),
+        "[workspace]\nroots = [\"~/org\"]\ninclude = [\"**/*.toml\"]\n");
+    Files.writeString(
+        data.resolve("places.toml"),
+        StateDocument.EMPTY
+            .with(
+                PreferencePath.of("sidebar", "pinned"),
+                List.of("editor " + other.resolve("org/a.org")))
+            .text());
+
+    assertEquals(
+        0, run("export", "--data", "data", "out.toml", "--home", other.toString()), this::shown);
+    assertTrue(
+        Files.readString(base.resolve("out.toml")).contains("pinned = [\"editor ~/org/a.org\"]"));
+    // The workspace, where no export goes, is found with the same home.
+    Files.createDirectories(other.resolve("org"));
+    assertEquals(
+        1,
+        run("export", "--data", "data", other + "/org/a.toml", "--home", other.toString()),
+        this::shown);
+  }
+
+  @Test
   void aFolderOfAnotherSystemMustBeGivenAPlace() throws IOException {
     // Of Windows elsewhere, and of the others on Windows.
     boolean windows = base.getFileSystem().getSeparator().equals("\\");
@@ -348,6 +413,12 @@ class SettingsCommandTest {
             List.of("export", "--data", "data"),
             List.of("export", "--data", MARK, "out.toml"),
             List.of("export", "--data", "data", "out.toml", "--write"),
+            List.of("export", "--data", "data", "out.toml", "--home", MARK),
+            List.of("check", "in.toml", "--home", "home"),
+            List.of("import", "in.toml", "--data", "data", "--home"),
+            List.of("import", "in.toml", "--data", "data", "--home", MARK),
+            List.of("import", "in.toml", "--data", "data", "--home", "in.toml"),
+            List.of("import", "in.toml", "--data", "data", "--home", ""),
             List.of("import", "in.toml"),
             List.of("import", "in.toml", "--data"),
             List.of("import", "in.toml", "--data", "in.toml"),
@@ -370,7 +441,12 @@ class SettingsCommandTest {
   void theHelpHasTheCommandsAndTheWarning() {
     assertEquals(0, run("--help"));
     for (String words :
-        List.of("settings check", "settings export", "settings import", "while orgami runs")) {
+        List.of(
+            "settings check",
+            "settings export",
+            "settings import",
+            "--home",
+            "while orgami runs")) {
       assertTrue(text(out).contains(words), words);
     }
   }

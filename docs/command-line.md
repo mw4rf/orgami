@@ -101,7 +101,8 @@ The exit status is 0, 1 if git or the backups could not be read, and 2 if the ar
 `./og settings` carries your settings from one computer to another in one text file, as the application
 does: the preferences as you wrote them, your palettes, your stylesheet, the pinned files and the
 arrangement of the window. The file is TOML. It names your folders, your projects and your calendars:
-keep it as you keep `preferences.toml`.
+keep it as you keep `preferences.toml`. [The settings file](settings-file.md) says what it holds and what
+becomes of it.
 
 ```
 ./og settings check settings.toml
@@ -130,6 +131,14 @@ changes your settings unless you name them.
     is the folder as the file writes it, up to the first `=`; `NEW` is a whole path, or starts with `~/`.
     Keep the quotation marks, and repeat the option for another folder. The command calls a folder that is
     missing "root 2" if it is the second one of `workspace.roots`.
+
+`--home DIR`, for `export` and `import`, says which folder `~` stands for in the settings. Without it, that is
+the folder of your account. Use it with the settings of another account, or to try an import in folders made
+for it: no path that starts with `~` is then looked for in your own folder. The folder must exist.
+
+```
+./og settings import settings.toml --data trial/orgami --home trial/home --write
+```
 
 **Close orgami before you import.** The application has the pinned files and the arrangement in memory, and
 would write over them.

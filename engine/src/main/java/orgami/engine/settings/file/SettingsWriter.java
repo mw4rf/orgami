@@ -22,6 +22,7 @@ public final class SettingsWriter {
           + " read it with File > Import Settings.\n";
 
   private static final String QUOTES = "'''";
+  private static final String BASIC_QUOTES = "\"\"\"";
 
   private static final Pattern BARE_KEY = Pattern.compile("[A-Za-z0-9_-]+");
 
@@ -92,7 +93,12 @@ public final class SettingsWriter {
   private void longText(String text) {
     // The first line end after the quotes is not part of the text.
     out.append("text = ")
-        .append(isLiteral(text) ? QUOTES + "\n" + text + QUOTES : escaped(text))
+        .append(
+            isLiteral(text)
+                ? QUOTES + "\n" + text + QUOTES
+                : text.contains("\n")
+                    ? BASIC_QUOTES + "\n" + escapedLines(text) + BASIC_QUOTES
+                    : escaped(text))
         .append('\n');
   }
 
@@ -126,20 +132,55 @@ public final class SettingsWriter {
       char c = text.charAt(i);
       switch (c) {
         case '"' -> string.append("\\\"");
-        case '\\' -> string.append("\\\\");
         case '\n' -> string.append("\\n");
-        case '\r' -> string.append("\\r");
         case '\t' -> string.append("\\t");
-        default -> {
-          if (Character.isISOControl(c)) {
-            string.append("\\u00").append(Character.forDigit(c >> 4, 16));
-            string.append(Character.forDigit(c & 15, 16));
-          } else {
-            string.append(c);
-          }
-        }
+        default -> character(c, string);
       }
     }
     return string.append('"').toString();
+  }
+
+  /**
+   * Escapes a text that stands between three double quotes, so that it can still be read and mended
+   * by hand: line feeds and tabs stay as they are, and so do quotes, except one that would be the
+   * third in a row or that ends the text. No line ends in a lone backslash, which would join it to
+   * the next one.
+   */
+  private static String escapedLines(String text) {
+    StringBuilder lines = new StringBuilder();
+    int quotes = 0;
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (c == '"') {
+        quotes++;
+        if (quotes == BASIC_QUOTES.length() || i == text.length() - 1) {
+          lines.append('\\');
+          quotes = 0;
+        }
+        lines.append(c);
+        continue;
+      }
+      quotes = 0;
+      if (c == '\n' || c == '\t') {
+        lines.append(c);
+      } else {
+        character(c, lines);
+      }
+    }
+    return lines.toString();
+  }
+
+  /** Appends a character that is no quote, line feed or tab as a basic string has it. */
+  private static void character(char c, StringBuilder string) {
+    if (c == '\\') {
+      string.append("\\\\");
+    } else if (c == '\r') {
+      string.append("\\r");
+    } else if (Character.isISOControl(c)) {
+      string.append("\\u00").append(Character.forDigit(c >> 4, 16));
+      string.append(Character.forDigit(c & 15, 16));
+    } else {
+      string.append(c);
+    }
   }
 }

@@ -8,6 +8,11 @@ The window writes one text file, `preferences.toml`, in the folder of orgami
 ([where it is](getting-started.md#where-orgami-keeps-its-own-files)). It is in the format
 [TOML](https://toml.io), and you can still edit it by hand. This page is its reference.
 
+To have the same settings on another computer, do not copy the file by hand: **File > Export Settings…** writes it
+with your palettes, your stylesheet, the pinned files and the arrangement of the window into one file, and **File >
+Import Settings…** reads that file there, and lets you say where a folder is that has another place. See
+[The settings file](settings-file.md).
+
 - You need no file at all: every key has a default. Where a key stands for a variable of Org, the default is
   that of Org, but for [a few](#where-orgami-differs-from-org).
 - For one Org file, its own lines win: `#+TODO:`, `#+TAGS:`, `#+STARTUP:`, `#+ARCHIVE:` and so on.

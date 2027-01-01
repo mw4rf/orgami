@@ -20,6 +20,7 @@ import orgami.engine.settings.file.SettingsPart;
  *
  * @param file absolute
  * @param data the application directory, absolute; empty for {@code check} only. It need not exist.
+ * @param home what {@code ~} stands for, absolute; empty for the home of the user
  * @param parts the parts to import; empty for those that the file has
  * @param roots the new place of folders, by their path as the file has it
  */
@@ -27,14 +28,15 @@ record SettingsArguments(
     Action action,
     Path file,
     Optional<Path> data,
+    Optional<Path> home,
     boolean replace,
     Optional<Set<SettingsPart>> parts,
     Map<String, String> roots,
     boolean write) {
   enum Action {
     CHECK("check", Set.of()),
-    EXPORT("export", Set.of(DATA, REPLACE)),
-    IMPORT("import", Set.of(DATA, ONLY, ROOT, WRITE));
+    EXPORT("export", Set.of(DATA, HOME, REPLACE)),
+    IMPORT("import", Set.of(DATA, HOME, ONLY, ROOT, WRITE));
 
     private final String word;
     private final Set<String> options;
@@ -46,6 +48,7 @@ record SettingsArguments(
   }
 
   static final String DATA = "--data";
+  static final String HOME = "--home";
   static final String REPLACE = "--replace";
   static final String ONLY = "--only";
   static final String ROOT = "--root";
@@ -98,6 +101,7 @@ record SettingsArguments(
         action,
         path(base, files.getFirst()),
         Optional.ofNullable(options.get(DATA)).map(name -> directory(base, name, action)),
+        Optional.ofNullable(options.get(HOME)).map(name -> home(base, name)),
         options.containsKey(REPLACE),
         Optional.ofNullable(options.get(ONLY)).map(SettingsArguments::parts),
         roots,
@@ -153,6 +157,15 @@ record SettingsArguments(
     }
     if (action == Action.EXPORT || Files.exists(path)) {
       throw new IllegalArgumentException("the application directory is not a directory");
+    }
+    return path;
+  }
+
+  /** As it is given: the paths of the settings that start with it are written so too. */
+  private static Path home(Path base, String argument) {
+    Path path = path(base, argument);
+    if (!Files.isDirectory(path)) {
+      throw new IllegalArgumentException("the directory after " + HOME + " is not there");
     }
     return path;
   }

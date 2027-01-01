@@ -313,6 +313,45 @@ final class ArchitectureRules {
           List.of("java.awt.*", "javax.swing.*"),
           List.of());
 
+  /** The package that reads, writes and imports the settings file. */
+  static final String SETTINGS_FILE_PACKAGE = "orgami.engine/orgami.engine.settings.file.*";
+
+  /**
+   * A11: only the package of the settings file names the two ways to write a style sheet. The one
+   * class of {@code store} that declares them is exempt, and no other.
+   */
+  static final ClassRule A11_STYLE_SHEETS =
+      new ClassRule(
+          "A11",
+          "palettes and stylesheets written only by orgami.engine.settings.file, DEC-054",
+          ALL,
+          Set.of(SETTINGS_FILE_PACKAGE, "orgami.store/orgami.store.ApplicationFile"),
+          List.of(
+              "orgami.store.ApplicationFile#palette", "orgami.store.ApplicationFile#stylesheet"),
+          List.of());
+
+  /** The classes that decide what an import does and what a settings file is. */
+  static final Set<String> SETTINGS_FILE_PURE =
+      Set.of(
+          "orgami.engine/orgami.engine.settings.file.ImportPlan",
+          "orgami.engine/orgami.engine.settings.file.Rebasing",
+          "orgami.engine/orgami.engine.settings.file.SettingsChange",
+          "orgami.engine/orgami.engine.settings.file.SettingsFile",
+          "orgami.engine/orgami.engine.settings.file.SettingsNames",
+          "orgami.engine/orgami.engine.settings.file.SettingsReader",
+          "orgami.engine/orgami.engine.settings.file.SettingsWriter");
+
+  /** A11: these classes touch no file and no network: they get bytes, texts and answers. */
+  static final ClassRule A11_PURITY =
+      new ClassRule(
+          "A11",
+          "the settings file is read, written and planned without I/O, DEC-054",
+          EnumSet.of(ENGINE),
+          Set.of(),
+          SETTINGS_FILE_PURE,
+          List.of("java.io.*", "java.net.*", "java.nio.file.*", "java.nio.channels.*"),
+          List.of());
+
   static final List<ClassRule> CLASS_RULES =
       List.of(
           A2_JAVAFX,
@@ -322,7 +361,9 @@ final class ArchitectureRules {
           A6_OPERATING_SYSTEM,
           A7_TOMLJ,
           A8_NATIVE_CODE,
-          A9_AWT);
+          A9_AWT,
+          A11_STYLE_SHEETS,
+          A11_PURITY);
 
   private ArchitectureRules() {}
 

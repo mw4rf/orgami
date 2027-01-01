@@ -70,6 +70,22 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
   information window of one file. If you follow the link to such an attached file, the system opens it in
   that program, whatever its extension. orgami does not see this: look at the file in the Finder first if
   you do not trust where it comes from.
+- The [settings file](settings-file.md#limits) carries your settings to another computer, with these limits:
+  - what the system allowed orgami, such as the calendar or the notifications, is asked again on each computer;
+  - a shortcut to capture from any application has no effect where the system has none, nor a font that is not
+    installed;
+  - the place of the window is not carried, and the size of the narrow window has an effect only where that layout
+    was used before;
+  - a path that the preferences leave at its default does not follow a folder that you choose, such as that of
+    `git.repository` with `git.enabled = true`: write the key before you export, or set it afterwards;
+  - nor does a whole path in a key that counts from the folder of your files, such as the folder of a kind of notes
+    or the target of a capture template;
+  - in a path under a folder that you choose, `\` is read as a separator, even if it is part of a name;
+  - a stylesheet outside the folder of orgami is written beside the preferences only if nothing is at its old place
+    on the other computer, and a palette that is a symbolic link is replaced where the link leads;
+  - a folder written for another kind of system, such as `C:\Users\me\org` on a Mac, must be given its place before
+    the import;
+  - preferences with the line ends of Windows keep them, and show each as `\r` in the file.
 - In a reminder, an entry without an ID is known by its place and title. If you rename it, its reminder
   goes from the list.
 

@@ -415,6 +415,67 @@ class ArchitectureRulesTest {
     assertEquals(reported ? Set.of("A9") : Set.of(), rulesBroken(module, type));
   }
 
+  // A11
+
+  @ParameterizedTest
+  @CsvSource({
+    "ENGINE, orgami.engine.settings.file.SettingsFolder, palette, false",
+    "ENGINE, orgami.engine.settings.file.SettingsFolder$Inner, stylesheet, false",
+    "STORE, orgami.store.ApplicationFile, palette, false",
+    "STORE, orgami.store.ExportFile, palette, true",
+    "ENGINE, orgami.engine.settings.SettingsReader, stylesheet, true",
+    "APP, orgami.app.session.PaletteFolder, palette, true",
+    "APP, orgami.engine.settings.file.SettingsFolder, palette, true",
+    "CLI, orgami.cli.settings.SettingsCommand, stylesheet, true",
+    "APP, orgami.app.session.PaletteFolder, write, false",
+  })
+  void styleSheetsAreWrittenByTheSettingsFileOnly(
+      ProductionModule module, String name, String method, boolean reported) {
+    Set<Reference> references = classCalling("orgami.store.ApplicationFile", method).references();
+    ClassReferences type = new ClassReferences(name, references);
+
+    assertEquals(reported ? Set.of("A11") : Set.of(), rulesBroken(module, type));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "ImportPlan, true",
+    "ImportPlan$Planned, true",
+    "Rebasing, true",
+    "SettingsChange, true",
+    "SettingsFile$Head, true",
+    "SettingsNames, true",
+    "SettingsReader, true",
+    "SettingsWriter, true",
+    "SettingsFolder, false",
+    "ImportPlanner, false",
+  })
+  void theSettingsFileIsPlannedWithoutFiles(String name, boolean reported) {
+    ClassReferences type =
+        new ClassReferences(
+            "orgami.engine.settings.file." + name, sample("ReadingSample").references());
+
+    assertEquals(reported ? Set.of("A11") : Set.of(), rulesBroken(ProductionModule.ENGINE, type));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "java.io.File",
+        "java.io.InputStream",
+        "java.net.URI",
+        "java.nio.file.Files",
+        "java.nio.file.Path",
+        "java.nio.channels.FileChannel",
+      })
+  void theSettingsFileIsPlannedWithoutAnyOf(String owner) {
+    ClassReferences type =
+        new ClassReferences(
+            "orgami.engine.settings.file.ImportPlan", classCalling(owner, "toString").references());
+
+    assertEquals(Set.of("A11"), rulesBroken(ProductionModule.ENGINE, type));
+  }
+
   @ParameterizedTest
   @CsvSource({
     "org.tomlj.TomlParseResult, as",
