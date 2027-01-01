@@ -219,6 +219,16 @@ class FileCalendarTest {
     assertEquals("b1", calendar.calendars().getFirst().name());
   }
 
+  /** They are read from a file beside the code: a line that is read wrongly would lose one. */
+  @Test
+  void thereAreNineColoursAndEachIsOne() {
+    assertEquals(9, ShownCalendar.COLORS.size());
+    assertEquals(9, ShownCalendar.COLORS.stream().distinct().count());
+    for (String color : ShownCalendar.COLORS) {
+      assertEquals(Optional.of(color), ShownCalendar.color(color));
+    }
+  }
+
   @Test
   void theColoursAreTheSameAtEveryStart() throws IOException {
     for (int i = 0; i < ShownCalendar.COLORS.size() + 1; i++) {

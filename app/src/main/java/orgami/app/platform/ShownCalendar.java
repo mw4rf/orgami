@@ -1,5 +1,9 @@
 package orgami.app.platform;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,20 +26,27 @@ import orgami.engine.query.Days;
  */
 record ShownCalendar(String name, Optional<String> color, Origin origin, List<ReadCalendar> parts) {
   /**
-   * The colours of calendars without one: the hues of the stylesheet but gray, in a tone that is
-   * seen on a light surface and on a dark one. Neighbours are easy to tell apart.
+   * The colours of calendars without one, in the order in which they are given. They are in a file
+   * beside the code, as every colour is: the code names none.
    */
-  static final List<String> COLORS =
-      List.of(
-          "#4a7fd6", // blue
-          "#c96a1f", // orange
-          "#9560cc", // purple
-          "#94704f", // brown
-          "#d4534b", // red
-          "#9c7a14", // yellow
-          "#1f8a95", // teal
-          "#c9558f", // pink
-          "#3f8f4f"); // green
+  static final List<String> COLORS = colors();
+
+  private static List<String> colors() {
+    String path = "calendar-colors.txt";
+    try (InputStream stream = ShownCalendar.class.getResourceAsStream(path)) {
+      if (stream == null) {
+        throw new IllegalStateException("missing " + path);
+      }
+      // A line is a colour and its name; the first lines say what the file is.
+      return new String(stream.readAllBytes(), StandardCharsets.UTF_8)
+          .lines()
+          .filter(line -> line.length() > 7 && line.charAt(7) == ' ')
+          .map(line -> line.substring(0, 7))
+          .toList();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
 
   ShownCalendar {
     parts = List.copyOf(parts);

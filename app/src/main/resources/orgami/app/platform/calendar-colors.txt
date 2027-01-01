@@ -1,0 +1,12 @@
+# The colours of calendars without one, in the order in which they are given.
+# The hues of the stylesheet but gray, in a tone that is seen on a light surface
+# and on a dark one. Neighbours are easy to tell apart.
+#4a7fd6 blue
+#c96a1f orange
+#9560cc purple
+#94704f brown
+#d4534b red
+#9c7a14 yellow
+#1f8a95 teal
+#c9558f pink
+#3f8f4f green
