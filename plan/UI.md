@@ -1535,6 +1535,15 @@ As built (M15-T13 to T22):
 - A deleted note of the page Changes offers Deleted Notes… with that note selected.
 - Mark This Version…: one line of at most 72 characters; a named version has a lozenge
   and its words beside it.
+- Where the bar has no room the origin of the version goes under the line, and a button
+  goes into the menu More Actions at its end. Show Age of the Text is in the bar and in
+  the menu View.
+- A note opened from the page Changes as it is now shows the bar "Since" with the
+  changes of the period marked.
+- The words as built: "1 passage changed", "this machine", "Fold Unchanged Lines",
+  "Synchronising: …", "Create a Repository Here…". "Not committed yet" in the margin of
+  the ages and the button Merge of the choice are the two places outside the page Git
+  and the log of Sync where a word of git is read: both were asked for by this section.
 
 States to design explicitly: a note without versions; a folder without a repository; a
 version that cannot be read as text; the list of versions still loading; no network; an
