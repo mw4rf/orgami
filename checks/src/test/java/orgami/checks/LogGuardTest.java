@@ -36,6 +36,7 @@ class LogGuardTest {
           new Key("Incident.java", "finished.operation()", "name of an operation; a constant"),
           new Key("Incident.java", "rehearsed.operation()", "name of an operation; a constant"),
           new Key("Incident.java", "\"\"", "no operation"),
+          new Key("Address.java", "key", "12 hexadecimal digits of a hash"),
           new Key(
               "GitProcess.java",
               "GitCommand.of(arguments).word()",
