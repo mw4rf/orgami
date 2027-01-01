@@ -26,7 +26,14 @@ public record SidebarPreferences(
 
   public static final SidebarPreferences DEFAULTS =
       new SidebarPreferences(
-          List.of(Group.values()),
+          List.of(
+              Group.VIEWS,
+              Group.PINNED,
+              Group.RECENT,
+              Group.FILES,
+              Group.NOTES,
+              Group.CATEGORIES,
+              Group.TAGS),
           NotesLayout.TREE,
           true,
           10,
@@ -49,7 +56,9 @@ public record SidebarPreferences(
     FILES("files"),
     NOTES("notes"),
     CATEGORIES("categories"),
-    TAGS("tags");
+    TAGS("tags"),
+    /** The other calendars; not in the default list. */
+    CALENDARS("calendars");
 
     private final String word;
 

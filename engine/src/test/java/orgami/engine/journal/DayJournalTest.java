@@ -14,7 +14,6 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -29,7 +28,9 @@ import orgami.engine.journal.DayJournal.Request;
 import orgami.engine.journal.DayJournal.Summary;
 import orgami.engine.notes.DayNoteAgenda;
 import orgami.engine.notes.DayNotes;
+import orgami.engine.preferences.JournalPreferences;
 import orgami.engine.preferences.JournalPreferences.NamedPart;
+import orgami.engine.preferences.JournalPreferences.Part;
 import orgami.engine.preferences.Preferences;
 import orgami.engine.view.AgendaItem;
 import orgami.engine.view.AgendaSource;
@@ -347,8 +348,8 @@ class DayJournalTest {
       })
   void aPartThatIsNotNamedIsNotThere(String left, String schedule, String toDo) {
     List<String> others =
-        Stream.of(NamedPart.values())
-            .map(NamedPart::word)
+        JournalPreferences.DEFAULTS.parts().stream()
+            .map(Part::word)
             .filter(word -> !word.equals(left))
             .toList();
     Workspace workspace =
@@ -365,6 +366,16 @@ class DayJournalTest {
     String all = "\n" + titles(journal);
     assertEquals(schedule != null, all.contains("\nschedule: " + schedule + "\n"), all);
     assertEquals(toDo != null, all.contains("\nto-do: " + toDo + "\n"), all);
+  }
+
+  /** The reminders of the system are no entries: their part takes none from the others. */
+  @Test
+  void thePartOfTheRemindersOfTheSystemHasNoEntry() {
+    String[] parts = {"schedule", "to-do", "late"};
+    String[] more = {"reminders", "schedule", "to-do", "late"};
+    assertEquals(
+        titles(new Workspace(KEYWORDS + parts(parts), EVERYTHING).on(TODAY)),
+        titles(new Workspace(KEYWORDS + parts(more), EVERYTHING).on(TODAY)));
   }
 
   // --- Under way ----------------------------------------------------------------

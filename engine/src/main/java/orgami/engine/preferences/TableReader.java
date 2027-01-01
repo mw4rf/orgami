@@ -366,6 +366,10 @@ final class TableReader {
     return node(key).filter(node -> node.plain() instanceof Boolean).isPresent();
   }
 
+  boolean isText(String key) {
+    return node(key).filter(node -> node.plain() instanceof String).isPresent();
+  }
+
   boolean isNumber(String key) {
     return node(key).filter(node -> node.plain() instanceof Long).isPresent();
   }
@@ -443,10 +447,13 @@ final class TableReader {
     return Optional.empty();
   }
 
+  /** An address is not quoted, whatever the key that has it: it may be a secret. */
   private static Object describe(TomlNode node) {
     return switch (node) {
       case TomlNode.Table _ -> Phrase.of(Kind.TABLE);
       case TomlNode.Sequence _ -> Phrase.of(Kind.ARRAY);
+      case TomlNode.Scalar(_, String text) when text.contains("://") ->
+          Phrase.of(Kind.FOUND_ADDRESS);
       case TomlNode.Scalar(_, String text) -> Phrase.of(Kind.FOUND_TEXT, Phrase.quoted(text));
       case TomlNode.Scalar(_, Object value) -> value.toString();
     };

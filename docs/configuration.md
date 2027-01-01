@@ -579,10 +579,19 @@ Without a rule there are none.
 
 | Key | Type and default | Effect |
 |---|---|---|
-| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read. During a dry run, only those of `calendar.ics` are |
+| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read, and not during a dry run. The other calendars of this table do not need this key |
 | `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars, of the system and of files. Empty: of all |
-| `calendar.ics` | list of paths, `[]` | With `system_events`, also the events of these [calendar files](using.md#calendar-files), on every system. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
+| `calendar.ics` | list of paths, `[]` | Show the events of these [calendar files](using.md#calendar-files) too, on every system, whatever `system_events` says. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
 | `calendar.hidden_calendars` | list of names, `[]` | Never the events of these calendars |
+| `calendar.system_reminders` | true or false, `false` | Show the reminders of the system, those of the Reminders application of macOS, beside your entries. They are only read, and not during a dry run. They are not the [reminders of orgami](using.md#reminders), which `reminder` declares |
+| `calendar.reminders.show_done` | true or false, `false` | Show the reminders of the system that are done too, struck through, on the day on which they were due |
+| `calendar.reminders.late_days` | whole number from 0 to 3660, `30` | For how many days after it was due a reminder of the system that is not done is shown on today. `0`: never |
+| `calendar.subscription[].url` | address, required | A calendar that is published at this address. It starts with `https://`, `webcal://` or `webcals://`, the last two being read as `https://`, or with `http://` if `allow_http` is true. It has no user name and no password, and no other item has the same one |
+| `calendar.subscription[].name` | text, none | What the calendar is called. Without it: the name that the calendar gives itself, else the host of the address |
+| `calendar.subscription[].color` | `"#rrggbb"`, none | The colour of its events. Without it: that of the calendar, else one that orgami chooses |
+| `calendar.subscription[].refresh_minutes` | whole number from 5 to 10080, `60` | How often it is fetched again |
+| `calendar.subscription[].allow_http` | true or false, `false` | Read an `http://` address, which is not encrypted: whoever is on the way can read the calendar and change it |
+| `calendar.merge_duplicates` | true or false, `true` | Show once an event or a reminder of the same title at the same time that several calendars hold, with the names of those calendars. Two items of one calendar stay two |
 | `calendar.all_day_events` | true or false, `true` | Show the events that last whole days |
 | `calendar.events_in_lists` | true or false, `true` | Show the events in the lists of days too, not only in the calendar. So do the days of `agenda.holiday` |
 | `calendar.default_view` | `"day"`, `"days"`, `"week"`, `"month"`, `"year"` or `"list"`, `"week"` | What the calendar shows as long as nothing was shown before. If the key is in the file, a window without a past opens on the calendar with this view, but in the layouts `"journal"` and `"planner"`, and `agenda.default_span` does not count. `"days"` is the view of `calendar.days_count` |
@@ -622,6 +631,18 @@ Without a rule there are none.
 | `calendar.gestures.new_entry_with_end` | true or false, `false` | An entry started with a double-click among the hours has an end, after `agenda.default_event_minutes` |
 | `calendar.gestures.drop_adds_end` | true or false, `true` | An entry without a time that is dropped on an hour gets an end, after `agenda.default_event_minutes` |
 
+A **subscription** is a calendar at an address. orgami knows none of its own, and only reads it:
+
+```toml
+[[calendar.subscription]]
+url = "https://example.org/team.ics"
+name = "Team"
+color = "#3366cc"
+```
+
+Such an address often has a key in it, which opens the calendar to whoever knows it. It is in this file and
+nowhere else: whoever gets the file gets the address. orgami never repeats it in a message about the file.
+
 ## Safety and Emacs: `safety`, `emacs`
 
 | Key | Type and default | Effect |
@@ -657,7 +678,7 @@ Without a rule there are none.
 | `ui.status_items` | list among `"file"`, `"counts"`, `"clock"`, `"sync"`, `"text-state"` and `"zoom"`, `["file", "counts", "clock", "sync", "text-state", "zoom"]` | What the line under the page has: the file of the page, the numbers of files and entries, the running clock, the state of the synchronisation, whether the text is saved, the buttons of the zoom. A text that could not be saved, the dry run, files that cannot be written and problems of the preferences are always said |
 | `ui.focus_width` | whole number from 400 to 2000, `760` | The width of the page in the layout `"focus"`, in pixels for a text of the usual size; it grows with `ui.font_scale` |
 | `ui.notices_seconds` | whole number from 0 to 120, `8` | How long an information stays above the page. `0`: until you close it. Refusals, warnings and reminders stay in any case |
-| `ui.sidebar.groups` | list among `"views"`, `"pinned"`, `"recent"`, `"files"`, `"notes"`, `"categories"` and `"tags"`, each at most once, `["views", "pinned", "recent", "files", "notes", "categories", "tags"]` | The groups of the sidebar, in this order. One that is left out is not shown |
+| `ui.sidebar.groups` | list among `"views"`, `"pinned"`, `"recent"`, `"files"`, `"notes"`, `"categories"`, `"tags"` and `"calendars"`, each at most once, `["views", "pinned", "recent", "files", "notes", "categories", "tags"]` | The groups of the sidebar, in this order. One that is left out is not shown. `"calendars"`: the other calendars |
 | `ui.sidebar.notes` | `"tree"` or `"flat"`, `"tree"` | The notes of the sidebar in their folders, or all in one list |
 | `ui.sidebar.show_counts` | true or false, `true` | Show the number of entries or notes at the end of a line of the sidebar |
 | `ui.sidebar.recent_count` | whole number from 0 to 50, `10` | How many of the files opened last the sidebar and the Wiki show. A smaller number forgets no file; `0` shows none |
@@ -677,7 +698,7 @@ Without a rule there are none.
 | `ui.page.facts` | list among `"state"`, `"priority"`, `"tags"` and `"dates"`, `["state", "priority", "tags", "dates"]` | What a page says of an entry with its title. One that is left out is not shown; their order does not change |
 | `ui.page.keep_line_breaks` | true or false, `false` | End the lines of a paragraph where they end in the file. Without it a paragraph goes on to the edge of the page |
 | `ui.page.text_width` | whole number from 0 to 200, `0` | How wide the text of a page is at most, in the middle, in ems: the size of its letters. `0`: all the width |
-| `ui.journal.parts` | list among `"schedule"`, `"to-do"`, `"late"`, `"deadlines"`, `"under-way"`, `"earlier-notes"`, `"habits"`, `"done"` and the names of your own parts, each at most once and at least one, `["schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done"]` | What a day of the Journal lists, in this order. An entry is in the first part that takes it. Without `"done"` or `"earlier-notes"` nothing of these is listed; the entries of any other part that is left out go back to `"schedule"` if they have a time, else to `"to-do"`, and are not listed if that one is left out too. A part of your own that is left out is the last |
+| `ui.journal.parts` | list among `"schedule"`, `"to-do"`, `"late"`, `"deadlines"`, `"under-way"`, `"earlier-notes"`, `"habits"`, `"done"`, `"reminders"` and the names of your own parts, each at most once and at least one, `["schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done"]` | What a day of the Journal lists, in this order. An entry is in the first part that takes it. Without `"done"` or `"earlier-notes"` nothing of these is listed; the entries of any other part that is left out go back to `"schedule"` if they have a time, else to `"to-do"`, and are not listed if that one is left out too. A part of your own that is left out is the last. `"reminders"`: the reminders of the system |
 | `ui.journal.line_detail` | `"place"`, `"category"` or `"none"`, `"place"` | What is under the title of a line that has a time: the heading above the entry, or its category if there is none; always the category; or nothing |
 | `ui.journal.under_way` | a query, `""` | The entries that are under way on today, whatever their dates, such as `"todo:STARTED"`. Without it these are what lasts several days and the entry whose clock runs |
 | `ui.journal.scheduled_before_deadline` | `"under-way"` or `"late"`, `"under-way"` | Where an open entry is whose scheduled date is past and whose deadline is to come. The lists of days show it as late in both cases, as Org does |

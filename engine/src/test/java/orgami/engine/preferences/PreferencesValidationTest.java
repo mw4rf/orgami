@@ -84,7 +84,7 @@ notes.daily.entry = "{text}"        | 1:21: notes.daily.entry: expected a text w
 refile.targets = [{ scope = "x", max_level = 1 }] | 1:29: refile.targets[0].scope: expected "workspace", found the text "x"
 emacs.lock_files = "x"              | 1:20: emacs.lock_files: expected "warn", "refuse" or "ignore", found the text "x"
 ui.sidebar.notes = "x"              | 1:20: ui.sidebar.notes: expected "tree" or "flat", found the text "x"
-ui.sidebar.groups = ["tags", "Tags"] | 1:30: ui.sidebar.groups[1]: expected "views", "pinned", "recent", "files", "notes", "categories" or "tags", found the text "Tags"
+ui.sidebar.groups = ["tags", "Tags"] | 1:30: ui.sidebar.groups[1]: expected "views", "pinned", "recent", "files", "notes", "categories", "tags" or "calendars", found the text "Tags"
 ui.sidebar.groups = ["tags", "views", "tags"] | 1:39: ui.sidebar.groups[2]: the group "tags" is named twice
 ui.sidebar.categories_order = "x"   | 1:31: ui.sidebar.categories_order: expected "name" or "count", found the text "x"
 ui.sidebar.side = "x"               | 1:19: ui.sidebar.side: expected "layout", "left" or "right", found the text "x"
@@ -104,8 +104,8 @@ ui.strip.side = "x"                 | 1:17: ui.strip.side: expected "right" or "
 ui.strip.on_top = "x"               | 1:19: ui.strip.on_top: expected true or false, found the text "x"
 ui.page.sections = "x" | 1:20: ui.page.sections: expected "open" or "startup", found the text "x"
 ui.page.facts = ["tag"] | 1:18: ui.page.facts[0]: expected "state", "priority", "tags" or "dates", found the text "tag"
-ui.journal.parts = ["x"] | 1:21: ui.journal.parts[0]: expected "schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits" or "done", found the text "x"
-ui.journal.parts = ["late", "phone"]/[[ui.journal.section]]/name = "Phone"/query = "tag:a" | 1:29: ui.journal.parts[1]: expected "schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done" or "Phone", found the text "phone"
+ui.journal.parts = ["x"] | 1:21: ui.journal.parts[0]: expected "schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done" or "reminders", found the text "x"
+ui.journal.parts = ["late", "phone"]/[[ui.journal.section]]/name = "Phone"/query = "tag:a" | 1:29: ui.journal.parts[1]: expected "schedule", "to-do", "late", "deadlines", "under-way", "earlier-notes", "habits", "done", "reminders" or "Phone", found the text "phone"
 ui.journal.under_way = "sched:never" | 1:24: ui.journal.under_way: expected a query as in the search field, such as todo:active, found the text "sched:never"
 ui.journal.scheduled_before_deadline = "x" | 1:40: ui.journal.scheduled_before_deadline: expected "under-way" or "late", found the text "x"
 ui.journal.done = "clock" | 1:19: ui.journal.done: expected an array, found the text "clock"
@@ -268,6 +268,9 @@ calendar.plan_query = " "           | 1:23: calendar.plan_query: expected a text
 calendar.hidden_calendars = [""]    | 1:30: calendar.hidden_calendars[0]: expected a text that is not empty, found the text ""
 calendar.hours.lane_lines = 0       | 1:29: calendar.hours.lane_lines: expected a whole number from 1 to 20, found 0
 calendar.hours.max_columns = 9      | 1:30: calendar.hours.max_columns: expected a whole number from 1 to 8, found 9
+calendar.merge_duplicates = "no"   | 1:29: calendar.merge_duplicates: expected true or false, found the text "no"
+calendar.reminders.late_days = 3661 | 1:32: calendar.reminders.late_days: expected a whole number from 0 to 3660, found 3661
+calendar.reminders.late_days = -1  | 1:32: calendar.reminders.late_days: expected a whole number from 0 to 3660, found -1
 calendar.list.days = 6              | 1:22: calendar.list.days: expected a whole number from 7 to 365, found 6
 calendar.year.steps = 3             | 1:23: calendar.year.steps: expected an array, found 3
 calendar.year.steps = [1, 2, 4]     | 1:23: calendar.year.steps: expected 4 whole numbers from 1 on, each greater than the one before

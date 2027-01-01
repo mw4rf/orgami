@@ -397,9 +397,11 @@ csv_byte_order_mark = true
 
 [calendar]
 system_events = true
+system_reminders = true
 system_calendars = ["Garden club", "Été"]
 ics = ["~/calendars", "work.ics"]
 hidden_calendars = ["Birthdays"]
+merge_duplicates = false
 all_day_events = false
 events_in_lists = false
 default_view = "month"
@@ -453,6 +455,20 @@ double_click_creates = false
 new_entry_with_end = true
 drop_adds_end = false
 
+[calendar.reminders]
+show_done = true
+late_days = 0
+
+  [[calendar.subscription]]
+  url = "webcal://example.org/garden.ics?key=Zqx"
+  name = "Garden"
+  color = "#3366CC"
+  refresh_minutes = 5
+
+  [[calendar.subscription]]
+  allow_http = true
+  url = "http://localhost:8080/"
+
 [safety]
 backup_keep_days = 1
 backup_keep_count = 2
@@ -488,7 +504,7 @@ editor_line_spacing = 0.5
 page_line_spacing = 2
 
 [ui.sidebar]
-groups = ["notes", "views", "recent"]
+groups = ["notes", "views", "recent", "calendars"]
 notes = "flat"
 show_counts = false
 recent_count = 20
@@ -516,7 +532,7 @@ keep_line_breaks = true
 text_width = 45
 
 [ui.journal]
-parts = ["to-do", "schedule", "Phone"]
+parts = ["to-do", "reminders", "schedule", "Phone"]
 line_detail = "category"
 under_way = "todo:GROW"
 scheduled_before_deadline = "late"

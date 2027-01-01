@@ -31,7 +31,15 @@ public record JournalPreferences(
     StreamOrder streamOrder) {
   public static final JournalPreferences DEFAULTS =
       new JournalPreferences(
-          List.of(NamedPart.values()),
+          List.of(
+              NamedPart.SCHEDULE,
+              NamedPart.TO_DO,
+              NamedPart.LATE,
+              NamedPart.DEADLINES,
+              NamedPart.UNDER_WAY,
+              NamedPart.EARLIER_NOTES,
+              NamedPart.HABITS,
+              NamedPart.DONE),
           LineDetail.PLACE,
           Optional.empty(),
           ScheduledBeforeDeadline.UNDER_WAY,
@@ -73,7 +81,9 @@ public record JournalPreferences(
     EARLIER_NOTES("earlier-notes"),
     HABITS("habits"),
     /** What was closed, clocked, changed or noted on the day, see {@link #done}. */
-    DONE("done");
+    DONE("done"),
+    /** The reminders of the system of the day; not in the default list. They are no entries. */
+    REMINDERS("reminders");
 
     private final String word;
 

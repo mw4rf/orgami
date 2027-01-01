@@ -99,6 +99,7 @@ class PreferencesReaderTest {
     assertEquals(defaults.git(), shown.git());
     assertEquals(defaults.history(), shown.history());
     assertEquals(defaults.ical(), shown.ical());
+    assertEquals(defaults.calendar(), shown.calendar());
     assertEquals(defaults.safety(), shown.safety());
     assertEquals(defaults.emacs(), shown.emacs());
     assertEquals(defaults.ui(), shown.ui());
@@ -430,9 +431,11 @@ class PreferencesReaderTest {
             new ReportPreferences(ReportPreferences.Separator.SEMICOLON, true),
             new CalendarPreferences(
                 true,
+                true,
                 List.of("Garden club", "Été"),
                 List.of("~/calendars", "work.ics"),
                 List.of("Birthdays"),
+                false,
                 false,
                 false,
                 CalendarPreferences.View.MONTH,
@@ -463,7 +466,17 @@ class PreferencesReaderTest {
                 new CalendarEntries(
                     CalendarEntries.DoneLook.STRIKE, List.of(CalendarEntries.Detail.KEYWORD)),
                 new CalendarGestures(
-                    30, 10, false, CalendarGestures.OpenWith.CLICK, false, true, false)),
+                    30, 10, false, CalendarGestures.OpenWith.CLICK, false, true, false),
+                new CalendarReminders(true, 0),
+                List.of(
+                    new CalendarSubscription(
+                        "webcal://example.org/garden.ics?key=Zqx",
+                        Optional.of("Garden"),
+                        Optional.of("#3366CC"),
+                        5,
+                        false),
+                    new CalendarSubscription(
+                        "http://localhost:8080/", Optional.empty(), Optional.empty(), 60, true))),
             new SafetyPreferences(1, 2, true),
             new EmacsPreferences(EmacsPreferences.LockFiles.REFUSE),
             new InterfacePreferences(
@@ -489,7 +502,8 @@ class PreferencesReaderTest {
                     List.of(
                         SidebarPreferences.Group.NOTES,
                         SidebarPreferences.Group.VIEWS,
-                        SidebarPreferences.Group.RECENT),
+                        SidebarPreferences.Group.RECENT,
+                        SidebarPreferences.Group.CALENDARS),
                     SidebarPreferences.NotesLayout.FLAT,
                     false,
                     20,
@@ -513,6 +527,7 @@ class PreferencesReaderTest {
                 new JournalPreferences(
                     List.of(
                         JournalPreferences.NamedPart.TO_DO,
+                        JournalPreferences.NamedPart.REMINDERS,
                         JournalPreferences.NamedPart.SCHEDULE,
                         new JournalPreferences.Section(
                             "Phone", "tag:phone", JournalPreferences.On.EVERY_DAY)),
@@ -710,7 +725,8 @@ class PreferencesReaderTest {
         "calendar.list",
         "calendar.year",
         "calendar.entries",
-        "calendar.gestures"
+        "calendar.gestures",
+        "calendar.reminders"
       })
   void aTableWithoutKeyIsKnownAndItsKeysAreNot(String table) {
     assertEquals(

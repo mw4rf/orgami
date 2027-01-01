@@ -60,7 +60,15 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
           Kind.EXPORT_FILE,
           text -> !text.isBlank() && !text.matches("(?is).*\\.org(_archive)?\\s*"));
 
-  /** Nothing is fetched from an address. */
+  /**
+   * The address of a subscription. What is wrong with one is told by {@link SubscriptionAddress},
+   * which does not quote it.
+   */
+  static final TextRule ADDRESS = new TextRule(Kind.WHOLE_ADDRESS, text -> true);
+
+  static final TextRule COLOR = matching(Kind.COLOR, "#[0-9A-Fa-f]{6}");
+
+  /** Nothing is fetched from an address that stands here. */
   static final TextRule LOCAL_PATH =
       new TextRule(
           Kind.LOCAL_PATH,

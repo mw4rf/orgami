@@ -378,10 +378,12 @@ public final class SettingsSummary {
             given.calendar(),
             STANDARD.calendar(),
             flag("system_events", given.calendar().systemEvents()),
+            flag("system_reminders", given.calendar().systemReminders()),
             // Only how many: the names are those of the user's calendars.
             count("system_calendars", given.calendar().systemCalendars()),
             count("ics", given.calendar().ics()),
             count("hidden_calendars", given.calendar().hiddenCalendars()),
+            flag("merge_duplicates", given.calendar().mergeDuplicates()),
             flag("all_day_events", given.calendar().allDayEvents()),
             flag("events_in_lists", given.calendar().eventsInLists()),
             code("default_view", given.calendar().defaultView()),
@@ -398,7 +400,10 @@ public final class SettingsSummary {
             given("list", given.calendar().list(), STANDARD.calendar().list()),
             given("year", given.calendar().year(), STANDARD.calendar().year()),
             given("entries", given.calendar().entries(), STANDARD.calendar().entries()),
-            given("gestures", given.calendar().gestures(), STANDARD.calendar().gestures())),
+            given("gestures", given.calendar().gestures(), STANDARD.calendar().gestures()),
+            given("reminders", given.calendar().reminders(), STANDARD.calendar().reminders()),
+            // Only how many: an address is a secret.
+            count("subscriptions", given.calendar().subscriptions())),
         section(
             "safety", given.safety(), STANDARD.safety(), flag("dry_run", given.safety().dryRun())),
         section(

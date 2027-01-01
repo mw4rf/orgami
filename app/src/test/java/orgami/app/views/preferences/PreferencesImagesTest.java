@@ -41,6 +41,7 @@ class PreferencesImagesTest {
       List.of(
           "appearance/theme",
           "agenda/views",
+          "calendar/others",
           "notes/daily",
           "notes/journal",
           "org-text/logging",

@@ -69,7 +69,8 @@ public record SidebarItem(
     FILES,
     NOTES,
     CATEGORIES,
-    TAGS;
+    TAGS,
+    CALENDARS;
 
     static Section of(Group group) {
       return switch (group) {
@@ -80,6 +81,7 @@ public record SidebarItem(
         case NOTES -> NOTES;
         case CATEGORIES -> CATEGORIES;
         case TAGS -> TAGS;
+        case CALENDARS -> CALENDARS;
       };
     }
   }
