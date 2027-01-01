@@ -2,21 +2,16 @@ package orgami.app.views.preferences;
 
 import static orgami.app.views.preferences.Declaring.ABSENT;
 import static orgami.app.views.preferences.Declaring.NONE;
-import static orgami.app.views.preferences.Declaring.free;
 import static orgami.app.views.preferences.Declaring.span;
-import static orgami.app.views.preferences.Declaring.table;
-import static orgami.app.views.preferences.Declaring.text;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.time.DayOfWeek;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.app.model.CalendarLines.Group;
+import orgami.app.platform.CalendarInfo;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.CalendarEntries;
 import orgami.engine.preferences.CalendarGestures;
@@ -269,63 +264,66 @@ final class CalendarPages {
         Category.CALENDAR,
         "calendar/others",
         Block.of(
-            "events",
-            Part.fields(
+            "system",
+            new SystemSourceSection.Kind(
+                Group.SYSTEM,
+                "calendar.system",
                 Field.flag("calendar.system_events", defaults.systemEvents()),
-                Field.lines("calendar.system_calendars", defaults.systemCalendars()),
-                Field.lines("calendar.ics", defaults.ics()),
-                Field.lines("calendar.hidden_calendars", defaults.hiddenCalendars()),
-                Field.flag("calendar.merge_duplicates", defaults.mergeDuplicates()),
-                Field.flag("calendar.all_day_events", defaults.allDayEvents()),
-                Field.flag("calendar.events_in_lists", defaults.eventsInLists())),
-            Part.other(context -> new StateLine(context.systemCalendar()))),
+                List.of(),
+                _ -> true)),
         Block.of(
             "reminders",
-            Field.flag("calendar.system_reminders", defaults.systemReminders()),
-            Field.flag("calendar.reminders.show_done", defaults.reminders().showDone()),
-            Field.whole("calendar.reminders.late_days", defaults.reminders().lateDays())),
+            new SystemSourceSection.Kind(
+                Group.REMINDERS,
+                "calendar.reminders",
+                Field.flag("calendar.system_reminders", defaults.systemReminders()),
+                List.of(
+                    Field.flag("calendar.reminders.show_done", defaults.reminders().showDone()),
+                    Field.whole("calendar.reminders.late_days", defaults.reminders().lateDays())),
+                store -> isAnyOn(store, "system_reminders", "ics", "subscription"))),
         Block.of(
             "subscriptions",
-            ItemList.Kind.of(
-                "subscription",
-                "calendar.subscription",
-                (item, _) -> summary(item),
-                context -> table("url", freeAddress(context)),
-                Field.text("subscription.url", "").asRequired(),
-                Field.text("subscription.name", ""),
-                Field.choice("subscription.color", "subscription-color", List.of(ABSENT), ABSENT)
-                    .orOther(Object::toString, String::strip),
-                Field.whole("subscription.refresh_minutes", CalendarSubscription.REFRESH_MINUTES),
-                Field.flag("subscription.allow_http", false))),
+            new SubscriptionsSection.Kind(
+                List.of(
+                    Field.text("subscription.name", ""),
+                    Field.address("subscription.url").asRequired(),
+                    Field.choice(
+                            "subscription.color",
+                            "subscription-color",
+                            Stream.concat(Stream.of(ABSENT), CalendarInfo.colors().stream())
+                                .toList(),
+                            ABSENT)
+                        .orOther(Object::toString, String::strip),
+                    Field.whole(
+                        "subscription.refresh_minutes", CalendarSubscription.REFRESH_MINUTES),
+                    Field.flag("subscription.allow_http", false)))),
+        Block.of(
+            "files",
+            Part.fields(Field.lines("calendar.ics", defaults.ics())),
+            Part.other(context -> new StateLine(context.calendars().files()))),
+        Block.of(
+            "shown",
+            Part.folding(
+                // The public holidays are in the lists too, without any other calendar.
+                (store, field) ->
+                    !field.key().equals("events_in_lists")
+                        && !isAnyOn(
+                            store, "system_events", "system_reminders", "ics", "subscription"),
+                Field.lines("calendar.system_calendars", defaults.systemCalendars()),
+                Field.lines("calendar.hidden_calendars", defaults.hiddenCalendars()),
+                Field.flag("calendar.all_day_events", defaults.allDayEvents()),
+                Field.flag("calendar.events_in_lists", defaults.eventsInLists()),
+                Field.flag("calendar.merge_duplicates", defaults.mergeDuplicates()))),
         Block.of(
             "check",
             Part.other(
                 context -> new CalendarCheckSection(context.calendarCheck(), context.messages()))));
   }
 
-  /** Returns the name that the user has given to a calendar, else the host of its address. */
-  private static String summary(Map<?, ?> item) {
-    String name = text(item, "name");
-    if (!name.isBlank()) {
-      return name;
-    }
-    try {
-      return Objects.requireNonNullElse(new URI(text(item, "url")).getHost(), "");
-    } catch (URISyntaxException e) {
-      return "";
-    }
-  }
-
-  /**
-   * Returns an address for a calendar that is added, as the file needs one. The top level domain is
-   * reserved: no computer has such a name, and nobody is asked for a calendar before the user has
-   * written the address.
-   */
-  private static String freeAddress(Context context) {
-    Set<String> taken =
-        context.store().items(PreferencePath.of("calendar", "subscription")).stream()
-            .map(item -> text(item, "url"))
-            .collect(Collectors.toSet());
-    return free("https://calendar.invalid/", taken);
+  /** Whether the file asks for a source: the key is true, or has something in it. */
+  private static boolean isAnyOn(PreferenceStore store, String... keys) {
+    return Stream.of(keys)
+        .flatMap(key -> store.value(PreferencePath.of("calendar", key)).stream())
+        .anyMatch(value -> value instanceof List<?> some ? !some.isEmpty() : value.equals(true));
   }
 }

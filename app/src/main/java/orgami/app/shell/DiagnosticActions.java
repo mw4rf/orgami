@@ -83,9 +83,7 @@ final class DiagnosticActions {
                     SettingsSummary.of(state.preferences()),
                     Stream.concat(
                             DiagnosticFacts.counts(state, sync).stream(),
-                            DiagnosticFacts.calendarFiles(
-                                files.files(), files.faults().size(), files.events())
-                                .stream())
+                            DiagnosticFacts.calendarFiles(files).stream())
                         .toList(),
                     incidents,
                     sync.records(),

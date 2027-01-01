@@ -276,6 +276,57 @@
     -fx-spacing: 4px;
 }
 
+/* How a calendar of the system stands, and what it has */
+.preference-standing {
+    -fx-spacing: 8px;
+    -fx-padding: 0 0 10px 0;
+}
+
+/* The box of a calendar begins where the words do. */
+.preference-standing > .calendar-boxes, .preference-subscription > .calendar-boxes {
+    -fx-translate-x: -10px;
+}
+
+.preference-standing > .calendar-boxes > .calendar-account {
+    -fx-padding: 4px 8px 0 10px;
+}
+
+.preference-subscriptions {
+    -fx-spacing: 12px;
+}
+
+.preference-subscription {
+    -fx-spacing: 4px;
+    -fx-padding: 12px 0 12px 0;
+    -fx-border-color: -og-line transparent transparent transparent;
+    -fx-border-width: 1px 0 0 0;
+}
+
+.preference-subscription:first {
+    -fx-border-color: transparent;
+    -fx-padding: 0 0 12px 0;
+}
+
+.preference-subscription-head {
+    -fx-alignment: center-left;
+    -fx-spacing: 4px;
+}
+
+.preference-subscription-head > .preference-name {
+    -fx-padding: 0;
+    -fx-font-size: 1.077em;
+}
+
+/* The fields of one calendar belong together. */
+.preference-subscription .preference-row {
+    -fx-padding: 4px 0 4px 0;
+    -fx-border-color: transparent;
+}
+
+.preference-subscription .preference-row .preference-name {
+    -fx-font-weight: normal;
+}
+
 .preference-note {
     -fx-alignment: center-left;
     -fx-spacing: 12px;

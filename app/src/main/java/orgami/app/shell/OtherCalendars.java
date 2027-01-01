@@ -304,7 +304,7 @@ final class OtherCalendars implements EventSource {
     return isShown();
   }
 
-  /** What the preferences window says of all the sources; empty if there is nothing to say. */
+  /** What is to say of all the sources in one text; empty if there is nothing to say. */
   ObservableValue<String> words() {
     return Bindings.createStringBinding(
         () ->

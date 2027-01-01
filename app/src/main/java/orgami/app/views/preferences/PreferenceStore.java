@@ -21,7 +21,7 @@ import orgami.engine.preferences.TodoPreferences;
  * after the other, each on the document that the one before has left. Used on the JavaFX
  * Application Thread.
  */
-final class PreferenceStore {
+final class PreferenceStore implements Form.Values {
   private record Request(List<PreferencesChange> changes, Consumer<EditOutcome> done) {}
 
   /**
@@ -86,7 +86,8 @@ final class PreferenceStore {
     this.document = session.documentProperty().get().orElse(PreferencesDocument.EMPTY);
   }
 
-  PreferencesDocument document() {
+  @Override
+  public PreferencesDocument document() {
     return document;
   }
 
@@ -109,7 +110,8 @@ final class PreferenceStore {
     }
   }
 
-  boolean isSet(PreferencePath path) {
+  @Override
+  public boolean isSet(PreferencePath path) {
     return document.value(path).isPresent();
   }
 
@@ -128,7 +130,8 @@ final class PreferenceStore {
   }
 
   /** Returns what applies at a path: the value of the file or of a built-in list. */
-  Optional<Object> value(PreferencePath path) {
+  @Override
+  public Optional<Object> value(PreferencePath path) {
     Optional<Object> written = document.value(path);
     if (written.isPresent()) {
       return written;
@@ -160,7 +163,8 @@ final class PreferenceStore {
   }
 
   /** Asks for changes, which are made together or not at all. */
-  void submit(List<PreferencesChange> changes, Consumer<EditOutcome> done) {
+  @Override
+  public void submit(List<PreferencesChange> changes, Consumer<EditOutcome> done) {
     requests.add(new Request(changes, done));
     if (!busy.get()) {
       busy.set(true);
@@ -207,7 +211,8 @@ final class PreferenceStore {
       busy.set(false);
       List<Runnable> now = List.copyOf(waiting);
       waiting.clear();
-      now.forEach(Runnable::run);
+      // One may ask for a change, for which those after it wait again.
+      now.forEach(this::whenIdle);
       return;
     }
     List<PreferencesChange> changes = new ArrayList<>();

@@ -19,7 +19,7 @@ import orgami.engine.preferences.PreferencePath;
  *
  * @param notice shows a sentence at the top of the window, for what has no field to stand at
  * @param reload builds the page again from the file
- * @param systemCalendar what is to say of the calendar of the system; empty for nothing
+ * @param calendars the other calendars while the application runs
  * @param notifications what is to say of the notifications of the system; empty for nothing
  * @param place where the item in the menu bar is on this system
  * @param system the running one
@@ -36,7 +36,7 @@ record Context(
     FolderChooser chooser,
     Consumer<String> notice,
     Runnable reload,
-    ObservableValue<String> systemCalendar,
+    CalendarSources calendars,
     ObservableValue<String> notifications,
     Supplier<Place> place,
     OperatingSystem system,

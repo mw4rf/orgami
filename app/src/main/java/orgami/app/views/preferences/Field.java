@@ -53,6 +53,9 @@ record Field(
 
   record Text() implements Kind {}
 
+  /** The address of a calendar, which is a secret: see {@link SecretAddress}. */
+  record Address() implements Kind {}
+
   /** A text of several lines. */
   record Body() implements Kind {}
 
@@ -155,6 +158,10 @@ record Field(
 
   static Field text(String id, String fallback) {
     return of(id, new Text(), fallback);
+  }
+
+  static Field address(String id) {
+    return of(id, new Address(), "");
   }
 
   static Field words(String id, List<String> fallback) {
@@ -321,7 +328,7 @@ record Field(
           case Whole _, Text _ -> fallback.toString();
           case Words _, Lines _ ->
               ((List<?>) fallback).stream().map(Object::toString).collect(Collectors.joining(" "));
-          case Body _, Pairs _, Target _, Weekday _, Alternative _ -> "";
+          case Address _, Body _, Pairs _, Target _, Weekday _, Alternative _ -> "";
         };
     return Optional.of(name).filter(text -> !text.isBlank() && text.length() <= SHORT);
   }
