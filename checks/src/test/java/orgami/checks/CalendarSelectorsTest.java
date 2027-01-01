@@ -29,8 +29,9 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * <p><b>Seen:</b> the string literals of every file of {@code orgami.app.platform} that is named
  * after EventKit, or that has the name of the framework or of one of its classes in a literal: one
- * that contains a word that changes something, in any case. <b>Not seen:</b> a selector put
- * together from pieces, and one that changes something by another word.
+ * that contains a word that changes something, in any case, and any setter ({@code setNotes:}).
+ * <b>Not seen:</b> a selector put together from pieces, and one that changes something by another
+ * word.
  */
 class CalendarSelectorsTest {
   private static final String PLATFORM = "app/src/main/java/orgami/app/platform";
@@ -40,6 +41,9 @@ class CalendarSelectorsTest {
 
   /** That of the notification center, which no longer tells of changes then. */
   private static final String EXCEPTION = "removeObserver:";
+
+  /** A setter of Objective-C, whatever it sets: {@code setNotes:}. */
+  private static final Pattern SETTER = Pattern.compile("set[A-Z]\\w*:");
 
   /** The framework, or a class of it: {@code EKEventStore}. */
   private static final Pattern EVENT_KIT = Pattern.compile("EventKit|EK[A-Z]\\w*");
@@ -79,6 +83,9 @@ class CalendarSelectorsTest {
     write(
         "MacLists.java", "class MacLists { Object a = send(named(\"EKReminder\"), \"save\"); }\n");
     write("EventKitNames.java", "class EventKitNames { String a = \"unsafeReset:\"; }\n");
+    write(
+        "MacReminders.java",
+        "class MacReminders { String a = \"EKReminder\", b = \"setNotes:\"; }\n");
 
     assertEquals(
         List.of(
@@ -91,7 +98,8 @@ class CalendarSelectorsTest {
             "MacEventKit.java:8",
             "MacEventKit.java:9",
             "MacEventKit.java:10",
-            "MacLists.java:1"),
+            "MacLists.java:1",
+            "MacReminders.java:1"),
         scan(directory).findings().stream()
             .map(finding -> finding.substring(PLATFORM.length() + 1))
             .toList());
@@ -167,6 +175,7 @@ class CalendarSelectorsTest {
 
   private static boolean isForbidden(String text) {
     String small = text.toLowerCase(Locale.ROOT);
-    return !text.equals(EXCEPTION) && FORBIDDEN.stream().anyMatch(small::contains);
+    return !text.equals(EXCEPTION)
+        && (FORBIDDEN.stream().anyMatch(small::contains) || SETTER.matcher(text).matches());
   }
 }
