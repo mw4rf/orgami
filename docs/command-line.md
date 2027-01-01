@@ -131,6 +131,14 @@ changes your settings unless you name them.
     Keep the quotation marks, and repeat the option for another folder. The command calls a folder that is
     missing "root 2" if it is the second one of `workspace.roots`.
 
+`--home DIR`, for `export` and `import`, says which folder `~` stands for in the settings. Without it, that is
+the folder of your account. Use it with the settings of another account, or to try an import in folders made
+for it: no path that starts with `~` is then looked for in your own folder. The folder must exist.
+
+```
+./og settings import settings.toml --data trial/orgami --home trial/home --write
+```
+
 **Close orgami before you import.** The application has the pinned files and the arrangement in memory, and
 would write over them.
 

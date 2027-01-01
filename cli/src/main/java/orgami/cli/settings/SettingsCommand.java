@@ -42,11 +42,12 @@ public final class SettingsCommand {
   public static final String USAGE =
       """
       usage: settings check <FILE>
-             settings export --data DIR <FILE> [--replace]
-             settings import <FILE> --data DIR
+             settings export --data DIR <FILE> [--home HOME] [--replace]
+             settings import <FILE> --data DIR [--home HOME]
                  [--only preferences,palettes,stylesheet,pinned,arrangement]
                  [--root 'OLD=NEW']... [--write]
-      DIR is an application directory. Do not import into one while orgami runs on it.\
+      DIR is an application directory. Do not import into one while orgami runs on it.
+      HOME is the directory that ~ stands for in the settings: your own, if it is not given.\
       """;
 
   private static final int DONE = 0;
@@ -63,7 +64,7 @@ public final class SettingsCommand {
    * What the command takes from the machine.
    *
    * @param directory where relative paths start
-   * @param home what {@code ~} stands for, absolute
+   * @param home what {@code ~} stands for unless the arguments say it, absolute
    */
   public record Surroundings(Path directory, Path home, InstantSource clock) {}
 
@@ -234,7 +235,11 @@ public final class SettingsCommand {
   }
 
   private SettingsFolder folder() {
-    return new SettingsFolder(asked.data().orElseThrow(), surroundings.home());
+    return new SettingsFolder(asked.data().orElseThrow(), home());
+  }
+
+  private Path home() {
+    return asked.home().orElse(surroundings.home());
   }
 
   /** Leaves the system out: only the application asks which one it runs on (DEC-003). */
@@ -277,10 +282,9 @@ public final class SettingsCommand {
   }
 
   private Path expanded(String root) {
-    Path home = surroundings.home();
     return root.equals("~")
-        ? home
-        : root.startsWith("~/") ? home.resolve(root.substring(2)) : Path.of(root);
+        ? home()
+        : root.startsWith("~/") ? home().resolve(root.substring(2)) : Path.of(root);
   }
 
   private String words(ExportFile.Reason reason) {
