@@ -6,6 +6,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,6 +41,11 @@ final class PlacesFile implements AutoCloseable {
   private KeptPlaces wanted;
   private KeptPlaces written;
 
+  /** The pins that an import has set, which go before those of the window; null if none has. */
+  private List<Place> kept;
+
+  private List<Place> writtenKept;
+
   PlacesFile(Path dataDirectory) {
     this.file = new ApplicationFile(dataDirectory.resolve("places.toml"));
   }
@@ -53,6 +59,14 @@ final class PlacesFile implements AutoCloseable {
       LOG.warning("The pinned and the recent files were not read: {0}", LogValue.type(e));
       return KeptPlaces.NONE;
     }
+  }
+
+  /**
+   * Returns the pinned files that the file holds, in their order. What waits to be written is not
+   * seen.
+   */
+  List<Place> pinned() {
+    return read().pinned();
   }
 
   private static StateDocument document(Optional<byte[]> content) {
@@ -98,6 +112,20 @@ final class PlacesFile implements AutoCloseable {
     thread.execute(this::write);
   }
 
+  /**
+   * Gives the pinned files of an import, for the next start: from now on each write of the file
+   * holds these, whatever the window pins or unpins. The recent files are written as before. The
+   * file is written at once. A second call takes the place of the first.
+   */
+  synchronized void keepPinned(List<Place> pinned) {
+    kept = new KeptPlaces(pinned, List.of()).pinned();
+    if (thread.isShutdown()) {
+      write();
+    } else {
+      thread.execute(this::write);
+    }
+  }
+
   /** Writes what is not written yet, before it returns. */
   @Override
   public synchronized void close() {
@@ -106,7 +134,7 @@ final class PlacesFile implements AutoCloseable {
   }
 
   private synchronized void write() {
-    if (wanted == null || wanted.equals(written)) {
+    if (Objects.equals(wanted, written) && Objects.equals(kept, writtenKept)) {
       return;
     }
     try {
@@ -116,6 +144,7 @@ final class PlacesFile implements AutoCloseable {
         file.write(content, before);
       }
       written = wanted;
+      writtenKept = kept;
     } catch (IOException e) {
       LOG.warning("The pinned and the recent files were not written: {0}", LogValue.type(e));
     }
@@ -131,6 +160,8 @@ final class PlacesFile implements AutoCloseable {
   }
 
   private StateDocument changed(StateDocument before) {
-    return before.with(PINNED, texts(wanted.pinned())).with(RECENT, texts(wanted.recent()));
+    StateDocument after = before.with(PINNED, texts(kept == null ? wanted.pinned() : kept));
+    // As long as no window has said anything, the recent files are those of the file.
+    return wanted == null ? after : after.with(RECENT, texts(wanted.recent()));
   }
 }

@@ -1,6 +1,7 @@
 package orgami.store;
 
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -17,12 +18,82 @@ import orgami.store.ReplaceOutcome.Unconfirmed;
  * one that ends in {@code .toml}.
  *
  * <p>For one thread at a time.
+ *
+ * <p>Two other files are the user's own, and are written only at an import of settings
+ * (plan/SAFETY.md §10): a palette, {@code themes/<name>.css}, and a stylesheet, {@code <name>.css}
+ * beside the preferences. Only {@link #palette} and {@link #stylesheet} give them, from the
+ * directory of the application and a name that is checked: no constructor takes a {@code .css}.
  */
 public final class ApplicationFile {
+  private static final String STYLE = ".css";
+  private static final String PALETTES = "themes";
+  private static final int LONGEST_NAME = 100;
   private static final String EXTENSION = ".toml";
 
   private final FileOps ops;
   private final Path path;
+
+  /**
+   * Describes the palette {@code themes/<name>.css} of the application. Nothing is read or written
+   * yet.
+   *
+   * @param dataDirectory the directory of the application, absolute
+   * @param name the name without its ending, which may come from a file that anyone has made
+   * @throws IllegalArgumentException if the directory is not absolute, or if the name is empty,
+   *     longer than 100 characters, starts with a dot, holds a separator or a control character, or
+   *     is one that some system does not take ({@link PortableName}). The message does not hold the
+   *     name.
+   */
+  public static ApplicationFile palette(Path dataDirectory, String name) {
+    requirePlain(name, STYLE);
+    return new ApplicationFile(dataDirectory.resolve(PALETTES), name + STYLE);
+  }
+
+  /**
+   * Describes the stylesheet {@code <name>} directly in the directory of the application. Nothing
+   * is read or written yet.
+   *
+   * @param dataDirectory the directory of the application, absolute
+   * @param name the name with its ending, {@code .css}
+   * @throws IllegalArgumentException if the name does not end in {@code .css}, or as for {@link
+   *     #palette}
+   */
+  public static ApplicationFile stylesheet(Path dataDirectory, String name) {
+    if (!name.endsWith(STYLE)) {
+      throw new IllegalArgumentException("not the name of a stylesheet");
+    }
+    requirePlain(name, "");
+    return new ApplicationFile(dataDirectory, name);
+  }
+
+  /** A file of the user's own style, whose name was checked. */
+  private ApplicationFile(Path directory, String name) {
+    if (!directory.isAbsolute()) {
+      throw new IllegalArgumentException("not a directory of the application");
+    }
+    this.ops = new RealFileOps();
+    try {
+      this.path = directory.resolve(name);
+    } catch (InvalidPathException e) {
+      // Half of a character outside the BMP, say. Its message holds the name.
+      throw notPlain();
+    }
+  }
+
+  private static void requirePlain(String name, String ending) {
+    if (name.isEmpty()
+        || name.length() > LONGEST_NAME
+        || name.startsWith(".")
+        || name.chars().anyMatch(Character::isISOControl)
+        || PortableName.problem(name).isPresent()
+        || PortableName.problem(name + ending).isPresent()) {
+      throw notPlain();
+    }
+  }
+
+  private static IllegalArgumentException notPlain() {
+    return new IllegalArgumentException("not a plain name that every system takes");
+  }
 
   /**
    * Describes a file, which need not exist. Nothing is read or written yet.

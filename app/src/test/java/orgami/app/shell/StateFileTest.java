@@ -3,15 +3,20 @@ package orgami.app.shell;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -34,6 +39,7 @@ import orgami.app.shell.WindowState.ShownFile;
 import orgami.app.shell.WindowState.ShownNote;
 import orgami.app.shell.WindowState.ShownView;
 import orgami.engine.preferences.CalendarPreferences.ReopenAt;
+import orgami.engine.preferences.PreferencePath;
 
 class StateFileTest {
   private static final Duration NEVER = Duration.ofHours(1);
@@ -677,6 +683,182 @@ class StateFileTest {
     assertEquals(WindowState.DEFAULT, open(NEVER).read());
     save(STATE);
     assertTrue(Files.isDirectory(file().resolve("inside")));
+  }
+
+  // --- What an import sets ----------------------------------------------------
+
+  /** One value for each key of the arrangement, none of them that of {@link #STATE}. */
+  private static Map<PreferencePath, Object> everyKey() {
+    Map<PreferencePath, Object> values = new LinkedHashMap<>();
+    values.put(PreferencePath.of("window", "width"), 900L);
+    values.put(PreferencePath.of("window", "height"), 655.5);
+    values.put(PreferencePath.of("window", "full_screen"), false);
+    values.put(PreferencePath.of("strip", "width"), 345.0);
+    values.put(PreferencePath.of("strip", "height"), 800.0);
+    values.put(PreferencePath.of("sidebar", "shown"), true);
+    values.put(PreferencePath.of("sidebar", "width"), 222.0);
+    values.put(PreferencePath.of("sidebar", "groups"), List.of("notes", "a \"b\"\n\u0001'''é"));
+    values.put(PreferencePath.of("sidebar", "notes_order"), "a later order");
+    values.put(PreferencePath.of("sidebar", "files_order"), "title");
+    values.put(PreferencePath.of("inspector", "shown"), false);
+    values.put(PreferencePath.of("inspector", "width"), 333.0);
+    values.put(PreferencePath.of("entries_column", "width"), 311.0);
+    values.put(PreferencePath.of("day_list", "width"), 312.0);
+    values.put(PreferencePath.of("agenda_panel", "height"), 210.0);
+    values.put(PreferencePath.of("calendar", "hours_zoom"), 1.5);
+    values.put(PreferencePath.of("calendar", "lines_zoom"), 1L);
+    values.put(PreferencePath.of("last", "closed_entries"), false);
+    values.put(PreferencePath.of("last", "text_age"), true);
+    values.put(PreferencePath.of("last", "system_events"), false);
+    values.put(PreferencePath.of("last", "entries_column"), true);
+    values.put(PreferencePath.of("journal", "parts"), List.of());
+    values.put(PreferencePath.of("journal", "hours"), true);
+    values.put(PreferencePath.of("journal", "under"), List.of("linked"));
+    values.put(PreferencePath.of("journal", "level"), "all");
+    return values;
+  }
+
+  private static WindowState withWidth(double width) {
+    return new WindowState(
+        width,
+        STATE.height(),
+        Optional.of(new Position(77, 88)),
+        STATE.fullScreen(),
+        STATE.panes(),
+        STATE.sidebarGroups(),
+        Optional.of(new ShownView("Later")),
+        STATE.captured(),
+        STATE.closedEntries(),
+        STATE.systemEvents(),
+        STATE.sidebarOrders(),
+        STATE.entriesColumn(),
+        STATE.tags());
+  }
+
+  @Test
+  void theKeptValuesStayWhateverTheWindowWantsAndTheRestGoesOn() {
+    Instant told = Instant.parse("2026-12-02T09:30:00Z");
+    save(STATE);
+    try (StateFile opened = open(NEVER)) {
+      opened.save(STATE);
+      opened.keep(everyKey());
+      opened.save(withWidth(1234));
+      opened.lastSeen().save(Optional.of(told));
+    }
+    assertEquals(everyKey(), open(NEVER).arrangement());
+    WindowState next = open(NEVER).read();
+    assertEquals(900, next.width());
+    assertEquals(new PaneLayout(true, 222, false, 333), next.panes());
+    assertEquals(Optional.of(new Position(77, 88)), next.position());
+    assertEquals(Optional.of(new ShownView("Later")), next.shown());
+    assertEquals(STATE.captured(), next.captured());
+    assertEquals(STATE.tags(), next.tags());
+    assertEquals(Optional.of(told), open(NEVER).lastSeen().read());
+
+    // The next session is free again.
+    save(withWidth(1234));
+    assertEquals(1234, open(NEVER).read().width());
+  }
+
+  @Test
+  void aKeyThatIsNotKeptIsTheWindowsAndASecondCallTakesThePlaceOfTheFirst() {
+    try (StateFile opened = open(NEVER)) {
+      opened.keep(Map.of(StateFile.ARRANGEMENT.getFirst(), 900.0));
+      opened.keep(Map.of(PreferencePath.of("window", "height"), 655.0));
+      opened.save(withWidth(1234));
+    }
+    assertEquals(1234, open(NEVER).read().width());
+    assertEquals(655, open(NEVER).read().height());
+    assertEquals(STATE.panes(), open(NEVER).read().panes());
+  }
+
+  /** The pause after a change is an hour here: the call does not wait for it. */
+  @Test
+  void theKeptValuesAreWrittenAtOnceAndNotAgainWithoutAChange() throws Exception {
+    try (StateFile opened = open(NEVER)) {
+      opened.save(STATE);
+      opened.keep(everyKey());
+      long limit = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+      while (!opened.arrangement().equals(everyKey())) {
+        assertTrue(System.nanoTime() < limit, "not written");
+        Thread.sleep(20);
+      }
+      assertEquals(Optional.of(new ShownView("To \"bill\"")), opened.read().shown());
+      Files.delete(file());
+    }
+    assertFalse(Files.exists(file()), "nothing was left to write");
+
+    StateFile closed = open(NEVER);
+    closed.close();
+    closed.keep(everyKey());
+    assertEquals(everyKey(), open(NEVER).arrangement(), "after the end");
+  }
+
+  @Test
+  void whatIsNoArrangementIsNotKept() {
+    try (StateFile opened = open(NEVER)) {
+      for (PreferencePath path : StateFile.NOT_CARRIED) {
+        assertThrows(IllegalArgumentException.class, () -> opened.keep(Map.of(path, 1.0)));
+      }
+      for (PreferencePath path : StateFile.ARRANGEMENT) {
+        for (Object wrong : List.of(Map.of(), 3, List.of("marked", 1L), Double.NaN)) {
+          String message =
+              assertThrows(IllegalArgumentException.class, () -> opened.keep(Map.of(path, wrong)))
+                  .getMessage();
+          assertFalse(message.contains("marked"), message);
+        }
+        Object other = everyKey().get(path) instanceof String ? true : "marked";
+        assertThrows(IllegalArgumentException.class, () -> opened.keep(Map.of(path, other)));
+      }
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> opened.keep(Map.of(PreferencePath.of("window", "colour"), "marked")));
+    }
+    assertFalse(Files.exists(file()));
+  }
+
+  @Test
+  void theArrangementLeavesOutWhatIsAbsentOrMakesNoSense() throws IOException {
+    assertEquals(Map.of(), open(NEVER).arrangement());
+    write(
+        """
+        [window]
+        x = 3
+        width = 900
+        height = "high"
+        full_screen = true
+        [sidebar]
+        width = inf
+        groups = ["notes", 3]
+        tags = ["a"]
+        """);
+    assertEquals(
+        Map.of(
+            PreferencePath.of("window", "width"),
+            900L,
+            PreferencePath.of("window", "full_screen"),
+            true),
+        open(NEVER).arrangement());
+  }
+
+  /** A key that is added to the file must be put in one of the two lists. */
+  @Test
+  void everyKeyIsEitherCarriedOrNot() throws IllegalAccessException {
+    Set<PreferencePath> keys = new HashSet<>();
+    for (Field field : StateFile.class.getDeclaredFields()) {
+      if (field.getType() == PreferencePath.class) {
+        field.setAccessible(true);
+        PreferencePath key = (PreferencePath) field.get(null);
+        keys.add(key);
+        assertTrue(
+            StateFile.ARRANGEMENT.contains(key) != StateFile.NOT_CARRIED.contains(key),
+            () -> key + " must be in ARRANGEMENT or in NOT_CARRIED, and not in both");
+      }
+    }
+    assertEquals(keys.size(), StateFile.ARRANGEMENT.size() + StateFile.NOT_CARRIED.size());
+    assertEquals(everyKey().keySet(), Set.copyOf(StateFile.ARRANGEMENT));
+    assertEquals("window.width", StateFile.ARRANGEMENT_KEYS.getFirst());
+    assertEquals(StateFile.ARRANGEMENT.size(), StateFile.ARRANGEMENT_KEYS.size());
   }
 
   /** The check that opens files must never take a screen; see Main. */

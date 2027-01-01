@@ -10,7 +10,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -18,6 +21,7 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
@@ -108,6 +112,69 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
   private static final PreferencePath WAITING = PreferencePath.of("reminders", "waiting");
 
+  /** A key that goes from one computer to another, and what its value must be. */
+  private record Carried(PreferencePath path, Predicate<Object> fits) {}
+
+  private static final List<Carried> CARRIED =
+      List.of(
+          new Carried(WIDTH, StateFile::isNumber),
+          new Carried(HEIGHT, StateFile::isNumber),
+          new Carried(FULL_SCREEN, Boolean.class::isInstance),
+          new Carried(STRIP_WIDTH, StateFile::isNumber),
+          new Carried(STRIP_HEIGHT, StateFile::isNumber),
+          new Carried(SIDEBAR, Boolean.class::isInstance),
+          new Carried(SIDEBAR_WIDTH, StateFile::isNumber),
+          new Carried(GROUPS, StateFile::isTexts),
+          new Carried(NOTES_ORDER, String.class::isInstance),
+          new Carried(FILES_ORDER, String.class::isInstance),
+          new Carried(INSPECTOR, Boolean.class::isInstance),
+          new Carried(INSPECTOR_WIDTH, StateFile::isNumber),
+          new Carried(COLUMN_WIDTH, StateFile::isNumber),
+          new Carried(DAY_LIST_WIDTH, StateFile::isNumber),
+          new Carried(PANEL_HEIGHT, StateFile::isNumber),
+          new Carried(HOURS_ZOOM, StateFile::isNumber),
+          new Carried(LINES_ZOOM, StateFile::isNumber),
+          new Carried(CLOSED, Boolean.class::isInstance),
+          new Carried(TEXT_AGE, Boolean.class::isInstance),
+          new Carried(EVENTS, Boolean.class::isInstance),
+          new Carried(COLUMN, Boolean.class::isInstance),
+          new Carried(JOURNAL_PARTS, StateFile::isTexts),
+          new Carried(JOURNAL_HOURS, Boolean.class::isInstance),
+          new Carried(JOURNAL_UNDER, StateFile::isTexts),
+          new Carried(JOURNAL_LEVEL, String.class::isInstance));
+
+  /**
+   * The keys that a settings file carries (plan/CONFIG.md §20): how the user has arranged the
+   * window. Every key of this file is either here or in {@link #NOT_CARRIED}.
+   */
+  static final List<PreferencePath> ARRANGEMENT = CARRIED.stream().map(Carried::path).toList();
+
+  /** The same keys as they are written in TOML, such as {@code window.width}. */
+  static final List<String> ARRANGEMENT_KEYS =
+      ARRANGEMENT.stream().map(PreferencePath::toString).toList();
+
+  /** The keys that stay on their computer: a place on its screens, or what was done there last. */
+  static final List<PreferencePath> NOT_CARRIED =
+      List.of(
+          X,
+          Y,
+          STRIP_X,
+          STRIP_Y,
+          TAGS,
+          WITHOUT_TAGS,
+          TAGS_MATCH,
+          VIEW,
+          FILE,
+          CALENDAR,
+          DATE,
+          CALENDAR_SEEN,
+          CAPTURED,
+          REFILED,
+          EXCHANGE,
+          UNOPENED,
+          SEEN,
+          WAITING);
+
   private final ApplicationFile file;
   private final Duration calm;
   private final ScheduledExecutorService thread =
@@ -127,6 +194,11 @@ final class StateFile implements AutoCloseable {
   private List<String> wantedWaiting;
 
   private List<String> writtenWaiting;
+
+  /** What an import has set, which goes before what the window wants. */
+  private Map<PreferencePath, Object> kept = Map.of();
+
+  private Map<PreferencePath, Object> writtenKept = Map.of();
   private long changes;
 
   StateFile(Path dataDirectory) {
@@ -198,6 +270,37 @@ final class StateFile implements AutoCloseable {
                 .flatMap(text -> Received.Range.read(text).stream())
                 .toList()),
         flag(document, TEXT_AGE).orElse(defaults.textAge()));
+  }
+
+  /**
+   * Returns the values of {@link #ARRANGEMENT} that the file holds, in that order, each a {@code
+   * String}, a {@code Long}, a {@code Double}, a {@code Boolean} or a list of texts, as it is
+   * written. A key that is absent or makes no sense is left out. What waits to be written is not
+   * seen.
+   */
+  Map<PreferencePath, Object> arrangement() {
+    try {
+      StateDocument document = document(file.read());
+      Map<PreferencePath, Object> values = new LinkedHashMap<>();
+      for (Carried key : CARRIED) {
+        document
+            .value(key.path())
+            .filter(key.fits())
+            .ifPresent(value -> values.put(key.path(), value));
+      }
+      return Collections.unmodifiableMap(values);
+    } catch (IOException e) {
+      LOG.warning("The arrangement of the window was not read: {0}", LogValue.type(e));
+      return Map.of();
+    }
+  }
+
+  private static boolean isNumber(Object value) {
+    return value instanceof Long || value instanceof Double number && Double.isFinite(number);
+  }
+
+  private static boolean isTexts(Object value) {
+    return value instanceof List<?> list && list.stream().allMatch(String.class::isInstance);
   }
 
   private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
@@ -401,6 +504,38 @@ final class StateFile implements AutoCloseable {
     }
   }
 
+  /**
+   * Gives keys the values of an import, for the next start: from now on each write of the file
+   * holds them, whatever the window wants for these keys. All other keys are written as before. The
+   * file is written at once, with what else waits. A second call takes the place of the first: a
+   * key that it does not name is the window's again.
+   *
+   * @param imported values as {@link #arrangement} gives them
+   * @throws IllegalArgumentException if a key is not in {@link #ARRANGEMENT} or a value is not of
+   *     its type; then nothing has changed. The message holds neither.
+   */
+  synchronized void keep(Map<PreferencePath, Object> imported) {
+    Map<PreferencePath, Object> values = new LinkedHashMap<>();
+    for (Carried key : CARRIED) {
+      if (imported.containsKey(key.path())) {
+        Object value = imported.get(key.path());
+        if (!key.fits().test(value)) {
+          throw new IllegalArgumentException("a value of the arrangement is of the wrong type");
+        }
+        values.put(key.path(), value instanceof List<?> list ? List.copyOf(list) : value);
+      }
+    }
+    if (values.size() != imported.size()) {
+      throw new IllegalArgumentException("not a key of the arrangement");
+    }
+    kept = values;
+    if (thread.isShutdown()) {
+      write();
+    } else {
+      thread.execute(this::write);
+    }
+  }
+
   private synchronized void saveSeen(String seen) {
     if (seen.equals(wantedSeen)) {
       return;
@@ -449,7 +584,8 @@ final class StateFile implements AutoCloseable {
   private synchronized void write() {
     if (Objects.equals(wanted, written)
         && Objects.equals(wantedSeen, writtenSeen)
-        && Objects.equals(wantedWaiting, writtenWaiting)) {
+        && Objects.equals(wantedWaiting, writtenWaiting)
+        && kept.equals(writtenKept)) {
       return;
     }
     try {
@@ -462,6 +598,7 @@ final class StateFile implements AutoCloseable {
       written = wanted;
       writtenSeen = wantedSeen;
       writtenWaiting = wantedWaiting;
+      writtenKept = kept;
     } catch (IOException e) {
       LOG.warning("The state of the window was not written: {0}", LogValue.type(e));
     }
@@ -478,6 +615,9 @@ final class StateFile implements AutoCloseable {
 
   private StateDocument changed(StateDocument before) {
     StateDocument after = wanted == null ? before : with(before, wanted);
+    for (Map.Entry<PreferencePath, Object> one : kept.entrySet()) {
+      after = set(after, one.getKey(), one.getValue());
+    }
     if (wantedSeen != null && (!wantedSeen.isEmpty() || after.value(SEEN).isPresent())) {
       after = set(after, SEEN, wantedSeen);
     }

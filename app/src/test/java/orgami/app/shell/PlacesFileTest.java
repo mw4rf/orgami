@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -85,5 +86,48 @@ class PlacesFileTest {
     assertEquals(KeptPlaces.NONE, open().read());
     save(read);
     assertEquals(read, open().read());
+  }
+
+  @Test
+  void theKeptPinsStayWhateverTheWindowPinsAndRecentFilesGoOn() {
+    Place imported = place("imported.org", Opening.OUTLINE);
+    Place own = place("own.org", Opening.EDITOR);
+    Place later = place("later.org", Opening.EDITOR);
+    Place opened = place("opened.org", Opening.EDITOR);
+    KeptPlaces window = new KeptPlaces(List.of(own), List.of(own));
+    try (PlacesFile file = open()) {
+      file.save(window);
+      file.keepPinned(List.of(imported, imported));
+      file.save(new KeptPlaces(List.of(own, later), List.of(own)).opened(opened));
+    }
+    assertEquals(
+        new KeptPlaces(List.of(imported), List.of(opened, own)), open().read(), "the next start");
+    assertEquals(List.of(imported), open().pinned());
+
+    // The next session is free again.
+    save(window);
+    assertEquals(window, open().read());
+  }
+
+  @Test
+  void theKeptPinsAreWrittenAtOnceAndLeaveTheRecentFilesOfTheFile() throws Exception {
+    Place own = place("own.org", Opening.EDITOR);
+    Place imported = place("imported.org", Opening.OUTLINE);
+    save(new KeptPlaces(List.of(own), List.of(own)));
+    try (PlacesFile file = open()) {
+      file.keepPinned(List.of(imported));
+      long limit = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+      while (!file.pinned().equals(List.of(imported))) {
+        assertTrue(System.nanoTime() < limit, "not written");
+        Thread.sleep(20);
+      }
+      file.keepPinned(List.of());
+    }
+    assertEquals(new KeptPlaces(List.of(), List.of(own)), open().read(), "no pin is kept too");
+
+    PlacesFile closed = open();
+    closed.close();
+    closed.keepPinned(List.of(imported));
+    assertEquals(List.of(imported), open().pinned(), "after the end");
   }
 }
