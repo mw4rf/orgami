@@ -8,11 +8,12 @@ import java.util.List;
 import orgami.cli.apply.ApplyCommand;
 import orgami.cli.corpus.CorpusCommand;
 import orgami.cli.history.HistoryCommand;
+import orgami.cli.settings.SettingsCommand;
 import orgami.engine.git.ProcessStarter;
 
 /**
- * The command-line tool: {@code corpus <dir>}, {@code apply <dir> <operation> …} and {@code history
- * <dir> <FILE>}.
+ * The command-line tool: {@code corpus <dir>}, {@code apply <dir> <operation> …}, {@code history
+ * <dir> <FILE>} and {@code settings check|export|import …}.
  */
 public final class Main {
   private Main() {}
@@ -46,11 +47,21 @@ public final class Main {
                   Path.of("").toAbsolutePath(), ProcessStarter.SYSTEM, Clock.systemUTC()),
               out,
               err);
+      case "settings" ->
+          SettingsCommand.run(
+              rest,
+              new SettingsCommand.Surroundings(
+                  Path.of("").toAbsolutePath(),
+                  Path.of(System.getProperty("user.home")),
+                  Clock.systemUTC()),
+              out,
+              err);
       default -> {
-        err.println("orgami: the commands are corpus, apply and history");
+        err.println("orgami: the commands are corpus, apply, history and settings");
         err.println(CorpusCommand.USAGE);
         err.println(ApplyCommand.USAGE);
         err.println(HistoryCommand.USAGE);
+        err.println(SettingsCommand.USAGE);
         yield 2;
       }
     };

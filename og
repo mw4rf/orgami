@@ -41,6 +41,12 @@ Usage: ./og <command>
   history <dir> <FILE> [--limit N] [--data DIR] [--preferences <file.toml>]
                    read-only list of the versions of a file, from git and from the backups in DIR:
                    instants, hashes and counts of what changed; prints no content
+  settings check <FILE>
+  settings export --data DIR <FILE> [--replace]
+  settings import <FILE> --data DIR [--only PART,...] [--root 'OLD=NEW']... [--write]
+                   check a settings file, export the settings of the application directory DIR, or
+                   import a file into it; an import writes nothing without --write, and must not be
+                   run while orgami runs on DIR; prints no content
 EOF
 }
 
@@ -194,7 +200,7 @@ case $command in
   package) package_app "$@" ;;
   dist) dist_app "$@" ;;
   corpus) corpus "$@" ;;
-  apply | history) installed_command "$command" "$@" ;;
+  apply | history | settings) installed_command "$command" "$@" ;;
   help | -h | --help) usage ;;
   *) usage_error "unknown command: $command" ;;
 esac
