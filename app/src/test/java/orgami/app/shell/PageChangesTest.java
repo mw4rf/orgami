@@ -21,6 +21,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
@@ -440,7 +441,15 @@ class PageChangesTest {
     assertTrue(said().contains("2 changes"), said());
     run(CommandId.NEXT_CHANGE);
     assertTrue(said().contains(" of 2"), said());
-    HeadlessFx.run(() -> marks().since(new ChangeMarks.Since.Day(LocalDate.of(2026, 12, 3))));
+    HeadlessFx.click(
+        scene, () -> (Node) scene.lookup(".since-bar").lookupAll(".toggle-button").toArray()[2]);
+    HeadlessFx.waitUntil("month", () -> scene.lookup(".month-popover .text-field") != null);
+    HeadlessFx.run(() -> {
+      TextField day = (TextField) scene.lookup(".month-popover .text-field");
+      day.requestFocus();
+      day.setText("2026-12-03");
+    });
+    HeadlessFx.type(KeyCode.ENTER);
     HeadlessFx.waitUntil("2 Dec", () -> text(".since-bar").contains("version of"));
     assertEquals(
         List.of("TODO → DONE", "Deadline 12 → 15 Dec"),
