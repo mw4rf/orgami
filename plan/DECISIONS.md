@@ -1393,3 +1393,74 @@ It shows nothing and touches no calendar, and it would let the lead find a wrong
 before the owner does; but `SAFETY.md` §10 says that no agent runs native code, and that
 rule is the owner's. Until the owner says yes, no agent runs it, and nothing waits for
 the answer: the check of point 6 does the same work inside the application.
+
+## DEC-054 — The settings file: every setting in one TOML file: milestone M17
+
+Status: Accepted (owner, 2027-01-01). Details provisional (lead), marked below.
+
+The owner asked for a milestone that exports all the preferences and the configuration
+of the software to a text file, so that they can be imported on another computer, and
+left the format to the lead: JSON or another. It is milestone M17 (`M17.md`). (The number
+DEC-053 is taken by M16 on its branch.)
+
+1. **The format is TOML** (lead; confirmed by the owner the same day: "on garde TOML, pas
+   de JSON"). The preferences are TOML already (DEC-018), so the file is read by the
+   reader orgami has, a person who mends `preferences.toml` by hand reads it without
+   learning anything, it takes comments, and no JSON code or library enters orgami
+   (`AGENTS.md` rule 4). JSON would have gained nothing: no other program reads the file.
+2. **The preferences travel as their text**, in one string, character for character, not
+   as values written again. `preferences.toml` is the user's own writing: comments, order
+   and keys of another version must arrive as they left. The cost is that this part of
+   the file has no colours in an editor; it stays plain text that can be read and mended.
+3. **"All the configuration" is five parts** (lead, provisional): the preferences; the
+   palettes of `themes/`; the stylesheet; the pinned files; the arrangement of the window,
+   a closed list of keys of `state.toml`. Not carried, because each is either history, a
+   fact of one machine, or made again by itself: the last view and the recent files and
+   places, the place of the window on a screen, what another machine brought, the instant
+   of the reminders, backups, the journal, logs, the copies of calendars by address, and
+   the permissions that the system gave.
+4. **An import is looked at before it changes anything, and can be taken back.** The
+   review shows the parts, the settings that would change by their titles and the folders
+   that are not on this computer. Before the first write the settings in force are kept
+   as a settings file in `imports/` of the application directory (the newest five), and
+   one command restores the newest. This is the safety of this milestone; the gate is not
+   concerned, since no Org file is.
+5. **Folders can be pointed to their place** (lead, provisional). A second computer often
+   has the Org folder elsewhere. Each missing folder of the workspace can be chosen at
+   the import, and the paths under it follow, in the preferences through the editor that
+   changes one value and nothing else. Other missing paths are listed and left as
+   written. Nothing about the first computer is recorded in the file for this: not its
+   home, not its name, not its user.
+6. **An import writes only in the application directory**, under names it checks, and
+   runs nothing (`SAFETY.md` §10). A settings file may come from anyone: a name with a
+   separator or `..` refuses the whole file. A stylesheet that lived outside the
+   directory is written beside the preferences, and named there, only when nothing is at
+   its old place.
+7. **Preferences with errors are neither exported nor imported, and an import does not
+   replace a `preferences.toml` with errors** (lead). The rule "an invalid file is never
+   overwritten" (`CONFIG.md`) stays whole, and the copy kept before an import is always
+   a file that an import accepts. Someone whose file is broken mends it first, in the
+   Preferences window, which shows the errors.
+8. **A settings file holds what the preferences name**, the addresses of calendars of
+   M16 included. DEC-052 said that an address is in `preferences.toml` and nowhere else;
+   this decision adds, by the user's own command only, the settings file and the copies
+   of `imports/`. The window says so where the export is offered. There is no export
+   "without what is private" (lead, provisional): the purpose is the user's own second
+   computer; sharing a configuration with someone else is done by hand, as
+   `docs/adapting.md` describes.
+9. **What applies when** (lead, provisional). The preferences, the palettes and the
+   stylesheet at once, through the paths that follow a change by hand. The pinned files
+   and the arrangement at the next start: the window holds both in memory and writes
+   them as it changes, so an import sets them in the files and the window stops writing
+   over them until it closes. Applying them to a running window would reach into every
+   pane for something that is done once per computer.
+10. **The same from a terminal**: `./og settings check|export|import`, in numbers, so
+    that the lead and the agents, who show nothing on a screen, run the whole journey,
+    and so that a settings file can be checked without opening orgami.
+
+Not built, and why: a merge of two sets of preferences key by key (an import replaces a
+part or leaves it; a person who wants half of a file edits the file, which is text);
+synchronising settings between computers by themselves (the Org folder is synchronised
+by git, DEC-050; the settings change rarely, and a file in that folder would put one
+machine's paths on the other); an encrypted file (it is as private as `preferences.toml`,
+and stands beside it in trust).

@@ -1512,3 +1512,94 @@ groups = [..., "calendars"]         # a group more, at the end by default; shown
   while `calendar.events_in_lists` is true and a source gives reminders.
 - State, not preferences: View > Show Other Calendars (the key that Show System Events
   had).
+
+## 20. The settings file (DEC-054, M17)
+
+Not a key: a file that carries every setting from one computer to another (`M17.md`,
+`UI.md` §17). File > Export Settings writes it at a place the user chooses; File > Import
+Settings reads one, shows what would change, and replaces the settings of this computer
+part by part. It is TOML and UTF-8, so that it can be read, compared and mended by hand;
+its default name is `orgami-settings.toml`.
+
+```toml
+# orgami settings file. Write it with File > Export Settings, read it with File > Import Settings.
+
+[orgami_settings]                   # the mark of a settings file
+format = 1                          # a higher number is refused: made by a newer orgami
+orgami = "1.1.0"                    # the version that wrote it; information only
+exported = "2027-01-01T10:15:00Z"   # information only
+system = "macos"                    # "macos" | "linux" | "windows"; information only
+
+[preferences]                       # preferences.toml as it is written, character for character
+text = '''
+[workspace]
+roots = ["~/org"]
+'''
+
+[[palette]]                         # themes/<name>.css of the application directory
+name = "mine"
+text = '''
+.root { -og-accent: #7a1f3d; }
+'''
+
+[stylesheet]                        # the file that ui.user_stylesheet names
+name = "own.css"                    # its file name
+text = '''
+.entry-title { -fx-font-weight: bold; }
+'''
+
+[places]                            # places.toml: the pinned files, in their order
+pinned = ["note ~/org/notes/ideas.org"]
+
+[arrangement.window]                # a closed list of the keys of state.toml, under their names
+width = 1280.0
+
+[arrangement.sidebar]
+shown = true
+groups = ["views", "notes"]
+```
+
+- **What it holds.** The preferences; the palettes of `themes/`; the stylesheet; the
+  pinned files; the arrangement of the window: its size (not its place), the panes and
+  their widths, the groups and the orders of the sidebar, the zooms of the calendar, what
+  is shown (closed entries, the age of the text, other calendars) and the Journal's own
+  arrangement. Each part is there only if the computer had it.
+- **What it never holds.** An Org file or anything of one; backups, the journal of the
+  writes, logs; the copies of calendars by address; the last view and the recent files
+  and places; what another machine brought; the instant of the reminders; the answers of
+  the system to orgami's questions (calendar, reminders, notifications), which each
+  computer gives itself.
+- **Texts are exact.** A text is written between `'''` when that gives it back character
+  for character, and as a string with escapes otherwise. The preferences keep their
+  comments, their order and the keys that this orgami does not know.
+- **Whoever has the file has what the preferences name**: the folders, the projects and
+  the addresses of calendars (§19), which may carry a key. It is to be kept as
+  `preferences.toml` is.
+- **Reading.** A file is refused as a whole, with the reason and where it has one its
+  line and column, when it is larger than 8 MiB, is not UTF-8 or not TOML, has no
+  `[orgami_settings]`, names a format above 1, holds a part of the wrong type, more than
+  100 palettes, a text larger than 1 MiB, a name of a palette or of a stylesheet that is
+  not a plain file name every system takes, or preferences with an error. Tables and
+  keys that the format does not know are left out and counted.
+- **Writing.** An import writes only in the application directory: `preferences.toml`,
+  `themes/<name>.css`, the stylesheet beside the preferences, `places.toml`, `state.toml`,
+  and first of all a copy of the settings in force, `imports/<instant>.toml`, itself a
+  settings file (the newest five are kept). Restore Settings Before Last Import reads
+  the newest copy. An import is refused while the `preferences.toml` of this computer
+  has errors.
+- **Paths.** The paths of the preferences are carried as written; a pinned file under
+  the home is written with `~/`. At an import, each folder of `workspace.roots` that is
+  not on this computer can be pointed to its place here, and every path under it (the
+  keys below, and the pinned files) is rewritten with it; nothing else of the text
+  changes. The keys that hold a path of the file system: `workspace.roots`,
+  `git.repository`, `git.executable`, `ical.output`, `ui.user_stylesheet`,
+  `calendar.ics` (M17-T03 completes the list and guards it). An address is not a path:
+  it is carried as written.
+- **The stylesheet.** One named by a relative name is written at that name. One named
+  by a whole path is written beside the preferences, and named there, only when nothing
+  is at that path on this computer.
+- **What applies when.** The preferences, the palettes and the stylesheet at once, as
+  after a change by hand (`ui.language` and `[shortcuts]` at the next start, §11); the
+  pinned files and the arrangement at the next start.
+- **From a terminal**: `./og settings check|export|import` (`docs/command-line.md`),
+  which reports in numbers.
