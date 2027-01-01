@@ -1578,7 +1578,7 @@ groups = ["views", "notes"]
 - **Reading.** A file is refused as a whole, with the reason and where it has one its
   line and column, when it is larger than 8 MiB, is not UTF-8 or not TOML, has no
   `[orgami_settings]`, names a format above 1, holds a part of the wrong type, more than
-  100 palettes, a text larger than 1 MiB, a name of a palette or of a stylesheet that is
+  100 palettes, a palette or a stylesheet larger than 1 MiB, a name of a palette or of a stylesheet that is
   not a plain file name every system takes, or preferences with an error. Tables and
   keys that the format does not know are left out and counted.
 - **Writing.** An import writes only in the application directory: `preferences.toml`,
@@ -1598,6 +1598,10 @@ groups = ["views", "notes"]
 - **The stylesheet.** One named by a relative name is written at that name. One named
   by a whole path is written beside the preferences, and named there, only when nothing
   is at that path on this computer.
+- **A part is replaced whole**, with two limits: a palette of this computer that the
+  file does not hold stays (an import removes no file), and so a restore leaves the
+  palettes that an import brought. The arrangement is replaced whole: a key of its list
+  that the file does not hold returns to its default.
 - **What applies when.** The preferences, the palettes and the stylesheet at once, as
   after a change by hand (`ui.language` and `[shortcuts]` at the next start, §11); the
   pinned files and the arrangement at the next start.
