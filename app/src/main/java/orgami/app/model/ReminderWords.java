@@ -51,9 +51,23 @@ public final class ReminderWords {
     return words.time(new ClockTime(time.getHour(), time.getMinute()), Optional.empty());
   }
 
-  /** Says whose it is, and that it is no entry. */
+  /** Says whose it is, naming all the calendars that have it, and that it is no entry. */
   public String origin(SystemReminder reminder) {
-    return messages.text("calendar.reminder.origin", reminder.calendar());
+    return reminder.also().isEmpty()
+        ? messages.text("calendar.reminder.origin", reminder.calendar())
+        : messages.text(
+            "calendar.reminder.origin.several",
+            FoundInWords.quoted(reminder.calendars(), messages));
+  }
+
+  /** Returns the name of its calendar, and how many others have it: for a row. */
+  public CalendarsShort calendarsShort(SystemReminder reminder) {
+    return FoundInWords.brief(reminder.calendars(), messages);
+  }
+
+  /** Returns the names of all the calendars that have it: for a tooltip. */
+  public String calendars(SystemReminder reminder) {
+    return FoundInWords.all(reminder.calendars(), messages);
   }
 
   /** Returns the whole of it, for a screen reader. */
