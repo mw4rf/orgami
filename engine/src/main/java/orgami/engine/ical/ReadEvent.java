@@ -23,6 +23,8 @@ final class ReadEvent {
   final String uid;
   final String title;
   final Optional<String> place;
+  final Optional<String> notes;
+  final Optional<String> address;
   final Moment start;
   final Length length;
 
@@ -49,6 +51,8 @@ final class ReadEvent {
       String uid,
       String title,
       Optional<String> place,
+      Optional<String> notes,
+      Optional<String> address,
       Moment start,
       Length length,
       Optional<Moment> replaced,
@@ -61,6 +65,8 @@ final class ReadEvent {
     this.uid = uid;
     this.title = title;
     this.place = place;
+    this.notes = notes;
+    this.address = address;
     this.start = start;
     this.length = length;
     this.replaced = replaced;
@@ -116,7 +122,8 @@ final class ReadEvent {
     LocalDateTime to = shown(lasting.after(begins, start.clock()));
     // By the clock on the wall, the hour that comes twice may end before it starts.
     Occurrence occurrence =
-        new Occurrence(title, place, from, to.isBefore(from) ? from : to, start.wholeDay());
+        new Occurrence(
+            title, place, from, to.isBefore(from) ? from : to, start.wholeDay(), notes, address);
     if (days.overlaps(occurrence.days())) {
       own.putIfAbsent(occurrence.start(), occurrence);
     }
