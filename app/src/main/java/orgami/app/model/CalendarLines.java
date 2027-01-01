@@ -176,7 +176,7 @@ public record CalendarLines(List<Source> sources) {
       Collection<CalendarInfo> calendars,
       CalendarNames names,
       Map<Group, Reading> on,
-      Function<CalendarInfo, Optional<String>> unread,
+      Function<Id, Optional<String>> unread,
       Messages messages) {
     Map<Group, List<CalendarInfo>> found =
         calendars.stream().collect(Collectors.groupingBy(Group::of));
@@ -192,7 +192,7 @@ public record CalendarLines(List<Source> sources) {
                           id,
                           names.shows(id.calendar()),
                           CalendarNames.itemFor(id.calendar(), calendars).isPresent(),
-                          unread.apply(id.calendar())));
+                          unread.apply(id)));
           String word = accounts.isEmpty() ? word(reading.state(), messages) : "";
           sources.add(new Source(group, group.title(messages), word, reading, accounts));
         });

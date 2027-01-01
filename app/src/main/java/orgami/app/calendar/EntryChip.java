@@ -6,6 +6,7 @@ import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
 import orgami.app.calendar.layout.DayPart;
 import orgami.app.calendar.layout.HourSpan;
@@ -125,6 +126,9 @@ final class EntryChip extends Region {
 
   /** Only a reminder of the system has it. */
   private ReminderMark circle;
+
+  /** Only what several calendars have has it, where its calendar is named: after the time. */
+  private ChipText others;
 
   private GridItem item;
   private DayArrangement.Place place;
@@ -301,6 +305,32 @@ final class EntryChip extends Region {
       time.setText(text);
       requestLayout();
     }
+  }
+
+  /**
+   * Shows how many more calendars have the item, after what is shown as its time, until the next
+   * item. Both then have a tooltip.
+   *
+   * @param more empty for none
+   * @param all the names of all of them
+   */
+  void showOthers(String more, String all) {
+    if (more.isEmpty() && others == null) {
+      return;
+    }
+    if (others == null) {
+      others = new ChipText("chip-time");
+      others.getStyleClass().add("more-calendars");
+      getChildren().add(others);
+    }
+    others.setText(more);
+    Tooltip tooltip = more.isEmpty() ? null : new Tooltip(all);
+    for (ChipText text : new ChipText[] {time, others}) {
+      text.setTooltip(tooltip);
+      // Else it is never pointed at. What the mouse does there is told to the chip all the same.
+      text.setMouseTransparent(more.isEmpty());
+    }
+    requestLayout();
   }
 
   private Region arrow(String styleClass) {
@@ -593,7 +623,8 @@ final class EntryChip extends Region {
     double x = left;
     double end = left + Math.max(0, room);
     double line = title.lineHeight();
-    double timeWidth = time.wantedWidth();
+    double othersWidth = others == null ? 0 : others.wantedWidth();
+    double timeWidth = time.wantedWidth() + (othersWidth > 0 ? GAP + othersWidth : 0);
     boolean leads = leadsWithTime(room) && timeWidth > 0;
     if (leads) {
       time.resizeRelocate(x, top, Math.min(timeWidth, end - x), height);
@@ -616,8 +647,14 @@ final class EntryChip extends Region {
                             : Math.min(title.wantedWidth(), 8 * line)));
     time.setVisible(withTime);
     if (withTime && !leads()) {
-      time.resizeRelocate(end - timeWidth, top, timeWidth, height);
+      time.resizeRelocate(end - timeWidth, top, time.wantedWidth(), height);
+      if (othersWidth > 0) {
+        others.resizeRelocate(end - othersWidth, top, othersWidth, height);
+      }
       end -= timeWidth + GAP;
+    }
+    if (others != null) {
+      others.setVisible(withTime && othersWidth > 0);
     }
     title.setWrapText(false);
     title.setAlignment(Pos.CENTER_LEFT);

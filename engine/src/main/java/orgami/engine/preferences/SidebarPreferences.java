@@ -33,7 +33,8 @@ public record SidebarPreferences(
               Group.FILES,
               Group.NOTES,
               Group.CATEGORIES,
-              Group.TAGS),
+              Group.TAGS,
+              Group.CALENDARS),
           NotesLayout.TREE,
           true,
           10,
@@ -57,7 +58,7 @@ public record SidebarPreferences(
     NOTES("notes"),
     CATEGORIES("categories"),
     TAGS("tags"),
-    /** The other calendars; not in the default list. */
+    /** The other calendars; there while one is on. */
     CALENDARS("calendars");
 
     private final String word;

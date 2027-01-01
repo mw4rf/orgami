@@ -10,12 +10,19 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -23,6 +30,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
@@ -32,13 +40,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.CalendarsPopover;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.Banner;
+import orgami.app.model.ClockWords;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel.Row;
+import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.CalendarInfo;
 import orgami.app.platform.CalendarInfo.Origin;
 import orgami.app.platform.SystemCalendar.State;
@@ -54,6 +66,9 @@ import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.calendars.Address;
+import orgami.engine.calendars.Fetch;
+import orgami.engine.calendars.Subscriptions;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.InterfacePreferences.Layout;
 import orgami.engine.preferences.PreferencePath;
@@ -75,7 +90,13 @@ class CalendarsPanelTest {
       "ui.sidebar.groups = [\"views\", \"files\", \"calendars\"]\n";
   private static final String ALL = EVENTS + REMINDERS + FILES + SIDEBAR;
 
+  private static final String TEAM = subscription("team", "Zqx team", "");
+
   @TempDir private Path directory;
+
+  /** What each host answers; there is no network for another. */
+  private final Map<String, Fetch.Answer> answers = new ConcurrentHashMap<>();
+
   private final FakeSystemCalendar calendar = new FakeSystemCalendar();
   private final FakeSystemReminders reminders = new FakeSystemReminders();
   private TestWorkspace files;
@@ -117,6 +138,7 @@ class CalendarsPanelTest {
     preferences("");
     session.refresh();
     await("all off", () -> !workbench.otherCalendars().onProperty().get());
+    HeadlessFx.run(window.stage()::hide);
     files.close();
     Log.sendTo(Optional.empty());
     log.close();
@@ -140,6 +162,52 @@ class CalendarsPanelTest {
             info(prefix + "Errands", prefix + "Club", "#3366cc", CalendarInfo.Kind.REMINDERS),
             info(prefix + "Books", prefix + "Club", null, CalendarInfo.Kind.REMINDERS))
         .with(reminder("Milk", prefix + "Errands", prefix + "Club"));
+  }
+
+  /**
+   * @param more lines of the table
+   */
+  private static String subscription(String host, String name, String more) {
+    return "[[calendar.subscription]]\nurl = \"https://zqx-"
+        + host
+        + ".test/zqx.ics?key=zqx\"\nname = \""
+        + name
+        + "\"\n"
+        + more;
+  }
+
+  private static Fetch.Answer.Fresh fresh(String title) {
+    return new Fetch.Answer.Fresh(
+        ("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20240229\r\nSUMMARY:"
+                + title
+                + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+            .getBytes(StandardCharsets.UTF_8),
+        Optional.empty(),
+        Optional.empty());
+  }
+
+  /** Leaves what an earlier run has read at the address of a host, two days ago. */
+  private void leaveACopy(String host, String title) {
+    String key =
+        ((Address.Reading.Accepted)
+                Address.read("https://zqx-" + host + ".test/zqx.ics?key=zqx", false))
+            .address()
+            .key();
+    Path copies = files.data().resolve("calendars");
+    files.write(copies.resolve(key + ".ics"), fresh(title).bytes());
+    files.write(
+        copies.resolve(key + ".toml"),
+        "[answer]\nlast_success = \"2024-02-27T09:12:00Z\"\n".getBytes(StandardCharsets.UTF_8));
+  }
+
+  private AddressCalendar addresses() {
+    Fetch fetch =
+        request ->
+            answers.getOrDefault(
+                request.address().host(), Fetch.Answer.Failed.of(Fetch.Kind.NO_NETWORK));
+    return new AddressCalendar(() ->
+        new AddressCalendar.Reader(
+            new Subscriptions(fetch, files.data(), () -> ZoneOffset.UTC), () -> {}));
   }
 
   private static CalendarInfo info(
@@ -209,6 +277,7 @@ class CalendarsPanelTest {
               (_, _, _, _) -> {},
               calendar,
               reminders,
+              addresses(),
               Optional.empty());
       panel = workbench.calendarsPanel();
     });
@@ -359,7 +428,8 @@ class CalendarsPanelTest {
             "Files"),
         lines.subList(0, 11));
     assertEquals(
-        List.of("Refresh", "Other Calendars…"), lines.subList(lines.size() - 2, lines.size()));
+        List.of("Refresh", "System Reminders", "Other Calendars…"),
+        lines.subList(lines.size() - 3, lines.size()));
 
     await("sidebar", () -> others().size() > 10);
     List<String> rows =
@@ -555,6 +625,8 @@ class CalendarsPanelTest {
     assertTrue(fx(box("Zqx Books")::isFocused));
     HeadlessFx.type(KeyCode.TAB, KeyCode.TAB);
     assertTrue(fx(button("Refresh")::isFocused));
+    HeadlessFx.type(KeyCode.TAB);
+    assertTrue(fx(button("System Reminders")::isFocused));
     HeadlessFx.type(KeyCode.TAB, KeyCode.TAB);
     assertTrue(fx(box("Zqx Home")::isFocused), "it goes round");
     HeadlessFx.type(KeyCode.ESCAPE);
@@ -626,6 +698,187 @@ class CalendarsPanelTest {
     HeadlessFx.awaitLayout(scene);
     assertEquals(read + 1, reminders.read());
     assertEquals(lists + 1, calendar.calendarReadings.get());
+  }
+
+  // --- Calendars by address --------------------------------------------------------
+
+  /** What is at the right of a line, for a moment in the zone of the user. */
+  private String notReached() {
+    LocalDateTime local =
+        LocalDateTime.ofInstant(Instant.parse("2024-02-27T09:12:00Z"), ZoneId.systemDefault());
+    return messages.text(
+        "calendar.subscription.not-reached",
+        messages.text(
+            "date.with-time",
+            messages.text("calendar.day." + local.getDayOfWeek().getValue()),
+            new ClockWords(messages, TODAY).time(local)));
+  }
+
+  @Test
+  void aCalendarByAddressSaysSinceWhenItIsNotReached() {
+    leaveACopy("team", "Retreat");
+    open(SIDEBAR + TEAM);
+    awaitTitles("Retreat");
+    openPopover();
+    String unread = "> team, shown, " + notReached();
+    await("unread", () -> lines().contains(unread));
+    await("sidebar", () -> others().size() == 3);
+    assertEquals(notReached(), others().getLast().count());
+
+    // It goes, and comes, without a click.
+    answers.put("zqx-team.test", fresh("Picnic"));
+    HeadlessFx.run(workbench.otherCalendars()::refreshAll);
+    awaitTitles("Picnic");
+    await("read", () -> lines().contains("> team, shown"));
+    await("sidebar", () -> others().getLast().count().isEmpty());
+    answers.remove("zqx-team.test");
+    HeadlessFx.run(workbench.otherCalendars()::refreshAll);
+    await(
+        "unread again",
+        () -> lines().stream().anyMatch(line -> line.startsWith("> team, shown, not reached")));
+    awaitTitles("Picnic");
+  }
+
+  /** No name tells them apart, and with one colour nothing else does: they are in their order. */
+  @ParameterizedTest
+  @ValueSource(strings = {"", "color = \"#3366cc\"\n"})
+  void twoOfOneNameHaveEachTheirOwnWord(String color) {
+    answers.put("zqx-one.test", fresh("Picnic"));
+    answers.put("zqx-two.test", Fetch.Answer.Failed.of(Fetch.Kind.NOT_A_CALENDAR));
+    open(
+        subscription("one", "Zqx same", color)
+            + subscription("two", "Zqx same", color)
+            + subscription("three", "Zqx same", color));
+    awaitTitles("Picnic");
+    openPopover();
+    await(
+        "words",
+        () -> {
+          List<String> lines = lines().stream().filter(line -> line.startsWith("> ")).toList();
+          return lines.size() == 3
+              && lines.get(0).equals("> same, shown")
+              && lines.get(1).endsWith(messages.text("calendar.subscription.no-calendar"))
+              && lines.get(2).contains("not reached since");
+        });
+  }
+
+  // --- The page of the reminders -----------------------------------------------------
+
+  @Test
+  void thePopoverLeadsToThePageOfTheReminders() {
+    open(EVENTS + REMINDERS);
+    awaitTitles("Dinner", "Match", "Milk", "Plan");
+    openPopover();
+    HeadlessFx.click(button("System Reminders"));
+    assertTrue(fx(() -> panel.popover().isEmpty()));
+    await("page", () -> workbench.systemRemindersPage().node().getScene() != null);
+  }
+
+  @Test
+  void theMenuOfTheSidebarLeadsThereToo() {
+    open(EVENTS + REMINDERS + SIDEBAR);
+    awaitTitles("Dinner", "Match", "Milk", "Plan");
+    List<MenuItem> items = fx(() -> List.copyOf(panel.menu().getItems()));
+    assertEquals(
+        List.of("Refresh Calendars", "System Reminders", "Other Calendars…"),
+        items.stream().filter(MenuItem::isVisible).map(MenuItem::getText).toList());
+    assertFalse(items.get(1).isDisable());
+    HeadlessFx.run(items.get(1)::fire);
+    await("page", () -> workbench.systemRemindersPage().node().getScene() != null);
+  }
+
+  // --- The group of the sidebar --------------------------------------------------------
+
+  /** It is one of the groups that are there by default, and is not seen without a source. */
+  @Test
+  void byDefaultTheGroupIsTheLastWhileASourceIsOn() {
+    open("");
+    await("sidebar", () -> !workbench.sidebar().rows().isEmpty());
+    assertEquals(List.of(), others());
+    preferences(EVENTS);
+    session.refresh();
+    await("group", () -> others().size() == 7);
+    assertEquals("Calendars", others().getFirst().label());
+    preferences("");
+    session.refresh();
+    await("no group", () -> others().isEmpty());
+  }
+
+  // --- What is not written -----------------------------------------------------------------
+
+  private void awaitRefusal() {
+    await(
+        "notice",
+        () ->
+            window.banners().banners().stream()
+                .map(Banner::title)
+                .toList()
+                .equals(List.of(messages.text("calendars.not-changed"))));
+  }
+
+  @Test
+  void whenTheFileCannotBeWrittenItIsSaidAndTheBoxGoesBack() throws IOException {
+    open(ALL);
+    awaitAll();
+    openPopover();
+    Path folder = files.preferencesFile().getParent();
+    Set<PosixFilePermission> before = Files.getPosixFilePermissions(folder);
+    String text = files.read(files.preferencesFile());
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-xr-xr-x"));
+    try {
+      HeadlessFx.click(box("Zqx Home"));
+      awaitRefusal();
+    } finally {
+      Files.setPosixFilePermissions(folder, before);
+    }
+    await("box", () -> lines().contains("> Home, Club, shown"));
+    awaitTitles("Dinner", "Ferry", "Match", "Milk", "Plan");
+    assertEquals(text, files.read(files.preferencesFile()));
+
+    HeadlessFx.click(box("Zqx Home"));
+    awaitWritten(List.of(), List.of("Zqx Home"));
+    await("no notice", () -> window.banners().banners().isEmpty());
+  }
+
+  /** What was read before the errors applies, and the boxes say so, not the defaults. */
+  @Test
+  void aFileWithErrorsIsNotWrittenAndTheBoxesStayAsWhatApplies() {
+    open(ALL + "calendar.hidden_calendars = [\"Zqx Home\"]\n");
+    awaitTitles("Ferry", "Match", "Milk", "Plan");
+    await("lists", () -> workbench.otherCalendars().calendars().size() >= 5);
+    openPopover();
+    String wrong =
+        ALL + "calendar.hidden_calendars = [\"Zqx Home\"]\ncalendar.merge_duplicates = 3\n";
+    preferences(wrong);
+    session.refresh();
+    await("errors", () -> session.stateProperty().get().hasInvalidPreferences());
+    String text = files.read(files.preferencesFile());
+    List<String> before = lines();
+    for (String name : List.of("Zqx Errands", "Zqx Home")) {
+      HeadlessFx.run(window.banners()::clearReminder);
+      HeadlessFx.click(box(name));
+      awaitRefusal();
+      await("boxes of " + name, () -> lines().equals(before));
+      HeadlessFx.run(() -> window.banners().clear(Banner.Subject.Kind.PREFERENCES));
+    }
+    awaitTitles("Ferry", "Match", "Milk", "Plan");
+    assertEquals(text, files.read(files.preferencesFile()));
+  }
+
+  /** A dry run is about the Org files: the preferences are written, as by every other control. */
+  @Test
+  void aDryRunWritesThePreference() {
+    open("safety.dry_run = true\n" + FILES);
+    awaitTitles("Ferry");
+    await("calendar", () -> workbench.otherCalendars().calendars().size() == 1);
+    assertEquals(List.of(), calendar.calls);
+    openPopover();
+    HeadlessFx.click(box("trips"));
+    awaitWritten(List.of(), List.of("trips"));
+    awaitTitles();
+    HeadlessFx.click(box("trips"));
+    awaitWritten(List.of(), List.of());
+    awaitTitles("Ferry");
   }
 
   // --- No source, and where the popover is --------------------------------------------
@@ -805,5 +1058,26 @@ class CalendarsPanelTest {
     await("lists", () -> workbench.otherCalendars().calendars().size() >= 3);
     openPopover();
     Snapshots.save("calendars-agenda-" + language.name().toLowerCase(Locale.ROOT), scene);
+  }
+
+  /** One that is read, and one whose copy is shown while its address is not reached. */
+  @ParameterizedTest
+  @EnumSource
+  void snapshotsOfThoseByAddress(Language language) {
+    messages = Messages.load(language);
+    boolean french = language == Language.FRENCH;
+    sources("");
+    answers.put("zqx-club.test", fresh("Match"));
+    leaveACopy("team", "Retreat");
+    open(
+        EVENTS
+            + REMINDERS
+            + subscription("team", french ? "Équipe" : "Team", "")
+            + subscription("club", "Club", ""));
+    await("calendars", () -> workbench.otherCalendars().calendars().size() == 7);
+    openPopover();
+    await("unread", () -> lines().stream().anyMatch(line -> line.endsWith(notReached())));
+    HeadlessFx.awaitLayout(scene);
+    Snapshots.save("calendars-popover-address-" + language.name().toLowerCase(Locale.ROOT), scene);
   }
 }

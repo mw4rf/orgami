@@ -188,6 +188,8 @@ public final class BannerBar extends VBox {
   private final HBox moreLine = new HBox(more);
   private final ReadOnlyObjectWrapper<List<Banner>> kept =
       new ReadOnlyObjectWrapper<>(this, "kept", List.of());
+  private final ReadOnlyObjectWrapper<List<Banner>> inSight =
+      new ReadOnlyObjectWrapper<>(this, "banners", List.of());
   private Runnable onMore = () -> {};
 
   public BannerBar(Messages messages) {
@@ -369,6 +371,11 @@ public final class BannerBar extends VBox {
     return shown().stream().map(line -> line.banner).toList();
   }
 
+  /** Follows {@link #banners}. */
+  public ReadOnlyObjectProperty<List<Banner>> bannersProperty() {
+    return inSight.getReadOnlyProperty();
+  }
+
   /**
    * What was refused or is not certain and was not closed, shown or not, the latest first. A banner
    * of several entries is there as its parts.
@@ -420,6 +427,10 @@ public final class BannerBar extends VBox {
             .toList();
     if (!now.equals(kept.get())) {
       kept.set(now);
+    }
+    List<Banner> there = banners();
+    if (!there.equals(inSight.get())) {
+      inSight.set(there);
     }
   }
 }

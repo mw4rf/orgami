@@ -191,7 +191,11 @@ public final class SystemReminderItems {
     boolean late = !reminder.isOn(day);
     return new GridItem(
         rank,
-        new GridItem.Reminder(reminder, late),
+        new GridItem.Reminder(
+            reminder,
+            late,
+            words.calendarsShort(reminder),
+            reminder.also().isEmpty() ? "" : words.calendars(reminder)),
         day,
         words.title(reminder),
         ReminderMark.tint(reminder),

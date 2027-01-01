@@ -55,6 +55,7 @@ import orgami.app.journal.DayBand;
 import orgami.app.model.ListItem;
 import orgami.app.model.ListItem.ReminderRow;
 import orgami.app.model.ListItem.ReminderTitle;
+import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.CalendarInfo;
 import orgami.app.platform.CalendarInfo.Origin;
 import orgami.app.platform.NativeTrials;
@@ -73,7 +74,10 @@ import orgami.app.testing.JournalDays;
 import orgami.app.testing.SettableClock;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.app.theme.Tint;
 import orgami.app.views.SystemRemindersPage;
+import orgami.engine.calendars.Fetch;
+import orgami.engine.calendars.Subscriptions;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.store.Log;
 import orgami.store.LogFile;
@@ -100,6 +104,10 @@ class SystemRemindersPageTest {
   private final FakeSystemCalendar calendar = new FakeSystemCalendar();
   private final FakeSystemReminders reminders = new FakeSystemReminders();
   private final List<URI> opened = new ArrayList<>();
+
+  /** What is at every address; there is no network without it. */
+  private volatile Optional<byte[]> published = Optional.empty();
+
   private TestWorkspace files;
   private NativeTrials trials;
   private Session session;
@@ -194,6 +202,7 @@ class SystemRemindersPageTest {
               (_, _, _, _) -> {},
               calendar,
               reminders,
+              addresses(),
               Optional.of(trials));
       workbench.setLinkOpener(opened::add);
     });
@@ -202,6 +211,18 @@ class SystemRemindersPageTest {
     session.start();
     TestWorkspace.await(session, value -> value.phase() instanceof Ready);
     awaitWindow();
+  }
+
+  private AddressCalendar addresses() {
+    Fetch fetch =
+        _ ->
+            published
+                .<Fetch.Answer>map(
+                    bytes -> new Fetch.Answer.Fresh(bytes, Optional.empty(), Optional.empty()))
+                .orElseGet(() -> Fetch.Answer.Failed.of(Fetch.Kind.NO_NETWORK));
+    return new AddressCalendar(() ->
+        new AddressCalendar.Reader(
+            new Subscriptions(fetch, files.data(), () -> ZoneOffset.UTC), () -> {}));
   }
 
   private void change(String settings) {
@@ -452,9 +473,15 @@ class SystemRemindersPageTest {
     reminders.withCalendars(ERRANDS).with(undated("Salt", ERRANDS));
     open(ON);
     run(CommandId.SHOW_SYSTEM_REMINDERS);
+    // The notice has the button: it is not there twice.
     awaitSaid("Reminders of the system are not shown yet");
-    assertEquals("Ask for Access", said().getLast());
+    assertEquals(
+        List.of("Reminders of the system are not shown yet", "See the notice above."), said());
+    closeNotice();
+    await("button", () -> said().getLast().equals("Ask for Access"));
+    assertEquals(3, said().size());
     assertEquals(0, reminders.asked());
+    HeadlessFx.run(page()::focus);
     // The keyboard is on it.
     assertEquals(button(), fx(scene::getFocusOwner));
     HeadlessFx.click(scene, this::button);
@@ -469,9 +496,101 @@ class SystemRemindersPageTest {
     open(ON);
     run(CommandId.SHOW_SYSTEM_REMINDERS);
     awaitSaid("orgami may not read the reminders of the system");
+    assertEquals("See the notice above.", said().getLast());
+    assertTrue(
+        fx(() -> window.banners().banners().getFirst().text()).contains("Privacy & Security"));
+    closeNotice();
+    await("whole", () -> said().getLast().contains("Privacy & Security"));
     assertEquals(2, said().size(), "no button");
-    assertTrue(said().getLast().contains("Privacy & Security"));
     assertEquals(0, reminders.asked());
+  }
+
+  @Test
+  void theButtonOfTheNoticeAsksAndThePageFollows() {
+    reminders.state = State.NOT_ASKED;
+    reminders.afterAsking = State.REFUSED;
+    open(ON);
+    run(CommandId.SHOW_SYSTEM_REMINDERS);
+    awaitSaid("Reminders of the system are not shown yet");
+    HeadlessFx.click(
+        scene,
+        () ->
+            fx(() ->
+                shown(window.banners(), "banner-actions")
+                    .flatMap(EntryWindow::all)
+                    .filter(Button.class::isInstance)
+                    .findFirst()
+                    .orElseThrow()));
+    awaitSaid("orgami may not read the reminders of the system");
+    assertEquals("See the notice above.", said().getLast());
+    assertEquals(1, reminders.asked());
+  }
+
+  /** Closes the one notice that is there, as the user does. */
+  private void closeNotice() {
+    assertEquals(1, fx(() -> window.banners().banners().size()));
+    HeadlessFx.click(
+        scene, () -> fx(() -> shown(window.banners(), "icon-button").findFirst().orElseThrow()));
+    await("closed", () -> window.banners().banners().isEmpty());
+  }
+
+  // --- Those of files and of addresses -----------------------------------------------
+
+  private static byte[] withTasks(String name, String color, String... titles) {
+    StringBuilder text =
+        new StringBuilder("BEGIN:VCALENDAR\r\n")
+            .append("X-WR-CALNAME:" + name + "\r\nX-APPLE-CALENDAR-COLOR:" + color + "\r\n");
+    for (String title : titles) {
+      text.append("BEGIN:VTODO\r\nSUMMARY:" + title + "\r\nEND:VTODO\r\n");
+    }
+    return text.append("END:VCALENDAR\r\n").toString().getBytes(StandardCharsets.UTF_8);
+  }
+
+  /** The reminders of the system are off: none of it is asked for. */
+  @Test
+  void theRemindersOfAFileAndOfAnAddressHaveTheirGroups() {
+    files.write(
+        files.home().resolve("chores.ics"), withTasks("Chores", "#2F9E57", "Sweep", "Mend"));
+    published = Optional.of(withTasks("Choir", "#D64545", "Learn the song"));
+    open(
+        "calendar.ics = [\"~/chores.ics\"]\n[[calendar.subscription]]\n"
+            + "url = \"https://choir.test/choir.ics\"\n");
+    run(CommandId.SHOW_SYSTEM_REMINDERS);
+    await("two groups", () -> lines().size() == 5);
+    List<ReminderTitle> titles =
+        fx(() ->
+            list().listProperty().get().items().stream()
+                .filter(ReminderTitle.class::isInstance)
+                .map(ReminderTitle.class::cast)
+                .toList());
+    assertEquals(
+        List.of("# Chores: 2", "# Choir: 1"),
+        titles.stream().map(SystemRemindersPageTest::line).toList());
+    assertEquals(
+        List.of(
+            Tint.of(Optional.of("#2f9e57"), Tint.NEUTRAL),
+            Tint.of(Optional.of("#d64545"), Tint.NEUTRAL)),
+        titles.stream().map(title -> title.tint().orElseThrow()).toList());
+    assertEquals(List.of(), said());
+    assertEquals(List.of(), reminders.calls);
+  }
+
+  /** There is nothing to do, and a source of reminders all the same. */
+  @Test
+  void aFileOrAnAddressAloneIsASourceOfReminders() {
+    files.write(files.home().resolve("chores.ics"), withTasks("Chores", "#2F9E57", "Sweep"));
+    open("calendar.ics = [\"~/chores.ics\"]\n");
+    run(CommandId.SHOW_SYSTEM_REMINDERS);
+    awaitLines("# Chores: 1", "Sweep");
+
+    published = Optional.of(withTasks("Choir", "#D64545", "Learn the song"));
+    change("[[calendar.subscription]]\nurl = \"https://choir.test/choir.ics\"\n");
+    awaitLines("# Choir: 1", "Learn the song");
+    change(
+        "calendar.hidden_calendars = [\"Choir\"]\n"
+            + "[[calendar.subscription]]\nurl = \"https://choir.test/choir.ics\"\n");
+    awaitSaid("No reminder to do");
+    assertEquals(List.of(), reminders.calls);
   }
 
   @Test
@@ -954,10 +1073,18 @@ class SystemRemindersPageTest {
     change(ON);
     awaitSaid(messages.text("calendar.reminders.not-asked.title"));
     image("not-asked", language);
+    closeNotice();
+    await("button", () -> said().size() == 3);
+    awaitWindow();
+    image("not-asked-closed", language);
     reminders.state = State.REFUSED;
     reminders.change();
     awaitSaid(messages.text("calendar.reminders.refused.title"));
     image("refused", language);
+    closeNotice();
+    await("whole", () -> !said().getLast().equals(messages.text("system-reminders.see-notice")));
+    awaitWindow();
+    image("refused-closed", language);
     reminders.state = State.ALLOWED;
     reminders.change();
     awaitSaid(messages.text("system-reminders.none.title"));

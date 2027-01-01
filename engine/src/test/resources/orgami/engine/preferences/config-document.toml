@@ -259,7 +259,7 @@ notifications = true                # reminders as notifications of the system t
 global_capture_shortcut = ""        # empty = none
 
 [ui.sidebar]
-groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags"]
+groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags", "calendars"]
 notes = "tree"                      # "tree" | "flat"
 
 [ui.strip]

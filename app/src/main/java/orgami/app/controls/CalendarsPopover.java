@@ -57,6 +57,9 @@ public final class CalendarsPopover extends Region {
     /** Has the system ask for the access to a source, or tries it again. */
     void ask(Group source);
 
+    /** Opens the page of the reminders of the system. */
+    void showReminders();
+
     /** Opens the page of the preferences. */
     void openPreferences();
   }
@@ -69,6 +72,7 @@ public final class CalendarsPopover extends Region {
   private final ScrollPane scroll = new ScrollPane(list);
   private final FlowPane foot = new FlowPane();
   private final Button refresh = new Button();
+  private final Button reminders = new Button();
   private final Button preferences = new Button();
   private final Map<Group, Part> parts = new TreeMap<>();
   private final ChangeListener<Node> focus = (_, _, now) -> focusMoved(now);
@@ -104,8 +108,12 @@ public final class CalendarsPopover extends Region {
       close();
       owner.openPreferences();
     });
-    // M16-T12: the button of the command Show System Reminders goes between these two.
-    foot.getChildren().addAll(refresh, preferences);
+    reminders.setText(messages.text("system-reminders.title"));
+    reminders.setOnAction(_ -> {
+      close();
+      owner.showReminders();
+    });
+    foot.getChildren().addAll(refresh, reminders, preferences);
     foot.getStyleClass().add("calendars-foot");
     foot.setMinHeight(USE_PREF_SIZE);
     card.getStyleClass().add("date-card");
@@ -148,8 +156,11 @@ public final class CalendarsPopover extends Region {
         list.getChildren().setAll(wanted);
       }
     }
-    refresh.setVisible(!now.isEmpty());
-    refresh.setManaged(!now.isEmpty());
+    // As their commands, they are there while a source is on.
+    for (Button one : List.of(refresh, reminders)) {
+      one.setVisible(!now.isEmpty());
+      one.setManaged(!now.isEmpty());
+    }
     changing = false;
     if (focused != null && isOpen() && !isIn(this, getScene().getFocusOwner())) {
       // What had the keyboard is gone, such as the button that has asked.

@@ -297,6 +297,35 @@ class AddressCalendarTest {
         calendar.subscriptions().stream().map(SubscribedCalendar::ownExport).toList());
   }
 
+  /** Two of one name and one colour are told apart by their place alone. */
+  @Test
+  void theCalendarsOfEachSubscriptionAreThoseThatAreShown() {
+    answers.put(TEAM, fresh(event("Zqx") + task("SUMMARY:Zqx")));
+    answers.put(CLUB, Failed.of(Fetch.Kind.NO_NETWORK));
+    Optional<String> name = Optional.of("Zqx same");
+    Optional<String> color = Optional.of("#123456");
+    follow(subscription(TEAM, name, color), subscription(CLUB, name, color));
+    List<AddressCalendar.Listed> listed = AddressCalendar.listed(calendar.subscriptions());
+    assertEquals(
+        calendar.calendars(), listed.stream().flatMap(one -> one.calendars().stream()).toList());
+    assertEquals(List.of(2, 1), listed.stream().map(one -> one.calendars().size()).toList());
+    assertEquals(
+        calendar.subscriptions(),
+        listed.stream().map(AddressCalendar.Listed::subscription).toList());
+    assertTellsNothing(listed.toString());
+
+    // Without a colour of its own, each has one by its place, and the export of orgami has none.
+    answers.put(
+        "own.test",
+        ofBytes(CalendarExport.MARKER + event("Zqx").replace("\n", "\r\n") + "END:VCALENDAR\r\n"));
+    answers.put("other.test", fresh(event("Zqx")));
+    follow(subscription(CLUB), subscription("own.test"), subscription("other.test"));
+    assertEquals(2, calendar.calendars().size());
+    listed = AddressCalendar.listed(calendar.subscriptions());
+    assertEquals(
+        calendar.calendars(), listed.stream().flatMap(one -> one.calendars().stream()).toList());
+  }
+
   // --- How it stands -----------------------------------------------------------
 
   @Test
