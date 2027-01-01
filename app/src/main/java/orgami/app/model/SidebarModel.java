@@ -145,6 +145,8 @@ public record SidebarModel(List<SidebarItem> sections) {
             case CATEGORIES -> maker.categories();
             case TAGS -> maker.tags();
             case PINNED, RECENT -> List.of();
+            // Nothing makes its lines yet (M16-T13), so it is not shown.
+            case CALENDARS -> List.of();
           };
       add(sections, Section.of(group), items, messages);
     }

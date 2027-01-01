@@ -63,6 +63,7 @@ import orgami.app.testing.HostKeys;
 import orgami.app.testing.IconButtons;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.CalendarSubscription;
 import orgami.engine.preferences.Holiday;
 import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.PreferencePath;
@@ -630,6 +631,44 @@ class PreferencesWindowTest {
     return window.form(path("ui.palette")).message(path("ui.palette")).orElseThrow();
   }
 
+  /** One that is added leads nowhere, and what is refused does not repeat the address. */
+  @Test
+  void calendarsAreAddedByTheirAddress() {
+    show();
+    page("calendar/others");
+    PreferencePath rows = PreferencePath.of("calendar", "subscription");
+    ItemList list = HeadlessFx.call(() -> window.list(rows));
+    click(list.addButton());
+    click(list.addButton());
+    assertEquals(2, written().calendar().subscriptions().size());
+    written()
+        .calendar()
+        .subscriptions()
+        .forEach(added -> assertTrue(added.url().startsWith("https://calendar.invalid/")));
+
+    enter(rows.item(1).key("url"), "webcal://example.org/Zqx.ics");
+    assertEquals(List.of("calendar.invalid", "example.org"), HeadlessFx.call(() -> list.lines()));
+    enter(rows.item(1).key("name"), "Garden club");
+    enter(rows.item(1).key("color"), "#3366cc");
+    CalendarSubscription garden =
+        new CalendarSubscription(
+            "webcal://example.org/Zqx.ics",
+            Optional.of("Garden club"),
+            Optional.of("#3366cc"),
+            60,
+            false);
+    assertEquals(garden, written().calendar().subscriptions().getLast());
+    assertEquals(List.of("calendar.invalid", "Garden club"), HeadlessFx.call(() -> list.lines()));
+
+    TextEditor address =
+        HeadlessFx.call(() -> (TextEditor) window.editor(rows.item(1).key("url")).orElseThrow());
+    write(address, "http://example.org/Zqx.ics");
+    String refused = message(rows.item(1).key("url"));
+    assertTrue(refused.contains("allow_http"), refused);
+    assertFalse(refused.contains("Zqx"), refused);
+    assertEquals(garden, written().calendar().subscriptions().getLast());
+  }
+
   /** Exactly one of three keys says when a holiday is: the one that is given takes the place. */
   @Test
   void aHolidayHasOneKindOfDay() {
@@ -1188,7 +1227,7 @@ class PreferencesWindowTest {
     page("appearance/sidebar");
     OrderEditor order = HeadlessFx.call(() -> (OrderEditor) editorNow("ui.sidebar.groups"));
     assertEquals(
-        List.of("tags", "views", "pinned", "recent", "files", "notes", "categories"),
+        List.of("tags", "views", "pinned", "recent", "files", "notes", "categories", "calendars"),
         HeadlessFx.call(order::words));
     HeadlessFx.awaitLayout(scene);
     HeadlessFx.run(() -> order.upButton("pinned").requestFocus());

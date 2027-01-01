@@ -355,6 +355,9 @@ class SidebarModelTest {
     assertEquals(
         List.of(Section.TAGS, Section.RECENT, Section.NOTES),
         groups("[ui.sidebar]\ngroups = [\"tags\", \"recent\", \"notes\"]\n"));
+    // Nothing makes its lines yet.
+    assertEquals(
+        List.of(Section.TAGS), groups("[ui.sidebar]\ngroups = [\"calendars\", \"tags\"]\n"));
     assertEquals(List.of(), groups("[ui.sidebar]\ngroups = []\n"));
   }
 
