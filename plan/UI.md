@@ -1700,7 +1700,7 @@ or for orgami's own reminders (§13). "Other calendars" for all the sources toge
 - Lists (every block with `agenda`): under the events of its day and above the entries:
   circle, time if it has one, title, the name of its list, muted. On today, after those of
   the day, the late ones with their lateness in the words of an entry.
-- Journal: the part **Reminders of the system** (`"reminders"` in `ui.journal.parts`;
+- Journal: the part **Reminders of the system** (`"system_reminders"` in `ui.journal.parts`;
   after To do otherwise): the same lines. One with a time is also in the column of the
   hours at its time.
 - Hours (day, days, week): with a time, a flag one line high at its time, with the circle,

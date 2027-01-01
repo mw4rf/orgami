@@ -1483,7 +1483,7 @@ merge_duplicates = true             # an item that several calendars hold is sho
   allow_http = false                # an http address is read only with true
 
 [ui.journal]
-parts = [..., "reminders"]          # a part more (§16): the reminders of the system of the day
+parts = [..., "system_reminders"]   # a part more (§16): the reminders of the system of the day
 
 [ui.sidebar]
 groups = [..., "calendars"]         # a group more, at the end by default; shown while a source is on
@@ -1513,7 +1513,8 @@ groups = [..., "calendars"]         # a group more, at the end by default; shown
 - `system_calendars` and `hidden_calendars` apply to every source and to events and
   reminders alike; hidden wins. An item with a `/` stands for the calendar of that name
   in the account before the `/`; files and subscriptions have no account.
-- `parts`: without `"reminders"` in the list, the part stands after To do; it is shown
+- `parts`: the word is `system_reminders`, not `reminders`, which a part of the user's own
+  may already have as its name (M16-T01 found it). Without `"system_reminders"` in the list, the part stands after To do; it is shown
   while `calendar.events_in_lists` is true and a source gives reminders.
 - State, not preferences: View > Show Other Calendars (the key that Show System Events
   had).
