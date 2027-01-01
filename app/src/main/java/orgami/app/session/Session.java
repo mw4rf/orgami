@@ -407,6 +407,11 @@ public final class Session implements AutoCloseable {
     return environment.layout().isPresent();
   }
 
+  /** Returns the directory of the application, where its preferences are; an absolute path. */
+  public Path dataDirectory() {
+    return environment.dataDirectory();
+  }
+
   /** Returns the calendar files, and the folders of them, that preferences name. */
   public List<Path> calendarFiles(Preferences preferences) {
     return preferences.calendar().ics().stream()

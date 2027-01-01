@@ -22,6 +22,7 @@ final class WakeWatch {
 
   private final Clock clock;
   private final Runnable woken;
+  private final Runnable looked;
 
   /** When it was looked at last. */
   private Instant last;
@@ -31,10 +32,12 @@ final class WakeWatch {
 
   /**
    * @param woken is run on the thread of this object, after the end of a sleep
+   * @param looked is run there each time the clock was looked at, for what comes with time alone
    */
-  WakeWatch(Clock clock, Runnable woken) {
+  WakeWatch(Clock clock, Runnable woken, Runnable looked) {
     this.clock = clock;
     this.woken = woken;
+    this.looked = looked;
   }
 
   synchronized void setOn(boolean on) {
@@ -81,5 +84,6 @@ final class WakeWatch {
     if (slept) {
       woken.run();
     }
+    looked.run();
   }
 }

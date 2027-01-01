@@ -564,6 +564,29 @@ class OtherCalendarsTest {
     await("one", () -> others.calendars().equals(List.of(errands)));
   }
 
+  /** A file may have both: it is then there twice, once for each. */
+  @Test
+  void aFileHasRemindersAndCalendarsToo() {
+    files.write(
+        home.resolveSibling("tasks.ics"),
+        ("BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nDUE:20240229\r\nSUMMARY:Zqx rent\r\nEND:VTODO\r\n"
+                + "BEGIN:VEVENT\r\nDTSTART:20240229\r\nSUMMARY:Zqx fair\r\nEND:VEVENT\r\n"
+                + "END:VCALENDAR\r\n")
+            .getBytes(StandardCharsets.UTF_8));
+    open(FILES + REMINDERS);
+    awaitTitles("dentist", "fair", "milk", "rent");
+    await(
+        "calendars",
+        () ->
+            others.calendars().stream()
+                .filter(one -> one.origin() == Origin.FILE)
+                .map(one -> one.name() + " " + one.kind())
+                .toList()
+                .equals(List.of("home EVENTS", "tasks EVENTS", "tasks REMINDERS")));
+    change(REMINDERS);
+    await("none", () -> others.calendars().isEmpty());
+  }
+
   @Test
   void theNamesHideEventsAndRemindersAlike() {
     open(EVENTS + REMINDERS + FILES + "calendar.hidden_calendars = [\"Zqx errands\", \"home\"]\n");
