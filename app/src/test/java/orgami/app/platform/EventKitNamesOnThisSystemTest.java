@@ -45,6 +45,14 @@ class EventKitNamesOnThisSystemTest {
         instanceMethods.add(row.number());
       }
     }
+    // Names that nobody has: the system can also say no.
+    List<Boolean> controls =
+        List.of(
+            MacRuntime.hasClass("OrgamiNoSuchClass"),
+            MacRuntime.hasClassMethod(
+                MacRuntime.classNamed("EKEventStore"), "orgamiNoSuchClassMethod"),
+            MacRuntime.hasInstanceMethod(MacRuntime.classNamed("EKEvent"), "orgamiNoSuchMethod:"));
+    long unknown = controls.stream().filter(known -> !known).count();
     long events = kit.status(Entity.EVENTS);
     long reminders = kit.status(Entity.REMINDERS);
 
@@ -57,6 +65,8 @@ class EventKitNamesOnThisSystemTest {
             + classMethods
             + " instanceMethods="
             + instanceMethods
+            + " controls="
+            + unknown
             + " events="
             + events
             + " reminders="
@@ -68,6 +78,7 @@ class EventKitNamesOnThisSystemTest {
         () -> assertEquals(List.of(), classMethods),
         // An object may answer what its class does not: look at the headers before the table.
         () -> assertEquals(List.of(), instanceMethods),
+        () -> assertEquals(3, unknown),
         () -> assertTrue(events >= 0 && events <= 4),
         () -> assertTrue(reminders >= 0 && reminders <= 4));
   }

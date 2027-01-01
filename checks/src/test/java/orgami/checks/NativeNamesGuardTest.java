@@ -8,6 +8,7 @@ import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.ImportTree;
+import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.util.JavacTask;
@@ -88,12 +89,15 @@ class NativeNamesGuardTest {
           "List",
           "ArrayList",
           "Integer",
+          "Boolean",
           "of",
           "add",
           "length",
           "stream",
           "map",
           "toList",
+          "filter",
+          "count",
           "System",
           "out",
           "println",
@@ -106,8 +110,29 @@ class NativeNamesGuardTest {
           "classMethods",
           "instanceMethods",
           "row",
+          "controls",
+          "known",
+          "unknown",
           "events",
           "reminders");
+
+  /** Its texts: the property, the labels of what it prints, and the names of the controls. */
+  private static final Set<String> TEXTS =
+      Set.of(
+          "orgami.native.names",
+          "ask",
+          "names: rows=",
+          " classes=",
+          " classMethods=",
+          " instanceMethods=",
+          " controls=",
+          " events=",
+          " reminders=",
+          "EKEventStore",
+          "EKEvent",
+          "OrgamiNoSuchClass",
+          "orgamiNoSuchClassMethod",
+          "orgamiNoSuchMethod:");
 
   /** It runs on macOS only, and only when it is asked for. */
   private static final Set<String> CONDITIONS =
@@ -147,6 +172,7 @@ class NativeNamesGuardTest {
         "orgami.app.platform.EventKitNames.values();",
         "Class.forName(\"\");",
         "kit.n\\u0065wStore();",
+        "MacRuntime.hasClass(\"EKReminder\");",
       })
   void findsWhatIsNotAllowed(String statement) {
     assertEquals(List.of(), findings(sample("", "kit.status(Entity.EVENTS);")));
@@ -214,6 +240,14 @@ class NativeNamesGuardTest {
         @Override
         public Void visitIdentifier(IdentifierTree tree, Void none) {
           named(tree.getName());
+          return null;
+        }
+
+        @Override
+        public Void visitLiteral(LiteralTree tree, Void none) {
+          if (tree.getValue() instanceof String text && !TEXTS.contains(text)) {
+            findings.add("a text");
+          }
           return null;
         }
 
