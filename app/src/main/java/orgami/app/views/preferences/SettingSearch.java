@@ -95,7 +95,10 @@ final class SettingSearch {
       List<FoldedText> names,
       FoldedText details) {
     static Texts of(Setting setting, Messages messages) {
-      List<String> names = Stream.concat(Stream.of(setting.key()), setting.org().stream()).toList();
+      List<String> names =
+          Stream.concat(Stream.of(setting.key()), setting.org().stream())
+              .filter(name -> !name.isEmpty())
+              .toList();
       return new Texts(
           setting,
           FoldedText.of(setting.title(messages)),
@@ -106,16 +109,21 @@ final class SettingSearch {
               .map(FoldedText::of)
               .toList(),
           // All the commands have the same: how a shortcut is replaced.
-          FoldedText.of(setting.field().flatMap(_ -> setting.explanation(messages)).orElse("")),
+          FoldedText.of(isNamed(setting) ? setting.explanation(messages).orElse("") : ""),
           names.stream().map(FoldedText::of).toList(),
           FoldedText.of(String.join("  ·  ", names)));
     }
 
+    /** Whether the title is its own: not that of a command, of which this is the shortcut. */
+    private static boolean isNamed(Setting setting) {
+      return setting.field().isPresent() || setting.isKeyless();
+    }
+
     private List<FoldedText> at(Place place) {
       return switch (place) {
-        case TITLE -> setting.field().isPresent() ? List.of(title) : List.of();
+        case TITLE -> isNamed(setting) ? List.of(title) : List.of();
         case WORDS -> words;
-        case PATH -> setting.field().isPresent() ? List.of(path) : List.of(title, path);
+        case PATH -> isNamed(setting) ? List.of(path) : List.of(title, path);
         case CHOICES -> choices;
         case EXPLANATION -> List.of(explanation);
         case KEY -> names;

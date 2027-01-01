@@ -44,6 +44,7 @@ class PreferencesImagesTest {
           "notes/daily",
           "notes/journal",
           "org-text/logging",
+          "files/settings-file",
           "sync/git",
           "sync/history");
 

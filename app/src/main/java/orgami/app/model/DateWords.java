@@ -233,6 +233,17 @@ public final class DateWords {
             dayMonthAndYear(day));
   }
 
+  /** Returns a date with the whole name of its month, without the day of the week. */
+  public String inFull(LocalDate day) {
+    return asked.format() == DatePreferences.Format.TEXT
+        ? messages.text(
+            "date.short-year",
+            number(day),
+            messages.text("month." + day.getMonthValue()),
+            year(day))
+        : dayMonthAndYear(day);
+  }
+
   private String fullText(LocalDate day) {
     return messages.text(
         "date.full",

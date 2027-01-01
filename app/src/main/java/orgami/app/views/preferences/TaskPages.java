@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import orgami.app.command.CommandId;
 import orgami.engine.preferences.ListPreferences;
 import orgami.engine.preferences.LogMode;
 import orgami.engine.preferences.PreferencePath;
@@ -80,8 +81,7 @@ final class TaskPages {
                     Field.choice("keyword.log_leave", "log", LogMode.values(), LogMode.NONE)
                         .withOrg("org-todo-keywords"),
                     Field.words("keyword.requires", List.of()))),
-            Part.other(
-                context -> new CommandSection(context.renameKeyword(), context.leaveForKeyword()))),
+            Part.other(context -> CommandSection.of(context, List.of(CommandId.RENAME_KEYWORD)))),
         Block.of(
             "waiting",
             Field.flag("todo.enforce_dependencies", NONE.todo().enforceDependencies())

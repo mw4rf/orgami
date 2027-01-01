@@ -50,6 +50,8 @@ final class MenuBars {
                 CommandId.CHECK_CONNECTION,
                 CommandId.CREATE_REPOSITORY,
                 CommandId.EXPORT_CALENDAR),
+            List.of(
+                CommandId.EXPORT_SETTINGS, CommandId.IMPORT_SETTINGS, CommandId.RESTORE_SETTINGS),
             List.of(CommandId.COPY_REPORT, CommandId.EXPORT_REPORT),
             List.of(CommandId.PREFERENCES),
             systemMenu.providesQuit()

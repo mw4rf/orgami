@@ -18,6 +18,7 @@ import orgami.app.i18n.Messages;
 import orgami.app.links.AttachedFile;
 import orgami.app.model.KeptPlaces;
 import orgami.app.platform.DataDirectory;
+import orgami.app.platform.FileOpener;
 import orgami.app.platform.FileRevealer;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
@@ -279,6 +280,7 @@ public final class Main {
                   trials));
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
+        made.setFileOpener(FileOpener.SYSTEM);
         made.setKeeper(new WindowKeeper(opening.get().stateFile(), opening.get().placesFile()));
         made.setLinkOpener(
             LinkOpener.SYSTEM.apply(

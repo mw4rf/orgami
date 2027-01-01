@@ -3,12 +3,16 @@ package orgami.app.views.preferences;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferencesDocument;
 
-/** A key of the file with its place in the window: what a search needs to know of it. */
+/**
+ * A key of the file with its place in the window: what a search needs to know of it. A page that
+ * shows no key has an entry of its own, with an empty key ({@link CommandSection.Offered}).
+ */
 record Setting(Page page, Block block, Part.Entry entry) {
   /** What stands in a key for any item of a list, and for any name that the user has chosen. */
   private static final String ITEM = "[]";
@@ -38,10 +42,20 @@ record Setting(Page page, Block block, Part.Entry entry) {
    * shortcut of a command. The bundles write them with commas between them.
    */
   List<String> words(Messages messages) {
-    return field().flatMap(field -> messages.find(field.wordsKey())).stream()
+    return wordsKey().flatMap(messages::find).stream()
         .flatMap(words -> Stream.of(words.split(",", -1)))
         .map(String::strip)
         .toList();
+  }
+
+  /** Returns the key of these words, which the bundles may not have. */
+  Optional<String> wordsKey() {
+    return isKeyless() ? Optional.of(entry.titleKey() + ".words") : field().map(Field::wordsKey);
+  }
+
+  /** Whether it is what a page offers beside the keys of the file, and not one of them. */
+  boolean isKeyless() {
+    return key().isEmpty();
   }
 
   /** Returns the Org variables that it stands for. */
@@ -94,6 +108,21 @@ record Setting(Page page, Block block, Part.Entry entry) {
       }
     }
     return true;
+  }
+
+  /** Whether a path is that of a list whose items have it. */
+  boolean isInListAt(PreferencePath path) {
+    int size = path.steps().size();
+    return steps().size() > size && steps().get(size).equals(ITEM) && isIn(path);
+  }
+
+  /** Returns the names in one of its places that the user has chosen. */
+  List<String> names(PreferencePath place) {
+    List<String> steps = steps();
+    return IntStream.range(0, steps.size())
+        .filter(i -> steps.get(i).equals(NAME))
+        .mapToObj(i -> place.steps().get(i).toString())
+        .toList();
   }
 
   /** Whether a file has the key, for one item or one name at least. */

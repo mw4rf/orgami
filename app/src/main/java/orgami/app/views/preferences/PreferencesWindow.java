@@ -85,7 +85,7 @@ public final class PreferencesWindow {
   /** Said on a page where nothing is left once only what the file sets is shown. */
   private final Label nothing = new Label();
 
-  /** Every setting, in the words of the system that runs, and what finds them. */
+  /** What a search may find, in the words of the system that runs, and what finds it. */
   private List<Setting> settings = List.of();
 
   private SettingSearch search;
@@ -138,14 +138,14 @@ public final class PreferencesWindow {
             place,
             system,
             () -> palettes.names(),
-            commands.get(CommandId.RENAME_KEYWORD),
+            commands::get,
             this::setting,
             new ConnectionSection.Source(
                 session.connectionProperty(),
                 session.stateProperty().map(state -> state.preferences().git()),
                 session::checkConnection,
                 () -> close(commands.get(CommandId.CREATE_REPOSITORY)::run)),
-            () -> close(commands.get(CommandId.RENAME_KEYWORD)::run));
+            id -> close(commands.get(id)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
     navigation = new Navigation(messages, new Asked());
@@ -226,7 +226,7 @@ public final class PreferencesWindow {
       opening = true;
       say("");
       // What the system has decides on some sentences, and is asked each time.
-      settings = Catalog.settings(context.host());
+      settings = Catalog.searched(context.host());
       search = new SettingSearch(settings, messages);
       navigation.clearSearch();
       navigation.setChangedOnly(false);

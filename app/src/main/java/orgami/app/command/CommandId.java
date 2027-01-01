@@ -23,6 +23,9 @@ public enum CommandId {
   CHECK_CONNECTION(""),
   CREATE_REPOSITORY(""),
   EXPORT_CALENDAR(""),
+  EXPORT_SETTINGS(""),
+  IMPORT_SETTINGS(""),
+  RESTORE_SETTINGS(""),
   COPY_REPORT(""),
   EXPORT_REPORT(""),
   PREFERENCES("Cmd-,"),
@@ -238,6 +241,7 @@ public enum CommandId {
     return switch (this) {
       case SYNC, SHOW_SYNC_LOG, EXPORT_CALENDAR, SHOW_REMINDERS, COPY_REPORT, EXPORT_REPORT -> true;
       case RESOLVE_CONFLICT, CHECK_CONNECTION, CREATE_REPOSITORY -> true;
+      case RESTORE_SETTINGS -> true;
       case MARK_VERSION -> true;
       case SHOW_CHANGES -> true;
       case TOGGLE_SYSTEM_EVENTS -> true;
@@ -369,6 +373,9 @@ public enum CommandId {
           SYNC,
           SHOW_SYNC_LOG,
           EXPORT_CALENDAR,
+          EXPORT_SETTINGS,
+          IMPORT_SETTINGS,
+          RESTORE_SETTINGS,
           COPY_REPORT,
           EXPORT_REPORT,
           PREFERENCES,

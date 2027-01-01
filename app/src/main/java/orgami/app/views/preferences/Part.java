@@ -59,6 +59,14 @@ interface Part {
    */
   Stream<Entry> entries(Host host, String table);
 
+  /**
+   * Returns what the search finds of a part that a whole page is about and that shows no key: an
+   * entry with an empty key. Nothing for any other part.
+   */
+  default Optional<Entry> offer(Page page, Block block) {
+    return Optional.empty();
+  }
+
   /** Returns the key of its title, for a part that has one; that of a sentence has more: .hint. */
   default Optional<String> titleKey() {
     return Optional.empty();

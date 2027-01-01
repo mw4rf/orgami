@@ -2,6 +2,8 @@ package orgami.app.views.preferences;
 
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -85,6 +87,7 @@ final class SearchResults {
     Cell() {
       content.getStyleClass().add("preference-result");
       excerpt.managedProperty().bind(excerpt.visibleProperty());
+      details.managedProperty().bind(details.visibleProperty());
       setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
       setPrefWidth(0);
       setOnMouseClicked(event -> {
@@ -101,11 +104,14 @@ final class SearchResults {
       setGraphic(shown ? content : null);
       setAccessibleText(
           shown
-              ? String.join(", ", hit.title().text(), hit.path().text(), hit.setting().key())
+              ? Stream.of(hit.title().text(), hit.path().text(), hit.setting().key())
+                  .filter(text -> !text.isEmpty())
+                  .collect(Collectors.joining(", "))
               : null);
       if (shown) {
         title.show(hit.title(), hit.words());
         path.show(hit.path(), hit.words());
+        details.setVisible(!hit.details().text().isEmpty());
         details.show(hit.details(), hit.words());
         excerpt.setVisible(hit.excerpt().isPresent());
         hit.excerpt().ifPresent(text -> excerpt.show(text, hit.words()));

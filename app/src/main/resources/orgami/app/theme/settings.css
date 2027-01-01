@@ -1,0 +1,72 @@
+/* The import of settings: what it would change, and why a file cannot be imported. */
+
+.settings-sheet {
+    -fx-pref-width: 560px;
+}
+
+.sheet-scroll, .sheet-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* Room for the rings of the focus, which are drawn around the controls. */
+.settings-review {
+    -fx-spacing: 12px;
+    -fx-padding: 8px 4px 4px 4px;
+}
+
+.settings-part {
+    -fx-spacing: 2px;
+}
+
+/* Under the words of the box. */
+.settings-details {
+    -fx-padding: 0 0 0 1.846em;
+}
+
+.settings-heading {
+    -fx-text-fill: -og-text;
+    -fx-font-weight: bold;
+}
+
+/* The arrow stands where the text of the other parts begins. */
+.settings-fold {
+    -fx-padding: 3px 8px 3px 0;
+    -fx-text-fill: -og-text-secondary;
+    -fx-graphic-text-gap: 4px;
+}
+
+.settings-lines {
+    -fx-spacing: 2px;
+    -fx-padding: 2px 4px 4px 0;
+}
+
+.settings-category {
+    -fx-text-fill: -og-text-faint;
+    -fx-font-size: 0.923em;
+    -fx-padding: 6px 0 0 0;
+}
+
+.settings-line {
+    -fx-spacing: 12px;
+}
+
+.settings-folders {
+    -fx-spacing: 8px;
+    -fx-padding: 4px 0 0 0;
+}
+
+.settings-folder {
+    -fx-alignment: center-left;
+    -fx-spacing: 12px;
+}
+
+.settings-missing {
+    -fx-text-fill: -og-notice;
+}
+
+.preference-commands {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+}
