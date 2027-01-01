@@ -158,6 +158,33 @@ final class PreferencesFile {
     return edit;
   }
 
+  /**
+   * Replaces the file as a whole, if it is still the one that was last read here.
+   *
+   * @param text preferences without error
+   * @param expected what the file must hold; empty for no file
+   * @return false if it holds anything else, or if it was not read since it changed; then nothing
+   *     was written
+   * @throws IOException if the file was not written, or if that could not be confirmed
+   * @throws IllegalArgumentException if the text has errors; nothing was written
+   */
+  boolean replace(String text, Optional<String> expected) throws IOException {
+    byte[] after = text.getBytes(StandardCharsets.UTF_8);
+    if (PreferencesDocument.of(after).result().hasErrors()) {
+      throw new IllegalArgumentException("preferences with errors");
+    }
+    Optional<byte[]> before = file.read();
+    if (!same(before, expected.map(one -> one.getBytes(StandardCharsets.UTF_8)))
+        || !isKnown(before)) {
+      return false;
+    }
+    if (!same(Optional.of(after), before)) {
+      file.write(after, before);
+      known = Optional.of(after);
+    }
+    return true;
+  }
+
   /** Returns what the preferences just written say. */
   Loaded loaded(PreferencesEdit.Done written) {
     return loaded(document().result(), written.text());

@@ -279,6 +279,7 @@ public final class Main {
                   trials));
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
+        made.setKeeper(new WindowKeeper(opening.get().stateFile(), opening.get().placesFile()));
         made.setLinkOpener(
             LinkOpener.SYSTEM.apply(
                 () -> AttachedFile.of(opening.get().session().stateProperty().get())));

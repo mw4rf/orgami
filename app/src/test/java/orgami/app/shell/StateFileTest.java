@@ -760,16 +760,61 @@ class StateFileTest {
     assertEquals(1234, open(NEVER).read().width());
   }
 
+  /** The arrangement is replaced whole: what the import does not hold is the default again. */
   @Test
-  void aKeyThatIsNotKeptIsTheWindowsAndASecondCallTakesThePlaceOfTheFirst() {
+  void aKeyThatIsNotKeptLeavesTheFileAndASecondCallTakesThePlaceOfTheFirst() throws IOException {
+    Instant told = Instant.parse("2026-12-02T09:30:00Z");
+    save(STATE);
     try (StateFile opened = open(NEVER)) {
+      opened.lastSeen().save(Optional.of(told));
       opened.keep(Map.of(StateFile.ARRANGEMENT.getFirst(), 900.0));
       opened.keep(Map.of(PreferencePath.of("window", "height"), 655.0));
       opened.save(withWidth(1234));
+      assertTrue(opened.flush());
+      String text = Files.readString(file());
+      opened.save(withWidth(1235));
+      assertTrue(opened.flush());
+      assertEquals(text, Files.readString(file()), "no write adds to the one before");
     }
-    assertEquals(1234, open(NEVER).read().width());
-    assertEquals(655, open(NEVER).read().height());
-    assertEquals(STATE.panes(), open(NEVER).read().panes());
+    assertEquals(Map.of(PreferencePath.of("window", "height"), 655.0), open(NEVER).arrangement());
+    WindowState next = open(NEVER).read();
+    assertEquals(WindowState.DEFAULT.width(), next.width());
+    assertEquals(WindowState.DEFAULT.panes(), next.panes());
+    assertEquals(WindowState.DEFAULT.journal(), next.journal());
+    assertEquals(Optional.of(new Position(77, 88)), next.position());
+    assertEquals(Optional.of(new ShownView("Later")), next.shown());
+    assertEquals(STATE.tags(), next.tags());
+    assertEquals(Optional.of(told), open(NEVER).lastSeen().read());
+  }
+
+  @Test
+  void anEmptyArrangementIsOneToo() {
+    save(STATE);
+    try (StateFile opened = open(NEVER)) {
+      opened.keep(Map.of());
+      opened.save(withWidth(1234));
+    }
+    assertEquals(Map.of(), open(NEVER).arrangement());
+    assertEquals(STATE.tags(), open(NEVER).read().tags());
+  }
+
+  /** The pause after a change is an hour here. */
+  @Test
+  void whatWaitsIsWrittenWhenAskedFor() throws IOException {
+    try (StateFile opened = open(NEVER)) {
+      assertTrue(opened.flush());
+      assertFalse(Files.exists(file()), "nothing was said");
+      opened.save(STATE);
+      assertTrue(opened.flush());
+      assertEquals(STATE, open(NEVER).read());
+      Files.delete(file());
+      Files.createDirectories(file());
+      opened.save(withWidth(1234));
+      assertFalse(opened.flush(), "a folder is in its place");
+      Files.delete(file());
+      assertTrue(opened.flush());
+      assertEquals(1234, open(NEVER).read().width());
+    }
   }
 
   /** The pause after a change is an hour here: the call does not wait for it. */

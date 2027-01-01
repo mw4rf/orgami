@@ -130,4 +130,16 @@ class PlacesFileTest {
     closed.keepPinned(List.of(imported));
     assertEquals(List.of(imported), open().pinned(), "after the end");
   }
+
+  @Test
+  void textsArePinnedAsTheFileWritesThemAndWrittenWhenAskedFor() {
+    Place imported = place("imported.org", Opening.OUTLINE);
+    try (PlacesFile file = open()) {
+      assertTrue(file.flush());
+      file.keepPinnedTexts(
+          List.of("outline " + imported.file(), "outline", "outline a.org", "other /a.org"));
+      assertTrue(file.flush());
+      assertEquals(List.of(imported), open().pinned());
+    }
+  }
 }

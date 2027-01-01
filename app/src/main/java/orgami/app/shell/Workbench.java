@@ -120,6 +120,7 @@ import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.HistoryAccess;
+import orgami.app.session.Keeper;
 import orgami.app.session.Session;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
@@ -557,6 +558,8 @@ public final class Workbench {
 
   /** Whether the window has chosen what to show first. */
   private boolean begun;
+
+  private Optional<Keeper> keeper = Optional.empty();
 
   private boolean quitting;
   private final ClockActions clocks;
@@ -3760,6 +3763,16 @@ public final class Workbench {
 
   public InspectorPane inspector() {
     return actions.inspector();
+  }
+
+  /** Sets what an import of settings gives the pinned files and the arrangement to. */
+  void setKeeper(Keeper keeper) {
+    this.keeper = Optional.of(keeper);
+  }
+
+  /** Returns it, for {@link Session#importSettings}; nothing if the window keeps nothing. */
+  Optional<Keeper> keeper() {
+    return keeper;
   }
 
   /** Sets what asks where a report goes. */

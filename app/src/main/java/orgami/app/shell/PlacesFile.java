@@ -126,6 +126,24 @@ final class PlacesFile implements AutoCloseable {
     }
   }
 
+  /**
+   * As {@link #keepPinned}, with the places as the file writes them: how each is opened, a space
+   * and its path. A text that makes no place is left out, as it is when the file is read.
+   */
+  void keepPinnedTexts(List<String> places) {
+    keepPinned(places.stream().flatMap(text -> place(text).stream()).toList());
+  }
+
+  /**
+   * Writes what waits now, before it returns.
+   *
+   * @return whether the file has it; if not, the next write tries again
+   */
+  synchronized boolean flush() {
+    write();
+    return isWritten();
+  }
+
   /** Writes what is not written yet, before it returns. */
   @Override
   public synchronized void close() {
@@ -133,8 +151,12 @@ final class PlacesFile implements AutoCloseable {
     write();
   }
 
+  private boolean isWritten() {
+    return Objects.equals(wanted, written) && Objects.equals(kept, writtenKept);
+  }
+
   private synchronized void write() {
-    if (Objects.equals(wanted, written) && Objects.equals(kept, writtenKept)) {
+    if (isWritten()) {
       return;
     }
     try {
