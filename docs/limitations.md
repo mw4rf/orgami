@@ -80,6 +80,8 @@ What orgami does not do, on purpose or not yet, and the risks that you should kn
     `git.repository` with `git.enabled = true`: write the key before you export, or set it afterwards;
   - nor does a whole path in a key that counts from the folder of your files, such as the folder of a kind of notes
     or the target of a capture template;
+  - nor does a path that the preferences write in another way than the folder, such as `~/org/orgami.ics` beside a
+    folder written `/Users/you/org`;
   - in a path under a folder that you choose, `\` is read as a separator, even if it is part of a name;
   - a stylesheet outside the folder of orgami is written beside the preferences only if nothing is at its old place
     on the other computer, and a palette that is a symbolic link is replaced where the link leads;

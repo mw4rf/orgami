@@ -1556,7 +1556,7 @@ width = 1280.0
 
 [arrangement.sidebar]
 shown = true
-groups = ["views", "notes"]
+groups = ["section:VIEWS"]
 ```
 
 - **What it holds.** The preferences; the palettes of `themes/`; the stylesheet; the
@@ -1589,11 +1589,15 @@ groups = ["views", "notes"]
   settings file (the newest five are kept). Restore Settings Before Last Import reads
   the newest copy. An import is refused while the `preferences.toml` of this computer
   has errors.
-- **Paths.** The paths of the preferences are carried as written; a pinned file under
-  the home is written with `~/`. At an import, each folder of `workspace.roots` that is
-  not on this computer can be pointed to its place here, and every path under it (the
-  keys below, and the pinned files) is rewritten with it; nothing else of the text
-  changes. The keys that hold a path of the file system: `workspace.roots`,
+- **Paths.** The paths of the preferences are carried as written. A pinned file, or a
+  folder opened in the sidebar (a text `<word>:<whole path>` of `sidebar.groups`), that
+  is in a folder of `workspace.roots` begins as that folder is written there (the
+  innermost one counts); any other under the home is written with `~/`. At an import,
+  each folder of `workspace.roots` that is not on this computer can be pointed to its
+  place here, and every path under it (the keys below, the pinned files and the folders
+  opened in the sidebar) is rewritten with it; nothing else of the text changes. A
+  path follows by its text: one that the preferences write in another way than the
+  folder (`~/org/x` under a folder written `/Users/x/org`) does not. The keys that hold a path of the file system: `workspace.roots`,
   `archive.location` (its file, when it is a whole path), `git.repository`,
   `git.executable`, `ical.output`, `calendar.ics`, `ui.user_stylesheet` (a test walks
   `every-key.toml` and fails on a path that is in no list). An address is not a path: it

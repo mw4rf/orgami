@@ -200,6 +200,9 @@ quotation mark. Keep them as they are where you do not change the line.
   after the import.
 - **A whole path in a key that counts from the folder of your files**, such as the folder of a kind of notes or the
   target of a capture template, does not follow a folder that you choose. Write such keys without the folder in front.
+- **A path follows a folder by the way it is written.** If your preferences name the folder as `/Users/you/org` and
+  another key as `~/org/orgami.ics`, that key does not follow the folder that you choose. Write both in the same way
+  before you export, or set the key after the import. What orgami writes itself is written as the folder is.
 - **In a path under a folder that you choose, `\` is read as a separator**, as on Windows, even if it is part of a name.
 - **A stylesheet outside the folder of orgami**, named by its whole path, is written beside `preferences.toml` and named
   there, but only if nothing is at its old place on the second computer. If a file is there, orgami uses that one.

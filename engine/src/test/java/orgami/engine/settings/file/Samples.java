@@ -80,7 +80,7 @@ final class Samples {
     Map<PreferencePath, Object> arrangement = new LinkedHashMap<>();
     arrangement.put(PreferencePath.of("window", "width"), 1280.0);
     arrangement.put(PreferencePath.of("sidebar", "shown"), true);
-    arrangement.put(PreferencePath.of("sidebar", "groups"), List.of("views", "notes"));
+    arrangement.put(PreferencePath.of("sidebar", "groups"), List.of("section:VIEWS"));
     return new SettingsFile(
         HEAD,
         Optional.of("[workspace]\nroots = [\"~/org\"]\n"),
