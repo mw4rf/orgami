@@ -57,6 +57,7 @@ class CommandsTest {
           CommandId.CLOCK_OUT,
           CommandId.CLOCK_CANCEL,
           CommandId.COPY_DIAGNOSTICS,
+          CommandId.CHECK_CALENDARS,
           CommandId.ABOUT,
           CommandId.SHOW_DIAGNOSTICS,
           CommandId.SHOW_LAST_CHANGE,

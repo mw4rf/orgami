@@ -17,4 +17,9 @@ interface PlainCalendar extends SystemCalendar, SystemReminders {
   default Map<Integer, Long> unansweredNames() {
     return Map.of();
   }
+
+  @Override
+  default long failedCalendarReadings() {
+    return 0;
+  }
 }

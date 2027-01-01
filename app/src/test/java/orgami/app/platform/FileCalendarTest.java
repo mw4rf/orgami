@@ -1,6 +1,7 @@
 package orgami.app.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -285,6 +286,16 @@ class FileCalendarTest {
     assertEquals(
         Map.of(bad, Fault.NOT_A_CALENDAR, missing, Fault.MISSING, large, Fault.TOO_LARGE),
         calendar.report().faults());
+    // In the order of the preferences, and without a name.
+    assertEquals(
+        List.of(
+            Optional.empty(),
+            Optional.of(Fault.NOT_A_CALENDAR),
+            Optional.of(Fault.MISSING),
+            Optional.of(Fault.TOO_LARGE)),
+        calendar.findings().stream().map(FileCalendar.Finding::fault).toList());
+    assertEquals(1, calendar.findings().getFirst().counts().orElseThrow().events());
+    assertFalse(calendar.findings().toString().contains("bad"));
 
     assertEquals(State.FAILED, open(bad));
     assertEquals(State.NOT_AVAILABLE, open());
@@ -301,6 +312,11 @@ class FileCalendarTest {
     assertEquals(State.ALLOWED, open(file));
     assertEquals(List.of(), events());
     assertEquals(Map.of(), calendar.report().faults());
+    assertEquals(
+        List.of(new FileCalendar.Finding(Optional.empty(), true, Optional.empty())),
+        calendar.findings());
+    calendar.close();
+    assertEquals(List.of(), calendar.findings());
   }
 
   @Test

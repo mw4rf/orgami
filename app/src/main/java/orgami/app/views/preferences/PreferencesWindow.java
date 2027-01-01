@@ -23,6 +23,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.CalendarCheckPane;
 import orgami.app.controls.NavigationColumn;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
@@ -122,6 +123,33 @@ public final class PreferencesWindow {
       ObservableValue<String> notifications,
       Supplier<Place> place,
       OperatingSystem system) {
+    this(
+        session,
+        messages,
+        commands,
+        chooser,
+        systemCalendar,
+        notifications,
+        place,
+        system,
+        CalendarCheckPane.Source.none());
+  }
+
+  /**
+   * The same, with a check of the other calendars.
+   *
+   * @param calendarCheck the check, and what starts it
+   */
+  public PreferencesWindow(
+      Session session,
+      Messages messages,
+      Commands commands,
+      FolderChooser chooser,
+      ObservableValue<String> systemCalendar,
+      ObservableValue<String> notifications,
+      Supplier<Place> place,
+      OperatingSystem system,
+      CalendarCheckPane.Source calendarCheck) {
     this.session = session;
     this.messages = messages;
     this.palettes = session.stateProperty().get().palettes();
@@ -145,6 +173,7 @@ public final class PreferencesWindow {
                 session.stateProperty().map(state -> state.preferences().git()),
                 session::checkConnection,
                 () -> close(commands.get(CommandId.CREATE_REPOSITORY)::run)),
+            calendarCheck,
             () -> close(commands.get(CommandId.RENAME_KEYWORD)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
@@ -214,6 +243,7 @@ public final class PreferencesWindow {
             showChecked();
           }
         });
+    calendarCheck.check().addListener((_, _, _) -> showCalendarsChecked());
   }
 
   public Stage stage() {
@@ -252,6 +282,35 @@ public final class PreferencesWindow {
     ConnectionSection connection = section(ConnectionSection.class);
     goTo(new Section.Spot(connection.node(), connection.button()));
     session.checkConnection();
+  }
+
+  /** Goes to the check of the other calendars and starts it, unless the file has errors. */
+  public void checkCalendars() {
+    navigation.clearSearch();
+    navigation.setChangedOnly(false);
+    if (!isUsable()) {
+      return;
+    }
+    navigation.show(CalendarPages.OTHERS);
+    layOut();
+    CalendarCheckSection check = section(CalendarCheckSection.class);
+    check.start();
+    // Its first lines are there, and have their room before the page is scrolled to them.
+    layOut();
+    goTo(new Section.Spot(check.node(), check.button()));
+  }
+
+  /** Keeps the lines of the check of the calendars in sight while they come, as below. */
+  private void showCalendarsChecked() {
+    sections()
+        .filter(CalendarCheckSection.class::isInstance)
+        .map(CalendarCheckSection.class::cast)
+        .filter(check -> check.button().isFocused())
+        .findFirst()
+        .ifPresent(check -> {
+          layOut();
+          goTo(new Section.Spot(check.node(), check.button()));
+        });
   }
 
   /** Brings the lines of a check into sight, unless the user has gone on to something else. */

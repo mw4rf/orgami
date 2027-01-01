@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -354,6 +355,20 @@ public final class Subscriptions implements AutoCloseable {
       entries.values().forEach(entry -> entry.schedule = entry.schedule.ask());
     }
     look();
+  }
+
+  /**
+   * Returns the keys of the addresses that were asked and have not answered yet ({@link
+   * SubscribedCalendar#key}). After {@link #refresh} that is each of them, until it answers or
+   * fails: a second failure of the same kind is no change, and is seen here only. Returns at once.
+   */
+  public Set<String> awaited() {
+    synchronized (lock) {
+      return entries.values().stream()
+          .filter(entry -> entry.schedule.underWay())
+          .map(entry -> entry.address.key())
+          .collect(Collectors.toUnmodifiableSet());
+    }
   }
 
   /** Begins what is due, and has itself called again when something else will be. */

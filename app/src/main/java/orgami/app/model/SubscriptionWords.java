@@ -123,12 +123,14 @@ public final class SubscriptionWords {
     return switch (one.state()) {
       case NeverRead _, Read _ -> Optional.empty();
       case NotReached(_, Fetch.Kind kind, OptionalInt statusClass, _) ->
-          Optional.of(reason(kind, statusClass));
-      case NoCalendar _ -> Optional.of(reason(Fetch.Kind.NOT_A_CALENDAR, OptionalInt.empty()));
+          Optional.of(reason(messages, kind, statusClass));
+      case NoCalendar _ ->
+          Optional.of(reason(messages, Fetch.Kind.NOT_A_CALENDAR, OptionalInt.empty()));
     };
   }
 
-  private String reason(Fetch.Kind kind, OptionalInt statusClass) {
+  /** Returns why an address gave no calendar; fixed words, which name nothing. */
+  static String reason(Messages messages, Fetch.Kind kind, OptionalInt statusClass) {
     String key = "calendar.subscription.reason.";
     if (kind != Fetch.Kind.REFUSED) {
       return messages.text(key + kind.name().toLowerCase(Locale.ROOT).replace('_', '-'));

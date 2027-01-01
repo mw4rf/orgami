@@ -370,6 +370,7 @@ class MacCalendarTest {
         calendar.calendars());
     calendar.close();
     assertEquals(List.of(), calendar.calendars());
+    assertEquals(0, calendar.failedCalendarReadings());
   }
 
   @Test
@@ -383,6 +384,12 @@ class MacCalendarTest {
       assertEquals(1, calendar.events(DAY, DAY).size());
       assertEquals(State.ALLOWED, calendar.open(false));
     }
+    // None because of a failure is not none.
+    assertEquals(2, calendar.failedCalendarReadings());
+    kit.calendarFailure = Optional.empty();
+    assertEquals(List.of(), calendar.calendars());
+    assertEquals(2, calendar.failedCalendarReadings());
+    assertEquals(0, SystemCalendar.NONE.failedCalendarReadings());
   }
 
   @Test

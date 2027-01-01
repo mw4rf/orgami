@@ -354,9 +354,12 @@ class MacRemindersTest {
                 CalendarInfo.Origin.SYSTEM)),
         reminders.calendars());
 
+    assertEquals(0, reminders.failedCalendarReadings());
     kit.calendarsFail = true;
     kit.reminders.add(open("Milk", new Due(2024, 2, 29, NONE, NONE)));
     assertEquals(List.of(), reminders.calendars());
+    assertEquals(1, reminders.failedCalendarReadings());
+    assertEquals(0, SystemReminders.NONE.failedCalendarReadings());
     assertEquals(List.of("Milk"), titles(DAY));
   }
 

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
 import orgami.app.platform.CalendarInfo.Kind;
@@ -48,6 +49,9 @@ final class MacCalendar implements SystemCalendar {
 
   /** The code of the name that the system does not know; null until the system was asked. */
   private volatile OptionalInt missing;
+
+  /** How often the calendars could not be read. */
+  private final AtomicLong failedCalendars = new AtomicLong();
 
   MacCalendar(EventKit kit, Supplier<ZoneId> zone) {
     this.kit = kit;
@@ -142,6 +146,7 @@ final class MacCalendar implements SystemCalendar {
           .toList();
     } catch (RuntimeException | Error e) {
       // The events are there without them.
+      failedCalendars.incrementAndGet();
       return List.of();
     }
   }
@@ -155,6 +160,11 @@ final class MacCalendar implements SystemCalendar {
   @Override
   public Map<Integer, Long> unansweredNames() {
     return kit.unanswered();
+  }
+
+  @Override
+  public long failedCalendarReadings() {
+    return failedCalendars.get();
   }
 
   @Override

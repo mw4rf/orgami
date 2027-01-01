@@ -124,6 +124,7 @@ public enum CommandId {
   CALENDARS(""),
   REFRESH_CALENDARS(""),
   SHOW_SYSTEM_REMINDERS(""),
+  CHECK_CALENDARS(""),
   // The hours of the calendar, which has the usual keys for them itself
   ZOOM_IN(""),
   ZOOM_OUT(""),
@@ -408,6 +409,7 @@ public enum CommandId {
           CALENDARS,
           REFRESH_CALENDARS,
           SHOW_SYSTEM_REMINDERS,
+          CHECK_CALENDARS,
           ZOOM_IN,
           ZOOM_OUT,
           RESET_ZOOM,

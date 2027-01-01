@@ -37,10 +37,13 @@ final class CalendarPages {
   private static final PreferencePath CATEGORY_COLORS =
       PreferencePath.of("agenda", "category_color");
 
+  /** The page of the other calendars, where their check is. */
+  static final Page OTHERS = others();
+
   private CalendarPages() {}
 
   static List<Page> pages() {
-    return List.of(display(), hours(), periods(), gestures(), others());
+    return List.of(display(), hours(), periods(), gestures(), OTHERS);
   }
 
   private static Page display() {
@@ -293,7 +296,11 @@ final class CalendarPages {
                 Field.choice("subscription.color", "subscription-color", List.of(ABSENT), ABSENT)
                     .orOther(Object::toString, String::strip),
                 Field.whole("subscription.refresh_minutes", CalendarSubscription.REFRESH_MINUTES),
-                Field.flag("subscription.allow_http", false))));
+                Field.flag("subscription.allow_http", false))),
+        Block.of(
+            "check",
+            Part.other(
+                context -> new CalendarCheckSection(context.calendarCheck(), context.messages()))));
   }
 
   /** Returns the name that the user has given to a calendar, else the host of its address. */

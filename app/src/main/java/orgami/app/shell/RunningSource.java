@@ -1,11 +1,17 @@
 package orgami.app.shell;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -36,6 +42,18 @@ import orgami.store.LogValue;
 final class RunningSource<T> {
   private static final Log LOG = Log.of(RunningSource.class);
 
+  /**
+   * What came of some work on the thread of the source.
+   *
+   * @param failure the classes of what was thrown, if there is no result
+   */
+  record Measured<R>(Optional<R> found, Optional<LogValue> failure, Duration took) {}
+
+  /** Something to be read on the thread of a source, of which counts are given back. */
+  interface Reading<R> {
+    R read(CalendarSource<?> source) throws Exception;
+  }
+
   /** What an opening has found. */
   private record Opened(State state, Runnable gathered) {}
 
@@ -56,6 +74,12 @@ final class RunningSource<T> {
   private final ReadOnlyBooleanWrapper on = new ReadOnlyBooleanWrapper(this, "on");
   private final ReadOnlyObjectWrapper<List<CalendarInfo>> calendars =
       new ReadOnlyObjectWrapper<>(this, "calendars", List.of());
+
+  /** What the next answer is told to, once each. */
+  private final List<Consumer<State>> waiting = new ArrayList<>();
+
+  /** What was thrown, while the state is {@link State#FAILED} for that reason. */
+  private Optional<LogValue> failure = Optional.empty();
 
   /** What it reads; nothing while it is off. */
   private Optional<T> wanted = Optional.empty();
@@ -198,6 +222,34 @@ final class RunningSource<T> {
     return reminders.map(ReminderReading::all).orElse(List.of());
   }
 
+  /** Whether the preferences have the key of a source of the system, in a dry run too. */
+  boolean isWished() {
+    return wished;
+  }
+
+  /** The classes of what was thrown; nothing if it has not failed, or for another reason. */
+  Optional<LogValue> failure() {
+    return failure;
+  }
+
+  /** The number of the name that the system does not know, if that is why it cannot be read. */
+  OptionalInt missingName() {
+    return source
+        .events()
+        .map(SystemCalendar::missingName)
+        .or(() -> source.reminders().map(SystemReminders::missingName))
+        .orElseThrow();
+  }
+
+  /** How often each name was not known by what was read, by its number. */
+  Map<Integer, Long> unansweredNames() {
+    return source
+        .events()
+        .map(SystemCalendar::unansweredNames)
+        .or(() -> source.reminders().map(SystemReminders::unansweredNames))
+        .orElseThrow();
+  }
+
   // --- What can be asked of it -------------------------------------------------
 
   /** Follows the preferences. */
@@ -243,6 +295,7 @@ final class RunningSource<T> {
     state.set(State.OFF);
     shut(() -> {});
     thread.shutdown();
+    tellWaiting(State.OFF);
   }
 
   /** Reads it again, if it is on. The user is asked nothing. */
@@ -260,6 +313,59 @@ final class RunningSource<T> {
         && (state.get() == State.NOT_ASKED || state.get() == State.ENDED_THE_APPLICATION)) {
       open(true, true, false);
     }
+  }
+
+  /**
+   * Tells once how it stands: at once if it can be read or is off, else with its next answer, for
+   * which it is opened again. The user is asked nothing.
+   *
+   * @param again whether it is opened again in any case
+   */
+  void answer(boolean again, Consumer<State> then) {
+    if (!isOn() || !again && state.get() == State.ALLOWED) {
+      then.accept(isOn() ? State.ALLOWED : State.OFF);
+      return;
+    }
+    waiting.add(then);
+    // Without an answer yet, one is on its way.
+    if (state.get() != State.OFF) {
+      openAgain(false);
+    }
+  }
+
+  /**
+   * Reads something on the thread of the source, and measures how long it takes. Nothing of it is
+   * kept, and the window shows what it showed. Only while it is on, and for a source of the system
+   * only while it can be read.
+   *
+   * @param nanos tells the time, in nanoseconds from any origin, on any thread
+   * @param then is told on the JavaFX Application Thread, in the order of the calls
+   */
+  <R> void measure(LongSupplier nanos, Reading<R> reading, Consumer<Measured<R>> then) {
+    if (!isOn() || needsPermission() && state.get() != State.ALLOWED) {
+      throw new IllegalStateException(kind().name());
+    }
+    // What closes it comes later on the same thread: it is open when this is run.
+    thread.execute(() -> {
+      long before = nanos.getAsLong();
+      Optional<R> found = Optional.empty();
+      Optional<LogValue> thrown = Optional.empty();
+      try {
+        found = Optional.of(reading.read(source));
+      } catch (Exception | Error e) {
+        // Its message is not trusted to say nothing of the events.
+        thrown = Optional.of(LogValue.type(e));
+      }
+      Measured<R> measured =
+          new Measured<>(found, thrown, Duration.ofNanos(nanos.getAsLong() - before));
+      Platform.runLater(() -> then.accept(measured));
+    });
+  }
+
+  private void tellWaiting(State answer) {
+    List<Consumer<State>> told = List.copyOf(waiting);
+    waiting.clear();
+    told.forEach(one -> one.accept(answer));
   }
 
   // --- Opening and closing -----------------------------------------------------
@@ -349,7 +455,12 @@ final class RunningSource<T> {
   }
 
   private void answered(State answer) {
+    answered(answer, Optional.empty());
+  }
+
+  private void answered(State answer, Optional<LogValue> thrown) {
     asking = false;
+    failure = thrown;
     state.set(answer);
     source.notice().tell(answer, this::ask);
     if (answer == State.ALLOWED) {
@@ -366,6 +477,7 @@ final class RunningSource<T> {
       forget();
       changed.run();
     }
+    tellWaiting(answer);
   }
 
   private void list() {
@@ -397,7 +509,7 @@ final class RunningSource<T> {
     LOG.error(
         "The calendar of the system, or one beside it, could not be read: {0}, {1}",
         LogValue.code(kind()), LogValue.trace(failure));
-    answered(State.FAILED);
+    answered(State.FAILED, Optional.of(LogValue.type(failure)));
   }
 
   private void endTrial() {
@@ -414,6 +526,7 @@ final class RunningSource<T> {
     state.set(State.OFF);
     source.notice().tell(State.OFF, this::ask);
     changed.run();
+    tellWaiting(State.OFF);
   }
 
   /**

@@ -7,6 +7,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import javafx.beans.value.ObservableValue;
 import orgami.app.command.Command;
+import orgami.app.controls.CalendarCheckPane;
 import orgami.app.i18n.Messages;
 import orgami.app.platform.FolderChooser;
 import orgami.app.platform.OperatingSystem;
@@ -26,6 +27,7 @@ import orgami.engine.preferences.PreferencePath;
  * @param renameKeyword the command that gives a keyword another name in the files
  * @param setting finds what the catalogue knows of a place in the file
  * @param connection the check of the connection with the remote
+ * @param calendarCheck the check of the other calendars
  * @param leaveForKeyword closes the window, then runs that command, which asks in the main window
  */
 record Context(
@@ -42,6 +44,7 @@ record Context(
     Command renameKeyword,
     Function<PreferencePath, Optional<Setting>> setting,
     ConnectionSection.Source connection,
+    CalendarCheckPane.Source calendarCheck,
     Runnable leaveForKeyword) {
   Host host() {
     return new Host(place.get(), system);

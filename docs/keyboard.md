@@ -148,6 +148,7 @@ writes and goes on, and Escape gives the change up.
 | Calendars… | none | `calendars` |
 | Refresh Calendars | none | `refresh-calendars` |
 | Show System Reminders | none | `show-system-reminders` |
+| Check the Calendars | none | `check-calendars` |
 | Zoom In | none | `zoom-in` |
 | Zoom Out | none | `zoom-out` |
 | Reset Zoom | none | `reset-zoom` |

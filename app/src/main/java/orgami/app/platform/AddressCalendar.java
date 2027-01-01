@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 import orgami.app.platform.CalendarInfo.Origin;
 import orgami.engine.calendars.Fetch;
@@ -120,6 +121,21 @@ public final class AddressCalendar implements PlainCalendar {
   public List<SubscribedCalendar> subscriptions() {
     Reader now = reader;
     return now == null ? List.of() : now.subscriptions().calendars();
+  }
+
+  /**
+   * Returns the keys of the subscriptions that were asked and have not answered yet ({@link
+   * SubscribedCalendar#key}). Returns at once; on any thread.
+   */
+  public Set<String> awaited() {
+    Reader now = reader;
+    return now == null ? Set.of() : now.subscriptions().awaited();
+  }
+
+  /** Returns how many copies of an earlier run could not be read; 0 while this is closed. */
+  public int unreadableCopies() {
+    Reader now = reader;
+    return now == null ? 0 : now.subscriptions().unreadableCopies();
   }
 
   private synchronized Reader reader() {

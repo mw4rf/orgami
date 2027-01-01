@@ -145,6 +145,7 @@ final class MenuBars {
                 CommandId.CALENDARS,
                 CommandId.REFRESH_CALENDARS,
                 CommandId.SHOW_SYSTEM_REMINDERS,
+                CommandId.CHECK_CALENDARS,
                 CommandId.TOGGLE_JOURNAL_HOURS),
             List.of(CommandId.ZOOM_IN, CommandId.ZOOM_OUT, CommandId.RESET_ZOOM),
             List.of(CommandId.SHOW_REMINDERS),
