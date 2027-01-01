@@ -306,6 +306,124 @@ class SettingsFolderTest {
     assertEquals(before, groupsOnDisk(b));
   }
 
+  // --- Places in the folders of the workspace --------------------------------------------
+
+  private static final PreferencePath PINNED = PreferencePath.of("sidebar", "pinned");
+
+  private static String rootsAt(Object... folders) {
+    return StateDocument.EMPTY
+        .with(
+            PreferencePath.of("workspace", "roots"),
+            Stream.of(folders).map(Object::toString).toList())
+        .text();
+  }
+
+  /** Writes each path as a pinned file and as a folder that is open in the sidebar. */
+  private static void writePlaces(Path directory, Path... places) throws IOException {
+    write(
+        directory,
+        "places.toml",
+        StateDocument.EMPTY
+            .with(PINNED, Stream.of(places).map(place -> "editor " + place).toList())
+            .text());
+    write(
+        directory,
+        "state.toml",
+        stateWith(Stream.of(places).map(place -> "notes:" + place).toArray(String[]::new)));
+  }
+
+  private static void assertPlaces(SettingsFile file, String... places) {
+    assertEquals(
+        Optional.of(Stream.of(places).map(place -> "editor " + place).toList()), file.pinned());
+    assertEquals(
+        Stream.of(places).map(place -> "notes:" + place).toList(), file.arrangement().get(GROUPS));
+  }
+
+  @Test
+  void aPlaceInAFolderOfTheWorkspaceBeginsAsTheFolderIsWritten() throws IOException {
+    Path org = homeA.resolve("org");
+    writePlaces(
+        a, org.resolve("notes/a.org"), org, homeA.resolve("organ/b.org"), Path.of("/srv/c.org"));
+
+    write(a, "preferences.toml", rootsAt(org));
+    assertPlaces(
+        collected(folderA), org + "/notes/a.org", org.toString(), "~/organ/b.org", "/srv/c.org");
+
+    write(a, "preferences.toml", rootsAt(org + "/"));
+    assertPlaces(
+        collected(folderA), org + "/notes/a.org", org + "/", "~/organ/b.org", "/srv/c.org");
+
+    for (String none : List.of(rootsAt("~/org"), rootsAt("/srv/other"), "[ui]\n")) {
+      write(a, "preferences.toml", none);
+      assertPlaces(collected(folderA), "~/org/notes/a.org", "~/org", "~/organ/b.org", "/srv/c.org");
+    }
+    Files.delete(a.resolve("preferences.toml"));
+    assertPlaces(collected(folderA), "~/org/notes/a.org", "~/org", "~/organ/b.org", "/srv/c.org");
+  }
+
+  @Test
+  void theInnermostFolderOfTheWorkspaceIsTheOneThatCounts() throws IOException {
+    Path org = homeA.resolve("org");
+    writePlaces(a, org.resolve("work/a.org"), org.resolve("b.org"));
+
+    write(a, "preferences.toml", rootsAt(org, "~/org/work"));
+    assertPlaces(collected(folderA), "~/org/work/a.org", org + "/b.org");
+
+    write(a, "preferences.toml", rootsAt(org.resolve("work"), "~/org"));
+    assertPlaces(collected(folderA), org + "/work/a.org", "~/org/b.org");
+  }
+
+  @Test
+  void whatIsInAFolderWithAWholePathFollowsItToItsNewPlace() throws IOException {
+    Path org = homeA.resolve("org");
+    write(a, "preferences.toml", rootsAt(org));
+    writePlaces(a, org.resolve("notes/a.org"), homeA.resolve("other/b.org"));
+    Path there = homeB.resolve("work/org");
+
+    ImportPlan plan =
+        assertInstanceOf(
+                Planned.class,
+                ImportPlan.of(
+                    collected(folderB),
+                    carried(collected(folderA)),
+                    SettingsPart.ALL,
+                    Map.of(org.toString(), there.toString()),
+                    folderB.home(),
+                    folderB.exists()))
+            .plan();
+    assertTrue(folderB.apply(plan, folderB.files(), HEAD).isComplete());
+
+    assertEquals(
+        List.of("editor " + there.resolve("notes/a.org"), "editor " + homeB.resolve("other/b.org")),
+        StateDocument.parse(read(b, "places.toml")).orElseThrow().value(PINNED).orElseThrow());
+    assertEquals(
+        List.of("notes:" + there.resolve("notes/a.org"), "notes:" + homeB.resolve("other/b.org")),
+        groupsOnDisk(b));
+  }
+
+  /** The application has its places without the dots that a folder may be written with. */
+  @Test
+  void aRestoreGivesBackThePlacesHoweverTheFolderIsWritten() throws IOException {
+    write(a, "preferences.toml", rootsAt("~/elsewhere"));
+    writePlaces(a, homeA.resolve("elsewhere/x.org"));
+    Path org = homeB.resolve("org");
+    for (String folder :
+        List.of(org.toString(), org + "/", homeB + "/x/../org", "~/org", "~/./org", "~")) {
+      write(b, "preferences.toml", rootsAt(folder));
+      writePlaces(b, org.resolve("notes/a.org"), org, Path.of("/srv/c.org"));
+      final Map<String, String> before = files(b);
+
+      folderB.apply(plan(folderB, collected(folderA)), folderB.files(), HEAD);
+      assertFalse(read(b, "places.toml").contains("a.org"), folder);
+      assertTrue(restored(folderB, at("2027-01-02T00:00:00Z")).isComplete(), folder);
+
+      Map<String, String> after = files(b);
+      after.keySet().removeIf(name -> name.startsWith("imports/"));
+      before.keySet().removeIf(name -> name.startsWith("imports/"));
+      assertEquals(before, after, folder);
+    }
+  }
+
   @Test
   void aRestoreOnAComputerThatHadNothingUndoesTheSettings() throws IOException {
     configureA();

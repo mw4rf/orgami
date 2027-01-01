@@ -584,6 +584,51 @@ class SettingsJourneyTest {
     a.exportTo(file);
     a.stop();
 
+    Path rootOfB = importWithTheFolderAtPlaceB(garden);
+    assertTrue(isOpen(b, rootOfB.resolve(garden)));
+  }
+
+  /** A folder that the user chooses is in the preferences by its whole path, without the home. */
+  @Test
+  void whatIsInAFolderThatWasChosenInTheWindowFollowsIt() throws Exception {
+    String garden = "notes/garden";
+    a.withOrgFiles(PLACE_A);
+    Path rootOfA = a.files.home().resolve(PLACE_A);
+    a.put(rootOfA.resolve(garden).resolve("rose.org"), "#+title: Rose\n");
+    a.start();
+    assertInstanceOf(NoWorkspace.class, a.state().phase());
+    a.folder = Optional.of(rootOfA);
+    a.run(CommandId.CHOOSE_WORKSPACE);
+    awaitFolder(a, rootOfA);
+    String written = a.files.read(a.files.preferencesFile());
+    assertTrue(written.contains(TestWorkspace.quoted(rootOfA)), written);
+    HeadlessFx.run(() -> a.workbench.openFile(rootOfA.resolve("notes/zqxnote.org")));
+    HeadlessFx.awaitLayout(a.scene);
+    a.run(CommandId.PIN);
+    String id = new SidebarItem.NoteFolder(rootOfA.resolve(garden)).id();
+    HeadlessFx.run(() -> a.workbench.sidebar().setToggled(Set.of(id)));
+    assertTrue(isOpen(a, rootOfA.resolve(garden)));
+    a.exportTo(file);
+    a.stop();
+    // Both computers of this test have one disk: the folder of the first is not on the second.
+    Files.move(rootOfA, rootOfA.resolveSibling("moved"));
+
+    Path rootOfB = importWithTheFolderAtPlaceB(garden);
+    awaitFolder(b, rootOfB);
+    assertEquals(List.of(rootOfB.resolve("notes/zqxnote.org")), b.pins());
+    assertTrue(isOpen(b, rootOfB.resolve(garden)));
+    String now = b.files.read(b.files.preferencesFile());
+    assertTrue(now.contains(TestWorkspace.quoted("~/" + PLACE_B)), now);
+  }
+
+  private static void awaitFolder(Computer computer, Path root) {
+    TestWorkspace.await(
+        computer.session,
+        state -> state.phase() instanceof Ready && state.content().roots().equals(List.of(root)));
+  }
+
+  /** Imports the file on the second computer, and starts orgami there again. */
+  private Path importWithTheFolderAtPlaceB(String garden) {
     Path rootOfB = b.files.home().resolve(PLACE_B);
     b.withOrgFiles(PLACE_B);
     b.put(rootOfB.resolve(garden).resolve("rose.org"), "#+title: Rose\n");
@@ -596,7 +641,7 @@ class SettingsJourneyTest {
     b.waitForBanner("Settings imported");
     b.stop();
     b.start();
-    assertTrue(isOpen(b, rootOfB.resolve(garden)));
+    return rootOfB;
   }
 
   /** Whether a folder of notes shows what is in it. The lines are made in the background. */

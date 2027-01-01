@@ -350,7 +350,7 @@ public final class ImportPlan {
   }
 
   /** Returns the folders of the workspace; a value that is none has an error of its own. */
-  private static List<String> roots(PreferencesDocument document) {
+  static List<String> roots(PreferencesDocument document) {
     return document.value(SettingsPaths.ROOTS).filter(List.class::isInstance).stream()
         .flatMap(value -> ((List<?>) value).stream())
         .map(item -> item instanceof String text ? text : "")

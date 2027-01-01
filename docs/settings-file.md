@@ -22,7 +22,9 @@ Three commands of the menu **File** are about it. They are also in **Preferences
   with the keys that this version of orgami does not know.
 - **Your palettes**, the files of the folder `themes`.
 - **Your stylesheet**, the file that `ui.user_stylesheet` names.
-- **The pinned files**, in their order: where they are, not what is in them.
+- **The pinned files**, in their order: where they are, not what is in them. One in the folder of your files
+  begins as that folder is written in the preferences; any other under your home folder begins with `~/`. The
+  folders that you have opened in the sidebar are written in the same way.
 - **The arrangement of the window**: its size, its panes and their widths, the groups and the orders of the
   sidebar, the zoom of the calendar, what is shown or hidden, and the parts of the Journal.
 
