@@ -586,7 +586,7 @@ Without a rule there are none.
 | `calendar.system_reminders` | true or false, `false` | Show the reminders of the system, those of the Reminders application of macOS, beside your entries. They are only read, and not during a dry run. They are not the [reminders of orgami](using.md#reminders), which `reminder` declares |
 | `calendar.reminders.show_done` | true or false, `false` | Show the reminders of the system that are done too, struck through, on the day on which they were due |
 | `calendar.reminders.late_days` | whole number from 0 to 3660, `30` | For how many days after it was due a reminder of the system that is not done is shown on today. `0`: never |
-| `calendar.subscription[].url` | address, required | A calendar that is published at this address. It starts with `https://`, `webcal://` or `webcals://`, the last two being read as `https://`, or with `http://` if `allow_http` is true. It has no user name and no password, and no other item has the same one |
+| `calendar.subscription[].url` | address, required | A calendar that is published at this address. It starts with `https://`, `webcal://` or `webcals://`, the last two being read as `https://`, or with `http://` if `allow_http` is true. It has no user name, no password and no part after a `#`, and no other item has the same one |
 | `calendar.subscription[].name` | text, none | What the calendar is called. Without it: the name that the calendar gives itself, else the host of the address |
 | `calendar.subscription[].color` | `"#rrggbb"`, none | The colour of its events. Without it: that of the calendar, else one that orgami chooses |
 | `calendar.subscription[].refresh_minutes` | whole number from 5 to 10080, `60` | How often it is fetched again |

@@ -32,6 +32,10 @@ class AddressTest {
           https://example.org/été              | https://example.org/%C3%A9t%C3%A9
           http://example.org:80/a              | http://example.org/a
           http://[::1]:8080/a                  | http://[::1]:8080/a
+          https://été.example.org/a?b=é        | https://xn--t-9fab.example.org/a?b=%C3%A9
+          webcal://ÉTÉ.example.org:8443/a      | https://xn--t-9fab.example.org:8443/a
+          https://été.example.org:443          | https://xn--t-9fab.example.org/
+          https://été.example.org:/a           | https://xn--t-9fab.example.org/a
           """)
   void readsAndNormalises(String text, String normalised) {
     assertEquals(normalised, accepted(text, true).uri().toString());
@@ -57,6 +61,16 @@ class AddressTest {
           https:marked.ics                  | NO_HOST
           https:///marked.ics               | NO_HOST
           https://a_b/marked.ics            | NO_HOST
+          https://été_marked/a              | NO_HOST
+          https://été%C3%A9/marked          | NO_HOST
+          https://marked℀é.example.org/a    | NO_HOST
+          https://[é::1]/marked             | NOT_WHOLE
+          https://été.example.org:0/marked  | NOT_WHOLE
+          ftp://été.example.org/marked      | OTHER_SCHEME
+          http://été.example.org/marked     | HTTP_NOT_ALLOWED
+          https://ma^rked:w@example.org/a   | USER_INFO
+          https://marked@été.example.org/a  | USER_INFO
+          https://été.example.org/a#marked  | FRAGMENT
           https://marked@example.org/a      | USER_INFO
           https://marked:word@example.org/a | USER_INFO
           https://marked:word@a_b/a         | USER_INFO

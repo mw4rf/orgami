@@ -8,9 +8,8 @@ import java.util.Optional;
  * <p>The address often carries a key and is a secret (plan/SAFETY.md section 10): {@link #toString}
  * has neither it nor the name.
  *
- * @param url as the file has it: a whole address whose scheme is {@code https}, {@code webcal},
- *     {@code webcals}, or {@code http} if {@code allowHttp} is set, without a user name or a
- *     password. No other item has the same one
+ * @param url as the file has it: one that {@link orgami.engine.calendars.Address#read} accepts with
+ *     {@code allowHttp}. No other item has the same one
  * @param name what it is called; nothing for the name that the calendar gives itself
  * @param color as {@code #rrggbb}; nothing for the colour that the calendar gives itself
  * @param refreshMinutes how often it is fetched again

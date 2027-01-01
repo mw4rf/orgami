@@ -156,6 +156,7 @@ public record Phrase(Kind kind, List<Object> arguments) {
     PART_NAME_TAKEN("{0} is the name of a part of orgami"),
     PART_NAME_TWICE("two parts have the name {0}"),
     ADDRESS_WITH_USER("the address has a user name or a password, which orgami does not use"),
+    ADDRESS_WITH_FRAGMENT("the address has a # and a part after it, which are to be left out"),
     ADDRESS_NOT_ENCRYPTED("an http address is read only if allow_http is true"),
     ADDRESS_TWICE("another calendar has the same address"),
     NOTE_KIND_TWICE("the kind of notes {0} is declared twice"),

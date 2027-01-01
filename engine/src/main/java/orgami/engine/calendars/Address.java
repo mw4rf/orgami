@@ -1,9 +1,13 @@
 package orgami.engine.calendars;
 
+import java.net.IDN;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import orgami.store.Fingerprint;
 import orgami.store.LogValue;
 
@@ -19,7 +23,7 @@ import orgami.store.LogValue;
  * was allowed, it has a host, and it has neither a user name, nor a password, nor a fragment. Two
  * addresses are equal if they are the same once normalised: {@code webcal} and {@code webcals} are
  * {@code https}, the scheme and the host are in lower case, the usual port is left out, an empty
- * path is {@code /}, and what is not ASCII is encoded.
+ * path is {@code /}, and what is not ASCII is encoded, in the host as the names of servers are.
  */
 public final class Address {
   /** Why a text is not taken for an address. */
@@ -47,6 +51,12 @@ public final class Address {
     record Refused(Refusal reason) implements Reading {}
   }
 
+  /** A password may have signs that an address cannot have, so it is looked for before the rest. */
+  private static final Pattern WITH_USER = Pattern.compile("(?s)[^/?#]*//[^/?#]*@.*");
+
+  /** The host of an authority without a user, and what follows it. */
+  private static final Pattern HOST = Pattern.compile("([^:]*)((?::[0-9]*)?)");
+
   private static final int KEY_DIGITS = 12;
   private static final int HTTP_PORT = 80;
   private static final int HTTPS_PORT = 443;
@@ -70,6 +80,9 @@ public final class Address {
    * @param allowHttp whether the user accepts that this calendar is sent in the clear
    */
   public static Reading read(String text, boolean allowHttp) {
+    if (WITH_USER.matcher(text).matches()) {
+      return new Reading.Refused(Refusal.USER_INFO);
+    }
     try {
       return read(new URI(text.strip()), allowHttp);
     } catch (URISyntaxException e) {
@@ -99,7 +112,10 @@ public final class Address {
       return new Reading.Refused(Refusal.USER_INFO);
     }
     if (given.getHost() == null) {
-      return new Reading.Refused(Refusal.NO_HOST);
+      Optional<URI> encoded = withHostInAscii(given);
+      return encoded.isPresent()
+          ? read(encoded.get(), allowHttp)
+          : new Reading.Refused(Refusal.NO_HOST);
     }
     if (given.getRawFragment() != null) {
       return new Reading.Refused(Refusal.FRAGMENT);
@@ -118,6 +134,40 @@ public final class Address {
                 + (given.getRawPath().isEmpty() ? "/" : given.getRawPath())
                 + (given.getRawQuery() == null ? "" : "?" + given.getRawQuery()));
     return new Reading.Accepted(new Address(new URI(normalised.toASCIIString())));
+  }
+
+  /**
+   * Java finds no host in an address where it has letters that are not ASCII.
+   *
+   * @return the same address with its host as the servers of names know it; nothing if the host is
+   *     in ASCII already or cannot be that of a server. What is returned has a host
+   */
+  private static Optional<URI> withHostInAscii(URI given) throws URISyntaxException {
+    String authority = given.getRawAuthority();
+    if (authority == null || authority.chars().allMatch(sign -> sign < 128)) {
+      return Optional.empty();
+    }
+    Matcher parts = HOST.matcher(authority);
+    if (!parts.matches()) {
+      return Optional.empty();
+    }
+    String host;
+    try {
+      host = IDN.toASCII(parts.group(1), IDN.USE_STD3_ASCII_RULES);
+    } catch (IllegalArgumentException e) {
+      // Its message may quote the host.
+      return Optional.empty();
+    }
+    URI encoded =
+        new URI(
+            given.getScheme()
+                + "://"
+                + host
+                + parts.group(2)
+                + given.getRawPath()
+                + (given.getRawQuery() == null ? "" : "?" + given.getRawQuery())
+                + (given.getRawFragment() == null ? "" : "#" + given.getRawFragment()));
+    return Optional.of(encoded).filter(uri -> uri.getHost() != null);
   }
 
   /**

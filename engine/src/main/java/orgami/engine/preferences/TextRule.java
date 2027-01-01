@@ -61,8 +61,8 @@ record TextRule(Phrase expected, Predicate<String> accepts) {
           text -> !text.isBlank() && !text.matches("(?is).*\\.org(_archive)?\\s*"));
 
   /**
-   * The address of a subscription. What is wrong with one is told by {@link SubscriptionAddress},
-   * which does not quote it.
+   * The address of a subscription. What is wrong with one is told by {@link
+   * orgami.engine.calendars.Address}, which does not quote it.
    */
   static final TextRule ADDRESS = new TextRule(Kind.WHOLE_ADDRESS, text -> true);
 
