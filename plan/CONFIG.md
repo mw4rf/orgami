@@ -556,7 +556,7 @@ disabled with a hint and a value in the file gives a note.
 
 ```toml
 [ui.sidebar]
-groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags"]
+groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags", "calendars"]
 notes = "tree"                      # "tree" | "flat"
 ```
 
