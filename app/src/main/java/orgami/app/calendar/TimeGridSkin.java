@@ -1466,6 +1466,10 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
     MoreMark mark = ancestor(event, MoreMark.class);
     if (chip != null) {
       getSkinnable().moveTo(GridCursor.on(day, chip.item()));
+      if (isFlag(chip)) {
+        blank = new Blank(day, event.getX(), event.getY(), minuteAt(event.getY()));
+        return;
+      }
       press =
           new Press(
               chip.item(),
@@ -1484,6 +1488,16 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
         blank = new Blank(day, event.getX(), event.getY(), minuteAt(event.getY()));
       }
     }
+  }
+
+  /**
+   * Whether a chip is a reminder of the system in the hours, which takes no time: a range can be
+   * drawn from there as from the empty place under it.
+   */
+  private boolean isFlag(EntryChip chip) {
+    return chip.where() == Place.HOURS
+        && chip.item().reminder().isPresent()
+        && getSkinnable().onCreate().isPresent();
   }
 
   double hourHeight() {
@@ -1598,6 +1612,9 @@ final class TimeGridSkin extends SkinBase<TimeGridView> {
         && drawn == null
         && Math.hypot(pointerX - blank.x(), pointerY - blank.y()) >= DRAG_START) {
       drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), step(), span());
+      if (cursor().item().isPresent()) {
+        getSkinnable().moveTo(GridCursor.on(blank.day()));
+      }
       changed(Change.GESTURE);
     }
     followPointer();

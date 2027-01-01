@@ -9,6 +9,7 @@ import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
 import orgami.app.model.RowIntent;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.theme.Tint;
 import orgami.engine.index.EntryInfo;
 import orgami.engine.preferences.CalendarEntries;
@@ -23,9 +24,20 @@ import orgami.engine.view.AgendaItem;
  * two items are equal when they are the same object.
  *
  * <p>An event of the calendar of the system is an item too, to be placed like the others, but only
- * to be looked at: it has no {@link #row} and no {@link #reason}.
+ * to be looked at: it has no {@link #row} and no {@link #reason}. So is a reminder of the system.
  */
 public final class GridItem {
+  /**
+   * A reminder of the system on a day.
+   *
+   * @param late whether it is there because it is late, and not because it is due that day
+   */
+  record Reminder(SystemReminder what, boolean late) {
+    Reminder {
+      Objects.requireNonNull(what);
+    }
+  }
+
   private final int rank;
   private final EntryRow row;
   private final AgendaItem reason;
@@ -33,10 +45,13 @@ public final class GridItem {
   private final String time;
   private final String description;
 
-  /** Null for an entry. */
+  /** Null for all but an event. */
   private final SystemEvent event;
 
-  /** Of an event, the day that the item is about; null for an entry. */
+  /** Null for all but a reminder of the system. */
+  private final Reminder reminder;
+
+  /** Of an event or a reminder, the day that the item is about; null for an entry. */
   private final LocalDate day;
 
   private final String title;
@@ -89,6 +104,7 @@ public final class GridItem {
     this.time = Objects.requireNonNull(time);
     this.description = Objects.requireNonNull(description);
     this.event = null;
+    this.reminder = null;
     this.day = null;
     this.title = row.plainTitle();
     this.look = look;
@@ -105,12 +121,51 @@ public final class GridItem {
       String time,
       String description,
       CalendarEntries look) {
-    this(rank, event, day, title, tint, time, description, look, look.shows(Detail.TIME));
+    this(
+        rank,
+        Objects.requireNonNull(event),
+        null,
+        day,
+        title,
+        tint,
+        time,
+        description,
+        look,
+        look.shows(Detail.TIME));
+  }
+
+  /**
+   * Makes the item of a reminder of the system on a day.
+   *
+   * @param time since when it is late, if it is there for that
+   */
+  GridItem(
+      int rank,
+      Reminder reminder,
+      LocalDate day,
+      String title,
+      Tint tint,
+      String time,
+      String description,
+      CalendarEntries look) {
+    this(
+        rank,
+        null,
+        Objects.requireNonNull(reminder),
+        day,
+        title,
+        tint,
+        time,
+        description,
+        look,
+        // The preferences say nothing of how late something is.
+        look.shows(Detail.TIME) || reminder.late());
   }
 
   private GridItem(
       int rank,
       SystemEvent event,
+      Reminder reminder,
       LocalDate day,
       String title,
       Tint tint,
@@ -124,7 +179,8 @@ public final class GridItem {
     this.tint = Objects.requireNonNull(tint);
     this.time = Objects.requireNonNull(time);
     this.description = Objects.requireNonNull(description);
-    this.event = Objects.requireNonNull(event);
+    this.event = event;
+    this.reminder = reminder;
     this.day = Objects.requireNonNull(day);
     this.title = Objects.requireNonNull(title);
     this.look = look;
@@ -139,6 +195,7 @@ public final class GridItem {
     this.time = Objects.requireNonNull(time);
     this.description = time.isEmpty() ? title : title + ", " + time;
     this.event = null;
+    this.reminder = null;
     this.day = null;
     this.title = Objects.requireNonNull(title);
     this.look = CalendarEntries.DEFAULTS;
@@ -159,7 +216,22 @@ public final class GridItem {
     return Optional.ofNullable(event);
   }
 
-  /** The entry; nothing for an event. */
+  /** The reminder of the system that this is, and no entry. */
+  public Optional<SystemReminder> reminder() {
+    return Optional.ofNullable(reminder).map(Reminder::what);
+  }
+
+  /** Whether it is of another calendar, and so only to be looked at. */
+  boolean isForeign() {
+    return event != null || reminder != null;
+  }
+
+  /** Whether it is a reminder of the system that is there because it is late. */
+  boolean isLate() {
+    return reminder != null && reminder.late();
+  }
+
+  /** The entry; nothing for an event or a reminder of the system. */
   public Optional<EntryRow> entry() {
     return Optional.ofNullable(row);
   }
@@ -193,28 +265,35 @@ public final class GridItem {
 
   /** The day that the item is about, which for one that goes over midnight is the first one. */
   LocalDate day() {
-    return event != null ? day : reason.day().orElseThrow();
+    return isForeign() ? day : reason.day().orElseThrow();
   }
 
-  /** What Enter or the pointer asks for: an entry is opened, an event is only shown. */
+  /** What Enter or the pointer asks for: an entry is opened, anything else is only shown. */
   RowIntent open() {
-    return event != null ? new RowIntent.ShowEvent(event) : new RowIntent.Open(row);
+    return isForeign() ? look() : new RowIntent.Open(row);
   }
 
   /** What the secondary button asks for: nothing can be done with an event but look at it. */
   RowIntent menu() {
-    return event != null ? new RowIntent.ShowEvent(event) : new RowIntent.ShowMenu(row);
+    return isForeign() ? look() : new RowIntent.ShowMenu(row);
+  }
+
+  private RowIntent look() {
+    return event != null
+        ? new RowIntent.ShowEvent(event)
+        : new RowIntent.ShowReminder(reminder.what());
   }
 
   /** How many clicks open it. An event is only shown, which one click always does. */
   int clicks(CalendarGestures gestures) {
-    return event != null || gestures.openWith() == CalendarGestures.OpenWith.CLICK ? 1 : 2;
+    return isForeign() || gestures.openWith() == CalendarGestures.OpenWith.CLICK ? 1 : 2;
   }
 
   /** Returns what the same item is in a model made later; nothing if the entry is gone. */
   Optional<Predicate<GridItem>> later(EntryMatches matches) {
-    return event != null
-        ? Optional.of(item -> event.equals(item.event))
+    return isForeign()
+        ? Optional.of(
+            item -> Objects.equals(event, item.event) && Objects.equals(reminder, item.reminder))
         : matches.now(row.entry()).map(GridItem::of);
   }
 
@@ -239,12 +318,12 @@ public final class GridItem {
     return rank;
   }
 
-  /** The entry, for whoever knows that this is no event. */
+  /** The entry, for whoever knows that this is one. */
   public EntryRow row() {
     return Objects.requireNonNull(row);
   }
 
-  /** Why an entry is there, for whoever knows that this is no event. */
+  /** Why an entry is there, for whoever knows that this is one. */
   public AgendaItem reason() {
     return Objects.requireNonNull(reason);
   }
@@ -287,12 +366,13 @@ public final class GridItem {
 
   /**
    * Returns the same item as it is drawn while it is moved, or beside its time, with another time.
-   * Only a written date is moved, never a repeat or an event. That time is shown whatever the
-   * preferences say.
+   * Only a written date is moved, never a repeat or what is not an entry. That time is shown
+   * whatever the preferences say.
    */
   GridItem at(String anotherTime) {
-    return event != null
-        ? new GridItem(rank, event, day, title, tint, anotherTime, description, look, true)
+    return isForeign()
+        ? new GridItem(
+            rank, event, reminder, day, title, tint, anotherTime, description, look, true)
         : new GridItem(rank, row, reason, tint, anotherTime, description, look, true);
   }
 
@@ -301,6 +381,7 @@ public final class GridItem {
     return other == this
         || title.equals(other.title)
             && (event == null) == (other.event == null)
+            && hasSignOf(other)
             && keyword().equals(other.keyword())
             && isBlocked() == other.isBlocked()
             && tint.equals(other.tint)
@@ -310,9 +391,20 @@ public final class GridItem {
             && description.equals(other.description);
   }
 
+  private boolean hasSignOf(GridItem other) {
+    return reminder == null || other.reminder == null
+        ? reminder == other.reminder
+        : reminder.late() == other.reminder.late()
+            && reminder.what().done() == other.reminder.what().done();
+  }
+
   /** Describes the place only: file content never reaches a log (plan/TESTING.md §7). */
   @Override
   public String toString() {
-    return "GridItem[" + rank + ", " + (event != null ? event : reason) + "]";
+    return "GridItem["
+        + rank
+        + ", "
+        + (event != null ? event : reminder != null ? reminder : reason)
+        + "]";
   }
 }

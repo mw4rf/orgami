@@ -34,6 +34,37 @@
     -fx-text-fill: -og-text;
 }
 
+/*
+ * Reminders of the system: a circle in the colour of their list, and a surface with round ends,
+ * as they are at a time and take none.
+ */
+.reminder-mark {
+    -fx-border-color: -og-tint;
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 5px;
+}
+
+.reminder-mark:done {
+    -fx-background-color: -og-tint;
+    -fx-background-radius: 5px;
+}
+
+.entry-chip:reminder, .entry-chip:reminder > .chip-background {
+    -fx-background-radius: 9px;
+}
+
+.entry-chip:reminder > .chip-background {
+    -fx-opacity: 0.11;
+}
+
+.entry-chip:reminder:hover > .chip-background {
+    -fx-opacity: 0.2;
+}
+
+.entry-chip:reminder:selected > .chip-background {
+    -fx-opacity: 0.28;
+}
+
 /* As a line of a list. The insets are those of the class EventLine. */
 .event-line {
     -fx-background-color: -og-line-strong, -og-surface;

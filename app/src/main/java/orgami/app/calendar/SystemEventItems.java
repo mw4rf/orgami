@@ -212,11 +212,11 @@ public final class SystemEventItems {
         look);
   }
 
-  /** Says how much there is on a day: an event is not counted as an entry. */
+  /** Says how much there is on a day: what is of other calendars is not counted as an entry. */
   static String count(Stream<GridItem> items, Messages messages) {
-    Map<Boolean, Long> counts =
-        items.collect(
-            Collectors.partitioningBy(item -> item.event().isPresent(), Collectors.counting()));
-    return EventWords.count(counts.get(false).intValue(), counts.get(true).intValue(), messages);
+    List<GridItem> all = items.toList();
+    int events = (int) all.stream().filter(item -> item.event().isPresent()).count();
+    int reminders = (int) all.stream().filter(item -> item.reminder().isPresent()).count();
+    return EventWords.count(all.size() - events - reminders, events, reminders, messages);
   }
 }
