@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -35,11 +37,22 @@ public final class FakeSystemReminders implements SystemReminders {
   /** What the user waits for before answering the question of the system. */
   public volatile CountDownLatch question = new CountDownLatch(0);
 
+  /** The number of the name that the system does not know, if it lacks one. */
+  public volatile OptionalInt missing = OptionalInt.empty();
+
+  /** How often each name was not known, by its number. */
+  public volatile Map<Integer, Long> unanswered = Map.of();
+
+  /** Whether the lists cannot be read, which gives none and is counted. */
+  public volatile boolean unlisted;
+
   /** Names of the methods called, in order; {@code ask} when the user would have been asked. */
   public final List<String> calls = new CopyOnWriteArrayList<>();
 
   /** How often the lists were read: it is not in {@link #calls}. */
   public final AtomicInteger calendarReadings = new AtomicInteger();
+
+  private final AtomicInteger failedReadings = new AtomicInteger();
 
   /** Told of each call before it is made: what is on disk then is what a death there leaves. */
   public volatile Consumer<String> before = _ -> {};
@@ -119,7 +132,26 @@ public final class FakeSystemReminders implements SystemReminders {
   public List<CalendarInfo> calendars() {
     Background.requireBackground();
     calendarReadings.incrementAndGet();
+    if (unlisted) {
+      failedReadings.incrementAndGet();
+      return List.of();
+    }
     return calendars;
+  }
+
+  @Override
+  public OptionalInt missingName() {
+    return missing;
+  }
+
+  @Override
+  public Map<Integer, Long> unansweredNames() {
+    return unanswered;
+  }
+
+  @Override
+  public long failedCalendarReadings() {
+    return failedReadings.get();
   }
 
   @Override

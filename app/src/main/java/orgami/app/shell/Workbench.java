@@ -46,6 +46,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.CalendarCheckPane;
 import orgami.app.controls.FilterLine;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
@@ -90,6 +91,7 @@ import orgami.app.journal.WikiPage;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
 import orgami.app.model.Banner;
+import orgami.app.model.CalendarCheckWords;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
@@ -120,6 +122,7 @@ import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
 import orgami.app.platform.SystemReminders;
+import orgami.app.platform.SystemVersions;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.HistoryAccess;
 import orgami.app.session.Session;
@@ -445,6 +448,7 @@ public final class Workbench {
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
   private final OtherCalendars otherCalendars;
+  private final CalendarCheckRunner calendarCheck;
   private final JournalPage journalPage;
   private final JournalNote journalNote;
   private final WikiPage wikiPage;
@@ -786,6 +790,21 @@ public final class Workbench {
             session.clock(),
             ready,
             this::showEvents);
+    this.calendarCheck =
+        new CalendarCheckRunner(
+            otherCalendars,
+            session.clock(),
+            !SystemVersions.current().application().equals(SystemVersions.NOT_PACKAGED),
+            System::nanoTime,
+            CalendarCheckRunner.Limits.DEFAULT);
+    window
+        .stage()
+        .showingProperty()
+        .addListener((_, _, showing) -> {
+          if (!showing) {
+            calendarCheck.close();
+          }
+        });
     list.setEvents(otherCalendars);
     calendar.setEvents(otherCalendars);
     column.setEvents(otherCalendars);
@@ -955,6 +974,11 @@ public final class Workbench {
     commands.on(
         CommandId.PREFERENCES,
         this::showPreferences,
+        window.sheets().openProperty().not(),
+        messages.text("palette.reason.sheet"));
+    commands.on(
+        CommandId.CHECK_CALENDARS,
+        this::checkCalendars,
         window.sheets().openProperty().not(),
         messages.text("palette.reason.sheet"));
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
@@ -3682,6 +3706,11 @@ public final class Workbench {
     return otherCalendars;
   }
 
+  /** The check of the other calendars. */
+  CalendarCheckRunner calendarCheck() {
+    return calendarCheck;
+  }
+
   /** The entries beside the calendar. */
   EntriesColumn column() {
     return column;
@@ -4366,7 +4395,13 @@ public final class Workbench {
               otherCalendars.words(),
               notificationWords(),
               this::place,
-              OperatingSystem.current());
+              OperatingSystem.current(),
+              new CalendarCheckPane.Source(
+                  calendarCheck.checkProperty(),
+                  calendarCheck::start,
+                  check ->
+                      CalendarCheckWords.report(
+                          check, SystemVersions.current(), ZoneId.systemDefault())));
       // The application ends with its main window.
       window
           .stage()
@@ -4378,6 +4413,11 @@ public final class Workbench {
           });
     }
     preferences.show();
+  }
+
+  private void checkCalendars() {
+    showPreferences();
+    preferences.checkCalendars();
   }
 
   private void checkConnection() {

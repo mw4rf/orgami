@@ -71,6 +71,8 @@ final class OtherCalendars implements EventSource {
   private final Runnable changed;
   private final CalendarFileNotice files;
   private final SubscriptionNotice subscriptions;
+  private final FileCalendar fileCalendar;
+  private final AddressCalendar addresses;
 
   /** In the order in which an item that several have takes its calendar. */
   private final List<RunningSource<?>> sources;
@@ -126,6 +128,8 @@ final class OtherCalendars implements EventSource {
     this.window = window;
     this.messages = messages;
     this.changed = changed;
+    this.fileCalendar = files;
+    this.addresses = addresses;
     this.files = new CalendarFileNotice(window, messages, files);
     this.subscriptions =
         new SubscriptionNotice(
@@ -274,6 +278,26 @@ final class OtherCalendars implements EventSource {
   /** Follows {@link #subscriptions}. */
   ReadOnlyObjectProperty<List<SubscribedCalendar>> subscriptionsProperty() {
     return subscriptions.subscriptionsProperty();
+  }
+
+  /** What was found at each place of the calendar files; on any thread, and it may wait. */
+  List<FileCalendar.Finding> findings() {
+    return fileCalendar.findings();
+  }
+
+  /** The calendars of the addresses, as they are now and not as they were last told. */
+  AddressCalendar addresses() {
+    return addresses;
+  }
+
+  /** Whether what several calendars have is one item, by the preferences followed last. */
+  boolean merges() {
+    return merges;
+  }
+
+  /** Whether the window shows what other calendars have. */
+  boolean shows() {
+    return isShown();
   }
 
   /** What the preferences window says of all the sources; empty if there is nothing to say. */

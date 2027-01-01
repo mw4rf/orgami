@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import orgami.app.platform.CalendarInfo.Kind;
 import orgami.app.platform.CalendarInfo.Origin;
@@ -50,6 +51,9 @@ final class MacReminders implements SystemReminders {
 
   /** The code of the name that the system does not know; null until the system was asked. */
   private volatile OptionalInt missing;
+
+  /** How often the calendars could not be read. */
+  private final AtomicLong failedCalendars = new AtomicLong();
 
   MacReminders(EventKit kit, Supplier<ZoneId> zone) {
     this.kit = kit;
@@ -141,6 +145,7 @@ final class MacReminders implements SystemReminders {
           .toList();
     } catch (RuntimeException | Error e) {
       // The reminders are there without them.
+      failedCalendars.incrementAndGet();
       return List.of();
     }
   }
@@ -154,6 +159,11 @@ final class MacReminders implements SystemReminders {
   @Override
   public Map<Integer, Long> unansweredNames() {
     return kit.unanswered();
+  }
+
+  @Override
+  public long failedCalendarReadings() {
+    return failedCalendars.get();
   }
 
   @Override

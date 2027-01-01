@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +30,7 @@ import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.platform.CalendarInfo.Origin;
+import orgami.engine.calendars.SubscriptionState.Counts;
 import orgami.engine.ical.ReadCalendar;
 import orgami.engine.ical.ReadTask;
 
@@ -86,14 +88,29 @@ public final class FileCalendar implements PlainCalendar {
   }
 
   /**
+   * What was found at one place the last time, without its name.
+   *
+   * @param fault why nothing of it is shown, if that is so
+   * @param ownExport whether it is the export of orgami, whose events are the entries of the user
+   * @param counts of what it has; nothing with a fault and of an own export
+   */
+  public record Finding(Optional<Fault> fault, boolean ownExport, Optional<Counts> counts) {}
+
+  /**
    * By which a change of a file is known.
    *
    * @param inFolder whether its folder is named and not itself
    */
   private record Stamp(long size, FileTime time, boolean inFolder) {}
 
-  /** What there is at the paths, before any file is read. */
-  private record Scan(Map<Path, Stamp> files, Map<Path, Fault> faults) {}
+  /**
+   * What there is at the paths, before any file is read.
+   *
+   * @param places those of both, in the order of the preferences
+   */
+  private record Scan(Map<Path, Stamp> files, Map<Path, Fault> faults, List<Path> places) {
+    static final Scan NOTHING = new Scan(Map.of(), Map.of(), List.of());
+  }
 
   /** What a file has, or why nothing is known of it. */
   private record Read(Stamp stamp, ZoneId zone, Optional<ReadCalendar> calendar, Fault fault) {}
@@ -114,7 +131,7 @@ public final class FileCalendar implements PlainCalendar {
 
   // The fields below are guarded by this object.
   private List<Path> paths = List.of();
-  private Scan scan = new Scan(Map.of(), Map.of());
+  private Scan scan = Scan.NOTHING;
   private Map<Path, Read> known = Map.of();
   private List<ShownCalendar> shown = List.of();
   private Report report = Report.NOTHING;
@@ -139,6 +156,24 @@ public final class FileCalendar implements PlainCalendar {
   /** Returns what {@link #open} has found. */
   public synchronized Report report() {
     return report;
+  }
+
+  /**
+   * Returns the same place by place, in the order of the preferences and in a folder in that of the
+   * names: what stands at a number here is known to the user only.
+   */
+  public synchronized List<Finding> findings() {
+    return scan.places.stream()
+        .map(place -> {
+          Read read = known.get(place);
+          return read == null
+              ? new Finding(Optional.ofNullable(scan.faults.get(place)), false, Optional.empty())
+              : new Finding(
+                  Optional.ofNullable(read.fault),
+                  read.fault == null && read.calendar.isEmpty(),
+                  read.calendar.map(Counts::of));
+        })
+        .toList();
   }
 
   /** Reads the files that have changed. No system asks the user for anything. */
@@ -216,7 +251,7 @@ public final class FileCalendar implements PlainCalendar {
       poller.shutdownNow();
       poller = null;
     }
-    scan = new Scan(Map.of(), Map.of());
+    scan = Scan.NOTHING;
     known = Map.of();
     shown = List.of();
     report = Report.NOTHING;
@@ -228,20 +263,26 @@ public final class FileCalendar implements PlainCalendar {
   private static Scan scan(List<Path> paths) {
     Map<Path, Stamp> files = new LinkedHashMap<>();
     Map<Path, Fault> faults = new HashMap<>();
+    Set<Path> places = new LinkedHashSet<>();
     for (Path path : paths) {
       try {
         if (Files.isDirectory(path)) {
           for (Path file : filesOf(path)) {
+            places.add(file);
             look(file, true, files, faults);
           }
         } else {
+          places.add(path);
           look(path, false, files, faults);
         }
       } catch (IOException e) {
+        places.add(path);
         faults.put(path, Fault.UNREADABLE);
       }
     }
-    return new Scan(files, faults);
+    // One that has left its folder meanwhile is in neither.
+    places.removeIf(place -> !files.containsKey(place) && !faults.containsKey(place));
+    return new Scan(files, faults, List.copyOf(places));
   }
 
   /** Those with the right name, and not those of a program that is writing one. */

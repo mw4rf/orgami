@@ -644,7 +644,9 @@ too; the year does not, as it counts your entries.
 They are hatched and have an outline: they are not entries. A click shows the title, the time, the
 place and the calendar. They cannot be selected in a list, moved, changed or opened in the editor, and no
 command applies to them. **View > Show Other Calendars** hides them for a while, and is remembered;
-**View > Refresh Calendars** reads them again.
+**View > Refresh Calendars** reads them again. If something is missing, **View > Check the Calendars**
+looks at each source and says what it finds, as marks and numbers only; **Copy the Report** copies that in
+English, without a title, a name or an address.
 
 The first time, turn the preference on in the packaged application. macOS then asks whether orgami may
 have full access to your calendars: that is its name for reading them, and orgami changes nothing in

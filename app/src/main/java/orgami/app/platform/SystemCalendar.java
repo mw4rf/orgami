@@ -124,6 +124,14 @@ public interface SystemCalendar {
   }
 
   /**
+   * Returns how often {@link #calendars} had none to give because they could not be read, since
+   * this was made: with it, a failure is told from a system without any. On any thread.
+   */
+  default long failedCalendarReadings() {
+    return 0;
+  }
+
+  /**
    * Sets what is told, on any thread, when events or calendars have changed or the permission has:
    * {@link #open}, {@link #events} and {@link #calendars} are then called again. It may be told
    * more than once for one change, and not after {@link #close}.

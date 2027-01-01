@@ -146,6 +146,7 @@ writes and goes on, and Escape gives the change up.
 | Show Entries Beside the Calendar | none | `toggle-entries-column` |
 | Show Other Calendars | none | `toggle-system-events` |
 | Refresh Calendars | none | `refresh-calendars` |
+| Check the Calendars | none | `check-calendars` |
 | Zoom In | none | `zoom-in` |
 | Zoom Out | none | `zoom-out` |
 | Reset Zoom | none | `reset-zoom` |
