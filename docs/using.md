@@ -53,6 +53,7 @@ again. An open task that is under way now has a ring with a dot. An entry that i
 At the right is the note of the day, or an offer to create it, and under **Links to here** what links to it.
 It stays there while you select lines. A double click on a line, or Enter, opens the page of its entry in the
 place of the note; **Note of the day** above that page, or Escape, comes back. Looking at a day makes nothing.
+With git, the notes that were [changed that day](versions.md#what-changed-in-the-folder) can be listed there too.
 In a narrow window the page is under the lines, and only Schedule and To do are open.
 
 ### Reading and editing a page
@@ -80,6 +81,9 @@ You write a page where you read it:
 
 The keys, the Format menu and the questions about a text that cannot be saved are those of the
 [note editor](#the-note-editor). The other layouts have that editor instead.
+
+**View > Show History** (`Cmd-Y`) shows the page as it was before, with what changed marked, and brings back what you
+choose of it: see [Versions](versions.md#the-history-of-a-note).
 
 ### Agenda
 
@@ -112,7 +116,8 @@ it. In a narrow window the page is under the notes.
 - The Wiki opens on the page that you read last.
 - A link to a note stays in the Wiki. **Previous** and **Next** go back and forth through the notes that you
   have read.
-- **New Note…** and **Map of the Links** are above the page. The menu of a line has the [commands for
+- **New Note…** and **Map of the Links** are above the page, and with git **Show Changes**, which lists the
+  [notes that changed](versions.md#what-changed-in-the-folder). The menu of a line has the [commands for
   files](#files-and-folders).
 
 What is a note is said in [Notes and the note of the day](#notes-and-the-note-of-the-day).
@@ -132,6 +137,8 @@ result that is selected, with its links. An arrow marks the end of the selected 
   entry in the outline of its file.
 - **The pencil** above the text opens the result in the same place, ready to be written.
 - **Escape** empties the field, then goes back to where you were.
+- **Past** looks for the words in the old versions of your notes: see
+  [Search the past](versions.md#search-the-past).
 - **Save the View…** keeps the search as a view of the sidebar.
 - Archives and commented entries are not found. The entries of the areas with `agenda = false` are not
   listed by day, nor under **Agenda** or **Tasks**; the notes are always searched, with their headings and
@@ -214,7 +221,8 @@ are on the page **Text** beside it. How dates and hours are shown, such as on 12
 - **The Command Palette** (`Cmd-K`) also goes to a view, a file or an entry by its name: see
   [Going somewhere by its name](#going-somewhere-by-its-name).
 - **The inspector** changes the state, the priority, the tags, the dates and the properties. It also
-  shows the records and clock times of the entry, and what links to it.
+  shows the records and clock times of the entry, and what links to it. **Show History of the Entry** lists there
+  [what happened to the entry](versions.md#the-history-of-an-entry).
 
 If a state needs values that the entry does not have (`requires` in the preferences), a sheet asks for
 them, and shows the lines to be written. Giving up writes nothing.
@@ -533,6 +541,8 @@ Titles, dates, links, lists, tables and code have their styles. Drawers are fold
   `editor.enter_on_empty_item = "end-list"`, Enter in an empty item is another.
 - **Tables**: Tab and Enter go from cell to cell and align the columns. The Format menu adds and removes
   rows and columns. Formulas are kept, never computed.
+
+The [versions](versions.md) of a text are shown in its place, with **View > Show History** (`Cmd-Y`).
 
 The properties that a state requires are not asked for when you change the state in this text.
 

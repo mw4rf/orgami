@@ -5,6 +5,9 @@ that off. The calendar is exported only when you ask for it.
 
 ## Sync
 
+What you can do with the versions, from the history of a note to the choice between two computers, is in
+[Versions](versions.md). This page says how git is set up and what is run.
+
 orgami commits your changes, brings in those of a remote git repository, and pushes yours. It does so
 by itself, and at once with **File > Sync**. Both are there once you set:
 
@@ -42,7 +45,7 @@ commit = "manual"  # a version is made by Sync only
 sync = "manual"    # versions are received and sent by Sync only
 ```
 
-You can set only one of the two. With both, git runs only when you ask for it.
+You can set only one of the two. With both, no version is made or exchanged unless you ask for it.
 
 The status bar says where your versions stand: up to date, how many are to be sent or received, no network
 (with the time of the last exchange), on this computer only, git is not ready, or that it needs your choice. A

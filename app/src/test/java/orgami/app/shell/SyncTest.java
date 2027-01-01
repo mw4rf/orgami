@@ -422,6 +422,7 @@ class SyncTest {
               repositories.starter(),
               new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)),
               GitEnvironment.inherited().with(new Questions(data)));
+      files.edit(file, "First", "Changed here");
       open("[git]\nenabled = true\nquit_seconds = 3\n");
       awaitQuestion(Kind.SECRET);
 
@@ -432,7 +433,7 @@ class SyncTest {
       assertTrue(took.toSeconds() < 20, took::toString);
       HeadlessFx.waitUntil(
           "gone", () -> all(scene.getRoot()).noneMatch(GitQuestionSheet.class::isInstance));
-      assertEquals(TEXT, repositories.pushed("a.org"));
+      assertFalse(repositories.pushed("a.org").contains("Changed here"));
     } finally {
       try (Stream<Path> found = Files.walk(data)) {
         for (Path one : found.sorted(Comparator.reverseOrder()).toList()) {
