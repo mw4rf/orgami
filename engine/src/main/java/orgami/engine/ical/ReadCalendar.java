@@ -11,17 +11,19 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import orgami.engine.query.Days;
 
 /**
- * The events of an iCalendar file (RFC 5545) of another program. It is only read, and only shown:
- * nothing of its text goes into a log, a message or a file. What it says and is not understood is
- * counted and never guessed. Not changed after it is made.
+ * The events and the tasks of an iCalendar file (RFC 5545) of another program. It is only read, and
+ * only shown: nothing of its text goes into a log, a message or a file. What it says and is not
+ * understood is counted and never guessed. Not changed after it is made.
  */
 public final class ReadCalendar {
   private static final byte[] OWN = CalendarExport.MARKER.getBytes(StandardCharsets.UTF_8);
@@ -39,6 +41,10 @@ public final class ReadCalendar {
   private int unknownZones;
   private int unknownRules;
   private int undated;
+  private List<ReadTask> tasks = List.of();
+  private int undatedTasks;
+  private int repeatedTasks;
+  private int unknownTaskZones;
 
   private ReadCalendar(ZoneId local) {
     this.local = Zone.of(local);
@@ -109,13 +115,41 @@ public final class ReadCalendar {
     return found;
   }
 
+  /**
+   * Returns the tasks (the {@code VTODO}s) in the order of the file, without those that are
+   * cancelled. Of several with one identity there is one: that of the whole series before those
+   * that stand for one of its times, then the latest revision.
+   */
+  public List<ReadTask> tasks() {
+    return tasks;
+  }
+
+  /** How many of {@link #tasks} are without a day because the one they state cannot be read. */
+  public int undatedTasks() {
+    return undatedTasks;
+  }
+
+  /** How many of {@link #tasks} repeat: they are there once, at the date they state. */
+  public int repeatedTasks() {
+    return repeatedTasks;
+  }
+
+  /**
+   * How many of {@link #tasks} have a time zone that neither Java nor the file defines: they have
+   * that of the user. {@link #unknownZones} does not count them.
+   */
+  public int unknownTaskZones() {
+    return unknownTaskZones;
+  }
+
   // --- Reading -----------------------------------------------------------------
 
   private boolean read(List<CalendarLine> lines) {
     Deque<String> open = new ArrayDeque<>();
     // Those of components that are not read are dropped.
     List<List<CalendarLine>> found = new ArrayList<>();
-    List<CalendarLine> event = new ArrayList<>();
+    List<List<CalendarLine>> foundTasks = new ArrayList<>();
+    List<CalendarLine> entry = new ArrayList<>();
     ZoneDefinition definition = new ZoneDefinition();
     List<CalendarLine> part = new ArrayList<>();
     boolean any = false;
@@ -127,10 +161,13 @@ public final class ReadCalendar {
         }
         any = true;
         open.push(component);
-        if (isEvent(open)) {
-          event = new ArrayList<>();
-          found.add(event);
-        } else if (open.size() == 2 && component.equals("VTIMEZONE")) {
+        if (isWithinCalendar(open, "VEVENT")) {
+          entry = new ArrayList<>();
+          found.add(entry);
+        } else if (isWithinCalendar(open, "VTODO")) {
+          entry = new ArrayList<>();
+          foundTasks.add(entry);
+        } else if (isWithinCalendar(open, "VTIMEZONE")) {
           definition = new ZoneDefinition();
         } else if (isPartOfZone(open)) {
           part = definition.part();
@@ -142,11 +179,11 @@ public final class ReadCalendar {
           return false;
         }
         open.pop();
-      } else if (isEvent(open)) {
-        event.add(line);
+      } else if (isWithinCalendar(open, "VEVENT") || isWithinCalendar(open, "VTODO")) {
+        entry.add(line);
       } else if (isPartOfZone(open)) {
         part.add(line);
-      } else if (open.size() == 2 && open.peek().equals("VTIMEZONE")) {
+      } else if (isWithinCalendar(open, "VTIMEZONE")) {
         if (line.name().equals("TZID")) {
           definitions.putIfAbsent(line.text(), definition);
         }
@@ -157,14 +194,15 @@ public final class ReadCalendar {
     if (!any || !open.isEmpty()) {
       return false;
     }
-    // A zone may be defined after the events that have it.
+    // A zone may be defined after what has it.
     found.forEach(this::add);
     replace();
+    addTasks(foundTasks);
     return true;
   }
 
-  private static boolean isEvent(Deque<String> open) {
-    return open.size() == 2 && open.peek().equals("VEVENT");
+  private static boolean isWithinCalendar(Deque<String> open, String component) {
+    return open.size() == 2 && open.peek().equals(component);
   }
 
   private static boolean isPartOfZone(Deque<String> open) {
@@ -203,7 +241,7 @@ public final class ReadCalendar {
     }
   }
 
-  /** What one event says, while its lines are read. */
+  /** What one event or task says, while its lines are read. */
   private final class Draft {
     final Map<String, CalendarLine> once = new HashMap<>();
     boolean zoneUnknown;
@@ -274,12 +312,14 @@ public final class ReadCalendar {
         new ReadEvent(
             text(draft, "UID"),
             text(draft, "SUMMARY"),
-            Optional.of(text(draft, "LOCATION")).filter(text -> !text.isEmpty()),
+            optional(draft, "LOCATION", CalendarLine::text),
+            optional(draft, "DESCRIPTION", CalendarLine::notes),
+            optional(draft, "URL", CalendarLine::address),
             first,
             length,
             draft.moment("RECURRENCE-ID"),
             revision(text(draft, "SEQUENCE")),
-            text(draft, "STATUS").equalsIgnoreCase("CANCELLED"),
+            isCancelled(draft),
             rule,
             last.orElse(LocalDate.MAX),
             times,
@@ -293,6 +333,16 @@ public final class ReadCalendar {
   private static String text(Draft draft, String property) {
     CalendarLine line = draft.once.get(property);
     return line == null ? "" : line.text();
+  }
+
+  /** Returns what a property says, if it is there and not empty. */
+  private static Optional<String> optional(
+      Draft draft, String property, Function<CalendarLine, String> value) {
+    return Optional.ofNullable(draft.once.get(property)).map(value).filter(text -> !text.isEmpty());
+  }
+
+  private static boolean isCancelled(Draft draft) {
+    return text(draft, "STATUS").equalsIgnoreCase("CANCELLED");
   }
 
   private static int revision(String written) {
@@ -362,6 +412,83 @@ public final class ReadCalendar {
     }
     kept.removeIf(event -> event.cancelled);
     events = List.copyOf(kept);
+  }
+
+  // --- Tasks -------------------------------------------------------------------
+
+  /**
+   * A task before it is known whether another takes its place.
+   *
+   * @param ofOneTime whether it stands for one time of a task that repeats
+   * @param undated whether its date is there and cannot be read
+   */
+  private record Candidate(
+      ReadTask task,
+      int revision,
+      boolean ofOneTime,
+      boolean cancelled,
+      boolean undated,
+      boolean repeated,
+      boolean zoneUnknown) {
+    /** The whole series says when it is due next; of two alike, the last one written is newer. */
+    static Candidate better(Candidate one, Candidate other) {
+      if (one.ofOneTime != other.ofOneTime) {
+        return one.ofOneTime ? other : one;
+      }
+      return other.revision >= one.revision ? other : one;
+    }
+
+    @Override
+    public String toString() {
+      return "Candidate";
+    }
+  }
+
+  private void addTasks(List<List<CalendarLine>> found) {
+    // One without an identity is like no other.
+    Map<Object, Candidate> best = new LinkedHashMap<>();
+    for (List<CalendarLine> lines : found) {
+      Candidate task = task(lines);
+      String uid = task.task.uid();
+      best.merge(uid.isEmpty() ? new Object() : uid, task, Candidate::better);
+    }
+    List<Candidate> kept = best.values().stream().filter(one -> !one.cancelled).toList();
+    tasks = kept.stream().map(Candidate::task).toList();
+    undatedTasks = (int) kept.stream().filter(Candidate::undated).count();
+    repeatedTasks = (int) kept.stream().filter(Candidate::repeated).count();
+    unknownTaskZones = (int) kept.stream().filter(Candidate::zoneUnknown).count();
+  }
+
+  private Candidate task(List<CalendarLine> lines) {
+    Draft draft = new Draft();
+    lines.forEach(line -> draft.once.putIfAbsent(line.name(), line));
+    // A day that it is due and that cannot be read is not guessed from the one it starts.
+    String dated = draft.once.containsKey("DUE") ? "DUE" : "DTSTART";
+    Optional<Moment> due = draft.moment(dated);
+    Optional<LocalDateTime> shown = due.map(moment -> moment.shown(local));
+    boolean done =
+        text(draft, "STATUS").equalsIgnoreCase("COMPLETED") || draft.once.containsKey("COMPLETED");
+    ReadTask task =
+        new ReadTask(
+            text(draft, "UID"),
+            text(draft, "SUMMARY"),
+            shown.map(LocalDateTime::toLocalDate),
+            due.filter(moment -> !moment.wholeDay())
+                .flatMap(_ -> shown)
+                .map(LocalDateTime::toLocalTime),
+            done,
+            draft.moment("COMPLETED").map(moment -> moment.shown(local).toLocalDate()),
+            ReadTask.Priority.of(text(draft, "PRIORITY")),
+            optional(draft, "DESCRIPTION", CalendarLine::notes),
+            optional(draft, "URL", CalendarLine::address));
+    return new Candidate(
+        task,
+        revision(text(draft, "SEQUENCE")),
+        draft.once.containsKey("RECURRENCE-ID"),
+        isCancelled(draft),
+        draft.once.containsKey(dated) && due.isEmpty(),
+        draft.once.containsKey("RRULE") || draft.once.containsKey("RDATE"),
+        draft.zoneUnknown);
   }
 
   /** Describes the size only: file content never reaches a log (plan/TESTING.md §7). */
