@@ -6,19 +6,23 @@ import javafx.geometry.Pos;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
 import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
 import orgami.app.calendar.layout.DayPart;
 import orgami.app.calendar.layout.HourSpan;
+import orgami.app.controls.ReminderMark;
 import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.KeywordMark;
+import orgami.app.platform.SystemReminder;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.CalendarEntries.DoneLook;
 
 /**
  * An entry in a calendar: its keyword, time and title on the colour of its category. It shows one
  * item after another while the grid scrolls. An event of the calendar of the system has it too,
- * with a surface of its own. Where there is one line, the title follows the keyword; where there
- * are more, it is under the keyword and the time and takes the lines left.
+ * with a surface of its own, and so has a reminder of the system, with its circle. Where there is
+ * one line, the title follows the keyword; where there are more, it is under the keyword and the
+ * time and takes the lines left.
  *
  * <p>One {@link #onLine} lies along the hours: midnight is at its left and right, its time comes
  * first, its text is in the middle of its height, and a deadline has a sign.
@@ -55,6 +59,7 @@ final class EntryChip extends Region {
   private static final PseudoClass REPEAT = PseudoClass.getPseudoClass("repeat");
   private static final PseudoClass CLOSED = PseudoClass.getPseudoClass("closed");
   private static final PseudoClass SYSTEM_EVENT = PseudoClass.getPseudoClass("event");
+  private static final PseudoClass SYSTEM_REMINDER = PseudoClass.getPseudoClass("reminder");
   private static final PseudoClass AWAY = PseudoClass.getPseudoClass("away");
   private static final PseudoClass WRITING = PseudoClass.getPseudoClass("waiting");
   private static final PseudoClass COVERED = PseudoClass.getPseudoClass("covered");
@@ -76,6 +81,9 @@ final class EntryChip extends Region {
 
   /** What the sign of a closed entry or of a note takes more than the bar, in whose place it is. */
   private static final double CHECK_ROOM = 8;
+
+  /** Where the title begins after the circle of a reminder of the system. */
+  private static final double CIRCLE_END = 4 + ReminderMark.SIZE + GAP;
 
   private final Messages messages;
 
@@ -115,6 +123,12 @@ final class EntryChip extends Region {
 
   /** Only a deadline along the hours has it. */
   private Region limit;
+
+  /** Only a reminder of the system has it. */
+  private ReminderMark circle;
+
+  /** Only what several calendars have has it, where its calendar is named: after the time. */
+  private ChipText others;
 
   private GridItem item;
   private DayArrangement.Place place;
@@ -214,9 +228,13 @@ final class EntryChip extends Region {
     pseudoClassStateChanged(DEADLINE, where == DayArrangement.Place.DEADLINES);
     Optional<DoneLook> done = value.doneLook();
     pseudoClassStateChanged(DONE, done.filter(DoneLook.DIM::equals).isPresent());
-    pseudoClassStateChanged(STRUCK, done.filter(DoneLook.STRIKE::equals).isPresent());
+    pseudoClassStateChanged(
+        STRUCK,
+        done.filter(DoneLook.STRIKE::equals).isPresent()
+            || value.reminder().filter(SystemReminder::done).isPresent());
     pseudoClassStateChanged(BLOCKED, value.isBlocked());
     pseudoClassStateChanged(SYSTEM_EVENT, value.event().isPresent());
+    pseudoClassStateChanged(SYSTEM_REMINDER, value.reminder().isPresent());
     pseudoClassStateChanged(REPEAT, value.isRepeat());
     pseudoClassStateChanged(CLOSED, value.isClosed());
     pseudoClassStateChanged(BEFORE, continuesBefore());
@@ -248,6 +266,14 @@ final class EntryChip extends Region {
       limit = part("chip-limit");
       getChildren().add(limit);
     }
+    if (value.reminder().isPresent()) {
+      if (circle == null) {
+        circle = new ReminderMark();
+        circle.setManaged(false);
+        getChildren().add(circle);
+      }
+      circle.show(value.reminder().get());
+    }
     requestLayout();
     if (acrossDays) {
       return;
@@ -256,11 +282,13 @@ final class EntryChip extends Region {
         messages.text(
             value.event().isPresent()
                 ? "calendar.item.event"
-                : value.isClosed()
-                    ? "calendar.item.closed"
-                    : where == DayArrangement.Place.DEADLINES
-                        ? "calendar.item.deadline"
-                        : "calendar.item.entry"));
+                : value.reminder().isPresent()
+                    ? "calendar.item.reminder"
+                    : value.isClosed()
+                        ? "calendar.item.closed"
+                        : where == DayArrangement.Place.DEADLINES
+                            ? "calendar.item.deadline"
+                            : "calendar.item.entry"));
     setAccessibleText(
         value.description()
             + beyond(before, "calendar.item.continues-before", "calendar.item.starts-earlier")
@@ -277,6 +305,32 @@ final class EntryChip extends Region {
       time.setText(text);
       requestLayout();
     }
+  }
+
+  /**
+   * Shows how many more calendars have the item, after what is shown as its time, until the next
+   * item. Both then have a tooltip.
+   *
+   * @param more empty for none
+   * @param all the names of all of them
+   */
+  void showOthers(String more, String all) {
+    if (more.isEmpty() && others == null) {
+      return;
+    }
+    if (others == null) {
+      others = new ChipText("chip-time");
+      others.getStyleClass().add("more-calendars");
+      getChildren().add(others);
+    }
+    others.setText(more);
+    Tooltip tooltip = more.isEmpty() ? null : new Tooltip(all);
+    for (ChipText text : new ChipText[] {time, others}) {
+      text.setTooltip(tooltip);
+      // Else it is never pointed at. What the mouse does there is told to the chip all the same.
+      text.setMouseTransparent(more.isEmpty());
+    }
+    requestLayout();
   }
 
   private Region arrow(String styleClass) {
@@ -349,8 +403,9 @@ final class EntryChip extends Region {
     background.resizeRelocate(0, 0, width, height);
     boolean closed = item.isClosed();
     boolean ofNote = item.isOfNote();
-    double left = closed || ofNote ? LEFT + CHECK_ROOM : LEFT;
-    bar.setVisible(place != DayArrangement.Place.DEADLINES && !closed && !ofNote);
+    boolean reminder = item.reminder().isPresent();
+    double left = reminder ? CIRCLE_END : closed || ofNote ? LEFT + CHECK_ROOM : LEFT;
+    bar.setVisible(place != DayArrangement.Place.DEADLINES && !closed && !ofNote && !reminder);
     bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
     placeArrow(arrowBefore, continuesBefore(), 1);
     placeArrow(arrowAfter, continuesAfter(), height - 5);
@@ -370,6 +425,10 @@ final class EntryChip extends Region {
     if (page != null) {
       page.setVisible(ofNote);
       page.resizeRelocate(4, signTop, SIGN, SIGN);
+    }
+    if (circle != null) {
+      circle.setVisible(reminder);
+      circle.resizeRelocate(4, signTop, ReminderMark.SIZE, ReminderMark.SIZE);
     }
     if (sign != null) {
       // Without room for it, the pale bar or the dashed frame says it. The keyword comes first.
@@ -396,12 +455,13 @@ final class EntryChip extends Region {
     boolean deadline = place == DayArrangement.Place.DEADLINES;
     boolean signed = false;
     double signTop = Math.round((height - SIGN) / 2);
-    Region[] signs = {check, page, limit};
-    boolean[] wanted = {item.isClosed(), item.isOfNote(), deadline};
+    Region[] signs = {check, page, limit, circle};
+    boolean[] wanted = {item.isClosed(), item.isOfNote(), deadline, item.reminder().isPresent()};
     for (int i = 0; i < signs.length; i++) {
       if (signs[i] != null) {
         signs[i].setVisible(wanted[i] && !signed);
-        signs[i].resizeRelocate(4, signTop, SIGN, SIGN);
+        double size = signs[i] == circle ? ReminderMark.SIZE : SIGN;
+        signs[i].resizeRelocate(4, signTop, size, size);
         signed |= wanted[i];
       }
     }
@@ -409,7 +469,7 @@ final class EntryChip extends Region {
     bar.resizeRelocate(3, 3, BAR, Math.max(0, height - 6));
     placeSideArrow(arrowBefore, continuesBefore(), 2);
     placeSideArrow(arrowAfter, continuesAfter(), width - 6);
-    double left = signed ? LEFT + CHECK_ROOM : LEFT;
+    double left = item.reminder().isPresent() ? CIRCLE_END : signed ? LEFT + CHECK_ROOM : LEFT;
     double room = width - left - RIGHT - (continuesAfter() ? 5 : 0);
     if (sign != null) {
       // Without room for it, the pale bar or the dashed frame says it. The keyword comes first.
@@ -549,8 +609,13 @@ final class EntryChip extends Region {
     return width > 0 && left - width - GAP > 4 * title.lineHeight();
   }
 
+  /** Whether the time comes first. How late a reminder is comes after it, if there is room. */
+  private boolean leads() {
+    return timeFirst && !item.isLate();
+  }
+
   private boolean leadsWithTime(double room) {
-    return timeFirst && (!timeYields || time.wantedWidth() + GAP + leastTitle() <= room);
+    return leads() && (!timeYields || time.wantedWidth() + GAP + leastTitle() <= room);
   }
 
   /** Keyword, title, then the time if the title leaves room for it. */
@@ -558,7 +623,8 @@ final class EntryChip extends Region {
     double x = left;
     double end = left + Math.max(0, room);
     double line = title.lineHeight();
-    double timeWidth = time.wantedWidth();
+    double othersWidth = others == null ? 0 : others.wantedWidth();
+    double timeWidth = time.wantedWidth() + (othersWidth > 0 ? GAP + othersWidth : 0);
     boolean leads = leadsWithTime(room) && timeWidth > 0;
     if (leads) {
       time.resizeRelocate(x, top, Math.min(timeWidth, end - x), height);
@@ -574,12 +640,21 @@ final class EntryChip extends Region {
     boolean withTime =
         timeWidth > 0
             && (leads
-                || !timeFirst
-                    && end - x - timeWidth - GAP >= Math.min(title.wantedWidth(), 8 * line));
+                || !leads()
+                    && end - x - timeWidth - GAP
+                        >= (item.isLate()
+                            ? leastTitle()
+                            : Math.min(title.wantedWidth(), 8 * line)));
     time.setVisible(withTime);
-    if (withTime && !timeFirst) {
-      time.resizeRelocate(end - timeWidth, top, timeWidth, height);
+    if (withTime && !leads()) {
+      time.resizeRelocate(end - timeWidth, top, time.wantedWidth(), height);
+      if (othersWidth > 0) {
+        others.resizeRelocate(end - othersWidth, top, othersWidth, height);
+      }
       end -= timeWidth + GAP;
+    }
+    if (others != null) {
+      others.setVisible(withTime && othersWidth > 0);
     }
     title.setWrapText(false);
     title.setAlignment(Pos.CENTER_LEFT);

@@ -21,6 +21,11 @@ record CalendarLine(String name, Map<String, String> parameters, String value) {
   /** No text of a calendar is longer on the screen. */
   private static final int LONGEST_TEXT = 1000;
 
+  private static final int LONGEST_NOTES = 10_000;
+
+  /** One that is longer is left out: a part of an address leads to another place. */
+  private static final int LONGEST_ADDRESS = 2000;
+
   /**
    * Returns the lines; what has no colon is none. Folds are taken out before the bytes are read as
    * text, as some programs fold within a character.
@@ -102,21 +107,39 @@ record CalendarLine(String name, Map<String, String> parameters, String value) {
 
   /** Returns a value of type text on one line (RFC 5545 §3.3.11). */
   String text() {
+    return text(' ', LONGEST_TEXT);
+  }
+
+  /** Returns a value of type text with its lines, separated by {@code \n}. */
+  String notes() {
+    return text('\n', LONGEST_NOTES);
+  }
+
+  /** Returns a value of type URI (RFC 5545 §3.3.13), which has no escapes; empty if it is none. */
+  String address() {
+    String address = value.strip();
+    return address.length() > LONGEST_ADDRESS || address.chars().anyMatch(Character::isISOControl)
+        ? ""
+        : address;
+  }
+
+  private String text(char lineBreak, int longest) {
     StringBuilder text = new StringBuilder();
     for (int i = 0; i < value.length(); i++) {
       char c = value.charAt(i);
       if (c == '\\' && i + 1 < value.length()) {
         c = value.charAt(++i);
         if (c == 'n' || c == 'N') {
-          c = ' ';
+          text.append(lineBreak);
+          continue;
         }
       }
       text.append(Character.isISOControl(c) ? ' ' : c);
     }
     String line = text.toString().strip();
-    return line.length() <= LONGEST_TEXT
+    return line.length() <= longest
         ? line
-        : line.substring(0, line.offsetByCodePoints(0, line.codePointCount(0, LONGEST_TEXT)));
+        : line.substring(0, line.offsetByCodePoints(0, line.codePointCount(0, longest)));
   }
 
   /** Describes nothing of the content: it never reaches a log (plan/TESTING.md §7). */

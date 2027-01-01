@@ -53,12 +53,14 @@ class ArchitectureRulesTest {
     "ORG_CORE, java.logging",
     "ORG_CORE, orgami.store",
     "STORE, java.desktop",
+    "STORE, java.net.http",
     "STORE, orgami.engine",
     "ENGINE, javafx.base",
     "ENGINE, orgami.app",
     "CLI, javafx.controls",
     "CLI, orgami.app",
     "APP, java.logging",
+    "APP, java.net.http",
     "APP, javafx.fxml",
     "APP, orgami.cli",
     "APP, javafxlike",
@@ -415,6 +417,36 @@ class ArchitectureRulesTest {
     assertEquals(reported ? Set.of("A9") : Set.of(), rulesBroken(module, type));
   }
 
+  // A10
+
+  @ParameterizedTest
+  @CsvSource({
+    "ENGINE, orgami.engine.calendars.Host, java.net.http.HttpClient, newHttpClient, false",
+    "ENGINE, orgami.engine.sync.Host, java.net.http.HttpClient, newHttpClient, true",
+    "APP, orgami.engine.calendars.Host, java.net.http.HttpClient, newHttpClient, true",
+    "APP, orgami.app.platform.Host, java.net.http.HttpRequest$Builder, GET, true",
+    "STORE, orgami.store.Host, java.net.Socket, close, true",
+    "STORE, orgami.store.Host, java.net.ServerSocket, close, true",
+    "CLI, orgami.cli.Host, java.net.URLConnection, connect, true",
+    "CLI, orgami.cli.Host, java.net.HttpURLConnection, disconnect, true",
+    "CLI, orgami.cli.Host, java.net.JarURLConnection, getJarFile, true",
+    "CLI, orgami.cli.Host, javax.net.ssl.HttpsURLConnection, connect, true",
+    "APP, orgami.app.shell.Host, java.net.URL, openConnection, true",
+    "APP, orgami.app.shell.Host, java.net.URL, openStream, true",
+    "APP, orgami.app.shell.Host, java.net.URL, getContent, true",
+    "APP, orgami.app.shell.Host, java.net.URL, toExternalForm, false",
+    "APP, orgami.app.shell.Host, java.net.URI, create, false",
+    "ENGINE, orgami.engine.Host, java.net.InetAddress, getLoopbackAddress, false",
+    "ENGINE, orgami.engine.Host, java.net.UnixDomainSocketAddress, of, false",
+    "ENGINE, orgami.engine.Host, java.nio.channels.SocketChannel, open, false",
+  })
+  void theNetworkIsAllowedInCalendarsPackageOnly(
+      ProductionModule module, String name, String owner, String method, boolean reported) {
+    ClassReferences type = new ClassReferences(name, classCalling(owner, method).references());
+
+    assertEquals(reported ? Set.of("A10") : Set.of(), rulesBroken(module, type));
+  }
+
   // A11
 
   @ParameterizedTest
@@ -591,7 +623,12 @@ class ArchitectureRulesTest {
   void everyPatternNamesSomethingThatExists() throws Exception {
     Set<Reference> known = new HashSet<>();
     for (String packages :
-        List.of("java.base/java", "java.desktop/java/awt", "java.desktop/javax")) {
+        List.of(
+            "java.base/java",
+            "java.base/javax",
+            "java.desktop/java/awt",
+            "java.desktop/javax",
+            "java.net.http/java")) {
       known.addAll(publicApi(packages));
     }
 

@@ -84,7 +84,7 @@ public record TimelineModel(
 
   private static ToIntFunction<GridItem> difference(GridItem before) {
     return item ->
-        item.event().isPresent() || before.event().isPresent()
+        item.isForeign() || before.isForeign()
             ? 0
             : (item.hasKindOf(before) ? 0 : 2)
                 + (CalendarItems.timeOfDay(item.reason())

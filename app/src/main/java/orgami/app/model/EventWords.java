@@ -68,21 +68,46 @@ public final class EventWords {
   }
 
   public static String count(int entries, int events, Messages messages) {
-    if (events + entries == 0) {
+    return count(entries, events, 0, messages);
+  }
+
+  /**
+   * @param reminders those of the system
+   */
+  public static String count(int entries, int events, int reminders, Messages messages) {
+    if (events + entries + reminders == 0) {
       return messages.text("calendar.day.empty");
     }
     return Stream.of(
             entries == 0 ? "" : messages.count("count.entries", entries),
-            events == 0 ? "" : messages.count("calendar.system-events", events))
+            events == 0 ? "" : messages.count("calendar.system-events", events),
+            reminders == 0 ? "" : messages.count("calendar.system-reminders", reminders))
         .filter(text -> !text.isEmpty())
         .collect(Collectors.joining(", "));
   }
 
-  /** Says whose it is, and that it is no entry. */
+  /** Says whose it is, naming all the calendars that have it, and that it is no entry. */
   public String origin(SystemEvent event) {
+    if (!event.also().isEmpty()) {
+      return event.holiday()
+          ? messages.text(
+              "calendar.holiday.origin.several", FoundInWords.quoted(event.also(), messages))
+          : messages.text(
+              "calendar.event.origin.several", FoundInWords.quoted(event.calendars(), messages));
+    }
     return event.holiday()
         ? messages.text("calendar.holiday.origin")
         : messages.text("calendar.event.origin", event.calendar());
+  }
+
+  /** Returns the name of its calendar, and how many others have it: for a row. */
+  public CalendarsShort calendarsShort(SystemEvent event) {
+    return FoundInWords.brief(event.calendars(), messages);
+  }
+
+  /** Returns the names of all the calendars that have it: for a tooltip. */
+  public String calendars(SystemEvent event) {
+    return FoundInWords.all(event.calendars(), messages);
   }
 
   /** Returns the whole of it, for a screen reader. */

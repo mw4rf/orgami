@@ -42,8 +42,14 @@ final class ArchitectureRules {
               STORE,
               Set.of("java.base", "orgami.orgcore"),
               ENGINE,
-              // DEP-012
-              Set.of("java.base", "orgami.orgcore", "orgami.store", "org.tomlj"),
+              Set.of(
+                  "java.base",
+                  "orgami.orgcore",
+                  "orgami.store",
+                  // DEP-012
+                  "org.tomlj",
+                  // Calendars by address, DEC-052; rule A10 says where.
+                  "java.net.http"),
               CLI,
               Set.of("java.base", "orgami.orgcore", "orgami.store", "orgami.engine"),
               APP,
@@ -313,6 +319,31 @@ final class ArchitectureRules {
           List.of("java.awt.*", "javax.swing.*"),
           List.of());
 
+  /**
+   * A10: only the {@code calendars} package of {@code engine} reaches the network. An address as a
+   * value ({@code URI}, {@code URL}) is allowed, and so are the channels of {@code
+   * java.nio.channels}, which orgami uses for sockets of the Unix kind.
+   */
+  static final ClassRule A10_NETWORK =
+      new ClassRule(
+          "A10",
+          "network only in orgami.engine.calendars, DEC-052",
+          ALL,
+          Set.of("orgami.engine/orgami.engine.calendars.*"),
+          List.of(
+              "java.net.http.*",
+              "java.net.Socket",
+              "java.net.ServerSocket",
+              "java.net.URLConnection",
+              "java.net.HttpURLConnection",
+              "java.net.JarURLConnection",
+              "javax.net.ssl.HttpsURLConnection",
+              "java.net.URL#openConnection",
+              "java.net.URL#openStream",
+              // Opens a connection too.
+              "java.net.URL#getContent"),
+          List.of());
+
   /** The package that reads, writes and imports the settings file. */
   static final String SETTINGS_FILE_PACKAGE = "orgami.engine/orgami.engine.settings.file.*";
 
@@ -362,6 +393,7 @@ final class ArchitectureRules {
           A7_TOMLJ,
           A8_NATIVE_CODE,
           A9_AWT,
+          A10_NETWORK,
           A11_STYLE_SHEETS,
           A11_PURITY);
 

@@ -3,8 +3,9 @@ package orgami.app.model;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import orgami.app.model.CalendarLines.Group;
 import orgami.engine.notes.NoteTree;
-import orgami.engine.preferences.SidebarPreferences.Group;
+import orgami.engine.preferences.SidebarPreferences;
 
 /**
  * A line of the sidebar with those under it. Immutable.
@@ -57,6 +58,14 @@ public record SidebarItem(
         case Category(String name) -> "category:" + name;
         case Tag(String name, List<String> parents) ->
             "tag:" + String.join("/", parents) + (parents.isEmpty() ? "" : "/") + name;
+        // It goes into the state of the window, which has no name of a calendar.
+        case CalendarSource(Group group) -> "calendars:" + group.name();
+        case CalendarAccount(Group group, int nth) ->
+            "calendar-account:" + group.name() + ":" + nth;
+        case Calendar(CalendarLines.Id id) ->
+            "calendar:" + id.group().name() + ":" + id.nth() + ":" + id.calendar().hashCode();
+        case CalendarAsk(Group group) -> "calendar-ask:" + group.name();
+        case CalendarHelp(Group group) -> "calendar-help:" + group.name();
       };
     }
   }
@@ -69,9 +78,10 @@ public record SidebarItem(
     FILES,
     NOTES,
     CATEGORIES,
-    TAGS;
+    TAGS,
+    CALENDARS;
 
-    static Section of(Group group) {
+    static Section of(SidebarPreferences.Group group) {
       return switch (group) {
         case VIEWS -> VIEWS;
         case PINNED -> PINNED;
@@ -80,6 +90,7 @@ public record SidebarItem(
         case NOTES -> NOTES;
         case CATEGORIES -> CATEGORIES;
         case TAGS -> TAGS;
+        case CALENDARS -> CALENDARS;
       };
     }
   }
@@ -135,6 +146,21 @@ public record SidebarItem(
       this(name, List.of());
     }
   }
+
+  /** A source of other calendars. */
+  public record CalendarSource(Group group) implements Key {}
+
+  /** The name of an account over its calendars. */
+  public record CalendarAccount(Group group, int nth) implements Key {}
+
+  /** One of the other calendars, which the line shows or hides. */
+  public record Calendar(CalendarLines.Id which) implements Key {}
+
+  /** Has the system ask for the access to a source. */
+  public record CalendarAsk(Group group) implements Key {}
+
+  /** Says where the user allows a source that is refused. */
+  public record CalendarHelp(Group group) implements Key {}
 
   /** Describes the kind only: names come from the files (plan/TESTING.md §7). */
   @Override

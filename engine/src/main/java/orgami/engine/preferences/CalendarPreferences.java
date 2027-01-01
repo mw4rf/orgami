@@ -5,15 +5,18 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Section {@code calendar}: what the calendar shows and how it opens, and the events of the
- * calendar of the system and of calendar files, shown beside the entries and never written anywhere
- * (DEC-040, DEC-041).
+ * Section {@code calendar}: what the calendar shows and how it opens, and what other calendars
+ * hold, shown beside the entries and never written anywhere (DEC-040, DEC-041, DEC-052). None of
+ * the sources needs another.
  *
- * @param systemEvents whether they are asked for at all
- * @param systemCalendars names of the only calendars whose events are shown; empty for all
- * @param ics iCalendar files, and folders with such files, whose events are shown too; a path may
- *     start with {@code ~}, or at the folder of the preferences
- * @param hiddenCalendars names of the calendars whose events are left out
+ * @param systemEvents whether the events of the calendar of the system are asked for
+ * @param systemReminders whether the reminders of the system are asked for
+ * @param systemCalendars names of the only calendars that are shown, each alone or after its
+ *     account and a slash; empty for all
+ * @param ics iCalendar files, and folders with such files, which are shown too; a path may start
+ *     with {@code ~}, or at the folder of the preferences
+ * @param hiddenCalendars names of the calendars that are left out, as in {@code systemCalendars}
+ * @param mergeDuplicates whether what several calendars hold is shown once, with their names
  * @param allDayEvents whether the events of whole days are shown
  * @param eventsInLists whether the events are in the lists of days too, not only in the calendar
  * @param defaultView what the calendar shows as long as nothing was shown before
@@ -23,12 +26,16 @@ import java.util.Set;
  * @param noteLine whether the calendar shows the line of the note of its period
  * @param weekendDays the days of the weekend, each once, Monday first; empty if there is none
  * @param shadeWeekends whether those days have a shade in every view that has days
+ * @param reminders how the reminders of every source are shown
+ * @param subscriptions the calendars that are fetched from an address; none is built in
  */
 public record CalendarPreferences(
     boolean systemEvents,
+    boolean systemReminders,
     List<String> systemCalendars,
     List<String> ics,
     List<String> hiddenCalendars,
+    boolean mergeDuplicates,
     boolean allDayEvents,
     boolean eventsInLists,
     View defaultView,
@@ -44,13 +51,17 @@ public record CalendarPreferences(
     CalendarList list,
     CalendarYear year,
     CalendarEntries entries,
-    CalendarGestures gestures) {
+    CalendarGestures gestures,
+    CalendarReminders reminders,
+    List<CalendarSubscription> subscriptions) {
   public static final CalendarPreferences DEFAULTS =
       new CalendarPreferences(
+          false,
           false,
           List.of(),
           List.of(),
           List.of(),
+          true,
           true,
           true,
           View.WEEK,
@@ -66,13 +77,16 @@ public record CalendarPreferences(
           CalendarList.DEFAULTS,
           CalendarYear.DEFAULTS,
           CalendarEntries.DEFAULTS,
-          CalendarGestures.DEFAULTS);
+          CalendarGestures.DEFAULTS,
+          CalendarReminders.DEFAULTS,
+          List.of());
 
   public CalendarPreferences {
     weekendDays = weekendDays.stream().distinct().sorted().toList();
     systemCalendars = List.copyOf(systemCalendars);
     ics = List.copyOf(ics);
     hiddenCalendars = List.copyOf(hiddenCalendars);
+    subscriptions = List.copyOf(subscriptions);
   }
 
   /** The days of the week that a week leaves out. */

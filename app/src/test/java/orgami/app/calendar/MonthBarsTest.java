@@ -28,10 +28,14 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Messages.Language;
+import orgami.app.model.DayReminders;
 import orgami.app.model.RowIntent;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
+import orgami.app.testing.FakeEventSource;
 import orgami.app.testing.HeadlessFx;
 import orgami.app.testing.Snapshots;
+import orgami.engine.preferences.CalendarEntries;
 
 /** The month of the journal layout: an entry of several days is one bar (plan/UI.md §3). */
 @ExtendWith(HeadlessFx.class)
@@ -318,6 +322,56 @@ class MonthBarsTest extends ShownView<MonthGridView> {
     show(new SystemEventItems(List.of(event), Messages.load(Language.ENGLISH)).in(model));
     assertEquals(1, bars().size());
     assertEquals(bounds(cell(3)).getMaxX(), bounds(bars().getFirst()).getMaxX(), 4);
+  }
+
+  @Test
+  void aReminderOfTheSystemIsALineAfterTheEventsAndIsCountedInTheNumber() {
+    Messages messages = Messages.load(Language.ENGLISH);
+    SystemEvent event =
+        SystemEvent.timed(
+            "Concert",
+            MONDAY.atTime(20, 0),
+            MONDAY.atTime(22, 0),
+            "Home",
+            Optional.empty(),
+            Optional.empty());
+    FakeEventSource source =
+        new FakeEventSource()
+            .with(
+                SystemReminder.onDay("Bread", MONDAY, "Errands"),
+                SystemReminder.at("Call", MONDAY.atTime(9, 0), "Errands"),
+                SystemReminder.at("Post", MONDAY.plusDays(2).atTime(9, 0), "Errands"));
+    MonthGridModel entries = of(range("Trip", 0, 1), entry("Shop", MONDAY, ""));
+    MonthGridModel events = new SystemEventItems(List.of(event), messages).in(entries);
+    MonthGridModel model =
+        new SystemReminderItems(
+                source,
+                entries.days().getFirst().date(),
+                entries.days().getLast().date(),
+                entries.today(),
+                DayReminders.Rule.DEFAULT,
+                messages,
+                CalendarEntries.DEFAULTS)
+            .in(events);
+    assertEquals(
+        List.of("Trip= Concert Shop Call Bread", "Trip=", "Post"),
+        lines(MonthLines.joined(model.days(), 5, false), model, 3));
+    assertEquals(
+        List.of("Trip= Concert +3", "Trip="),
+        lines(MonthLines.joined(model.days(), 3, false), model, 2));
+    assertEquals(
+        List.of("Concert Trip Shop +2", "Trip"),
+        lines(MonthLines.separate(model.days(), 4), model, 2));
+
+    show(model);
+    assertEquals(1, bars().size());
+    EntryChip post =
+        visible(EntryChip.class).stream()
+            .filter(chip -> chip.item().title().equals("Post"))
+            .findFirst()
+            .orElseThrow();
+    assertEquals("9:00", text(post, ".chip-time").getText());
+    assertTrue(states(post).contains("reminder"));
   }
 
   @Test

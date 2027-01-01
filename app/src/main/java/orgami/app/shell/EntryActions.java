@@ -359,7 +359,9 @@ final class EntryActions {
           RowIntent.Sort _,
           RowIntent.ChangePeriod _,
           RowIntent.ChooseDays _,
-          RowIntent.ShowEvent _ -> {}
+          RowIntent.ShowEvent _,
+          RowIntent.ShowReminder _,
+          RowIntent.FoldReminders _ -> {}
     }
   }
 

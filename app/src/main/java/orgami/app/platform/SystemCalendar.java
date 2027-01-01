@@ -4,22 +4,25 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 
 /**
  * The calendar of the system, which is only read (DEC-040). Nothing here can change it. The one
  * that is there on every system is that of files, {@link FileCalendar} (DEC-041).
  *
- * <p><b>Threads.</b> {@link #open}, {@link #events} and {@link #close} may take their time, even
- * until the user has answered a question of the system: they are called one after the other on a
- * thread that is made for them, never on the JavaFX Application Thread. {@link #setOnChange} is
- * called once, before the others.
+ * <p><b>Threads.</b> {@link #open}, {@link #events}, {@link #calendars} and {@link #close} may take
+ * their time, even until the user has answered a question of the system: they are called one after
+ * the other on a thread that is made for them, never on the JavaFX Application Thread. {@link
+ * #setOnChange} is called once, before the others.
  *
  * <p><b>Permission.</b> Without the preference {@code calendar.system_events}, nothing but {@link
  * #setOnChange} is ever called. The system may only ask the user during {@code open(true)}, which
  * is called when the user turns the preference on, or asks for it. The start of the application
  * calls {@code open(false)}.
  *
- * <p><b>Texts.</b> What the events say must not be in a log, a message of an exception or a file.
+ * <p><b>Texts.</b> What the events say, and the names of calendars and accounts, must not be in a
+ * log, a message of an exception or a file.
  */
 public interface SystemCalendar {
   /** Whether there are events to be had. */
@@ -53,6 +56,11 @@ public interface SystemCalendar {
 
         @Override
         public List<SystemEvent> events(LocalDate first, LocalDate last) {
+          return List.of();
+        }
+
+        @Override
+        public List<CalendarInfo> calendars() {
           return List.of();
         }
 
@@ -92,9 +100,41 @@ public interface SystemCalendar {
   List<SystemEvent> events(LocalDate first, LocalDate last) throws IOException;
 
   /**
+   * Returns the calendars of the events, those without an event too, in the order to show them;
+   * none if they cannot be read, which takes nothing from {@link #events}. Called once {@link
+   * #open} has answered {@link State#ALLOWED}.
+   */
+  List<CalendarInfo> calendars();
+
+  /**
+   * Returns the number of the name of the system that is missing, when that is why {@link #open}
+   * answered {@link State#NOT_AVAILABLE}; else nothing. On any thread.
+   */
+  default OptionalInt missingName() {
+    return OptionalInt.empty();
+  }
+
+  /**
+   * Returns how many objects that were read did not know a name of the system, by its number, in
+   * the order of the numbers, since this was opened: each time that one is read counts. What they
+   * did not say is missing in what was read. On any thread.
+   */
+  default Map<Integer, Long> unansweredNames() {
+    return Map.of();
+  }
+
+  /**
+   * Returns how often {@link #calendars} had none to give because they could not be read, since
+   * this was made: with it, a failure is told from a system without any. On any thread.
+   */
+  default long failedCalendarReadings() {
+    return 0;
+  }
+
+  /**
    * Sets what is told, on any thread, when events or calendars have changed or the permission has:
-   * {@link #open} and {@link #events} are then called again. It may be told more than once for one
-   * change, and not after {@link #close}.
+   * {@link #open}, {@link #events} and {@link #calendars} are then called again. It may be told
+   * more than once for one change, and not after {@link #close}.
    */
   void setOnChange(Runnable action);
 

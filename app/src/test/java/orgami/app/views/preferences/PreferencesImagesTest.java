@@ -41,6 +41,7 @@ class PreferencesImagesTest {
       List.of(
           "appearance/theme",
           "agenda/views",
+          "calendar/others",
           "notes/daily",
           "notes/journal",
           "org-text/logging",
@@ -75,7 +76,7 @@ class PreferencesImagesTest {
                 messages,
                 new Commands(messages, Map.of()),
                 (_, _, _, _) -> {},
-                new ReadOnlyStringWrapper(""),
+                CalendarSources.none(),
                 new ReadOnlyStringWrapper(""),
                 () -> Place.MENU_BAR,
                 OperatingSystem.MACOS));

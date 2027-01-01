@@ -389,6 +389,18 @@ platform. Confirmed with the editor component at M0-T07; implemented at M8-T02:
 JavaScript/TypeScript/JSON, C/C++ and SQL, behind `CodeTokeniser`; any other language is
 shown as plain text.
 
+### HTTP — the JDK's client (no dependency)
+Calendars by address (M16-T03, DEC-052) are fetched with `java.net.http` of the JDK, in
+`orgami.engine.calendars` only (rule A10). It is a module of the runtime image, not a
+library: no record DEP is needed. Read in the source of JDK 25.0.4: `Redirect.NORMAL`
+never leaves https but follows four redirects only and does not say why it stopped, so
+orgami follows them itself; the time limit of a request ends with the headers, so the
+limit of the whole answer is orgami's; the client neither limits a body nor undoes gzip,
+so both are done by orgami. HTTP/1.1 only. Certificates are judged by the JDK's own list.
+The tests use `jdk.httpserver` of the JDK, which is not in the image. Alternatives: an
+HTTP library (not needed for one GET), `HttpURLConnection` (older, no asynchronous
+cancelling). Exit: one class, `HttpFetch`, behind the interface `Fetch`.
+
 ### Record of M0-T08
 
 Unlike the records of M0-T04, this candidate was executed: the implementer ran it, with JNA,

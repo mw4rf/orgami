@@ -64,6 +64,7 @@ import orgami.app.testing.HostKeys;
 import orgami.app.testing.IconButtons;
 import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
+import orgami.engine.preferences.CalendarSubscription;
 import orgami.engine.preferences.Holiday;
 import orgami.engine.preferences.LogPreferences;
 import orgami.engine.preferences.PreferencePath;
@@ -83,7 +84,7 @@ class PreferencesWindowTest {
 
   private Place place = Place.MENU_BAR;
   private OperatingSystem system = OperatingSystem.MACOS;
-  private final ReadOnlyStringWrapper systemCalendar = new ReadOnlyStringWrapper("");
+  private final ReadOnlyStringWrapper calendarFiles = new ReadOnlyStringWrapper("");
   private final ReadOnlyStringWrapper notifications = new ReadOnlyStringWrapper("");
   private TestWorkspace files;
   private Session session;
@@ -115,7 +116,7 @@ class PreferencesWindowTest {
                 messages,
                 commands == null ? new Commands(messages, Map.of()) : commands,
                 (_, _, _, chosen) -> chosen.accept(folderToChoose),
-                systemCalendar,
+                CalendarSourcesOf.files(calendarFiles),
                 notifications,
                 () -> place,
                 system));
@@ -247,11 +248,11 @@ class PreferencesWindowTest {
 
   /** Why there are no events is said beside the preference that asks for them. */
   @Test
-  void saysWhatTheCalendarOfTheSystemAnswers() {
+  void saysWhatWasReadOfTheCalendarFiles() {
     show();
     page("calendar/others");
     assertFalse(isSaid("Refused"));
-    HeadlessFx.run(() -> systemCalendar.set("Refused"));
+    HeadlessFx.run(() -> calendarFiles.set("Refused"));
     HeadlessFx.awaitLayout(scene);
     assertTrue(isSaid("Refused"));
   }
@@ -674,6 +675,40 @@ class PreferencesWindowTest {
     return window.form(path("ui.palette")).message(path("ui.palette")).orElseThrow();
   }
 
+  /** It is in the file once it has an address; what is refused does not repeat the address. */
+  @Test
+  void calendarsAreAddedByTheirAddress() {
+    show();
+    page("calendar/others");
+    PreferencePath rows = PreferencePath.of("calendar", "subscription");
+    SubscriptionsSection list = HeadlessFx.call(() -> window.section(SubscriptionsSection.class));
+    click(list.addButton());
+    click(list.addButton());
+    assertEquals(1, HeadlessFx.call(list::size));
+    enter(rows.item(0).key("name"), "Garden club");
+    enter(rows.item(0).key("color"), "#3366cc");
+    assertEquals(List.of(), written().calendar().subscriptions());
+
+    enter(rows.item(0).key("url"), "webcal://example.org/Zqx.ics");
+    CalendarSubscription garden =
+        new CalendarSubscription(
+            "webcal://example.org/Zqx.ics",
+            Optional.of("Garden club"),
+            Optional.of("#3366cc"),
+            60,
+            false);
+    assertEquals(List.of(garden), written().calendar().subscriptions());
+    assertEquals("Garden club", HeadlessFx.call(() -> list.title(0)));
+
+    TextEditor address =
+        HeadlessFx.call(() -> (TextEditor) window.editor(rows.item(0).key("url")).orElseThrow());
+    write(address, "http://example.org/Zqx.ics");
+    String refused = message(rows.item(0).key("url"));
+    assertTrue(refused.contains("http://"), refused);
+    assertFalse(refused.contains("Zqx"), refused);
+    assertEquals(List.of(garden), written().calendar().subscriptions());
+  }
+
   /** Exactly one of three keys says when a holiday is: the one that is given takes the place. */
   @Test
   void aHolidayHasOneKindOfDay() {
@@ -721,6 +756,12 @@ class PreferencesWindowTest {
       });
     } else if (isEdited(path)) {
       enter(path, value);
+    } else if (path.toString().equals("calendar.subscription") && isShown("calendar/others")) {
+      List<?> items = (List<?>) value;
+      for (int i = 0; i < items.size(); i++) {
+        click(HeadlessFx.call(() -> window.section(SubscriptionsSection.class)).addButton());
+        fill(path.item(i), items.get(i));
+      }
     } else if (value instanceof List<?> items
         && !items.isEmpty()
         && items.getFirst() instanceof Map<?, ?>
@@ -742,6 +783,10 @@ class PreferencesWindowTest {
         }
       }
     }
+  }
+
+  private boolean isShown(String page) {
+    return HeadlessFx.call(() -> window.navigation().current().id().equals(page));
   }
 
   private boolean isEdited(PreferencePath path) {
@@ -1232,7 +1277,7 @@ class PreferencesWindowTest {
     page("appearance/sidebar");
     OrderEditor order = HeadlessFx.call(() -> (OrderEditor) editorNow("ui.sidebar.groups"));
     assertEquals(
-        List.of("tags", "views", "pinned", "recent", "files", "notes", "categories"),
+        List.of("tags", "views", "pinned", "recent", "files", "notes", "categories", "calendars"),
         HeadlessFx.call(order::words));
     HeadlessFx.awaitLayout(scene);
     HeadlessFx.run(() -> order.upButton("pinned").requestFocus());

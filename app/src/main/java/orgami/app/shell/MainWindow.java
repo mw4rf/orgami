@@ -649,7 +649,7 @@ public final class MainWindow {
     return closedEntries;
   }
 
-  /** Whether the user has the events of the calendar of the system in sight. */
+  /** Whether the user has the events and the reminders of other calendars in sight. */
   BooleanProperty systemEventsProperty() {
     return systemEvents;
   }
@@ -890,6 +890,13 @@ public final class MainWindow {
 
   CommandPalette palette() {
     return palette;
+  }
+
+  /** The button of the other calendars in the header in sight; empty where there is none. */
+  Optional<Node> calendarsButton() {
+    return Stream.<Node>of(header.calendars(), pageHead.calendars())
+        .filter(button -> button.getScene() == scene && button.isVisible())
+        .findFirst();
   }
 
   /** What is drawn above everything else, as large as the window; the pointer goes through it. */

@@ -14,6 +14,8 @@ public enum Icon {
   SEARCH("M7 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8z M10 10l3 3"),
   FOLDER("M2.5 12.5v-9h4l1.5 2h5.5v7z"),
   SCHEDULED("M3 4.5h10v8.5h-10z M3 7.5h10 M5.5 3v2.5 M10.5 3v2.5"),
+  /** A calendar before another one: the other calendars. */
+  CALENDARS("M2.5 4h11v9.5h-11z M2.5 7h11 M5.5 2.5v2.5 M10.5 2.5v2.5 M5.8 10.2l1.6 1.6 2.9-3"),
   DEADLINE("M4.5 13.5v-10 M4.5 3.5h7.5l-2 2.75l2 2.75h-7.5"),
   CHECK("M4.5 8.2l2.4 2.4l4.6-5"),
   CLOSE("M4.5 4.5l7 7 M11.5 4.5l-7 7"),

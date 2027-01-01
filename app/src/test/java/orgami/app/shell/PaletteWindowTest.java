@@ -60,6 +60,7 @@ import orgami.app.testing.Snapshots;
 import orgami.app.testing.TestWorkspace;
 import orgami.app.theme.Theme;
 import orgami.app.views.CalendarPage;
+import orgami.app.views.preferences.CalendarSources;
 import orgami.app.views.preferences.PreferencesWindow;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.InterfacePreferences;
@@ -557,7 +558,7 @@ class PaletteWindowTest {
                   messages,
                   window.commands(),
                   (_, _, _, _) -> {},
-                  new SimpleStringProperty(""),
+                  CalendarSources.none(),
                   new SimpleStringProperty(""),
                   () -> Place.NONE,
                   OperatingSystem.current());

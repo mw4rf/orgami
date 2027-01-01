@@ -31,8 +31,11 @@ import orgami.app.calendar.MonthGridView;
 import orgami.app.calendar.Period;
 import orgami.app.calendar.Period.Kind;
 import orgami.app.calendar.SystemEventItems;
+import orgami.app.calendar.SystemReminderItems;
+import orgami.app.calendar.TimeGridModel;
 import orgami.app.calendar.TimeGridRequest;
 import orgami.app.calendar.TimeGridView;
+import orgami.app.calendar.TimelineModel;
 import orgami.app.calendar.TimelinePeriod;
 import orgami.app.calendar.TimelineRequest;
 import orgami.app.calendar.TimelineView;
@@ -42,6 +45,7 @@ import orgami.app.calendar.YearView;
 import orgami.app.controls.MessagePane;
 import orgami.app.i18n.Messages;
 import orgami.app.model.AgendaList;
+import orgami.app.model.DayReminders;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
@@ -52,6 +56,7 @@ import orgami.app.work.Background;
 import orgami.app.write.TimeBlock;
 import orgami.engine.index.FileOutline;
 import orgami.engine.operations.When;
+import orgami.engine.preferences.CalendarEntries;
 import orgami.engine.preferences.CalendarPreferences;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -109,6 +114,7 @@ public final class CalendarPage {
   private boolean byLines;
 
   private EventSource events = EventSource.NONE;
+  private DayReminders.Rule reminderRule = DayReminders.Rule.DEFAULT;
 
   /** Whether the user has asked for the date, to which the view is still to go. */
   private boolean going = true;
@@ -443,11 +449,11 @@ public final class CalendarPage {
                     wanted.kind() == Kind.WEEK
                         ? state.preferences().calendar().hiddenInWeek()
                         : Set.of());
-        SystemEventItems shownEvents = events(wanted.first(), wanted.last());
+        Others others = others(wanted.first(), wanted.last());
         submit(
             () ->
                 new Answer<>(
-                    shownEvents.in(request.evaluate(messages, colors)),
+                    others.in(request.evaluate(messages, colors)),
                     EntryMatches.between(before, files)),
             answer -> {
               hours.show(answer.model(), answer.matches());
@@ -464,12 +470,12 @@ public final class CalendarPage {
         MonthGridRequest request =
             MonthGridRequest.of(YearMonth.from(wanted.first()), filter, state).withClosed(closed);
         // Its six weeks have days of other months too.
-        SystemEventItems shownEvents =
-            events(wanted.first().minusWeeks(1), wanted.first().plusWeeks(MonthGridModel.WEEKS));
+        Others others =
+            others(wanted.first().minusWeeks(1), wanted.first().plusWeeks(MonthGridModel.WEEKS));
         submit(
             () ->
                 new Answer<>(
-                    shownEvents.in(request.evaluate(messages, colors)),
+                    others.in(request.evaluate(messages, colors)),
                     EntryMatches.between(before, files)),
             answer -> {
               month.show(answer.model(), answer.matches());
@@ -522,21 +528,45 @@ public final class CalendarPage {
     };
   }
 
-  /** Sets where the events of the calendar of the system come from. */
+  /** Sets where the events and the reminders of the system come from. */
   public void setEvents(EventSource value) {
     events = value;
   }
 
-  /** The events have changed. The year, which counts entries only, stays as it is. */
+  /** Sets which reminders of the system a day shows, for the next {@link #show}. */
+  public void setReminderRule(DayReminders.Rule value) {
+    reminderRule = value;
+  }
+
+  /**
+   * The events or the reminders have changed. The year, which counts entries only, stays as it is.
+   */
   public void showEvents() {
     if (state != null && period.kind() != Kind.YEAR) {
       show(filter, state, closed);
     }
   }
 
-  private SystemEventItems events(LocalDate first, LocalDate last) {
-    return new SystemEventItems(
-        events.between(first, last), messages, state.preferences().calendar().entries());
+  /** What is not in the files of the user, known before the work in the background. */
+  private record Others(SystemEventItems events, SystemReminderItems reminders) {
+    TimeGridModel in(TimeGridModel model) {
+      return reminders.in(events.in(model));
+    }
+
+    MonthGridModel in(MonthGridModel model) {
+      return reminders.in(events.in(model));
+    }
+
+    TimelineModel in(TimelineModel model) {
+      return reminders.in(events.in(model));
+    }
+  }
+
+  private Others others(LocalDate first, LocalDate last) {
+    CalendarEntries look = state.preferences().calendar().entries();
+    return new Others(
+        new SystemEventItems(events.between(first, last), messages, look),
+        new SystemReminderItems(events, first, last, state.today(), reminderRule, messages, look));
   }
 
   /** Shows the days that the list wants: the first ones, or more while the user goes on. */
@@ -549,13 +579,12 @@ public final class CalendarPage {
     List<FileOutline> files = state.content().listedFiles();
     EntryColors colors = EntryColors.of(state.preferences());
     TimelineRequest request = TimelineRequest.of(days, filter, state).withClosed(closed);
-    SystemEventItems shownEvents = events(days.first(), days.last());
+    Others others = others(days.first(), days.last());
     status.set(Status.LOADING);
     submit(
         () ->
             new Answer<>(
-                shownEvents.in(request.evaluate(messages, colors)),
-                EntryMatches.between(before, files)),
+                others.in(request.evaluate(messages, colors)), EntryMatches.between(before, files)),
         answer -> {
           Optional<LocalDate> day = timeline.selectionProperty().get().day();
           timeline.show(answer.model(), answer.matches());

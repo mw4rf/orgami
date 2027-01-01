@@ -24,6 +24,7 @@ these pages use the English names. Pictures are to come.
 | [Getting started](getting-started.md) | The first start, step by step, and how to go back |
 | [Installing on Windows and Linux](installing.md) | What to unpack and what to start |
 | [Using the window](using.md) | Journal, agenda, wiki, search, layouts, colours, sidebar, files, tags, calendar, note editor, links, notes, reports, reminders |
+| [Other calendars](calendars.md) | The calendar and the reminders of the system, calendars by address, calendar files, and how to check them |
 | [Configuration](configuration.md) | Every key of the preferences, and the Org variables they stand for |
 | [The settings file](settings-file.md) | All your settings in one file, to set up another computer |
 | [Adapting orgami](adapting.md) | One complete example, from a way of working to the preferences |

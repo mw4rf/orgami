@@ -332,7 +332,12 @@ class SidebarModelTest {
     KeptPlaces.Place place =
         new KeptPlaces.Place(files.root().resolve("notes/a.org"), KeptPlaces.Opening.EDITOR);
     return of(state, messages)
-        .with(KeptPlaces.NONE.pin(place).opened(place), state, Notes::title, messages)
+        .with(
+            KeptPlaces.NONE.pin(place).opened(place),
+            CalendarLines.NONE,
+            state,
+            Notes::title,
+            messages)
         .sections()
         .stream()
         .map(SidebarItem::key)
@@ -355,6 +360,9 @@ class SidebarModelTest {
     assertEquals(
         List.of(Section.TAGS, Section.RECENT, Section.NOTES),
         groups("[ui.sidebar]\ngroups = [\"tags\", \"recent\", \"notes\"]\n"));
+    // Nothing makes its lines yet.
+    assertEquals(
+        List.of(Section.TAGS), groups("[ui.sidebar]\ngroups = [\"calendars\", \"tags\"]\n"));
     assertEquals(List.of(), groups("[ui.sidebar]\ngroups = []\n"));
   }
 

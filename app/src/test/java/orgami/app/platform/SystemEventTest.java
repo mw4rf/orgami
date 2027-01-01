@@ -2,6 +2,7 @@ package orgami.app.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
@@ -54,6 +55,55 @@ class SystemEventTest {
   @Test
   void itsTextIsNotInItsDescription() {
     assertFalse(timed(DAY.atTime(9, 0), DAY.atTime(10, 0)).toString().contains("Zqx"));
+  }
+
+  @Test
+  void theCalendarsThatHaveIt() {
+    SystemEvent item = timed(DAY.atTime(9, 0), DAY.atTime(10, 0));
+    FoundIn other = new FoundIn("Zqx2", Optional.of(" Zqx3 "), Optional.of("#102030"));
+    Optional<String> text = Optional.of("Zqx4");
+
+    assertEquals(List.of(), item.also());
+    assertEquals(Optional.of("Zqx3"), other.account());
+    assertEquals(List.of(new FoundIn("Zqx", Optional.empty(), Optional.empty())), item.calendars());
+    SystemEvent both = item.withAlso(List.of(other));
+    assertEquals(List.of(other), both.also());
+    assertEquals(List.of(item.calendars().getFirst(), other), both.calendars());
+    assertNotEquals(item, both);
+    assertEquals(item, both.withAlso(List.of()));
+    // Each of the others carries it along.
+    SystemEvent changed = both.withAccount(text).withNotes(text).withAddress(text);
+    assertEquals(List.of(other), changed.also());
+    assertEquals(new FoundIn("Zqx", text, Optional.empty()), changed.calendars().getFirst());
+    assertFalse(changed.toString().contains("Zqx"));
+    assertEquals("FoundIn[]", other.toString());
+  }
+
+  @Test
+  void aSourceGivesNoOtherCalendar() {
+    Optional<String> none = Optional.empty();
+
+    assertEquals(List.of(), SystemEvent.allDay("A", DAY, DAY, "B", none, none).also());
+    assertEquals(List.of(), SystemEvent.holiday("A", DAY, "B").also());
+    assertEquals(
+        List.of(),
+        new SystemEvent("A", DAY.atStartOfDay(), DAY.atStartOfDay(), false, "B", none, none, false)
+            .also());
+    assertEquals(
+        List.of(),
+        new SystemEvent(
+                "A",
+                DAY.atStartOfDay(),
+                DAY.atStartOfDay(),
+                false,
+                "B",
+                none,
+                none,
+                false,
+                none,
+                none,
+                none)
+            .also());
   }
 
   /** Until there is a native one, nothing is asked of the system. */

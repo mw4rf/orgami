@@ -98,8 +98,10 @@ public record Banner(
       REMINDERS,
       PRESENCE,
       SYSTEM_CALENDAR,
+      SYSTEM_REMINDERS,
       NOTIFICATIONS,
       CALENDAR_FILES,
+      CALENDAR_SUBSCRIPTIONS,
       PREFERENCES,
       SETTINGS_FILE
     }

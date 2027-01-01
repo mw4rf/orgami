@@ -21,8 +21,10 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
+import orgami.app.controls.CalendarCheckPane;
 import orgami.app.controls.NavigationColumn;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
@@ -38,7 +40,9 @@ import orgami.app.theme.Theme;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
+import orgami.engine.preferences.PreferencesChange;
 import orgami.engine.preferences.PreferencesDocument;
+import orgami.engine.preferences.PreferencesEdit;
 
 /**
  * The window where the preferences are edited (plan/UI.md §14): the search field and the tree of
@@ -108,7 +112,7 @@ public final class PreferencesWindow {
    * Builds the window without showing it.
    *
    * @param commands those of the main window, from which the key that closes a window is taken
-   * @param systemCalendar what is to say of the calendar of the system; empty for nothing
+   * @param calendars the other calendars while the application runs
    * @param notifications what is to say of the notifications of the system; empty for nothing
    * @param place where the item in the menu bar is on this system, asked when it is shown
    * @param system the running one
@@ -118,10 +122,37 @@ public final class PreferencesWindow {
       Messages messages,
       Commands commands,
       FolderChooser chooser,
-      ObservableValue<String> systemCalendar,
+      CalendarSources calendars,
       ObservableValue<String> notifications,
       Supplier<Place> place,
       OperatingSystem system) {
+    this(
+        session,
+        messages,
+        commands,
+        chooser,
+        calendars,
+        notifications,
+        place,
+        system,
+        CalendarCheckPane.Source.none());
+  }
+
+  /**
+   * The same, with a check of the other calendars.
+   *
+   * @param calendarCheck the check, and what starts it
+   */
+  public PreferencesWindow(
+      Session session,
+      Messages messages,
+      Commands commands,
+      FolderChooser chooser,
+      CalendarSources calendars,
+      ObservableValue<String> notifications,
+      Supplier<Place> place,
+      OperatingSystem system,
+      CalendarCheckPane.Source calendarCheck) {
     this.session = session;
     this.messages = messages;
     this.palettes = session.stateProperty().get().palettes();
@@ -133,7 +164,7 @@ public final class PreferencesWindow {
             chooser,
             this::say,
             this::showPage,
-            systemCalendar,
+            calendars,
             notifications,
             place,
             system,
@@ -145,6 +176,7 @@ public final class PreferencesWindow {
                 session.stateProperty().map(state -> state.preferences().git()),
                 session::checkConnection,
                 () -> close(commands.get(CommandId.CREATE_REPOSITORY)::run)),
+            calendarCheck,
             id -> close(commands.get(id)::run));
     this.appearance = session.appearance(session.stateProperty().get().preferences());
 
@@ -203,6 +235,14 @@ public final class PreferencesWindow {
       close();
     });
 
+    // What is outside the window must not keep a page that nobody sees.
+    stage.addEventHandler(
+        WindowEvent.WINDOW_HIDDEN,
+        _ -> {
+          sections().forEach(Section::close);
+          cards = List.of();
+        });
+
     session
         .documentProperty()
         .addListener((_, before, after) -> after.ifPresent(document -> follow(before, document)));
@@ -214,6 +254,7 @@ public final class PreferencesWindow {
             showChecked();
           }
         });
+    calendarCheck.check().addListener((_, _, _) -> showCalendarsChecked());
   }
 
   public Stage stage() {
@@ -252,6 +293,35 @@ public final class PreferencesWindow {
     ConnectionSection connection = section(ConnectionSection.class);
     goTo(new Section.Spot(connection.node(), connection.button()));
     session.checkConnection();
+  }
+
+  /** Goes to the check of the other calendars and starts it, unless the file has errors. */
+  public void checkCalendars() {
+    navigation.clearSearch();
+    navigation.setChangedOnly(false);
+    if (!isUsable()) {
+      return;
+    }
+    navigation.show(CalendarPages.OTHERS);
+    layOut();
+    CalendarCheckSection check = section(CalendarCheckSection.class);
+    check.start();
+    // Its first lines are there, and have their room before the page is scrolled to them.
+    layOut();
+    goTo(new Section.Spot(check.node(), check.button()));
+  }
+
+  /** Keeps the lines of the check of the calendars in sight while they come, as below. */
+  private void showCalendarsChecked() {
+    sections()
+        .filter(CalendarCheckSection.class::isInstance)
+        .map(CalendarCheckSection.class::cast)
+        .filter(check -> check.button().isFocused())
+        .findFirst()
+        .ifPresent(check -> {
+          layOut();
+          goTo(new Section.Spot(check.node(), check.button()));
+        });
   }
 
   /** Brings the lines of a check into sight, unless the user has gone on to something else. */
@@ -300,13 +370,35 @@ public final class PreferencesWindow {
       return; // The one who asked for the change is told, and shows what comes of it.
     }
     boolean other = !document.equals(store.document());
+    boolean boxes = other && changesBoxesOnly(store.document(), document);
     store.follow(document);
+    if (boxes && !cards.isEmpty()) {
+      refresh();
+      return;
+    }
     if (other || usable.isEmpty() || usable.get() != isUsable()) {
       if (before.isPresent()) {
         say(messages.text("preferences.changed-elsewhere"));
       }
       showPage();
     }
+  }
+
+  /** Whether only the calendars that are shown differ, as after a click on a box of this page. */
+  private static boolean changesBoxesOnly(PreferencesDocument before, PreferencesDocument after) {
+    List<PreferencesChange> changes =
+        Stream.of("system_calendars", "hidden_calendars")
+            .map(key -> PreferencePath.of("calendar", key))
+            .filter(path -> !before.value(path).equals(after.value(path)))
+            .<PreferencesChange>map(path ->
+                after
+                    .value(path)
+                    .<PreferencesChange>map(value -> new PreferencesChange.Set(path, value))
+                    .orElseGet(() -> new PreferencesChange.Remove(path)))
+            .toList();
+    return !changes.isEmpty()
+        && before.apply(changes) instanceof PreferencesEdit.Done(String text, _)
+        && text.equals(after.text());
   }
 
   private void follow(SessionState state) {

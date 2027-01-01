@@ -70,6 +70,16 @@ record Moment(LocalDateTime time, boolean wholeDay, Optional<Zone> zone) {
     return event.zone.orElse(local).at(clock().at(time).toInstant()).toLocalDateTime();
   }
 
+  /**
+   * Returns the time that the clock of the user shows then: the same for a date, and for a time
+   * that is the same on every clock.
+   *
+   * @param local the zone of the user
+   */
+  LocalDateTime shown(Zone local) {
+    return zone.isEmpty() ? time : local.at(clock().at(time).toInstant()).toLocalDateTime();
+  }
+
   @Override
   public String toString() {
     return "Moment[wholeDay=" + wholeDay + "]";

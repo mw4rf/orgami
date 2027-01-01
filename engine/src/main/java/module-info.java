@@ -5,9 +5,11 @@
 module orgami.engine {
   requires transitive orgami.orgcore;
   requires transitive orgami.store;
+  requires java.net.http;
   requires org.tomlj;
 
   exports orgami.engine.agenda;
+  exports orgami.engine.calendars;
   exports orgami.engine.clock;
   exports orgami.engine.diagnostics;
   exports orgami.engine.editing.lists;

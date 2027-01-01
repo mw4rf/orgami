@@ -46,6 +46,7 @@ import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.command.PaletteItem;
 import orgami.app.controls.AgendaListView;
+import orgami.app.controls.CalendarCheckPane;
 import orgami.app.controls.FilterLine;
 import orgami.app.controls.MessagePane;
 import orgami.app.controls.MiniMonth;
@@ -90,6 +91,8 @@ import orgami.app.journal.WikiPage;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
 import orgami.app.model.Banner;
+import orgami.app.model.CalendarCheckWords;
+import orgami.app.model.CalendarLines;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
@@ -102,11 +105,13 @@ import orgami.app.model.RecentEntries;
 import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
+import orgami.app.model.SubscriptionWords;
 import orgami.app.model.TagFilter;
 import orgami.app.model.ViewNames;
 import orgami.app.model.WorkspaceNames;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
+import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.FileCalendar;
 import orgami.app.platform.FileOpener;
 import orgami.app.platform.FileRevealer;
@@ -119,6 +124,9 @@ import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
+import orgami.app.platform.SystemReminder;
+import orgami.app.platform.SystemReminders;
+import orgami.app.platform.SystemVersions;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.HistoryAccess;
 import orgami.app.session.Keeper;
@@ -144,7 +152,9 @@ import orgami.app.views.OutlinePage;
 import orgami.app.views.Pages;
 import orgami.app.views.PeriodNotes;
 import orgami.app.views.SearchPage;
+import orgami.app.views.SystemRemindersPage;
 import orgami.app.views.WriterChanges;
+import orgami.app.views.preferences.CalendarSources;
 import orgami.app.views.preferences.PreferencesWindow;
 import orgami.app.work.Background;
 import orgami.app.write.CaptureForm;
@@ -175,6 +185,7 @@ import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesDocument;
 import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.SidebarPreferences.MonthMark;
 import orgami.engine.preferences.ViewPreferences;
@@ -196,6 +207,8 @@ public final class Workbench {
   private static final double LARGEST_COLUMN = 1.0 / 3;
 
   private static final PreferencePath DEFAULT_VIEW = PreferencePath.of("calendar", "default_view");
+  private static final PreferencePath SYSTEM_REMINDERS =
+      PreferencePath.of("calendar", "system_reminders");
   private static final PreferencePath SPAN = PreferencePath.of("agenda", "default_span");
 
   /** What is made in the background, for the log. */
@@ -368,6 +381,9 @@ public final class Workbench {
   /** The files and the links between them. */
   private record Links() implements Place {}
 
+  /** The reminders of the system that are to do. */
+  private record Reminders() implements Place {}
+
   /** What changed during a period. */
   private record Changes() implements Place {}
 
@@ -444,7 +460,13 @@ public final class Workbench {
   private final ChangesActions changes;
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
-  private final SystemEventActions systemEvents;
+  private final OtherCalendars otherCalendars;
+  private final SystemReminderActions systemReminders;
+
+  /** Which of them are shown. */
+  private final CalendarsPanel calendarsPanel;
+
+  private final CalendarCheckRunner calendarCheck;
   private final JournalPage journalPage;
   private final JournalNote journalNote;
   private final WikiPage wikiPage;
@@ -599,11 +621,29 @@ public final class Workbench {
     this(window, session, background, messages, chooser, SystemCalendar.NONE, Optional.empty());
   }
 
+  /** Puts the session in the window, with the calendar of the system and without its reminders. */
+  public Workbench(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      FolderChooser chooser,
+      SystemCalendar systemCalendar,
+      Optional<NativeTrials> trials) {
+    this(
+        window,
+        session,
+        background,
+        messages,
+        chooser,
+        systemCalendar,
+        SystemReminders.NONE,
+        trials);
+  }
+
   /**
-   * Puts the session in the window, with the calendar of the system.
-   *
-   * @param systemCalendar read only if the preferences ask for its events
-   * @param trials those of the native code that the calendar calls; empty if it calls none
+   * Puts the session in the window, with the calendar and the reminders of the system. No address
+   * is ever reached: the calendars of those of the preferences are those of an earlier run.
    */
   public Workbench(
       MainWindow window,
@@ -612,6 +652,37 @@ public final class Workbench {
       Messages messages,
       FolderChooser chooser,
       SystemCalendar systemCalendar,
+      SystemReminders systemReminders,
+      Optional<NativeTrials> trials) {
+    this(
+        window,
+        session,
+        background,
+        messages,
+        chooser,
+        systemCalendar,
+        systemReminders,
+        AddressCalendar.withoutNetwork(session.dataDirectory(), ZoneId::systemDefault),
+        trials);
+  }
+
+  /**
+   * Puts the session in the window, with every other calendar that there can be.
+   *
+   * @param systemCalendar read only if the preferences ask for its events
+   * @param systemReminders read only if the preferences ask for them
+   * @param addresses read only if the preferences name any, and closed with the window
+   * @param trials those of the native code that the two of the system call; empty if they call none
+   */
+  public Workbench(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      FolderChooser chooser,
+      SystemCalendar systemCalendar,
+      SystemReminders systemReminders,
+      AddressCalendar addresses,
       Optional<NativeTrials> trials) {
     this.window = window;
     this.session = session;
@@ -725,20 +796,54 @@ public final class Workbench {
             background, messages, notebook::openDay, notebook::addToDay, periodNotes);
     this.dayPage = new DayNotePage(background, messages, periodNotes, handler);
     dayPage.agendaWidthProperty().bindBidirectional(window.dayListWidthProperty());
-    this.systemEvents =
-        new SystemEventActions(
+    this.otherCalendars =
+        new OtherCalendars(
             window,
             messages,
             systemCalendar,
+            systemReminders,
             trials,
             new FileCalendar(session.poll(), ZoneId::systemDefault),
             session::calendarFiles,
+            addresses,
+            this::namesNoAddress,
+            session.clock(),
             ready,
             this::showEvents);
-    list.setEvents(systemEvents);
-    calendar.setEvents(systemEvents);
-    column.setEvents(systemEvents);
-    dayPage.setEvents(systemEvents);
+    this.calendarsPanel =
+        new CalendarsPanel(
+            window, session, messages, otherCalendars, ready, this::showCalendarPreferences);
+    this.calendarCheck =
+        new CalendarCheckRunner(
+            otherCalendars,
+            session.clock(),
+            !SystemVersions.current().application().equals(SystemVersions.NOT_PACKAGED),
+            System::nanoTime,
+            CalendarCheckRunner.Limits.DEFAULT);
+    window
+        .stage()
+        .showingProperty()
+        .addListener((_, _, showing) -> {
+          if (!showing) {
+            calendarCheck.close();
+          }
+        });
+    list.setEvents(otherCalendars);
+    calendar.setEvents(otherCalendars);
+    column.setEvents(otherCalendars);
+    dayPage.setEvents(otherCalendars);
+    this.systemReminders =
+        new SystemReminderActions(
+            window,
+            background,
+            messages,
+            otherCalendars,
+            ready,
+            () -> goAndFocus(new Reminders()),
+            () -> {
+              showPreferences();
+              preferences.show(SYSTEM_REMINDERS);
+            });
     this.pageActions =
         new PageActions(
             session.writer(), actions, links, window.banners(), () -> state, this::read);
@@ -759,7 +864,7 @@ public final class Workbench {
     journalPage.under().setFolded(window.journalUnderProperty().get());
     window.journalUnderProperty().bind(journalPage.under().foldedProperty());
     JournalLevel.of(window.journalLevelProperty().get()).ifPresent(journalPage::setLevel);
-    journalPage.setEvents(systemEvents);
+    journalPage.setEvents(otherCalendars);
     this.agendaPage =
         new AgendaPage(
             background,
@@ -906,6 +1011,11 @@ public final class Workbench {
         this::showPreferences,
         window.sheets().openProperty().not(),
         messages.text("palette.reason.sheet"));
+    commands.on(
+        CommandId.CHECK_CALENDARS,
+        this::checkCalendars,
+        window.sheets().openProperty().not(),
+        messages.text("palette.reason.sheet"));
     commands.on(CommandId.QUIT, () -> quit(Platform::exit));
     String noFolder = messages.text("palette.reason.no-folder");
     this.paletteNames =
@@ -1011,7 +1121,7 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
 
-    new DiagnosticActions(window, session, background, messages, systemEvents::files);
+    new DiagnosticActions(window, session, background, messages, otherCalendars::files);
     new CalendarActions(window, session, messages, ready);
     this.reports = new ReportActions(window, session, messages, list, listed);
     this.settingsFile =
@@ -1105,6 +1215,8 @@ public final class Workbench {
       }
     });
     sidebarActions.setTagChoice(tagFilter::choice);
+    sidebarActions.setCalendarMenu(calendarsPanel::menu);
+    calendarsPanel.linesProperty().subscribe(sidebarActions::setCalendars);
     sidebarActions.setMoreMenus(key ->
         key instanceof SidebarItem.Tag(String name, _)
             ? Stream.of(
@@ -1832,7 +1944,12 @@ public final class Workbench {
 
       @Override
       public void showEvent(SystemEvent event, Node beside) {
-        systemEvents.show(event, beside);
+        otherCalendars.show(event, beside);
+      }
+
+      @Override
+      public void showReminder(SystemReminder reminder, Node beside) {
+        otherCalendars.show(reminder, beside);
       }
 
       @Override
@@ -2184,7 +2301,12 @@ public final class Workbench {
 
       @Override
       public void showEvent(SystemEvent event, Node beside) {
-        systemEvents.show(event, beside);
+        otherCalendars.show(event, beside);
+      }
+
+      @Override
+      public void showReminder(SystemReminder reminder, Node beside) {
+        otherCalendars.show(reminder, beside);
       }
 
       @Override
@@ -2270,7 +2392,12 @@ public final class Workbench {
 
       @Override
       public void showEvent(SystemEvent event, Node beside) {
-        systemEvents.show(event, beside);
+        otherCalendars.show(event, beside);
+      }
+
+      @Override
+      public void showReminder(SystemReminder reminder, Node beside) {
+        otherCalendars.show(reminder, beside);
       }
 
       @Override
@@ -2946,16 +3073,21 @@ public final class Workbench {
         open(row.entry());
       }
     } else if (intent instanceof RowIntent.ShowEvent(SystemEvent event)) {
-      systemEvents.show(
-          event,
-          isOnCalendar()
-              ? calendar.selectedNode()
-              : shownList().intentSource().orElse(shownList()));
+      otherCalendars.show(event, intentSource());
+    } else if (intent instanceof RowIntent.ShowReminder(SystemReminder reminder)) {
+      otherCalendars.show(reminder, intentSource());
     } else if (intent instanceof RowIntent.ShowMenu(EntryRow row) && isOnCalendar()) {
       actions.showMenu(row.entry(), calendar.selectedNode());
     } else {
       actions.handle(intent, shownList());
     }
+  }
+
+  /** What the intent that is handled comes from. */
+  private Node intentSource() {
+    return isOnCalendar()
+        ? calendar.selectedNode()
+        : shownList().intentSource().orElse(shownList());
   }
 
   /** Only a list has a choice: in an outline and in a calendar, an entry opens in the editor. */
@@ -2983,7 +3115,10 @@ public final class Workbench {
     }
   }
 
-  /** The events of the calendar of the system have changed: they are drawn where they are seen. */
+  /**
+   * The events or the reminders of other calendars have changed: they are drawn where they are
+   * seen.
+   */
   private void showEvents() {
     if (!(state.phase() instanceof Ready)) {
       return;
@@ -3001,6 +3136,8 @@ public final class Workbench {
       }
     } else if (shown == dayPage.node()) {
       dayPage.agenda().showEvents();
+    } else if (shown == systemReminders.node()) {
+      systemReminders.refresh();
     } else {
       shownHost().ifPresent(PaneHost::showEvents);
     }
@@ -3610,6 +3747,41 @@ public final class Workbench {
     return calendar;
   }
 
+  /**
+   * Whether the file of the preferences itself names no published calendar. What is in force may be
+   * the defaults, in place of a file with errors or one that could not be read: there is then no
+   * document, or one with errors.
+   */
+  private boolean namesNoAddress() {
+    return session
+        .documentProperty()
+        .get()
+        .map(PreferencesDocument::result)
+        .filter(read -> !read.hasErrors())
+        .filter(read -> read.preferences().calendar().subscriptions().isEmpty())
+        .isPresent();
+  }
+
+  /** The other calendars, whose events and reminders the pages show. */
+  OtherCalendars otherCalendars() {
+    return otherCalendars;
+  }
+
+  /** The page of the reminders of the system. */
+  SystemRemindersPage systemRemindersPage() {
+    return systemReminders.page();
+  }
+
+  /** The boxes of the other calendars. */
+  CalendarsPanel calendarsPanel() {
+    return calendarsPanel;
+  }
+
+  /** The check of the other calendars. */
+  CalendarCheckRunner calendarCheck() {
+    return calendarCheck;
+  }
+
   /** The entries beside the calendar. */
   EntriesColumn column() {
     return column;
@@ -3655,6 +3827,7 @@ public final class Workbench {
             || isDaysPage()
             || shown != calendarPage && shownHost().isPresent()
             || onFoundPage.get()
+            || shown == systemReminders.node()
         ? Optional.empty()
         : Optional.of(shownList());
   }
@@ -3745,6 +3918,7 @@ public final class Workbench {
                 && (!column.node().isVisible()
                     || column.page().list().statusProperty().get() == AgendaListView.Status.READY)
             || shown == foundPage.node() && foundPage.isReady()
+            || shown == systemReminders.node() && systemReminders.page().isReady()
             || shown == outline.node()
                 && outline.outline().list().statusProperty().get() == AgendaListView.Status.READY);
   }
@@ -3756,6 +3930,7 @@ public final class Workbench {
         || band != null && band.hasFailed()
         || calendar.statusProperty().get() == CalendarPage.Status.FAILED
         || foundPage.hasFailed()
+        || systemReminders.page().hasFailed()
         || Stream.of(
                 list.list(),
                 outline.outline().list(),
@@ -3827,6 +4002,7 @@ public final class Workbench {
   /** Sets what opens the links that lead to the web or to a mail address. */
   public void setLinkOpener(LinkOpener opener) {
     links.setOpener(opener);
+    otherCalendars.setLinkOpener(opener);
   }
 
   /** The links of the text that is edited. */
@@ -3916,7 +4092,9 @@ public final class Workbench {
     // Before anything says a date of this state.
     messages.setDates(after.preferences().dates());
     actions.follow(after);
-    systemEvents.follow(after);
+    otherCalendars.follow(after);
+    calendarsPanel.follow(after);
+    calendar.setReminderRule(otherCalendars.rule());
     changes.follow(after);
     nameDays(after.preferences().calendar().daysCount());
     ready.set(after.phase() instanceof Ready);
@@ -4298,6 +4476,17 @@ public final class Workbench {
     return notifications == null ? new ReadOnlyStringWrapper("") : notifications.words();
   }
 
+  /** What the page Other calendars of the preferences follows, and what it can ask for. */
+  CalendarSources calendarSources() {
+    return new CalendarSources(
+        calendarsPanel.linesProperty(),
+        calendarsPanel::toggle,
+        calendarsPanel::ask,
+        otherCalendars.source(CalendarSource.Kind.FILES).words(),
+        otherCalendars.subscriptionsProperty(),
+        () -> new SubscriptionWords(messages, ZoneId.systemDefault(), session.clock().instant()));
+  }
+
   private void showPreferences() {
     if (preferences == null) {
       preferences =
@@ -4306,10 +4495,16 @@ public final class Workbench {
               messages,
               window.commands(),
               chooser,
-              systemEvents.words(),
+              calendarSources(),
               notificationWords(),
               this::place,
-              OperatingSystem.current());
+              OperatingSystem.current(),
+              new CalendarCheckPane.Source(
+                  calendarCheck.checkProperty(),
+                  calendarCheck::start,
+                  check ->
+                      CalendarCheckWords.report(
+                          check, SystemVersions.current(), ZoneId.systemDefault())));
       // The application ends with its main window.
       window
           .stage()
@@ -4321,6 +4516,17 @@ public final class Workbench {
           });
     }
     preferences.show();
+  }
+
+  /** Opens the page Other calendars of the preferences. */
+  private void showCalendarPreferences() {
+    showPreferences();
+    preferences.show(PreferencePath.of("calendar", "system_events"));
+  }
+
+  private void checkCalendars() {
+    showPreferences();
+    preferences.checkCalendars();
   }
 
   private void checkConnection() {
@@ -4365,13 +4571,18 @@ public final class Workbench {
       case SidebarItem.Recent(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.BadFolder _ -> goFromSidebar(new Problems());
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
+      case SidebarItem.Calendar(CalendarLines.Id id) -> calendarsPanel.toggle(id);
+      case SidebarItem.CalendarAsk(CalendarLines.Group group) -> calendarsPanel.ask(group);
+      // The line has no room for all that there is to say.
+      case SidebarItem.CalendarHelp _, SidebarItem.CalendarSource _ -> calendarsPanel.open();
       // Groups open and close by themselves, and the tags have a way of their own.
       case SidebarItem.Tag _,
           SidebarItem.Section _,
           SidebarItem.Area _,
           SidebarItem.Directory _,
           SidebarItem.NoteFolder _,
-          SidebarItem.NotesOf _ -> {}
+          SidebarItem.NotesOf _,
+          SidebarItem.CalendarAccount _ -> {}
     }
   }
 
@@ -4776,6 +4987,8 @@ public final class Workbench {
       linkMap.focus();
     } else if (shown == changes.page()) {
       changes.page().focus();
+    } else if (shown == systemReminders.node()) {
+      systemReminders.page().focus();
     } else if (shown == foundPage.node()) {
       foundPage.focusField();
     } else if (shown == diagnostics.node()) {
@@ -4944,6 +5157,10 @@ public final class Workbench {
       case Links _ -> {
         showLinks();
         show(messages.text("map.title"), null, linkMap.node());
+      }
+      case Reminders _ -> {
+        systemReminders.show(state.today());
+        show(messages.text("system-reminders.title"), null, systemReminders.node());
       }
       case Changes _ when !changes.isEnabled() -> go(lastPage);
       case Changes _ -> {
@@ -5248,7 +5465,7 @@ public final class Workbench {
           day = panePlace().flatMap(pane -> pane.date(this)).orElse(null);
           notes.file().ifPresent(path -> markFile(keys, path));
         }
-        case Start _, Found _, Search _, Diagnostics _, Links _, Changes _ -> {}
+        case Start _, Found _, Search _, Diagnostics _, Links _, Reminders _, Changes _ -> {}
       }
       filter.category().map(SidebarItem.Category::new).ifPresent(keys::add);
       filter.tags().tags().stream().map(SidebarItem.Tag::new).forEach(keys::add);

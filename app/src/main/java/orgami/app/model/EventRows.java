@@ -13,7 +13,9 @@ import orgami.app.i18n.Messages;
 import orgami.app.model.ListItem.BlockTitle;
 import orgami.app.model.ListItem.EventRow;
 import orgami.app.model.ListItem.GroupTitle;
+import orgami.app.model.ListItem.ReminderRow;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.theme.Tint;
 import orgami.engine.preferences.AgendaPreferences;
 import orgami.engine.preferences.ViewPreferences;
@@ -22,10 +24,11 @@ import orgami.engine.query.Days;
 import orgami.engine.view.ViewEvaluator;
 
 /**
- * Puts the events of the calendar of the system in the blocks of a list that are the agenda of some
- * days. Grouped by day, a block has them under the title of each day that they touch, and a day
- * with events only gets a title; else they are at the top, once each. There they are lines to be
- * read: the entries stay the only rows. Immutable.
+ * Puts the events and the reminders of the system in the blocks of a list that are the agenda of
+ * some days. Grouped by day, a block has them under the title of each day that they touch, and a
+ * day with them only gets a title; else they are at the top, once each. The reminders come after
+ * the events and before the entries. There they are lines to be read: the entries stay the only
+ * rows. Immutable.
  */
 public final class EventRows {
   /** Before the title of the first block. */
@@ -43,6 +46,7 @@ public final class EventRows {
   private final LocalDate day;
   private final Messages messages;
   private final EventWords events;
+  private final ReminderRows reminderRows;
   private final DateWords dates;
 
   /**
@@ -61,6 +65,7 @@ public final class EventRows {
     this.day = day;
     this.messages = messages;
     this.events = new EventWords(messages, today);
+    this.reminderRows = new ReminderRows(messages, today);
     this.dates = new DateWords(messages, today);
   }
 
@@ -83,13 +88,19 @@ public final class EventRows {
     return block.agenda().map(span -> ViewEvaluator.days(span, day, agenda.weekStart()));
   }
 
+  /** Returns the list with the events in it; the same one if there are none. */
+  public AgendaList in(AgendaList list, List<SystemEvent> known) {
+    return in(list, known, DayReminders.Known.NONE);
+  }
+
   /**
-   * Returns the list with the events in it; the same one if there are none.
+   * Returns the list with the events and the reminders in it; the same one if there are none.
    *
    * @param list the lines of the view
+   * @param reminders those of {@link #days}
    */
-  public AgendaList in(AgendaList list, List<SystemEvent> known) {
-    if (known.isEmpty()) {
+  public AgendaList in(AgendaList list, List<SystemEvent> known, DayReminders.Known reminders) {
+    if (known.isEmpty() && reminders.isEmpty()) {
       return list;
     }
     List<SystemEvent> sorted = known.stream().sorted(ORDER).toList();
@@ -99,7 +110,7 @@ public final class EventRows {
     List<ListItem> lines = new ArrayList<>();
     for (ListItem item : list.items()) {
       if (item instanceof BlockTitle title) {
-        items.addAll(in(block, lines, sorted));
+        items.addAll(in(block, lines, sorted, reminders));
         lines.clear();
         items.add(title);
         block = title.block();
@@ -107,12 +118,13 @@ public final class EventRows {
         lines.add(item);
       }
     }
-    items.addAll(in(block, lines, sorted));
+    items.addAll(in(block, lines, sorted, reminders));
     return new AgendaList(items);
   }
 
   /** Returns the lines of a block, without its title. */
-  private List<ListItem> in(int number, List<ListItem> lines, List<SystemEvent> sorted) {
+  private List<ListItem> in(
+      int number, List<ListItem> lines, List<SystemEvent> sorted, DayReminders.Known reminders) {
     if (number == NONE || days(view.blocks().get(number)).isEmpty()) {
       return List.copyOf(lines);
     }
@@ -123,18 +135,29 @@ public final class EventRows {
             .filter(event -> days.overlaps(new Days(event.firstDay(), event.lastDay())))
             .toList();
     if (block.groupBy() == NamedGroup.DAY) {
-      return underTheirDays(number, days, lines, shown);
+      return underTheirDays(number, days, lines, shown, reminders);
     }
     boolean oneDay = days.first().equals(days.last());
-    return Stream.concat(
+    return Stream.of(
             shown.stream()
                 .map(event -> row(event, oneDay ? time(event, days.first()) : date(event))),
+            reminders.due(days.first(), days.last()).stream()
+                .map(reminder ->
+                    oneDay
+                        ? reminderRows.on(reminder, days.first())
+                        : reminderRows.dated(reminder)),
+            reminders.late(days.first(), days.last()).stream().map(reminderRows::late),
             lines.stream())
+        .<ListItem>flatMap(rows -> rows)
         .toList();
   }
 
   private List<ListItem> underTheirDays(
-      int number, Days days, List<ListItem> lines, List<SystemEvent> shown) {
+      int number,
+      Days days,
+      List<ListItem> lines,
+      List<SystemEvent> shown,
+      DayReminders.Known reminders) {
     List<ListItem> before = new ArrayList<>();
     Map<LocalDate, List<ListItem>> groups = new TreeMap<>();
     // What has no day, and the total.
@@ -156,6 +179,17 @@ public final class EventRows {
           .datesUntil(last.plusDays(1))
           .forEach(date -> group(rows, date).add(row(event, time(event, date))));
     }
+    if (!reminders.isEmpty()) {
+      days.first()
+          .datesUntil(days.last().plusDays(1))
+          .forEach(date -> {
+            List<SystemReminder> ofDay = reminders.on(date);
+            if (!ofDay.isEmpty()) {
+              List<ListItem> group = group(rows, date);
+              ofDay.forEach(reminder -> group.add(reminderRows.on(reminder, date)));
+            }
+          });
+    }
     rows.forEach((date, added) -> {
       List<ListItem> group = group(groups, date);
       GroupTitle title =
@@ -170,11 +204,16 @@ public final class EventRows {
                   Optional.of(date))
               : (GroupTitle) group.removeFirst();
       group.addAll(0, added);
-      group.addFirst(title.counting(events.count(title.rows(), added.size())));
+      group.addFirst(title.counting(count(title.rows(), added)));
     });
     return Stream.of(List.of(before), groups.values(), List.of(after))
         .flatMap(parts -> parts.stream().flatMap(List::stream))
         .toList();
+  }
+
+  private String count(int entries, List<ListItem> added) {
+    int reminders = (int) added.stream().filter(ReminderRow.class::isInstance).count();
+    return EventWords.count(entries, added.size() - reminders, reminders, messages);
   }
 
   private static List<ListItem> group(Map<LocalDate, List<ListItem>> groups, LocalDate date) {
@@ -208,7 +247,8 @@ public final class EventRows {
         event,
         time,
         events.title(event),
-        event.calendar(),
+        events.calendarsShort(event),
+        event.also().isEmpty() ? "" : events.calendars(event),
         Tint.of(event.color(), Tint.NEUTRAL),
         events.description(event));
   }

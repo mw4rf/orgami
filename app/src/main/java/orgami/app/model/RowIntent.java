@@ -3,6 +3,7 @@ package orgami.app.model;
 import java.util.List;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 
 /**
  * What the user asks for in a list. The list does nothing itself: it hands the intent to a {@link
@@ -47,6 +48,12 @@ public sealed interface RowIntent {
 
   /** Shows what there is to know of an event of the calendar of the system, which is no entry. */
   record ShowEvent(SystemEvent event) implements RowIntent {}
+
+  /** The same for a reminder of the system. */
+  record ShowReminder(SystemReminder reminder) implements RowIntent {}
+
+  /** Folds the group of reminders of the system that can be, or unfolds it. */
+  record FoldReminders(boolean open) implements RowIntent {}
 
   /** Receives the intents, on the JavaFX Application Thread. */
   @FunctionalInterface

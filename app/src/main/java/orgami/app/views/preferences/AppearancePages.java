@@ -173,7 +173,10 @@ final class AppearancePages {
         "appearance/sidebar",
         Block.of(
             "content",
-            Field.of("ui.sidebar.groups", new Field.Order("sidebar-groups", groups), groups),
+            Field.of(
+                "ui.sidebar.groups",
+                new Field.Order("sidebar-groups", groups),
+                UI.sidebar().groups().stream().map(SidebarPreferences.Group::word).toList()),
             Field.choice(
                 "ui.sidebar.notes",
                 "notes-layout",

@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.calendars.Address;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
@@ -1240,9 +1241,11 @@ final class PreferencesDecoder {
     CalendarPreferences defaults = CalendarPreferences.DEFAULTS;
     return new CalendarPreferences(
         in.flag("system_events", defaults.systemEvents()),
+        in.flag("system_reminders", defaults.systemReminders()),
         in.texts("system_calendars", defaults.systemCalendars(), TextRule.NOT_BLANK),
         in.texts("ics", defaults.ics(), TextRule.LOCAL_PATH),
         in.texts("hidden_calendars", defaults.hiddenCalendars(), TextRule.NOT_BLANK),
+        in.flag("merge_duplicates", defaults.mergeDuplicates()),
         in.flag("all_day_events", defaults.allDayEvents()),
         in.flag("events_in_lists", defaults.eventsInLists()),
         in.word("default_view", defaults.defaultView(), CalendarPreferences.View.values()),
@@ -1258,7 +1261,53 @@ final class PreferencesDecoder {
         calendarList(section(in, "list")),
         calendarYear(section(in, "year")),
         calendarEntries(section(in, "entries")),
-        calendarGestures(section(in, "gestures")));
+        calendarGestures(section(in, "gestures")),
+        calendarReminders(section(in, "reminders")),
+        subscriptions(in, defaults.subscriptions()));
+  }
+
+  private static CalendarReminders calendarReminders(TableReader in) {
+    CalendarReminders defaults = CalendarReminders.DEFAULTS;
+    return new CalendarReminders(
+        in.flag("show_done", defaults.showDone()),
+        in.whole("late_days", defaults.lateDays(), 0, CalendarReminders.MOST_LATE_DAYS));
+  }
+
+  private static List<CalendarSubscription> subscriptions(
+      TableReader in, List<CalendarSubscription> fallback) {
+    Set<Address> addresses = new HashSet<>();
+    return in.tables("subscription", fallback, item -> subscription(item, addresses));
+  }
+
+  /**
+   * No problem repeats the address, which is a secret.
+   *
+   * @param addresses those of the items read so far, completed here
+   */
+  private static CalendarSubscription subscription(TableReader in, Set<Address> addresses) {
+    boolean allowHttp = in.flag("allow_http", false);
+    String url = in.required("url", TextRule.ADDRESS);
+    if (in.isText("url")) {
+      switch (Address.read(url, allowHttp)) {
+        case Address.Reading.Accepted(Address address) -> {
+          if (!addresses.add(address)) {
+            in.error("url", Phrase.of(Kind.ADDRESS_TWICE));
+          }
+        }
+        case Address.Reading.Refused(Address.Refusal reason) ->
+            in.error("url", SubscriptionAddress.problem(reason));
+      }
+    }
+    return new CalendarSubscription(
+        url,
+        in.text("name", TextRule.NOT_BLANK),
+        in.text("color", TextRule.COLOR),
+        in.whole(
+            "refresh_minutes",
+            CalendarSubscription.REFRESH_MINUTES,
+            CalendarSubscription.LEAST_REFRESH_MINUTES,
+            CalendarSubscription.MOST_REFRESH_MINUTES),
+        allowHttp);
   }
 
   /** The name of a day of the week. */

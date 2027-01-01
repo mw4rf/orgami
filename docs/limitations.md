@@ -145,11 +145,29 @@ Three more:
   the first seconds the message may come without a fault. In a dry run, which writes nothing, both are
   off, and no message says so.
 
-- **The events of the calendar of the system** are new too. They need macOS on Apple Silicon and the
+- **The events and the reminders of the system** are new too. They need macOS on Apple Silicon and the
   packaged application: started from its source folder with `./og run`, orgami says that they cannot be
-  shown. The same note keeps a fault there from ending orgami twice: the events then stay off until
+  shown. The same note keeps a fault there from ending orgami twice: what it was reading then stays off until
   you choose **Try Again**, or until a new version. They are off in a dry run. An event that lies at
   the hour when the clocks go back is shown by the clock on the wall, and may look shorter than it is.
+
+  This part was written without being run by its authors: no test may read the calendar of whoever runs it, so the
+  tests use an invented one. It is checked by hand on a Mac, with
+  [Check the Calendars](calendars.md#if-something-is-missing). If something is missing, that report says where.
+
+- **The reminders of the system** have the day and the time that they are written with. If a reminder was set for
+  another time zone, its time is not converted. One that repeats is shown once, on the date that
+  the system gives for it, not on those after.
+
+- **Calendars by address.** orgami trusts the authorities that the Java inside it knows, not the certificates that
+  you or your company added to the keychain: a server with such a certificate is refused. A name of a server with
+  letters outside English is read by an older rule (IDNA 2003), and a few names then lead elsewhere than in a browser:
+  use the form that starts with `xn--`. orgami has no account and no password, so it cannot read a calendar for which
+  one has to sign in.
+
+- **The same item in several calendars** is found by its title and its times only. Two events that are alike in one
+  calendar are never joined. What a click shows of an item that several calendars hold says what it is, an event of
+  the system or of a file, after the first of them.
 
 - **The notifications of the system** for reminders are new and have not been tried yet. There are none on
   macOS on Intel, on a desktop without a tray, nor when orgami is started from its source folder on macOS
@@ -158,20 +176,20 @@ Three more:
   not take a notification back when you dismiss the reminder. The same note as above keeps a fault from
   ending orgami twice. They only come while orgami runs. Reminders are always in the window as well.
 
-- **Calendar files** (`calendar.ics`) are read, never fetched from an address. Daily, weekly, monthly and
+- **What a calendar file or a calendar by address says** is not all understood. Daily, weekly, monthly and
   yearly repeats are followed, with their interval, count, end, days of the week, days of the month and
   months, exceptions, extra dates and changed occurrences. An event with any other repeat (`BYSETPOS`,
   `BYWEEKNO`, `BYYEARDAY`, every hour, several rules) is shown its first time only, and counted in the
   preferences. A change of "this and all following" moves only the one it names. The time zone is taken
   by its usual name (`Europe/Paris`), else as the file defines it, which is what Outlook does. One that is
   neither known nor defined in a way orgami understands counts as that of your computer, and is counted.
-  Files larger than 20 MB are not read.
+  More than 20 MB are not read. A task of such a calendar that repeats is shown once.
 
 ## Not in this version yet
 
 - **Undo after a restart.** The backups remain.
 - **Synchronisation with an online calendar.** There is an [export](git-and-export.md#export-calendar),
-  and [calendar files](using.md#calendar-files) can be shown.
+  and [other calendars](calendars.md) can be shown. Nothing is written to them.
 - **Dragging text in the note editor.**
 - **Emptying the trash** in the window.
 - **Images** in the format `webp`, and animated ones.

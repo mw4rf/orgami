@@ -230,6 +230,13 @@ include_holidays = false            # the days of [[agenda.holiday]] too
 system_events = false
 system_calendars = []               # names of the calendars; empty = all
 ics = []                            # .ics files and folders of them, only read
+system_reminders = false            # the reminders of the system (macOS)
+hidden_calendars = []               # never these
+merge_duplicates = true             # show once what several calendars hold
+
+  [calendar.reminders]
+  show_done = false                 # also those that are done, struck, on the day they were due
+  late_days = 30                    # 0 to 3660: how long one that is not done stays on today; 0: never
 
 [safety]
 backup_keep_days = 30
@@ -252,7 +259,7 @@ notifications = true                # reminders as notifications of the system t
 global_capture_shortcut = ""        # empty = none
 
 [ui.sidebar]
-groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags"]
+groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags", "calendars"]
 notes = "tree"                      # "tree" | "flat"
 
 [ui.strip]

@@ -21,11 +21,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.platform.EventKit.Found;
+import orgami.app.platform.EventKit.FoundCalendar;
+import orgami.app.platform.EventKit.FoundReminder;
 import orgami.app.platform.EventKit.Rgb;
 import orgami.app.platform.MacCalendar.Days;
 import orgami.app.platform.SystemCalendar.State;
@@ -44,6 +47,11 @@ class MacCalendarTest {
     long status = 3;
     long afterAsking = 3;
     Optional<RuntimeException> failure = Optional.empty();
+    final List<FoundCalendar> calendars = new ArrayList<>();
+    Optional<Throwable> calendarFailure = Optional.empty();
+    List<EventKitNames> missing = List.of();
+    int questionsOfNames;
+    final Map<Integer, Long> unanswered = new HashMap<>();
     Runnable changed = () -> {};
 
     @Override
@@ -51,8 +59,21 @@ class MacCalendarTest {
       return Optional.ofNullable(info.get(key));
     }
 
+    /** It is not in the calls: {@link #questionsOfNames} counts it. */
     @Override
-    public long status() {
+    public List<EventKitNames> missing() {
+      questionsOfNames++;
+      return missing;
+    }
+
+    @Override
+    public Map<Integer, Long> unanswered() {
+      return unanswered;
+    }
+
+    @Override
+    public long status(Entity entity) {
+      assertSame(Entity.EVENTS, entity);
       calls.add("status");
       return status;
     }
@@ -64,7 +85,8 @@ class MacCalendarTest {
     }
 
     @Override
-    public void ask(Duration limit) {
+    public void ask(Entity entity, Duration limit) {
+      assertSame(Entity.EVENTS, entity);
       calls.add("ask");
       status = afterAsking;
     }
@@ -72,6 +94,19 @@ class MacCalendarTest {
     @Override
     public void renew() {
       calls.add("renew");
+    }
+
+    @Override
+    public List<FoundCalendar> calendars(Entity entity) {
+      assertSame(Entity.EVENTS, entity);
+      calls.add("calendars");
+      switch (calendarFailure.orElse(null)) {
+        case null -> {}
+        case RuntimeException e -> throw e;
+        case Error e -> throw e;
+        case Throwable e -> throw new AssertionError(e);
+      }
+      return calendars;
     }
 
     /** As the system: what touches the time, its ends included. */
@@ -85,6 +120,11 @@ class MacCalendarTest {
           .filter(event ->
               event.end() >= start.getEpochSecond() && event.start() <= end.getEpochSecond())
           .forEach(consumer);
+    }
+
+    @Override
+    public void readReminders(Duration limit, Consumer<FoundReminder> consumer) {
+      throw new AssertionError("the reminders are of another permission");
     }
 
     @Override
@@ -149,6 +189,35 @@ class MacCalendarTest {
   })
   void eachStatusOfTheSystemIsAState(long status, State state) {
     assertEquals(state, MacCalendar.state(status));
+  }
+
+  @Test
+  void withANameMissingNothingMoreIsCalled() {
+    kit.missing = List.of(EventKitNames.STORE_EVENTS, EventKitNames.STORE_CALENDARS);
+    assertEquals(OptionalInt.empty(), calendar.missingName());
+    assertEquals(State.NOT_AVAILABLE, calendar.open(true));
+    assertEquals(OptionalInt.of(105), calendar.missingName());
+    assertEquals(State.NOT_AVAILABLE, calendar.open(false));
+    assertEquals(List.of(), calendar.calendars());
+    calendar.close();
+    assertEquals(State.NOT_AVAILABLE, calendar.open(true));
+
+    assertEquals(List.of(), kit.calls);
+    assertEquals(1, kit.questionsOfNames);
+  }
+
+  @Test
+  void theNamesAreAskedForOnceAndOnlyByAnApplicationThatMayAsk() {
+    kit.info.remove(MacCalendar.USAGE);
+    calendar.open(true);
+    assertEquals(0, kit.questionsOfNames);
+
+    kit.info.put(MacCalendar.USAGE, "why");
+    calendar.open(false);
+    calendar.close();
+    calendar.open(false);
+    assertEquals(1, kit.questionsOfNames);
+    assertEquals(OptionalInt.empty(), calendar.missingName());
   }
 
   // --- Access ----------------------------------------------------------------
@@ -275,6 +344,62 @@ class MacCalendarTest {
     assertFalse((found + trace.toString()).contains("Zqx"));
   }
 
+  @Test
+  void theCalendarsAreThoseOfTheSystem() {
+    kit.calendars.add(
+        new FoundCalendar("Home", Optional.of(new Rgb(0, 0, 1)), Optional.of("Cloud")));
+    kit.calendars.add(new FoundCalendar("", Optional.empty(), Optional.empty()));
+    assertEquals(List.of(), calendar.calendars());
+    assertEquals(List.of(), kit.calls);
+
+    calendar.open(false);
+    assertEquals(
+        List.of(
+            new CalendarInfo(
+                "Home",
+                Optional.of("Cloud"),
+                Optional.of("#0000ff"),
+                CalendarInfo.Kind.EVENTS,
+                CalendarInfo.Origin.SYSTEM),
+            new CalendarInfo(
+                "",
+                Optional.empty(),
+                Optional.empty(),
+                CalendarInfo.Kind.EVENTS,
+                CalendarInfo.Origin.SYSTEM)),
+        calendar.calendars());
+    calendar.close();
+    assertEquals(List.of(), calendar.calendars());
+    assertEquals(0, calendar.failedCalendarReadings());
+  }
+
+  @Test
+  void calendarsThatCannotBeReadLeaveTheEvents() throws IOException {
+    kit.events.add(timed("Walk", seconds(DAY.atTime(9, 0)), seconds(DAY.atTime(10, 0))));
+    calendar.open(false);
+    for (Throwable failure :
+        List.of(new IllegalStateException("native call"), new LinkageError())) {
+      kit.calendarFailure = Optional.of(failure);
+      assertEquals(List.of(), calendar.calendars());
+      assertEquals(1, calendar.events(DAY, DAY).size());
+      assertEquals(State.ALLOWED, calendar.open(false));
+    }
+    // None because of a failure is not none.
+    assertEquals(2, calendar.failedCalendarReadings());
+    kit.calendarFailure = Optional.empty();
+    assertEquals(List.of(), calendar.calendars());
+    assertEquals(2, calendar.failedCalendarReadings());
+    assertEquals(0, SystemCalendar.NONE.failedCalendarReadings());
+  }
+
+  @Test
+  void whatWasNotAnsweredIsToldByItsNumber() {
+    kit.unanswered.put(EventKitNames.EVENT_NOTES.number(), 3L);
+    assertEquals(Map.of(206, 3L), calendar.unansweredNames());
+    assertEquals(Map.of(), SystemCalendar.NONE.unansweredNames());
+    assertEquals(OptionalInt.empty(), SystemCalendar.NONE.missingName());
+  }
+
   // --- Times -----------------------------------------------------------------
 
   /** The clock goes from 2:00 to 3:00 on 31 March 2024, and from 3:00 to 2:00 on 27 October. */
@@ -330,6 +455,29 @@ class MacCalendarTest {
             Optional.of("#1badf8"),
             Optional.of("Park")),
         event);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"true", "false"})
+  void theAccountTheNotesAndTheAddressGoWithAnEvent(boolean allDay) {
+    SystemEvent event =
+        MacCalendar.event(
+            new Found(
+                "Walk",
+                0,
+                60,
+                allDay,
+                "Home",
+                Optional.empty(),
+                Optional.empty(),
+                Optional.of("Cloud"),
+                Optional.of("Bring bread\nand water"),
+                Optional.of("https://example.org/walk")),
+            ZoneOffset.UTC);
+    assertEquals(Optional.of("Cloud"), event.account());
+    assertEquals(Optional.of("Bring bread\nand water"), event.notes());
+    assertEquals(Optional.of("https://example.org/walk"), event.address());
+    assertEquals(allDay, event.allDay());
   }
 
   @ParameterizedTest

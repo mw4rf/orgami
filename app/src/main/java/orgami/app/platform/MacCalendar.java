@@ -8,9 +8,15 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 import java.util.stream.DoubleStream;
+import orgami.app.platform.CalendarInfo.Kind;
+import orgami.app.platform.CalendarInfo.Origin;
+import orgami.app.platform.EventKit.Entity;
 import orgami.app.platform.EventKit.Found;
 import orgami.app.platform.EventKit.Rgb;
 
@@ -41,6 +47,12 @@ final class MacCalendar implements SystemCalendar {
 
   private boolean allowed;
 
+  /** The code of the name that the system does not know; null until the system was asked. */
+  private volatile OptionalInt missing;
+
+  /** How often the calendars could not be read. */
+  private final AtomicLong failedCalendars = new AtomicLong();
+
   MacCalendar(EventKit kit, Supplier<ZoneId> zone) {
     this.kit = kit;
     this.zone = zone;
@@ -51,7 +63,13 @@ final class MacCalendar implements SystemCalendar {
     if (!mayAskTheSystem(kit.info(FULL_ACCESS_USAGE), kit.info(USAGE))) {
       return State.NOT_AVAILABLE;
     }
-    State state = state(kit.status());
+    if (missing == null) {
+      missing = EventKitNames.code(kit.missing());
+    }
+    if (missing.isPresent()) {
+      return State.NOT_AVAILABLE;
+    }
+    State state = state(kit.status(Entity.EVENTS));
     if (state == State.NOT_ASKED && !mayAsk) {
       return state;
     }
@@ -59,8 +77,8 @@ final class MacCalendar implements SystemCalendar {
     watch();
     if (state == State.NOT_ASKED) {
       known = true;
-      kit.ask(LONGEST_QUESTION);
-      state = state(kit.status());
+      kit.ask(Entity.EVENTS, LONGEST_QUESTION);
+      state = state(kit.status(Entity.EVENTS));
     }
     if (known && !allowed && state == State.ALLOWED) {
       kit.renew();
@@ -109,6 +127,44 @@ final class MacCalendar implements SystemCalendar {
       throw new IOException("the calendar of the system was not read", e);
     }
     return events;
+  }
+
+  @Override
+  public List<CalendarInfo> calendars() {
+    if (!allowed) {
+      return List.of();
+    }
+    try {
+      return kit.calendars(Entity.EVENTS).stream()
+          .map(calendar ->
+              new CalendarInfo(
+                  calendar.name(),
+                  calendar.account(),
+                  calendar.color().flatMap(MacCalendar::color),
+                  Kind.EVENTS,
+                  Origin.SYSTEM))
+          .toList();
+    } catch (RuntimeException | Error e) {
+      // The events are there without them.
+      failedCalendars.incrementAndGet();
+      return List.of();
+    }
+  }
+
+  @Override
+  public OptionalInt missingName() {
+    OptionalInt known = missing;
+    return known == null ? OptionalInt.empty() : known;
+  }
+
+  @Override
+  public Map<Integer, Long> unansweredNames() {
+    return kit.unanswered();
+  }
+
+  @Override
+  public long failedCalendarReadings() {
+    return failedCalendars.get();
   }
 
   @Override
@@ -176,6 +232,13 @@ final class MacCalendar implements SystemCalendar {
   }
 
   static SystemEvent event(Found found, ZoneId zone) {
+    return withoutTheRest(found, zone)
+        .withAccount(found.account())
+        .withNotes(found.notes())
+        .withAddress(found.address());
+  }
+
+  private static SystemEvent withoutTheRest(Found found, ZoneId zone) {
     LocalDateTime start = time(found.start(), zone);
     LocalDateTime end = time(Math.max(found.start(), found.end()), zone);
     Optional<String> color = found.color().flatMap(MacCalendar::color);

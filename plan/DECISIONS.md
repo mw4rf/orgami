@@ -1394,6 +1394,46 @@ before the owner does; but `SAFETY.md` §10 says that no agent runs native code,
 rule is the owner's. Until the owner says yes, no agent runs it, and nothing waits for
 the answer: the check of point 6 does the same work inside the application.
 
+## DEC-053 — An item that several calendars hold is shown once
+
+Status: Accepted (owner, 2027-01-01). Details provisional (lead), marked below.
+
+The owner asked, during M16, for a preference that is on by default: when two calendars
+or more hold the same item (the same text, on the same day, at the same time), it is
+shown once, and orgami says in which calendars it is found. It is built in M16
+(`M16.md`, T17 and T18).
+
+1. **The key** is `calendar.merge_duplicates`, `true` by default (`CONFIG.md` §19), with
+   its switch on the page Other calendars. Off, every item is shown as its calendar
+   holds it.
+2. **What the same item is** (provisional). Two events: the same title, the same start,
+   the same end, and both or neither last whole days. Two reminders: the same title, the
+   same day and the same time due (or both without), and both or neither done. Titles
+   are compared without the blanks around them, a run of blanks counting as one, and
+   without regard to case. The end counts because two events that end at different times
+   are drawn differently: one of the two drawings would be lost. An event is never the
+   same item as a reminder, and nothing of another calendar is ever the same item as an
+   entry of the user's files.
+3. **Across calendars only.** Two items of one calendar are never merged, however alike:
+   they may be two things (two hearings at one hour). Of the items that are alike, the
+   first of each calendar are one item, the second of each are another, and so on. A
+   calendar is told by its source, its account and its name: a subscription and a
+   calendar of the system that have one name are two calendars.
+4. **After the choice of calendars.** A calendar that is hidden, or not among the only
+   ones shown, does not count and is not named.
+5. **What is shown** (provisional). The item of the first calendar, in the order of the
+   sources (the system, the files, the subscriptions) and in each the order that the
+   source gives, in the colour of that calendar. Its place, its notes and its address
+   are each those of the first of the merged items that has one. Where an item names
+   its calendar it names all of them: each with its colour in the popover; the first
+   and "+N" in a row; all in what a screen reader hears. It counts once in the counts of
+   a day.
+6. **Check the Calendars** says how many items were merged, as a number.
+
+Not built, and why: merging an event with an entry of the user's files (an entry is the
+user's own text, and hiding either would hide something that can be acted on); merging
+titles that are only alike (a guess that could hide an event).
+
 ## DEC-054 — The settings file: every setting in one TOML file: milestone M17
 
 Status: Accepted (owner, 2027-01-01). Details provisional (lead), marked below.

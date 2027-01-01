@@ -56,6 +56,12 @@ class NativeTrialsTest {
     assertEquals(Verdict.ENDED_THE_APPLICATION, begin());
     assertEquals(
         Verdict.TRY, begin(trials("1.0.0"), NativePart.CAPTURE_SHORTCUT, false), "another part");
+    assertEquals(Verdict.TRY, begin(trials("1.0.0"), NativePart.SYSTEM_REMINDERS, false));
+    assertEquals(
+        Verdict.TRY,
+        begin(trials("1.0.0"), NativePart.SYSTEM_CALENDAR, false),
+        "the events are another part than the reminders");
+    assertTrue(Files.exists(directory.resolve("trial-system-reminders.toml")));
     assertEquals(Verdict.TRY, begin(trials("1.0.1"), PART, false));
     // Once: it is the record of the new version now.
     assertEquals(Verdict.ENDED_THE_APPLICATION, begin(trials("1.0.1"), PART, false));

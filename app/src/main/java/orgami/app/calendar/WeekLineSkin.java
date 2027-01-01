@@ -654,12 +654,39 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   }
 
   /** Where some entries are hidden, their "+N" takes a row of the line, and fewer are shown. */
-  private DayArrangement arranged(GridDay day, int minimum, int laneLines) {
+  private DayArrangement arranged(GridDay shown, int minimum, int laneLines) {
     double room = geometry.height(0) - 2 * GAP;
+    GridDay day = withRoomForTitles(shown);
     DayArrangement all = arranged(day, minimum, laneLines, room);
     return all.timed().overflows().isEmpty()
         ? all
         : arranged(day, minimum, laneLines, room - markHeight());
+  }
+
+  /**
+   * Gives the reminders of the system, which take no time, a width along the hours for the circle
+   * and some words, as far as the hours go.
+   */
+  private GridDay withRoomForTitles(GridDay day) {
+    if (day.timed().stream().allMatch(item -> item.key().reminder().isEmpty())) {
+      return day;
+    }
+    int wanted = (int) Math.ceil(9 * em / hourWidth * 60);
+    LocalDateTime last = day.date().atStartOfDay().plusMinutes(geometry.hours().to());
+    return new GridDay(
+        day.date(),
+        day.timed().stream()
+            .map(item -> {
+              if (item.key().reminder().isEmpty() || !item.start().isBefore(last)) {
+                return item;
+              }
+              LocalDateTime end = item.start().plusMinutes(wanted);
+              return TimedOccurrence.between(
+                  item.key(), item.start(), end.isAfter(last) ? last : end);
+            })
+            .toList(),
+        day.allDay(),
+        day.deadlines());
   }
 
   private DayArrangement arranged(GridDay day, int minimum, int laneLines, double room) {
@@ -866,8 +893,11 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         if (end <= from || start >= to) {
           continue;
         }
-        Span row = row(room, placed.column(), placed.span(), placed.columns());
         DayPart<GridItem> part = placed.part();
+        Span row = row(room, placed.column(), placed.span(), placed.columns());
+        if (part.key().reminder().isPresent()) {
+          row = oneLine(row);
+        }
         chips.want(
             new Spot(i, part.key()),
             Look.of(part, geometry.hours()),
@@ -895,6 +925,12 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
   /** The height of a line that is for its bars. */
   private double barRoom(int day) {
     return geometry.height(day) - 1 - 2 * GAP;
+  }
+
+  /** A reminder of the system is one line high, in the middle of the room that it has. */
+  private Span oneLine(Span row) {
+    double high = Math.min(row.length(), laneHeight - 1);
+    return new Span(row.from() + Math.round((row.length() - high) / 2), high);
   }
 
   /** A bar that is alone is not as high as its line, however high that is. */
@@ -1593,6 +1629,10 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
     MoreMark mark = ancestor(event, MoreMark.class);
     if (chip != null) {
       getSkinnable().moveTo(GridCursor.on(day, chip.item()));
+      if (isFlag(chip)) {
+        blank = new Blank(day, event.getX(), event.getY(), minuteAt(event.getX()));
+        return;
+      }
       press =
           new Press(
               chip.item(),
@@ -1611,6 +1651,16 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         blank = new Blank(day, event.getX(), event.getY(), minuteAt(event.getX()));
       }
     }
+  }
+
+  /**
+   * Whether a chip is a reminder of the system in the hours, which takes no time: a range can be
+   * drawn from there as from the empty place under it.
+   */
+  private boolean isFlag(EntryChip chip) {
+    return chip.where() == Place.HOURS
+        && chip.item().reminder().isPresent()
+        && getSkinnable().onCreate().isPresent();
   }
 
   /** The names of the hours and the scroll bars belong to no day. */
@@ -1735,6 +1785,9 @@ final class WeekLineSkin extends SkinBase<WeekLineView> {
         && drawn == null
         && Math.hypot(pointerX - blank.x(), pointerY - blank.y()) >= DRAG_START) {
       drawn = Slot.drawn(blank.day(), blank.minute(), blank.minute(), step(), span());
+      if (cursor().item().isPresent()) {
+        getSkinnable().moveTo(GridCursor.on(blank.day()));
+      }
       changed(Change.GESTURE);
     }
     followPointer();

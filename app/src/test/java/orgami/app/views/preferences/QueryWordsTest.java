@@ -146,6 +146,11 @@ class QueryWordsTest {
           encodage = report.csv_byte_order_mark
           icloud = calendar.system_events
           google agenda = calendar.system_events
+          doublons = agenda.skip_scheduled_if_deadline_is_shown, calendar.merge_duplicates
+          dédupliquer = calendar.merge_duplicates
+          abonnement = calendar.subscription[].url
+          calendrier distant = calendar.subscription[].url
+          application rappels = calendar.system_reminders
           double-clic = calendar.gestures.double_click_creates
           heure actuelle = calendar.hours.show_now
           numéro de semaine = calendar.month.week_numbers
@@ -272,6 +277,11 @@ class QueryWordsTest {
           ics = calendar.ics, ical.enabled
           icalendar = calendar.ics
           google calendar = calendar.system_events
+          duplicates = agenda.skip_scheduled_if_deadline_is_shown, calendar.merge_duplicates
+          deduplicate = calendar.merge_duplicates
+          webcal = calendar.subscription[].url
+          remote calendar = calendar.subscription[].url
+          apple reminders = calendar.system_reminders
           icloud = calendar.system_events
           holidays = ical.include_holidays, agenda.holiday[].name, agenda.holiday[].date
           clock = dates.clock

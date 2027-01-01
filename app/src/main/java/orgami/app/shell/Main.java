@@ -2,6 +2,7 @@ package orgami.app.shell;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -17,6 +18,7 @@ import orgami.app.command.Commands;
 import orgami.app.i18n.Messages;
 import orgami.app.links.AttachedFile;
 import orgami.app.model.KeptPlaces;
+import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.DataDirectory;
 import orgami.app.platform.FileOpener;
 import orgami.app.platform.FileRevealer;
@@ -29,6 +31,7 @@ import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
+import orgami.app.platform.SystemReminders;
 import orgami.app.platform.SystemVersions;
 import orgami.app.platform.SystemWakeUps;
 import orgami.app.session.Environment;
@@ -277,6 +280,12 @@ public final class Main {
                   messages,
                   FolderChooser.SYSTEM,
                   trials.isPresent() ? SystemCalendar.current() : SystemCalendar.NONE,
+                  trials.isPresent() ? SystemReminders.current() : SystemReminders.NONE,
+                  // The checks and the training reach no network.
+                  trials.isPresent()
+                      ? AddressCalendar.of(opened.session().dataDirectory(), ZoneId::systemDefault)
+                      : AddressCalendar.withoutNetwork(
+                          opened.session().dataDirectory(), ZoneId::systemDefault),
                   trials));
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);

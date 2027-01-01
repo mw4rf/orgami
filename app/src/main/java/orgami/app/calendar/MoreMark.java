@@ -62,7 +62,7 @@ final class MoreMark extends Region {
       label.setText(text);
       requestLayout();
     }
-    boolean onlyEntries = hidden.stream().allMatch(item -> item.event().isEmpty());
+    boolean onlyEntries = hidden.stream().noneMatch(GridItem::isForeign);
     setAccessibleText(
         onlyEntries
             ? messages.count("calendar.more.name", hidden.size())

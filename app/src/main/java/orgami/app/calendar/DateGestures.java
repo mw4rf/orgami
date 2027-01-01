@@ -175,14 +175,20 @@ final class DateGestures {
     return changes.isPresent();
   }
 
-  private String ofEvent(SystemEvent event) {
-    return messages.text(event.holiday() ? "calendar.move.holiday" : "calendar.move.event");
+  /** Says why what is of another calendar stays where it is. */
+  private String ofOthers(GridItem item) {
+    return messages.text(
+        item.reminder().isPresent()
+            ? "calendar.move.reminder"
+            : item.event().filter(SystemEvent::holiday).isPresent()
+                ? "calendar.move.holiday"
+                : "calendar.move.event");
   }
 
   /** Returns why an item stays where it is, in words for the user; nothing if it can be moved. */
   Optional<String> obstacle(GridItem item) {
-    if (item.event().isPresent()) {
-      return Optional.of(ofEvent(item.event().get()));
+    if (item.isForeign()) {
+      return Optional.of(ofOthers(item));
     }
     return changes.flatMap(outside -> obstacle(new MovableDate(item), item, outside));
   }
@@ -263,8 +269,8 @@ final class DateGestures {
     if (!isEnabled() || model.days().stream().noneMatch(shown -> shown.contains(item))) {
       return false;
     }
-    if (item.event().isPresent()) {
-      refuse(ofEvent(item.event().get()));
+    if (item.isForeign()) {
+      refuse(ofOthers(item));
       return false;
     }
     MovableDate date = new MovableDate(item);

@@ -7,6 +7,7 @@ import java.util.OptionalInt;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.theme.Tint;
 import orgami.engine.index.EntryInfo;
 
@@ -224,14 +225,73 @@ public sealed interface ListItem {
    * command applies to it.
    *
    * @param time what it has of the day
+   * @param calendar the first of those that have it, and how many more there are
+   * @param calendars the names of all of them; empty if there is one
    * @param description the whole of it, for a screen reader
    */
   record EventRow(
-      SystemEvent event, String time, String title, String calendar, Tint tint, String description)
+      SystemEvent event,
+      String time,
+      String title,
+      CalendarsShort calendar,
+      String calendars,
+      Tint tint,
+      String description)
       implements ListItem {
     @Override
     public String toString() {
       return "EventRow[" + event + "]";
+    }
+  }
+
+  /**
+   * A reminder of the system (DEC-052). It is read as an {@link EventRow} is: it cannot be selected
+   * nor ticked, and no command applies to it. {@link ReminderRows} makes it.
+   *
+   * @param time what it has of the day, or its date; may be empty
+   * @param lateness since when it is late, where that is why it is there; else empty
+   * @param calendar the first of the lists that have it, and how many more there are
+   * @param calendars the names of all of them; empty if there is one
+   * @param description the whole of it, for a screen reader
+   */
+  record ReminderRow(
+      SystemReminder reminder,
+      String time,
+      String title,
+      String lateness,
+      CalendarsShort calendar,
+      String calendars,
+      Tint tint,
+      String description)
+      implements ListItem {
+    @Override
+    public String toString() {
+      return "ReminderRow[" + reminder + "]";
+    }
+  }
+
+  /**
+   * The start of a group of {@link ReminderRow}s: a list, or those that are done. {@link
+   * ReminderGroups} makes it.
+   *
+   * @param tint that of the list; nothing for a group of several
+   * @param count how many reminders the group has
+   * @param description the whole of it, for a screen reader
+   */
+  record ReminderTitle(
+      Optional<Tint> tint, String name, String count, Fold fold, String description)
+      implements ListItem {
+    /** Whether the reminders of the group are in the list. */
+    public enum Fold {
+      /** They always are. */
+      NONE,
+      OPEN,
+      CLOSED
+    }
+
+    @Override
+    public String toString() {
+      return "ReminderTitle[" + fold + "]";
     }
   }
 

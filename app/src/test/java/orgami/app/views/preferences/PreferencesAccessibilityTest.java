@@ -58,7 +58,7 @@ class PreferencesAccessibilityTest {
                   messages,
                   new Commands(messages, Map.of()),
                   (_, _, _, _) -> {},
-                  new ReadOnlyStringWrapper("The state"),
+                  CalendarSourcesOf.files(new ReadOnlyStringWrapper("The state")),
                   new ReadOnlyStringWrapper("Another state"),
                   () -> Place.TRAY,
                   OperatingSystem.WINDOWS));

@@ -84,6 +84,8 @@ public record Phrase(Kind kind, List<Object> arguments) {
 
     // What was found.
     FOUND_TEXT("the text {0}"),
+    /** An address may be a secret, so it is not quoted. */
+    FOUND_ADDRESS("an address"),
 
     // What was expected, and what else was found.
     TABLE("a table"),
@@ -116,6 +118,11 @@ public record Phrase(Kind kind, List<Object> arguments) {
     ARCHIVE_LOCATION("a file and a heading separated by ::"),
     EXPORT_FILE("a file that is not an Org file"),
     LOCAL_PATH("a file or a folder of this computer, not an address"),
+    WHOLE_ADDRESS("a whole address, which starts with https:// or webcal://"),
+    ADDRESS_SCHEME(
+        "an address that starts with https://, webcal:// or webcals://, or with http:// if"
+            + " allow_http is true"),
+    COLOR("a colour such as #3366cc"),
     LEAD_TIME("a duration such as 30min, 2h, 1d or 1w"),
     QUERY("a query as in the search field, such as todo:active"),
     TIME_OF_DAY("a time such as 09:00"),
@@ -148,6 +155,10 @@ public record Phrase(Kind kind, List<Object> arguments) {
     PART_TWICE("the part {0} is named twice"),
     PART_NAME_TAKEN("{0} is the name of a part of orgami"),
     PART_NAME_TWICE("two parts have the name {0}"),
+    ADDRESS_WITH_USER("the address has a user name or a password, which orgami does not use"),
+    ADDRESS_WITH_FRAGMENT("the address has a # and a part after it, which are to be left out"),
+    ADDRESS_NOT_ENCRYPTED("an http address is read only if allow_http is true"),
+    ADDRESS_TWICE("another calendar has the same address"),
     NOTE_KIND_TWICE("the kind of notes {0} is declared twice"),
     NO_PLACE_FOR_FILE_ID(
         "with notes.file_id = true, the template needs a line above its first heading"),

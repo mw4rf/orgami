@@ -556,7 +556,7 @@ disabled with a hint and a value in the file gives a note.
 
 ```toml
 [ui.sidebar]
-groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags"]
+groups = ["views", "pinned", "recent", "files", "notes", "categories", "tags", "calendars"]
 notes = "tree"                      # "tree" | "flat"
 ```
 
@@ -1455,12 +1455,12 @@ form = "bar"              # "bar" | "button": how they are in the window
   always in the window: its field is disabled there with the reason.
 - `form` has no effect on macOS while `in_window` is false; its explanation says so.
 
-## 19. Keys added by M16 (DEC-052)
+## 19. Keys added by M16 (DEC-052, DEC-053)
 
 Other calendars (`UI.md` §16, `M16.md`). Each key has its field on the page Other
 calendars of the category Calendar of the Preferences window. None stands for an Org
-variable. All are off or empty by default, and with all of them so the window is as it
-was before M16.
+variable. All are off or empty by default but `merge_duplicates`, which changes nothing
+while no source is on; with the defaults the window is as it was before M16.
 
 ```toml
 [calendar]
@@ -1469,6 +1469,7 @@ system_reminders = false            # the reminders of the system (macOS)
 ics = []                            # as before, but read whatever system_events says
 system_calendars = []               # as before: only these; an item is a name or "account/name"
 hidden_calendars = []               # as before: never these; the panel Calendars writes it
+merge_duplicates = true             # an item that several calendars hold is shown once (DEC-053)
 
   [calendar.reminders]
   show_done = false                 # also those that are done, struck, on the day they were due
@@ -1482,7 +1483,7 @@ hidden_calendars = []               # as before: never these; the panel Calendar
   allow_http = false                # an http address is read only with true
 
 [ui.journal]
-parts = [..., "reminders"]          # a part more (§16): the reminders of the system of the day
+parts = [..., "system_reminders"]   # a part more (§16): the reminders of the system of the day
 
 [ui.sidebar]
 groups = [..., "calendars"]         # a group more, at the end by default; shown while a source is on
@@ -1497,6 +1498,10 @@ groups = [..., "calendars"]         # a group more, at the end by default; shown
 - The reminders of the system are also the `VTODO` of the files of `ics` and of the
   subscriptions, on every system, whatever `system_reminders` says.
 - `late_days`: on today only, as Org lists what is late on today.
+- `merge_duplicates`: the events of the same title, start and end, and the reminders of
+  the same title, day and time due, that several of the calendars shown hold are one item,
+  which names all its calendars (DEC-053; `UI.md` §16). Two items of one calendar stay
+  two. Nothing is merged with an entry.
 - `url`: told at its line and column when it is not a whole address, has another scheme,
   is `http` without `allow_http = true`, carries a user name or a password, or is there
   twice. A problem names the row and never repeats the address. The address is in this
@@ -1508,7 +1513,8 @@ groups = [..., "calendars"]         # a group more, at the end by default; shown
 - `system_calendars` and `hidden_calendars` apply to every source and to events and
   reminders alike; hidden wins. An item with a `/` stands for the calendar of that name
   in the account before the `/`; files and subscriptions have no account.
-- `parts`: without `"reminders"` in the list, the part stands after To do; it is shown
+- `parts`: the word is `system_reminders`, not `reminders`, which a part of the user's own
+  may already have as its name (M16-T01 found it). Without `"system_reminders"` in the list, the part stands after To do; it is shown
   while `calendar.events_in_lists` is true and a source gives reminders.
 - State, not preferences: View > Show Other Calendars (the key that Show System Events
   had).

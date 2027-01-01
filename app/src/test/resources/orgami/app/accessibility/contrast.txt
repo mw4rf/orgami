@@ -10,6 +10,8 @@ frame .button in .note-header | dark 1.79:1
 frame .button in .note-header | light 1.44:1
 frame .button in .preference-folders | dark 1.96:1
 frame .button in .preference-folders | light 1.55:1
+frame .button in .preference-subscriptions | dark 1.96:1
+frame .button in .preference-subscriptions | light 1.55:1
 frame .button in .search-bar | dark 1.96:1
 frame .button in .search-bar | light 1.55:1
 frame .button in .sheet-actions | dark 1.96:1
