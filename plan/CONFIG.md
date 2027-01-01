@@ -1454,3 +1454,61 @@ form = "bar"              # "bar" | "button": how they are in the window
 - Both apply at once. `in_window` has no effect on Windows and Linux, where the menus are
   always in the window: its field is disabled there with the reason.
 - `form` has no effect on macOS while `in_window` is false; its explanation says so.
+
+## 19. Keys added by M16 (DEC-052)
+
+Other calendars (`UI.md` §16, `M16.md`). Each key has its field on the page Other
+calendars of the category Calendar of the Preferences window. None stands for an Org
+variable. All are off or empty by default, and with all of them so the window is as it
+was before M16.
+
+```toml
+[calendar]
+system_events = false               # as before: the events of the calendar of the system
+system_reminders = false            # the reminders of the system (macOS)
+ics = []                            # as before, but read whatever system_events says
+system_calendars = []               # as before: only these; an item is a name or "account/name"
+hidden_calendars = []               # as before: never these; the panel Calendars writes it
+
+  [calendar.reminders]
+  show_done = false                 # also those that are done, struck, on the day they were due
+  late_days = 30                    # 0 to 3660: how long one that is not done stays on today; 0: never
+
+  [[calendar.subscription]]         # none built in (DEC-026)
+  url = "https://example.org/team.ics"   # https; webcal and webcals are read as https
+  name = "Team"                     # optional: else the name the calendar gives itself, else the host
+  color = "#3366cc"                 # optional: else the calendar's own, else one by its order
+  refresh_minutes = 60              # 5 to 10080: how often it is fetched again
+  allow_http = false                # an http address is read only with true
+
+[ui.journal]
+parts = [..., "reminders"]          # a part more (§16): the reminders of the system of the day
+
+[ui.sidebar]
+groups = [..., "calendars"]         # a group more, at the end by default; shown while a source is on
+```
+
+- Each source is on its own: `system_events`, `system_reminders`, `ics` and the
+  subscriptions do not need one another (DEC-052 changes §11 here).
+- `system_events` and `system_reminders`: the system asks for the permission when the key
+  is turned on in the window, or when the user asks, never at a start. They are two
+  permissions and two questions. In a dry run neither is read. On a system without such a
+  calendar the field is disabled and says what to use instead.
+- The reminders of the system are also the `VTODO` of the files of `ics` and of the
+  subscriptions, on every system, whatever `system_reminders` says.
+- `late_days`: on today only, as Org lists what is late on today.
+- `url`: told at its line and column when it is not a whole address, has another scheme,
+  is `http` without `allow_http = true`, carries a user name or a password, or is there
+  twice. A problem names the row and never repeats the address. The address is in this
+  file and nowhere else (`SAFETY.md` §10): whoever shares the file shares the address.
+- `name` and `color` of a subscription come before those that its file gives. `color` is
+  `#rrggbb`.
+- `refresh_minutes`: also fetched at the command Refresh Calendars and when the machine
+  wakes up; after a failure sooner, then at this rhythm (`M16.md`, T04).
+- `system_calendars` and `hidden_calendars` apply to every source and to events and
+  reminders alike; hidden wins. An item with a `/` stands for the calendar of that name
+  in the account before the `/`; files and subscriptions have no account.
+- `parts`: without `"reminders"` in the list, the part stands after To do; it is shown
+  while `calendar.events_in_lists` is true and a source gives reminders.
+- State, not preferences: View > Show Other Calendars (the key that Show System Events
+  had).

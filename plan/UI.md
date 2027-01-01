@@ -1681,3 +1681,101 @@ As built (M15-T13 to T22):
 States to design explicitly: a note without versions; a folder without a repository; a
 version that cannot be read as text; the list of versions still loading; no network; an
 old git; a restore refused; the past shown while the file changes on disk.
+
+## 16. Other calendars (DEC-052, M16)
+
+What §5 says of the events of the system calendar and of calendar files holds; this
+section adds the reminders of the system, the calendars by address, and the places where
+the calendars themselves are seen. Everything here is only read and is never an entry.
+
+Words: "events of the system" and "reminders of the system" (« événements du système »,
+« rappels du système »), whatever their source, so that nobody takes them for the entries
+or for orgami's own reminders (§13). "Other calendars" for all the sources together.
+
+### A reminder of the system, where a day is shown
+
+- Its sign is a hollow circle in the colour of its list: not a box, since it cannot be
+  ticked here. Done (only with `calendar.reminders.show_done`): the circle filled, the
+  title struck.
+- Lists (every block with `agenda`): under the events of its day and above the entries:
+  circle, time if it has one, title, the name of its list, muted. On today, after those of
+  the day, the late ones with their lateness in the words of an entry.
+- Journal: the part **Reminders of the system** (`"reminders"` in `ui.journal.parts`;
+  after To do otherwise): the same lines. One with a time is also in the column of the
+  hours at its time.
+- Hours (day, days, week): with a time, a flag one line high at its time, with the circle,
+  beside what overlaps it; without a time, in the strip above, after the events of whole
+  days. Week by lines and continuous list: as the lists. Month: a line with the circle
+  after the events, counted in "+N". Year: not counted.
+- Never selected for a command, dragged, resized or opened in the editor. A click or
+  Enter opens the popover. A screen reader hears "reminder of the system, list <name>,
+  not in your files". The title of a day counts entries, events and reminders apart.
+
+### The popover
+
+Read only, as today. An event: title, times, place, calendar and account, then its notes
+(twelve lines, then "…") and its address as a link (http and https only; anything else is
+plain text). A reminder: title, when it is due, list and account, priority in a word,
+notes, address, and "Done on …" if it is.
+
+### The page System Reminders
+
+Every reminder of the system that is not done. Groups by list, with the colour and the
+name of the list (and its account when two lists have one name); in a group the dated
+ones in order, the late ones marked, then those without a date. Folded at the end, with
+`show_done`: those done in the last seven days. Command Show System Reminders (View, the
+palette, the panel Calendars). Empty states: no source of reminders is on, with the
+button to the preferences; none to show; not allowed, with Ask for Access.
+
+### The panel Calendars
+
+```
+Calendars
+  System                          (the name of each account as a smaller title)
+    [x] (colour) Home
+    [x] (colour) Work
+    [ ] (colour) Birthdays
+  Reminders of the system
+    [x] (colour) Errands
+  By address
+    [x] (colour) Team                       not reached since Tue 09:12
+  Files
+    [x] (colour) holidays
+  Refresh      System Reminders      Other Calendars…
+```
+
+- One line for each calendar and each list: the box in its colour, its name, and at the
+  right a muted word when it is not read. A click or Space shows or hides it at once and
+  is written to `calendar.hidden_calendars` (`CONFIG.md` §19).
+- It is the group Calendars of the sidebar (last by default), and the popover of the
+  button Calendars in the header of the calendar and of the Agenda, and the command
+  Calendars…. While no source is on, the group is not shown, and the popover says what
+  can be connected and has the button to the preferences.
+- A source that was never asked has Ask for Access at the foot; a source that is refused
+  says so in one line with where to allow it.
+
+### Preferences > Calendar > Other calendars
+
+Cards, in this order: **Calendar of the system** (the switch, its state in words, Ask for
+Access, its calendars with their boxes), **Reminders of the system** (the same, then
+`show_done` and `late_days`), **Calendars by address** (one row for each: name, address,
+colour, rhythm, `allow_http`; under it, read at an instant with how many events and
+reminders, or not reached since an instant and why; the address is masked after its host
+while its field has no focus), **Calendar files** (as today), **What is shown** (only
+these, never these, whole days, in the lists). Then **Check the Calendars**: one line for
+each step, a mark and numbers, never a name, a title or an address; Copy the Report.
+
+### Notices
+
+One for each source, as the system calendar has today. A subscription gives none while
+its copy shows something and the address was reached in the last day; then one notice
+for all the subscriptions that are not reached (three names at most, then a count), with
+the reason in plain words and Try Again. Reasons: no network, no answer in time, the
+certificate is not trusted, the address refuses (with the class of the answer), nothing
+at this address, more than 20 MB, the address leads to one that is not encrypted, what
+is there is not a calendar.
+
+States to design explicitly: no source on; the system never asked; refused; a system
+without such a calendar; a subscription never read and no network; a copy shown while the
+address is not reached; a calendar with nothing in sight; thousands of reminders; two
+calendars of one name; a calendar without a colour.

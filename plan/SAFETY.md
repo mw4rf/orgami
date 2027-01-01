@@ -526,10 +526,36 @@ Second wave:
   calendar is only read: the interface has no method to change it. Agents and tests use a
   fake and invented files only.
 - The files of `calendar.ics` are opened for reading only, never written, locked, moved or
-  created, and nothing is fetched from a network address. Only regular files up to 20 MB
-  are read. The path of an unreadable file is shown in the window and never logged.
+  created. Only regular files up to 20 MB are read. The path of an unreadable file is
+  shown in the window and never logged. (Before M16 nothing was fetched from a network
+  address; see below.)
 - Native code (`java.lang.foreign`) and AWT are named in `orgami.app.platform` only
   (TESTING.md §7, A8 and A9), and no agent runs them.
+
+Other calendars (M16, DEC-052):
+
+- The rule of the second wave covers the reminders of the system as it covers the events:
+  what one says (title, notes, address, dates, the name of its list and of its account)
+  stays in memory and on the screen. No interface has a method that changes a calendar, an
+  event or a reminder, and the macOS code sends no selector that saves or removes
+  (a guard of `checks`).
+- **The network.** orgami reaches the network for one thing: a `GET` of the addresses of
+  `[[calendar.subscription]]`, by `orgami.engine.calendars` and nowhere else
+  (`TESTING.md` §7, A10). Nothing is ever sent but that request: no body, no cookie, no
+  authentication, no header about the user or the machine beyond the name and version of
+  orgami. `https` only, unless the subscription says `allow_http`; a redirect never leaves
+  `https`. At most 20 MB, in a limited time. Git is apart: it is the system's executable.
+- **The address is a secret**: it is read from `preferences.toml` and written nowhere: no
+  log, no state file, no name of a file, no message of an exception, no report. A log
+  names a subscription by 12 hexadecimal digits of the SHA-256 of its address.
+- **The copy of a subscription** is the one file that holds what a calendar says:
+  `calendars/<those 12 digits>.ics`, the bytes as received, and beside it what the server
+  said of them, in the data directory, written by `ApplicationFile`, for its owner only
+  where the system has such rights. It is removed when the subscription leaves the
+  preferences. A dry run writes and removes none. It is not a backup and has none.
+- Agents and tests use fakes, invented files and a server on the loopback interface. No
+  agent runs EventKit; no agent names an address outside the loopback interface and the
+  reserved names (`M16.md`, rules).
 
 **Files handed to the system (M10-T15, lead's decision).** Following an `attachment:` link
 may hand a file to another program, which orgami does not control. The rule is a list of

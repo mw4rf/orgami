@@ -23,7 +23,7 @@ input. Shared test data lives in the top-level `fixtures/` directory (`TESTING.m
 |---|---|---|---|
 | `org-core` | `orgami.orgcore` | `java.base` | I/O, threads, clock, JavaFX, any library |
 | `store` | `orgami.store` | `java.base`, logging | JavaFX, operations knowledge |
-| `engine` | `orgami.engine` | `java.base`, logging, approved non-UI deps | JavaFX |
+| `engine` | `orgami.engine` | `java.base`, logging, `java.net.http` in `calendars` only (M16), approved non-UI deps | JavaFX |
 | `app` | `orgami.app` | JavaFX, approved UI libraries | file writes, parsing internals |
 | `cli` | `orgami.cli` | as `engine` | JavaFX |
 
@@ -117,6 +117,10 @@ Architecture tests (`TESTING.md` §7) enforce the table: forbidden imports fail 
   (`CalendarExport`, pure; `CalendarFile` over `orgami.store.ExportFile`).
 - `diagnostics`: undeclared keywords, duplicate IDs, unknown tags, malformed timestamps,
   read-only reasons.
+- `calendars` (M16): calendars by address. `Address`, `Fetch` and `HttpFetch` (the only
+  place that names `java.net.http`: A10), `Subscriptions` (what was read last, the rhythm,
+  the copy kept through `orgami.store.ApplicationFile`). `ical.ReadCalendar` reads the
+  events and, since M16, the reminders (`VTODO`) of a file of another program.
 
 ## 5. `app`
 
@@ -223,6 +227,7 @@ preferences.toml
 state.toml            window size and place, those of the window as a strip apart (`[strip]`, M11-T03), panes, the widths given to the entries beside the calendar and to the list of a day's note (`[entries_column]`, `[day_list]`, M11-T04), sidebar groups, the order of Notes and of Files, last view or file, last calendar view with its date and the day it was seen, whether the calendar shows closed entries, the zoom of the hours and that of the week by lines and the height of the panel of the Agenda (`[calendar] hours_zoom`, `lines_zoom`, `[agenda_panel] height`, M12-T08), recent capture places, the instant up to which reminders were shown (never which ones; written when one falls due, at the end, and otherwise at most every five minutes); safe to delete; what another machine brought and was not opened yet, as identifiers of commits and nothing else (`[changes] last_exchange, unopened`, M15-T17); whether the age of the text is shown beside a note (`[last] text_age`, M15-T16)
 places.toml           the pinned files in their order and the ten last files opened, as paths (M10-T07); safe to delete
 backups/              vault (SAFETY §8)
+calendars/            the copy of each calendar by address, as received (M16, SAFETY §10); safe to delete
 journal/              append-only segments
 logs/                 orgami.log, then orgami.1.log to orgami.4.log; no file content
 ```

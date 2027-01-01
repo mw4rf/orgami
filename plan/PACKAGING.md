@@ -217,6 +217,13 @@ their text and refuses any other usage key. The entitlements add
 `Contents/Resources/{en,fr}.lproj/InfoPlist.strings` hold the two calendar sentences; they
 are written before the signature and compared by the image check.
 
+M16 (DEC-052): Info.plist gains `NSRemindersFullAccessUsageDescription` and
+`NSRemindersUsageDescription` with their sentences in both `lproj` folders, and the image
+check requires the four usage keys and refuses any other (M16-T07, which also settles
+whether the hardened runtime needs an entitlement for reminders). The runtime image gains
+the module `java.net.http` (M16-T03). An application signed ad hoc is another
+application for macOS after each build: the system may ask for the permissions again.
+
 ## 6. Versioning and updates
 
 Semantic version from the Gradle project. No automatic update in v1; the installer replaces

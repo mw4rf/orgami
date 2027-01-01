@@ -189,6 +189,7 @@ names the rule, the module, the class and the reference, never file content.
 | A7 tomlj confined | all | `org.tomlj.*` is named only in `orgami.engine.toml.tomlj` (DEP-012). A1 lets `engine` require `org.tomlj`; A3 also forbids tomlj's object binding. |
 | A8 Native code confined | all | `java.lang.foreign` and `System.load*` are named only in `orgami.app.platform` (DEC-033, DEC-041). |
 | A9 AWT confined | all | `java.awt.*` and `javax.swing.*` are named only in `orgami.app.platform`; A1 lets `app` require `java.desktop`. |
+| A10 Network confined (M16-T03) | all | `java.net.http`, `java.net.Socket`, `java.net.ServerSocket`, `java.net.URLConnection` and its kinds, `URL.openConnection` and `URL.openStream` are named only in `orgami.engine.calendars` (DEC-052); A1 lets `engine` require `java.net.http`. The Unix-domain channels of M15-T03 (`java.nio.channels`) are not concerned. |
 
 Known limits: a forbidden member called through a subclass, what a child process or native
 code writes, and a property name built by concatenation are not seen. In `org-core`, a

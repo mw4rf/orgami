@@ -1322,3 +1322,74 @@ the bar, which is what Windows and Linux had.
 
 Not seen on a screen: tests run on the headless platform, which has neither the buttons of
 the system in the title bar nor a system menu bar.
+
+## DEC-052 — Other calendars: the reminders of the system, calendars by address: milestone M16
+
+Status: Accepted (owner, 2027-01-01). Details provisional (lead), marked below. One point
+is Pending.
+
+The owner asked for a milestone that connects orgami with other calendars and shows them:
+at the least the events of the macOS calendars (macOS keeps them in step itself), if
+possible the macOS reminders (the Reminders application), and a remote calendar by its
+URL. It is milestone M16 (`M16.md`). It extends DEC-040 and DEC-041, whose code exists
+(M6-T12) and whose macOS side has never been executed.
+
+1. **Three sources more than the entries, each on its own**: the events of the system
+   (DEC-040), the reminders of the system (new), calendars by address (new), beside the
+   calendar files of DEC-041. Each has its key, its state and its notice; none needs
+   another. This changes DEC-041 in one point: `calendar.ics` no longer needs
+   `calendar.system_events`.
+2. **Only read, for all of them.** A reminder is shown and is not ticked from orgami;
+   nothing is created, changed or removed in another program. Nothing of an event or a
+   reminder goes into an Org file, an export, the state file, a log or the diagnostics
+   (`SAFETY.md` §10, as DEC-040 said).
+3. **A calendar by address is a file that is fetched, not a synchronisation.** One `GET`
+   of an iCalendar file over `https` (`webcal` is read as `https`; `http` only by an
+   explicit key of that subscription), read again at a rhythm, with the JDK's own client
+   (`java.net.http`: a module of the image, no library). No account, no password, no
+   CalDAV, no interface of a service: the non-goal of `PLAN.md` §4 stands, reworded.
+   This changes DEC-041 and `SAFETY.md` §10, which said that nothing is fetched from a
+   network address: orgami now reaches the network for the addresses that the user
+   names, and for nothing else.
+4. **The reminders of the system are, on every system, the `VTODO` of calendar files and
+   of subscriptions**; on macOS also those of EventKit (DEC-041, point 1: no feature
+   through a native call only).
+5. **The calendars have a place in the window**: a panel that lists them with their
+   colour, by source and account, where one click shows or hides a calendar; a page for
+   the reminders of the system; the rest as the events are shown today (`UI.md` §16).
+6. Provisional (lead):
+   - Every key is off by default, and with all of them off the window is as before.
+   - The bytes of a subscription are kept as received in the data directory of the
+     application, so that the calendar is there without network and at the start; they
+     go with the subscription. It is the one file that holds what a calendar says, as
+     the vault is the one place that holds copies of Org files.
+   - An address is treated as a secret: it is in `preferences.toml` and in no log, name
+     of a file, notice or report; an address that carries a user name or a password is
+     refused.
+   - Certificates are judged by the JDK's own list, not by the keychain of the system.
+   - A reminder that repeats is shown once, at the date the system gives it.
+   - Late reminders are shown on today for `calendar.reminders.late_days` days (30).
+   - A calendar is named in the preferences by its name, or by `account/name` when two
+     have one name.
+   - The macOS side checks, before its first call, that the system knows every class and
+     selector it will use, and stays off with a code if one is missing: a wrong name can
+     then not end the application. The spelling of each is read from Apple's
+     documentation by the lead (`M16.md`, T06, T07).
+   - Check the Calendars (`M16.md`, T15) reports in numbers only, so that the owner can
+     hand the result of the first real run to the lead without a word of a calendar.
+7. **No agent runs EventKit and no agent reaches the network** (as DEC-040, `AGENTS.md`
+   rules 2 and 8): fakes, invented files and a server on the loopback interface. The
+   owner's first launch with the keys on is the first run of the macOS side.
+
+Not built, and why: ticking a reminder, creating an event (point 2); accounts and
+passwords (point 3); notices of orgami before an event of another calendar (the system
+gives its own); events of other calendars in the search, in the views by query and in
+the export (they are not entries); reading when orgami is closed (DEC-033).
+
+**Pending (owner).** Whether an agent may run, headless, the one part of the macOS side
+that asks nothing and reads nothing: loading EventKit, asking the Objective-C runtime
+whether each name of the table exists, and reading the state of the permission (a number).
+It shows nothing and touches no calendar, and it would let the lead find a wrong name
+before the owner does; but `SAFETY.md` §10 says that no agent runs native code, and that
+rule is the owner's. Until the owner says yes, no agent runs it, and nothing waits for
+the answer: the check of point 6 does the same work inside the application.
