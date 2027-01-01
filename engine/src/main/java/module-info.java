@@ -28,6 +28,7 @@ module orgami.engine {
   exports orgami.engine.reminders;
   exports orgami.engine.report;
   exports orgami.engine.settings;
+  exports orgami.engine.settings.file;
   exports orgami.engine.sync;
   exports orgami.engine.view;
   exports orgami.engine.write;
