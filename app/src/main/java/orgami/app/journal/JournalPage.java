@@ -33,12 +33,15 @@ import orgami.app.controls.RowDrag;
 import orgami.app.history.ChangedThatDay;
 import orgami.app.i18n.Messages;
 import orgami.app.journal.JournalDay.EntryLine;
+import orgami.app.model.DayReminders;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.EventRow;
+import orgami.app.model.ListItem.ReminderRow;
 import orgami.app.platform.SystemEvent;
+import orgami.app.platform.SystemReminder;
 import orgami.app.session.SessionState;
 import orgami.app.theme.Icon;
 import orgami.app.work.Background;
@@ -110,6 +113,9 @@ public final class JournalPage extends Region implements PaneHost {
     void showMenu(EntryInfo entry, Node place);
 
     void showEvent(SystemEvent event, Node place);
+
+    /** Shows what there is to know of a reminder of the system, as of an event. */
+    default void showReminder(SystemReminder reminder, Node place) {}
 
     Note note(LocalDate day, SessionState state);
 
@@ -380,6 +386,11 @@ public final class JournalPage extends Region implements PaneHost {
               public void show(EventRow event, Node place) {
                 owner.showEvent(event.event(), place);
               }
+
+              @Override
+              public void show(ReminderRow reminder, Node place) {
+                owner.showReminder(reminder.reminder(), place);
+              }
             });
     pane = new PagePane(background, messages, paneOwner);
     under = new UnderNotePane(background, messages, paneOwner::backlinks, owner::open);
@@ -481,7 +492,7 @@ public final class JournalPage extends Region implements PaneHost {
     showParts();
   }
 
-  /** Sets where the events of the calendar of the system come from. */
+  /** Sets where the events and the reminders of the system come from. */
   public void setEvents(EventSource value) {
     events = value;
   }
@@ -884,12 +895,26 @@ public final class JournalPage extends Region implements PaneHost {
     return events.between(day, day).stream().filter(event -> !event.holiday()).toList();
   }
 
+  private List<SystemReminder> remindersOf(LocalDate day, SessionState state) {
+    return DayReminders.of(
+        events,
+        day,
+        state.today(),
+        DayReminders.Rule.of(state.preferences().calendar().reminders()));
+  }
+
   /** What a day is made from now, wherever it is listed. */
   JournalDay.Request request(LocalDate day, Filter filter, SessionState state) {
     List<SystemEvent> known = eventsOf(day);
     BiFunction<LocalDate, SessionState, List<EarlierTask>> left = earlier;
     return new JournalDay.Request(
-        day, filter, state, clock.get(), () -> left.apply(day, state), known);
+        day,
+        filter,
+        state,
+        clock.get(),
+        () -> left.apply(day, state),
+        known,
+        remindersOf(day, state));
   }
 
   private void load() {
@@ -899,7 +924,13 @@ public final class JournalPage extends Region implements PaneHost {
     JournalDay.Request request = request(wanted.day(), wanted.filter(), wanted.state());
     slot.submit(
         () -> JournalDay.of(request, messages),
-        found -> hours.prepare(found, wanted.state(), request.events(), () -> show(found, wanted)),
+        found ->
+            hours.prepare(
+                found,
+                wanted.state(),
+                request.events(),
+                request.reminders(),
+                () -> show(found, wanted)),
         failure -> {
           busy = false;
           failed = true;
@@ -1346,6 +1377,7 @@ public final class JournalPage extends Region implements PaneHost {
           day,
           asked.state(),
           eventsOf(asked.day()),
+          remindersOf(asked.day(), asked.state()),
           () -> {
             // The hours have no room under an entry.
             unfolded = false;
@@ -1394,6 +1426,11 @@ public final class JournalPage extends Region implements PaneHost {
     @Override
     public void showEvent(SystemEvent event, Node place) {
       owner.showEvent(event, place);
+    }
+
+    @Override
+    public void showReminder(SystemReminder reminder, Node place) {
+      owner.showReminder(reminder, place);
     }
   }
 

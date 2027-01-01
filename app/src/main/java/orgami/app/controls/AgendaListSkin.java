@@ -86,6 +86,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
   private final Deque<TitleLine> freeTitles = new ArrayDeque<>();
   private final Deque<BodyLineNode> freeBodies = new ArrayDeque<>();
   private final Deque<EventLine> freeEvents = new ArrayDeque<>();
+  private final Deque<ReminderLine> freeReminders = new ArrayDeque<>();
   private final TypeAhead typeAhead = new TypeAhead();
   private final ContextMenu menu = new ContextMenu();
   private final Messages messages;
@@ -266,6 +267,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
             case TitleLine node -> item.equals(node.item());
             case BodyLineNode node -> item.equals(node.item());
             case EventLine node -> item.equals(node.item());
+            case ReminderLine node -> item.equals(node.item());
           };
       if (same) {
         lines.remove();
@@ -278,6 +280,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
           case TitleLine node -> node.place(layout);
           case BodyLineNode node -> node.place(layout);
           case EventLine node -> node.place(layout);
+          case ReminderLine node -> node.place(layout);
         }
         return line;
       }
@@ -302,6 +305,10 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     } else if (item instanceof ListItem.EventRow event) {
       EventLine node = take(freeEvents, () -> new EventLine(messages));
       node.show(event, layout);
+      line = node;
+    } else if (item instanceof ListItem.ReminderRow reminder) {
+      ReminderLine node = take(freeReminders, () -> new ReminderLine(messages));
+      node.show(reminder, layout);
       line = node;
     } else {
       TitleLine node = take(freeTitles, TitleLine::new);
@@ -339,6 +346,7 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
       case TitleLine title -> freeTitles.push(title);
       case BodyLineNode body -> freeBodies.push(body);
       case EventLine event -> freeEvents.push(event);
+      case ReminderLine reminder -> freeReminders.push(reminder);
     }
   }
 
@@ -628,6 +636,14 @@ final class AgendaListSkin extends SkinBase<AgendaListView> {
     if (shownEvent != null) {
       if (event.getClickCount() == 1) {
         getSkinnable().emit(new RowIntent.ShowEvent(shownEvent.item().event()), shownEvent);
+      }
+      return;
+    }
+    ReminderLine shownReminder = ancestor(event, ReminderLine.class);
+    if (shownReminder != null) {
+      if (event.getClickCount() == 1) {
+        getSkinnable()
+            .emit(new RowIntent.ShowReminder(shownReminder.item().reminder()), shownReminder);
       }
       return;
     }

@@ -18,7 +18,7 @@ final class EventLine extends ListLine {
 
   private final Label time = new Label();
   private final Label title = new Label();
-  private final Label calendar = new Label();
+  private final CalendarLabels calendar = new CalendarLabels("event-calendar");
   private EventRow item;
   private RowLayout layout;
 
@@ -28,9 +28,9 @@ final class EventLine extends ListLine {
     surface.setMouseTransparent(true);
     time.getStyleClass().add("event-time");
     title.getStyleClass().add("event-title");
-    calendar.getStyleClass().add("event-calendar");
     setAccessibleRoleDescription(messages.text("calendar.item.event"));
-    getChildren().addAll(surface, time, title, calendar);
+    getChildren().addAll(surface, time, title);
+    getChildren().addAll(calendar.nodes());
   }
 
   EventRow item() {
@@ -50,7 +50,7 @@ final class EventLine extends ListLine {
     value.tint().apply(this);
     time.setText(value.time());
     title.setText(value.title());
-    calendar.setText(value.calendar());
+    calendar.show(value.calendar(), value.calendars());
     setAccessibleText(value.description());
     requestLayout();
   }
@@ -68,10 +68,9 @@ final class EventLine extends ListLine {
     time.resizeRelocate(left, 0, timeWidth, height);
     left += timeWidth + GAP;
     double titleWidth = Math.ceil(title.prefWidth(-1));
-    double calendarWidth = Math.ceil(calendar.prefWidth(-1));
+    double calendarWidth = calendar.width();
     boolean withCalendar = left + titleWidth + GAP + calendarWidth <= right;
-    calendar.setVisible(withCalendar);
-    calendar.resizeRelocate(right - calendarWidth, 0, calendarWidth, height);
+    calendar.place(right, height, withCalendar);
     double end = withCalendar ? right - calendarWidth - GAP : right;
     title.resizeRelocate(left, 0, Math.max(0, Math.min(titleWidth, end - left)), height);
   }

@@ -47,6 +47,28 @@ public final class ReminderWords {
         .orElse("");
   }
 
+  /** Returns how urgent it is, in a word; nothing if its list does not say. */
+  public Optional<String> priority(SystemReminder reminder) {
+    return switch (reminder.priority()) {
+      case NONE -> Optional.empty();
+      case LOW -> Optional.of(messages.text("calendar.reminder.priority.low"));
+      case MEDIUM -> Optional.of(messages.text("calendar.reminder.priority.medium"));
+      case HIGH -> Optional.of(messages.text("calendar.reminder.priority.high"));
+    };
+  }
+
+  /** Returns the day it was done, in full, or only that it is done; nothing if it is not. */
+  public Optional<String> done(SystemReminder reminder) {
+    if (!reminder.done()) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        reminder
+            .doneOn()
+            .map(day -> messages.text("calendar.reminder.done-on", words.full(day)))
+            .orElseGet(() -> messages.text("calendar.reminder.done-alone")));
+  }
+
   private String time(LocalTime time) {
     return words.time(new ClockTime(time.getHour(), time.getMinute()), Optional.empty());
   }
