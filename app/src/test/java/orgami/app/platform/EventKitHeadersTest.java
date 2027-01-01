@@ -54,6 +54,8 @@ class EventKitHeadersTest {
     "EKEvent, startDates, false",
     "EKEvent, allDay, false",
     "EKEvent, url, false",
+    "EKReminder, completed, false",
+    "EKReminder, dueDate, false",
     // Declared, but not for that class, or not for an instance.
     "EKCalendar, startDate, false",
     "EKCalendarItem, startDate, false",

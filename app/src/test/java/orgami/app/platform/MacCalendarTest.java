@@ -28,6 +28,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.platform.EventKit.Found;
 import orgami.app.platform.EventKit.FoundCalendar;
+import orgami.app.platform.EventKit.FoundReminder;
 import orgami.app.platform.EventKit.Rgb;
 import orgami.app.platform.MacCalendar.Days;
 import orgami.app.platform.SystemCalendar.State;
@@ -119,6 +120,11 @@ class MacCalendarTest {
           .filter(event ->
               event.end() >= start.getEpochSecond() && event.start() <= end.getEpochSecond())
           .forEach(consumer);
+    }
+
+    @Override
+    public void readReminders(Duration limit, Consumer<FoundReminder> consumer) {
+      throw new AssertionError("the reminders are of another permission");
     }
 
     @Override

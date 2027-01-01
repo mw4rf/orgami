@@ -11,8 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import orgami.app.platform.EventKit.Due;
 import orgami.app.platform.EventKit.Found;
 import orgami.app.platform.EventKit.FoundCalendar;
+import orgami.app.platform.EventKit.FoundReminder;
 import orgami.app.platform.EventKit.Rgb;
 
 /**
@@ -316,6 +318,92 @@ class EventKitReaderTest {
         });
     assertEquals(messages.asked.stream().distinct().toList(), messages.asked);
     assertTrue(messages.asked.contains("event EVENT_NOTES"));
+  }
+
+  private final Thing parts =
+      new Thing("parts")
+          .with(EventKitNames.PARTS_YEAR, 2024L)
+          .with(EventKitNames.PARTS_MONTH, 2L)
+          .with(EventKitNames.PARTS_DAY, 29L)
+          .with(EventKitNames.PARTS_HOUR, 9L)
+          .with(EventKitNames.PARTS_MINUTE, 30L);
+
+  private final Thing reminder =
+      new Thing("reminder")
+          .with(EventKitNames.REMINDER_TITLE, "Water the plants")
+          .with(EventKitNames.REMINDER_CALENDAR, calendar)
+          .with(EventKitNames.REMINDER_NOTES, "Not the cactus")
+          .with(EventKitNames.REMINDER_ADDRESS, address)
+          .with(EventKitNames.REMINDER_DUE, parts)
+          .with(EventKitNames.REMINDER_DONE, true)
+          .with(EventKitNames.REMINDER_DONE_AT, date(300))
+          .with(EventKitNames.REMINDER_PRIORITY, 5L);
+
+  @Test
+  void aReminderIsReadWhole() {
+    FoundReminder found = reader.reminder(reminder);
+    assertEquals(
+        new FoundReminder(
+            "Water the plants",
+            Optional.of(new Due(2024, 2, 29, 9, 30)),
+            true,
+            Optional.of(300.0),
+            5,
+            "Home",
+            Optional.of(BLUE),
+            Optional.of("Cloud"),
+            Optional.of("Not the cactus"),
+            Optional.of("https://example.org/walk")),
+        found);
+    assertEquals("FoundReminder[]", found.toString());
+    assertEquals(Map.of(), reader.unanswered());
+  }
+
+  @Test
+  void aReminderMayHaveNothing() {
+    for (EventKitNames row :
+        List.of(
+            EventKitNames.REMINDER_TITLE,
+            EventKitNames.REMINDER_CALENDAR,
+            EventKitNames.REMINDER_NOTES,
+            EventKitNames.REMINDER_ADDRESS,
+            EventKitNames.REMINDER_DUE,
+            EventKitNames.REMINDER_DONE_AT)) {
+      reminder.with(row, null);
+    }
+    reminder.with(EventKitNames.REMINDER_DONE, false).with(EventKitNames.REMINDER_PRIORITY, 0L);
+    assertEquals(NOTHING, reader.reminder(reminder));
+    assertEquals(Map.of(), reader.unanswered());
+  }
+
+  private static final FoundReminder NOTHING =
+      new FoundReminder(
+          "",
+          Optional.empty(),
+          false,
+          Optional.empty(),
+          0,
+          "",
+          Optional.empty(),
+          Optional.empty(),
+          Optional.empty(),
+          Optional.empty());
+
+  @Test
+  void aReminderThatAnswersNothingIsEmptyAndCounted() {
+    assertEquals(NOTHING, reader.reminder(new Thing("other reminder")));
+    assertEquals(
+        List.of(500, 501, 502, 503, 504, 505, 506, 507), List.copyOf(reader.unanswered().keySet()));
+  }
+
+  /** What is not answered is as what the system leaves undefined. */
+  @Test
+  void aPartOfADateMayNotBeAnswered() {
+    parts.without(EventKitNames.PARTS_HOUR).with(EventKitNames.PARTS_MINUTE, Long.MAX_VALUE);
+    assertEquals(
+        Optional.of(new Due(2024, 2, 29, Due.UNDEFINED, Due.UNDEFINED)),
+        reader.reminder(reminder).due());
+    assertEquals(Map.of(663, 1L), reader.unanswered());
   }
 
   @Test

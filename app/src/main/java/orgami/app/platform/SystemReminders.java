@@ -2,7 +2,10 @@ package orgami.app.platform;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
 import orgami.app.platform.SystemCalendar.State;
 
 /**
@@ -51,6 +54,17 @@ public interface SystemReminders {
       };
 
   /**
+   * Returns the reminders of this system, {@link #NONE} without any; nothing is called of the
+   * system yet. They share nothing with {@link SystemCalendar#current}: each is opened, closed and
+   * asked on its own thread.
+   */
+  static SystemReminders current() {
+    return SystemPresence.isSupported(System::getProperty)
+        ? new MacReminders(new MacEventKit(), ZoneId::systemDefault)
+        : NONE;
+  }
+
+  /**
    * Gets ready to read, and says whether it is possible. It is called again to ask for the state,
    * as after a change: what is open already stays so.
    *
@@ -74,6 +88,23 @@ public interface SystemReminders {
    * {@link State#ALLOWED}.
    */
   List<CalendarInfo> calendars();
+
+  /**
+   * Returns the number of the name of the system that is missing, when that is why {@link #open}
+   * answered {@link State#NOT_AVAILABLE}; else nothing. On any thread.
+   */
+  default OptionalInt missingName() {
+    return OptionalInt.empty();
+  }
+
+  /**
+   * Returns how many objects that were read did not know a name of the system, by its number, in
+   * the order of the numbers, since this was opened: each time that one is read counts. What they
+   * did not say is missing in what was read. On any thread.
+   */
+  default Map<Integer, Long> unansweredNames() {
+    return Map.of();
+  }
 
   /**
    * Sets what is told, on any thread, when reminders or lists have changed or the permission has:

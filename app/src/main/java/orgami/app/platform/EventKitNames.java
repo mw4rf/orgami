@@ -8,9 +8,9 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * Every message that the calendar of macOS sends, by name (DEC-052). A test reads each name in the
- * headers of Apple; the program asks the system for it before it sends it. This class itself calls
- * nothing.
+ * Every message that the calendar and the reminders of macOS send, by name (DEC-052). A test reads
+ * each name in the headers of Apple; the program asks the system for it before it sends it. This
+ * class itself calls nothing.
  *
  * <p>Not here: what {@link MacRuntime} sends of its own, for every native part ({@code
  * respondsToSelector:}).
@@ -45,6 +45,14 @@ enum EventKitNames {
       false,
       "EKEventStore.h:331"),
   STORE_EVENTS(107, "EKEventStore", "eventsMatchingPredicate:", false, "EKEventStore.h:299"),
+  STORE_REMINDER_PREDICATE(
+      108, "EKEventStore", "predicateForRemindersInCalendars:", false, "EKEventStore.h:394"),
+  STORE_REMINDERS(
+      109,
+      "EKEventStore",
+      "fetchRemindersMatchingPredicate:completion:",
+      false,
+      "EKEventStore.h:379"),
 
   // --- What is read: without one of these a field is empty --------------------
 
@@ -62,6 +70,15 @@ enum EventKitNames {
   CALENDAR_SOURCE(302, "EKCalendar", "source", false, "EKCalendar.h:57"),
 
   SOURCE_TITLE(400, "EKSource", "title", false, "EKSource.h:21"),
+
+  REMINDER_TITLE(500, "EKReminder", "title", false, "EKCalendarItem.h:77"),
+  REMINDER_CALENDAR(501, "EKReminder", "calendar", false, "EKCalendarItem.h:33"),
+  REMINDER_NOTES(502, "EKReminder", "notes", false, "EKCalendarItem.h:79"),
+  REMINDER_ADDRESS(503, "EKReminder", "URL", false, "EKCalendarItem.h:80"),
+  REMINDER_DUE(504, "EKReminder", "dueDateComponents", false, "EKReminder.h:48"),
+  REMINDER_DONE(505, "EKReminder", "isCompleted", false, "EKReminder.h:61"),
+  REMINDER_DONE_AT(506, "EKReminder", "completionDate", false, "EKReminder.h:67"),
+  REMINDER_PRIORITY(507, "EKReminder", "priority", false, "EKReminder.h:76"),
 
   // --- Foundation and AppKit --------------------------------------------------
 
@@ -84,6 +101,11 @@ enum EventKitNames {
       false,
       "NSNotification.h:130"),
   CENTER_FORGET(652, "NSNotificationCenter", "removeObserver:", false, "NSNotification.h:158"),
+  PARTS_YEAR(660, "NSDateComponents", "year", false, "NSCalendar.h:776"),
+  PARTS_MONTH(661, "NSDateComponents", "month", false, "NSCalendar.h:778"),
+  PARTS_DAY(662, "NSDateComponents", "day", false, "NSCalendar.h:780"),
+  PARTS_HOUR(663, "NSDateComponents", "hour", false, "NSCalendar.h:782"),
+  PARTS_MINUTE(664, "NSDateComponents", "minute", false, "NSCalendar.h:784"),
 
   COLOR_CONVERTED(700, "NSColor", "colorUsingColorSpace:", false, "NSColor.h:161"),
   COLOR_RED(701, "NSColor", "redComponent", false, "NSColor.h:331"),

@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
@@ -22,6 +23,9 @@ import java.util.function.Consumer;
  * <p>It sends nothing that is not a row of {@link EventKitNames}, and {@link EventKitReader} asks
  * each object that is read before it is sent one.
  *
+ * <p>Each one has a store, an observer, semaphores and a thread of its own, so that the events and
+ * the reminders, which have one each, never wait for one another nor take each other's answers.
+ *
  * <p>No test runs this class nor those that it uses: the calendar would be that of whoever runs
  * them.
  */
@@ -29,6 +33,9 @@ import java.util.function.Consumer;
 final class MacEventKit implements EventKit {
   /** A selector of the observer below, which is made here. */
   private static final String CHANGED = "changed:";
+
+  /** The system refuses a second class of one name: each observer has a class of its own. */
+  private static final AtomicInteger OBSERVERS = new AtomicInteger();
 
   /**
    * What is made once and stays: native code may call it at any time.
@@ -54,6 +61,36 @@ final class MacEventKit implements EventKit {
     }
   }
 
+  /**
+   * Where the reminders of one request come, for one request at a time ({@link LateAnswers}).
+   *
+   * @param completion the block that is given them; it keeps the array alive in the slot
+   */
+  private record Fetch(MacSlot reminders, MemorySegment completion)
+      implements LateAnswers.Slot<MemorySegment> {
+    /** Makes a {@code void (^)(NSArray<EKReminder *> *reminders)}, which the system may call. */
+    static Fetch make() {
+      MacSlot reminders = new MacSlot();
+      return new Fetch(
+          reminders,
+          MacBlocks.newBlock(
+              // The first parameter is the block itself.
+              MethodHandles.dropArguments(reminders.storing(), 0, MemorySegment.class),
+              FunctionDescriptor.ofVoid(ADDRESS, ADDRESS),
+              "v16@?0@\"NSArray\"8"));
+    }
+
+    @Override
+    public Optional<MemorySegment> await(Duration limit) {
+      return reminders.await(limit);
+    }
+
+    @Override
+    public void release(MemorySegment array) {
+      MacSlot.release(array);
+    }
+  }
+
   /** Null until EventKit is needed. */
   private Parts parts;
 
@@ -69,6 +106,8 @@ final class MacEventKit implements EventKit {
 
   private final EventKitReader<MemorySegment> reader = new EventKitReader<>(new Sender());
 
+  private final LateAnswers<MemorySegment, Fetch> fetches = new LateAnswers<>(Fetch::make);
+
   private Parts parts() {
     if (parts == null) {
       parts = Parts.make();
@@ -82,7 +121,7 @@ final class MacEventKit implements EventKit {
 
   private static MemorySegment newObserver(MacSemaphore changed) {
     return MacRuntime.newReceiver(
-        "OrgamiCalendarObserver",
+        "OrgamiCalendarObserver" + OBSERVERS.incrementAndGet(),
         MacRuntime.Method.ofObject(
             CHANGED,
             MacRuntime.stub(
@@ -372,6 +411,37 @@ final class MacEventKit implements EventKit {
     });
   }
 
+  @Override
+  public void readReminders(Duration limit, Consumer<FoundReminder> consumer) {
+    parts();
+    // The pool stays until the end: the predicate and the request are in it.
+    MacRuntime.inPool(() -> {
+      // Without calendars: those of all.
+      MemorySegment predicate =
+          MacRuntime.present(
+              send(store(), EventKitNames.STORE_REMINDER_PREDICATE, MacRuntime.NIL), "a predicate");
+      MemorySegment reminders =
+          fetches
+              .ask(
+                  limit,
+                  fetch ->
+                      MacRuntime.send(
+                          store(),
+                          EventKitNames.STORE_REMINDERS.selector(),
+                          predicate,
+                          fetch.completion()))
+              .orElseThrow(() -> new IllegalStateException("no reminders in time"));
+      // Nil is no empty list: the system could not read them.
+      MacRuntime.present(reminders, "the reminders");
+      try {
+        reader.each(reminders, reminder -> consumer.accept(reader.reminder(reminder)));
+      } finally {
+        MacRuntime.release(reminders);
+      }
+      return null;
+    });
+  }
+
   private static MemorySegment date(Instant instant) {
     return MacRuntime.present(
         MacRuntime.send(
@@ -394,7 +464,14 @@ final class MacEventKit implements EventKit {
         });
       }
     } finally {
-      releaseStore();
+      try {
+        MacRuntime.inPool(() -> {
+          fetches.releaseLate();
+          return null;
+        });
+      } finally {
+        releaseStore();
+      }
     }
   }
 }

@@ -9,8 +9,10 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import orgami.app.platform.EventKit.Due;
 import orgami.app.platform.EventKit.Found;
 import orgami.app.platform.EventKit.FoundCalendar;
+import orgami.app.platform.EventKit.FoundReminder;
 import orgami.app.platform.EventKit.Rgb;
 
 /**
@@ -122,6 +124,37 @@ final class EventKitReader<O> {
                 .flatMap(address -> text(address, EventKitNames.ADDRESS_TEXT))));
   }
 
+  /** Reads a reminder, which is not nil. */
+  FoundReminder reminder(O reminder) {
+    Optional<FoundCalendar> calendar =
+        object(reminder, EventKitNames.REMINDER_CALENDAR).map(this::calendar);
+    return new FoundReminder(
+        text(reminder, EventKitNames.REMINDER_TITLE).orElse(""),
+        object(reminder, EventKitNames.REMINDER_DUE).map(this::due),
+        flag(reminder, EventKitNames.REMINDER_DONE),
+        object(reminder, EventKitNames.REMINDER_DONE_AT).flatMap(this::seconds),
+        number(reminder, EventKitNames.REMINDER_PRIORITY).orElse(0L),
+        calendar.map(FoundCalendar::name).orElse(""),
+        calendar.flatMap(FoundCalendar::color),
+        calendar.flatMap(FoundCalendar::account),
+        text(reminder, EventKitNames.REMINDER_NOTES),
+        object(reminder, EventKitNames.REMINDER_ADDRESS)
+            .flatMap(address -> text(address, EventKitNames.ADDRESS_TEXT)));
+  }
+
+  private Due due(O parts) {
+    return new Due(
+        part(parts, EventKitNames.PARTS_YEAR),
+        part(parts, EventKitNames.PARTS_MONTH),
+        part(parts, EventKitNames.PARTS_DAY),
+        part(parts, EventKitNames.PARTS_HOUR),
+        part(parts, EventKitNames.PARTS_MINUTE));
+  }
+
+  private long part(O parts, EventKitNames row) {
+    return number(parts, row).orElse(Due.UNDEFINED);
+  }
+
   /** Reads the calendars of an array, which may be nil. */
   List<FoundCalendar> calendars(O array) {
     List<FoundCalendar> calendars = new ArrayList<>();
@@ -188,6 +221,10 @@ final class EventKitReader<O> {
 
   private Optional<Double> decimal(O to, EventKitNames row) {
     return answers(to, row) ? Optional.of(messages.decimal(to, row)) : Optional.empty();
+  }
+
+  private Optional<Long> number(O to, EventKitNames row) {
+    return answers(to, row) ? Optional.of(messages.number(to, row)) : Optional.empty();
   }
 
   private boolean flag(O to, EventKitNames row) {
