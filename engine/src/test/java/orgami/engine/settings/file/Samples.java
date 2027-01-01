@@ -86,7 +86,7 @@ final class Samples {
         Optional.of("[workspace]\nroots = [\"~/org\"]\n"),
         List.of(new Palette("mine", ".root { -og-accent: #7a1f3d; }\n")),
         Optional.of(new Stylesheet("own.css", ".entry-title { -fx-font-weight: bold; }\n")),
-        Optional.of(List.of("note ~/org/notes/ideas.org")),
+        Optional.of(List.of("editor ~/org/notes/ideas.org")),
         arrangement);
   }
 
