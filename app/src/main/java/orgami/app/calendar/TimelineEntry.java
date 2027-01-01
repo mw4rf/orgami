@@ -5,11 +5,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.scene.AccessibleRole;
 import orgami.app.i18n.Messages;
-import orgami.app.platform.SystemReminder;
 
 /**
  * An entry in a timeline: its time in a column, then the chip of the other calendar views. That of
- * a reminder of the system has the name of its list too, and how late it is.
+ * a reminder of the system has the name of its list too, how many more have it, and how late it is.
  */
 final class TimelineEntry extends TimelineLine {
   private static final double GAP = 1;
@@ -40,7 +39,7 @@ final class TimelineEntry extends TimelineLine {
 
   void show(GridItem value) {
     item = value;
-    Optional<SystemReminder> reminder = value.reminder();
+    Optional<GridItem.Reminder> reminder = value.reminderOfDay();
     time.setText(
         value.isLate() || value.time().isEmpty() && reminder.isPresent()
             ? ""
@@ -48,13 +47,16 @@ final class TimelineEntry extends TimelineLine {
     DayArrangement.Place place =
         value.isDeadline() ? DayArrangement.Place.DEADLINES : DayArrangement.Place.ALL_DAY;
     chip.show(value.at(reminder.map(one -> beside(value, one)).orElse("")), place);
+    chip.showOthers(
+        reminder.map(one -> one.calendar().more()).orElse(""),
+        reminder.map(GridItem.Reminder::calendars).orElse(""));
     setAccessibleText(value.description());
     setAccessibleRoleDescription(chip.getAccessibleRoleDescription());
     requestLayout();
   }
 
-  private static String beside(GridItem value, SystemReminder reminder) {
-    return Stream.of(value.isLate() ? value.time() : "", reminder.calendar())
+  private static String beside(GridItem value, GridItem.Reminder reminder) {
+    return Stream.of(value.isLate() ? value.time() : "", reminder.calendar().first())
         .filter(text -> !text.isEmpty())
         .collect(Collectors.joining(" · "));
   }

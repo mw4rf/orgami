@@ -49,6 +49,7 @@ import orgami.app.model.DayReminders;
 import orgami.app.model.EventSource;
 import orgami.app.model.Filter;
 import orgami.app.model.RowIntent;
+import orgami.app.platform.FoundIn;
 import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemReminder;
 import orgami.app.session.Session;
@@ -397,6 +398,49 @@ class SystemRemindersTest {
             .sorted(Comparator.comparingDouble(chip -> bounds(chip).getMinY()))
             .map(this::timeOf)
             .toList());
+  }
+
+  /** As the rows of the lists do: the first calendar, how many more, and all in the tooltip. */
+  @Test
+  void theListSaysHowManyCalendarsHaveOne() {
+    FoundIn work = new FoundIn("Work", Optional.empty(), Optional.of("#ff9500"));
+    FoundIn club = new FoundIn("Club", Optional.empty(), Optional.empty());
+    source.with(
+        sample().withAlso(List.of(work, club)),
+        SystemReminder.onDay("Parcel", TODAY.minusDays(3), "Errands").withAlso(List.of(work)),
+        SystemReminder.onDay("Alone", TODAY, "Errands"));
+    open(Language.ENGLISH, "");
+    show(Kind.LIST, false);
+
+    EntryChip chip = chip("Call the plumber");
+    assertEquals("House", timeOf(chip));
+    Label others = HeadlessFx.call(() -> (Label) chip.lookup(".more-calendars"));
+    assertEquals("+2", HeadlessFx.call(others::getText));
+    for (Label label : List.of(others, HeadlessFx.call(() -> (Label) chip.lookup(".chip-time")))) {
+      assertTrue(HeadlessFx.call(label::isVisible));
+      assertFalse(HeadlessFx.call(label::isMouseTransparent), "else it has no tooltip");
+      assertEquals("House, Work, Club", HeadlessFx.call(() -> label.getTooltip().getText()));
+    }
+    assertTrue(bounds(others).getMinX() >= bounds(chip).getMinX());
+    assertTrue(bounds(others).getMaxX() <= bounds(chip).getMaxX());
+    for (String name : List.of("House", "Work", "Club")) {
+      assertTrue(HeadlessFx.call(() -> chip.getParent().getAccessibleText()).contains(name), name);
+    }
+    EntryChip late =
+        chips().stream()
+            .filter(one -> one.item().title().equals("Parcel") && one.item().isLate())
+            .findFirst()
+            .orElseThrow();
+    assertEquals("3 days ago · Errands", timeOf(late));
+    assertEquals("+1", HeadlessFx.call(() -> ((Label) late.lookup(".more-calendars")).getText()));
+    EntryChip alone = chip("Alone");
+    assertTrue(
+        HeadlessFx.call(
+            () -> !(alone.lookup(".more-calendars") instanceof Label one) || !one.isVisible()));
+
+    // A click on the names is one on the reminder.
+    HeadlessFx.click(others);
+    assertEquals(1, intents.size());
   }
 
   private String timeOf(EntryChip chip) {

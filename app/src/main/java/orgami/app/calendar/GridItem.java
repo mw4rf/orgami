@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
+import orgami.app.model.CalendarsShort;
 import orgami.app.model.EntryMatches;
 import orgami.app.model.ListItem.EntryRow;
 import orgami.app.model.ListItem.KeywordMark;
@@ -31,10 +32,20 @@ public final class GridItem {
    * A reminder of the system on a day.
    *
    * @param late whether it is there because it is late, and not because it is due that day
+   * @param calendar the first of the lists that have it, and how many more there are
+   * @param calendars the names of all of them; empty if there is one
    */
-  record Reminder(SystemReminder what, boolean late) {
+  record Reminder(SystemReminder what, boolean late, CalendarsShort calendar, String calendars) {
     Reminder {
       Objects.requireNonNull(what);
+      Objects.requireNonNull(calendar);
+      Objects.requireNonNull(calendars);
+    }
+
+    /** Names no list. */
+    @Override
+    public String toString() {
+      return "Reminder[" + what + ", late=" + late + "]";
     }
   }
 
@@ -219,6 +230,11 @@ public final class GridItem {
   /** The reminder of the system that this is, and no entry. */
   public Optional<SystemReminder> reminder() {
     return Optional.ofNullable(reminder).map(Reminder::what);
+  }
+
+  /** The reminder of the system that this is, with what its day adds to it. */
+  Optional<Reminder> reminderOfDay() {
+    return Optional.ofNullable(reminder);
   }
 
   /** Whether it is of another calendar, and so only to be looked at. */

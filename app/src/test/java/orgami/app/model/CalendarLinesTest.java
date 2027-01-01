@@ -50,7 +50,7 @@ class CalendarLinesTest {
         all,
         names,
         on,
-        calendar -> calendar == TEAM ? Optional.of("not reached") : Optional.empty(),
+        id -> id.calendar() == TEAM ? Optional.of("not reached") : Optional.empty(),
         MESSAGES);
   }
 

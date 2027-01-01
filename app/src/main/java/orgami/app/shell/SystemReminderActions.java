@@ -3,10 +3,12 @@ package orgami.app.shell;
 import java.time.LocalDate;
 import java.util.Optional;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.Node;
 import orgami.app.command.CommandId;
 import orgami.app.i18n.Messages;
+import orgami.app.model.Banner;
 import orgami.app.platform.CalendarInfo;
 import orgami.app.platform.SystemCalendar.State;
 import orgami.app.views.SystemRemindersPage;
@@ -25,6 +27,10 @@ final class SystemReminderActions {
   private final OtherCalendars calendars;
   private final Runnable openPreferences;
   private final SystemRemindersPage page;
+
+  /** Whether the notice of the reminders of the system is in sight, and says why there are none. */
+  private final BooleanBinding noticed;
+
   private LocalDate today = LocalDate.EPOCH;
 
   /**
@@ -46,14 +52,15 @@ final class SystemReminderActions {
     this.openPreferences = openPreferences;
     this.page =
         new SystemRemindersPage(background, messages, calendars, this::nothing, calendars::show);
+    this.noticed =
+        Bindings.createBooleanBinding(
+            () ->
+                window.banners().banners().stream()
+                    .anyMatch(one -> one.subject().kind() == Banner.Subject.Kind.SYSTEM_REMINDERS),
+            window.banners().bannersProperty());
+    noticed.addListener((_, _, _) -> refreshIfShown());
     // The names of the lists come on their own, and give the order.
-    calendars
-        .calendarsProperty()
-        .addListener((_, _, _) -> {
-          if (page.node().getScene() != null) {
-            refresh();
-          }
-        });
+    calendars.calendarsProperty().addListener((_, _, _) -> refreshIfShown());
     window.commands().presentWhile(CommandId.SHOW_SYSTEM_REMINDERS, calendars.onProperty());
     window
         .commands()
@@ -81,6 +88,12 @@ final class SystemReminderActions {
   /** What the other calendars have has changed. */
   void refresh() {
     page.show(today, calendars.rule().showDone());
+  }
+
+  private void refreshIfShown() {
+    if (page.node().getScene() != null) {
+      refresh();
+    }
   }
 
   // --- Nothing to show -----------------------------------------------------------
@@ -113,11 +126,14 @@ final class SystemReminderActions {
     return system.isOn() ? ofSystem(system, anyList) : none();
   }
 
-  /** Those of the system are wanted: says what the system answers, as its notice does. */
+  /**
+   * Those of the system are wanted: says what the system answers, as its notice does. While that is
+   * in sight, the page does not say it all again, and the button is there once.
+   */
   private Nothing ofSystem(RunningSource<?> system, boolean anyList) {
     return switch (system.stateProperty().get()) {
       case NOT_ASKED ->
-          new Nothing(
+          unlessNoticed(
               messages.text("calendar.reminders.not-asked.title"),
               // The words of the source send to its notice: here the button is under them.
               messages.text("system-reminders.not-asked.text"),
@@ -132,10 +148,16 @@ final class SystemReminderActions {
   }
 
   private Nothing said(String state, Optional<Action> action) {
-    return new Nothing(
+    return unlessNoticed(
         messages.text("calendar.reminders." + state + ".title"),
         messages.text("calendar.reminders." + state + ".text"),
         action);
+  }
+
+  private Nothing unlessNoticed(String title, String text, Optional<Action> action) {
+    return noticed.get()
+        ? new Nothing(title, messages.text("system-reminders.see-notice"), Optional.empty())
+        : new Nothing(title, text, action);
   }
 
   private Nothing none() {

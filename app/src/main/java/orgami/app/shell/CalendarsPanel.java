@@ -1,5 +1,6 @@
 package orgami.app.shell;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
+import orgami.app.command.Command;
 import orgami.app.command.CommandId;
 import orgami.app.controls.CalendarsPopover;
 import orgami.app.i18n.Messages;
@@ -20,6 +22,8 @@ import orgami.app.model.CalendarLines.Group;
 import orgami.app.model.CalendarLines.Id;
 import orgami.app.model.CalendarLines.Reading;
 import orgami.app.model.CalendarNames;
+import orgami.app.model.SubscriptionWords;
+import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.CalendarInfo;
 import orgami.app.session.EditOutcome;
 import orgami.app.session.Session;
@@ -79,6 +83,7 @@ final class CalendarsPanel {
     this.others = others;
     this.preferences = preferences;
     others.calendarsProperty().addListener((_, _, _) -> update());
+    others.subscriptionsProperty().addListener((_, _, _) -> update());
     for (RunningSource<?> source : others.sources()) {
       source.onProperty().addListener((_, _, _) -> update());
       source.stateProperty().addListener((_, _, _) -> update());
@@ -115,6 +120,14 @@ final class CalendarsPanel {
     return new CalendarNames(calendar.systemCalendars(), calendar.hiddenCalendars());
   }
 
+  /** What a file says; if it has errors, it says nothing, and what was read before it applies. */
+  private CalendarNames names(PreferencesDocument document) {
+    return names(
+        document.result().hasErrors()
+            ? session.stateProperty().get().preferences()
+            : document.result().preferences());
+  }
+
   private void update() {
     Map<Group, Reading> on = new EnumMap<>(Group.class);
     for (RunningSource<?> source : others.sources()) {
@@ -138,12 +151,21 @@ final class CalendarsPanel {
   }
 
   /**
-   * Says in a few words that a calendar is not read, at the right of its line. M16-T08b answers
-   * here for a subscription that is not reached, and calls {@link #update} when that changes. The
-   * other sources have no calendar while they are not read: their title says it.
+   * Says in a few words that a calendar by address is not read, at the right of its line. The other
+   * sources have no calendar while they are not read: their title says it.
    */
-  private Optional<String> unread(CalendarInfo calendar) {
-    return Optional.empty();
+  private Optional<String> unread(Id id) {
+    if (id.group() != Group.ADDRESSES) {
+      return Optional.empty();
+    }
+    // Of those that look the same, the lines are in the order of the preferences, as these are.
+    return AddressCalendar.listed(others.subscriptions()).stream()
+        .filter(one -> one.calendars().contains(id.calendar()))
+        .skip(id.nth())
+        .findFirst()
+        .flatMap(one ->
+            new SubscriptionWords(messages, ZoneId.systemDefault(), session.clock().instant())
+                .unread(one.subscription()));
   }
 
   // --- What the user asks for --------------------------------------------------
@@ -172,6 +194,11 @@ final class CalendarsPanel {
               }
 
               @Override
+              public void showReminders() {
+                CalendarsPanel.this.showReminders();
+              }
+
+              @Override
               public void openPreferences() {
                 preferences.run();
               }
@@ -186,14 +213,22 @@ final class CalendarsPanel {
     return popover.filter(CalendarsPopover::isOpen);
   }
 
+  private void showReminders() {
+    window.commands().get(CommandId.SHOW_SYSTEM_REMINDERS).run();
+  }
+
   /** Makes the menu of the title in the sidebar: the foot of the popover. */
   ContextMenu menu() {
     MenuItem refresh = new MenuItem(messages.text("command.refresh-calendars"));
     refresh.setOnAction(_ -> others.refreshAll());
+    Command command = window.commands().get(CommandId.SHOW_SYSTEM_REMINDERS);
+    MenuItem reminders = new MenuItem(messages.text("system-reminders.title"));
+    reminders.setVisible(command.present().get());
+    reminders.setDisable(command.disabled().get());
+    reminders.setOnAction(_ -> showReminders());
     MenuItem page = new MenuItem(messages.text("calendars.preferences"));
     page.setOnAction(_ -> preferences.run());
-    // M16-T12: the item of the command Show System Reminders goes between these two.
-    return new ContextMenu(refresh, page);
+    return new ContextMenu(refresh, reminders, page);
   }
 
   /** Has the system ask for the access to a source, if it never did, or tries it again. */
@@ -236,7 +271,7 @@ final class CalendarsPanel {
    */
   private void write(PreferencesDocument seen, boolean again) {
     List<Choice> sent = List.copyOf(waiting);
-    CalendarNames before = names(seen.result().preferences());
+    CalendarNames before = names(seen);
     CalendarNames after = with(before, sent);
     List<PreferencesChange> changes = new ArrayList<>();
     change(ONLY, before.only(), after.only()).ifPresent(changes::add);
@@ -285,11 +320,11 @@ final class CalendarsPanel {
 
   private void settle(PreferencesDocument now) {
     writing = false;
-    names = names(now.result().preferences());
+    names = names(now);
     update();
   }
 
-  /** The boxes are again as the file says. */
+  /** The boxes are again as what applies. */
   private void refuse(PreferencesDocument now, Phrase reason) {
     waiting.clear();
     settle(now);

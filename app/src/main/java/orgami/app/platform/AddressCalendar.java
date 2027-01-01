@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import orgami.app.platform.CalendarInfo.Origin;
 import orgami.engine.calendars.Fetch;
 import orgami.engine.calendars.HttpFetch;
@@ -180,9 +181,39 @@ public final class AddressCalendar implements PlainCalendar {
     return ShownCalendar.infos(shown());
   }
 
+  /**
+   * A subscription with its calendars here: one for each kind of what it has.
+   *
+   * @param calendars equal to those that {@link #calendars} gives for it
+   */
+  public record Listed(SubscribedCalendar subscription, List<CalendarInfo> calendars) {
+    public Listed {
+      calendars = List.copyOf(calendars);
+    }
+  }
+
+  /**
+   * Tells which calendars are those of which subscription: a name does not, as two may have the
+   * same. Together and in this order they are what {@link #calendars} gives when the subscriptions
+   * stand so. The export of orgami has none, and is left out.
+   *
+   * @param all all of them, as {@link #subscriptions} has given them
+   */
+  public static List<Listed> listed(List<SubscribedCalendar> all) {
+    List<SubscribedCalendar> some = all.stream().filter(one -> !one.ownExport()).toList();
+    List<ShownCalendar> shown = shown(some);
+    return IntStream.range(0, some.size())
+        .mapToObj(i -> new Listed(some.get(i), ShownCalendar.infos(List.of(shown.get(i)))))
+        .toList();
+  }
+
   private List<ShownCalendar> shown() {
+    return shown(subscriptions());
+  }
+
+  private static List<ShownCalendar> shown(List<SubscribedCalendar> all) {
     return ShownCalendar.colored(
-        subscriptions().stream()
+        all.stream()
             .filter(one -> !one.ownExport())
             .map(one ->
                 new ShownCalendar(
