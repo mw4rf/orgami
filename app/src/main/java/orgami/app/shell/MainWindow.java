@@ -649,7 +649,7 @@ public final class MainWindow {
     return closedEntries;
   }
 
-  /** Whether the user has the events of the calendar of the system in sight. */
+  /** Whether the user has the events and the reminders of other calendars in sight. */
   BooleanProperty systemEventsProperty() {
     return systemEvents;
   }

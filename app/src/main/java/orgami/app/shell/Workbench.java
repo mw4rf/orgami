@@ -118,6 +118,7 @@ import orgami.app.platform.SystemCalendar;
 import orgami.app.platform.SystemEvent;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
+import orgami.app.platform.SystemReminders;
 import orgami.app.session.FolderOutcome;
 import orgami.app.session.HistoryAccess;
 import orgami.app.session.Session;
@@ -441,7 +442,7 @@ public final class Workbench {
   private final ChangesActions changes;
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
-  private final SystemEventActions systemEvents;
+  private final OtherCalendars otherCalendars;
   private final JournalPage journalPage;
   private final JournalNote journalNote;
   private final WikiPage wikiPage;
@@ -594,11 +595,32 @@ public final class Workbench {
     this(window, session, background, messages, chooser, SystemCalendar.NONE, Optional.empty());
   }
 
+  /** Puts the session in the window, with the calendar of the system and without its reminders. */
+  public Workbench(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      FolderChooser chooser,
+      SystemCalendar systemCalendar,
+      Optional<NativeTrials> trials) {
+    this(
+        window,
+        session,
+        background,
+        messages,
+        chooser,
+        systemCalendar,
+        SystemReminders.NONE,
+        trials);
+  }
+
   /**
-   * Puts the session in the window, with the calendar of the system.
+   * Puts the session in the window, with the calendar and the reminders of the system.
    *
    * @param systemCalendar read only if the preferences ask for its events
-   * @param trials those of the native code that the calendar calls; empty if it calls none
+   * @param systemReminders read only if the preferences ask for them
+   * @param trials those of the native code that the two call; empty if they call none
    */
   public Workbench(
       MainWindow window,
@@ -607,6 +629,7 @@ public final class Workbench {
       Messages messages,
       FolderChooser chooser,
       SystemCalendar systemCalendar,
+      SystemReminders systemReminders,
       Optional<NativeTrials> trials) {
     this.window = window;
     this.session = session;
@@ -720,20 +743,22 @@ public final class Workbench {
             background, messages, notebook::openDay, notebook::addToDay, periodNotes);
     this.dayPage = new DayNotePage(background, messages, periodNotes, handler);
     dayPage.agendaWidthProperty().bindBidirectional(window.dayListWidthProperty());
-    this.systemEvents =
-        new SystemEventActions(
+    this.otherCalendars =
+        new OtherCalendars(
             window,
             messages,
             systemCalendar,
+            systemReminders,
             trials,
             new FileCalendar(session.poll(), ZoneId::systemDefault),
             session::calendarFiles,
+            session.clock(),
             ready,
             this::showEvents);
-    list.setEvents(systemEvents);
-    calendar.setEvents(systemEvents);
-    column.setEvents(systemEvents);
-    dayPage.setEvents(systemEvents);
+    list.setEvents(otherCalendars);
+    calendar.setEvents(otherCalendars);
+    column.setEvents(otherCalendars);
+    dayPage.setEvents(otherCalendars);
     this.pageActions =
         new PageActions(
             session.writer(), actions, links, window.banners(), () -> state, this::read);
@@ -754,7 +779,7 @@ public final class Workbench {
     journalPage.under().setFolded(window.journalUnderProperty().get());
     window.journalUnderProperty().bind(journalPage.under().foldedProperty());
     JournalLevel.of(window.journalLevelProperty().get()).ifPresent(journalPage::setLevel);
-    journalPage.setEvents(systemEvents);
+    journalPage.setEvents(otherCalendars);
     this.agendaPage =
         new AgendaPage(
             background,
@@ -1006,7 +1031,7 @@ public final class Workbench {
             .and(Bindings.createBooleanBinding(() -> selected.get().size() == 1, selected)),
         messages.text("palette.reason.no-entry"));
 
-    new DiagnosticActions(window, session, background, messages, systemEvents::files);
+    new DiagnosticActions(window, session, background, messages, otherCalendars::files);
     new CalendarActions(window, session, messages, ready);
     this.reports = new ReportActions(window, session, messages, list, listed);
     new SyncActions(window, session, background, messages, ready);
@@ -1825,7 +1850,7 @@ public final class Workbench {
 
       @Override
       public void showEvent(SystemEvent event, Node beside) {
-        systemEvents.show(event, beside);
+        otherCalendars.show(event, beside);
       }
 
       @Override
@@ -2177,7 +2202,7 @@ public final class Workbench {
 
       @Override
       public void showEvent(SystemEvent event, Node beside) {
-        systemEvents.show(event, beside);
+        otherCalendars.show(event, beside);
       }
 
       @Override
@@ -2263,7 +2288,7 @@ public final class Workbench {
 
       @Override
       public void showEvent(SystemEvent event, Node beside) {
-        systemEvents.show(event, beside);
+        otherCalendars.show(event, beside);
       }
 
       @Override
@@ -2939,7 +2964,7 @@ public final class Workbench {
         open(row.entry());
       }
     } else if (intent instanceof RowIntent.ShowEvent(SystemEvent event)) {
-      systemEvents.show(
+      otherCalendars.show(
           event,
           isOnCalendar()
               ? calendar.selectedNode()
@@ -2976,7 +3001,10 @@ public final class Workbench {
     }
   }
 
-  /** The events of the calendar of the system have changed: they are drawn where they are seen. */
+  /**
+   * The events or the reminders of other calendars have changed: they are drawn where they are
+   * seen.
+   */
   private void showEvents() {
     if (!(state.phase() instanceof Ready)) {
       return;
@@ -3603,6 +3631,11 @@ public final class Workbench {
     return calendar;
   }
 
+  /** The other calendars, whose events and reminders the pages show. */
+  OtherCalendars otherCalendars() {
+    return otherCalendars;
+  }
+
   /** The entries beside the calendar. */
   EntriesColumn column() {
     return column;
@@ -3893,7 +3926,8 @@ public final class Workbench {
     // Before anything says a date of this state.
     messages.setDates(after.preferences().dates());
     actions.follow(after);
-    systemEvents.follow(after);
+    otherCalendars.follow(after);
+    calendar.setReminderRule(otherCalendars.rule());
     changes.follow(after);
     nameDays(after.preferences().calendar().daysCount());
     ready.set(after.phase() instanceof Ready);
@@ -4283,7 +4317,7 @@ public final class Workbench {
               messages,
               window.commands(),
               chooser,
-              systemEvents.words(),
+              otherCalendars.words(),
               notificationWords(),
               this::place,
               OperatingSystem.current());

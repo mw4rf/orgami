@@ -59,6 +59,11 @@ final class EventReading {
         .toList();
   }
 
+  /** Returns all the events in memory. */
+  List<SystemEvent> all() {
+    return events;
+  }
+
   /** Reads the same days again; returns whether any were wanted. */
   boolean again() {
     if (wanted == null) {

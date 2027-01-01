@@ -32,6 +32,9 @@ public final class FakeSystemReminders implements SystemReminders {
   /** What reading waits for, as with a system that takes its time. */
   public volatile CountDownLatch gate = new CountDownLatch(0);
 
+  /** What the user waits for before answering the question of the system. */
+  public volatile CountDownLatch question = new CountDownLatch(0);
+
   /** Names of the methods called, in order; {@code ask} when the user would have been asked. */
   public final List<String> calls = new CopyOnWriteArrayList<>();
 
@@ -84,6 +87,11 @@ public final class FakeSystemReminders implements SystemReminders {
     calls.add("open");
     if (state == State.NOT_ASKED && mayAsk) {
       calls.add("ask");
+      try {
+        question.await();
+      } catch (InterruptedException e) {
+        throw new IllegalStateException(e);
+      }
       state = afterAsking;
     }
     return state;

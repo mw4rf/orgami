@@ -28,6 +28,7 @@ import orgami.app.platform.SystemLocale;
 import orgami.app.platform.SystemMenu;
 import orgami.app.platform.SystemNotifications;
 import orgami.app.platform.SystemPresence;
+import orgami.app.platform.SystemReminders;
 import orgami.app.platform.SystemVersions;
 import orgami.app.platform.SystemWakeUps;
 import orgami.app.session.Environment;
@@ -276,6 +277,7 @@ public final class Main {
                   messages,
                   FolderChooser.SYSTEM,
                   trials.isPresent() ? SystemCalendar.current() : SystemCalendar.NONE,
+                  trials.isPresent() ? SystemReminders.current() : SystemReminders.NONE,
                   trials));
       workbench.ifPresent(made -> {
         made.setFileSaver(FileSaver.SYSTEM);
