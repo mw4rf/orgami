@@ -122,6 +122,7 @@ class CommandsTest {
           CommandId.TOGGLE_TEXT_AGE,
           CommandId.TOGGLE_CLOSED_ENTRIES,
           CommandId.TOGGLE_ENTRIES_COLUMN,
+          CommandId.CALENDARS,
           CommandId.TOGGLE_IMAGES,
           CommandId.ZOOM_IN,
           CommandId.ZOOM_OUT,

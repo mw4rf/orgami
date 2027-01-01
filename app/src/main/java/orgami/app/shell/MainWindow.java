@@ -892,6 +892,13 @@ public final class MainWindow {
     return palette;
   }
 
+  /** The button of the other calendars in the header in sight; empty where there is none. */
+  Optional<Node> calendarsButton() {
+    return Stream.<Node>of(header.calendars(), pageHead.calendars())
+        .filter(button -> button.getScene() == scene && button.isVisible())
+        .findFirst();
+  }
+
   /** What is drawn above everything else, as large as the window; the pointer goes through it. */
   StackPane overlay() {
     return overlay;

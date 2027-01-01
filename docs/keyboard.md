@@ -145,6 +145,7 @@ writes and goes on, and Escape gives the change up.
 | Show the Hours of the Day | none | `toggle-journal-hours` |
 | Show Entries Beside the Calendar | none | `toggle-entries-column` |
 | Show Other Calendars | none | `toggle-system-events` |
+| Calendars… | none | `calendars` |
 | Refresh Calendars | none | `refresh-calendars` |
 | Zoom In | none | `zoom-in` |
 | Zoom Out | none | `zoom-out` |

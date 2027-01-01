@@ -90,6 +90,7 @@ import orgami.app.journal.WikiPage;
 import orgami.app.links.LinkedFrom;
 import orgami.app.links.PlaceNames;
 import orgami.app.model.Banner;
+import orgami.app.model.CalendarLines;
 import orgami.app.model.CapturePlace;
 import orgami.app.model.DateWords;
 import orgami.app.model.EntryMatches;
@@ -443,6 +444,10 @@ public final class Workbench {
   private final NotebookActions notebook;
   private final DayNotePane dayNote;
   private final OtherCalendars otherCalendars;
+
+  /** Which of them are shown. */
+  private final CalendarsPanel calendarsPanel;
+
   private final JournalPage journalPage;
   private final JournalNote journalNote;
   private final WikiPage wikiPage;
@@ -755,6 +760,9 @@ public final class Workbench {
             session.clock(),
             ready,
             this::showEvents);
+    this.calendarsPanel =
+        new CalendarsPanel(
+            window, session, messages, otherCalendars, ready, this::showCalendarPreferences);
     list.setEvents(otherCalendars);
     calendar.setEvents(otherCalendars);
     column.setEvents(otherCalendars);
@@ -1123,6 +1131,8 @@ public final class Workbench {
       }
     });
     sidebarActions.setTagChoice(tagFilter::choice);
+    sidebarActions.setCalendarMenu(calendarsPanel::menu);
+    calendarsPanel.linesProperty().subscribe(sidebarActions::setCalendars);
     sidebarActions.setMoreMenus(key ->
         key instanceof SidebarItem.Tag(String name, _)
             ? Stream.of(
@@ -3636,6 +3646,11 @@ public final class Workbench {
     return otherCalendars;
   }
 
+  /** The boxes of the other calendars. */
+  CalendarsPanel calendarsPanel() {
+    return calendarsPanel;
+  }
+
   /** The entries beside the calendar. */
   EntriesColumn column() {
     return column;
@@ -3927,6 +3942,7 @@ public final class Workbench {
     messages.setDates(after.preferences().dates());
     actions.follow(after);
     otherCalendars.follow(after);
+    calendarsPanel.follow(after);
     calendar.setReminderRule(otherCalendars.rule());
     changes.follow(after);
     nameDays(after.preferences().calendar().daysCount());
@@ -4334,6 +4350,12 @@ public final class Workbench {
     preferences.show();
   }
 
+  /** Opens the page Other calendars of the preferences. */
+  private void showCalendarPreferences() {
+    showPreferences();
+    preferences.show(PreferencePath.of("calendar", "system_events"));
+  }
+
   private void checkConnection() {
     showPreferences();
     preferences.checkConnection();
@@ -4376,13 +4398,18 @@ public final class Workbench {
       case SidebarItem.Recent(KeptPlaces.Place kept) -> open(kept);
       case SidebarItem.BadFolder _ -> goFromSidebar(new Problems());
       case SidebarItem.Category(String name) -> narrow(filter.toggleCategory(name));
+      case SidebarItem.Calendar(CalendarLines.Id id) -> calendarsPanel.toggle(id);
+      case SidebarItem.CalendarAsk(CalendarLines.Group group) -> calendarsPanel.ask(group);
+      // The line has no room for all that there is to say.
+      case SidebarItem.CalendarHelp _, SidebarItem.CalendarSource _ -> calendarsPanel.open();
       // Groups open and close by themselves, and the tags have a way of their own.
       case SidebarItem.Tag _,
           SidebarItem.Section _,
           SidebarItem.Area _,
           SidebarItem.Directory _,
           SidebarItem.NoteFolder _,
-          SidebarItem.NotesOf _ -> {}
+          SidebarItem.NotesOf _,
+          SidebarItem.CalendarAccount _ -> {}
     }
   }
 

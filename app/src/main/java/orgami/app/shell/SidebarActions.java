@@ -26,6 +26,7 @@ import orgami.app.controls.ChoiceButton.Choice;
 import orgami.app.controls.SidebarView;
 import orgami.app.i18n.Messages;
 import orgami.app.links.PlaceNames;
+import orgami.app.model.CalendarLines;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.KeptPlaces.Opening;
 import orgami.app.model.KeptPlaces.Place;
@@ -66,6 +67,7 @@ final class SidebarActions {
   private final Background.Slot counting;
   private final Background.Slot looking;
   private SessionState state;
+  private CalendarLines calendars = CalendarLines.NONE;
 
   /** The notes in another part of the window than the sidebar, and what shows them there. */
   private Optional<SidebarView> noteLines = Optional.empty();
@@ -157,6 +159,14 @@ final class SidebarActions {
     }
   }
 
+  /** The other calendars are others, or are shown or hidden now. */
+  void setCalendars(CalendarLines value) {
+    calendars = value;
+    if (made != null) {
+      show();
+    }
+  }
+
   /** Makes nothing more until there are files again. */
   void cancel() {
     state = null;
@@ -208,9 +218,15 @@ final class SidebarActions {
   }
 
   private void show() {
+    sidebar.setCalendars(calendars);
     SidebarModel model =
         made.model()
-            .with(places.get(), made.state(), names.apply(made.state().content())::name, messages);
+            .with(
+                places.get(),
+                calendars,
+                made.state(),
+                names.apply(made.state().content())::name,
+                messages);
     sidebar.show(model);
     showNotes.accept(made.notes().notes(places.get(), recentCount(made.state()), messages));
     onShown.accept(model);
@@ -370,6 +386,7 @@ final class SidebarActions {
 
   private Function<SidebarItem.Key, List<MenuItem>> more = _ -> List.of();
   private Supplier<Optional<ContextMenu>> tagChoice = Optional::empty;
+  private Supplier<Optional<ContextMenu>> calendarMenu = Optional::empty;
 
   private Optional<ContextMenu> menu(SidebarItem.Key key) {
     if (state == null) {
@@ -381,6 +398,7 @@ final class SidebarActions {
       case Section section when section == Section.FILES ->
           Optional.of(orders(orders.get().files(), order -> orders.get().withFiles(order)));
       case Section section when section == Section.TAGS -> tagChoice.get();
+      case Section section when section == Section.CALENDARS -> calendarMenu.get();
       case SidebarItem.Note(Path file) -> Optional.of(menu(key, file));
       case SidebarItem.OrgFile(Path file, _) -> Optional.of(menu(key, file));
       case SidebarItem.Pinned(Place place) -> Optional.of(menu(key, place.file()));
@@ -397,6 +415,11 @@ final class SidebarActions {
   /** Sets what makes the menu of the title of the tags. */
   void setTagChoice(Supplier<ContextMenu> menu) {
     tagChoice = () -> Optional.of(menu.get());
+  }
+
+  /** Sets what makes the menu of the title of the other calendars. */
+  void setCalendarMenu(Supplier<ContextMenu> menu) {
+    calendarMenu = () -> Optional.of(menu.get());
   }
 
   /** Sets what gives the menu of a line, or adds to it if it has one here; no items, no menu. */

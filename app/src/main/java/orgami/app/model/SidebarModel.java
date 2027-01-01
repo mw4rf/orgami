@@ -32,6 +32,7 @@ import orgami.app.model.SidebarItem.NotesOf;
 import orgami.app.model.SidebarItem.OrgFile;
 import orgami.app.model.SidebarItem.Section;
 import orgami.app.model.SidebarItem.View;
+import orgami.app.platform.SystemCalendar.State;
 import orgami.app.session.FilesOnDisk;
 import orgami.app.session.SessionState;
 import orgami.app.session.WorkspaceContent;
@@ -144,8 +145,8 @@ public record SidebarModel(List<SidebarItem> sections) {
             case NOTES -> maker.notes();
             case CATEGORIES -> maker.categories();
             case TAGS -> maker.tags();
+            // They are not in the files; see with.
             case PINNED, RECENT -> List.of();
-            // Nothing makes its lines yet (M16-T13), so it is not shown.
             case CALENDARS -> List.of();
           };
       add(sections, Section.of(group), items, messages);
@@ -155,12 +156,13 @@ public record SidebarModel(List<SidebarItem> sections) {
 
   /**
    * Returns this sidebar with the files that the user has pinned and those opened last, as far as
-   * they are in the workspace. Nothing is read or evaluated for it.
+   * they are in the workspace, and with the other calendars. Nothing is read or evaluated for it.
    *
    * @param state the one that this sidebar was made of
    */
   public SidebarModel with(
       KeptPlaces places,
+      CalendarLines calendars,
       SessionState state,
       Function<FileOutline, String> names,
       Messages messages) {
@@ -182,10 +184,51 @@ public record SidebarModel(List<SidebarItem> sections) {
                     .limit(state.preferences().ui().sidebar().recentCount())
                     .toList(),
                 messages);
+        case CALENDARS -> add(all, section, items(calendars, messages), messages);
         default -> sections.stream().filter(one -> one.key() == section).forEach(all::add);
       }
     }
     return new SidebarModel(all);
+  }
+
+  /** One step in at most: a title of an account is over its calendars, which are not under it. */
+  private static List<SidebarItem> items(CalendarLines calendars, Messages messages) {
+    return calendars.sources().stream()
+        .map(source -> {
+          CalendarLines.Group group = source.group();
+          List<SidebarItem> under = new ArrayList<>();
+          List<CalendarLines.Account> accounts = source.accounts();
+          for (int i = 0; i < accounts.size(); i++) {
+            if (accounts.get(i).title().isPresent()) {
+              under.add(
+                  new SidebarItem(
+                      new SidebarItem.CalendarAccount(group, i),
+                      accounts.get(i).title().get(),
+                      ""));
+            }
+            for (CalendarLines.Line line : accounts.get(i).lines()) {
+              under.add(
+                  new SidebarItem(
+                      new SidebarItem.Calendar(line.id()),
+                      line.label(messages),
+                      line.unread().orElse("")));
+            }
+          }
+          source
+              .ask(messages)
+              .ifPresent(
+                  text -> under.add(new SidebarItem(new SidebarItem.CalendarAsk(group), text, "")));
+          if (source.reading().state() == State.REFUSED) {
+            under.add(
+                new SidebarItem(
+                    new SidebarItem.CalendarHelp(group),
+                    messages.text("calendars.where-allowed"),
+                    ""));
+          }
+          return new SidebarItem(
+              new SidebarItem.CalendarSource(group), source.title(), source.word(), true, under);
+        })
+        .toList();
   }
 
   /**

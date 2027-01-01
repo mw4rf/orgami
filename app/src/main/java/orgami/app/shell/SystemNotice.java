@@ -70,7 +70,7 @@ final class SystemNotice implements SourceNotice {
     }
     String title = messages.text(key() + ".title");
     String text = messages.text(key() + ".text");
-    words.set(title + " " + text);
+    words.set(title + ". " + text);
     window
         .banners()
         .show(new Banner(Banner.Tone.WARNING, Banner.Subject.of(kind), title, text, actions()));

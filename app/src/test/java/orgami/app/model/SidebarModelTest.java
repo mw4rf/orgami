@@ -332,7 +332,12 @@ class SidebarModelTest {
     KeptPlaces.Place place =
         new KeptPlaces.Place(files.root().resolve("notes/a.org"), KeptPlaces.Opening.EDITOR);
     return of(state, messages)
-        .with(KeptPlaces.NONE.pin(place).opened(place), state, Notes::title, messages)
+        .with(
+            KeptPlaces.NONE.pin(place).opened(place),
+            CalendarLines.NONE,
+            state,
+            Notes::title,
+            messages)
         .sections()
         .stream()
         .map(SidebarItem::key)

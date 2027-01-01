@@ -72,6 +72,11 @@ final class WindowHeader extends HBox {
   private final Button sidebar;
   private final Button inspector;
   private final Button capture;
+  private final Button calendars;
+
+  /** Whether the page is one of the calendar, which the button of the calendars is for. */
+  private boolean inCalendar;
+
   private final List<ToggleButton> viewButtons;
   private final TextField search = new SpokenField();
   private final HBox tools;
@@ -99,6 +104,7 @@ final class WindowHeader extends HBox {
       Font font,
       List<Node> choice,
       boolean ownRow,
+      boolean inCalendar,
       DatePreferences dates) {}
 
   WindowHeader(Commands commands, Messages messages) {
@@ -137,9 +143,20 @@ final class WindowHeader extends HBox {
             iconButton(CommandId.GO_BACK, Icon.BACK),
             iconButton(CommandId.GO_FORWARD, Icon.FORWARD));
     capture = iconButton(CommandId.CAPTURE, Icon.ADD);
+    calendars = iconButton(CommandId.CALENDARS, Icon.CALENDARS);
+    calendars.setAccessibleText(messages.text("calendars.title"));
+    show(List.of(calendars), false);
     getChildren()
         .addAll(
-            sidebar, steps.getFirst(), today, steps.getLast(), title, tools, capture, inspector);
+            sidebar,
+            steps.getFirst(),
+            today,
+            steps.getLast(),
+            title,
+            calendars,
+            tools,
+            capture,
+            inspector);
     getChildren().stream()
         .filter(ButtonBase.class::isInstance)
         .forEach(button -> ((Region) button).setMinWidth(Region.USE_PREF_SIZE));
@@ -182,6 +199,18 @@ final class WindowHeader extends HBox {
     for (ToggleButton button : viewButtons) {
       button.setSelected(button.getUserData() == view);
     }
+    inCalendar = isOfCalendar(kind);
+    requestLayout();
+  }
+
+  /** Whether the view that a command shows is one of the calendar; null is of none. */
+  static boolean isOfCalendar(CommandId kind) {
+    return kind != null && kind != CommandId.SHOW_DAY_NOTE;
+  }
+
+  /** The button of the other calendars, in sight on a page of the calendar only. */
+  Button calendars() {
+    return calendars;
   }
 
   /** Returns the command that shows a view. */
@@ -234,7 +263,8 @@ final class WindowHeader extends HBox {
     if (!right || swapped) {
       parts.add(swapped ? inspector : sidebar);
     }
-    parts.addAll(List.of(steps.getFirst(), today, steps.getLast(), title, tools, capture));
+    parts.addAll(
+        List.of(steps.getFirst(), today, steps.getLast(), title, calendars, tools, capture));
     if (!swapped) {
       parts.add(inspector);
     }
@@ -296,6 +326,7 @@ final class WindowHeader extends HBox {
             title.getFont(),
             switcher.getChildren().stream().filter(Node::isManaged).toList(),
             ownRow,
+            inCalendar,
             messages.dates());
     if (!now.equals(fitted)) {
       if (fitted == null
@@ -327,7 +358,10 @@ final class WindowHeader extends HBox {
   private void fit() {
     double always = snappedLeftInset() + snappedRightInset();
     for (Node child : getChildren()) {
-      if (child instanceof Button button && button != today && !steps.contains(button)) {
+      if (child instanceof Button button
+          && button != today
+          && button != calendars
+          && !steps.contains(button)) {
         always += widthOf(button);
       }
     }
@@ -337,13 +371,16 @@ final class WindowHeader extends HBox {
     // menu and the shortcuts have too gives way.
     show(steps, !ownRow || others <= getWidth());
     show(List.of(today), !ownRow || withToday <= getWidth());
+    // Its room is kept on every page: the choice of the view does not come and go with it.
+    double withCalendars = others + widthOf(calendars);
+    show(List.of(calendars), inCalendar && (!ownRow || withCalendars <= getWidth()));
     if (ownRow) {
       show(List.of(switcher), false);
       title.setMinWidth(0);
       return;
     }
     double besideTitle =
-        others
+        withCalendars
             + getSpacing()
             + tools.snappedLeftInset()
             + tools.snappedRightInset()

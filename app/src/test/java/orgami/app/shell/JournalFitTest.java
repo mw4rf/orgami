@@ -773,7 +773,7 @@ class JournalFitTest {
     checkIconButtons("top-bar", 2);
     checkIconButtons("week-row", 3);
     run(CommandId.SHOW_AGENDA);
-    checkIconButtons("page-head", 2);
+    checkIconButtons("page-head", 3);
     checkIconButtons("zoom-buttons", 2);
     HeadlessFx.run(
         () -> workbench.calendar().lines().select(row -> row.plainTitle().startsWith("Visit")));

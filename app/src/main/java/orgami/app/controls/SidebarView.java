@@ -17,6 +17,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
+import javafx.geometry.Insets;
 import javafx.geometry.Side;
 import javafx.scene.AccessibleAttribute;
 import javafx.scene.AccessibleRole;
@@ -42,6 +43,7 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 import orgami.app.i18n.Messages;
+import orgami.app.model.CalendarLines;
 import orgami.app.model.KeptPlaces;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarItem.BadFolder;
@@ -72,6 +74,14 @@ public final class SidebarView extends VBox {
   private static final PseudoClass SECTION = PseudoClass.getPseudoClass("section");
   private static final PseudoClass PROBLEM = PseudoClass.getPseudoClass("problem");
 
+  /** The box of a calendar that cannot be changed. */
+  private static final PseudoClass FIXED = PseudoClass.getPseudoClass("fixed");
+
+  private static final PseudoClass ACCOUNT = PseudoClass.getPseudoClass("account");
+
+  /** A line that does something, and goes nowhere. */
+  private static final PseudoClass ACTION = PseudoClass.getPseudoClass("action");
+
   private final Messages messages;
 
   /** Null in a view that has the notes only. */
@@ -97,6 +107,9 @@ public final class SidebarView extends VBox {
 
   /** The files with news. */
   private Set<Path> news = Set.of();
+
+  /** What the boxes of the other calendars show. */
+  private CalendarLines calendars = CalendarLines.NONE;
 
   private final ReadOnlyObjectWrapper<Optional<Key>> current =
       new ReadOnlyObjectWrapper<>(this, "current", Optional.empty());
@@ -289,6 +302,17 @@ public final class SidebarView extends VBox {
   public void setNews(Set<Path> files) {
     if (!files.equals(news)) {
       news = Set.copyOf(files);
+      list.refresh();
+    }
+  }
+
+  /**
+   * Sets what the boxes of the other calendars show; their lines are in the model, which is to be
+   * {@link #show shown} after it if they are others.
+   */
+  public void setCalendars(CalendarLines value) {
+    if (!value.equals(calendars)) {
+      calendars = value;
       list.refresh();
     }
   }
@@ -784,7 +808,10 @@ public final class SidebarView extends VBox {
     private static final double INDENT = 14;
 
     /** Where the name is among the nodes of the line. */
-    private static final int NAME = 2;
+    private static final int NAME = 3;
+
+    /** In the place of the arrow, for one of the other calendars. */
+    private final CalendarMark box = new CalendarMark();
 
     private final Tooltip tooltip = new Tooltip();
     private final Region margin = new Region();
@@ -806,10 +833,12 @@ public final class SidebarView extends VBox {
     private final Region fresh = new Region();
 
     private final HBox line =
-        new HBox(margin, disclosure, name, fresh, taken, excluded, count, order);
+        new HBox(margin, disclosure, box, name, fresh, taken, excluded, count, order);
 
     Cell() {
       getStyleClass().add("sidebar-row");
+      // As wide as the arrow with it: the names are under each other.
+      HBox.setMargin(box, new Insets(0, 1, 0, 1));
       line.getStyleClass().add("sidebar-line");
       name.getStyleClass().add("sidebar-name");
       name.setMinWidth(0);
@@ -869,6 +898,24 @@ public final class SidebarView extends VBox {
       };
     }
 
+    /** What a line of the other calendars has no room for. */
+    private Optional<String> about(Row row) {
+      return switch (row.key()) {
+        case SidebarItem.Calendar(CalendarLines.Id id) ->
+            calendars
+                .line(id)
+                .filter(line -> !line.named())
+                .map(_ -> messages.text("calendars.cannot-name"));
+        case SidebarItem.CalendarSource(CalendarLines.Group group) -> why(group);
+        case SidebarItem.CalendarHelp(CalendarLines.Group group) -> why(group);
+        default -> Optional.empty();
+      };
+    }
+
+    private Optional<String> why(CalendarLines.Group group) {
+      return calendars.source(group).flatMap(CalendarLines.Source::why);
+    }
+
     private void menuRequested(ContextMenuEvent event) {
       if (getItem() == null || event.isKeyboardTrigger()) {
         return;
@@ -891,9 +938,11 @@ public final class SidebarView extends VBox {
       line.setVisible(shown);
       boolean ordered = shown && (row.key() == Section.NOTES || row.key() == Section.FILES);
       boolean matched = shown && row.key() == Section.TAGS;
-      show(order, ordered || matched);
-      if (ordered || matched) {
-        orderTip.setText(messages.text(matched ? "sidebar.tags.menu" : "sort.menu"));
+      boolean others = shown && row.key() == Section.CALENDARS;
+      show(order, ordered || matched || others);
+      if (ordered || matched || others) {
+        orderTip.setText(
+            messages.text(others ? "calendars.menu" : matched ? "sidebar.tags.menu" : "sort.menu"));
         order.setAccessibleText(orderTip.getText());
       }
       show(fresh, shown && hasNews(row));
@@ -903,6 +952,20 @@ public final class SidebarView extends VBox {
       pseudoClassStateChanged(CHOSEN, shown && isChosen(row));
       pseudoClassStateChanged(SECTION, shown && row.key() instanceof Section);
       pseudoClassStateChanged(PROBLEM, shown && row.key() instanceof BadFolder);
+      Optional<CalendarLines.Line> calendar =
+          shown && row.key() instanceof SidebarItem.Calendar(CalendarLines.Id id)
+              ? calendars.line(id)
+              : Optional.empty();
+      show(box, calendar.isPresent());
+      disclosure.setManaged(calendar.isEmpty());
+      calendar.ifPresent(one -> box.show(one.calendar().color(), one.shown()));
+      pseudoClassStateChanged(FIXED, calendar.filter(one -> !one.named()).isPresent());
+      pseudoClassStateChanged(ACCOUNT, shown && row.key() instanceof SidebarItem.CalendarAccount);
+      pseudoClassStateChanged(
+          ACTION,
+          shown
+              && (row.key() instanceof SidebarItem.CalendarAsk
+                  || row.key() instanceof SidebarItem.CalendarHelp));
       dragging.mark(this);
       setAccessibleHelp(shown ? help(row.key()) : null);
       if (!shown) {
@@ -911,7 +974,7 @@ public final class SidebarView extends VBox {
         return;
       }
       margin.setMinWidth(row.depth() * INDENT);
-      disclosure.setVisible(row.expandable());
+      disclosure.setVisible(row.expandable() && calendar.isEmpty());
       disclosure.setRotate(row.open() ? 90 : 0);
       name.setText(row.label());
       Node shownName = rename != null && row.key().equals(rename.key) ? rename.field : name;
@@ -922,8 +985,15 @@ public final class SidebarView extends VBox {
       count.setText(readOnly ? messages.text("sidebar.read-only") : row.count());
       Optional<String> key =
           row.selectionKey().map(typed -> messages.text("sidebar.view-key", typed));
-      tooltip.setText(key.orElse(""));
-      setTooltip(key.isPresent() ? tooltip : null);
+      String more = key.or(() -> about(row)).orElse("");
+      tooltip.setText(more);
+      setTooltip(more.isEmpty() ? null : tooltip);
+      if (calendar.isPresent()) {
+        setAccessibleText(calendar.get().spoken(messages));
+        setAccessibleHelp(calendar.get().named() ? null : more);
+        notifyAccessibleAttributeChanged(AccessibleAttribute.TEXT);
+        return;
+      }
       setAccessibleText(
           List.of(
                   row.label(),
@@ -936,6 +1006,7 @@ public final class SidebarView extends VBox {
                       : "",
                   ordered ? messages.text("sidebar.ordered") : "",
                   matched ? messages.text("sidebar.tags.ordered") : "",
+                  about(row).orElse(""),
                   hasNews(row)
                       ? messages.text(row.expandable() ? "changes.mark.folder" : "changes.mark")
                       : "",

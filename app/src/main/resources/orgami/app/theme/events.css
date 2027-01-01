@@ -100,3 +100,130 @@
 .event-popover .button:armed {
     -fx-background-color: -og-text-faint, -og-control-pressed;
 }
+
+/* ---- The panel Calendars ------------------------------------------------------------------------ */
+
+/* The outline is seen whatever the colour of the calendar is. */
+.calendar-box {
+    -og-icon: transparent;
+    -fx-background-color: -og-text-faint, -og-tint, -og-surface;
+    -fx-background-insets: 0, 1px, 3px;
+    -fx-background-radius: 3px, 2px, 1px;
+}
+
+/* The hues of the stylesheet are pale where it is dark; a colour of a calendar is as it is. */
+.calendar-box:shown {
+    -og-icon: -og-surface;
+    -fx-background-color: -og-text-faint, -og-tint;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 3px, 2px;
+}
+
+.calendar-box.tint-custom:shown {
+    -og-icon: white;
+}
+
+.calendar-box.tint-custom:shown:pale {
+    -og-icon: black;
+}
+
+.calendars-list {
+    -fx-spacing: 12px;
+}
+
+.calendar-source, .calendar-boxes {
+    -fx-spacing: 2px;
+}
+
+.calendar-source > .button {
+    -fx-translate-x: 8px;
+}
+
+.calendar-source-head {
+    -fx-alignment: baseline-left;
+    -fx-spacing: 8px;
+    -fx-padding: 0 8px 2px 0;
+}
+
+.calendar-source-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -og-text;
+}
+
+.calendar-account {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 4px 8px 0 8px;
+}
+
+.calendar-word {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.calendar-why {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+    -fx-padding: 0 8px 0 8px;
+}
+
+.calendar-line {
+    -fx-alignment: center-left;
+    -fx-spacing: 8px;
+    -fx-padding: 4px 8px 4px 8px;
+    -fx-background-radius: 6px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2px;
+    -fx-border-insets: 0;
+    -fx-border-radius: 6px;
+    -fx-cursor: hand;
+}
+
+.calendar-line:hover {
+    -fx-background-color: -og-hover;
+}
+
+.calendar-line:focus-visible {
+    -fx-border-color: -og-focus;
+}
+
+.calendar-line > .label {
+    -fx-text-fill: -og-text;
+}
+
+.calendar-line > .calendar-word {
+    -fx-text-fill: -og-text-secondary;
+}
+
+/* The preferences cannot name it. */
+.calendar-line:fixed {
+    -fx-cursor: default;
+}
+
+.calendar-line:fixed > .calendar-box, .sidebar-row:fixed .calendar-box {
+    -fx-opacity: 0.5;
+}
+
+.calendar-line:fixed > .label, .sidebar-row:fixed .sidebar-name {
+    -fx-text-fill: -og-text-secondary;
+}
+
+.calendars-choice {
+    -fx-text-fill: -og-text;
+}
+
+.calendars-foot {
+    -fx-hgap: 8px;
+    -fx-vgap: 8px;
+    -fx-padding: 8px 0 0 0;
+}
+
+/* In the sidebar. */
+.sidebar-row:account .sidebar-name {
+    -fx-font-size: 0.923em;
+    -fx-text-fill: -og-text-secondary;
+}
+
+.sidebar-row:action .sidebar-name {
+    -fx-text-fill: -og-accent-text;
+}
