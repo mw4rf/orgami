@@ -14,27 +14,30 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javafx.scene.paint.Color;
-import orgami.engine.ical.Occurrence;
+import orgami.app.platform.CalendarInfo.Origin;
 import orgami.engine.ical.ReadCalendar;
-import orgami.engine.query.Days;
+import orgami.engine.ical.ReadTask;
 
 /**
- * The calendar of iCalendar files, on every system (DEC-041): those that the preferences name, and
- * those of the folders that they name. They are only read, and nothing is fetched from anywhere.
- * While it is open, it looks now and then whether they have changed.
+ * The events and the reminders of iCalendar files, on every system (DEC-041): those that the
+ * preferences name, and those of the folders that they name. They are only read, and nothing is
+ * fetched from anywhere. While it is open, it looks now and then whether they have changed.
  */
-public final class FileCalendar implements SystemCalendar {
+public final class FileCalendar implements PlainCalendar {
   /** No calendar of a person is as large, and what is larger is not read at all. */
   static final int LARGEST_MB = 20;
 
@@ -57,6 +60,11 @@ public final class FileCalendar implements SystemCalendar {
    * @param unknownZones how many have a time zone that is not known
    * @param unknownRules how many repeat in a way that is not understood
    * @param undated how many are left out as their start cannot be read
+   * @param reminders how many they have, those that are done too, each counted once whatever its
+   *     repeats
+   * @param unknownReminderZones how many of these have a time zone that is not known
+   * @param undatedReminders how many have no date as the one they state cannot be read
+   * @param repeatedReminders how many repeat, and are there once
    * @param faults by path
    */
   public record Report(
@@ -65,8 +73,12 @@ public final class FileCalendar implements SystemCalendar {
       int unknownZones,
       int unknownRules,
       int undated,
+      int reminders,
+      int unknownReminderZones,
+      int undatedReminders,
+      int repeatedReminders,
       Map<Path, Fault> faults) {
-    public static final Report NOTHING = new Report(0, 0, 0, 0, 0, Map.of());
+    public static final Report NOTHING = new Report(0, 0, 0, 0, 0, 0, 0, 0, 0, Map.of());
 
     public Report {
       faults = Collections.unmodifiableMap(new TreeMap<>(faults));
@@ -86,6 +98,15 @@ public final class FileCalendar implements SystemCalendar {
   /** What a file has, or why nothing is known of it. */
   private record Read(Stamp stamp, ZoneId zone, Optional<ReadCalendar> calendar, Fault fault) {}
 
+  /** By which the files of one calendar are known: those of a folder that have one name. */
+  private record Place(String name, Path path) {
+    /** Does not say the name. */
+    @Override
+    public String toString() {
+      return "Place";
+    }
+  }
+
   private final Duration poll;
   private final Supplier<ZoneId> zone;
 
@@ -95,6 +116,7 @@ public final class FileCalendar implements SystemCalendar {
   private List<Path> paths = List.of();
   private Scan scan = new Scan(Map.of(), Map.of());
   private Map<Path, Read> known = Map.of();
+  private List<ShownCalendar> shown = List.of();
   private Report report = Report.NOTHING;
 
   /** Null while it is closed. */
@@ -129,7 +151,7 @@ public final class FileCalendar implements SystemCalendar {
     ZoneId here = zone.get();
     // Before the reading: a change that comes during it is seen as one.
     scan = scan(paths);
-    Map<Path, Read> now = new HashMap<>();
+    Map<Path, Read> now = new LinkedHashMap<>();
     scan.files.forEach((file, stamp) -> {
       Read before = known.get(file);
       now.put(
@@ -139,6 +161,7 @@ public final class FileCalendar implements SystemCalendar {
               : read(file, stamp, here));
     });
     known = now;
+    shown = shown(now);
     report = report(now, scan.faults);
     if (poller == null) {
       poller =
@@ -168,32 +191,18 @@ public final class FileCalendar implements SystemCalendar {
 
   @Override
   public synchronized List<SystemEvent> events(LocalDate first, LocalDate last) {
-    Days days = new Days(first, last);
-    List<SystemEvent> events = new ArrayList<>();
-    known.forEach((file, read) ->
-        read.calendar.ifPresent(calendar -> {
-          String name = name(file, read.stamp.inFolder, calendar);
-          Optional<String> color = calendar.color().flatMap(FileCalendar::color);
-          for (Occurrence one : calendar.on(days)) {
-            events.add(
-                new SystemEvent(
-                    one.title(),
-                    one.start(),
-                    one.end(),
-                    one.wholeDay(),
-                    name,
-                    color,
-                    one.place(),
-                    false));
-          }
-        }));
-    return events;
+    return ShownCalendar.events(shown, first, last);
   }
 
-  /** None yet: M16-T08 gives them. */
   @Override
-  public List<CalendarInfo> calendars() {
-    return List.of();
+  public synchronized List<SystemReminder> reminders(LocalDate doneSince) {
+    return ShownCalendar.reminders(shown, doneSince);
+  }
+
+  /** A file with events and reminders is there twice, once for each. */
+  @Override
+  public synchronized List<CalendarInfo> calendars() {
+    return ShownCalendar.infos(shown);
   }
 
   @Override
@@ -209,13 +218,15 @@ public final class FileCalendar implements SystemCalendar {
     }
     scan = new Scan(Map.of(), Map.of());
     known = Map.of();
+    shown = List.of();
     report = Report.NOTHING;
   }
 
   // --- Files -------------------------------------------------------------------
 
+  /** In the order of the preferences, and in a folder in that of the names. */
   private static Scan scan(List<Path> paths) {
-    Map<Path, Stamp> files = new HashMap<>();
+    Map<Path, Stamp> files = new LinkedHashMap<>();
     Map<Path, Fault> faults = new HashMap<>();
     for (Path path : paths) {
       try {
@@ -242,6 +253,7 @@ public final class FileCalendar implements SystemCalendar {
                 return !name.startsWith(".") && name.toLowerCase(Locale.ROOT).endsWith(EXTENSION);
               })
           .filter(file -> !Files.isDirectory(file))
+          .sorted()
           .toList();
     } catch (UncheckedIOException e) {
       throw e.getCause();
@@ -299,16 +311,56 @@ public final class FileCalendar implements SystemCalendar {
         known.values().stream().flatMap(read -> read.calendar.stream()).toList();
     return new Report(
         known.size() - (faults.size() - scanned.size()),
-        calendars.stream().mapToInt(ReadCalendar::events).sum(),
-        calendars.stream().mapToInt(ReadCalendar::unknownZones).sum(),
-        calendars.stream().mapToInt(ReadCalendar::unknownRules).sum(),
-        calendars.stream().mapToInt(ReadCalendar::undated).sum(),
+        sum(calendars, ReadCalendar::events),
+        sum(calendars, ReadCalendar::unknownZones),
+        sum(calendars, ReadCalendar::unknownRules),
+        sum(calendars, ReadCalendar::undated),
+        sum(calendars, calendar -> calendar.tasks().size()),
+        sum(calendars, ReadCalendar::unknownTaskZones),
+        sum(calendars, ReadCalendar::undatedTasks),
+        sum(calendars, ReadCalendar::repeatedTasks),
         faults);
+  }
+
+  private static int sum(List<ReadCalendar> calendars, ToIntFunction<ReadCalendar> count) {
+    return calendars.stream().mapToInt(count).sum();
+  }
+
+  /** Returns the calendars in the order of the files. The first colour that one states is its. */
+  private static List<ShownCalendar> shown(Map<Path, Read> known) {
+    Map<Place, List<ReadCalendar>> places = new LinkedHashMap<>();
+    known.forEach((file, read) ->
+        read.calendar
+            .filter(calendar -> !read.stamp.inFolder || !isNothing(calendar))
+            .ifPresent(calendar -> {
+              String name = name(file, read.stamp.inFolder, calendar);
+              Path path = read.stamp.inFolder ? file.getParent() : file;
+              places.computeIfAbsent(new Place(name, path), _ -> new ArrayList<>()).add(calendar);
+            }));
+    List<ShownCalendar> calendars = new ArrayList<>();
+    places.forEach((place, parts) ->
+        calendars.add(
+            new ShownCalendar(
+                place.name,
+                parts.stream()
+                    .flatMap(part -> part.color().flatMap(ShownCalendar::color).stream())
+                    .findFirst(),
+                Origin.FILE,
+                parts)));
+    return ShownCalendar.colored(calendars);
+  }
+
+  /**
+   * Whether a file has nothing to show and states no name, as that of an event that was cancelled.
+   * In a folder its own name may be the identity of that event, which is no name of a calendar.
+   */
+  private static boolean isNothing(ReadCalendar calendar) {
+    return calendar.name().isEmpty() && calendar.events() == 0 && calendar.tasks().isEmpty();
   }
 
   /**
    * Returns the name of a calendar: its own, else that of the file. A folder of a synchronisation
-   * tool has a file for each event, named after the identity of the event, which no user has ever
+   * tool has a file for each event or reminder, named after its identity, which no user has ever
    * seen: there the folder is the calendar.
    */
   private static String name(Path file, boolean inFolder, ReadCalendar calendar) {
@@ -322,19 +374,25 @@ public final class FileCalendar implements SystemCalendar {
           Path folder = file.getParent().getFileName();
           return inFolder
                   && folder != null
-                  && calendar.onlyIdentity().filter(name::equals).isPresent()
+                  && onlyIdentity(calendar).filter(name::equals).isPresent()
               ? folder.toString()
               : name;
         });
   }
 
-  /** Returns {@code #rrggbb}, or nothing for what is no colour. */
-  static Optional<String> color(String written) {
-    try {
-      Color color = Color.web(written);
-      return Optional.of("#" + color.toString().substring(2, 8));
-    } catch (IllegalArgumentException e) {
-      return Optional.empty();
+  /** Returns the identity that all of its events and reminders have, if there is one only. */
+  private static Optional<String> onlyIdentity(ReadCalendar calendar) {
+    Set<String> ofTasks =
+        calendar.tasks().stream().map(ReadTask::uid).collect(Collectors.toUnmodifiableSet());
+    if (ofTasks.isEmpty()) {
+      return calendar.onlyIdentity();
     }
+    return ofTasks.size() == 1
+        ? ofTasks.stream()
+            .filter(uid -> !uid.isEmpty())
+            .filter(uid ->
+                calendar.events() == 0 || calendar.onlyIdentity().filter(uid::equals).isPresent())
+            .findFirst()
+        : Optional.empty();
   }
 }
