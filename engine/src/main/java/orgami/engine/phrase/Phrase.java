@@ -237,7 +237,24 @@ public record Phrase(Kind kind, List<Object> arguments) {
     DEFINED_AS_NO_TABLE("{0} is no table: it is defined at line {1}, column {2}"),
     DEFINED_AS_NO_ARRAY("{0} is no array of tables: it is defined at line {1}, column {2}"),
     DEFINED_INLINE(
-        "{0} is a table on one line, defined at line {1}, column {2}: nothing can be added");
+        "{0} is a table on one line, defined at line {1}, column {2}: nothing can be added"),
+
+    // Why a settings file is refused.
+    SETTINGS_AT("line {0}, column {1}: {2}"),
+    SETTINGS_TOO_LARGE("the file is larger than {0} MiB"),
+    SETTINGS_ARE_PREFERENCES("this is a preferences file, not a settings file"),
+    SETTINGS_NO_HEAD("this is not a settings file: it has no table {0}"),
+    SETTINGS_NO_FORMAT(
+        "the format of the settings file is missing, or is not a whole number from 1 on"),
+    SETTINGS_NEWER("the settings file was made by a newer orgami"),
+    SETTINGS_WRONG_TYPE("for {0}, expected {1}"),
+    SETTINGS_VALUE("a text, a number, true, false or a list of texts"),
+    SETTINGS_PALETTES("the settings file has more than {0} palettes"),
+    SETTINGS_SHEET_TOO_LARGE("a palette or a stylesheet is larger than {0} MiB"),
+    SETTINGS_WRONG_NAME(
+        "the name of a palette or of a stylesheet is not a file name that every system takes"),
+    SETTINGS_PALETTE_TWICE("two palettes have the same name, whatever the letter case"),
+    SETTINGS_PINNED_NOT_TEXT("a pinned file is not a text");
 
     private final String english;
 
