@@ -1570,7 +1570,9 @@ groups = ["views", "notes"]
   the system to orgami's questions (calendar, reminders, notifications), which each
   computer gives itself.
 - **Texts are exact.** A text is written between `'''` when that gives it back character
-  for character, and as a string with escapes otherwise. The preferences keep their
+  for character, and with escapes otherwise, on the same lines when it has several
+  (`"""`), so that preferences with the line ends of Windows can still be mended by
+  hand. The preferences keep their
   comments, their order and the keys that this orgami does not know.
 - **Whoever has the file has what the preferences name**: the folders, the projects and
   the addresses of calendars (§19), which may carry a key. It is to be kept as
