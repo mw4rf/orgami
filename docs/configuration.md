@@ -579,10 +579,10 @@ Without a rule there are none.
 
 | Key | Type and default | Effect |
 |---|---|---|
-| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](using.md#events-of-the-system) beside your entries. They are only read, and not during a dry run. The other calendars of this table do not need this key |
-| `calendar.system_calendars` | list of names, `[]` | Only the events of these calendars, of the system and of files. Empty: of all |
-| `calendar.ics` | list of paths, `[]` | Show the events of these [calendar files](using.md#calendar-files) too, on every system, whatever `system_events` says. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
-| `calendar.hidden_calendars` | list of names, `[]` | Never the events of these calendars |
+| `calendar.system_events` | true or false, `false` | Show the [events of the calendar of the system](calendars.md#events) beside your entries. They are only read, and not during a dry run. The other calendars of this table do not need this key |
+| `calendar.system_calendars` | list of names, `[]` | Only the events and the reminders of these calendars and lists, of every source. Empty: of all. `"Office/Home"` is the calendar Home of the account Office |
+| `calendar.ics` | list of paths, `[]` | Show the events and the reminders of these [calendar files](calendars.md#calendar-files) too, on every system, whatever `system_events` says. A file, or a folder with `.ics` files. A path may start with `~/`, or at the folder of the preferences |
+| `calendar.hidden_calendars` | list of names, `[]` | Never the events and the reminders of these calendars and lists, even if `system_calendars` has them. The names are written in the same way. The [panel Calendars](calendars.md#choose-what-is-shown) writes this key |
 | `calendar.system_reminders` | true or false, `false` | Show the reminders of the system, those of the Reminders application of macOS, beside your entries. They are only read, and not during a dry run. They are not the [reminders of orgami](using.md#reminders), which `reminder` declares |
 | `calendar.reminders.show_done` | true or false, `false` | Show the reminders of the system that are done too, struck through, on the day on which they were due |
 | `calendar.reminders.late_days` | whole number from 0 to 3660, `30` | For how many days after it was due a reminder of the system that is not done is shown on today. `0`: never |
@@ -591,7 +591,7 @@ Without a rule there are none.
 | `calendar.subscription[].color` | `"#rrggbb"`, none | The colour of its events. Without it: that of the calendar, else one that orgami chooses |
 | `calendar.subscription[].refresh_minutes` | whole number from 5 to 10080, `60` | How often it is fetched again |
 | `calendar.subscription[].allow_http` | true or false, `false` | Read an `http://` address, which is not encrypted: whoever is on the way can read the calendar and change it |
-| `calendar.merge_duplicates` | true or false, `true` | Show once an event or a reminder of the same title at the same time that several calendars hold, with the names of those calendars. Two items of one calendar stay two |
+| `calendar.merge_duplicates` | true or false, `true` | Show once an event or a reminder of the same title at the same time that several calendars hold, with the names of those calendars. Two items of one calendar stay two. [What counts as the same](calendars.md#the-same-item-in-several-calendars) |
 | `calendar.all_day_events` | true or false, `true` | Show the events that last whole days |
 | `calendar.events_in_lists` | true or false, `true` | Show the events in the lists of days too, not only in the calendar. So do the days of `agenda.holiday` |
 | `calendar.default_view` | `"day"`, `"days"`, `"week"`, `"month"`, `"year"` or `"list"`, `"week"` | What the calendar shows as long as nothing was shown before. If the key is in the file, a window without a past opens on the calendar with this view, but in the layouts `"journal"` and `"planner"`, and `agenda.default_span` does not count. `"days"` is the view of `calendar.days_count` |
@@ -631,7 +631,7 @@ Without a rule there are none.
 | `calendar.gestures.new_entry_with_end` | true or false, `false` | An entry started with a double-click among the hours has an end, after `agenda.default_event_minutes` |
 | `calendar.gestures.drop_adds_end` | true or false, `true` | An entry without a time that is dropped on an hour gets an end, after `agenda.default_event_minutes` |
 
-A **subscription** is a calendar at an address. orgami knows none of its own, and only reads it:
+A **subscription** is a [calendar at an address](calendars.md#a-calendar-by-its-address). orgami knows none of its own, and only reads it:
 
 ```toml
 [[calendar.subscription]]

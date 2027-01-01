@@ -223,7 +223,7 @@ Some commands are there only while the preferences ask for them: Sync, Show Sync
 Check the Connection with `git.enabled = true`, Choose Between Two Versions… while both sides have
 changed the same notes, Create a Repository Here once that check has found the
 folder in no repository, Export Calendar with `ical.enabled = true`, Show Other Calendars,
-Refresh Calendars and Show System Reminders with a calendar of the system or a calendar file, Show Reminders with a reminder rule, the
+Refresh Calendars and Show System Reminders while one of the [other calendars](calendars.md) is on, Show Reminders with a reminder rule, the
 two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in
 the menu of the application; elsewhere it is **File > Exit**. The Edit menu also has Cut, Copy, Paste and Select All, with their usual
 keys.

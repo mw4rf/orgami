@@ -94,6 +94,13 @@ public final class SubscriptionWords {
     }
     String names =
         some.stream().limit(NAMED).map(SubscribedCalendar::name).collect(Collectors.joining(", "));
+    SubscribedCalendar first = some.getFirst();
+    if (some.size() == 1
+        && first.state() instanceof NotReached failed
+        && failed.lastSuccess().isPresent()) {
+      // What is shown is then a copy, and of when it is must be said.
+      names += ", " + standing(first);
+    }
     int others = some.size() - NAMED;
     if (others > 0) {
       names =
