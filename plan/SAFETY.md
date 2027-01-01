@@ -552,7 +552,10 @@ Other calendars (M16, DEC-052):
   `calendars/<those 12 digits>.ics`, the bytes as received, and beside it what the server
   said of them, in the data directory, written by `ApplicationFile`, for its owner only
   where the system has such rights. It is removed when the subscription leaves the
-  preferences. A dry run writes and removes none. It is not a backup and has none.
+  preferences, and so is what a write that was cut short has left in that directory. A
+  dry run writes and removes none. It is not a backup and has none. `ApplicationFile`
+  takes, beside a `.toml` file, only a name of 12 hexadecimal digits and `.ics` in a
+  directory `calendars`: no calendar file of the user can be one (M16-T04).
 - Agents and tests use fakes, invented files and a server on the loopback interface. No
   agent runs EventKit; no agent names an address outside the loopback interface and the
   reserved names (`M16.md`, rules).
