@@ -45,6 +45,8 @@ final class MacRuntime {
       runtime("object_getClass", FunctionDescriptor.of(ADDRESS, ADDRESS));
   private static final MethodHandle CLASS_METHOD =
       runtime("class_getClassMethod", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
+  private static final MethodHandle INSTANCE_METHOD =
+      runtime("class_getInstanceMethod", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
   private static final MethodHandle SELECTOR =
       runtime("sel_registerName", FunctionDescriptor.of(ADDRESS, ADDRESS));
   private static final MethodHandle NEW_CLASS =
@@ -188,6 +190,18 @@ final class MacRuntime {
   static boolean hasClassMethod(MemorySegment type, String name) {
     try {
       return !isNil((MemorySegment) CLASS_METHOD.invokeExact(type, selector(name)));
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  /**
+   * Whether the objects of a class, which is not nil, have a method. It is sent nothing, and no
+   * object is made. An object may still answer what its class does not know.
+   */
+  static boolean hasInstanceMethod(MemorySegment type, String name) {
+    try {
+      return !isNil((MemorySegment) INSTANCE_METHOD.invokeExact(type, selector(name)));
     } catch (Throwable e) {
       throw failure(e);
     }
