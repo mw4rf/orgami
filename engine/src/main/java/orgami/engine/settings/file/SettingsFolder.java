@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -161,9 +162,10 @@ public final class SettingsFolder {
   }
 
   /**
-   * Collects the settings in force. What is not there makes no part. A pinned file or a place of
-   * the arrangement under the home is written with {@code ~/}; the paths of the preferences stay as
-   * they are written.
+   * Collects the settings in force. What is not there makes no part. The paths of the preferences
+   * stay as they are written. A pinned file or a place of the arrangement that is in a folder of
+   * {@code workspace.roots} begins as that folder is written there, so that it follows when an
+   * import gives the folder a new place; any other under the home begins with {@code ~/}.
    */
   public Collected collect(Head head) {
     try {
@@ -175,14 +177,15 @@ public final class SettingsFolder {
       List<Palette> palettes = new ArrayList<>();
       int leftOut = collectPalettes(palettes);
       Sheet sheet = stylesheet(preferences);
+      UnaryOperator<String> carried = carried(preferences);
       SettingsFile file =
           new SettingsFile(
               head,
               content.map(_ -> preferences.text()),
               palettes,
               sheet.found(),
-              pinned(),
-              arrangement());
+              pinned(carried),
+              arrangement(carried));
       return isTooLarge(file)
           ? new NotCollected(Missing.TOO_LARGE, List.of())
           : new Found(file, leftOut, sheet.leftOut());
@@ -283,7 +286,7 @@ public final class SettingsFolder {
     }
   }
 
-  private Optional<List<String>> pinned() throws IOException {
+  private Optional<List<String>> pinned(UnaryOperator<String> carried) throws IOException {
     return document(file(PLACES).read())
         .value(PINNED)
         .filter(List.class::isInstance)
@@ -292,11 +295,12 @@ public final class SettingsFolder {
                 .stream()
                     .filter(SettingsFile::isValue)
                     .filter(String.class::isInstance)
-                    .map(place -> pathOf((String) place, this::contracted))
+                    .map(place -> pathOf((String) place, carried))
                     .toList());
   }
 
-  private Map<PreferencePath, Object> arrangement() throws IOException {
+  private Map<PreferencePath, Object> arrangement(UnaryOperator<String> carried)
+      throws IOException {
     StateDocument document = document(file(STATE).read());
     Map<PreferencePath, Object> values = new LinkedHashMap<>();
     for (Arrangement.Key key : Arrangement.KEYS) {
@@ -304,8 +308,7 @@ public final class SettingsFolder {
           .value(key.path())
           .filter(key.kind()::fits)
           .filter(SettingsFile::isValue)
-          .ifPresent(
-              value -> values.put(key.path(), Arrangement.withPaths(key, value, this::contracted)));
+          .ifPresent(value -> values.put(key.path(), Arrangement.withPaths(key, value, carried)));
     }
     return values;
   }
@@ -318,27 +321,65 @@ public final class SettingsFolder {
     return start == 0 ? place : place.substring(0, start) + change.apply(place.substring(start));
   }
 
-  /** Writes a path under the home with {@code ~/} and slashes, as every system reads it. */
-  private String contracted(String written) {
-    try {
-      Path path = Path.of(written);
-      if (path.equals(home)) {
-        return "~";
+  /** A folder of the workspace: as the preferences write it, and where it is. */
+  private record Root(String written, Path path) {
+    /** Writes what is in this folder, with slashes behind the folder. */
+    String with(Path place) {
+      String rest = WrittenPath.of(path.relativize(place));
+      if (rest.isEmpty()) {
+        return written;
       }
-      return path.startsWith(home) ? HOME + WrittenPath.of(home.relativize(path)) : written;
-    } catch (InvalidPathException e) {
-      return written;
+      return written.endsWith("/") ? written + rest : written + "/" + rest;
+    }
+
+    @Override
+    public String toString() {
+      return "Root[]";
     }
   }
 
+  /** Returns how the path of a place of this computer is written in a settings file. */
+  private UnaryOperator<String> carried(PreferencesDocument preferences) {
+    List<Root> roots =
+        ImportPlan.roots(preferences).stream()
+            .flatMap(written -> path(written).map(path -> new Root(written, path)).stream())
+            .toList();
+    return written -> {
+      try {
+        Path place = Path.of(written);
+        return roots.stream()
+            .filter(root -> place.startsWith(root.path()))
+            .max(Comparator.comparingInt(root -> root.path().getNameCount()))
+            .map(root -> root.with(place))
+            .orElseGet(() -> contracted(written, place));
+      } catch (InvalidPathException e) {
+        return written;
+      }
+    };
+  }
+
+  /** Writes a path under the home with {@code ~/} and slashes, as every system reads it. */
+  private String contracted(String written, Path path) {
+    if (path.equals(home)) {
+      return "~";
+    }
+    return path.startsWith(home) ? HOME + WrittenPath.of(home.relativize(path)) : written;
+  }
+
+  /**
+   * Returns a path as the application has it: with the home for {@code ~}, and a whole path as this
+   * system writes it, without {@code .} and {@code ..}, which a folder of the preferences may have.
+   */
   private String expanded(String written) {
     if (written.equals("~")) {
       return home.toString();
     }
     try {
-      return written.startsWith(HOME)
-          ? home.resolve(written.substring(HOME.length())).toString()
-          : written;
+      Path path =
+          written.startsWith(HOME)
+              ? home.resolve(written.substring(HOME.length()))
+              : Path.of(written);
+      return path.isAbsolute() ? path.normalize().toString() : written;
     } catch (InvalidPathException e) {
       return written;
     }
