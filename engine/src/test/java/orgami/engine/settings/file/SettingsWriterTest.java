@@ -106,6 +106,56 @@ class SettingsWriterTest {
     assertEquals(literal, written.contains("text = '''\n" + text + "'''\n"));
   }
 
+  static List<Arguments> lines() {
+    return List.of(
+        Arguments.of("CR LF", "[ui]\r\ntheme = \"dark\"\r\n", "[ui]\\r\ntheme = \"dark\"\\r\n"),
+        Arguments.of("CR LF alone", "\r\n", "\\r\n"),
+        Arguments.of("line breaks at the start", "\n\r\na\n", "\n\\r\na\n"),
+        Arguments.of("blanks around line breaks", " \t\r\n \t\n", " \t\\r\n \t\n"),
+        Arguments.of("a backslash at the end of a line", "a\\\n  b\\\r\n", "a\\\\\n  b\\\\\\r\n"),
+        Arguments.of("two at the end of a line", "a\\\\\n b\r\n", "a\\\\\\\\\n b\\r\n"),
+        Arguments.of("a backslash at the end of the text", "a\r\nb\\", "a\\r\nb\\\\"),
+        Arguments.of("what looks like an escape", "C:\\new\\u0041\r\n", "C:\\\\new\\\\u0041\\r\n"),
+        Arguments.of(
+            "three quotes inside", "a = \"\"\"\r\nb\"\"\"\r\n", "a = \"\"\\\"\\r\nb\"\"\\\"\\r\n"),
+        Arguments.of("seven quotes", "\"\"\"\"\"\"\"\r\n", "\"\"\\\"\"\"\\\"\"\\r\n"),
+        Arguments.of("a quote at the end", "a\r\n\"", "a\\r\n\\\""),
+        Arguments.of("two quotes at the end", "a\r\n\"\"", "a\\r\n\"\\\""),
+        Arguments.of("three quotes at the end", "a\r\n\"\"\"", "a\\r\n\"\"\\\""),
+        Arguments.of("four quotes at the end", "a\r\n\"\"\"\"", "a\\r\n\"\"\\\"\\\""),
+        Arguments.of("three single quotes inside", "a = '''\nb\n'''\n", "a = '''\nb\n'''\n"),
+        Arguments.of(
+            "control characters",
+            "\0\u001b\u007f\n\u0085\u009f\n",
+            "\\u0000\\u001b\\u007f\n\\u0085\\u009f\n"),
+        Arguments.of("a lone CR", "a\rb\n\r", "a\\rb\n\\r"));
+  }
+
+  /** So that it can be mended by hand, whatever keeps it from being written as it is. */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("lines")
+  void aTextOfSeveralLinesStaysOnSeveralLines(String name, String text, String between) {
+    SettingsFile file = Samples.everywhere(text);
+
+    Samples.assertReadBack(file, name);
+    assertTrue(
+        SettingsWriter.write(file)
+            .contains("[preferences]\ntext = \"\"\"\n" + between + "\"\"\"\n"),
+        name);
+  }
+
+  @Test
+  void theSamplePreferencesWithLineEndsOfWindowsKeepTheirLines() {
+    String preferences = Samples.repositoryFile("plan/examples/preferences.toml");
+    SettingsFile file = Samples.everywhere(preferences.replace("\n", "\r\n"));
+    String written = SettingsWriter.write(file);
+
+    Samples.assertReadBack(file, "the sample preferences");
+    assertTrue(
+        written.lines().filter(line -> line.endsWith("\\r")).count()
+            >= 4 * preferences.lines().count());
+  }
+
   @Test
   void twentyThousandTextsAreReadBackExactly() {
     long seed = 17_01;
