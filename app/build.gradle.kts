@@ -131,6 +131,14 @@ tasks.test {
         },
     )
     jvmArgs("--enable-native-access=javafx.graphics")
+    // Asks macOS for the names of EventKit, and for nothing else (EventKitNamesOnThisSystemTest,
+    // plan/SAFETY.md §10). Only when it is asked for: no other test calls native code of orgami.
+    if (providers.gradleProperty("orgami.native.names").orNull == "ask") {
+        systemProperty("orgami.native.names", "ask")
+        // The tests and the classes that they test are on the class path.
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
+        doNotTrackState("The answer is that of the system.")
+    }
     // Said here although it is the default: a run that needs more keeps the windows of tests that
     // have ended (ClosedWindowTest). The timer of JavaFX then dies, and every later wait fails.
     maxHeapSize = "512m"

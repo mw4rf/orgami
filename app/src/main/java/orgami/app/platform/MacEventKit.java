@@ -27,7 +27,8 @@ import java.util.function.Consumer;
  * the reminders, which have one each, never wait for one another nor take each other's answers.
  *
  * <p>No test runs this class nor those that it uses: the calendar would be that of whoever runs
- * them.
+ * them. The one exception reads no calendar, makes no store and is only run when it is asked for:
+ * {@link #missingWithoutStore} and {@link #status}, by {@code EventKitNamesOnThisSystemTest}.
  */
 @SuppressWarnings("restricted")
 final class MacEventKit implements EventKit {
@@ -260,6 +261,12 @@ final class MacEventKit implements EventKit {
 
   @Override
   public List<EventKitNames> missing() {
+    List<EventKitNames> missing = missingWithoutStore();
+    return missing.isEmpty() ? MacRuntime.inPool(MacEventKit::missingOfStore) : missing;
+  }
+
+  /** Returns the rows whose class is missing, else those of the class of the store; makes none. */
+  List<EventKitNames> missingWithoutStore() {
     // The classes of the framework exist once it is loaded.
     parts();
     List<EventKitNames> missing = EventKitNames.ofMissingClasses(MacRuntime::hasClass);
@@ -268,7 +275,7 @@ final class MacEventKit implements EventKit {
           EventKitNames.missingOfStore(
               true, row -> MacRuntime.hasClassMethod(owner(row), row.selector()));
     }
-    return missing.isEmpty() ? MacRuntime.inPool(MacEventKit::missingOfStore) : missing;
+    return missing;
   }
 
   /**
