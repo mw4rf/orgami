@@ -52,7 +52,7 @@ Wiki.
 - Nothing is sorted, aligned or tidied outside the entry that you change.
 - No Org file is renamed, moved or put away. When you ask for it, a file that you put away goes to a
   [trash](backups-undo-recovery.md#the-trash) that orgami never empties: orgami deletes no Org file.
-- No network is used by orgami itself. With `git.enabled`, orgami starts git, by itself and by Sync (see [Versions](versions.md)), and a web or mail link that you open goes to
+- No network is used by orgami itself, unless you name a [calendar by its address](calendars.md#a-calendar-by-its-address): it is then fetched from there. With `git.enabled`, orgami starts git, by itself and by Sync (see [Versions](versions.md)), and a web or mail link that you open goes to
   your browser or mail program.
 
 ## Where orgami keeps its own files
@@ -71,11 +71,13 @@ Everything is in one folder:
 | `backups/` | Copies of your files as they were before each change |
 | `journal/` | What was changed, with the text of the changes |
 | `trash/` | The files that you moved to the trash, whole |
+| `calendars/` | The last copy of each [calendar by address](calendars.md#what-is-kept-on-the-disk). It goes with the subscription, and can be fetched again |
 | `state.toml` | The size of the window and of its parts, the zoom of the calendar, what was shown last, and which exchanges with another machine have notes that you have not opened yet. It can be deleted: the window is then as at first |
 | `places.toml` | The files that you pinned, and those that you opened last |
 | `logs/` | What the application did, without any text of your files |
 
-`backups/`, `journal/` and `trash/` hold text of your files. Treat them as you treat the files.
+`backups/`, `journal/` and `trash/` hold text of your files. Treat them as you treat the files. `calendars/` holds the
+text of those calendars, and `preferences.toml` their addresses, which often have a key in them.
 
 [The window **Preferences…**](using.md#preferences) edits `preferences.toml`, and so can any text editor: orgami
 reads the file again when it changes. The language, the first page and the shortcuts change at the next start,

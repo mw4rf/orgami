@@ -72,6 +72,17 @@ until you change it, but for `git.commit` and `git.sync`, which are `"auto"` at 
 - **Mark This Version…** gives a name to the folder as it is now.
 - **Two computers that changed the same note.** Their versions are joined entry by entry. Only where both changed
   the same entry do you choose: mine, theirs or both. No mark of a conflict is written in a file.
+- **Other calendars.** The reminders of macOS, and calendars by their address, can be shown beside your entries, as the
+  events of macOS and calendar files are. They are only read, and off at first. See
+  [Other calendars](docs/calendars.md).
+  - A panel lists every calendar with a box to show or hide it: in the sidebar, in the header and with **Calendars…**
+  - The reminders of macOS are in the calendar, in the lists and in the Journal, and the page System Reminders has all
+    that are not done.
+  - The last copy of a calendar by address is shown without a network.
+  - An event or a reminder that several calendars hold is shown once, with the names of all of them
+    (`calendar.merge_duplicates`).
+  - A click on an event also shows its notes, its address and its account.
+  - **Check the Calendars** says what works and what does not, in a report without any title, name or address.
 - **Git that is easier to set up.** Check the Connection says what an exchange lacks, and Create a Repository Here…
   makes a first repository. orgami finds git and the agent of ssh as your terminal does, and the questions of ssh come
   in the window. Nothing that you type there is kept.
@@ -100,6 +111,8 @@ New settings, by area. [Configuration](docs/configuration.md) has all of them:
 - **Calendar.** The first day of the view of a week, its number of days, the hours that are open, the size of an
   hour, the numbers of the weeks, how many entries a day of the month has, what a click and a drag do and in
   steps of how many minutes (`calendar.gestures`). The weekend can be shaded or left out.
+- **Other calendars.** The reminders of the system (`calendar.system_reminders`, `calendar.reminders`), the calendars by
+  address (`calendar.subscription`), and the same item once (`calendar.merge_duplicates`).
 - **Agenda.** How long late tasks stay, repeats to come, entries without a time first or last, what the colours
   of the calendar stand for (`agenda.color_by`).
 - **Note editor.** Line numbers, the line of the caret, the width of the text, wrapping, the caret, brackets that

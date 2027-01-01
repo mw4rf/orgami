@@ -148,6 +148,16 @@ Undo, Sync, Export Calendar and Export Report refuse to run, and no version is m
 unsaved, and leaving asks what to do with it. The preferences themselves are still written, or you
 could not turn the dry run off.
 
+The [calendar and the reminders of the system](calendars.md#what-macos-asks) are not read. A calendar by address is
+fetched and shown, but its copy on the disk is not changed.
+
+## What is fetched from the network
+
+orgami itself fetches one thing: the calendars whose addresses you name in `calendar.subscription`. Without one, it
+makes no request. It sends the request for that address and nothing of your files, and keeps the last copy in
+[its own folder](calendars.md#what-is-kept-on-the-disk), never among your Org files. Git and the links that you open
+are the work of other programs.
+
 ## What was changed
 
 **View > Show Last Change** shows the last write of this session line by line, with its file and its

@@ -191,6 +191,20 @@ class SubscriptionWordsTest {
         "Team\u00a0: ce qui s’y trouve n’est pas un calendrier.", trouble(french, one).text());
   }
 
+  /** Its events are still shown, and the user is to know how old they are. */
+  @Test
+  void aloneItIsSaidSinceWhenItIsNotReached() {
+    SubscribedCalendar one =
+        named("Team", failed(Fetch.Kind.TIMEOUT, Optional.of(at("2024-02-27T09:12"))));
+    assertEquals(
+        "Team, not reached since Tue 9:12: there was no answer in time.",
+        trouble(english, one).text());
+    assertEquals(
+        "Team, non joint depuis mar. 9:12\u00a0: il n’y a pas eu de réponse à temps.",
+        trouble(french, one).text());
+    assertEquals("Team, Team: there was no answer in time.", trouble(english, one, one).text());
+  }
+
   // --- One of them -------------------------------------------------------------
 
   private void assertStands(String inEnglish, String inFrench, SubscriptionState state) {

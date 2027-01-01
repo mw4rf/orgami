@@ -47,6 +47,7 @@ parts come under that:
 |---|---|
 | **Schedule** | What has a time, in the order of the day. Today, a line marks the time that it is now |
 | **To do** | The tasks of the day without a time |
+| **Reminders of the system** | Those of [other calendars](#other-calendars), if they are on. Today, the late ones too |
 | **Late** | Today: what was scheduled before and is still open, and the deadlines that have passed |
 | **Deadlines ahead** | Today: the deadlines that are near enough to be announced |
 | **Under way** | Today: what lasts several days, the entry whose clock runs, and what the preferences count as under way |
@@ -439,7 +440,7 @@ file changes.
 
 ## The sidebar
 
-It has seven groups: Views, Pinned, Recent, Files, Notes, Categories and Tags. `ui.sidebar.groups` in the
+It has eight groups: Views, Pinned, Recent, Files, Notes, Categories, Tags and Calendars. `ui.sidebar.groups` in the
 preferences says which are shown, and in which order.
 
 - **Pinned.** **View > Pin in the Sidebar**, or the menu of a line, keeps a file or a note at hand. **Move
@@ -452,6 +453,8 @@ preferences says which are shown, and in which order.
   one. Where the system does not tell the creation, the last change counts.
 - **Notes** are in their folders. With `ui.sidebar.notes = "flat"` they are in one list. The notes of days,
   weeks, months and years are each under one line, such as Daily Notes.
+- **Calendars** has the [other calendars](#other-calendars), each with a box to show or hide it. It is there while one
+  of them is on.
 
 The pinned and recent files are kept in `places.toml`, and the order and the open folders in `state.toml`,
 in the [folder of orgami](getting-started.md#where-orgami-keeps-its-own-files). Your Org files know nothing
@@ -633,51 +636,25 @@ function is not run: it is on no day, and [Notices](#notices) counts it.
 **Holidays** are yours to declare, in [`agenda.holiday`](configuration.md#agenda-agenda): a fixed date, a day
 of the week in a month, or a number of days from Easter. No reminder is given for them.
 
-### Events of the system
+### Other calendars
 
-With `calendar.system_events = true`, in **Preferences… > Calendar > Other calendars**, the calendar
-also shows the events of the calendar application of your system, and so do Today, the list of a day and
-Upcoming, above the entries of the day. Your own views have them in the blocks with `agenda`: under
-their day with `group_by = "day"`, else at the top with their date. The month and the hours have them
-too; the year does not, as it counts your entries.
+orgami can show four other sources beside your entries: the calendar of the system and its reminders on macOS,
+calendars by their address, and calendar files. All are off at first. **Preferences… > Calendar > Other calendars**
+turns each on, and [Other calendars](calendars.md) explains them, with what macOS asks.
 
-They are hatched and have an outline: they are not entries. A click shows the title, the time, the
-place and the calendar. They cannot be selected in a list, moved, changed or opened in the editor, and no
-command applies to them. **View > Show Other Calendars** hides them for a while, and is remembered;
-**View > Refresh Calendars** reads them again. If something is missing, **View > Check the Calendars**
-looks at each source and says what it finds, as marks and numbers only; **Copy the Report** copies that in
-English, without a title, a name or an address.
+They are only read, and are no entries: they cannot be changed, moved or opened in the editor, no command applies to
+them, and nothing of them goes into your files. Events are hatched; a reminder of the system has a hollow circle. A
+click, or Enter, shows what there is to know of one.
 
-The first time, turn the preference on in the packaged application. macOS then asks whether orgami may
-have full access to your calendars: that is its name for reading them, and orgami changes nothing in
-them. Choose to allow it, and the events appear. The question comes when you turn the preference on, not
-when orgami starts; if it was not answered, a notice has the button **Ask for Access**.
+- **View > Calendars…**, the button Calendars at the top of the calendar and of the Agenda, and the group Calendars
+  of the sidebar list them, each with a box to show or hide it.
+- **View > Show Other Calendars** hides all of them for a while, and is remembered.
+- **View > Refresh Calendars** reads them again.
+- **View > Show System Reminders** opens the page System Reminders: all that are not done, list by list. They have
+  their part in the Journal, and those with a time are in the hours.
+- **View > Check the Calendars** looks at each source and says what it finds, if something is missing.
 
-If you refuse, nothing else changes. To allow it later, open **System Settings > Privacy & Security >
-Calendars** and give orgami full access. If the events do not appear by themselves then, start orgami
-again.
-
-#### Calendar files
-
-On Linux and Windows, and on macOS without the calendar of the system or beside it, point orgami at files
-in the format iCalendar (`.ics`), for example those that a synchronisation tool such as vdirsyncer keeps:
-
-```toml
-[calendar]
-ics = ["~/calendars/home", "~/work.ics"]
-```
-
-- A folder stands for the `.ics` files directly in it, not for those of its folders: name each of them.
-- orgami looks for changes every two seconds, and never writes to these files.
-- It fetches nothing: an address such as `https://…` is refused. Let another program download the file.
-- A calendar has the name that its file gives, else that of the file. In a folder with one file for each
-  event, it has the name of the folder. `calendar.system_calendars` selects by these names.
-- The file of **Export Calendar** is left out: its events are your entries.
-- An event that the system and a file both have is shown once, unless `calendar.merge_duplicates` is false.
-- A notice names the files that cannot be read. Under the preference, a line counts the events whose
-  repeats or time zone orgami does not understand: see [Limitations](limitations.md).
-
-The events are never written: not into your files, the calendar export, the log or the diagnostics.
+An event or a reminder that [several calendars](calendars.md#the-same-item-in-several-calendars) hold is shown once.
 
 ## The note editor
 
