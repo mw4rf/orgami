@@ -37,6 +37,7 @@ final class PageHead extends HBox {
   private final HBox views = new HBox();
   private final HBox steps;
   private final Button today;
+  private final Button calendars;
   private final ObservableValue<String> title;
   private final Label name = new Label();
 
@@ -86,7 +87,11 @@ final class PageHead extends HBox {
     today.visibleProperty().bind(steps.visibleProperty());
     today.managedProperty().bind(steps.visibleProperty());
 
-    getChildren().addAll(steps, name, today, views);
+    calendars = iconButton(commands.get(CommandId.CALENDARS), Icon.CALENDARS);
+    calendars.setAccessibleText(messages.text("calendars.title"));
+    calendars.setMinWidth(USE_PREF_SIZE);
+
+    getChildren().addAll(steps, name, today, views, calendars);
     setMinWidth(0);
     select(null);
   }
@@ -110,8 +115,15 @@ final class PageHead extends HBox {
     for (ToggleButton button : viewButtons) {
       button.setSelected(button.getUserData() == view);
     }
-    inCalendar = kind != null && kind != CommandId.SHOW_DAY_NOTE;
+    inCalendar = WindowHeader.isOfCalendar(kind);
+    calendars.setVisible(inCalendar);
+    calendars.setManaged(inCalendar);
     requestLayout();
+  }
+
+  /** The button of the other calendars, in sight on a page of the calendar only. */
+  Button calendars() {
+    return calendars;
   }
 
   /**
@@ -139,7 +151,11 @@ final class PageHead extends HBox {
         inCalendar
             && !views.getChildren().isEmpty()
             && others * 2 + views.prefWidth(-1) <= getWidth();
-    double room = getWidth() - others - (steps.isManaged() ? 2 : 0) * getSpacing();
+    double room =
+        getWidth()
+            - others
+            - (steps.isManaged() ? 2 : 0) * getSpacing()
+            - (calendars.isManaged() ? calendars.prefWidth(-1) + getSpacing() : 0);
     double beside = room - views.prefWidth(-1) - getSpacing();
     there &= shorter.isEmpty() || form(beside).isPresent();
     String shown =

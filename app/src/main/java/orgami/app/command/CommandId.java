@@ -121,6 +121,7 @@ public enum CommandId {
   TOGGLE_CLOSED_ENTRIES(""),
   TOGGLE_ENTRIES_COLUMN(""),
   TOGGLE_SYSTEM_EVENTS(""),
+  CALENDARS(""),
   REFRESH_CALENDARS(""),
   SHOW_SYSTEM_REMINDERS(""),
   // The hours of the calendar, which has the usual keys for them itself
@@ -404,6 +405,7 @@ public enum CommandId {
           TOGGLE_CLOSED_ENTRIES,
           TOGGLE_ENTRIES_COLUMN,
           TOGGLE_SYSTEM_EVENTS,
+          CALENDARS,
           REFRESH_CALENDARS,
           SHOW_SYSTEM_REMINDERS,
           ZOOM_IN,
