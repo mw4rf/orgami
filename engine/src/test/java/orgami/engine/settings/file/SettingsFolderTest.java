@@ -254,6 +254,58 @@ class SettingsFolderTest {
     assertEquals(read(a, "own.css"), read(b, "own.css"));
   }
 
+  private static final PreferencePath GROUPS = PreferencePath.of("sidebar", "groups");
+
+  private static String stateWith(String... groups) {
+    return StateDocument.EMPTY.with(GROUPS, List.of(groups)).text();
+  }
+
+  private static Object groupsOnDisk(Path directory) throws IOException {
+    return StateDocument.parse(read(directory, "state.toml")).orElseThrow().value(GROUPS).get();
+  }
+
+  @Test
+  void thePlacesOfTheArrangementAreUnderTheHomeOfEachComputer() throws IOException {
+    write(
+        a,
+        "state.toml",
+        stateWith(
+            "directory:" + homeA.resolve("a").resolve("b"),
+            "folder:" + homeA,
+            "notes:/srv/notes",
+            "section:VIEWS"));
+
+    SettingsFile file = collected(folderA);
+    ImportOutcome outcome = folderB.apply(plan(folderB, file), folderB.files(), HEAD);
+
+    assertEquals(
+        List.of("directory:~/a/b", "folder:~", "notes:/srv/notes", "section:VIEWS"),
+        file.arrangement().get(GROUPS));
+    assertTrue(outcome.written().contains(new Written(Step.ARRANGEMENT, 1)));
+    assertEquals(
+        stateWith(
+            "directory:" + homeB.resolve("a").resolve("b"),
+            "folder:" + homeB,
+            "notes:/srv/notes",
+            "section:VIEWS"),
+        read(b, "state.toml"));
+  }
+
+  @Test
+  void aRestoreGivesBackThePlacesOfTheArrangement() throws IOException {
+    write(a, "state.toml", stateWith("section:NOTES"));
+    List<String> before =
+        List.of("section:VIEWS", "notes:" + homeB.resolve("org/garden"), "directory:/srv/org");
+    write(b, "state.toml", stateWith(before.toArray(String[]::new)));
+
+    folderB.apply(plan(folderB, collected(folderA)), folderB.files(), HEAD);
+    assertEquals(List.of("section:NOTES"), groupsOnDisk(b));
+    assertTrue(read(b, FORMER).contains("notes:~/org/garden"));
+
+    assertTrue(restored(folderB, at("2027-01-02T00:00:00Z")).isComplete());
+    assertEquals(before, groupsOnDisk(b));
+  }
+
   @Test
   void aRestoreOnAComputerThatHadNothingUndoesTheSettings() throws IOException {
     configureA();

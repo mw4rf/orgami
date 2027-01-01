@@ -322,7 +322,7 @@ public final class ImportPlan {
       }
       pinned = Optional.of(List.copyOf(moved));
     }
-    planArrangement(file);
+    planArrangement(file, rebasing);
   }
 
   private static PreferencesDocument document(String text) {
@@ -550,13 +550,18 @@ public final class ImportPlan {
     return place.substring(0, start) + now;
   }
 
-  /** A value of the wrong kind is left out as a key that is not known is. */
-  private void planArrangement(SettingsFile file) {
+  /**
+   * A value of the wrong kind is left out as a key that is not known is. The places in it follow
+   * the folders, but are none of {@link #places}: a group of a folder that is not here is nothing.
+   */
+  private void planArrangement(SettingsFile file, Rebasing rebasing) {
     Map<PreferencePath, Object> values = new LinkedHashMap<>();
     for (Arrangement.Key key : Arrangement.KEYS) {
       Object value = file.arrangement().get(key.path());
       if (value != null && key.kind().fits(value)) {
-        values.put(key.path(), value);
+        values.put(
+            key.path(),
+            Arrangement.withPaths(key, value, path -> rebasing.follow(path).orElse(path)));
       }
     }
     unknown += file.arrangement().size() - values.size();
@@ -654,7 +659,7 @@ public final class ImportPlan {
 
   /**
    * Returns the whole new arrangement: a key of {@link Arrangement} that is not in it returns to
-   * its default. Empty if this part is not chosen.
+   * its default. Its places have {@code ~/} for the home. Empty if this part is not chosen.
    */
   public Optional<Map<PreferencePath, Object>> arrangement() {
     return arrangement;

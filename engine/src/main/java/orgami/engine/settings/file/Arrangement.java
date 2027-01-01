@@ -5,6 +5,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import orgami.engine.preferences.PreferencePath;
 
 /**
@@ -19,7 +22,12 @@ public final class Arrangement {
     NUMBER,
     FLAG,
     TEXT,
-    TEXTS;
+    TEXTS,
+    /**
+     * Texts of which some name a place: a word, a colon and a whole path. They are for this
+     * computer in {@code state.toml}, and for any one in a settings file, as a pinned file is.
+     */
+    PLACES;
 
     /** Tells whether a value, as TOML gives it, is of this kind. */
     public boolean fits(Object value) {
@@ -28,7 +36,7 @@ public final class Arrangement {
             value instanceof Long || value instanceof Double number && Double.isFinite(number);
         case FLAG -> value instanceof Boolean;
         case TEXT -> value instanceof String;
-        case TEXTS ->
+        case TEXTS, PLACES ->
             value instanceof List<?> list && list.stream().allMatch(String.class::isInstance);
       };
     }
@@ -51,7 +59,7 @@ public final class Arrangement {
           key(Kind.NUMBER, "strip", "height"),
           key(Kind.FLAG, "sidebar", "shown"),
           key(Kind.NUMBER, "sidebar", "width"),
-          key(Kind.TEXTS, "sidebar", "groups"),
+          key(Kind.PLACES, "sidebar", "groups"),
           key(Kind.TEXT, "sidebar", "notes_order"),
           key(Kind.TEXT, "sidebar", "files_order"),
           key(Kind.FLAG, "inspector", "shown"),
@@ -74,7 +82,27 @@ public final class Arrangement {
   public static final Set<PreferencePath> PATHS =
       Collections.unmodifiableSet(new LinkedHashSet<>(KEYS.stream().map(Key::path).toList()));
 
+  /** A word has two letters at least: one letter and a colon begin a path of Windows. */
+  private static final Pattern PLACE = Pattern.compile("(?s)([\\w-]{2,}:)(.+)");
+
   private Arrangement() {}
+
+  /**
+   * Returns a value that fits its key, with the path of each place changed. Every other text, and
+   * every value of another kind, is as it was.
+   */
+  static Object withPaths(Key key, Object value, UnaryOperator<String> change) {
+    return key.kind() == Kind.PLACES
+        ? ((List<?>) value).stream().map(text -> withPath((String) text, change)).toList()
+        : value;
+  }
+
+  private static String withPath(String text, UnaryOperator<String> change) {
+    Matcher place = PLACE.matcher(text);
+    return place.matches() && SettingsPaths.isWhole(place.group(2))
+        ? place.group(1) + change.apply(place.group(2))
+        : text;
+  }
 
   private static Key key(Kind kind, String table, String key) {
     return new Key(PreferencePath.of(table, key), kind);

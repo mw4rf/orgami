@@ -161,8 +161,9 @@ public final class SettingsFolder {
   }
 
   /**
-   * Collects the settings in force. What is not there makes no part. A pinned file under the home
-   * is written with {@code ~/}; the paths of the preferences stay as they are written.
+   * Collects the settings in force. What is not there makes no part. A pinned file or a place of
+   * the arrangement under the home is written with {@code ~/}; the paths of the preferences stay as
+   * they are written.
    */
   public Collected collect(Head head) {
     try {
@@ -303,7 +304,8 @@ public final class SettingsFolder {
           .value(key.path())
           .filter(key.kind()::fits)
           .filter(SettingsFile::isValue)
-          .ifPresent(value -> values.put(key.path(), value));
+          .ifPresent(
+              value -> values.put(key.path(), Arrangement.withPaths(key, value, this::contracted)));
     }
     return values;
   }
@@ -320,15 +322,19 @@ public final class SettingsFolder {
   private String contracted(String written) {
     try {
       Path path = Path.of(written);
-      return path.startsWith(home) && !path.equals(home)
-          ? HOME + WrittenPath.of(home.relativize(path))
-          : written;
+      if (path.equals(home)) {
+        return "~";
+      }
+      return path.startsWith(home) ? HOME + WrittenPath.of(home.relativize(path)) : written;
     } catch (InvalidPathException e) {
       return written;
     }
   }
 
   private String expanded(String written) {
+    if (written.equals("~")) {
+      return home.toString();
+    }
     try {
       return written.startsWith(HOME)
           ? home.resolve(written.substring(HOME.length())).toString()
@@ -341,8 +347,7 @@ public final class SettingsFolder {
   /** Returns what a path of the preferences means; one that is relative starts beside them. */
   private Optional<Path> path(String written) {
     try {
-      Path path = written.equals("~") ? home : Path.of(expanded(written));
-      return Optional.of(directory.resolve(path).normalize());
+      return Optional.of(directory.resolve(expanded(written)).normalize());
     } catch (InvalidPathException e) {
       return Optional.empty();
     }
@@ -387,6 +392,8 @@ public final class SettingsFolder {
     /**
      * Gives these values to the keys of {@link Arrangement}, and takes its other keys out. No other
      * key changes.
+     *
+     * @param values their places are paths of this computer, without {@code ~/}
      */
     void arrangement(Map<PreferencePath, Object> values) throws IOException;
   }
@@ -638,12 +645,24 @@ public final class SettingsFolder {
       }
       at = Step.ARRANGEMENT;
       if (plan.arrangement().isPresent()) {
-        sink.arrangement(plan.arrangement().get());
-        written.add(new Written(at, plan.arrangement().get().size()));
+        Map<PreferencePath, Object> values = expanded(plan.arrangement().get());
+        sink.arrangement(values);
+        written.add(new Written(at, values.size()));
       }
     } catch (IOException e) {
       throw notDone(at, Reason.NOT_WRITTEN, e);
     }
+  }
+
+  private Map<PreferencePath, Object> expanded(Map<PreferencePath, Object> arrangement) {
+    Map<PreferencePath, Object> values = new LinkedHashMap<>();
+    for (Arrangement.Key key : Arrangement.KEYS) {
+      if (arrangement.containsKey(key.path())) {
+        Object value = arrangement.get(key.path());
+        values.put(key.path(), Arrangement.withPaths(key, value, this::expanded));
+      }
+    }
+    return values;
   }
 
   /** The message of an exception may have a path: only its class is told. */
