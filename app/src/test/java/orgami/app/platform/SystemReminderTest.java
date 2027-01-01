@@ -2,6 +2,7 @@ package orgami.app.platform;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
@@ -145,6 +146,54 @@ class SystemReminderTest {
             .withAddress(text);
 
     assertEquals("SystemReminder[]", reminder.toString());
+  }
+
+  @Test
+  void theCalendarsThatHaveIt() {
+    SystemReminder item = SystemReminder.onDay("Zqx", DAY, "Zqx");
+    FoundIn other = new FoundIn("Zqx2", Optional.of(" Zqx3 "), Optional.of("#102030"));
+    Optional<String> text = Optional.of("Zqx4");
+
+    assertEquals(List.of(), item.also());
+    assertEquals(Optional.of("Zqx3"), other.account());
+    assertEquals(List.of(new FoundIn("Zqx", Optional.empty(), Optional.empty())), item.calendars());
+    SystemReminder both = item.withAlso(List.of(other));
+    assertEquals(List.of(other), both.also());
+    assertEquals(List.of(item.calendars().getFirst(), other), both.calendars());
+    assertNotEquals(item, both);
+    assertEquals(item, both.withAlso(List.of()));
+    // Each of the others carries it along.
+    SystemReminder changed =
+        both.withAccount(text)
+            .withNotes(text)
+            .withAddress(text)
+            .withPriority(Priority.LOW)
+            .withDone(Optional.of(DAY));
+    assertEquals(List.of(other), changed.also());
+    assertEquals(new FoundIn("Zqx", text, Optional.empty()), changed.calendars().getFirst());
+    assertFalse(changed.toString().contains("Zqx"));
+    assertEquals("FoundIn[]", other.toString());
+  }
+
+  @Test
+  void aSourceGivesNoOtherList() {
+    assertEquals(List.of(), SystemReminder.undated("A", "B").also());
+    assertEquals(List.of(), SystemReminder.at("A", DAY.atTime(9, 0), "B").also());
+    assertEquals(
+        List.of(),
+        new SystemReminder(
+                "A",
+                Optional.empty(),
+                Optional.empty(),
+                false,
+                Optional.empty(),
+                Priority.NONE,
+                "B",
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty(),
+                Optional.empty())
+            .also());
   }
 
   @Test

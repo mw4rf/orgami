@@ -3,8 +3,10 @@ package orgami.app.platform;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * An event of a {@link SystemCalendar}, or a holiday of the preferences, to be looked at only
@@ -23,6 +25,7 @@ import java.util.Optional;
  *     word for holidays
  * @param account that of the system which has the calendar
  * @param address as it is written: nothing says that it is one, or that it is safe to open
+ * @param also the other calendars that have the same one; empty as a source gives it
  */
 public record SystemEvent(
     String title,
@@ -35,7 +38,8 @@ public record SystemEvent(
     boolean holiday,
     Optional<String> account,
     Optional<String> notes,
-    Optional<String> address) {
+    Optional<String> address,
+    List<FoundIn> also) {
   public SystemEvent {
     title = title.strip();
     start = start.truncatedTo(ChronoUnit.MINUTES);
@@ -46,9 +50,28 @@ public record SystemEvent(
     account = usable(account);
     notes = usable(notes);
     address = usable(address);
+    also = List.copyOf(also);
     if (end.isBefore(start)) {
       end = start;
     }
+  }
+
+  /** Makes one that no other calendar has. */
+  public SystemEvent(
+      String title,
+      LocalDateTime start,
+      LocalDateTime end,
+      boolean allDay,
+      String calendar,
+      Optional<String> color,
+      Optional<String> place,
+      boolean holiday,
+      Optional<String> account,
+      Optional<String> notes,
+      Optional<String> address) {
+    this(
+        title, start, end, allDay, calendar, color, place, holiday, account, notes, address,
+        List.of());
   }
 
   /** Makes an event without an account, notes or an address. */
@@ -129,17 +152,28 @@ public record SystemEvent(
 
   public SystemEvent withAccount(Optional<String> other) {
     return new SystemEvent(
-        title, start, end, allDay, calendar, color, place, holiday, other, notes, address);
+        title, start, end, allDay, calendar, color, place, holiday, other, notes, address, also);
   }
 
   public SystemEvent withNotes(Optional<String> other) {
     return new SystemEvent(
-        title, start, end, allDay, calendar, color, place, holiday, account, other, address);
+        title, start, end, allDay, calendar, color, place, holiday, account, other, address, also);
   }
 
   public SystemEvent withAddress(Optional<String> other) {
     return new SystemEvent(
-        title, start, end, allDay, calendar, color, place, holiday, account, notes, other);
+        title, start, end, allDay, calendar, color, place, holiday, account, notes, other, also);
+  }
+
+  public SystemEvent withAlso(List<FoundIn> others) {
+    return new SystemEvent(
+        title, start, end, allDay, calendar, color, place, holiday, account, notes, address,
+        others);
+  }
+
+  /** Returns the calendars that have it, its own first. */
+  public List<FoundIn> calendars() {
+    return Stream.concat(Stream.of(new FoundIn(calendar, account, color)), also.stream()).toList();
   }
 
   public LocalDate firstDay() {

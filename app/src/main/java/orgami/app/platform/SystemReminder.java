@@ -4,8 +4,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * A reminder of {@link SystemReminders}, to be looked at only (DEC-052): it cannot be ticked here.
@@ -22,6 +24,7 @@ import java.util.Optional;
  * @param account that of the system which has the list
  * @param color that of the list, as {@code #rrggbb}
  * @param address as it is written: nothing says that it is one, or that it is safe to open
+ * @param also the other calendars that have the same one; empty as a source gives it
  */
 public record SystemReminder(
     String title,
@@ -34,7 +37,8 @@ public record SystemReminder(
     Optional<String> account,
     Optional<String> color,
     Optional<String> notes,
-    Optional<String> address) {
+    Optional<String> address,
+    List<FoundIn> also) {
   /** From the least to the most. */
   public enum Priority {
     NONE,
@@ -54,6 +58,25 @@ public record SystemReminder(
     Objects.requireNonNull(color);
     notes = SystemEvent.usable(notes);
     address = SystemEvent.usable(address);
+    also = List.copyOf(also);
+  }
+
+  /** Makes one that no other calendar has. */
+  public SystemReminder(
+      String title,
+      Optional<LocalDate> due,
+      Optional<LocalTime> time,
+      boolean done,
+      Optional<LocalDate> doneOn,
+      Priority priority,
+      String calendar,
+      Optional<String> account,
+      Optional<String> color,
+      Optional<String> notes,
+      Optional<String> address) {
+    this(
+        title, due, time, done, doneOn, priority, calendar, account, color, notes, address,
+        List.of());
   }
 
   /** Makes one that is not done and has no date. */
@@ -85,38 +108,48 @@ public record SystemReminder(
 
   private SystemReminder withDue(Optional<LocalDate> day, Optional<LocalTime> at) {
     return new SystemReminder(
-        title, day, at, done, doneOn, priority, calendar, account, color, notes, address);
+        title, day, at, done, doneOn, priority, calendar, account, color, notes, address, also);
   }
 
   /** Returns the same one, done. */
   public SystemReminder withDone(Optional<LocalDate> day) {
     return new SystemReminder(
-        title, due, time, true, day, priority, calendar, account, color, notes, address);
+        title, due, time, true, day, priority, calendar, account, color, notes, address, also);
   }
 
   public SystemReminder withPriority(Priority other) {
     return new SystemReminder(
-        title, due, time, done, doneOn, other, calendar, account, color, notes, address);
+        title, due, time, done, doneOn, other, calendar, account, color, notes, address, also);
   }
 
   public SystemReminder withAccount(Optional<String> other) {
     return new SystemReminder(
-        title, due, time, done, doneOn, priority, calendar, other, color, notes, address);
+        title, due, time, done, doneOn, priority, calendar, other, color, notes, address, also);
   }
 
   public SystemReminder withColor(Optional<String> other) {
     return new SystemReminder(
-        title, due, time, done, doneOn, priority, calendar, account, other, notes, address);
+        title, due, time, done, doneOn, priority, calendar, account, other, notes, address, also);
   }
 
   public SystemReminder withNotes(Optional<String> other) {
     return new SystemReminder(
-        title, due, time, done, doneOn, priority, calendar, account, color, other, address);
+        title, due, time, done, doneOn, priority, calendar, account, color, other, address, also);
   }
 
   public SystemReminder withAddress(Optional<String> other) {
     return new SystemReminder(
-        title, due, time, done, doneOn, priority, calendar, account, color, notes, other);
+        title, due, time, done, doneOn, priority, calendar, account, color, notes, other, also);
+  }
+
+  public SystemReminder withAlso(List<FoundIn> others) {
+    return new SystemReminder(
+        title, due, time, done, doneOn, priority, calendar, account, color, notes, address, others);
+  }
+
+  /** Returns the calendars that have it, its own first. */
+  public List<FoundIn> calendars() {
+    return Stream.concat(Stream.of(new FoundIn(calendar, account, color)), also.stream()).toList();
   }
 
   /** Whether it is not done and was due before a day. Its time does not make it late on its day. */
