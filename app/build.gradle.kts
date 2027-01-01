@@ -465,6 +465,9 @@ val launcherOptions = listOf(
     // Without it the JVM trusts the content of the cache, and a damaged file can make the
     // application fail at startup instead of starting without the cache.
     "-XX:+VerifySharedSpaces",
+    // Without it the JDK does not read the proxies of the system, which the calendars that are
+    // published at an address are fetched through (HttpFetch asks ProxySelector.getDefault()).
+    "-Djava.net.useSystemProxies=true",
 )
 extra["launcherOptions"] = launcherOptions
 extra["demoReport"] = demoReport
