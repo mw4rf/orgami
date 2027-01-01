@@ -408,6 +408,70 @@ class ImportPlanTest {
 
   // --- The stylesheet ------------------------------------------------------------------
 
+  private static final PreferencePath GROUPS = PreferencePath.of("sidebar", "groups");
+
+  private static ImportPlan withGroups(String root, String place, List<String> groups) {
+    SettingsFile file =
+        new SettingsFile(
+            Samples.HEAD,
+            Optional.of("[workspace]\nroots = ['" + root + "']\n"),
+            List.of(),
+            Optional.empty(),
+            Optional.empty(),
+            Map.of(GROUPS, groups, PreferencePath.of("journal", "parts"), groups));
+    return plan(Samples.EMPTY, file, Map.of(root, place));
+  }
+
+  @Test
+  void thePlacesOfTheArrangementFollowAFolderAndAreNotLookedFor() {
+    List<String> groups =
+        List.of(
+            "section:VIEWS",
+            "notes:~/org/notes/garden",
+            "directory:~/org",
+            "folder:/srv/org/a",
+            "notes:~/organ",
+            "any-word:~/org/a:b",
+            "~/org/a",
+            "odd word:~/org/a",
+            "notes:org/a",
+            "");
+
+    ImportPlan plan = withGroups("~/org", "/data/org", groups);
+
+    assertEquals(
+        List.of(
+            "section:VIEWS",
+            "notes:/data/org/notes/garden",
+            "directory:/data/org",
+            "folder:/srv/org/a",
+            "notes:~/organ",
+            "any-word:/data/org/a:b",
+            "~/org/a",
+            "odd word:~/org/a",
+            "notes:org/a",
+            ""),
+        plan.arrangement().orElseThrow().get(GROUPS));
+    // A key that is not marked has words only.
+    assertEquals(
+        groups, plan.arrangement().orElseThrow().get(PreferencePath.of("journal", "parts")));
+    assertEquals(List.of("~/org"), plan.places().stream().map(Place::written).toList());
+    assertEquals(0, plan.unknown());
+  }
+
+  @Test
+  void aPlaceOfTheArrangementFollowsAFolderOfAnotherSystem() {
+    ImportPlan plan =
+        withGroups(
+            FOREIGN,
+            HOME + "/files/org",
+            List.of("directory:" + FOREIGN + "\\a\\b", "notes:C:\\Users\\ada\\other", "C:/a"));
+
+    assertEquals(
+        List.of("directory:~/files/org/a/b", "notes:C:\\Users\\ada\\other", "C:/a"),
+        plan.arrangement().orElseThrow().get(GROUPS));
+  }
+
   private static final Stylesheet SHEET = new Stylesheet("own.css", ".a { }\n");
 
   private static String naming(String stylesheet) {

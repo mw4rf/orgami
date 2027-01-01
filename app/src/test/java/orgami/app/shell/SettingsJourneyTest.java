@@ -32,7 +32,6 @@ import javafx.stage.Screen;
 import javafx.stage.StageStyle;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -571,9 +570,6 @@ class SettingsJourneyTest {
   }
 
   /** A folder of the sidebar is remembered by its whole path, which is another one there. */
-  @Disabled(
-      "The arrangement holds these paths as they are: they are written without ~/ and do not follow"
-          + " a folder that is chosen (docs/settings-file.md, Limits)")
   @Test
   void aFolderThatIsOpenInTheSidebarIsOpenOnTheOtherComputer() {
     configureA();

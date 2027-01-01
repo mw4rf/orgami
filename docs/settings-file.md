@@ -56,7 +56,8 @@ such as one larger than 1 MB, and says so above the page.
    - what applies only when orgami is opened again.
 6. **Choose the place of a missing folder**, with **Choose…** beside it. Every path under that folder follows:
    the git repository, the file of the calendar export, the location of the archives, the calendar files, the
-   stylesheet and the pinned files. Nothing else in your preferences changes. If the folder is at the same
+   stylesheet and the pinned files. The folders that you have opened in the sidebar follow too, and are open
+   there. Nothing else in your preferences changes. If the folder is at the same
    place on both computers, or at the same place under your home folder and written with `~/`, there is
    nothing to choose.
 7. Press **Import**. **Cancel** and Escape leave everything as it was.
@@ -197,8 +198,6 @@ quotation mark. Keep them as they are where you do not change the line.
   after the import.
 - **A whole path in a key that counts from the folder of your files**, such as the folder of a kind of notes or the
   target of a capture template, does not follow a folder that you choose. Write such keys without the folder in front.
-- **A folder that you have opened in the sidebar** is remembered by its whole path. On a computer where that path is
-  another one, the folder is closed again. The groups of the sidebar, such as Views, are as you left them.
 - **In a path under a folder that you choose, `\` is read as a separator**, as on Windows, even if it is part of a name.
 - **A stylesheet outside the folder of orgami**, named by its whole path, is written beside `preferences.toml` and named
   there, but only if nothing is at its old place on the second computer. If a file is there, orgami uses that one.
