@@ -105,6 +105,7 @@ import orgami.app.model.RecentEntries;
 import orgami.app.model.RowIntent;
 import orgami.app.model.SidebarItem;
 import orgami.app.model.SidebarModel;
+import orgami.app.model.SubscriptionWords;
 import orgami.app.model.TagFilter;
 import orgami.app.model.ViewNames;
 import orgami.app.model.WorkspaceNames;
@@ -151,6 +152,7 @@ import orgami.app.views.PeriodNotes;
 import orgami.app.views.SearchPage;
 import orgami.app.views.SystemRemindersPage;
 import orgami.app.views.WriterChanges;
+import orgami.app.views.preferences.CalendarSources;
 import orgami.app.views.preferences.PreferencesWindow;
 import orgami.app.work.Background;
 import orgami.app.write.CaptureForm;
@@ -4451,6 +4453,17 @@ public final class Workbench {
     return notifications == null ? new ReadOnlyStringWrapper("") : notifications.words();
   }
 
+  /** What the page Other calendars of the preferences follows, and what it can ask for. */
+  CalendarSources calendarSources() {
+    return new CalendarSources(
+        calendarsPanel.linesProperty(),
+        calendarsPanel::toggle,
+        calendarsPanel::ask,
+        otherCalendars.source(CalendarSource.Kind.FILES).words(),
+        otherCalendars.subscriptionsProperty(),
+        () -> new SubscriptionWords(messages, ZoneId.systemDefault(), session.clock().instant()));
+  }
+
   private void showPreferences() {
     if (preferences == null) {
       preferences =
@@ -4459,7 +4472,7 @@ public final class Workbench {
               messages,
               window.commands(),
               chooser,
-              otherCalendars.words(),
+              calendarSources(),
               notificationWords(),
               this::place,
               OperatingSystem.current(),

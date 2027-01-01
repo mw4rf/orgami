@@ -21,6 +21,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 import orgami.app.command.CommandId;
 import orgami.app.command.Commands;
 import orgami.app.controls.CalendarCheckPane;
@@ -39,7 +40,9 @@ import orgami.app.theme.Theme;
 import orgami.engine.preferences.InterfacePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
+import orgami.engine.preferences.PreferencesChange;
 import orgami.engine.preferences.PreferencesDocument;
+import orgami.engine.preferences.PreferencesEdit;
 
 /**
  * The window where the preferences are edited (plan/UI.md §14): the search field and the tree of
@@ -109,7 +112,7 @@ public final class PreferencesWindow {
    * Builds the window without showing it.
    *
    * @param commands those of the main window, from which the key that closes a window is taken
-   * @param systemCalendar what is to say of the calendar of the system; empty for nothing
+   * @param calendars the other calendars while the application runs
    * @param notifications what is to say of the notifications of the system; empty for nothing
    * @param place where the item in the menu bar is on this system, asked when it is shown
    * @param system the running one
@@ -119,7 +122,7 @@ public final class PreferencesWindow {
       Messages messages,
       Commands commands,
       FolderChooser chooser,
-      ObservableValue<String> systemCalendar,
+      CalendarSources calendars,
       ObservableValue<String> notifications,
       Supplier<Place> place,
       OperatingSystem system) {
@@ -128,7 +131,7 @@ public final class PreferencesWindow {
         messages,
         commands,
         chooser,
-        systemCalendar,
+        calendars,
         notifications,
         place,
         system,
@@ -145,7 +148,7 @@ public final class PreferencesWindow {
       Messages messages,
       Commands commands,
       FolderChooser chooser,
-      ObservableValue<String> systemCalendar,
+      CalendarSources calendars,
       ObservableValue<String> notifications,
       Supplier<Place> place,
       OperatingSystem system,
@@ -161,7 +164,7 @@ public final class PreferencesWindow {
             chooser,
             this::say,
             this::showPage,
-            systemCalendar,
+            calendars,
             notifications,
             place,
             system,
@@ -231,6 +234,14 @@ public final class PreferencesWindow {
       request.consume();
       close();
     });
+
+    // What is outside the window must not keep a page that nobody sees.
+    stage.addEventHandler(
+        WindowEvent.WINDOW_HIDDEN,
+        _ -> {
+          sections().forEach(Section::close);
+          cards = List.of();
+        });
 
     session
         .documentProperty()
@@ -359,13 +370,35 @@ public final class PreferencesWindow {
       return; // The one who asked for the change is told, and shows what comes of it.
     }
     boolean other = !document.equals(store.document());
+    boolean boxes = other && changesBoxesOnly(store.document(), document);
     store.follow(document);
+    if (boxes && !cards.isEmpty()) {
+      refresh();
+      return;
+    }
     if (other || usable.isEmpty() || usable.get() != isUsable()) {
       if (before.isPresent()) {
         say(messages.text("preferences.changed-elsewhere"));
       }
       showPage();
     }
+  }
+
+  /** Whether only the calendars that are shown differ, as after a click on a box of this page. */
+  private static boolean changesBoxesOnly(PreferencesDocument before, PreferencesDocument after) {
+    List<PreferencesChange> changes =
+        Stream.of("system_calendars", "hidden_calendars")
+            .map(key -> PreferencePath.of("calendar", key))
+            .filter(path -> !before.value(path).equals(after.value(path)))
+            .<PreferencesChange>map(path ->
+                after
+                    .value(path)
+                    .<PreferencesChange>map(value -> new PreferencesChange.Set(path, value))
+                    .orElseGet(() -> new PreferencesChange.Remove(path)))
+            .toList();
+    return !changes.isEmpty()
+        && before.apply(changes) instanceof PreferencesEdit.Done(String text, _)
+        && text.equals(after.text());
   }
 
   private void follow(SessionState state) {

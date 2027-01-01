@@ -105,11 +105,15 @@ final class CalendarFileNotice implements SourceNotice {
             messages.text(
                 "calendar.files.read",
                 messages.count("calendar.files.files", report.files()),
-                messages.count("calendar.files.events", report.events())));
+                messages.count("calendar.files.events", report.events()),
+                messages.count("calendar.subscription.reminders", report.reminders())));
     add(words, "calendar.files.unread", report.faults().size());
     add(words, "calendar.files.unknown-rules", report.unknownRules());
     add(words, "calendar.files.unknown-zones", report.unknownZones());
     add(words, "calendar.files.undated", report.undated());
+    add(words, "calendar.files.repeated-reminders", report.repeatedReminders());
+    add(words, "calendar.files.unknown-reminder-zones", report.unknownReminderZones());
+    add(words, "calendar.files.undated-reminders", report.undatedReminders());
     return words.toString();
   }
 

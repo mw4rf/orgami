@@ -753,7 +753,7 @@ class CalendarCheckRunnerTest {
               messages,
               window.commands(),
               (_, _, _, _) -> {},
-              others.words(),
+              workbench.calendarSources(),
               workbench.notificationWords(),
               () -> Place.NONE,
               OperatingSystem.MACOS,

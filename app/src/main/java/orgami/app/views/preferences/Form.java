@@ -7,6 +7,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
@@ -14,6 +17,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import orgami.app.i18n.Messages;
 import orgami.app.i18n.Phrases;
@@ -23,6 +27,7 @@ import orgami.engine.phrase.Phrase;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.PreferenceProblem;
 import orgami.engine.preferences.PreferencesChange;
+import orgami.engine.preferences.PreferencesDocument;
 
 /**
  * Fields for keys of the file. A value is written as soon as it is chosen or its field is left. If
@@ -34,12 +39,59 @@ final class Form implements Section {
   /** A field with the place of its value. */
   record Place(Field field, PreferencePath path) {}
 
+  /** Where the values of a form are, and how they are changed. */
+  interface Values {
+    PreferencesDocument document();
+
+    /** Whether the file has a value at a path. */
+    boolean isSet(PreferencePath path);
+
+    /** Returns what applies at a path; nothing where the fallback of the field does. */
+    Optional<Object> value(PreferencePath path);
+
+    /** Asks for changes, which are made together or not at all. */
+    void submit(List<PreferencesChange> changes, Consumer<EditOutcome> done);
+
+    /** Whether something can come of changes; if not, the fields keep what the user wants. */
+    default boolean isEnough(List<PreferencesChange> changes) {
+      return true;
+    }
+  }
+
+  /**
+   * How a form differs from that of a page.
+   *
+   * @param values where its values are
+   * @param isFolded the fields without a use now: one that has no value in the file is out of sight
+   *     until a search leads to it. Asked each time the file is looked at
+   * @param explained whether the explanation of a field is on the page; if not, its tooltip and
+   *     what a screen reader says have it
+   * @param words better words than those of the reader for what it says of a field, if there are
+   */
+  record Manner(
+      Values values,
+      Predicate<Field> isFolded,
+      Predicate<Field> explained,
+      BiFunction<Field, PreferenceProblem, Optional<String>> words) {
+    static Manner usual(Context context) {
+      return new Manner(context.store(), _ -> false, _ -> true, (_, _) -> Optional.empty());
+    }
+
+    Manner folding(Predicate<Field> some) {
+      return new Manner(values, some, explained, words);
+    }
+  }
+
   private final class Row {
-    private final Place place;
+    private Place place;
     private final FieldEditor editor;
     private final Label message = new Label();
     private final Button reset = new Button(null, Icon.RESET.node());
     private final SettingRow node;
+    private final Label title;
+
+    /** Whether a search has led to it, which shows it although it is folded. */
+    private boolean unfolded;
 
     /** What a screen reader says after the name of the control. */
     private final String help;
@@ -69,7 +121,7 @@ final class Form implements Section {
       editor.setOnCommit(value -> commit(this, value));
       editor.node().setDisable(!field.available());
 
-      Label title = new Label(label(field));
+      title = new Label(label(field));
       title.getStyleClass().add("preference-name");
       title.setWrapText(true);
       title.setLabelFor(editor.control());
@@ -90,7 +142,7 @@ final class Form implements Section {
       help = String.join(" ", said);
       VBox words = new VBox(title);
       words.getStyleClass().add("preference-words");
-      for (String text : said) {
+      for (String text : manner.explained().test(field) ? said : List.<String>of()) {
         Label line = new Label(text);
         line.getStyleClass().add("preference-hint");
         line.setWrapText(true);
@@ -105,16 +157,29 @@ final class Form implements Section {
       Optional<Setting> setting = context.setting().apply(place.path());
       List<String> org = setting.map(Setting::org).orElseGet(() -> place.field().org());
       String key = setting.map(Setting::key).orElseGet(this::key);
-      return new Tooltip(
-          messages.text("preferences.key", key)
+      String said =
+          manner.explained().test(place.field())
+              ? ""
+              : messages.find(place.field().hintKey()).map(hint -> hint + "\n\n").orElse("");
+      Tooltip tooltip = new Tooltip();
+      tooltip.setWrapText(!said.isEmpty());
+      tooltip.setMaxWidth(said.isEmpty() ? Region.USE_COMPUTED_SIZE : TOOLTIP_WIDTH);
+      tooltip.setText(
+          said
+              + messages.text("preferences.key", key)
               + (org.isEmpty()
                   ? ""
                   : "\n" + messages.text("preferences.org", String.join(", ", org))));
+      return tooltip;
     }
 
     /** Whether it stays in sight when only what the file sets does. */
     boolean isChanged() {
-      return wanted != null || context.store().isSet(place.path());
+      return wanted != null || values.isSet(place.path());
+    }
+
+    boolean isInSight() {
+      return isChanged() || !changedOnly && (unfolded || !manner.isFolded().test(place.field()));
     }
 
     String key() {
@@ -122,7 +187,7 @@ final class Form implements Section {
     }
 
     Object current() {
-      return context.store().value(place.path()).orElse(place.field().fallback());
+      return values.value(place.path()).orElse(place.field().fallback());
     }
 
     /** Whether a problem that the reader has found is one of this field. */
@@ -135,7 +200,7 @@ final class Form implements Section {
       if (wanted == null) {
         editor.show(current());
       }
-      reset.setVisible(!place.field().required() && context.store().isSet(place.path()));
+      reset.setVisible(!place.field().required() && values.isSet(place.path()));
     }
 
     void say(Optional<String> error, Optional<String> warning) {
@@ -154,7 +219,11 @@ final class Form implements Section {
 
   private static final PseudoClass ERROR = PseudoClass.getPseudoClass("error");
 
+  private static final double TOOLTIP_WIDTH = 420;
+
   private final Context context;
+  private final Manner manner;
+  private final Values values;
   private final Messages messages;
   private final VBox box = new VBox();
   private final List<Row> rows;
@@ -166,7 +235,13 @@ final class Form implements Section {
   private boolean changedOnly;
 
   Form(Context context, List<Place> places) {
+    this(context, places, Manner.usual(context));
+  }
+
+  Form(Context context, List<Place> places, Manner manner) {
     this.context = context;
+    this.manner = manner;
+    this.values = manner.values();
     this.messages = context.messages();
     this.rows = places.stream().map(Row::new).toList();
     box.getStyleClass().add("preference-form");
@@ -205,7 +280,7 @@ final class Form implements Section {
 
   @Override
   public void refresh() {
-    List<PreferenceProblem> problems = context.store().document().result().problems();
+    List<PreferenceProblem> problems = values.document().result().problems();
     for (Row row : rows) {
       row.show();
       row.say(
@@ -222,7 +297,7 @@ final class Form implements Section {
   private boolean arrange() {
     boolean first = true;
     for (Row row : rows) {
-      boolean shown = !changedOnly || row.isChanged();
+      boolean shown = row.isInSight();
       row.node.setShown(shown);
       row.node.setFirst(shown && first);
       first &= !shown;
@@ -243,7 +318,11 @@ final class Form implements Section {
     return rows.stream()
         .filter(row -> setting.isAt(row.place.path()))
         .findFirst()
-        .map(row -> new Spot(row.node, row.editor.control()));
+        .map(row -> {
+          row.unfolded = true;
+          arrange();
+          return new Spot(row.node, row.editor.control());
+        });
   }
 
   @Override
@@ -256,6 +335,32 @@ final class Form implements Section {
     if (!rows.isEmpty()) {
       rows.getFirst().editor.control().requestFocus();
     }
+  }
+
+  /** Follows an item of a list to another place: its fields are those of another table now. */
+  void moveTo(PreferencePath table) {
+    for (Row row : rows) {
+      Field field = row.place.field();
+      row.place = new Place(field, table.key(field.key()));
+    }
+  }
+
+  /** Has a screen reader say whose fields these are, where a page has the same several times. */
+  void setOwner(String owner) {
+    for (Row row : rows) {
+      String name = messages.text("preferences.field-of", owner, label(row.place.field()));
+      // The label beside the control would be said in place of its name.
+      row.title.setLabelFor(null);
+      row.editor.setName(name);
+      row.reset.setAccessibleText(messages.text("preferences.reset.field", name));
+    }
+  }
+
+  /** Lets a field be used or not; its value can always be taken out of the file. */
+  void setAvailable(PreferencePath path, boolean available) {
+    row(path)
+        .ifPresent(
+            row -> row.editor.node().setDisable(!available || !row.place.field().available()));
   }
 
   List<Place> places() {
@@ -299,10 +404,8 @@ final class Form implements Section {
       // The button goes with the value.
       row.editor.control().requestFocus();
     }
-    context
-        .store()
-        .submit(
-            List.of(new PreferencesChange.Remove(row.place.path())), outcome -> end(row, outcome));
+    values.submit(
+        List.of(new PreferencesChange.Remove(row.place.path())), outcome -> end(row, outcome));
   }
 
   /** Writes everything that is wanted, or else the last value alone. */
@@ -315,40 +418,40 @@ final class Form implements Section {
       refresh();
       return;
     }
+    if (!values.isEnough(changes)) {
+      refresh();
+      return;
+    }
     Map<Row, Object> sent = new LinkedHashMap<>();
     all.forEach(row -> sent.put(row, row.wanted));
-    context
-        .store()
-        .submit(
-            changes,
-            outcome -> {
-              if (outcome instanceof EditOutcome.Refused refused && all.size() > 1) {
-                explain(last, refused);
-                List<PreferencesChange> alone =
-                    last.wanted == null ? List.of() : changes(List.of(last));
-                if (alone.isEmpty()) {
-                  refresh();
-                } else {
-                  context
-                      .store()
-                      .submit(
-                          alone,
-                          second -> {
-                            if (second instanceof EditOutcome.Written) {
-                              written(Map.of(last, sent.getOrDefault(last, "")));
-                              refresh();
-                            } else {
-                              end(last, second instanceof EditOutcome.Refused ? refused : second);
-                            }
-                          });
-                }
-              } else {
-                if (outcome instanceof EditOutcome.Written) {
-                  written(sent);
-                }
-                end(last, outcome);
-              }
-            });
+    values.submit(
+        changes,
+        outcome -> {
+          if (outcome instanceof EditOutcome.Refused refused && all.size() > 1) {
+            explain(last, refused);
+            List<PreferencesChange> alone =
+                last.wanted == null ? List.of() : changes(List.of(last));
+            if (alone.isEmpty() || !values.isEnough(alone)) {
+              refresh();
+            } else {
+              values.submit(
+                  alone,
+                  second -> {
+                    if (second instanceof EditOutcome.Written) {
+                      written(Map.of(last, sent.getOrDefault(last, "")));
+                      refresh();
+                    } else {
+                      end(last, second instanceof EditOutcome.Refused ? refused : second);
+                    }
+                  });
+            }
+          } else {
+            if (outcome instanceof EditOutcome.Written) {
+              written(sent);
+            }
+            end(last, outcome);
+          }
+        });
   }
 
   /** Forgets what is in the file now, but not what the user has chosen meanwhile. */
@@ -397,12 +500,20 @@ final class Form implements Section {
       if (problem.severity() == PreferenceProblem.Severity.ERROR) {
         errors.putIfAbsent(
             rows.stream().filter(row -> row.concerns(problem)).findFirst().orElse(changed),
-            Phrases.text(problem, messages));
+            words(problem));
       }
     }
     if (errors.isEmpty()) {
       errors.put(changed, Phrases.text(refused.reason(), messages));
     }
+  }
+
+  private String words(PreferenceProblem problem) {
+    return rows.stream()
+        .filter(row -> row.concerns(problem))
+        .findFirst()
+        .flatMap(row -> manner.words().apply(row.place.field(), problem))
+        .orElseGet(() -> Phrases.text(problem, messages));
   }
 
   private List<PreferencesChange> changes(List<Row> wanted) {
@@ -434,7 +545,7 @@ final class Form implements Section {
         }
       }
     } else if (field.isAbsent(value)) {
-      if (context.store().isSet(path)) {
+      if (values.isSet(path)) {
         changes.add(new PreferencesChange.Remove(path));
       }
     } else if (!value.equals(row.current())) {
@@ -457,7 +568,7 @@ final class Form implements Section {
     Row other =
         rows.stream().filter(row -> row.place.field().key().equals(key)).findFirst().orElseThrow();
     other.wanted = null;
-    return context.store().isSet(other.place.path())
+    return values.isSet(other.place.path())
         ? List.of(new PreferencesChange.Remove(other.place.path()))
         : List.of();
   }

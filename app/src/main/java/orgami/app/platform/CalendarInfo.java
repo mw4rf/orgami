@@ -1,5 +1,6 @@
 package orgami.app.platform;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -33,6 +34,11 @@ public record CalendarInfo(
     Objects.requireNonNull(color);
     Objects.requireNonNull(kind);
     Objects.requireNonNull(origin);
+  }
+
+  /** The colours that a calendar without one is given, which are those to choose from. */
+  public static List<String> colors() {
+    return ShownCalendar.COLORS;
   }
 
   /** Says neither its name nor its account: a log or a report may hold this. */

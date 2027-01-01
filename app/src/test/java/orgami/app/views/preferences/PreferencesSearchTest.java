@@ -77,7 +77,7 @@ class PreferencesSearchTest {
                 messages,
                 new Commands(messages, Map.of()),
                 (_, _, _, _) -> {},
-                new ReadOnlyStringWrapper(""),
+                CalendarSources.none(),
                 new ReadOnlyStringWrapper(""),
                 () -> Place.MENU_BAR,
                 OperatingSystem.MACOS));

@@ -10,6 +10,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import orgami.app.i18n.Messages;
+import orgami.app.platform.FileCalendar;
 import orgami.app.platform.SystemVersions;
 import orgami.app.session.SessionProblem;
 import orgami.app.session.SessionState;
@@ -121,11 +122,20 @@ public record DiagnosticFacts(
   }
 
   /** Counts what the calendar files have, and says nothing else of them. */
-  public static List<Fact> calendarFiles(int files, int unread, int events) {
+  public static List<Fact> calendarFiles(FileCalendar.Report report) {
     return List.of(
-        Fact.of("calendar.files", files),
-        Fact.of("calendar.files.unreadable", unread),
-        Fact.of("calendar.events", events));
+        Fact.of("calendar.files", report.files()),
+        Fact.of("calendar.files.unreadable", report.faults().size()),
+        Fact.of("calendar.events", report.events()),
+        Fact.of(
+            "calendar.events.not-understood",
+            report.unknownRules() + report.unknownZones() + report.undated()),
+        Fact.of("calendar.reminders", report.reminders()),
+        Fact.of(
+            "calendar.reminders.not-understood",
+            report.repeatedReminders()
+                + report.unknownReminderZones()
+                + report.undatedReminders()));
   }
 
   private static String name(ReadOnlyReason reason) {

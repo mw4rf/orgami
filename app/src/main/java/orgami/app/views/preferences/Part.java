@@ -2,6 +2,7 @@ package orgami.app.views.preferences;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import orgami.engine.preferences.PreferencePath;
@@ -66,7 +67,15 @@ interface Part {
 
   /** Some fields: on a page those of the keys that their ids say, in a list those of its item. */
   static Part fields(Field... fields) {
-    return new Fields(List.of(fields));
+    return new Fields(List.of(fields), Form.Manner::usual);
+  }
+
+  /** The same, where some fields are folded as long as they have no use. */
+  static Part folding(BiPredicate<PreferenceStore, Field> isFolded, Field... fields) {
+    return new Fields(
+        List.of(fields),
+        context ->
+            Form.Manner.usual(context).folding(field -> isFolded.test(context.store(), field)));
   }
 
   /** Something that shows no key of the file. */
@@ -83,7 +92,7 @@ interface Part {
     return path;
   }
 
-  record Fields(List<Field> fields) implements Part {
+  record Fields(List<Field> fields, Function<Context, Form.Manner> manner) implements Part {
     @Override
     public Section section(Context context, PreferencePath table, boolean titled) {
       boolean top = table.equals(TOP);
@@ -93,7 +102,8 @@ interface Part {
               .map(field ->
                   new Form.Place(
                       field.on(context.host()), below(table, top ? field.id() : field.key())))
-              .toList());
+              .toList(),
+          manner.apply(context));
     }
 
     @Override

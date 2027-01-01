@@ -3,7 +3,9 @@ package orgami.app.views.preferences;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.css.PseudoClass;
@@ -24,7 +26,8 @@ import orgami.app.i18n.Messages;
 /**
  * A field where the value is written as text. The text is taken when the field is left, and with
  * the return key where it does not write a line. What is no number is given as a text, so that the
- * reader of the file says what it expects.
+ * reader of the file says what it expects. An address is a secret: it is whole only while the
+ * keyboard is in its field.
  */
 final class TextEditor extends FieldEditor {
   /**
@@ -51,17 +54,36 @@ final class TextEditor extends FieldEditor {
   private final Notation notation;
   private final int minRows;
 
+  /** What the control has in place of a secret while the keyboard is elsewhere. */
+  private final Optional<UnaryOperator<String>> mask;
+
   /** The text of the value that was shown last. */
   private String shown = "";
 
+  /** The text that the mask stands for, while it does. */
+  private Optional<String> behind;
+
   private TextEditor(TextInputControl control, Notation notation, int minRows) {
+    this(control, notation, minRows, Optional.empty());
+  }
+
+  private TextEditor(
+      TextInputControl control,
+      Notation notation,
+      int minRows,
+      Optional<UnaryOperator<String>> mask) {
     this.control = control;
     this.notation = notation;
     this.minRows = minRows;
+    this.mask = mask;
+    this.behind = mask.map(_ -> "");
     control
         .focusedProperty()
         .addListener((_, _, focused) -> {
-          if (!focused) {
+          if (focused) {
+            unveil();
+          } else {
+            veil();
             take();
           }
         });
@@ -98,6 +120,12 @@ final class TextEditor extends FieldEditor {
                               : value.toString()),
                   text -> decimal(text.strip().replace(',', '.'))));
       case Field.Text _ -> field(Object::toString, text -> text);
+      case Field.Address _ ->
+          new TextEditor(
+              new SpokenField(),
+              new Notation(Object::toString, String::strip, value -> !has(value, "\n", "\r")),
+              1,
+              Optional.of(SecretAddress::masked));
       case Field.Body _ ->
           area(3, new Notation(Object::toString, text -> text, value -> !has(value, "\r")));
       case Field.Words _ ->
@@ -200,9 +228,13 @@ final class TextEditor extends FieldEditor {
   @Override
   void show(Object value) {
     String text = notation.text().apply(value);
-    boolean writing = control.isFocused() && !control.getText().equals(shown);
-    if (!writing && !control.getText().equals(text)) {
-      control.setText(text);
+    boolean writing = control.isFocused() && !isUnchanged();
+    if (!writing && !written().equals(text)) {
+      if (behind.isPresent()) {
+        hide(text);
+      } else {
+        control.setText(text);
+      }
     }
     shown = text;
     control.setEditable(notation.canShow().apply(value));
@@ -210,13 +242,36 @@ final class TextEditor extends FieldEditor {
 
   /** Whether what is written stands for the value that the file has. */
   boolean isUnchanged() {
-    return control.getText().equals(shown);
+    return written().equals(shown);
+  }
+
+  /** Returns the text that the user has written, whether or not the control shows it. */
+  private String written() {
+    return behind.orElseGet(control::getText);
+  }
+
+  private void hide(String text) {
+    behind = Optional.of(text);
+    control.setText(mask.orElseThrow().apply(text));
+  }
+
+  private void veil() {
+    if (mask.isPresent() && behind.isEmpty()) {
+      hide(control.getText());
+    }
+  }
+
+  private void unveil() {
+    behind.ifPresent(text -> {
+      behind = Optional.empty();
+      control.setText(text);
+    });
   }
 
   /** Takes the text as the value, unless it is the one that was shown. */
   private void take() {
     if (control.isEditable()) {
-      commit(isUnchanged() ? null : notation.value().apply(control.getText()));
+      commit(isUnchanged() ? null : notation.value().apply(written()));
     }
   }
 

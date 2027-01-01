@@ -61,7 +61,7 @@ class CatalogTest {
     }
     for (Page page : Catalog.pages()) {
       int sections = page.blocks().size();
-      assertTrue(sections >= 1 && sections <= 5, page + ": " + sections);
+      assertTrue(sections >= 1 && sections <= 6, page + ": " + sections);
       assertEquals(sections, page.blocks().stream().map(Block::id).distinct().count(), page.id());
     }
   }
