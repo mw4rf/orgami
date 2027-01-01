@@ -24,8 +24,8 @@ tasks.test {
 }
 
 /**
- * For ./og apply and ./og history, which start the installed command itself: through Gradle, an argument cannot
- * have both kinds of quotes, and the exit status is lost.
+ * For ./og apply, ./og history and ./og settings, which start the installed command itself: through Gradle, an
+ * argument cannot have both kinds of quotes, and the exit status is lost.
  */
 tasks.register("installForOg") {
     group = "application"

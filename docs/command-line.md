@@ -96,6 +96,51 @@ and the backups of orgami that are in no commit. It writes nothing.
 
 The exit status is 0, 1 if git or the backups could not be read, and 2 if the arguments are wrong.
 
+## `./og settings`: the settings in one file
+
+`./og settings` carries your settings from one computer to another in one text file, as the application
+does: the preferences as you wrote them, your palettes, your stylesheet, the pinned files and the
+arrangement of the window. The file is TOML. It names your folders, your projects and your calendars:
+keep it as you keep `preferences.toml`.
+
+```
+./og settings check settings.toml
+./og settings export --data "$HOME/Library/Application Support/orgami" settings.toml
+./og settings import settings.toml --data "$HOME/Library/Application Support/orgami"
+./og settings import settings.toml --data "$HOME/Library/Application Support/orgami" --write
+```
+
+`--data` is the folder where orgami keeps its own files. There is no default, so that no command reads or
+changes your settings unless you name them.
+
+- **`check <FILE>`** says whether an import would take the file. It prints the version of orgami and the
+  system that wrote it (a file that this command made does not say the system), the size of each part, how
+  many keys this orgami does not know, and how many errors, warnings and notes the preferences have. If the
+  file is refused, it says why, with the line and the column.
+- **`export --data DIR <FILE>`** writes the settings of the folder to a new file, and prints the same
+  counts, and what was left out. `--replace` replaces a file that is there. It writes no Org file, no file
+  of your workspace and nothing in the folder of orgami. Preferences with an error are not exported.
+- **`import <FILE> --data DIR`** says what would change: how many settings are added, removed and changed,
+  how many paths are not on this computer, and which files would be written. **It writes nothing without
+  `--write`.** With `--write`, it first keeps the settings of before in `imports/` of the folder, as a
+  settings file that you can import again, then writes, and says what it has written.
+  - `--only palettes,stylesheet` imports some parts only. The parts are `preferences`, `palettes`,
+    `stylesheet`, `pinned` and `arrangement`.
+  - `--root 'OLD=NEW'` says where a folder of the workspace is here, and every path under it follows. `OLD`
+    is the folder as the file writes it, up to the first `=`; `NEW` is a whole path, or starts with `~/`.
+    Keep the quotation marks, and repeat the option for another folder. The command calls a folder that is
+    missing "root 2" if it is the second one of `workspace.roots`.
+
+**Close orgami before you import.** The application has the pinned files and the arrangement in memory, and
+would write over them.
+
+It prints no setting, no path, no name of a palette and no text, and it does not repeat what you typed.
+What is wrong in the preferences is told by its line and column in `preferences.toml`; the Preferences
+window has the words.
+
+The exit status is 0, 1 if the file or the settings are refused or something could not be written, and 2 if
+the arguments are wrong.
+
 ## `./og fuzz`: a trial of the parser
 
 `./og fuzz` makes texts at random and checks that orgami reads them without loss. It touches no file of
