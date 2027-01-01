@@ -11,6 +11,7 @@ import javafx.beans.value.ObservableBooleanValue;
 import orgami.app.command.CommandId;
 import orgami.app.controls.SidebarView;
 import orgami.app.history.Against;
+import orgami.app.history.ChangeMarks;
 import orgami.app.history.ChangesFolder;
 import orgami.app.history.ChangesPage;
 import orgami.app.history.ChangesPeriod;
@@ -40,6 +41,8 @@ final class ChangesActions {
     String name(Path note);
 
     void open(Path note, VersionId version, Against from);
+
+    void openNow(Path note, ChangeMarks.Since since);
 
     /** Makes an editor that changes no text, for the last text of a deleted note. */
     OrgEditor reader();
@@ -114,6 +117,11 @@ final class ChangesActions {
               @Override
               public void open(Path note, VersionId version, Against from) {
                 host.open(note, version, from);
+              }
+
+              @Override
+              public void openNow(Path note, ChangeMarks.Since since) {
+                host.openNow(note, since);
               }
 
               @Override

@@ -410,6 +410,38 @@ class SyncTest {
                 .orElseThrow());
   }
 
+  /** Nobody answers: quitting takes its time and no more, and the sheet goes. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void aQuestionThatIsOpenDoesNotKeepOrgamiFromQuitting() throws IOException {
+    Path data = Files.createTempDirectory(Path.of("/tmp"), "orgami");
+    try {
+      askLikeSsh("marker");
+      files.git =
+          new GitSync(
+              repositories.starter(),
+              new GitSync.Limits(Duration.ofSeconds(50), Duration.ofSeconds(50)),
+              GitEnvironment.inherited().with(new Questions(data)));
+      open("[git]\nenabled = true\nquit_seconds = 3\n");
+      awaitQuestion(Kind.SECRET);
+
+      long start = System.nanoTime();
+      session.close();
+      session.closed().toCompletableFuture().join();
+      Duration took = Duration.ofNanos(System.nanoTime() - start);
+      assertTrue(took.toSeconds() < 20, took::toString);
+      HeadlessFx.waitUntil(
+          "gone", () -> all(scene.getRoot()).noneMatch(GitQuestionSheet.class::isInstance));
+      assertEquals(TEXT, repositories.pushed("a.org"));
+    } finally {
+      try (Stream<Path> found = Files.walk(data)) {
+        for (Path one : found.sorted(Comparator.reverseOrder()).toList()) {
+          Files.delete(one);
+        }
+      }
+    }
+  }
+
   /** The sheet makes room for what ssh asks, and comes back with what was chosen. */
   @Test
   @DisabledOnOs(OS.WINDOWS)

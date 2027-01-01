@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -74,6 +75,7 @@ public final class RestoreSheet extends VBox {
   }
 
   private final Path file;
+  private final Function<Path, String> name;
   private final SourceText version;
   private final Messages messages;
   private final WriteBanners words;
@@ -98,7 +100,7 @@ public final class RestoreSheet extends VBox {
   private boolean refused;
 
   /**
-   * @param name what the window calls the note
+   * @param name gives what the window calls a note
    * @param shown the version, whose text {@code version} is
    * @param state the session as it is whenever it is asked
    * @param writes gives a request to the writer, and what became of it back
@@ -107,7 +109,7 @@ public final class RestoreSheet extends VBox {
    */
   RestoreSheet(
       Path file,
-      String name,
+      Function<Path, String> name,
       Version shown,
       SourceText version,
       VersionWords when,
@@ -118,6 +120,7 @@ public final class RestoreSheet extends VBox {
       BiConsumer<WriteRequest, Consumer<Outcome>> writes,
       Consumer<Optional<Outcome>> close) {
     this.file = file;
+    this.name = name;
     this.version = version;
     this.messages = messages;
     this.words = words;
@@ -128,7 +131,9 @@ public final class RestoreSheet extends VBox {
     getStyleClass().addAll("sheet", "restore-sheet");
     setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
     String title = messages.text("restore.sheet.title");
-    String about = messages.text("restore.sheet.about", name, when.date(shown), when.origin(shown));
+    String about =
+        messages.text(
+            "restore.sheet.about", name.apply(file), when.date(shown), when.origin(shown));
     counts.getStyleClass().add("restore-counts");
     reason = label("", "refusal-text");
     restore.setText(messages.text("restore.sheet.restore"));
@@ -255,6 +260,10 @@ public final class RestoreSheet extends VBox {
             "restore.sheet.lines",
             messages.whole(found.linesAdded()),
             messages.whole(found.linesRemoved())));
+    // Not refused: the entry that has it there may be the copy.
+    PassagePlace.holder(state.get(), PassagePlace.identifiers(version.text()), file)
+        .ifPresent(
+            other -> lines.add(messages.text("restore.identifier-elsewhere", name.apply(other))));
     return lines;
   }
 

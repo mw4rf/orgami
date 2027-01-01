@@ -310,6 +310,29 @@ class PastNotesTest {
   }
 
   @Test
+  void anIdentifierThatAnotherNoteHasByNowIsSaidBesideTheDeletedNote() throws IOException {
+    String entry = "* Moved\n:PROPERTIES:\n:ID: moved-one\n:END:\n";
+    // Little of it goes to the other note, else git takes that one for the same.
+    String old = entry + "Some words that go.\n".repeat(20);
+    VersionsStory.write(story.here, "notes/old.org", old);
+    story.commit(story.here, VersionsStory.at(5, 8), "one");
+    Files.delete(story.here.resolve("notes/old.org"));
+    VersionsStory.write(story.here, "notes/kept.org", entry);
+    story.commit(story.here, VersionsStory.at(5, 9), "moved");
+    open(1000);
+    showDeleted();
+    assertEquals(old, note());
+    String said = String.join("\n", texts(sheet().orElseThrow(), "deleted-about"));
+    assertTrue(
+        said.contains(messages.text("restore.identifier-elsewhere", "notes/kept.org")), said);
+    // The other one has none.
+    HeadlessFx.type(KeyCode.DOWN);
+    HeadlessFx.waitUntil("the other one", () -> note().equals(VersionsStory.LOST));
+    assertFalse(
+        String.join("\n", texts(sheet().orElseThrow(), "deleted-about")).contains("kept.org"));
+  }
+
+  @Test
   void theLastDeletedNoteComesFirst() throws IOException {
     Files.delete(story.here.resolve("notes/again.org"));
     story.commit(story.here, VersionsStory.at(5, 8), "less");

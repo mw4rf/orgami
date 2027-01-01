@@ -512,6 +512,16 @@ public final class ChangeMarks {
     sinceBar.focus();
   }
 
+  /** Shows that bar, with what changed since a time marked at once. */
+  public void showSince(Path file, Since wanted) {
+    if (today.passage().filter(open -> open.path().equals(file)).isEmpty()) {
+      past.host().edit(file, () -> showSince(file, wanted));
+      return;
+    }
+    showSince(file);
+    since(wanted);
+  }
+
   /** Whether the bar for the changes of today is there. */
   public boolean isSinceShown() {
     return note.isPresent();

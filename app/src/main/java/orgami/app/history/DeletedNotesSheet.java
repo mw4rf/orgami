@@ -418,7 +418,12 @@ public final class DeletedNotesSheet extends VBox {
     line.sight()
         .ifPresent(span ->
             reader.select(new Span(Math.min(span.start(), length), Math.min(span.end(), length))));
-    set(about, line.about());
+    String identifier =
+        PassagePlace.holder(
+                host.state(), PassagePlace.identifiers(shown.passage().get().text()), line.file())
+            .map(other -> "\n" + messages.text("restore.identifier-elsewhere", host.name(other)))
+            .orElse("");
+    set(about, line.about() + identifier);
     allow(shown.read().bytes());
   }
 

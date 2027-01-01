@@ -24,6 +24,8 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import orgami.app.command.CommandId;
 import orgami.app.controls.SyncIndicator;
 import orgami.app.history.ConflictSheet;
@@ -325,6 +327,24 @@ class VersionsWindowTest {
     pass(5);
     await(Standing.Kind.TO_SEND);
     assertEquals("1 version to send", status());
+  }
+
+  /** Without receiving, what another git has fetched here waits, and is counted. */
+  @ParameterizedTest
+  @CsvSource({"1, 1 version to receive", "2, 2 versions to receive"})
+  void withoutReceivingWhatIsToReceiveIsCounted(int count, String said) {
+    open(Messages.Language.ENGLISH, "pull = false\npush = false\n");
+    await(Standing.Kind.UP_TO_DATE);
+    for (int i = 1; i <= count; i++) {
+      repositories.pushFromThere("c.org", "* C\n".repeat(i));
+    }
+    repositories.git(repositories.here, "fetch", "--quiet");
+    writeB();
+    pass(5);
+    await(Standing.Kind.TO_RECEIVE);
+    assertEquals(said, status());
+    assertTrue(whole().contains("The remote has versions that are not here yet."), whole());
+    assertEquals(List.of(), at.banners());
   }
 
   @Test

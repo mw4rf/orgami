@@ -795,6 +795,11 @@ public final class Workbench {
               }
 
               @Override
+              public void openNow(Path note, ChangeMarks.Since since) {
+                notes.marks().showSince(note, since);
+              }
+
+              @Override
               public OrgEditor reader() {
                 OrgEditor reader = OrgEditor.reader(messages);
                 reader.setImages(background, session.home());
