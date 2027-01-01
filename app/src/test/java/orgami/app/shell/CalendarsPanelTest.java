@@ -558,17 +558,18 @@ class CalendarsPanelTest {
     SidebarLines.click(scene, "Zqx Home");
     awaitWritten(List.of(), List.of("Zqx Home"));
     awaitTitles("Ferry", "Match", "Milk", "Plan");
-    Node row = row("Zqx Home");
-    assertEquals("Zqx Home, Zqx Club, hidden", fx(row::getAccessibleText));
+    // The row is made anew when the lines change: it is waited for, not read at once.
+    await("hidden", () -> rowText("Zqx Home").equals("Zqx Home, Zqx Club, hidden"));
     HeadlessFx.type(KeyCode.SPACE);
     awaitWritten(List.of(), List.of());
-    await("shown", () -> row("Zqx Home").getAccessibleText().endsWith("shown"));
+    await("shown", () -> rowText("Zqx Home").endsWith("shown"));
     HeadlessFx.type(KeyCode.DOWN, KeyCode.SPACE);
     awaitWritten(List.of(), List.of("Zqx Club/Zqx Work"));
     assertEquals(before, asked());
   }
 
-  private Node row(String label) {
+  /** What a screen reader says of a row of the sidebar; nothing while the row is not there. */
+  private String rowText(String label) {
     return fx(() ->
         scene.getRoot().lookupAll(".sidebar-row").stream()
             .filter(node ->
@@ -577,7 +578,8 @@ class CalendarsPanelTest {
                     && cell.getItem() instanceof Row row
                     && row.label().equals(label))
             .findFirst()
-            .orElseThrow());
+            .map(Node::getAccessibleText)
+            .orElse(""));
   }
 
   @Test
