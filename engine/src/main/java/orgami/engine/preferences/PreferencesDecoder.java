@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import orgami.engine.calendars.Address;
 import orgami.engine.diagnostics.Diagnostic;
 import orgami.engine.phrase.Phrase;
 import orgami.engine.phrase.Phrase.Kind;
@@ -1274,7 +1275,7 @@ final class PreferencesDecoder {
 
   private static List<CalendarSubscription> subscriptions(
       TableReader in, List<CalendarSubscription> fallback) {
-    Set<String> addresses = new HashSet<>();
+    Set<Address> addresses = new HashSet<>();
     return in.tables("subscription", fallback, item -> subscription(item, addresses));
   }
 
@@ -1283,18 +1284,19 @@ final class PreferencesDecoder {
    *
    * @param addresses those of the items read so far, completed here
    */
-  private static CalendarSubscription subscription(TableReader in, Set<String> addresses) {
+  private static CalendarSubscription subscription(TableReader in, Set<Address> addresses) {
     boolean allowHttp = in.flag("allow_http", false);
     String url = in.required("url", TextRule.ADDRESS);
     if (in.isText("url")) {
-      SubscriptionAddress.problem(url, allowHttp)
-          .ifPresentOrElse(
-              problem -> in.error("url", problem),
-              () -> {
-                if (!addresses.add(SubscriptionAddress.comparable(url))) {
-                  in.error("url", Phrase.of(Kind.ADDRESS_TWICE));
-                }
-              });
+      switch (Address.read(url, allowHttp)) {
+        case Address.Reading.Accepted(Address address) -> {
+          if (!addresses.add(address)) {
+            in.error("url", Phrase.of(Kind.ADDRESS_TWICE));
+          }
+        }
+        case Address.Reading.Refused(Address.Refusal reason) ->
+            in.error("url", SubscriptionAddress.problem(reason));
+      }
     }
     return new CalendarSubscription(
         url,

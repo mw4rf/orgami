@@ -48,6 +48,8 @@ class CalendarSubscriptionsTest {
       strings = {
         "https://example.org/a.ics",
         "HTTPS://example.org",
+        " https://example.org/a.ics ",
+        "https://été.example.org/a.ics",
         "webcal://example.org:8443/a?key=Zqx&b=%20",
         "webcals://example.org/a",
         "https://[::1]/a",
@@ -73,7 +75,6 @@ class CalendarSubscriptionsTest {
         "https:Zqx",
         "https:///Zqx.ics",
         "https://exa mple.org/Zqx",
-        " https://example.org/Zqx",
         "https://example.org/Zqx|",
         "https://"
       })

@@ -110,12 +110,36 @@ class ApplicationFileTest {
   }
 
   @Test
-  void onlyATomlFileIsOne() {
-    for (String name : List.of("notes.org", "notes.org_archive", "preferences")) {
+  void onlyATomlFileOrTheCopyOfACalendarIsOne() {
+    String copy = "0123456789ab.ics";
+    new ApplicationFile(directory.resolve("calendars").resolve(copy));
+    for (String name :
+        List.of(
+            "notes.org",
+            "notes.org_archive",
+            "preferences",
+            copy,
+            "other/" + copy,
+            "calendars/team.ics",
+            "calendars/0123456789ab.org")) {
       assertThrows(
           IllegalArgumentException.class, () -> new ApplicationFile(directory.resolve(name)));
     }
     assertThrows(IllegalArgumentException.class, () -> new ApplicationFile(Path.of("a.toml")));
+  }
+
+  @Test
+  void whatAWriteLeftIsRemovedAndNothingElse() throws IOException {
+    Path calendars = directory.resolve("calendars");
+    ApplicationFile.removeLeftovers(calendars);
+    ApplicationFile copy = new ApplicationFile(calendars.resolve("0123456789ab.ics"));
+    copy.write(bytes("a"), Optional.empty());
+    Path other = Files.write(calendars.resolve("other.tmp"), bytes("b"));
+    Path left = Files.write(TempFileName.nextTo(copy.path()), bytes("c"));
+
+    ApplicationFile.removeLeftovers(calendars);
+
+    assertTrue(Files.exists(copy.path()) && Files.exists(other) && Files.notExists(left));
   }
 
   private List<String> names() throws IOException {

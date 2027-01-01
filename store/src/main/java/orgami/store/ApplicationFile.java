@@ -6,20 +6,26 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import orgami.store.ReplaceOutcome.NotReplaced;
 import orgami.store.ReplaceOutcome.Replaced;
 import orgami.store.ReplaceOutcome.Unconfirmed;
 
 /**
- * A TOML file of the application's own directory: the preferences, the state of the window
- * (plan/ARCHITECTURE.md §9). It is replaced as a whole or not at all, by the same steps as an Org
- * file. Org files have their own way, the {@link WriteCoordinator}: this class takes no name but
- * one that ends in {@code .toml}.
+ * A file of the application's own directory: a TOML file, such as the preferences and the state of
+ * the window (plan/ARCHITECTURE.md §9), or the copy of a calendar that is published at an address
+ * (plan/SAFETY.md §10). It is replaced as a whole or not at all, by the same steps as an Org file.
+ * It is made for its owner only, and a replacement has the rights of what it replaces. Org files
+ * have their own way, the {@link WriteCoordinator}: this class takes no name but one that ends in
+ * {@code .toml}, or that is 12 hexadecimal digits and {@code .ics} in a directory {@code
+ * calendars}. So no calendar file of the user can be one.
  *
  * <p>For one thread at a time.
  */
 public final class ApplicationFile {
   private static final String EXTENSION = ".toml";
+  private static final Pattern COPY = Pattern.compile("[0-9a-f]{12}\\.ics");
+  private static final String COPIES = "calendars";
 
   private final FileOps ops;
   private final Path path;
@@ -27,18 +33,25 @@ public final class ApplicationFile {
   /**
    * Describes a file, which need not exist. Nothing is read or written yet.
    *
-   * @throws IllegalArgumentException if the path is not absolute or does not end in {@code .toml}
+   * @throws IllegalArgumentException if the path is not absolute or its name is not one of those
+   *     above
    */
   public ApplicationFile(Path path) {
     this(new RealFileOps(), path);
   }
 
   ApplicationFile(FileOps ops, Path path) {
-    if (!path.isAbsolute() || !path.getFileName().toString().endsWith(EXTENSION)) {
+    if (!path.isAbsolute() || !isOwn(path)) {
       throw new IllegalArgumentException("not a file of the application: " + path);
     }
     this.ops = ops;
     this.path = path;
+  }
+
+  private static boolean isOwn(Path path) {
+    String name = path.getFileName().toString();
+    return name.endsWith(EXTENSION)
+        || COPY.matcher(name).matches() && path.getParent().endsWith(COPIES);
   }
 
   public Path path() {
@@ -82,6 +95,35 @@ public final class ApplicationFile {
     try {
       ops.delete(path);
       ops.forceDirectory(path.getParent());
+    } catch (FileOpsException e) {
+      if (e.kind() != FileOpsException.Kind.NOT_FOUND) {
+        throw failure(e);
+      }
+    }
+  }
+
+  /**
+   * Removes what a write that was cut short has left in a directory, if there is such a directory.
+   * Nothing may be written there meanwhile.
+   *
+   * @throws IOException if something of it may still be there
+   */
+  public static void removeLeftovers(Path directory) throws IOException {
+    removeLeftovers(new RealFileOps(), directory);
+  }
+
+  static void removeLeftovers(FileOps ops, Path directory) throws IOException {
+    try {
+      boolean any = false;
+      for (Path file : ops.list(directory)) {
+        if (TempFileName.matches(file)) {
+          ops.delete(file);
+          any = true;
+        }
+      }
+      if (any) {
+        ops.forceDirectory(directory);
+      }
     } catch (FileOpsException e) {
       if (e.kind() != FileOpsException.Kind.NOT_FOUND) {
         throw failure(e);
