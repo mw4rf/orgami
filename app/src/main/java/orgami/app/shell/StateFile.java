@@ -21,7 +21,6 @@ import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
 import java.util.stream.Stream;
 import orgami.app.calendar.Period;
 import orgami.app.controls.PaneLayout;
@@ -39,6 +38,7 @@ import orgami.app.shell.WindowState.ShownNote;
 import orgami.app.shell.WindowState.ShownView;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.StateDocument;
+import orgami.engine.settings.file.Arrangement;
 import orgami.store.ApplicationFile;
 import orgami.store.Log;
 import orgami.store.LogValue;
@@ -112,42 +112,11 @@ final class StateFile implements AutoCloseable {
   private static final PreferencePath SEEN = PreferencePath.of("reminders", "seen");
   private static final PreferencePath WAITING = PreferencePath.of("reminders", "waiting");
 
-  /** A key that goes from one computer to another, and what its value must be. */
-  private record Carried(PreferencePath path, Predicate<Object> fits) {}
-
-  private static final List<Carried> CARRIED =
-      List.of(
-          new Carried(WIDTH, StateFile::isNumber),
-          new Carried(HEIGHT, StateFile::isNumber),
-          new Carried(FULL_SCREEN, Boolean.class::isInstance),
-          new Carried(STRIP_WIDTH, StateFile::isNumber),
-          new Carried(STRIP_HEIGHT, StateFile::isNumber),
-          new Carried(SIDEBAR, Boolean.class::isInstance),
-          new Carried(SIDEBAR_WIDTH, StateFile::isNumber),
-          new Carried(GROUPS, StateFile::isTexts),
-          new Carried(NOTES_ORDER, String.class::isInstance),
-          new Carried(FILES_ORDER, String.class::isInstance),
-          new Carried(INSPECTOR, Boolean.class::isInstance),
-          new Carried(INSPECTOR_WIDTH, StateFile::isNumber),
-          new Carried(COLUMN_WIDTH, StateFile::isNumber),
-          new Carried(DAY_LIST_WIDTH, StateFile::isNumber),
-          new Carried(PANEL_HEIGHT, StateFile::isNumber),
-          new Carried(HOURS_ZOOM, StateFile::isNumber),
-          new Carried(LINES_ZOOM, StateFile::isNumber),
-          new Carried(CLOSED, Boolean.class::isInstance),
-          new Carried(TEXT_AGE, Boolean.class::isInstance),
-          new Carried(EVENTS, Boolean.class::isInstance),
-          new Carried(COLUMN, Boolean.class::isInstance),
-          new Carried(JOURNAL_PARTS, StateFile::isTexts),
-          new Carried(JOURNAL_HOURS, Boolean.class::isInstance),
-          new Carried(JOURNAL_UNDER, StateFile::isTexts),
-          new Carried(JOURNAL_LEVEL, String.class::isInstance));
-
   /**
    * The keys that a settings file carries (plan/CONFIG.md §20): how the user has arranged the
    * window. Every key of this file is either here or in {@link #NOT_CARRIED}.
    */
-  static final List<PreferencePath> ARRANGEMENT = CARRIED.stream().map(Carried::path).toList();
+  static final List<PreferencePath> ARRANGEMENT = List.copyOf(Arrangement.PATHS);
 
   /** The same keys as they are written in TOML, such as {@code window.width}. */
   static final List<String> ARRANGEMENT_KEYS =
@@ -282,10 +251,10 @@ final class StateFile implements AutoCloseable {
     try {
       StateDocument document = document(file.read());
       Map<PreferencePath, Object> values = new LinkedHashMap<>();
-      for (Carried key : CARRIED) {
+      for (Arrangement.Key key : Arrangement.KEYS) {
         document
             .value(key.path())
-            .filter(key.fits())
+            .filter(key.kind()::fits)
             .ifPresent(value -> values.put(key.path(), value));
       }
       return Collections.unmodifiableMap(values);
@@ -293,14 +262,6 @@ final class StateFile implements AutoCloseable {
       LOG.warning("The arrangement of the window was not read: {0}", LogValue.type(e));
       return Map.of();
     }
-  }
-
-  private static boolean isNumber(Object value) {
-    return value instanceof Long || value instanceof Double number && Double.isFinite(number);
-  }
-
-  private static boolean isTexts(Object value) {
-    return value instanceof List<?> list && list.stream().allMatch(String.class::isInstance);
   }
 
   private static List<CapturePlace> places(StateDocument document, PreferencePath path) {
@@ -516,10 +477,10 @@ final class StateFile implements AutoCloseable {
    */
   synchronized void keep(Map<PreferencePath, Object> imported) {
     Map<PreferencePath, Object> values = new LinkedHashMap<>();
-    for (Carried key : CARRIED) {
+    for (Arrangement.Key key : Arrangement.KEYS) {
       if (imported.containsKey(key.path())) {
         Object value = imported.get(key.path());
-        if (!key.fits().test(value)) {
+        if (!key.kind().fits(value)) {
           throw new IllegalArgumentException("a value of the arrangement is of the wrong type");
         }
         values.put(key.path(), value instanceof List<?> list ? List.copyOf(list) : value);

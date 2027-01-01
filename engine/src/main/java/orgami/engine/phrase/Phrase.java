@@ -254,7 +254,24 @@ public record Phrase(Kind kind, List<Object> arguments) {
     SETTINGS_WRONG_NAME(
         "the name of a palette or of a stylesheet is not a file name that every system takes"),
     SETTINGS_PALETTE_TWICE("two palettes have the same name, whatever the letter case"),
-    SETTINGS_PINNED_NOT_TEXT("a pinned file is not a text");
+    SETTINGS_PINNED_NOT_TEXT("a pinned file is not a text"),
+
+    // Why settings are not exported, or not imported.
+    SETTINGS_PREFERENCES_HAVE_ERRORS("the preferences in the settings file have errors"),
+    SETTINGS_NO_SUCH_FOLDER(
+        "a folder to replace is not in the workspace of the settings file, or its new place is not a whole path"),
+    SETTINGS_NOT_REBASED(
+        "the folders in the preferences cannot be replaced without changing something else"),
+    SETTINGS_FOLDER_TO_CHOOSE(
+        "a folder of the workspace has the path of another system: choose its place on this computer first"),
+    SETTINGS_HERE_HAVE_ERRORS(
+        "the preferences of this computer have errors, which must be corrected first"),
+    SETTINGS_HERE_UNREADABLE("the settings of this computer cannot be read"),
+    SETTINGS_HERE_TOO_LARGE("the settings of this computer are too large for a settings file"),
+    SETTINGS_CHANGED("the preferences were changed by another program in the meantime"),
+    SETTINGS_WOULD_BE_LOST(
+        "a palette or a stylesheet of this computer would be replaced, and cannot be kept first"),
+    SETTINGS_NOT_WRITTEN("a file of the settings could not be written");
 
     private final String english;
 

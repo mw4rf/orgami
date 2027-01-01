@@ -50,6 +50,23 @@ public final class StateDocument {
     return new StateDocument(changed);
   }
 
+  /**
+   * Returns a document without one key and the comments that belong to it; this document if it has
+   * no such key. The table that had the key stays, be it empty.
+   *
+   * @throws IllegalArgumentException if that cannot be done without changing something else
+   */
+  public StateDocument without(PreferencePath path) {
+    if (value(path).isEmpty()) {
+      return this;
+    }
+    String changed = PreferencesReader.SYNTAX.remove(text, path.steps());
+    if (!PreferencesEditor.isExactly(text, changed, new PreferencesChange.Remove(path))) {
+      throw new IllegalArgumentException(path + " cannot be removed");
+    }
+    return new StateDocument(changed);
+  }
+
   public String text() {
     return text;
   }

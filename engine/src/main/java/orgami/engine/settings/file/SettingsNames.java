@@ -13,7 +13,7 @@ public final class SettingsNames {
   /** The ending of the file of a palette, which its name leaves out, and of a stylesheet. */
   public static final String ENDING = ".css";
 
-  /** The longest name, in characters (code points). */
+  /** The longest name, in {@code char}s, as {@code ApplicationFile} counts. */
   public static final int LONGEST = 100;
 
   private SettingsNames() {}
@@ -48,7 +48,7 @@ public final class SettingsNames {
 
   private static boolean isPlain(String name) {
     return !name.isEmpty()
-        && name.codePointCount(0, name.length()) <= LONGEST
+        && name.length() <= LONGEST
         && !name.startsWith(".")
         && name.chars().noneMatch(Character::isISOControl)
         && isUnicode(name)
