@@ -1528,7 +1528,7 @@ its default name is `orgami-settings.toml`.
 format = 1                          # a higher number is refused: made by a newer orgami
 orgami = "1.1.0"                    # the version that wrote it; information only
 exported = "2027-01-01T10:15:00Z"   # information only
-system = "macos"                    # "macos" | "linux" | "windows"; information only
+system = "macos"                    # "macos" | "linux" | "windows"; information only; absent from `./og settings export`
 
 [preferences]                       # preferences.toml as it is written, character for character
 text = '''
