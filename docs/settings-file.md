@@ -8,7 +8,7 @@ The file is a text in the format [TOML](https://toml.io), as `preferences.toml` 
 correct it in any text editor.
 
 Three commands of the menu **File** are about it. They are also in **Preferences…**, on the page
-**Settings file**:
+**Settings file**: a button there closes the Preferences window, and the command goes on in the main window.
 
 | Command | What it does |
 |---|---|
@@ -27,7 +27,7 @@ Three commands of the menu **File** are about it. They are also in **Preferences
   sidebar, the zoom of the calendar, what is shown or hidden, and the parts of the Journal.
 
 What you have not set is not in the file. An export leaves out a palette or a stylesheet that it cannot take,
-such as one larger than 1 MB.
+such as one larger than 1 MB, and says so above the page.
 
 ## What it never holds
 
@@ -52,7 +52,8 @@ such as one larger than 1 MB.
    - where the file comes from: the version of orgami, the day and the system;
    - its parts, each with a box. Uncheck what you do not want: that part stays as it is on this computer;
    - how many settings change, and their titles as the Preferences window has them;
-   - the folders of the file that are not on this computer.
+   - the folders of your files that are not on this computer, and how many other paths are not here;
+   - what applies only when orgami is opened again.
 6. **Choose the place of a missing folder**, with **Choose…** beside it. Every path under that folder follows:
    the git repository, the file of the calendar export, the location of the archives, the calendar files, the
    stylesheet and the pinned files. Nothing else in your preferences changes. If the folder is at the same
@@ -77,8 +78,9 @@ one with the same name is replaced, and your others stay.
 ## Taking an import back
 
 Before an import writes anything, it keeps your settings as they are. To have them back, press **Undo** in the
-message that follows the import, or choose **File > Restore Settings Before Last Import** later. A restore can
-be taken back in the same way.
+message that follows the import, which stays until you close it, or choose **File > Restore Settings Before Last
+Import** later, which says of which moment the settings are and asks before it puts them back. A restore can be
+taken back too, with the same command.
 
 The copies are in the folder `imports` of
 [the folder of orgami](getting-started.md#where-orgami-keeps-its-own-files). The newest five are kept. Each one
@@ -171,7 +173,7 @@ width = 1280.0
 
 [arrangement.sidebar]
 shown = true
-groups = ["views", "notes"]
+groups = ["section:VIEWS"]
 ```
 
 You can edit it by hand. Only `[orgami_settings]` with its `format` is required. A part that you take out is not
@@ -195,6 +197,8 @@ quotation mark. Keep them as they are where you do not change the line.
   after the import.
 - **A whole path in a key that counts from the folder of your files**, such as the folder of a kind of notes or the
   target of a capture template, does not follow a folder that you choose. Write such keys without the folder in front.
+- **A folder that you have opened in the sidebar** is remembered by its whole path. On a computer where that path is
+  another one, the folder is closed again. The groups of the sidebar, such as Views, are as you left them.
 - **In a path under a folder that you choose, `\` is read as a separator**, as on Windows, even if it is part of a name.
 - **A stylesheet outside the folder of orgami**, named by its whole path, is written beside `preferences.toml` and named
   there, but only if nothing is at its old place on the second computer. If a file is there, orgami uses that one.
