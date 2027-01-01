@@ -1813,6 +1813,13 @@ window, under a sentence that says what the file holds and that it names the fol
 the addresses of the preferences. On a first start, beside the button that opens a
 folder, a second one imports settings.
 
+As built (M17-T06): the review and the refusal are sheets of the window, as the sheet
+that asks for the properties of a state: the middle scrolls and the buttons stay in
+sight. The notice of an import stays until it is closed, with Undo; that of a restore
+goes by itself. A button of the page Settings file closes the Preferences window, which
+first writes what waits, and runs its command in the main window. While a sheet of
+these commands is open, Import and Restore are disabled.
+
 States to design explicitly: a file that is not a settings file; a `preferences.toml`
 given by mistake; a file of a newer orgami; preferences with errors, in the file and on
 this computer; nothing would change; only comments change; a folder that is missing; a
