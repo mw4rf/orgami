@@ -1549,7 +1549,7 @@ text = '''
 '''
 
 [places]                            # places.toml: the pinned files, in their order
-pinned = ["note ~/org/notes/ideas.org"]
+pinned = ["editor ~/org/notes/ideas.org"]
 
 [arrangement.window]                # a closed list of the keys of state.toml, under their names
 width = 1280.0
@@ -1592,9 +1592,16 @@ groups = ["views", "notes"]
   not on this computer can be pointed to its place here, and every path under it (the
   keys below, and the pinned files) is rewritten with it; nothing else of the text
   changes. The keys that hold a path of the file system: `workspace.roots`,
-  `git.repository`, `git.executable`, `ical.output`, `ui.user_stylesheet`,
-  `calendar.ics` (M17-T03 completes the list and guards it). An address is not a path:
-  it is carried as written.
+  `archive.location` (its file, when it is a whole path), `git.repository`,
+  `git.executable`, `ical.output`, `calendar.ics`, `ui.user_stylesheet` (a test walks
+  `every-key.toml` and fails on a path that is in no list). An address is not a path: it
+  is carried as written. A folder written for another system (`C:\…` on macOS) is an
+  error of the preferences here: it must be pointed to its place before the import.
+  Not rebased: a default that the file does not write, and a whole path in a key that
+  is relative to the workspace.
+- **A restore** puts back each part as the copy holds it; a part that the copy does not
+  hold is put back to nothing: preferences as an empty file, no pinned file, the
+  default arrangement.
 - **The stylesheet.** One named by a relative name is written at that name. One named
   by a whole path is written beside the preferences, and named there, only when nothing
   is at that path on this computer.
