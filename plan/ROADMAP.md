@@ -25,7 +25,7 @@ the engine that makes the interface safe to write.
 | M15 | Versions | git as the memory of the notes: the bar of time in the page, changes marked in the note, restoring a version, an entry or a passage, the history of an entry, the changes of the folder, deleted notes, a search in the past; versions and exchanges by themselves, a rehearsed merge and a choice for each note | 24 |
 | M16 | Other calendars | The events and the reminders of the system, calendars by address, all only read; a panel that lists the calendars with their colours, a page for the reminders of the system, a check that reports in numbers | 16 |
 
-Total: 247 tasks.
+Total: 248 tasks.
 
 ## Dependencies between milestones
 
