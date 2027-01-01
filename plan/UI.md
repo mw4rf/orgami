@@ -1798,3 +1798,43 @@ States to design explicitly: no source on; the system never asked; refused; a sy
 without such a calendar; a subscription never read and no network; a copy shown while the
 address is not reached; a calendar with nothing in sight; thousands of reminders; two
 calendars of one name; a calendar without a colour.
+
+## 17. The settings file (DEC-054, M17)
+
+Every setting in one file, to set up another computer (`CONFIG.md` §20, `M17.md`).
+
+**File > Export Settings…** asks where the file goes (`orgami-settings.toml`) and writes
+it; the status bar says that it is written and what it holds, in counts. Nothing is asked
+beside the place: the file always holds everything there is. While the preferences have
+errors the command says that they must be mended first and offers to open them.
+
+**File > Import Settings…** asks for a file, reads it, and shows **the review** before
+anything changes:
+
+- where the file comes from: the version of orgami, the day, the system;
+- its parts, each with a box: Preferences, with how many settings change and, folded,
+  their titles as the Preferences window names them, by category; Palettes and
+  stylesheet; Pinned files; Arrangement of the window;
+- the folders of the workspace that are not on this computer, each with Choose…, which
+  points it to its place here: every path under it follows; and, folded, the other
+  paths that are not here;
+- one sentence on what applies when orgami is opened again.
+
+Cancel and Escape leave everything as it was. Import writes, and a banner says "Settings
+imported" with Undo. A file that cannot be imported gives no review: one dialog says
+why, with line and column where there is one.
+
+**File > Restore Settings Before Last Import** is present while a copy exists; it asks
+first and names the instant of the copy.
+
+The same three commands are buttons on the page **Settings file** of the Preferences
+window, under a sentence that says what the file holds and that it names the folders and
+the addresses of the preferences. On a first start, beside the button that opens a
+folder, a second one imports settings.
+
+States to design explicitly: a file that is not a settings file; a `preferences.toml`
+given by mistake; a file of a newer orgami; preferences with errors, in the file and on
+this computer; nothing would change; only comments change; a folder that is missing; a
+folder chosen that is not a folder any more at the import; a palette of the file that
+would replace one of this computer; the file changed on the disk during the review; an
+import that stops half-way; no copy to restore.

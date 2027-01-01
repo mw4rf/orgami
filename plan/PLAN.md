@@ -31,7 +31,8 @@ real, heavily customised setup that orgami must handle through configuration alo
 ## 2. Product principles
 
 1. **The files are the database.** No import, no export, no hidden store. Deleting orgami
-   loses nothing.
+   loses nothing. (The settings file of DEC-054 carries orgami's own settings, never the
+   user's entries.)
 2. **Zero corruption.** The engine is built so that a write either produces exactly the
    intended change or does not happen (`SAFETY.md`).
 3. **Indistinguishable from Emacs.** A line written by orgami is the line Emacs would have
@@ -63,6 +64,7 @@ real, heavily customised setup that orgami must handle through configuration alo
 | Daily journal (DEC-049) | The Journal as the journal of a day: the note of the day written at the heart of the page; beside it the day in parts (schedule, to do, late, deadlines ahead, under way, earlier notes, habits, done, the user's own); links to a day and what is linked to it; the same day of earlier years; carrying over; properties of a day; hours with time blocks; the days in a row; pages for the week, the month and the year |
 | Versions (DEC-050) | git as the memory of the notes, through the system `git`: the history of a note read in the note (a bar of time, the note as it was, changes marked in its text and said in the words of Org); restoring a version, an entry, a passage or a deleted note through the gate; the history of an entry, the changes of the folder, a search in the past; versions made and exchanged by themselves; a merge rehearsed first, and a choice for each note that two machines changed |
 | Other calendars (DEC-052) | Beside the entries and only read: the events of the system calendar and the reminders of the system (macOS, through EventKit), calendar files, and calendars fetched from an address (`.ics` over https) with a copy kept for when there is no network; a panel that lists the calendars with their colours, a page for the reminders of the system, a check that reports in numbers |
+| Settings file (DEC-054) | Every setting in one TOML text file, to set up another computer: the preferences as written, the palettes and the stylesheet, the pinned files, the arrangement of the window; an import that is looked at first, points missing folders to their place, writes only in orgami's own folder and can be taken back |
 | Delivery | macOS application for Apple Silicon: bundled runtime, AOT cache, signed app image |
 
 The workspace covers the whole Org directory of a user: agenda files of any kind, notes and
@@ -115,7 +117,7 @@ Unsupported constructs are still preserved and shown as text.
 | `TESTING.md` | Test strategy, oracle, fuzzing, UI tests | yes |
 | `GLOSSARY.md` | Vocabulary | informative |
 | `ROADMAP.md` | Milestones and their order | yes |
-| `M0.md` … `M16.md` | Tasks with acceptance criteria | yes |
+| `M0.md` … `M17.md` | Tasks with acceptance criteria | yes |
 | `examples/demo.org` | Anonymised demonstration file | fixture |
 | `examples/DEMO-NOTES.md` | Inventory of constructs in the demo file | informative |
 | `examples/preferences.toml` | Sample user configuration matching the demo file | fixture |

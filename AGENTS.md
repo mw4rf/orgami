@@ -12,7 +12,7 @@ is a directory of Emacs Org-mode files. It is written in Java with JavaFX.
 2. `plan/PLAN.md`: vision, scope, non-goals, document map.
 3. `plan/DECISIONS.md`: decisions already taken. Do not reopen them; propose a new DEC instead.
 4. `plan/SAFETY.md`: the data-integrity contract. It outranks every other document.
-5. The milestone file you were assigned (`plan/M0.md` … `plan/M16.md`) and the documents it cites.
+5. The milestone file you were assigned (`plan/M0.md` … `plan/M17.md`) and the documents it cites.
 
 ## 2. Non-negotiable rules
 

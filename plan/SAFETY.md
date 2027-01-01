@@ -591,6 +591,24 @@ every system: a folder must be a folder (Linux is given its real path) and a fil
 be there; otherwise no program is started and the window says so. No caller can skip
 this look.
 
+**The settings file (DEC-054, M17).** An export writes the user's settings to one file at a
+place the user has just chosen, through `ExportFile.chosen`; an import reads such a file
+and replaces settings of the application directory. Neither concerns an Org file: nothing
+of this goes through the gate, because nothing of it may write an Org file, and the
+architecture test A11 holds that. An import writes only `preferences.toml`, `places.toml`,
+`state.toml`, `themes/<name>.css`, one stylesheet directly in the directory and
+`imports/<instant>.toml`, all through `ApplicationFile`; a name that comes from the file is
+a plain file name that every system takes, or the file is refused as a whole. Nothing of a
+settings file is run, and no path of it is opened but to ask whether it exists. The file
+is judged whole before anything is written; the settings in force are kept first
+(`imports/`, the newest five), and the preferences are replaced only if they are still the
+ones that were looked at and only by preferences without error; an invalid
+`preferences.toml` is never overwritten, by an import either. A settings file holds what
+the preferences name, the addresses of M16 included: it is, by the user's own command, the
+second place where an address may be, and the copies in `imports/` the third, inside the
+application directory. No text of a settings file, no path and no name of a palette goes
+into a log, a message of an exception or a `toString`.
+
 ## 11. Proof obligations (tests that guard the invariants)
 
 | Invariant | Guard (see TESTING.md) |
