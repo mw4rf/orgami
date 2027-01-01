@@ -10,6 +10,8 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -17,14 +19,15 @@ import java.util.function.Consumer;
  * EventKit, by the Foreign Function and Memory API (DEC-033, DEC-040). Making one calls nothing:
  * the framework is loaded when EventKit is first asked for something.
  *
+ * <p>It sends nothing that is not a row of {@link EventKitNames}, and {@link EventKitReader} asks
+ * each object that is read before it is sent one.
+ *
  * <p>No test runs this class nor those that it uses: the calendar would be that of whoever runs
  * them.
  */
 @SuppressWarnings("restricted")
 final class MacEventKit implements EventKit {
-  /** {@code EKEntityTypeEvent}. */
-  private static final long EVENTS = 0;
-
+  /** A selector of the observer below, which is made here. */
   private static final String CHANGED = "changed:";
 
   /**
@@ -63,6 +66,8 @@ final class MacEventKit implements EventKit {
   private volatile Runnable action;
 
   private Thread listener;
+
+  private final EventKitReader<MemorySegment> reader = new EventKitReader<>(new Sender());
 
   private Parts parts() {
     if (parts == null) {
@@ -112,6 +117,96 @@ final class MacEventKit implements EventKit {
     }
   }
 
+  // --- Messages --------------------------------------------------------------
+
+  /** Returns the class that a row is sent to; fails without it. */
+  private static MemorySegment owner(EventKitNames row) {
+    return MacRuntime.classNamed(row.owner());
+  }
+
+  private static MemorySegment send(MemorySegment to, EventKitNames row) {
+    return MacRuntime.send(to, row.selector());
+  }
+
+  private static MemorySegment send(MemorySegment to, EventKitNames row, MemorySegment a) {
+    return MacRuntime.send(to, row.selector(), a);
+  }
+
+  private static MemorySegment send(MemorySegment to, EventKitNames row, long a) {
+    return MacRuntime.send(to, row.selector(), a);
+  }
+
+  private static boolean answers(MemorySegment to, EventKitNames row) {
+    return MacRuntime.answers(to, row.selector());
+  }
+
+  /** What the reader calls. It is given no nil object, but for {@link #isNil}. */
+  private static final class Sender implements EventKitReader.Messages<MemorySegment> {
+    @Override
+    public boolean isNil(MemorySegment object) {
+      return MacRuntime.isNil(object);
+    }
+
+    /** A class stays where it is as long as the process. */
+    @Override
+    public long kind(MemorySegment object) {
+      return MacRuntime.classOf(object).address();
+    }
+
+    @Override
+    public boolean answers(MemorySegment object, EventKitNames row) {
+      return MacEventKit.answers(object, row);
+    }
+
+    @Override
+    public MemorySegment owner(EventKitNames row) {
+      return MacEventKit.owner(row);
+    }
+
+    @Override
+    public MemorySegment object(MemorySegment to, EventKitNames row) {
+      return send(to, row);
+    }
+
+    @Override
+    public MemorySegment object(MemorySegment to, EventKitNames row, MemorySegment argument) {
+      return send(to, row, argument);
+    }
+
+    @Override
+    public MemorySegment object(MemorySegment to, EventKitNames row, long argument) {
+      return send(to, row, argument);
+    }
+
+    @Override
+    public long number(MemorySegment to, EventKitNames row) {
+      return MacRuntime.number(to, row.selector());
+    }
+
+    @Override
+    public double decimal(MemorySegment to, EventKitNames row) {
+      return MacRuntime.decimal(to, row.selector());
+    }
+
+    @Override
+    public boolean flag(MemorySegment to, EventKitNames row) {
+      return MacRuntime.flag(to, row.selector());
+    }
+
+    @Override
+    public Optional<String> text(MemorySegment string) {
+      return MacRuntime.text(string);
+    }
+
+    @Override
+    public void inPool(Runnable calls) {
+      MacRuntime.inPool(() -> {
+        calls.run();
+        return null;
+      });
+    }
+  }
+
   // --- What is asked of the system -------------------------------------------
 
   @Override
@@ -119,18 +214,49 @@ final class MacEventKit implements EventKit {
     return MacRuntime.inPool(() -> {
       MemorySegment bundle =
           MacRuntime.present(
-              MacRuntime.send(MacRuntime.classNamed("NSBundle"), "mainBundle"), "a bundle");
-      return MacRuntime.text(
-          MacRuntime.send(bundle, "objectForInfoDictionaryKey:", MacRuntime.string(key)));
+              send(owner(EventKitNames.BUNDLE_MAIN), EventKitNames.BUNDLE_MAIN), "a bundle");
+      return MacRuntime.text(send(bundle, EventKitNames.BUNDLE_INFO, MacRuntime.string(key)));
     });
   }
 
   @Override
-  public long status() {
+  public List<EventKitNames> missing() {
+    // The classes of the framework exist once it is loaded.
+    parts();
+    List<EventKitNames> missing = EventKitNames.ofMissingClasses(MacRuntime::hasClass);
+    if (missing.isEmpty()) {
+      missing =
+          EventKitNames.missingOfStore(
+              true, row -> MacRuntime.hasClassMethod(owner(row), row.selector()));
+    }
+    return missing.isEmpty() ? MacRuntime.inPool(MacEventKit::missingOfStore) : missing;
+  }
+
+  /**
+   * Asks a store of its own, which then goes: one that was made before the permission sees nothing.
+   */
+  private static List<EventKitNames> missingOfStore() {
+    MemorySegment asked = newStore();
+    try {
+      return EventKitNames.missingOfStore(false, row -> answers(asked, row));
+    } finally {
+      MacRuntime.release(asked);
+    }
+  }
+
+  @Override
+  public Map<Integer, Long> unanswered() {
+    return reader.unanswered();
+  }
+
+  @Override
+  public long status(Entity entity) {
     parts();
     return MacRuntime.inPool(() ->
         MacRuntime.number(
-            MacRuntime.classNamed("EKEventStore"), "authorizationStatusForEntityType:", EVENTS));
+            owner(EventKitNames.STORE_STATUS),
+            EventKitNames.STORE_STATUS.selector(),
+            entity.number()));
   }
 
   @Override
@@ -154,7 +280,7 @@ final class MacEventKit implements EventKit {
                 .get(ADDRESS, 0);
         MacRuntime.run(
             center(),
-            "addObserver:selector:name:object:",
+            EventKitNames.CENTER_OBSERVE.selector(),
             made.observer(),
             MacRuntime.selector(CHANGED),
             MacRuntime.present(name, "a name"),
@@ -167,30 +293,38 @@ final class MacEventKit implements EventKit {
 
   private static MemorySegment center() {
     return MacRuntime.present(
-        MacRuntime.send(MacRuntime.classNamed("NSNotificationCenter"), "defaultCenter"),
-        "a center");
+        send(owner(EventKitNames.CENTER_DEFAULT), EventKitNames.CENTER_DEFAULT), "a center");
   }
 
   private MemorySegment store() {
     if (MacRuntime.isNil(store)) {
-      store =
-          MacRuntime.present(
-              MacRuntime.send(MacRuntime.classNamed("EKEventStore"), "new"), "a store");
+      store = newStore();
     }
     return store;
   }
 
+  /** Returns a store that is the caller's to release. */
+  private static MemorySegment newStore() {
+    return MacRuntime.present(
+        send(owner(EventKitNames.STORE_NEW), EventKitNames.STORE_NEW), "a store");
+  }
+
   @Override
-  public void ask(Duration limit) {
+  public void ask(Entity entity, Duration limit) {
     Parts made = parts();
     // That of a question that was answered after its time.
     made.answered().drain();
     MacRuntime.inPool(() -> {
-      String fullAccess = "requestFullAccessToEventsWithCompletion:";
-      if (MacRuntime.answers(store(), fullAccess)) {
-        MacRuntime.run(store(), fullAccess, made.completion());
+      EventKitNames full =
+          switch (entity) {
+            case EVENTS -> EventKitNames.STORE_ASK_EVENTS;
+            case REMINDERS -> EventKitNames.STORE_ASK_REMINDERS;
+          };
+      if (answers(store(), full)) {
+        MacRuntime.run(store(), full.selector(), made.completion());
       } else {
-        MacRuntime.run(store(), "requestAccessToEntityType:completion:", EVENTS, made.completion());
+        MacRuntime.run(
+            store(), EventKitNames.STORE_ASK.selector(), entity.number(), made.completion());
       }
       return null;
     });
@@ -212,6 +346,13 @@ final class MacEventKit implements EventKit {
   }
 
   @Override
+  public List<FoundCalendar> calendars(Entity entity) {
+    parts();
+    return MacRuntime.inPool(
+        () -> reader.calendars(send(store(), EventKitNames.STORE_CALENDARS, entity.number())));
+  }
+
+  @Override
   public void read(Instant start, Instant end, Consumer<Found> consumer) {
     parts();
     MacRuntime.inPool(() -> {
@@ -219,82 +360,36 @@ final class MacEventKit implements EventKit {
           MacRuntime.present(
               MacRuntime.send(
                   store(),
-                  "predicateForEventsWithStartDate:endDate:calendars:",
+                  EventKitNames.STORE_EVENT_PREDICATE.selector(),
                   date(start),
                   date(end),
                   MacRuntime.NIL),
               "a predicate");
-      MemorySegment events = MacRuntime.send(store(), "eventsMatchingPredicate:", predicate);
-      long count = MacRuntime.isNil(events) ? 0 : MacRuntime.number(events, "count");
-      for (long i = 0; i < count; i++) {
-        long index = i;
-        // One pool for each: there may be thousands.
-        MacRuntime.inPool(() -> found(MacRuntime.send(events, "objectAtIndex:", index)))
-            .ifPresent(consumer);
-      }
+      reader.each(
+          send(store(), EventKitNames.STORE_EVENTS, predicate),
+          event -> reader.event(event).ifPresent(consumer));
       return null;
     });
-  }
-
-  /** Reads an event; nothing for one that says no time. */
-  private static Optional<Found> found(MemorySegment event) {
-    MemorySegment start = MacRuntime.send(event, "startDate");
-    if (MacRuntime.isNil(start)) {
-      return Optional.empty();
-    }
-    MemorySegment end = MacRuntime.send(event, "endDate");
-    MemorySegment calendar = MacRuntime.send(event, "calendar");
-    boolean hasCalendar = !MacRuntime.isNil(calendar);
-    return Optional.of(
-        new Found(
-            MacRuntime.text(MacRuntime.send(event, "title")).orElse(""),
-            seconds(start),
-            seconds(MacRuntime.isNil(end) ? start : end),
-            MacRuntime.flag(event, "isAllDay"),
-            hasCalendar ? MacRuntime.text(MacRuntime.send(calendar, "title")).orElse("") : "",
-            hasCalendar ? color(MacRuntime.send(calendar, "color")) : Optional.empty(),
-            MacRuntime.text(MacRuntime.send(event, "location"))));
   }
 
   private static MemorySegment date(Instant instant) {
     return MacRuntime.present(
         MacRuntime.send(
-            MacRuntime.classNamed("NSDate"),
-            "dateWithTimeIntervalSince1970:",
+            owner(EventKitNames.DATE_OF),
+            EventKitNames.DATE_OF.selector(),
             (double) instant.getEpochSecond()),
         "a date");
-  }
-
-  private static double seconds(MemorySegment date) {
-    return MacRuntime.decimal(date, "timeIntervalSince1970");
-  }
-
-  /** The parts of a colour can only be asked for once it is one of this space. */
-  private static Optional<Rgb> color(MemorySegment color) {
-    if (MacRuntime.isNil(color)) {
-      return Optional.empty();
-    }
-    MemorySegment space =
-        MacRuntime.present(
-            MacRuntime.send(MacRuntime.classNamed("NSColorSpace"), "sRGBColorSpace"), "a space");
-    MemorySegment converted = MacRuntime.send(color, "colorUsingColorSpace:", space);
-    return MacRuntime.isNil(converted)
-        ? Optional.empty()
-        : Optional.of(
-            new Rgb(
-                MacRuntime.decimal(converted, "redComponent"),
-                MacRuntime.decimal(converted, "greenComponent"),
-                MacRuntime.decimal(converted, "blueComponent")));
   }
 
   @Override
   public void close() {
     action = null;
+    reader.forgetCounts();
     try {
       if (observing) {
         observing = false;
         MacRuntime.inPool(() -> {
-          MacRuntime.run(center(), "removeObserver:", parts.observer());
+          MacRuntime.run(center(), EventKitNames.CENTER_FORGET.selector(), parts.observer());
           return null;
         });
       }

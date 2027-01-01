@@ -41,6 +41,10 @@ final class MacRuntime {
       system("pthread_main_np", FunctionDescriptor.of(JAVA_INT));
   private static final MethodHandle GET_CLASS =
       runtime("objc_getClass", FunctionDescriptor.of(ADDRESS, ADDRESS));
+  private static final MethodHandle CLASS_OF =
+      runtime("object_getClass", FunctionDescriptor.of(ADDRESS, ADDRESS));
+  private static final MethodHandle CLASS_METHOD =
+      runtime("class_getClassMethod", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
   private static final MethodHandle SELECTOR =
       runtime("sel_registerName", FunctionDescriptor.of(ADDRESS, ADDRESS));
   private static final MethodHandle NEW_CLASS =
@@ -157,6 +161,33 @@ final class MacRuntime {
   static MemorySegment classNamed(String name) {
     try (Arena arena = Arena.ofConfined()) {
       return present((MemorySegment) GET_CLASS.invokeExact(arena.allocateFrom(name)), name);
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  /** Whether the system has a class. */
+  static boolean hasClass(String name) {
+    try (Arena arena = Arena.ofConfined()) {
+      return !isNil((MemorySegment) GET_CLASS.invokeExact(arena.allocateFrom(name)));
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  /** Returns the class of an object; that of a class is its metaclass. It is sent nothing. */
+  static MemorySegment classOf(MemorySegment object) {
+    try {
+      return present((MemorySegment) CLASS_OF.invokeExact(object), "a class");
+    } catch (Throwable e) {
+      throw failure(e);
+    }
+  }
+
+  /** Whether a class, which is not nil, has a method of its own kind. It is sent nothing. */
+  static boolean hasClassMethod(MemorySegment type, String name) {
+    try {
+      return !isNil((MemorySegment) CLASS_METHOD.invokeExact(type, selector(name)));
     } catch (Throwable e) {
       throw failure(e);
     }
