@@ -241,6 +241,9 @@ public record Phrase(Kind kind, List<Object> arguments) {
 
     // Why a settings file is refused.
     SETTINGS_AT("line {0}, column {1}: {2}"),
+    SETTINGS_FILE_MISSING("there is no such file"),
+    SETTINGS_NOT_A_FILE("this is not a file that can be read, such as a folder"),
+    SETTINGS_FILE_UNREADABLE("the file cannot be read"),
     SETTINGS_TOO_LARGE("the file is larger than {0} MiB"),
     SETTINGS_ARE_PREFERENCES("this is a preferences file, not a settings file"),
     SETTINGS_NO_HEAD("this is not a settings file: it has no table {0}"),
@@ -271,7 +274,8 @@ public record Phrase(Kind kind, List<Object> arguments) {
     SETTINGS_CHANGED("the preferences were changed by another program in the meantime"),
     SETTINGS_WOULD_BE_LOST(
         "a palette or a stylesheet of this computer would be replaced, and cannot be kept first"),
-    SETTINGS_NOT_WRITTEN("a file of the settings could not be written");
+    SETTINGS_NOT_WRITTEN("a file of the settings could not be written"),
+    SETTINGS_NO_FORMER("there are no former settings that can be put back");
 
     private final String english;
 

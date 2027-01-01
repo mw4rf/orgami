@@ -2,6 +2,7 @@ package orgami.app.session;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -77,6 +78,11 @@ import orgami.engine.preferences.WorkspacePreferences;
 import orgami.engine.reminders.ReminderId;
 import orgami.engine.settings.OrgFile;
 import orgami.engine.settings.SettingsReader;
+import orgami.engine.settings.file.ImportOutcome;
+import orgami.engine.settings.file.ImportPlan;
+import orgami.engine.settings.file.SettingsFolder;
+import orgami.engine.settings.file.SettingsPart;
+import orgami.engine.settings.file.SettingsWriter;
 import orgami.engine.sync.CommitMessage;
 import orgami.engine.sync.FileResolution;
 import orgami.engine.sync.GitSync;
@@ -119,8 +125,9 @@ import orgami.store.WritePolicy;
 /**
  * The preferences and the workspace that the application has open. It reads them, follows what
  * other programs change in the files, and publishes each {@link SessionState} to the interface. Org
- * files are written by its {@link #writer} alone; the only other file it writes is {@code
- * preferences.toml}, when the user chooses a folder, saves a search or changes a preference.
+ * files are written by its {@link #writer} alone; the only other files it writes are {@code
+ * preferences.toml}, when the user chooses a folder, saves a search or changes a preference, and
+ * the settings of the application directory, when the user imports or restores them.
  *
  * <p>Its methods return at once and may be called on any thread. The work is done by one thread of
  * the session, which hands the reading and the parsing of files to the executor of the {@link
@@ -224,6 +231,7 @@ public final class Session implements AutoCloseable {
 
   private final Environment environment;
   private final PreferencesFile preferencesFile;
+  private final SettingsTransfer settings;
   private final ReadOnlyObjectWrapper<SessionState> state;
   private final ReadOnlyObjectWrapper<Optional<PreferencesDocument>> document =
       new ReadOnlyObjectWrapper<>(this, "document", Optional.empty());
@@ -317,6 +325,7 @@ public final class Session implements AutoCloseable {
             environment::besidePreferences,
             environment.globalShortcut(),
             environment::arranged);
+    this.settings = new SettingsTransfer(environment, preferencesFile);
     this.synchronisation =
         new Synchronisation(
             new Synchronisation.Host() {
@@ -794,6 +803,135 @@ public final class Session implements AutoCloseable {
     Consumer<ReportOutcome> end = outcome -> Platform.runLater(() -> done.accept(outcome));
     if (!post(() -> exportReportNow(file, replace, content, end))) {
       end.accept(new ReportOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
+    }
+  }
+
+  /**
+   * Writes every setting to a settings file that the user has just chosen. It is also possible
+   * without a folder that is open, and in a dry run: no Org file is concerned.
+   *
+   * @param replace whether the user agreed to lose the file that is there
+   * @param keeper that of the window, if there is one: it writes what waits first
+   * @param done called on the JavaFX Application Thread with the end, whatever it is
+   */
+  public void exportSettings(
+      Path file, boolean replace, Optional<Keeper> keeper, Consumer<SettingsOutcome> done) {
+    aboutSettings(
+        new SettingsOutcome.NotStarted(ReportOutcome.Reason.CLOSED),
+        new SettingsOutcome.NotStarted(ReportOutcome.Reason.DEFECT),
+        end -> exportSettingsNow(file, replace, keeper, end),
+        done);
+  }
+
+  /**
+   * Reads a settings file that the user has chosen, with the settings of this computer that it
+   * would replace. Nothing is changed.
+   *
+   * @param done called on the JavaFX Application Thread, whatever is found
+   */
+  public void lookAtSettings(Path file, Consumer<SettingsLook> done) {
+    aboutSettings(
+        new SettingsLook.Refused(Phrase.of(Phrase.Kind.SESSION_CLOSED), List.of()),
+        new SettingsLook.Refused(Phrase.of(Phrase.Kind.DEFECT), List.of()),
+        end -> end.accept(settings.look(file)),
+        done);
+  }
+
+  /**
+   * Finds out what an import would change. Nothing is changed, and nothing is read: the disk is
+   * only asked which paths are there. Calls are answered in their order.
+   *
+   * @param choice the parts that are wanted
+   * @param roots the new place of folders of the workspace, by their path as the file has it
+   * @param done receives the answer on the JavaFX Application Thread. Never called if the session
+   *     is closed meanwhile
+   */
+  public void planImport(
+      SettingsLook.Readable look,
+      Set<SettingsPart> choice,
+      Map<String, String> roots,
+      Consumer<ImportPlan.Result> done) {
+    Set<SettingsPart> parts = Set.copyOf(choice);
+    Map<String, String> answers = Map.copyOf(roots);
+    post(() -> {
+      ImportPlan.Result result = settings.plan(look, parts, answers);
+      Platform.runLater(() -> done.accept(result));
+    });
+  }
+
+  /**
+   * Replaces settings of this computer, and keeps those in force first. What the preferences then
+   * say applies as after a change by hand. Nothing is written if the preferences are other ones
+   * than when the file was looked at.
+   *
+   * @param keeper that of the window, if there is one; without it the files are changed themselves
+   * @param done called on the JavaFX Application Thread with the end, whatever it is, after {@link
+   *     #documentProperty} has changed
+   */
+  public void importSettings(
+      ImportPlan plan, Optional<Keeper> keeper, Consumer<SettingsOutcome> done) {
+    replaceSettings(keeper, () -> settings.carryOut(plan, keeper), done);
+  }
+
+  /**
+   * Puts back the settings of before the last import, which it undoes: it is an import of the
+   * newest copy that can be read, so that it can be undone in the same way. A palette that came
+   * since stays.
+   *
+   * @param keeper as for {@link #importSettings}
+   * @param done as for {@link #importSettings}
+   */
+  public void restoreSettings(Optional<Keeper> keeper, Consumer<SettingsOutcome> done) {
+    replaceSettings(keeper, () -> settings.restore(keeper), done);
+  }
+
+  /**
+   * Tells when the settings were kept that {@link #restoreSettings} would put back.
+   *
+   * @param done called on the JavaFX Application Thread; with nothing if there is no copy that can
+   *     be read, or if the session is closed
+   */
+  public void formerSettings(Consumer<Optional<Instant>> done) {
+    aboutSettings(
+        Optional.empty(), Optional.empty(), end -> end.accept(settings.formerInstant()), done);
+  }
+
+  private void replaceSettings(
+      Optional<Keeper> keeper,
+      Supplier<SettingsOutcome> replacement,
+      Consumer<SettingsOutcome> done) {
+    aboutSettings(
+        new SettingsOutcome.NotStarted(ReportOutcome.Reason.CLOSED),
+        new SettingsOutcome.NotStarted(ReportOutcome.Reason.DEFECT),
+        end -> replaceSettingsNow(keeper, replacement, end),
+        done);
+  }
+
+  /**
+   * Does work that concerns the settings on the thread of the session, and tells its end once on
+   * the JavaFX Application Thread.
+   *
+   * @param defect told in place of an end if the work throws before it has said one
+   */
+  private <T> void aboutSettings(T closed, T defect, Consumer<Consumer<T>> work, Consumer<T> done) {
+    AtomicBoolean told = new AtomicBoolean();
+    Consumer<T> end =
+        outcome -> {
+          if (!told.getAndSet(true)) {
+            Platform.runLater(() -> done.accept(outcome));
+          }
+        };
+    boolean taken =
+        post(() -> {
+          try {
+            work.accept(end);
+          } catch (RuntimeException e) {
+            end.accept(defect);
+            throw e;
+          }
+        });
+    if (!taken) {
+      end.accept(closed);
     }
   }
 
@@ -1820,6 +1958,106 @@ public final class Session implements AutoCloseable {
       case ExportFile.Outcome.NotWritten _ -> new ReportOutcome.Failed(file, true);
       case ExportFile.Outcome.NotConfirmed _ -> new ReportOutcome.Failed(file, false);
     };
+  }
+
+  // --- The settings as a whole -------------------------------------------------
+
+  private void exportSettingsNow(
+      Path file, boolean replace, Optional<Keeper> keeper, Consumer<SettingsOutcome> end) {
+    keeper.ifPresent(Keeper::writeWhatWaits);
+    SettingsFolder.Found found;
+    switch (settings.collect()) {
+      case SettingsFolder.NotCollected why -> {
+        end.accept(new SettingsOutcome.Refused(why.phrase(), why.problems()));
+        return;
+      }
+      case SettingsFolder.Found good -> found = good;
+    }
+    byte[] content = SettingsWriter.write(found.file()).getBytes(StandardCharsets.UTF_8);
+    Workspace workspace = opened == null ? noWorkspace() : opened.workspace;
+    writer.besides(
+        () -> {
+          CompletableFuture<SettingsOutcome> written;
+          try {
+            written =
+                CompletableFuture.supplyAsync(
+                    () -> writeSettings(file, replace, content, found, workspace), writes);
+          } catch (RejectedExecutionException e) {
+            end.accept(new SettingsOutcome.NotStarted(ReportOutcome.Reason.CLOSED));
+            return CompletableFuture.completedFuture(null);
+          }
+          return written.handle((outcome, failure) -> {
+            if (failure != null) {
+              // The message of an exception may hold a path.
+              Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+              LOG.error("The settings were not exported: {0}", LogValue.type(cause));
+            }
+            end.accept(
+                failure == null
+                    ? outcome
+                    : new SettingsOutcome.NotStarted(ReportOutcome.Reason.DEFECT));
+            return null;
+          });
+        },
+        () -> end.accept(new SettingsOutcome.NotStarted(ReportOutcome.Reason.SYNCHRONISING)));
+  }
+
+  /** One without a folder, which takes no file. */
+  private Workspace noWorkspace() {
+    return Workspace.open(
+        new WorkspaceSettings(List.of(), List.of(), List.of(), List.of(), 0),
+        new SettingsReader(latest.preferences())::syntax,
+        environment.loader());
+  }
+
+  private SettingsOutcome writeSettings(
+      Path file, boolean replace, byte[] content, SettingsFolder.Found found, Workspace workspace) {
+    if (isOwn(file)) {
+      return new SettingsOutcome.NotStarted(ReportOutcome.Reason.OWN_FOLDER);
+    }
+    return switch (ExportFile.chosen(file, replace, workspace.settings())
+        .write(content, workspace.current())) {
+      case ExportFile.Outcome.Written _ -> {
+        Map<SettingsPart, Integer> counts = SettingsTransfer.counts(found.file());
+        LOG.info("The settings were exported: {0} parts", LogValue.number(counts.size()));
+        yield new SettingsOutcome.Exported(counts, found.palettes(), found.stylesheet());
+      }
+      case ExportFile.Outcome.Refused(var reason) -> new SettingsOutcome.NotExported(reason);
+      case ExportFile.Outcome.NotWritten _ -> new SettingsOutcome.ExportFailed(true);
+      case ExportFile.Outcome.NotConfirmed _ -> new SettingsOutcome.ExportFailed(false);
+    };
+  }
+
+  private void replaceSettingsNow(
+      Optional<Keeper> keeper,
+      Supplier<SettingsOutcome> replacement,
+      Consumer<SettingsOutcome> end) {
+    // The copy of the settings in force is made from the files.
+    keeper.ifPresent(Keeper::writeWhatWaits);
+    try {
+      // A change by hand that nobody has looked at yet may be what the user has seen.
+      if (!preferencesFile.isKnown(preferencesFile.peek())) {
+        readPreferences();
+      }
+    } catch (IOException e) {
+      // The import finds out the same, and says so.
+      LOG.warning("The preferences were not read: {0}", LogValue.type(e));
+    }
+    SettingsOutcome outcome = replacement.get();
+    boolean changed =
+        switch (outcome) {
+          case SettingsOutcome.Imported(ImportOutcome all, _) -> all.hasChanged();
+          case SettingsOutcome.Failed(_, ImportOutcome soFar) -> soFar.hasChanged();
+          default -> false;
+        };
+    try {
+      if (changed) {
+        // The palettes and the stylesheet come with the preferences.
+        readPreferences();
+      }
+    } finally {
+      end.accept(outcome);
+    }
   }
 
   /** Whether a file is under the data directory, where a backup must not become a report. */

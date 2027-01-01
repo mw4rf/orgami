@@ -164,10 +164,10 @@ final class StateFile implements AutoCloseable {
 
   private List<String> writtenWaiting;
 
-  /** What an import has set, which goes before what the window wants. */
-  private Map<PreferencePath, Object> kept = Map.of();
+  /** The arrangement of an import, in place of that of the window; null if there was none. */
+  private Map<PreferencePath, Object> kept;
 
-  private Map<PreferencePath, Object> writtenKept = Map.of();
+  private Map<PreferencePath, Object> writtenKept;
   private long changes;
 
   StateFile(Path dataDirectory) {
@@ -466,10 +466,10 @@ final class StateFile implements AutoCloseable {
   }
 
   /**
-   * Gives keys the values of an import, for the next start: from now on each write of the file
-   * holds them, whatever the window wants for these keys. All other keys are written as before. The
-   * file is written at once, with what else waits. A second call takes the place of the first: a
-   * key that it does not name is the window's again.
+   * Gives the arrangement of an import, for the next start: from now on each write of the file
+   * holds these values and no other key of {@link #ARRANGEMENT}, whatever the window wants for
+   * them, so that one without a value returns to its default. All other keys are written as before.
+   * The file is written at once, with what else waits. A second call takes the place of the first.
    *
    * @param imported values as {@link #arrangement} gives them
    * @throws IllegalArgumentException if a key is not in {@link #ARRANGEMENT} or a value is not of
@@ -535,6 +535,16 @@ final class StateFile implements AutoCloseable {
         TimeUnit.MILLISECONDS);
   }
 
+  /**
+   * Writes what waits now, before it returns.
+   *
+   * @return whether the file has it; if not, the next write tries again
+   */
+  synchronized boolean flush() {
+    write();
+    return isWritten();
+  }
+
   /** Writes what is not written yet, before it returns. */
   @Override
   public synchronized void close() {
@@ -542,11 +552,15 @@ final class StateFile implements AutoCloseable {
     write();
   }
 
-  private synchronized void write() {
-    if (Objects.equals(wanted, written)
+  private boolean isWritten() {
+    return Objects.equals(wanted, written)
         && Objects.equals(wantedSeen, writtenSeen)
         && Objects.equals(wantedWaiting, writtenWaiting)
-        && kept.equals(writtenKept)) {
+        && Objects.equals(kept, writtenKept);
+  }
+
+  private synchronized void write() {
+    if (isWritten()) {
       return;
     }
     try {
@@ -576,8 +590,11 @@ final class StateFile implements AutoCloseable {
 
   private StateDocument changed(StateDocument before) {
     StateDocument after = wanted == null ? before : with(before, wanted);
-    for (Map.Entry<PreferencePath, Object> one : kept.entrySet()) {
-      after = set(after, one.getKey(), one.getValue());
+    if (kept != null) {
+      for (PreferencePath path : Arrangement.PATHS) {
+        Object value = kept.get(path);
+        after = value == null ? after.without(path) : set(after, path, value);
+      }
     }
     if (wantedSeen != null && (!wantedSeen.isEmpty() || after.value(SEEN).isPresent())) {
       after = set(after, SEEN, wantedSeen);
