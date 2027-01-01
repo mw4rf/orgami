@@ -7,9 +7,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 import orgami.app.platform.CalendarInfo.Origin;
+import orgami.engine.calendars.Fetch;
 import orgami.engine.calendars.HttpFetch;
 import orgami.engine.calendars.SubscribedCalendar;
-import orgami.engine.calendars.SubscriptionState.NeverRead;
 import orgami.engine.calendars.Subscriptions;
 import orgami.engine.preferences.CalendarSubscription;
 
@@ -63,6 +63,18 @@ public final class AddressCalendar implements PlainCalendar {
       HttpFetch fetch = new HttpFetch(agent);
       return new Reader(new Subscriptions(fetch, dataDirectory, zone), fetch::close);
     });
+  }
+
+  /**
+   * Returns one that never reaches the network: it has the copies of an earlier run, and every
+   * address fails. For the checks of the application and for tests.
+   *
+   * @param dataDirectory where the copies are kept, an absolute path
+   */
+  public static AddressCalendar withoutNetwork(Path dataDirectory, Supplier<ZoneId> zone) {
+    Fetch none = _ -> Fetch.Answer.Failed.of(Fetch.Kind.NO_NETWORK);
+    return new AddressCalendar(
+        () -> new Reader(new Subscriptions(none, dataDirectory, zone), () -> {}));
   }
 
   /**
@@ -128,19 +140,12 @@ public final class AddressCalendar implements PlainCalendar {
   // --- The calendar ------------------------------------------------------------
 
   /**
-   * Fetches nothing, and nobody is asked for anything. It has failed if no address has ever given a
-   * calendar, once each was asked.
+   * Fetches nothing, and nobody is asked for anything. An address that is not reached is no failure
+   * of this: {@link #subscriptions} tells how each stands.
    */
   @Override
   public State open(boolean mayAsk) {
-    List<SubscribedCalendar> all = subscriptions();
-    if (all.isEmpty()) {
-      return State.NOT_AVAILABLE;
-    }
-    return all.stream()
-            .anyMatch(one -> one.calendar().isPresent() || one.state() instanceof NeverRead)
-        ? State.ALLOWED
-        : State.FAILED;
+    return subscriptions().isEmpty() ? State.NOT_AVAILABLE : State.ALLOWED;
   }
 
   @Override

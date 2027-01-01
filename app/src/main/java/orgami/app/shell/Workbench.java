@@ -107,6 +107,7 @@ import orgami.app.model.ViewNames;
 import orgami.app.model.WorkspaceNames;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
+import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.FileCalendar;
 import orgami.app.platform.FileRevealer;
 import orgami.app.platform.FileSaver;
@@ -174,6 +175,7 @@ import orgami.engine.preferences.NotePeriod;
 import orgami.engine.preferences.NotePreferences;
 import orgami.engine.preferences.PreferencePath;
 import orgami.engine.preferences.Preferences;
+import orgami.engine.preferences.PreferencesDocument;
 import orgami.engine.preferences.SearchPreferences;
 import orgami.engine.preferences.SidebarPreferences.MonthMark;
 import orgami.engine.preferences.ViewPreferences;
@@ -616,11 +618,8 @@ public final class Workbench {
   }
 
   /**
-   * Puts the session in the window, with the calendar and the reminders of the system.
-   *
-   * @param systemCalendar read only if the preferences ask for its events
-   * @param systemReminders read only if the preferences ask for them
-   * @param trials those of the native code that the two call; empty if they call none
+   * Puts the session in the window, with the calendar and the reminders of the system. No address
+   * is ever reached: the calendars of those of the preferences are those of an earlier run.
    */
   public Workbench(
       MainWindow window,
@@ -630,6 +629,36 @@ public final class Workbench {
       FolderChooser chooser,
       SystemCalendar systemCalendar,
       SystemReminders systemReminders,
+      Optional<NativeTrials> trials) {
+    this(
+        window,
+        session,
+        background,
+        messages,
+        chooser,
+        systemCalendar,
+        systemReminders,
+        AddressCalendar.withoutNetwork(session.dataDirectory(), ZoneId::systemDefault),
+        trials);
+  }
+
+  /**
+   * Puts the session in the window, with every other calendar that there can be.
+   *
+   * @param systemCalendar read only if the preferences ask for its events
+   * @param systemReminders read only if the preferences ask for them
+   * @param addresses read only if the preferences name any, and closed with the window
+   * @param trials those of the native code that the two of the system call; empty if they call none
+   */
+  public Workbench(
+      MainWindow window,
+      Session session,
+      Background background,
+      Messages messages,
+      FolderChooser chooser,
+      SystemCalendar systemCalendar,
+      SystemReminders systemReminders,
+      AddressCalendar addresses,
       Optional<NativeTrials> trials) {
     this.window = window;
     this.session = session;
@@ -752,6 +781,8 @@ public final class Workbench {
             trials,
             new FileCalendar(session.poll(), ZoneId::systemDefault),
             session::calendarFiles,
+            addresses,
+            this::namesNoAddress,
             session.clock(),
             ready,
             this::showEvents);
@@ -3629,6 +3660,21 @@ public final class Workbench {
   /** The days, the month or the year that are shown, or were last. */
   public CalendarPage calendar() {
     return calendar;
+  }
+
+  /**
+   * Whether the file of the preferences itself names no published calendar. What is in force may be
+   * the defaults, in place of a file with errors or one that could not be read: there is then no
+   * document, or one with errors.
+   */
+  private boolean namesNoAddress() {
+    return session
+        .documentProperty()
+        .get()
+        .map(PreferencesDocument::result)
+        .filter(read -> !read.hasErrors())
+        .filter(read -> read.preferences().calendar().subscriptions().isEmpty())
+        .isPresent();
   }
 
   /** The other calendars, whose events and reminders the pages show. */

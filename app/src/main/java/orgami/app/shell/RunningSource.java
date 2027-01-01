@@ -3,6 +3,7 @@ package orgami.app.shell;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
@@ -45,6 +46,7 @@ final class RunningSource<T> {
   private final Runnable changed;
   private final Runnable gone;
 
+  private final ExecutorService thread;
   private final Background.Slot access;
   private final Background.Slot listing;
   private final Optional<EventReading> events;
@@ -57,6 +59,12 @@ final class RunningSource<T> {
 
   /** What it reads; nothing while it is off. */
   private Optional<T> wanted = Optional.empty();
+
+  /** Whether {@link CalendarSource#leave} was done since the preferences asked for it last. */
+  private boolean left;
+
+  /** Whether the window is gone. */
+  private boolean closed;
 
   /** Whether the preferences were followed once: from then on, the user has turned them on. */
   private boolean started;
@@ -98,10 +106,10 @@ final class RunningSource<T> {
     this.gone = gone;
     // Its thread lives on, and must not keep the window of the source: it is given a name only.
     String name = source.kind().thread();
-    Background background =
-        new Background(
-            Executors.newSingleThreadExecutor(
-                work -> Thread.ofPlatform().daemon().name(name).unstarted(work)));
+    this.thread =
+        Executors.newSingleThreadExecutor(
+            work -> Thread.ofPlatform().daemon().name(name).unstarted(work));
+    Background background = new Background(thread);
     this.access = background.slot();
     this.listing = background.slot();
     this.events =
@@ -194,12 +202,23 @@ final class RunningSource<T> {
 
   /** Follows the preferences. */
   void follow(Preferences preferences) {
+    if (closed) {
+      return;
+    }
     boolean wish = source.question().filter(asked -> asked.key().test(preferences)).isPresent();
     boolean turnedOn = started && wish && !wished;
     started = true;
     wished = wish;
     Optional<T> now = source.wish().apply(preferences);
+    Optional<Runnable> last = Optional.empty();
+    if (now.isPresent()) {
+      left = false;
+    } else if (!left) {
+      last = source.leave().apply(preferences);
+      left = last.isPresent();
+    }
     if (now.equals(wanted)) {
+      last.ifPresent(this::shut);
       return;
     }
     wanted = now;
@@ -207,8 +226,23 @@ final class RunningSource<T> {
     if (now.isPresent()) {
       open(turnedOn, false, false);
     } else {
-      turnOff();
+      turnOff(last.orElse(() -> {}));
     }
+  }
+
+  /** Ends with the window: it is closed, its thread ends, and it follows nothing any more. */
+  void close() {
+    if (closed) {
+      return;
+    }
+    closed = true;
+    request++;
+    asking = false;
+    wanted = Optional.empty();
+    on.set(false);
+    state.set(State.OFF);
+    shut(() -> {});
+    thread.shutdown();
   }
 
   /** Reads it again, if it is on. The user is asked nothing. */
@@ -371,13 +405,26 @@ final class RunningSource<T> {
     trials.ifPresent(all -> part.ifPresent(all::end));
   }
 
-  private void turnOff() {
+  private void turnOff(Runnable last) {
     request++;
     asking = false;
     mayCall = false;
     forget();
+    shut(last);
+    state.set(State.OFF);
+    source.notice().tell(State.OFF, this::ask);
+    changed.run();
+  }
+
+  /**
+   * Closes the source on its thread.
+   *
+   * @param last is done before
+   */
+  private void shut(Runnable last) {
     access.submit(
         () -> {
+          last.run();
           source
               .events()
               .ifPresentOrElse(
@@ -391,9 +438,6 @@ final class RunningSource<T> {
               LogValue.code(kind()), LogValue.trace(failure));
           closed();
         });
-    state.set(State.OFF);
-    source.notice().tell(State.OFF, this::ask);
-    changed.run();
   }
 
   /** If it was turned on again since, the trial is another one. */

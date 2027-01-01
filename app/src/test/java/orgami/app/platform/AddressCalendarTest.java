@@ -308,13 +308,26 @@ class AddressCalendarTest {
         SubscriptionState.NotReached.class, calendar.subscriptions().getFirst().state());
     assertInstanceOf(
         SubscriptionState.NoCalendar.class, calendar.subscriptions().getLast().state());
-    assertEquals(State.FAILED, calendar.open(false));
+    // How each stands is told one by one.
+    assertEquals(State.ALLOWED, calendar.open(false));
     assertEquals(2, calendar.calendars().size());
 
     answers.put(CLUB, fresh(event("Zqx")));
     calendar.refresh();
     await(() -> calendar.subscriptions().getLast().state() instanceof SubscriptionState.Read);
     assertEquals(State.ALLOWED, calendar.open(false));
+  }
+
+  @Test
+  void withoutANetworkEveryAddressFails() {
+    AddressCalendar none = AddressCalendar.withoutNetwork(data, () -> ZoneId.of("Europe/Paris"));
+    opened.add(none);
+    none.update(List.of(subscription(TEAM)), false);
+    await(() ->
+        none.subscriptions().getFirst().state() instanceof SubscriptionState.NotReached failed
+            && failed.kind() == Fetch.Kind.NO_NETWORK);
+    assertEquals(State.ALLOWED, none.open(false));
+    assertEquals(0, copies());
   }
 
   @Test

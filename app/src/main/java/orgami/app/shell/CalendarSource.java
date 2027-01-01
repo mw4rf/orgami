@@ -23,6 +23,9 @@ import orgami.engine.preferences.Preferences;
  * @param give takes the wish over, on the thread of the source, before each opening
  * @param renew is run on the thread of the source before an opening that the user, or the end of
  *     the sleep of the machine, has asked for: what is fetched from far is fetched now
+ * @param leave what is to be done once, on the thread of the source, when the preferences ask for
+ *     nothing of it, also if they never did; nothing for as long as it may not be done by these
+ *     preferences. It is done before the source is closed
  * @param question of the system, for a source that needs the permission of the user
  * @param notice what the user is told of it
  * @param <T> what the preferences say of it
@@ -34,13 +37,15 @@ record CalendarSource<T>(
     Function<Preferences, Optional<T>> wish,
     Consumer<T> give,
     Runnable renew,
+    Function<Preferences, Optional<Runnable>> leave,
     Optional<Question> question,
     SourceNotice notice) {
   /** The sources that there are. */
   enum Kind {
     SYSTEM_EVENTS("orgami-calendar"),
     SYSTEM_REMINDERS("orgami-calendar-reminders"),
-    FILES("orgami-calendar-files");
+    FILES("orgami-calendar-files"),
+    SUBSCRIPTIONS("orgami-calendar-subscriptions");
 
     private final String thread;
 
@@ -108,6 +113,7 @@ record CalendarSource<T>(
                 : Optional.empty(),
         _ -> {},
         () -> {},
+        _ -> Optional.empty(),
         Optional.of(question),
         notice);
   }

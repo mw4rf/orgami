@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -30,6 +31,7 @@ import orgami.app.model.CalendarNames;
 import orgami.app.model.DayReminders;
 import orgami.app.model.EventSource;
 import orgami.app.model.SameItems;
+import orgami.app.platform.AddressCalendar;
 import orgami.app.platform.CalendarInfo;
 import orgami.app.platform.FileCalendar;
 import orgami.app.platform.NativeTrials;
@@ -39,18 +41,20 @@ import orgami.app.platform.SystemReminder;
 import orgami.app.platform.SystemReminders;
 import orgami.app.session.SessionState;
 import orgami.app.session.SessionState.Starting;
+import orgami.engine.calendars.SubscribedCalendar;
 import orgami.engine.preferences.CalendarPreferences;
 import orgami.engine.preferences.CalendarReminders;
+import orgami.engine.preferences.CalendarSubscription;
 import orgami.engine.preferences.Holiday;
 import orgami.engine.preferences.Preferences;
 
 /**
  * The events and the reminders of other calendars in the window (DEC-052): those of the system
- * (DEC-040) and those of calendar files (DEC-041). Each source is read while the preferences ask
- * for it, kept in memory, and shown by the pages, which never wait for it. None depends on another:
- * one that is not there, that refuses or that fails leaves the others as they are. What several
- * calendars have is one item if the preferences want it so (DEC-053). Nothing of them goes into a
- * file or a log. Used on the JavaFX Application Thread.
+ * (DEC-040), those of calendar files (DEC-041) and those of published addresses. Each source is
+ * read while the preferences ask for it, kept in memory, and shown by the pages, which never wait
+ * for it. None depends on another: one that is not there, that refuses or that fails leaves the
+ * others as they are. What several calendars have is one item if the preferences want it so
+ * (DEC-053). Nothing of them goes into a file or a log. Used on the JavaFX Application Thread.
  */
 final class OtherCalendars implements EventSource {
   /** For how many days back what was done is known, whatever the days in sight. */
@@ -66,6 +70,7 @@ final class OtherCalendars implements EventSource {
   private final Messages messages;
   private final Runnable changed;
   private final CalendarFileNotice files;
+  private final SubscriptionNotice subscriptions;
 
   /** In the order in which an item that several have takes its calendar. */
   private final List<RunningSource<?>> sources;
@@ -98,6 +103,9 @@ final class OtherCalendars implements EventSource {
    * @param trials empty if the two call nothing native
    * @param files that of the files that the preferences name
    * @param paths gives those files
+   * @param addresses that of the addresses that the preferences name
+   * @param noneNamed whether the file of the preferences was read, is valid and names no address.
+   *     Other preferences than its own may be in force, and then no copy of a calendar is removed
    * @param clock tells when the machine has slept
    * @param ready whether a folder is open
    * @param changed draws the page in sight again
@@ -110,6 +118,8 @@ final class OtherCalendars implements EventSource {
       Optional<NativeTrials> trials,
       FileCalendar files,
       Function<Preferences, List<Path>> paths,
+      AddressCalendar addresses,
+      BooleanSupplier noneNamed,
       Clock clock,
       ObservableBooleanValue ready,
       Runnable changed) {
@@ -117,6 +127,13 @@ final class OtherCalendars implements EventSource {
     this.messages = messages;
     this.changed = changed;
     this.files = new CalendarFileNotice(window, messages, files);
+    this.subscriptions =
+        new SubscriptionNotice(
+            window,
+            messages,
+            addresses,
+            clock,
+            () -> source(CalendarSource.Kind.SUBSCRIPTIONS).refresh());
     // One at a time: the second question of the system comes after the answer to the first.
     Semaphore questions = new Semaphore(1, true);
     this.sources =
@@ -128,16 +145,46 @@ final class OtherCalendars implements EventSource {
                 new CalendarSource<>(
                     CalendarSource.Kind.FILES,
                     Optional.of(files),
-                    Optional.empty(),
+                    Optional.of(files),
                     all -> Optional.of(paths.apply(all)).filter(some -> !some.isEmpty()),
                     files::setPaths,
                     () -> {},
+                    _ -> Optional.empty(),
                     Optional.empty(),
-                    this.files))
+                    this.files),
+                new CalendarSource<>(
+                    CalendarSource.Kind.SUBSCRIPTIONS,
+                    Optional.of(addresses),
+                    Optional.of(addresses),
+                    Subscribed::of,
+                    wish -> addresses.update(wish.wanted(), wish.dryRun()),
+                    addresses::refresh,
+                    all ->
+                        !all.safety().dryRun() && noneNamed.getAsBoolean()
+                            ? Optional.of(() -> addresses.update(List.of(), false))
+                            : Optional.empty(),
+                    Optional.empty(),
+                    subscriptions))
             .<RunningSource<?>>map(source -> run(source, trials, questions))
             .toList();
     sources.forEach(source -> source.calendarsProperty().addListener((_, _, _) -> listCalendars()));
-    this.wake = new WakeWatch(clock, () -> Platform.runLater(this::refreshAll));
+    this.wake =
+        new WakeWatch(
+            clock,
+            () -> Platform.runLater(this::refreshAll),
+            () -> {
+              if (!addresses.subscriptions().isEmpty()) {
+                Platform.runLater(subscriptions::look);
+              }
+            });
+    window
+        .stage()
+        .showingProperty()
+        .addListener((_, _, showing) -> {
+          if (!showing) {
+            close();
+          }
+        });
     BooleanProperty shown = window.systemEventsProperty();
     window.commands().presentWhile(CommandId.TOGGLE_SYSTEM_EVENTS, on);
     window
@@ -159,6 +206,14 @@ final class OtherCalendars implements EventSource {
             this::refreshAll,
             Bindings.and(ready, on),
             messages.text("palette.reason.no-folder"));
+  }
+
+  /** What the preferences say of the addresses. */
+  private record Subscribed(List<CalendarSubscription> wanted, boolean dryRun) {
+    static Optional<Subscribed> of(Preferences all) {
+      return Optional.of(new Subscribed(all.calendar().subscriptions(), all.safety().dryRun()))
+          .filter(one -> !one.wanted.isEmpty());
+    }
   }
 
   private SourceNotice notice(Banner.Subject.Kind kind, String prefix) {
@@ -208,6 +263,19 @@ final class OtherCalendars implements EventSource {
     return files.report();
   }
 
+  /**
+   * How each calendar that is published at an address stood when it was last told, in the order of
+   * the preferences; none while there is none. {@link orgami.app.model.SubscriptionWords} says it.
+   */
+  List<SubscribedCalendar> subscriptions() {
+    return subscriptions.subscriptionsProperty().get();
+  }
+
+  /** Follows {@link #subscriptions}. */
+  ReadOnlyObjectProperty<List<SubscribedCalendar>> subscriptionsProperty() {
+    return subscriptions.subscriptionsProperty();
+  }
+
   /** What the preferences window says of all the sources; empty if there is nothing to say. */
   ObservableValue<String> words() {
     return Bindings.createStringBinding(
@@ -245,6 +313,15 @@ final class OtherCalendars implements EventSource {
     if (!on.get()) {
       closePopover();
     }
+  }
+
+  /**
+   * Ends with the window what looks at files and addresses by itself. The sources of the system are
+   * left as they are: nothing native is called at the end.
+   */
+  private void close() {
+    wake.setOn(false);
+    sources.stream().filter(source -> !source.needsPermission()).forEach(RunningSource::close);
   }
 
   private void listCalendars() {

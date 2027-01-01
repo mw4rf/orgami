@@ -101,6 +101,7 @@ public record Banner(
       SYSTEM_REMINDERS,
       NOTIFICATIONS,
       CALENDAR_FILES,
+      CALENDAR_SUBSCRIPTIONS,
       PREFERENCES
     }
 
