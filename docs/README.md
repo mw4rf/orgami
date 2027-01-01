@@ -25,6 +25,7 @@ these pages use the English names. Pictures are to come.
 | [Installing on Windows and Linux](installing.md) | What to unpack and what to start |
 | [Using the window](using.md) | Journal, agenda, wiki, search, layouts, colours, sidebar, files, tags, calendar, note editor, links, notes, reports, reminders |
 | [Configuration](configuration.md) | Every key of the preferences, and the Org variables they stand for |
+| [The settings file](settings-file.md) | All your settings in one file, to set up another computer |
 | [Adapting orgami](adapting.md) | One complete example, from a way of working to the preferences |
 | [Living with Emacs](emacs.md) | Emacs and orgami on the same files, and where the two differ |
 | [Safety](safety.md) | What is checked before a file is written, and what a refusal means |

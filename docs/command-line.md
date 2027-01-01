@@ -101,7 +101,8 @@ The exit status is 0, 1 if git or the backups could not be read, and 2 if the ar
 `./og settings` carries your settings from one computer to another in one text file, as the application
 does: the preferences as you wrote them, your palettes, your stylesheet, the pinned files and the
 arrangement of the window. The file is TOML. It names your folders, your projects and your calendars:
-keep it as you keep `preferences.toml`.
+keep it as you keep `preferences.toml`. [The settings file](settings-file.md) says what it holds and what
+becomes of it.
 
 ```
 ./og settings check settings.toml

@@ -82,6 +82,12 @@ until you change it, but for `git.commit` and `git.sync`, which are `"auto"` at 
 - **The menus in the window.** On macOS they can be in the window as on Windows and Linux, instead of the top of the
   screen (`ui.menu.in_window`, off at first). On every system, those of the window are a bar in the style of orgami,
   or a single button at the right that opens all of them (`ui.menu.form`). See [The menus](docs/using.md#the-menus).
+- **The settings file.** **File > Export Settings…** writes all your settings into one text file, and **File >
+  Import Settings…** reads it on another computer: the preferences as you wrote them, your palettes, your
+  stylesheet, the pinned files and the arrangement of the window. Before anything changes, orgami shows which settings
+  would, and asks where a folder is that has another place there. **Restore Settings Before Last Import** takes it
+  back. No Org file is in it or is touched by it. It names your folders and the addresses of your calendars: keep it to
+  yourself. In a terminal there is `./og settings`. See [The settings file](docs/settings-file.md).
 - **Preferences.** A new window: fourteen categories, an explanation under every setting, a search by name, by key
   or by the Org variable, a button at each setting that brings its default back, and "Changed settings only".
   Every key of `preferences.toml` has a field there. See [Preferences](docs/using.md#preferences).
