@@ -100,7 +100,8 @@ public record Banner(
       SYSTEM_CALENDAR,
       NOTIFICATIONS,
       CALENDAR_FILES,
-      PREFERENCES
+      PREFERENCES,
+      SETTINGS_FILE
     }
 
     public Subject(Kind kind, Optional<Path> file, String detail) {

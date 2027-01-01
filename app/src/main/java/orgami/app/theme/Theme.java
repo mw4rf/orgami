@@ -89,6 +89,7 @@ public final class Theme {
           "/orgami/app/theme/wiki-page.css",
           "/orgami/app/theme/agenda-page.css",
           "/orgami/app/theme/history.css",
+          "/orgami/app/theme/settings.css",
           "/orgami/app/theme/preferences.css");
 
   /** Read after them on macOS only. */

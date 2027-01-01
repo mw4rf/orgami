@@ -46,7 +46,10 @@ public final class Pages {
   /** Before a folder is chosen. */
   public Node welcome() {
     return new MessagePane(
-        messages.text("empty.workspace.title"), messages.text("empty.workspace.text"), choose());
+        messages.text("empty.workspace.title"),
+        messages.text("empty.workspace.text"),
+        choose(),
+        plain(CommandId.IMPORT_SETTINGS));
   }
 
   /** The folders were read and hold nothing to show. */
@@ -233,9 +236,14 @@ public final class Pages {
   // --- Parts -----------------------------------------------------------------
 
   private Button choose() {
-    Command command = commands.get(CommandId.CHOOSE_WORKSPACE);
-    Button button = new Button(command.title());
+    Button button = plain(CommandId.CHOOSE_WORKSPACE);
     button.getStyleClass().add("primary-button");
+    return button;
+  }
+
+  private Button plain(CommandId id) {
+    Command command = commands.get(id);
+    Button button = new Button(command.title());
     button.disableProperty().bind(command.disabled());
     button.setOnAction(_ -> command.run());
     return button;

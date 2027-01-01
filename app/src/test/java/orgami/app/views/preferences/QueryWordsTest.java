@@ -422,6 +422,20 @@ class QueryWordsTest {
           recent headings = refile.recent_count, refile.remember_recent
           """);
 
+  /** What is typed to find the page of the settings file, which shows no key. */
+  private static final Map<Language, List<String>> SETTINGS_FILE =
+      Map.of(
+          Language.FRENCH,
+          List.of(
+              "exporter",
+              "importer",
+              "réglages",
+              "sauvegarde",
+              "autre ordinateur",
+              "fichier de réglages"),
+          Language.ENGLISH,
+          List.of("export", "import", "settings file", "backup", "another computer"));
+
   private static final Path BUNDLES = Path.of("src", "main", "resources", "orgami", "app", "i18n");
 
   @ParameterizedTest
@@ -429,7 +443,7 @@ class QueryWordsTest {
   void whatPeopleTypeFindsWhatTheyWant(Language language) {
     SettingSearch search =
         new SettingSearch(
-            Catalog.settings(new Host(Place.MENU_BAR, OperatingSystem.MACOS)),
+            Catalog.searched(new Host(Place.MENU_BAR, OperatingSystem.MACOS)),
             Messages.load(language));
     List<String> wrong = new ArrayList<>();
     for (String line : QUERIES.get(language).lines().toList()) {
@@ -447,6 +461,23 @@ class QueryWordsTest {
       }
     }
     assertEquals("", String.join("\n", wrong));
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  void thePageOfTheSettingsFileIsFoundByWhatItIsFor(Language language) {
+    SettingSearch search =
+        new SettingSearch(
+            Catalog.searched(new Host(Place.MENU_BAR, OperatingSystem.MACOS)),
+            Messages.load(language));
+    for (String typed : SETTINGS_FILE.get(language)) {
+      List<String> found =
+          search.find(typed, _ -> true).stream()
+              .filter(hit -> hit.setting().isKeyless())
+              .map(hit -> hit.setting().page().id())
+              .toList();
+      assertEquals(List.of("files/settings-file"), found, typed);
+    }
   }
 
   // --- How a word is found ---------------------------------------------------
@@ -525,7 +556,7 @@ class QueryWordsTest {
       texts.load(file);
     }
     return texts.stringPropertyNames().stream()
-        .filter(key -> key.startsWith("preferences.field.") && key.endsWith(".words"))
+        .filter(key -> key.matches("preferences\\.(field|page)\\..*\\.words"))
         .collect(Collectors.toCollection(TreeSet::new));
   }
 
@@ -533,18 +564,18 @@ class QueryWordsTest {
     return Stream.of(Place.values())
         .flatMap(
             place -> Stream.of(OperatingSystem.values()).map(system -> new Host(place, system)))
-        .flatMap(host -> Catalog.settings(host).stream())
-        .filter(setting -> setting.field().isPresent())
+        .flatMap(host -> Catalog.searched(host).stream())
+        .filter(setting -> setting.wordsKey().isPresent())
         .toList();
   }
 
   @Test
-  void theExtraWordsAreThoseOfFieldsInBothLanguages() throws IOException {
+  void theExtraWordsAreThoseOfFieldsAndPagesInBothLanguages() throws IOException {
     Set<String> french = wordsKeys(Language.FRENCH);
     assertFalse(french.isEmpty());
     assertEquals(french, wordsKeys(Language.ENGLISH));
     Set<String> unknown = new TreeSet<>(french);
-    everywhere().forEach(setting -> unknown.remove(setting.field().orElseThrow().wordsKey()));
+    everywhere().forEach(setting -> unknown.remove(setting.wordsKey().orElseThrow()));
     assertEquals(Set.of(), unknown);
   }
 
@@ -554,7 +585,7 @@ class QueryWordsTest {
     Set<String> withWords = wordsKeys(Language.ENGLISH);
     Set<String> without = new TreeSet<>();
     for (Setting setting : everywhere()) {
-      if (!withWords.contains(setting.field().orElseThrow().wordsKey())) {
+      if (!withWords.contains(setting.wordsKey().orElseThrow())) {
         without.add(setting.key());
       }
     }

@@ -51,13 +51,28 @@ final class Catalog {
    * order of the pages. Nothing is asked of the file, and no control is made.
    */
   static List<Setting> settings(Host host) {
+    return entries((_, _, part) -> part.entries(host, "")).toList();
+  }
+
+  /** Returns what the search may find: the keys, and the pages that offer something without one. */
+  static List<Setting> searched(Host host) {
+    return entries((page, block, part) ->
+            Stream.concat(part.entries(host, ""), part.offer(page, block).stream()))
+        .toList();
+  }
+
+  /** What a part of a block of a page has. */
+  private interface Having {
+    Stream<Part.Entry> of(Page page, Block block, Part part);
+  }
+
+  private static Stream<Setting> entries(Having having) {
     return PAGES.stream()
         .flatMap(page ->
             page.blocks().stream()
                 .flatMap(block ->
                     block.parts().stream()
-                        .flatMap(part -> part.entries(host, ""))
-                        .map(entry -> new Setting(page, block, entry))))
-        .toList();
+                        .flatMap(part -> having.of(page, block, part))
+                        .map(entry -> new Setting(page, block, entry))));
   }
 }

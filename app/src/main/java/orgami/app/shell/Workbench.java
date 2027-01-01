@@ -108,6 +108,7 @@ import orgami.app.model.WorkspaceNames;
 import orgami.app.note.OrgEditor;
 import orgami.app.note.Passage;
 import orgami.app.platform.FileCalendar;
+import orgami.app.platform.FileOpener;
 import orgami.app.platform.FileRevealer;
 import orgami.app.platform.FileSaver;
 import orgami.app.platform.FolderChooser;
@@ -437,6 +438,7 @@ public final class Workbench {
   private final CaptureActions captures;
   private final NoteActions notes;
   private final ReportActions reports;
+  private final SettingsFileActions settingsFile;
   private final LinkActions links;
   private final BacklinkActions backlinks;
   private final ChangesActions changes;
@@ -1012,6 +1014,8 @@ public final class Workbench {
     new DiagnosticActions(window, session, background, messages, systemEvents::files);
     new CalendarActions(window, session, messages, ready);
     this.reports = new ReportActions(window, session, messages, list, listed);
+    this.settingsFile =
+        new SettingsFileActions(window, session, messages, chooser, this::keeper, this::place);
     new SyncActions(window, session, background, messages, ready);
     new NamedVersionActions(
         window,
@@ -3775,9 +3779,15 @@ public final class Workbench {
     return keeper;
   }
 
-  /** Sets what asks where a report goes. */
+  /** Sets what asks where a report and the settings go. */
   public void setFileSaver(FileSaver saver) {
     reports.setFileSaver(saver);
+    settingsFile.setFileSaver(saver);
+  }
+
+  /** Sets what asks for the file of settings to import. */
+  public void setFileOpener(FileOpener opener) {
+    settingsFile.setFileOpener(opener);
   }
 
   /**

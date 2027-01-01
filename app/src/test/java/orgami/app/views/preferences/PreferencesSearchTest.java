@@ -376,10 +376,10 @@ class PreferencesSearchTest {
     show(Language.ENGLISH);
     assertSame(window.navigation().tree(), focus());
     assertEquals(
-        List.of("Files", "  Folders", "  Areas", "  Attachments", "Appearance"),
-        titles().subList(0, 5));
+        List.of("Files", "  Folders", "  Settings file", "  Areas", "  Attachments", "Appearance"),
+        titles().subList(0, 6));
     assertEquals("Files › Folders", head());
-    HeadlessFx.type(KeyCode.DOWN);
+    HeadlessFx.type(KeyCode.DOWN, KeyCode.DOWN);
     assertEquals("Files › Areas", head());
     // Up to the category, whose page that was seen last stays; then closed.
     HeadlessFx.type(KeyCode.LEFT);

@@ -5,14 +5,18 @@ import static orgami.app.views.preferences.Declaring.table;
 import static orgami.app.views.preferences.Declaring.text;
 
 import java.util.List;
+import orgami.app.command.CommandId;
 import orgami.app.platform.SystemWakeUps;
 
-/** Files: the tables {@code [workspace]}, {@code [[workspace.area]]} and {@code [attach]}. */
+/**
+ * Files: the tables {@code [workspace]}, {@code [[workspace.area]]} and {@code [attach]}, and the
+ * file of all the settings.
+ */
 final class FilesPages {
   private FilesPages() {}
 
   static List<Page> pages() {
-    return List.of(folders(), areas(), attachments());
+    return List.of(folders(), settingsFile(), areas(), attachments());
   }
 
   private static Page folders() {
@@ -41,6 +45,19 @@ final class FilesPages {
             "looks",
             Field.whole("workspace.poll_seconds", defaults.pollSeconds()),
             Field.whole("workspace.verify_minutes", defaults.verifyMinutes())));
+  }
+
+  private static Page settingsFile() {
+    return Page.of(
+        Category.FILES,
+        "files/settings-file",
+        Block.of(
+            "file",
+            new CommandSection.Offered(
+                List.of(
+                    CommandId.EXPORT_SETTINGS,
+                    CommandId.IMPORT_SETTINGS,
+                    CommandId.RESTORE_SETTINGS))));
   }
 
   private static Page areas() {

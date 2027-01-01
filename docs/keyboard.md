@@ -34,6 +34,9 @@ to views, files and entries too: see [Using the window](using.md#going-somewhere
 | Check the Connection | none | `check-connection` |
 | Create a Repository Here… | none | `create-repository` |
 | Export Calendar | none | `export-calendar` |
+| Export Settings… | none | `export-settings` |
+| Import Settings… | none | `import-settings` |
+| Restore Settings Before Last Import | none | `restore-settings` |
 | Preferences… | `Cmd-,` | `preferences` |
 | Close Window | `Cmd-W` | `close-window` |
 | Quit | `Cmd-Q` | `quit` |
@@ -220,7 +223,8 @@ Check the Connection with `git.enabled = true`, Choose Between Two Versions… w
 changed the same notes, Create a Repository Here once that check has found the
 folder in no repository, Export Calendar with `ical.enabled = true`, Show System Events
 with `calendar.system_events = true`, Show Reminders with a reminder rule, the
-two reports with a view that adds something up, the notes with a folder of notes. On a Mac, Quit is in
+two reports with a view that adds something up, the notes with a folder of notes, Restore Settings
+Before Last Import once settings were imported. On a Mac, Quit is in
 the menu of the application; elsewhere it is **File > Exit**. The Edit menu also has Cut, Copy, Paste and Select All, with their usual
 keys.
 

@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javafx.application.ColorScheme;
@@ -199,6 +200,49 @@ class PreferencesWindowTest {
       rename.fire();
     });
     HeadlessFx.waitUntil("run", ran::get);
+  }
+
+  /** The choosers and the review belong to the main window. */
+  @Test
+  void aCommandOfTheSettingsFileRunsOnceTheWindowIsClosed() {
+    commands = new Commands(Messages.load(Language.ENGLISH), Map.of());
+    AtomicReference<CommandId> ran = new AtomicReference<>();
+    HeadlessFx.run(() ->
+        List.of(CommandId.EXPORT_SETTINGS, CommandId.IMPORT_SETTINGS, CommandId.RESTORE_SETTINGS)
+            .forEach(id ->
+                commands.on(
+                    id,
+                    () -> {
+                      assertFalse(window.stage().isShowing());
+                      ran.set(id);
+                    },
+                    new SimpleBooleanProperty(true),
+                    "")));
+    show();
+    page("files/settings-file");
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(
+        List.of("Export Settings…", "Import Settings…"), HeadlessFx.call(this::settingsButtons));
+    HeadlessFx.run(
+        () -> commands.presentWhile(CommandId.RESTORE_SETTINGS, new SimpleBooleanProperty(true)));
+    HeadlessFx.awaitLayout(scene);
+    assertEquals(
+        List.of("Export Settings…", "Import Settings…", "Restore Settings Before Last Import"),
+        HeadlessFx.call(this::settingsButtons));
+    Snapshots.save("settings-page-en", scene);
+    HeadlessFx.run(() ->
+        scene.getRoot().lookupAll(".preference-commands > .button").stream()
+            .map(Button.class::cast)
+            .filter(button -> button.getText().equals("Import Settings…"))
+            .forEach(Button::fire));
+    HeadlessFx.waitUntil("run", () -> ran.get() == CommandId.IMPORT_SETTINGS);
+  }
+
+  private List<String> settingsButtons() {
+    return scene.getRoot().lookupAll(".preference-commands > .button").stream()
+        .filter(Node::isVisible)
+        .map(button -> ((Button) button).getText())
+        .toList();
   }
 
   /** Why there are no events is said beside the preference that asks for them. */
